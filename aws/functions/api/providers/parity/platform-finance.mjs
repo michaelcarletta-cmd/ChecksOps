@@ -473,8 +473,14 @@ export function pnlWindow(now = new Date()) {
   };
 }
 
-/** The P&L sources, as they are named in sources_unavailable. */
-export const PNL_SOURCES = Object.freeze(['tenants', 'collected_revenue', 'payouts', 'check_deposits']);
+/**
+ * The P&L sources, as they are named in sources_unavailable. The last three feed the all-time
+ * check activity figures (check_activity and the checks_* keys of each organization).
+ */
+export const PNL_SOURCES = Object.freeze([
+  'tenants', 'collected_revenue', 'payouts', 'check_deposits',
+  'check_activity', 'check_releases_sent', 'check_releases_recorded',
+]);
 
 /** A payout to a recipient is one or two of these legs (providers/production/moov-send.mjs SEND_LEG_ROLES). */
 export const PNL_SEND_LEG_ROLES = Object.freeze(['send_wallet', 'send_bank']);
@@ -487,6 +493,60 @@ const PNL_NOT_YET_TRANSFER_STATUSES = Object.freeze(['pending', 'created']);
  */
 export const PNL_SUBMITTED_DEPOSIT_STATUSES = Object.freeze(['submitted', 'cleared', 'returned']);
 const PNL_VERIFICATION_OCCURRENCE = 'billing_verification'; // OCCURRENCE_KIND_VERIFICATION, tenant-billing-engine.mjs
+
+/**
+ * Check activity per organization, all time (owner, 2026-11-29: "All time totals", "Do not
+ * count returned", "completed payments only"). A check belongs to check_intake_items.tenant_id,
+ * the organization that owns it; a share of it with another organization is not a second check.
+ *
+ * Received: every check row that is not a copy ingested from another system (external_origin
+ * source_check_id set). A check that was later returned was still received.
+ * Deposited: a received check with a deposit date, a deposited stage or the deposited status,
+ * and not returned.
+ */
+export const PNL_CHECK_DEPOSITED_STAGES = Object.freeze(['deposited', 'funds_released', 'disbursed_externally']);
+export const PNL_CHECK_DEPOSITED_STATUS = 'deposited';
+export const PNL_CHECK_RETURNED_STAGE = 'returned';
+/**
+ * Released from checks, completed only: completed send legs tied to a check (pnlTransferIsCompleted)
+ * plus settled disbursement splits of a check's batch (a disbursement recorded or made outside a
+ * send) whose batch was not stopped. A send writes no split, so the two never overlap (SQL 150
+ * adds the same two to work out what is left on a check).
+ */
+export const PNL_SETTLED_SPLIT_STATUS = 'settled';
+export const PNL_STOPPED_BATCH_STATUSES = Object.freeze(['failed', 'cancelled', 'canceled']);
+
+/** The checks_* keys of an organization row and of check_activity.totals, in order. */
+export const PNL_CHECK_ACTIVITY_KEYS = Object.freeze([
+  'checks_received_count',
+  'checks_received_cents',
+  'checks_deposited_count',
+  'checks_deposited_cents',
+  'checks_deposited_undated_count',
+  'checks_released_cents',
+  'checks_released_sent_cents',
+  'checks_released_recorded_cents',
+]);
+
+/** A check row that is a copy ingested from another system (source_check_id as the read selects it): never counted. */
+export function pnlCheckIsIngestedCopy(check) {
+  return check?.source_check_id != null;
+}
+
+/** A received check that counts as deposited: deposited by date, stage or status, and not returned. */
+export function pnlCheckIsDeposited(check) {
+  if (!check) return false;
+  const stage = check.check_stage == null ? null : String(check.check_stage);
+  if (stage === PNL_CHECK_RETURNED_STAGE) return false;
+  return Boolean(check.deposited_at) || PNL_CHECK_DEPOSITED_STAGES.includes(stage) || check.status === PNL_CHECK_DEPOSITED_STATUS;
+}
+
+/** A settled split of a check's batch that was not stopped. */
+export function pnlSplitIsReleased(split) {
+  if (!split || split.check_intake_item_id == null) return false;
+  if (String(split.status || '').toLowerCase() !== PNL_SETTLED_SPLIT_STATUS) return false;
+  return !PNL_STOPPED_BATCH_STATUSES.includes(String(split.batch_status || '').toLowerCase());
+}
 
 /**
  * A completed send leg: transferIsQualifying (tenant-billing-engine.mjs: completed_at set, or
@@ -596,6 +656,53 @@ function pnlShape(bucket, withTopupKey = false) {
   };
 }
 
+/** Whole cents from a pg bigint (text) or a number; anything that is not a number is 0. */
+const pnlWholeCents = (value) => {
+  const cents = Math.round(Number(value ?? 0));
+  return Number.isFinite(cents) ? cents : 0;
+};
+
+const pnlCheckBucket = () => ({
+  received_count: 0,
+  received_cents: 0,
+  deposited_count: 0,
+  deposited_cents: 0,
+  deposited_undated_count: 0,
+  sent_cents: 0,
+  recorded_cents: 0,
+});
+
+/**
+ * The all-time check activity keys of an organization row or of check_activity.totals. A key
+ * whose source could not be read (named in sources_unavailable) is null, never 0: the screen
+ * shows a dash for null. checks_released_cents needs both of its parts.
+ */
+function pnlCheckShape(bucket, { checks, sent, recorded }) {
+  return {
+    checks_received_count: checks ? bucket.received_count : null,
+    checks_received_cents: checks ? bucket.received_cents : null,
+    checks_deposited_count: checks ? bucket.deposited_count : null,
+    checks_deposited_cents: checks ? bucket.deposited_cents : null,
+    checks_deposited_undated_count: checks ? bucket.deposited_undated_count : null,
+    checks_released_cents: sent && recorded ? bucket.sent_cents + bucket.recorded_cents : null,
+    checks_released_sent_cents: sent ? bucket.sent_cents : null,
+    checks_released_recorded_cents: recorded ? bucket.recorded_cents : null,
+  };
+}
+
+const PNL_CHECK_ACTIVITY_NOTES = Object.freeze([
+  'Check activity is all time, not only the last 12 months.',
+  'Each check is counted under the organization that owns it. A copy of a check brought in from another system is not counted.',
+  'Checks received: every check entered, including one that was later returned.',
+  'Checks deposited: checks with a deposit date or a deposited status. Returned checks are not counted as deposited.',
+  'Released from checks: completed payments only. Payments tied to a check that have completed, plus disbursements of a check recorded as settled; nothing in flight, failed, canceled or sent back.',
+  'A figure that could not be read is left empty, not shown as zero.',
+]);
+
+function pnlCheckActivity(totals) {
+  return { scope: 'all_time', totals, notes: [...PNL_CHECK_ACTIVITY_NOTES] };
+}
+
 function pnlCostBasis(at) {
   const current = providerCostRatesAt(at);
   return {
@@ -664,6 +771,7 @@ export async function pnlPayload(client, { environment = null, now = new Date() 
       totals: pnlShape(pnlBucket(), true),
       months: [],
       tenants: [],
+      check_activity: pnlCheckActivity(pnlCheckShape(pnlCheckBucket(), { checks: false, sent: false, recorded: false })),
       cost_basis: pnlCostBasis(window.until),
       sources_unavailable: [...PNL_SOURCES],
     };
@@ -719,6 +827,49 @@ export async function pnlPayload(client, { environment = null, now = new Date() 
         AND submitted_at IS NOT NULL AND submitted_at <= $1
         AND status IN (${PNL_SUBMITTED_DEPOSIT_STATUSES.map((status) => `'${status}'`).join(', ')})`,
     [untilIso],
+  );
+
+  // Check activity is all time: none of the three reads below has a date window.
+  // One row per check that is not an ingested copy; the amount is turned into cents by the
+  // database (numeric), so no float rounding. This table has no environment column.
+  const checks = await pnlRead(
+    client,
+    'check_activity',
+    unavailable,
+    `SELECT id, tenant_id, round(COALESCE(amount, 0) * 100)::bigint AS amount_cents, deposited_at,
+            check_stage::text AS check_stage, status, external_origin->>'source_check_id' AS source_check_id
+       FROM public.check_intake_items
+      WHERE (external_origin->>'source_check_id') IS NULL`,
+  );
+
+  // Send legs tied to a check (a payroll or free-form send has no check_id), this environment
+  // only. The completed rule is pnlTransferIsCompleted below, as for the payouts read above.
+  const checkLegs = await pnlRead(
+    client,
+    'check_releases_sent',
+    unavailable,
+    `SELECT id, tenant_id, environment, check_id, amount_cents, status, leg_role, completed_at
+       FROM public.payment_transfers
+      WHERE check_id IS NOT NULL
+        AND leg_role IN (${PNL_SEND_LEG_ROLES.map((role) => `'${role}'`).join(', ')})
+        AND (completed_at IS NOT NULL OR lower(status) IN (${PNL_COMPLETED_TRANSFER_STATUSES.map((status) => `'${status}'`).join(', ')}))${environment ? `
+        AND environment = $1` : ''}`,
+    environment ? [environment] : [],
+  );
+
+  // Settled splits of a check's batch, under the split's organization. Neither table has an
+  // environment column.
+  const checkSplits = await pnlRead(
+    client,
+    'check_releases_recorded',
+    unavailable,
+    `SELECT s.id, s.tenant_id, round(COALESCE(s.amount, 0) * 100)::bigint AS amount_cents, s.status,
+            b.status AS batch_status, b.check_intake_item_id
+       FROM public.disbursement_splits s
+       JOIN public.disbursement_batches b ON b.id = s.batch_id
+      WHERE b.check_intake_item_id IS NOT NULL
+        AND lower(s.status) = '${PNL_SETTLED_SPLIT_STATUS}'
+        AND lower(COALESCE(b.status, '')) NOT IN (${PNL_STOPPED_BATCH_STATUSES.map((status) => `'${status}'`).join(', ')})`,
   );
 
   const nameById = new Map((tenants || []).map((row) => [row.id, row.name]));
@@ -791,13 +942,66 @@ export async function pnlPayload(client, { environment = null, now = new Date() 
     }
   }
 
+  // All-time check activity per organization. Demo (test account) organizations are left out in
+  // production, as above.
+  const checksByTenant = new Map();
+  const checkBucketOf = (tenantId) => {
+    const key = tenantId || 'unassigned';
+    if (!checksByTenant.has(key)) checksByTenant.set(key, pnlCheckBucket());
+    return checksByTenant.get(key);
+  };
+  for (const check of checks || []) {
+    if (pnlCheckIsIngestedCopy(check)) continue;
+    if (excludedTenants.has(check.tenant_id)) continue;
+    const bucket = checkBucketOf(check.tenant_id);
+    const cents = pnlWholeCents(check.amount_cents);
+    bucket.received_count += 1;
+    bucket.received_cents += cents;
+    if (!pnlCheckIsDeposited(check)) continue;
+    bucket.deposited_count += 1;
+    bucket.deposited_cents += cents;
+    if (!check.deposited_at) bucket.deposited_undated_count += 1;
+  }
+  for (const leg of checkLegs || []) {
+    if (leg.check_id == null) continue;
+    if (!PNL_SEND_LEG_ROLES.includes(leg.leg_role)) continue;
+    if (!pnlTransferIsCompleted(leg)) continue;
+    if (environment && leg.environment !== undefined && leg.environment !== environment) continue;
+    if (excludedTenants.has(leg.tenant_id)) continue;
+    checkBucketOf(leg.tenant_id).sent_cents += pnlWholeCents(leg.amount_cents);
+  }
+  for (const split of checkSplits || []) {
+    if (!pnlSplitIsReleased(split)) continue;
+    if (excludedTenants.has(split.tenant_id)) continue;
+    checkBucketOf(split.tenant_id).recorded_cents += pnlWholeCents(split.amount_cents);
+  }
+  const checkSources = { checks: checks !== null, sent: checkLegs !== null, recorded: checkSplits !== null };
+  const checkSum = pnlCheckBucket();
+  for (const bucket of checksByTenant.values()) {
+    for (const key of Object.keys(checkSum)) checkSum[key] += bucket[key];
+  }
+  // An organization with check activity but nothing in the 12-month window still gets a row,
+  // with zeros for the windowed keys. Such rows are added in a fixed order (most received
+  // first, then by id), after the organizations the window already listed.
+  const allTimeOnly = [...checksByTenant.entries()]
+    .filter(([id]) => !byTenant.has(id))
+    .sort(([leftId, left], [rightId, right]) => right.received_cents - left.received_cents || (leftId < rightId ? -1 : 1));
+  for (const [id] of allTimeOnly) bump(byTenant, id);
+
   // No monthly minimum is applied (owner 2026-11-26): a month, an organization and the total
   // cost only their own per-item fees, so the organizations' provider cost adds up to the total.
   const months = [...byMonth.entries()]
     .sort(([left], [right]) => (left < right ? -1 : 1))
     .map(([month, bucket]) => ({ month, ...pnlShape(bucket, true) }));
+  // Organizations: most revenue first. The sort is stable, so equal revenue keeps the order
+  // above: organizations with activity in the window as first read, then the all-time-only ones.
   const tenantRows = [...byTenant.entries()]
-    .map(([id, bucket]) => ({ tenant_id: id, tenant_name: nameById.get(id) ?? 'Unassigned', ...pnlShape(bucket) }))
+    .map(([id, bucket]) => ({
+      tenant_id: id,
+      tenant_name: nameById.get(id) ?? 'Unassigned',
+      ...pnlShape(bucket),
+      ...pnlCheckShape(checksByTenant.get(id) ?? pnlCheckBucket(), checkSources),
+    }))
     .sort((left, right) => right.revenue_cents - left.revenue_cents);
   const sum = pnlBucket();
   for (const bucket of byMonth.values()) {
@@ -810,6 +1014,9 @@ export async function pnlPayload(client, { environment = null, now = new Date() 
     totals,
     months,
     tenants: tenantRows,
+    // All time, summed over the organizations listed; not part of totals or months, which are
+    // the 12-month window.
+    check_activity: pnlCheckActivity(pnlCheckShape(checkSum, checkSources)),
     cost_basis: pnlCostBasis(window.until),
     sources_unavailable: unavailable,
   };
