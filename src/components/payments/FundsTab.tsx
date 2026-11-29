@@ -214,15 +214,6 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
     ? receivedFromPayments
     : (readOnly ? 0 : Number(intakeItem?.amount || 0));
 
-  const totalInTransit = toCents(
-    incomingPayments
-      .filter((p: any) => p.status === "submitted")
-      .reduce((sum: number, p: any) => sum + Number(p.payment_amount), 0)
-    + (incomingSplits as any[])
-      .filter((s: any) => s.status === "submitted" || s.status === "pending")
-      .reduce((sum: number, s: any) => sum + Number(s.amount || 0), 0)
-  );
-
   useEffect(() => {
     if (!payoutEnabled && disburseMode === "platform") {
       setDisburseMode(null);
@@ -318,32 +309,6 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
 
   return (
     <div className="space-y-4 p-1">
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-2">
-        <Card>
-          <CardContent className="pt-3 pb-3">
-            <div className="flex items-center gap-1.5 mb-1">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="text-xs text-muted-foreground">Received</span>
-            </div>
-            <p className="text-lg font-semibold text-emerald-600">
-              ${totalReceived.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-3 pb-3">
-            <div className="flex items-center gap-1.5 mb-1">
-              <Send className="h-3.5 w-3.5 text-blue-400" />
-              <span className="text-xs text-muted-foreground">In Transit</span>
-            </div>
-            <p className="text-lg font-semibold text-blue-600">
-              ${totalInTransit.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Ledger */}
       {totalReceived > 0 && !readOnly && (
         <Card>
