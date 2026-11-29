@@ -22,7 +22,11 @@ for (const rel of FILES) {
       const before = src.slice(Math.max(0, at - 80), at);
       assert.match(before, /\{showAuditTab && \(\s*$/, `guarded at ${at}`);
     }
-    assert.equal(src.split('value="audit"').length - 1, 2, 'one trigger and one content, both guarded');
+    // The check page also lists Audit in its phone-only section menu (2026-11-29), under the same guard.
+    const menuItems = src.split('<SelectItem value="audit"').length - 1;
+    assert.equal(menuItems, rel === 'src/pages/CheckCommandCenter.tsx' ? 1 : 0, 'phone menu entry');
+    assert.equal(src.split('{showAuditTab && <SelectItem value="audit"').length - 1, menuItems, 'menu entry guarded');
+    assert.equal(src.split('value="audit"').length - 1, 2 + menuItems, 'one trigger and one content, both guarded');
   });
 }
 
