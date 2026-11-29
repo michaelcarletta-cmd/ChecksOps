@@ -25,6 +25,14 @@ import {
   recordExternalDisbursement,
 } from "@/lib/payments/externalDisbursement";
 import { homeownerBankLinkQueryKey } from "@/lib/homeownerBankLink";
+import {
+  CHECK_SEND_LEG_COLUMNS,
+  CHECK_SEND_LEG_ROLES,
+  releasedSendCents,
+  releasedSendRows,
+  type CheckSendLeg,
+} from "@/lib/payments/checkReleased";
+import { fetchOrganizationNames } from "@/lib/payments/transferFinanceRows";
 
 
 interface Props {
@@ -160,6 +168,33 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
     },
   });
 
+  // ChecksOps sends from this check (wallet or bank). A send writes payment_transfers legs and no
+  // disbursement_splits row, so without this read a check paid out by a send showed $0 disbursed.
+  // This organization's own legs only: a partner's onward sends from a shared check are not ours.
+  const { data: sendLegs = [] } = useQuery({
+    queryKey: ["funds-tab-sends", checkIntakeItemId, tenant?.id],
+    enabled: !!checkIntakeItemId && !!tenant?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("payment_transfers")
+        .select(CHECK_SEND_LEG_COLUMNS)
+        .eq("check_id", checkIntakeItemId)
+        .eq("tenant_id", tenant!.id)
+        .in("leg_role", [...CHECK_SEND_LEG_ROLES])
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as unknown as CheckSendLeg[];
+    },
+  });
+
+  // Names of the organizations those sends went to (the leg's recorded name is the fallback).
+  const sendOrganizationIds = [...new Set(sendLegs.map((leg) => leg.destination_tenant_id).filter(Boolean) as string[])].sort();
+  const { data: sendOrganizationNames } = useQuery({
+    queryKey: ["funds-tab-send-organizations", sendOrganizationIds.join(",")],
+    enabled: sendOrganizationIds.length > 0,
+    queryFn: () => fetchOrganizationNames(supabase, sendOrganizationIds),
+  });
+
   // Recurring recipients — distinct external recipients this tenant has paid before
   const { data: recurringRecipients = [] } = useQuery({
     queryKey: ["recurring-recipients", tenant?.id],
@@ -193,9 +228,13 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
   const outgoingSplits = outgoingBatches.flatMap((b: any) =>
     (b.disbursement_splits ?? []).map((s: any) => ({ ...s, batch_id: b.id }))
   );
+  // Released from this check: recorded disbursements (splits) plus ChecksOps sends, as the server
+  // counts them (SQL 150).
+  const sentRows = releasedSendRows(sendLegs, sendOrganizationNames);
+  const totalSent = releasedSendCents(sendLegs) / 100;
   const totalDisbursed = toCents(outgoingSplits
     .filter((s: any) => s.status !== "failed" && s.status !== "cancelled" && s.status !== "returned")
-    .reduce((sum: number, s: any) => sum + toCents(Number(s.amount || 0)), 0));
+    .reduce((sum: number, s: any) => sum + toCents(Number(s.amount || 0)), 0) + totalSent);
 
   const receivedFromPayments = toCents(
     incomingPayments
@@ -315,12 +354,41 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
           <CardContent className="pt-3 pb-3 space-y-3">
             <div className="space-y-1 text-xs">
               <div className="flex justify-between"><span className="text-muted-foreground">Funds received</span><span>${totalReceived.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Disbursed</span><span className="text-blue-600">− ${totalDisbursed.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span></div>
-              <div className="border-t pt-1 flex justify-between text-sm font-medium"><span>Available for disbursement</span><span className="text-emerald-600">${availableForDisbursement.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Released</span><span className="text-blue-600">− ${totalDisbursed.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span></div>
+              {/* What is left on the check is this organization's profit on it; every later release
+                  from the check lowers it (owner, 2026-11-29). */}
+              <div className="border-t pt-1 flex justify-between text-sm font-medium">
+                <span>
+                  Profit so far
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    ({((availableForDisbursement / totalReceived) * 100).toFixed(1)}%)
+                  </span>
+                </span>
+                <span className="text-emerald-600">${availableForDisbursement.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground">Funds received less everything released from this check. It is also what can still be released.</p>
             </div>
 
-            {outgoingSplits.length > 0 && (
+            {(sentRows.length > 0 || outgoingSplits.length > 0) && (
               <div className="border-t pt-2 space-y-1">
+                <p className="text-[11px] font-medium text-muted-foreground">Released to</p>
+                {sentRows.map((row) => (
+                  <div key={row.key} className="flex items-center justify-between text-[11px]">
+                    <span className="truncate text-muted-foreground">
+                      {row.recipientName}
+                      <span className="ml-1 text-muted-foreground/70">· {row.methodLabel}</span>
+                      {row.at && <span className="ml-1 text-muted-foreground/70">· {format(new Date(row.at), "MMM d")}</span>}
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <span>${(row.amountCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
+                      <Badge variant="outline" className={`text-[9px] ${
+                        row.settled ? "text-emerald-600 border-emerald-500/30 bg-emerald-500/10" : "text-blue-600 border-blue-500/30 bg-blue-500/10"
+                      }`}>
+                        {row.settled ? "settled" : "in transit"}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
                 {outgoingSplits.map((s: any) => (
                   <div key={s.id} className="flex items-center justify-between text-[11px]">
                     <span className="truncate text-muted-foreground">
@@ -459,6 +527,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
               carrierName={carrierName}
               onComplete={() => {
                 // Refresh disbursement totals then decide whether to keep the console open for the remainder.
+                qc.invalidateQueries({ queryKey: ["funds-tab-sends", checkIntakeItemId, tenant?.id] });
                 qc.invalidateQueries({ queryKey: ["funds-tab-disbursements", checkIntakeItemId, tenant?.id] }).then(() => {
                   // Give the query a tick to settle before deciding — if funds remain the console re-renders with the new remainder.
                   setTimeout(() => {
