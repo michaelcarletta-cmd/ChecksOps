@@ -35,6 +35,21 @@ type CostRates = {
   moov_same_day_cents?: number;
 };
 
+/**
+ * All-time check activity for one organization (or the totals). A figure is null when its read
+ * failed: shown as a dash, never as 0.
+ */
+type CheckActivity = {
+  checks_received_count?: number | null;
+  checks_received_cents?: number | null;
+  checks_deposited_count?: number | null;
+  checks_deposited_cents?: number | null;
+  checks_deposited_undated_count?: number | null;
+  checks_released_cents?: number | null;
+  checks_released_sent_cents?: number | null;
+  checks_released_recorded_cents?: number | null;
+};
+
 type CostBasis = {
   estimated?: boolean;
   rates?: CostRates[];
@@ -64,7 +79,8 @@ type TreasuryResponse = {
   pnl: {
     totals: Bucket;
     months: (Bucket & { month: string })[];
-    tenants: (Bucket & { tenant_id: string; tenant_name: string })[];
+    tenants: (Bucket & CheckActivity & { tenant_id: string; tenant_name: string })[];
+    check_activity?: { scope?: string; totals?: CheckActivity; notes?: string[] };
     cost_basis?: CostBasis;
     sources_unavailable?: string[];
   };
@@ -126,9 +142,43 @@ const SOURCE_LABELS: Record<string, string> = {
   collected_revenue: "collected revenue",
   payouts: "payouts",
   check_deposits: "check processing",
+  check_activity: "checks received and deposited",
+  check_releases_sent: "payments sent from checks",
+  check_releases_recorded: "payments recorded on checks",
   test_account_flag: "the test organization filter",
 };
 const sourceLabel = (source: string) => SOURCE_LABELS[source] ?? String(source).replace(/[-_]/g, " ");
+
+/** Money or a count that may be missing: a dash when the response does not carry it. */
+const maybeMoney = (cents: unknown) => (isAmount(cents) ? money(cents) : "—");
+const maybeChecks = (n: unknown) => (isAmount(n) ? plural(n, "check", "checks") : "—");
+/** An organization (or the totals) with any all-time check figure to show. */
+const hasCheckActivity = (row?: CheckActivity | null) =>
+  !!row &&
+  [row.checks_received_count, row.checks_deposited_count, row.checks_released_cents].some(
+    (value) => value === null || (isAmount(value) && value > 0),
+  );
+
+/** Received, deposited and released cells for one organization or the totals row. */
+function CheckActivityCells({ row }: { row: CheckActivity }) {
+  const undated = isAmount(row.checks_deposited_undated_count) ? row.checks_deposited_undated_count : 0;
+  return (
+    <>
+      <TableCell className="text-right">
+        {maybeMoney(row.checks_received_cents)}
+        <p className="text-xs text-muted-foreground">{maybeChecks(row.checks_received_count)}</p>
+      </TableCell>
+      <TableCell className="text-right">
+        {maybeMoney(row.checks_deposited_cents)}
+        <p className="text-xs text-muted-foreground">{maybeChecks(row.checks_deposited_count)}</p>
+        {undated > 0 && (
+          <p className="text-xs text-amber-600">{undated} without a deposit date</p>
+        )}
+      </TableCell>
+      <TableCell className="text-right">{maybeMoney(row.checks_released_cents)}</TableCell>
+    </>
+  );
+}
 
 /** The check and disbursement counts behind a row's cost, as muted sub-lines. */
 function CostCells({ row }: { row: Bucket }) {
@@ -194,6 +244,9 @@ export function PlatformTreasuryPanel() {
   const totals = pnl?.totals;
   const margin =
     totals && totals.revenue_cents > 0 ? (totals.profit_cents / totals.revenue_cents) * 100 : 0;
+  const checkActivityRows = (pnl?.tenants ?? [])
+    .filter((t) => hasCheckActivity(t))
+    .sort((a, b) => Number(b.checks_received_cents ?? 0) - Number(a.checks_received_cents ?? 0));
   const totalCheckCost = checkCost(totals);
   const totalDisbursementCost = disbursementCost(totals);
   const hasCostSplit = totalCheckCost !== null || totalDisbursementCost !== null;
@@ -452,6 +505,54 @@ export function PlatformTreasuryPanel() {
           ) : (
             <p className="text-sm text-muted-foreground">No organization activity recorded yet.</p>
           )}
+        </CardContent>
+      </Card>
+
+      {/* All-time check activity per organization (owner, 2026-11-29: "All time totals", "Do not
+          count returned", "completed payments only"). Its own card: these figures are not the
+          12 months of the tables above. */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Check activity by organization</CardTitle>
+          <CardDescription>
+            All time, not the last 12 months. Each check is counted once, under the organization that owns it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto space-y-3">
+          {checkActivityRows.length ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Organization</TableHead>
+                  <TableHead className="text-right">Checks received</TableHead>
+                  <TableHead className="text-right">Checks deposited</TableHead>
+                  <TableHead className="text-right">Released from checks</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {checkActivityRows.map((t) => (
+                  <TableRow key={t.tenant_id}>
+                    <TableCell className="max-w-[220px] truncate">{t.tenant_name}</TableCell>
+                    <CheckActivityCells row={t} />
+                  </TableRow>
+                ))}
+                {pnl?.check_activity?.totals && (
+                  <TableRow className="font-medium">
+                    <TableCell>All organizations</TableCell>
+                    <CheckActivityCells row={pnl.check_activity.totals} />
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {pnl?.check_activity ? "No checks recorded yet." : "Check activity is not available from the server yet."}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            A check the bank returned is not counted as deposited. Released counts completed payments from a check and
+            payments recorded as made outside ChecksOps; a payment still on its way is not included yet.
+          </p>
         </CardContent>
       </Card>
     </div>
