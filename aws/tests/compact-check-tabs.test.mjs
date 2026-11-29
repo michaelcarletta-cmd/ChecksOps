@@ -66,7 +66,8 @@ test('Endorsing, Ready for Deposit and Deposited use the compact list, not a wid
 });
 
 test('lane rows keep their stage info, actions and click behaviour', () => {
-  assert.match(lane, /getTabStatusLabel\(check, activeTab\)/);
+  // The stage pill is gone from lane rows: the lane title names the stage (owner, 2026-11-29).
+  assert.doesNotMatch(lane, /getTabStatusLabel\(check, activeTab\)/);
   assert.match(lane, /claimFileStageDetails\(group, hideReadySignal\)/);
   assert.match(page, /endorsements received/);
   assert.match(lane, /<CheckValidityBadge issueDate=\{check\.issue_date\}/);

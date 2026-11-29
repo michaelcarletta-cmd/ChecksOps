@@ -291,12 +291,9 @@ import {
   isMirroredCheck,
   lifecycleRank,
   getEffectiveStatus,
-  prettifyStatus,
   getEffectiveStatusLabel,
   getLatestCheckAltDeposit,
   getCheckAltStatus,
-  getTabStatusLabel,
-  getTabStatusClass,
   extractInsuredName,
   statusColors,
   recommendationConfig,
@@ -2365,9 +2362,7 @@ export default function CheckCommandCenter() {
                             }
                             pills={
                               <>
-                                <Badge className={`text-[10px] ${getTabStatusClass(check, activeTab)}`}>
-                                  {getTabStatusLabel(check, activeTab)}
-                                </Badge>
+                                {/* No stage pill: the lane title already names the stage (owner, 2026-11-29). */}
                                 {payeeCount > 0 && (
                                   <Badge variant="outline" className="text-[10px]">
                                     {payeeCount} payee{payeeCount > 1 ? "s" : ""}{check.is_multi_payee ? " · Multi" : ""}
@@ -3016,6 +3011,7 @@ function CheckDetailPanel({
 }) {
   const { requireStepUp } = useStepUp();
   const [detailTab, setDetailTab] = useState(initialTab ?? "overview");
+  const isMobileDetail = useIsMobile();
   const [undoing, setUndoing] = useState(false);
   const [reuploadingBack, setReuploadingBack] = useState(false);
   const [preparingDepositPrint, setPreparingDepositPrint] = useState(false);
@@ -4006,14 +4002,8 @@ function CheckDetailPanel({
     <>
     <Card className="overflow-hidden" data-check-settle={loadedAfterSkeletonRef.current ? "" : undefined}>
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base">Check #{check.check_number ?? "Pending"}</CardTitle>
-          <div className="flex items-center gap-2">
-            <Badge className={statusColors[check.status] ?? ""}>
-              {prettifyStatus(check.status)}
-            </Badge>
-          </div>
-        </div>
+        {/* No status badge here: the lane the check was opened from already says its stage (owner, 2026-11-29). */}
+        <CardTitle className="text-base">Check #{check.check_number ?? "Pending"}</CardTitle>
         <DuplicateCheckBanner duplicates={checkDuplicates} />
         <div className="flex flex-wrap gap-2 mt-2">
           <ViewCheckImageButton
@@ -4023,6 +4013,7 @@ function CheckDetailPanel({
             backImageOriginalPath={((check as any)?.back_image_original_path as string | null) ?? null}
             backImageDepositPath={((check as any)?.back_image_deposit_path as string | null) ?? null}
             checkNumber={check.check_number}
+            label="Check images"
             size="sm"
             variant="outline"
             className="h-7 text-xs"
@@ -4038,24 +4029,11 @@ function CheckDetailPanel({
               <Share2 className="h-3 w-3" /> Share
             </Button>
           )}
-          {!isSharedView && (
-            <AdminDeleteCheckButton
-              checkId={checkId}
-              checkNumber={check.check_number}
-              onDeleted={() => {
-                onRefresh();
-                qc.invalidateQueries({ queryKey: ["check-intake-items"] });
-                qc.invalidateQueries({ queryKey: ["check-dashboard-counts"] });
-                onDeleted?.();
-              }}
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs"
-            />
-          )}
+          {/* Delete Check is not here: it sits under "Admin tools" at the bottom of the panel, where it
+              is not tapped by accident (owner, 2026-11-29). */}
         </div>
 
-        {/* Inline front-of-check thumbnail removed — the "View Check Images"
+        {/* Inline front-of-check thumbnail removed — the "Check images"
             button at the top of the panel is the single entry point for check
             imagery. */}
         {check.carrier_name && (
@@ -4164,11 +4142,43 @@ function CheckDetailPanel({
       </CardHeader>
       <CardContent className="p-0">
         <Tabs value={detailTab} onValueChange={setDetailTab}>
-          <div className="w-full overflow-x-auto scrollbar-hide">
+          {/* Phones: Overview stays a tab; every other section is in one menu beside it (owner, 2026-11-29). */}
+          {isMobileDetail && (
+            <div className="flex items-center gap-2 bg-muted px-2 py-1.5" data-check-detail-mobile-tabs="">
+              <Button
+                type="button"
+                size="sm"
+                variant={detailTab === "overview" ? "secondary" : "ghost"}
+                className="h-8 text-xs shrink-0"
+                aria-pressed={detailTab === "overview"}
+                onClick={() => setDetailTab("overview")}
+              >
+                Overview
+              </Button>
+              <Select value={detailTab === "overview" ? "" : detailTab} onValueChange={setDetailTab}>
+                <SelectTrigger className="h-8 text-xs flex-1 min-w-0" aria-label="Other sections of this check">
+                  <SelectValue placeholder="More sections" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="endorsements" className="text-xs">
+                    Endorsements{pendingEndorsements.length > 0 ? ` (${pendingEndorsements.length})` : ""}
+                  </SelectItem>
+                  <SelectItem value="funds" className="text-xs">
+                    Funds{incomingPaymentCount > 0 ? ` (${incomingPaymentCount})` : ""}
+                  </SelectItem>
+                  <SelectItem value="files" className="text-xs">Files</SelectItem>
+                  <SelectItem value="partners" className="text-xs">Partners</SelectItem>
+                  <SelectItem value="schedule" className="text-xs">Project Schedule</SelectItem>
+                  {showAuditTab && <SelectItem value="audit" className="text-xs">Audit</SelectItem>}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div className={isMobileDetail ? "hidden" : "w-full overflow-x-auto scrollbar-hide"}>
             <TabsList className="w-max min-w-full rounded-none flex-nowrap justify-start">
               <TabsTrigger value="overview" className="text-xs whitespace-nowrap px-2 sm:px-3">Overview</TabsTrigger>
               <TabsTrigger value="endorsements" className="text-xs whitespace-nowrap px-2 sm:px-3">
-                Payee Endorsements
+                Endorsements
                 {pendingEndorsements.length > 0 && (
                   <span className="ml-1 bg-amber-500/30 text-amber-400 rounded-full text-[9px] px-1.5">
                     {pendingEndorsements.length}

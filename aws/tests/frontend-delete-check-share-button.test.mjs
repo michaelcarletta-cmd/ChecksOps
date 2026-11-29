@@ -31,7 +31,9 @@ test('Share-adjacent and Admin tools Delete both invoke the accepted admin_delet
   assert.match(button, /if \(!canDelete\) return null/);
   assert.match(button, /\(row\) => !tenantId \|\| String\(row\.tenant_id\) === String\(tenantId\),/);
   assert.doesNotMatch(button, /row\.role/);
-  assert.equal((ccc.match(/<AdminDeleteCheckButton/g) || []).length >= 3, true);
+  // Two places since 2026-11-29: the queue row and Admin tools. The owner had the one in the check
+  // header removed ("Move the delete button somewhere where a user will not accidentally click it").
+  assert.equal((ccc.match(/<AdminDeleteCheckButton/g) || []).length, 2);
 });
 
 test('successful queue deletion invalidates intake + dashboard queries and removes the current item', () => {
