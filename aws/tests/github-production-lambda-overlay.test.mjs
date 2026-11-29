@@ -194,7 +194,22 @@ const PLATFORM_PNL_PER_ITEM_COST_RELS = [PLATFORM_PNL_PER_ITEM_COST_REL, PLATFOR
 const PLATFORM_PNL_CHECK_ACTIVITY_REL = 'aws/tests/fixtures/production-platform-pnl-check-activity-manifest-2026-11-29.json';
 const PLATFORM_PNL_CHECK_ACTIVITY = JSON.parse(fs.readFileSync(path.join(ROOT, PLATFORM_PNL_CHECK_ACTIVITY_REL), 'utf8'));
 const PLATFORM_PNL_PER_ITEM_COST_APPLIED_BYTES = PLATFORM_PNL_CHECK_ACTIVITY.members['providers/parity/platform-finance.mjs'].live_sha256;
-const platformPnlCheckActivityPre = (plan) => {
+// Applied 2026-11-29 (production run 46313787492, VERIFIED): the row expects the applied bytes and names the applied
+// record, which chains to the planning manifest. platformPnlCheckActivityRecordPre reads the row as it stood before that
+// apply; PLATFORM_PNL_CHECK_ACTIVITY_RELS names the row in either state.
+const PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL = 'aws/tests/fixtures/production-platform-pnl-check-activity-applied-manifest-2026-11-29.json';
+const PLATFORM_PNL_CHECK_ACTIVITY_RELS = [PLATFORM_PNL_CHECK_ACTIVITY_REL, PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL];
+const platformPnlCheckActivityRecordPre = (plan) => {
+  const record = JSON.parse(fs.readFileSync(path.join(ROOT, PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL), 'utf8'));
+  for (const [name, entry] of Object.entries(record.members)) {
+    if (plan.members[name]?.manifest !== PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL) continue;
+    assert.equal(entry.previous_manifest, PLATFORM_PNL_CHECK_ACTIVITY_REL, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: PLATFORM_PNL_CHECK_ACTIVITY.members[name].live_sha256, manifest: entry.previous_manifest };
+  }
+  return plan;
+};
+const platformPnlCheckActivityPre = (plan0) => {
+  const plan = platformPnlCheckActivityRecordPre(plan0);
   for (const [name, entry] of Object.entries(PLATFORM_PNL_CHECK_ACTIVITY.members)) {
     if (plan.members[name]?.manifest !== PLATFORM_PNL_CHECK_ACTIVITY_REL) continue;
     plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
@@ -11557,7 +11572,8 @@ test('Platform Finance P&L provider cost from per-item fees only (2026-11-26, pl
   // The row has moved on to the check activity REPLACE (2026-11-29, planning only) from the bytes this plan applied
   // (production run 45819277560): the row is read as it stood before that plan (rowBeforeCheckActivity), and those
   // applied bytes (accepted) stand for main's.
-  const checkActivityMovedOn = PLAN.members[MEMBER].manifest === PLATFORM_PNL_CHECK_ACTIVITY_REL;
+  // (Applied 2026-11-29, production run 46313787492: the applied record is read back to the plan it applied.)
+  const checkActivityMovedOn = PLATFORM_PNL_CHECK_ACTIVITY_RELS.includes(PLAN.members[MEMBER].manifest);
   const onMain = sha(`aws/functions/api/${MEMBER}`);
   const accepted = checkActivityMovedOn ? PLATFORM_PNL_PER_ITEM_COST_APPLIED_BYTES : onMain;
   const rowBeforeCheckActivity = platformPnlCheckActivityPre(structuredClone(PLAN)).members[MEMBER];
@@ -11683,7 +11699,11 @@ test('Platform Finance P&L check activity per organization (2026-11-29, planning
   assert.deepEqual(manifest.members, { [MEMBER]: { live_sha256: applied, accepted_sha256: onMain, operation: 'replace', previous_manifest: PREVIOUS_REL } });
   assert.notEqual(onMain, applied);
   // No hold: no SQL before it.
-  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied, sql_before: null, manifest: PLATFORM_PNL_CHECK_ACTIVITY_REL });
+  // Applied 2026-11-29 (production run 46313787492): the row expects main's bytes and names the applied record, which
+  // chains to this planning manifest; read the row back as it stood before the apply.
+  const record = JSON.parse(fs.readFileSync(path.join(ROOT, PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL), 'utf8'));
+  const beforeApply = { ...PLAN.members[MEMBER], expected_live_sha256: manifest.members[MEMBER].live_sha256, manifest: record.members[MEMBER].previous_manifest };
+  assert.deepEqual(beforeApply, { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied, sql_before: null, manifest: PLATFORM_PNL_CHECK_ACTIVITY_REL });
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
   assert.ok(manifest.notes.includes(`${MEMBER} REPLACE ${applied.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
@@ -11692,9 +11712,12 @@ test('Platform Finance P&L check activity per organization (2026-11-29, planning
   // Read back, the row is the applied record's.
   assert.deepEqual(platformPnlCheckActivityPre(structuredClone(PLAN)).members[MEMBER],
     { operation: 'replace', accepted_sha256: applied, expected_live_sha256: applied, sql_before: null, manifest: PREVIOUS_REL });
-  // Inspect: the applied bytes are READY, main's bytes ALREADY_ACCEPTED, any other bytes a reconciliation stop.
+  // Inspect (as the row stood before the apply): the applied bytes are READY, main's bytes ALREADY_ACCEPTED, any other
+  // bytes a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: applied }) });
+  const planBeforeApply = platformPnlCheckActivityRecordPre(structuredClone(PLAN));
+  assert.deepEqual(planBeforeApply.members[MEMBER], beforeApply);
+  const ready = await run(inspect, { root: ROOT, plan: planBeforeApply, inspectLive: liveFor(MEMBER, { sha256: applied }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
   assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
@@ -11721,4 +11744,28 @@ test('Platform Finance P&L check activity per organization (2026-11-29, planning
   assert.equal(source.includes('shared_checks'), false);
   // The read model is still read-only: no statement that writes.
   assert.equal(/\b(INSERT INTO|UPDATE public\.|DELETE FROM)\b/.test(source), false);
+  // The record (2026-11-29): main's bytes are live and the row expects them; the bytes it replaced are now refused.
+  assert.equal(record.workstream_id, 'production-platform-pnl-check-activity-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.match(record.authorization, /^Record only \(2026-11-29\)/);
+  assert.equal(record.live_lambda, 'checksops-production-prep-api');
+  assert.deepEqual(record.members, { [MEMBER]: { live_sha256: onMain, accepted_sha256: onMain, operation: 'replace', previous_manifest: PLATFORM_PNL_CHECK_ACTIVITY_REL } });
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: onMain, sql_before: null, manifest: PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL });
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  await assert.rejects(
+    run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: applied }) }),
+    (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+  );
+  for (const runId of ['46302857892', '46304085370', '46304637855', '46304646014', '46313787492', '46314280322']) {
+    assert.match(record.notes, new RegExp(`\\b${runId}\\b`), runId);
+    assert.match(PLAN.notes, new RegExp(runId), runId);
+  }
+  for (const text of ['8765844d0bfc492068fc4195646d248ccdce3bb9', '"DEPLOY providers/parity/platform-finance.mjs TO PRODUCTION"', '"deploy it to staging"',
+    'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/46304085370', '0BAQzmST+x//JqZcPFX6jdkgDS6lKSlsZBMgHK4qV1o=',
+    '55fc8834-701f-4d10-8bc2-641beed8aef5', 'Ow+f7wgrzyV0genfcBgOnFab1Y0B1x9U7P2Z0BYYkQo=', 'd290cc5d-978e-40a3-a7d4-8f7c3162bf2e', 'VERIFIED',
+    'ALREADY_ACCEPTED', '2b45183ae7cc67fc21363090db8c3c4d83d38318c3e230a6dc5718bfd64e3476', '6790 other members preserved', 'errors []',
+    'as observed by the operator', 'Not read for this record', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(text), text);
+  }
+  assert.ok(PLAN.notes.includes(`Recorded in ${PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL}. The row expects the applied bytes and names the Platform Finance P&L check activity per organization applied record.`));
 });
