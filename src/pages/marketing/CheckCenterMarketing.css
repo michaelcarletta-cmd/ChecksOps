@@ -104,7 +104,8 @@
 .co-landing .stats { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .co-landing .stat { display: grid; gap: 4px; }
 .co-landing .stat b { font-family: var(--co-display); font-weight: 800; font-size: 1.9rem; letter-spacing: -0.025em; line-height: 1.15; }
-.co-landing .stat span { color: var(--ink-soft); font-size: 0.95rem; }
+/* Direct child only: the counted figure renders spans inside <b>, which must keep the figure's size. */
+.co-landing .stat > span { color: var(--ink-soft); font-size: 0.95rem; }
 .co-landing blockquote { margin: 0; padding-left: 18px; border-left: 3px solid var(--olive); font-size: 1.15rem; max-width: 44rem; }
 .co-landing blockquote footer { margin-top: 8px; font-size: 0.92rem; color: var(--ink-soft); }
 
