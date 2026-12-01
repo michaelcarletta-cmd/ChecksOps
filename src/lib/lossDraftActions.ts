@@ -42,6 +42,30 @@ export const monitoringTypeOf = (value: unknown): LossDraftMonitoringType =>
 export const monitoringTypeLabel = (value: LossDraftMonitoringType): string =>
   value === "monitored" ? "Monitored" : "Not Monitored";
 
+/**
+ * Escrow and draws belong to monitored loss drafts only (owner 2026-12-01: "Unless the check is
+ * deemed monitored, funds or loss draft section should not show loss draft escrow or draws").
+ * The recorded amounts stay stored on a not-monitored draft; they are only left out of what is
+ * shown and summed, and come back when the draft is set to Monitored again.
+ */
+export const isMonitoredLossDraft = (draft: { monitoring_type?: unknown } | null | undefined): boolean =>
+  !!draft && monitoringTypeOf(draft.monitoring_type) === "monitored";
+
+/**
+ * The loss drafts whose escrow a check's Funds tab shows and sums: the monitored ones among the
+ * drafts read for the check and its claim. A check whose own loss draft(s) are all not monitored
+ * shows none, even when another check of the same claim is monitored.
+ */
+export function escrowLossDraftsForCheck<T extends { monitoring_type?: unknown; check_intake_item_id?: string | null }>(
+  drafts: T[],
+  checkIntakeItemId?: string | null,
+): T[] {
+  const monitored = drafts.filter(isMonitoredLossDraft);
+  if (!checkIntakeItemId) return monitored;
+  const own = drafts.filter((d) => d.check_intake_item_id === checkIntakeItemId);
+  return own.length > 0 && !own.some(isMonitoredLossDraft) ? [] : monitored;
+}
+
 const nonEmpty = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
 

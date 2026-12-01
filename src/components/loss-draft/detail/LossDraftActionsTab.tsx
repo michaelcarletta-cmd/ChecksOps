@@ -231,6 +231,8 @@ export function LossDraftActionsTab({ lossDraftId, draft, onChanged, onClosed }:
         withMonitoringType(old as unknown as Record<string, unknown> | undefined, saved) as unknown as LossDraftRecord | undefined);
       qc.invalidateQueries({ queryKey: ["loss-draft-dashboard"] });
       qc.invalidateQueries({ queryKey: ["claim-loss-draft-workflow"] });
+      // The check's Funds tab shows escrow for monitored drafts only (ClaimCashFlowCard).
+      qc.invalidateQueries({ queryKey: ["claim-loss-drafts"] });
       onChanged();
     } finally {
       setSavingMonitoring(null);

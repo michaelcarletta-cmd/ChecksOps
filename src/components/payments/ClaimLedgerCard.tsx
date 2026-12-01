@@ -659,12 +659,15 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
     Number(s.ale_rcv || 0)
     - Number(s.ale_recoverable_depreciation || 0)
     - Number(s.ale_non_recoverable_depreciation || 0));
-  // Expected funds = full RCV across every category (+ any known supplement).
-  // Deductible and non-recoverable/withheld amounts (e.g. Ordinance & Law paid
-  // when incurred) are shown in the breakdown but must NOT reduce the target —
-  // otherwise a claim can look "fully funded" while money is still outstanding.
+  // Expected funds = full RCV across every category, less non-recoverable
+  // depreciation (+ any known supplement). Non-recoverable depreciation is never
+  // released by the carrier, so it is not expected and not outstanding (owner
+  // 2026-12-01); the entered amount stays in the breakdown. Deductible and
+  // withheld amounts (e.g. Ordinance & Law paid when incurred) are shown in the
+  // breakdown but must NOT reduce the target — otherwise a claim can look
+  // "fully funded" while money is still outstanding.
   // The Checks "Outstanding" tab lists the same figures (claimLedgerTotals.ts).
-  const { totalRecDep, totalRcv, totalDeductible, totalExpected } = claimLedgerExpected(s);
+  const { totalRecDep, totalRcv, totalNonRecDep, totalDeductible, totalExpected } = claimLedgerExpected(s);
 
 
   const totalReceived = fundsReceivedFromScopedIntakeRows(siblingChecks);
@@ -842,6 +845,13 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
           </div>
         )}
 
+        {totalNonRecDep > 0 && (
+          <p className="text-[10px] text-muted-foreground">
+            Non-recoverable depreciation of {fmt(totalNonRecDep)} is never released by insurance, so it is not
+            counted as expected or outstanding.
+          </p>
+        )}
+
         {/* Settlement breakdown */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -868,7 +878,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
                   <div className="divide-y divide-border/50">
                     <Row label="Replacement Cost Value" amount={c.rcv} />
                     {c.recDep > 0 && <Row label="Recoverable Depreciation" amount={-c.recDep} />}
-                    {c.nonRecDep > 0 && <Row label="Non-Recoverable Depreciation" amount={-c.nonRecDep} />}
+                    {c.nonRecDep > 0 && <Row label="Non-Recoverable Depreciation (not outstanding)" amount={-c.nonRecDep} />}
                     {c.deductible > 0 && <Row label="Deductible" amount={-c.deductible} />}
                   </div>
                 </div>
