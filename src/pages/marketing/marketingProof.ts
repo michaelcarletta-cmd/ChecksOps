@@ -1,13 +1,13 @@
 /**
- * Real-world proof for the marketing home page. Every list below is EMPTY on purpose:
- * each section renders nothing until real, permitted entries are added here. Never add
- * placeholder quotes, sample numbers or a stand-in founder.
+ * Real-world proof for the marketing home page. Only real, permitted entries go here; a list
+ * that is still empty renders nothing. Never add placeholder quotes, sample numbers or a
+ * stand-in founder.
  */
 
 export interface Testimonial {
   /** One specific outcome in the customer's words, e.g. a check found or a draw released faster. */
   quote: string;
-  /** First name and last initial, as the customer approved. */
+  /** The name as the customer approved it (first name, or first name and last initial). */
   name: string;
   role: string;
   firm: string;
@@ -15,9 +15,17 @@ export interface Testimonial {
   photoUrl?: string;
 }
 
-// TODO(owner): add 3 to 5 one-line testimonials from deployed firms (first name, firm, role,
-// photo where permitted, one specific outcome). The wall stays hidden while this is empty.
-export const TESTIMONIALS: Testimonial[] = [];
+// Owner supplied, verbatim (2026-12-01). The home page shows the first entry under the hero.
+// TODO(owner): add more testimonials from deployed firms as they are permitted.
+export const TESTIMONIALS: Testimonial[] = [
+  {
+    quote:
+      "Was excited to see another option to process all the insurance checks we handle. We have been able to get the money faster, jobs done quicker, and P&L tracked correctly. It was the right decision to switch to ChecksOps.",
+    name: "Austin",
+    firm: "C1C",
+    role: "Contractor",
+  },
+];
 
 export interface UsageStat {
   /** The number as published, e.g. "12". */
@@ -26,11 +34,14 @@ export interface UsageStat {
   label: string;
 }
 
-// TODO(owner): add real deployment numbers (firms live, checks processed, dollars in claim
-// checks tracked) and set USAGE_STATS_UPDATED_ON. The strip stays hidden while this is empty.
-export const USAGE_STATS: UsageStat[] = [];
-/** Date the usage numbers were last checked, e.g. "November 6, 2026". Shown with the strip. */
-export const USAGE_STATS_UPDATED_ON = "";
+// Owner supplied (2026-12-01). The strip stays hidden unless this list and
+// USAGE_STATS_UPDATED_ON are both set.
+export const USAGE_STATS: UsageStat[] = [
+  { value: "Over $1,000,000", label: "processed using ChecksOps" },
+  { value: "24–48 hours", label: "to process a claim check" },
+];
+/** Date the usage numbers were last checked, e.g. "November 6, 2026". */
+export const USAGE_STATS_UPDATED_ON = "December 1, 2026";
 
 export interface Founder {
   name: string;
