@@ -20,7 +20,7 @@ import { CheckStakeholdersManager } from "./CheckStakeholdersManager";
 import { usePaymentProviderEligibility } from "@/hooks/usePaymentProviderEligibility";
 import { useWallet } from "@/hooks/useWallet";
 import { useStepUp } from "@/hooks/useStepUp";
-import { sendPayment, SendPaymentError, type SendRecipient } from "@/lib/payments/sends";
+import { PAYMENT_SUCCESS_TITLE, sendPayment, SendPaymentError, type SendRecipient } from "@/lib/payments/sends";
 import {
   ExternalDisbursementError,
   newExternalDisbursementKey,
@@ -513,10 +513,9 @@ export function DisbursementConsole({
           }
         };
         // A long send is finished in steps; each step continues the same payment.
-        let result;
         for (let step = 0; ; step += 1) {
           try {
-            result = await attempt();
+            await attempt();
             break;
           } catch (error) {
             if (error instanceof SendPaymentError && error.code === "send_incomplete" && step < 8) continue;
@@ -525,7 +524,9 @@ export function DisbursementConsole({
         }
         pendingSend.current = null;
         setSendOpen(false);
-        return { rail: "moov" as const, note: result.message ?? null };
+        // Owner, 2026-12-01: "we are choosing same day or next day, change the wording to Payment
+        // Successful". The server's own success note is not shown (PAYMENT_SUCCESS_TITLE).
+        return { rail: "moov" as const, note: null };
       }
 
       // External payments to a partner are recorded against the partner's payout account
@@ -579,8 +580,8 @@ export function DisbursementConsole({
     },
     onSuccess: (result: any) => {
       toast({
-        title: result?.rail === "external" ? "External payment recorded" : "Payment sent",
-        description: result?.note ?? "Credits are on their way to each account.",
+        title: result?.rail === "external" ? "External payment recorded" : PAYMENT_SUCCESS_TITLE,
+        description: result?.note ?? undefined,
       });
       qc.invalidateQueries({ queryKey: ["disbursement-batch-history", checkIntakeItemId ?? depositItemId] });
       qc.invalidateQueries({ queryKey: ["disbursement-batch"] });
@@ -830,8 +831,10 @@ export function DisbursementConsole({
             const isVerified = vStatus === "verified" || vStatus === "admin_override";
             const focused = focusedPayee === String(acct.id).toLowerCase();
             return (
-              <div key={acct.id} className={`flex items-center gap-2 rounded-md transition-colors ${focused ? "bg-accent/60 ring-1 ring-primary/40" : ""}`}>
-                <div className="flex-1 min-w-0">
+              // The row wraps when it is too narrow for the name beside the inputs (a phone): the
+              // amount and percent then sit on their own line, so nothing scrolls sideways.
+              <div key={acct.id} className={`flex flex-wrap items-center gap-2 rounded-md transition-colors ${focused ? "bg-accent/60 ring-1 ring-primary/40" : ""}`}>
+                <div className="flex-1 min-w-[9rem]">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <p className="text-xs font-medium truncate">
                       {acct.nickname}
@@ -889,14 +892,14 @@ export function DisbursementConsole({
                     {acct.custname || acct.homeowner_name || "Payment account connected"}
                   </p>
                 </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
                   <span className="text-xs text-muted-foreground">$</span>
                   <Input
                     type="number"
                     min="0"
                     step="0.01"
                     placeholder="0.00"
-                    className="h-8 w-24 text-sm text-right"
+                    className="h-8 w-36 text-sm text-right tabular-nums"
                     aria-label={`Amount for ${acct.nickname}`}
                     ref={(el) => {
                       const k = String(acct.id).toLowerCase();

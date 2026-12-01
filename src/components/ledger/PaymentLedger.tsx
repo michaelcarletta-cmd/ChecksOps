@@ -158,15 +158,23 @@ export function PaymentLedger() {
     [incomingTransfers, dateFilters],
   );
 
+  // A ChecksOps send is a payment_transfers leg, not a split; its check comes with the legs.
+  const sendRows = useMemo(
+    () => inRange(sendLedgerRows(sentLegs), (r) => r.created_at, dateFilters),
+    [sentLegs, dateFilters],
+  );
+
   // Customer (insured) name of each payment's source check, same rule as the Deposited Checks report.
+  // Owner, 2026-12-01: a payment to a partner "only shows the carrier"; it shows "the same customer
+  // and carrier" as a payment recorded outside ChecksOps, so sends are labeled by the same rule.
   const caseInsuredNames = useCaseInsuredNames(
-    depositCaseIds(splitPayments.map((p) => p.disbursement_batches?.check_intake_items)),
+    depositCaseIds([...splitPayments, ...sendRows].map((p) => p.disbursement_batches?.check_intake_items)),
     "payment-ledger",
   );
 
   const payments = useMemo(
     () => [
-      ...splitPayments.map((p) => {
+      ...[...splitPayments, ...sendRows].map((p) => {
         const check = p.disbursement_batches?.check_intake_items;
         if (!check) return p;
         const customerName = depositCustomerName(check, caseInsuredNames);
@@ -174,11 +182,10 @@ export function PaymentLedger() {
         return { ...p, _customerName: customerName, _party: party };
       }),
       ...payrollLedgerRows(payrollRuns),
-      ...inRange(sendLedgerRows(sentLegs), (r) => r.created_at, dateFilters),
     ].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     ),
-    [splitPayments, payrollRuns, sentLegs, dateFilters, caseInsuredNames],
+    [splitPayments, payrollRuns, sendRows, caseInsuredNames],
   );
 
   const filtered = useMemo(() => {

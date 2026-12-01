@@ -46,8 +46,11 @@ export function useSharedCheckSourceSends(tenantIdOverride?: string | null) {
   });
 }
 
-/** The sent check's columns: number and carrier, and what the recipient report's client name reads. */
-export const SEND_CHECK_COLUMNS = `id, check_number, carrier_name, ${CHECK_CLIENT_COLUMNS}`;
+/**
+ * The sent check's columns: number and carrier, what the recipient report's client name reads, and
+ * the case Payment History reads the customer (insured) name from (depositCustomerName).
+ */
+export const SEND_CHECK_COLUMNS = `id, check_number, carrier_name, case_id, ${CHECK_CLIENT_COLUMNS}`;
 
 /** This organization's own send legs Moov accepted (the sender reads its own rows under RLS). */
 export function useSentPaymentLegs() {

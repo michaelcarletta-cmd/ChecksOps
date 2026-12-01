@@ -75,6 +75,8 @@ export interface SendLeg {
 export interface SendLegCheck {
   check_number?: string | null;
   carrier_name?: string | null;
+  /** The check's case: Payment History reads the customer (insured) name from it. */
+  case_id?: string | null;
   claim_id?: string | null;
   detected_claim_number?: string | null;
   payee_line?: string | null;
