@@ -33,21 +33,21 @@ export function faqJsonLd(faq: readonly FaqEntry[]): Record<string, unknown> {
   };
 }
 
-// Home. Plain answers built only from what this site already states (footer disclaimer,
-// money-movement note). Rendered on the page and as FAQPage JSON-LD. No prices: the owner keeps
-// pricing off the public site (2026-11-09).
+// Home. The owner-approved questions and answers of the home page redesign (2026-12-01).
+// Rendered on the page and as FAQPage JSON-LD. No prices: the owner keeps pricing off the public
+// site (2026-11-09).
 export const HOME_FAQ: readonly FaqEntry[] = [
   {
-    q: "Is ChecksOps a bank or a payment processor?",
-    a: "No. ChecksOps is workflow software, not a bank, lender, escrow service, or payment processor. Your company owns the process and controls all communications with carriers, mortgage companies, payees, and banks.",
+    q: "Does ChecksOps talk to the mortgage company or carrier for us?",
+    a: "For mortgage companies, yes. Our mortgage team works the loss draft with the mortgage company for you: documents, draw requests and releases, with every step visible in the claim file. Your team keeps the carrier relationship.",
   },
   {
     q: "Who holds the money in the wallet?",
-    a: "Each organization gets its own wallet, separate and owned by your company. Money movement is powered by Moov, a regulated money services provider, and your company remains the merchant of record.",
+    a: "Your firm does. Each organization gets its own wallet, separate and owned by your company.",
   },
   {
     q: "How long does setup take?",
-    a: "We set up your environment, migrate historical data, and train your team. Most companies are live within two weeks.",
+    a: "We set up your account and train your team, and you start with your next check. Most firms are live within two weeks.",
   },
 ];
 

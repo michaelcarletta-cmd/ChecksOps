@@ -52,7 +52,7 @@ test('the home page carries the FAQ schema for its three visible questions, none
   const json = JSON.parse(html.match(/<script type="application\/ld\+json" id="page-json-ld">(.*?)<\/script>/s)[1]);
   assert.equal(json['@type'], 'FAQPage');
   assert.deepEqual(json.mainEntity.map((q) => q.name), [
-    'Is ChecksOps a bank or a payment processor?',
+    'Does ChecksOps talk to the mortgage company or carrier for us?',
     'Who holds the money in the wallet?',
     'How long does setup take?',
   ]);

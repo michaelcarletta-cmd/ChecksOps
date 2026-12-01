@@ -1,0 +1,153 @@
+/* Home page (CheckCenterMarketing.tsx). Light "ledger paper" page whatever the visitor's app
+   theme: a dark green bar for the logo, one dark product panel in the first screen, then a
+   single column of short sections. Every rule is scoped to .co-landing, so nothing here
+   reaches another page. Fonts are the app's own (Inter, system monospace): the site's CSP
+   allows no external font host. */
+.co-landing {
+  --paper: #f3f5ee;
+  --surface: #ffffff;
+  --ink: #17200f;
+  --ink-soft: #4a5540;
+  --line: #d5dac8;
+  --olive: #55682a;
+  --olive-deep: #2c3a17;
+  --on-olive: #f3f5ee;
+  --amber: #a86a00;
+  --co-display: "Inter", "Arial Narrow", Arial, sans-serif;
+  --co-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --co-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: var(--co-body);
+  font-size: 17px;
+  line-height: 1.55;
+}
+.co-landing *, .co-landing *::before, .co-landing *::after { box-sizing: border-box; }
+.co-landing .wrap { max-width: 1120px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.co-landing h1, .co-landing h2, .co-landing h3 { font-family: var(--co-display); line-height: 1.08; margin: 0; text-wrap: balance; letter-spacing: -0.025em; }
+.co-landing h1 { font-size: clamp(2.3rem, 6vw, 4rem); font-weight: 800; }
+.co-landing h2 { font-size: clamp(1.6rem, 3.6vw, 2.4rem); font-weight: 700; }
+.co-landing h3 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; }
+.co-landing p { margin: 0; }
+.co-landing .lede { font-size: 1.2rem; color: var(--ink-soft); max-width: 34rem; }
+.co-landing .eyebrow { font-family: var(--co-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--olive); }
+.co-landing a { color: inherit; }
+.co-landing a:focus-visible, .co-landing button:focus-visible, .co-landing input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.co-landing .fine { font-size: 0.9rem; color: var(--ink-soft); }
+.co-landing .fine a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* The logo has white letters and white target rings, so it sits on a dark green bar. */
+.co-landing .nav { background: var(--olive-deep); color: var(--on-olive); }
+.co-landing .nav > .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; }
+.co-landing .mark { display: block; line-height: 0; flex-shrink: 0; }
+.co-landing .mark img { height: 40px; width: auto; display: block; }
+.co-landing .nav-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.co-landing .nav-links { display: flex; gap: 22px; align-items: center; font-size: 0.95rem; }
+.co-landing .nav-links a { text-decoration: none; color: var(--on-olive); opacity: 0.85; white-space: nowrap; }
+.co-landing .nav-links a:hover { opacity: 1; }
+.co-landing .nav-links a.btn { opacity: 1; background: var(--on-olive); color: #17200f; }
+.co-landing .nav-links a.btn:hover { background: #ffffff; color: #17200f; }
+.co-landing .nav-links .plain { display: none; }
+@media (min-width: 768px) { .co-landing .nav-links .plain { display: inline; } }
+@media (max-width: 480px) {
+  .co-landing .mark img { height: 30px; }
+  .co-landing .nav-links { gap: 10px; }
+  /* Phone: the menu button opens the links and the demo button. */
+  .co-landing .nav-links a.btn { display: none; }
+}
+/* The shared phone menu, on the page's light ground. */
+.co-landing #marketing-mobile-menu { background: var(--paper); border-color: var(--line); color: var(--ink); }
+.co-landing #marketing-mobile-menu a { color: var(--ink-soft); }
+.co-landing #marketing-mobile-menu a[href="/login"] { color: var(--ink); }
+.co-landing #marketing-mobile-menu > a { background: var(--olive-deep) !important; border-color: var(--olive-deep) !important; color: var(--on-olive) !important; }
+
+.co-landing .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 600 1rem var(--co-body); border-radius: 8px; padding: 13px 20px; text-decoration: none; border: 1.5px solid transparent; cursor: pointer; }
+.co-landing .btn.primary { background: var(--olive-deep); color: var(--on-olive); }
+.co-landing .btn.primary:hover { background: var(--olive); color: var(--paper); }
+.co-landing .btn.primary:disabled { opacity: 0.7; cursor: default; }
+.co-landing .btn.ghost { border-color: var(--line); color: var(--ink); background: transparent; }
+.co-landing .btn.small { padding: 8px 14px; font-size: 0.92rem; }
+
+.co-landing .hero > .wrap { display: grid; gap: 36px; padding-block: 28px 56px; align-items: center; }
+@media (min-width: 940px) { .co-landing .hero > .wrap { grid-template-columns: 1.05fr 1fr; gap: 56px; padding-block: 48px 76px; } }
+.co-landing .hero-copy { display: grid; gap: 18px; min-width: 0; }
+.co-landing .hero h1 em { font-style: normal; color: var(--olive); }
+.co-landing .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
+
+/* The product panel: the one dark element on the page. */
+.co-landing .panel { background: var(--olive-deep); color: var(--on-olive); border-radius: 14px; padding: 20px; min-width: 0; box-shadow: 0 18px 40px -22px rgba(23, 32, 15, 0.55); }
+.co-landing .panel-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.co-landing .panel-head b { font-family: var(--co-display); font-size: 1.15rem; }
+.co-landing .panel-head span { font-family: var(--co-mono); font-size: 0.8rem; opacity: 0.75; }
+.co-landing .amount { font-family: var(--co-display); font-weight: 800; font-size: 2rem; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.co-landing .ledger { margin-top: 16px; background: rgba(243, 245, 238, 0.07); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; font-variant-numeric: tabular-nums; }
+.co-landing .row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; }
+.co-landing .row span:first-child { opacity: 0.8; }
+.co-landing .row span:last-child { white-space: nowrap; }
+.co-landing .row.total { border-top: 1px solid rgba(243, 245, 238, 0.22); padding-top: 9px; font-weight: 600; font-size: 1.05rem; }
+.co-landing .row.total span:last-child { color: #b7e08a; }
+.co-landing .to { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px; font-size: 0.88rem; }
+.co-landing .to small { opacity: 0.7; font-size: 1em; }
+.co-landing .tag { font-family: var(--co-mono); font-size: 0.72rem; border: 1px solid rgba(183, 224, 138, 0.5); color: #b7e08a; border-radius: 999px; padding: 1px 8px; }
+.co-landing .micr { margin-top: 16px; padding-top: 12px; border-top: 1px dashed rgba(243, 245, 238, 0.3); font-family: var(--co-mono); font-size: 0.82rem; letter-spacing: 0.14em; opacity: 0.7; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.co-landing main > section { border-top: 1px solid var(--line); }
+.co-landing main > section > .wrap { padding-block: 56px; display: grid; gap: 28px; }
+.co-landing .sec-head { display: grid; gap: 10px; max-width: 40rem; }
+.co-landing .sec-head p:not(.eyebrow) { color: var(--ink-soft); }
+
+.co-landing main > section.proof > .wrap { padding-block: 34px; }
+.co-landing .stats { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.co-landing .stat { display: grid; gap: 4px; }
+.co-landing .stat b { font-family: var(--co-display); font-weight: 800; font-size: 1.9rem; letter-spacing: -0.025em; line-height: 1.15; }
+.co-landing .stat span { color: var(--ink-soft); font-size: 0.95rem; }
+.co-landing blockquote { margin: 0; padding-left: 18px; border-left: 3px solid var(--olive); font-size: 1.15rem; max-width: 44rem; }
+.co-landing blockquote footer { margin-top: 8px; font-size: 0.92rem; color: var(--ink-soft); }
+
+.co-landing .outcomes { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.co-landing .outcome { display: grid; gap: 8px; align-content: start; }
+.co-landing .outcome .before { font-family: var(--co-mono); font-size: 0.8rem; color: var(--amber); }
+.co-landing .outcome p:not(.before) { color: var(--ink-soft); }
+
+.co-landing .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: step; }
+.co-landing .steps li { counter-increment: step; display: grid; grid-template-columns: 3.2rem 1fr; gap: 6px 14px; padding: 16px 0; border-top: 1px dashed var(--line); }
+.co-landing .steps li:first-child { border-top: 0; }
+.co-landing .steps li::before { content: counter(step, decimal-leading-zero); font-family: var(--co-mono); color: var(--olive); font-size: 0.95rem; padding-top: 3px; }
+.co-landing .steps div { display: grid; gap: 4px; min-width: 0; }
+.co-landing .steps p { color: var(--ink-soft); }
+@media (min-width: 860px) {
+  .co-landing .steps { grid-template-columns: 1fr 1fr; column-gap: 48px; }
+  .co-landing .steps li:nth-child(2) { border-top: 0; }
+}
+
+.co-landing .two { display: grid; gap: 28px; }
+@media (min-width: 860px) { .co-landing .two { grid-template-columns: 1fr 1fr; gap: 48px; } }
+.co-landing .two > div { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.co-landing .two p:not(.eyebrow), .co-landing .two li { color: var(--ink-soft); }
+.co-landing .two ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; list-style: disc; }
+
+.co-landing .faq { display: grid; gap: 0; max-width: 46rem; }
+.co-landing .faq details { border-top: 1px solid var(--line); padding: 14px 0; }
+.co-landing .faq details:last-child { border-bottom: 1px solid var(--line); }
+.co-landing .faq summary { cursor: pointer; font-weight: 600; }
+.co-landing .faq p { margin-top: 8px; color: var(--ink-soft); }
+
+.co-landing main > section.demo { background: var(--surface); }
+.co-landing main > section.demo > .wrap { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) { .co-landing main > section.demo > .wrap { grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; } }
+.co-landing form { display: grid; gap: 12px; min-width: 0; }
+.co-landing form label { display: grid; gap: 5px; font-size: 0.9rem; font-weight: 500; }
+.co-landing form input { font: 400 1rem var(--co-body); padding: 11px 12px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); width: 100%; }
+.co-landing .honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+.co-landing footer.site { border-top: 1px solid var(--line); }
+.co-landing footer.site > .wrap { padding-block: 26px 40px; display: grid; gap: 8px; font-size: 0.88rem; color: var(--ink-soft); }
+.co-landing .foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+.co-landing .foot-links > * { display: inline-flex; align-items: center; min-height: 44px; }
+.co-landing .foot-links a { text-decoration: none; }
+.co-landing .foot-links a:hover { color: var(--ink); text-decoration: underline; }
+@media (min-width: 640px) { .co-landing .foot-links > * { min-height: 32px; } }
