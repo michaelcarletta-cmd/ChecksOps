@@ -33,6 +33,13 @@ export interface SendSummary {
   unsent_cents: number;
 }
 
+/**
+ * What a finished send says (owner, 2026-12-01: "we are choosing same day or next day, change the
+ * wording to Payment Successful"). The server's success `message` still speaks of bank transfers
+ * arriving in 1–3 business days; the screens show this instead and never that note.
+ */
+export const PAYMENT_SUCCESS_TITLE = "Payment Successful";
+
 /** A send the server did not fully complete; `code` is the server's error code. */
 export class SendPaymentError extends Error {
   constructor(message: string, readonly code: string | null, readonly send: SendSummary | null = null) {

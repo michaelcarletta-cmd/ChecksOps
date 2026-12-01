@@ -15,7 +15,7 @@ import { useVendorPayees } from "@/hooks/useVendorPayees";
 import { checkSendsQuery } from "@/hooks/useCheckStakeholderList";
 import { TRANSFER_FINANCE_QUERY_KEY, useIncomingTransfers } from "@/hooks/useTransferFinance";
 import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
-import { sendPayment, SendPaymentError } from "@/lib/payments/sends";
+import { PAYMENT_SUCCESS_TITLE, sendPayment, SendPaymentError } from "@/lib/payments/sends";
 import {
   dollarsInputToCents,
   partnerPayeeOptions,
@@ -188,8 +188,10 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
         }
       }
     },
-    onSuccess: (result) => {
-      toast({ title: "Payment sent", description: result?.message ?? `${money(amountCents)} is on its way to ${payee?.name ?? "the recipient"}.` });
+    onSuccess: () => {
+      // Owner, 2026-12-01: the success wording is "Payment Successful"; the server's own success
+      // note is not shown (PAYMENT_SUCCESS_TITLE).
+      toast({ title: PAYMENT_SUCCESS_TITLE });
       setAmount("");
       setPayeeKey("");
       setOpen(false);

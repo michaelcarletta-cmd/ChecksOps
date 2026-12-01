@@ -242,7 +242,7 @@ test('wiring: Revenue & Profit, Payment History, By Recipient, WalletOps and Fun
   assert.match(revenue, /const totalOutgoing = disbursementOutgoing \+ payroll\.total \+ speedFees\.total \+ sends\.total;/);
   assert.match(revenue, /\.\.\.sendExpenseRows\(sentLegs\)/);
   const ledger = read('src/components/ledger/PaymentLedger.tsx');
-  assert.match(ledger, /\.\.\.inRange\(sendLedgerRows\(sentLegs\), \(r\) => r\.created_at, dateFilters\)/);
+  assert.match(ledger, /\(\) => inRange\(sendLedgerRows\(sentLegs\), \(r\) => r\.created_at, dateFilters\)/);
   assert.match(ledger, /if \(id\.startsWith\("send:"\)\) return;/);
   assert.match(ledger, /Payments received/);
   const report = read('src/components/ledger/RecipientReport.tsx');

@@ -208,7 +208,8 @@ test('reads: the split embed and the send check lookup add the client columns, n
   assert.equal((report.match(/\.from\(/g) ?? []).length, 2, 'the split read and the rename');
 
   const hook = read('src/hooks/useTransferFinance.ts');
-  assert.match(hook, /export const SEND_CHECK_COLUMNS = `id, check_number, carrier_name, \$\{CHECK_CLIENT_COLUMNS\}`;/);
+  // case_id: Payment History reads the customer (insured) name of a sent check's case (owner, 2026-12-01).
+  assert.match(hook, /export const SEND_CHECK_COLUMNS = `id, check_number, carrier_name, case_id, \$\{CHECK_CLIENT_COLUMNS\}`;/);
   assert.match(hook, /\.from\("check_intake_items"\)\s+\.select\(SEND_CHECK_COLUMNS as string\)\s+\.eq\("tenant_id", tenantId!\)\s+\.in\("id", ids\)/);
   // Received: no SQL change; the drill-down reads the columns SQL 144 already returns.
   const sql144 = read('aws/workflows/sql/144_tenant_incoming_transfers.sql');
