@@ -12,6 +12,7 @@ import { ClaimSettlementEditor } from "./ClaimSettlementEditor";
 import { getDepositLabel } from "@/lib/depositLabel";
 import { fundsReceivedFromScopedIntakeRows } from "@/lib/claimLedgerSync";
 import { claimLedgerExpected, claimLedgerRemaining } from "@/lib/claimLedgerTotals";
+import { claimLedgerInsuranceExpected, claimLedgerReleasedPercent } from "@/lib/claimLedgerTotals";
 import {
   CLAIM_LEDGER_LINK_RPC,
   CLAIM_LEDGER_NOT_LINKED,
@@ -672,7 +673,10 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
 
   const totalReceived = fundsReceivedFromScopedIntakeRows(siblingChecks);
   const remaining = claimLedgerRemaining(totalExpected, totalReceived);
-  const pct = totalExpected > 0 ? Math.min(100, (totalReceived / totalExpected) * 100) : 0;
+  // The bar measures what insurance releases: the deductible comes from the homeowner, so it is not
+  // part of the bar's target. Outstanding above still includes it.
+  const insuranceExpected = claimLedgerInsuranceExpected(totalExpected, totalDeductible);
+  const pct = claimLedgerReleasedPercent(insuranceExpected, totalReceived);
 
   type CatRow = {
     label: string;
@@ -835,22 +839,16 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
           </div>
         </div>
 
-        {totalExpected > 0 && (
+        {insuranceExpected > 0 && (
           <div className="space-y-1">
             <Progress value={pct} className="h-2" />
             <div className="flex justify-between text-[10px] text-muted-foreground">
-              <span>{Math.round(pct)}% of expected funds released</span>
-              <span>Expected: {fmt(totalExpected)}</span>
+              <span>{Math.round(pct)}% of insurance funds released</span>
+              <span>Expected from insurance: {fmt(insuranceExpected)}</span>
             </div>
           </div>
         )}
 
-        {totalNonRecDep > 0 && (
-          <p className="text-[10px] text-muted-foreground">
-            Non-recoverable depreciation of {fmt(totalNonRecDep)} is never released by insurance, so it is not
-            counted as expected or outstanding.
-          </p>
-        )}
 
         {/* Settlement breakdown */}
         <div className="space-y-2">
@@ -878,7 +876,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
                   <div className="divide-y divide-border/50">
                     <Row label="Replacement Cost Value" amount={c.rcv} />
                     {c.recDep > 0 && <Row label="Recoverable Depreciation" amount={-c.recDep} />}
-                    {c.nonRecDep > 0 && <Row label="Non-Recoverable Depreciation (not outstanding)" amount={-c.nonRecDep} />}
+                    {c.nonRecDep > 0 && <Row label="Non-Recoverable Depreciation" amount={-c.nonRecDep} />}
                     {c.deductible > 0 && <Row label="Deductible" amount={-c.deductible} />}
                   </div>
                 </div>

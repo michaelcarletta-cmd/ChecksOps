@@ -88,14 +88,17 @@ test('Outstanding tab: a claim whose only balance is non-recoverable depreciatio
   assert.match(outstandingClaimsTable({ rows, asOfLabel: 'x', showDeductible: false }).note, /less non-recoverable depreciation, plus any expected supplement, less the deductible\)/);
 });
 
-test('the screens: one figure, and the entered amount stays in the breakdown, labelled as not outstanding', () => {
+test('the screens: one figure, and the entered amount stays in the breakdown', () => {
   const card = read('src/components/payments/ClaimLedgerCard.tsx');
   // The card's Outstanding comes from the shared totals; no second sum.
   assert.match(card, /const \{ totalRecDep, totalRcv, totalNonRecDep, totalDeductible, totalExpected \} = claimLedgerExpected\(s\);/);
   assert.match(card, /const remaining = claimLedgerRemaining\(totalExpected, totalReceived\);/);
-  // The amount is still shown, per category, with a label that says it is not outstanding.
-  assert.match(card, /\{c\.nonRecDep > 0 && <Row label="Non-Recoverable Depreciation \(not outstanding\)" amount=\{-c\.nonRecDep\} \/>\}/);
-  assert.match(card, /\{totalNonRecDep > 0 && \(\s*<p[^>]*>\s*Non-recoverable depreciation of \{fmt\(totalNonRecDep\)\} is never released by insurance, so it is not\s+counted as expected or outstanding\./);
+  // The amount is still shown, per category. The owner asked for the explanation to go (2026-12-01:
+  // "remove the explanation of non-recoverable depreciation"), so the row is plainly labelled and the
+  // card carries no sentence about it.
+  assert.match(card, /\{c\.nonRecDep > 0 && <Row label="Non-Recoverable Depreciation" amount=\{-c\.nonRecDep\} \/>\}/);
+  assert.doesNotMatch(card, /never released by insurance/);
+  assert.doesNotMatch(card, /\(not outstanding\)/);
   // A category with only a non-recoverable amount still shows in the breakdown.
   assert.match(card, /\.filter\(\(c\) => c\.rcv > 0 \|\| c\.recDep > 0 \|\| c\.nonRecDep > 0 \|\| c\.deductible > 0\)/);
   // The editor keeps the field and its ACV arithmetic, and says what the entry means.
