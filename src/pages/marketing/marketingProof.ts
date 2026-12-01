@@ -32,12 +32,17 @@ export interface UsageStat {
   value: string;
   /** What it counts, e.g. "firms live". */
   label: string;
+  /**
+   * The same number as it appears in `value`, e.g. 1000000 for "Over $1,000,000". When set, the
+   * home page counts up to it. It must be a real, checked figure: the page never shows more.
+   */
+  countTo?: number;
 }
 
 // Owner supplied (2026-12-01). The strip stays hidden unless this list and
 // USAGE_STATS_UPDATED_ON are both set.
 export const USAGE_STATS: UsageStat[] = [
-  { value: "Over $1,000,000", label: "processed using ChecksOps" },
+  { value: "Over $1,000,000", label: "processed using ChecksOps", countTo: 1_000_000 },
   { value: "24–48 hours", label: "to process a claim check" },
 ];
 /** Date the usage numbers were last checked, e.g. "November 6, 2026". */
