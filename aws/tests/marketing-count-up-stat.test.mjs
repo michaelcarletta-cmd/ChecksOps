@@ -29,3 +29,11 @@ test('reduced-motion visitors and screen readers get the published text', () => 
   assert.match(component, /prefers-reduced-motion: reduce/);
   assert.match(component, /aria-label=\{value\}/);
 });
+
+test('the counted figure keeps the size of the other figures', () => {
+  // The label rule once matched every span in a stat, so the counter's own spans (inside <b>)
+  // were drawn at the label's smaller size and colour.
+  const css = fs.readFileSync(path.join(ROOT, 'src/pages/marketing/CheckCenterMarketing.css'), 'utf8');
+  assert.match(css, /\.co-landing \.stat > span \{[^}]*font-size: 0\.95rem/);
+  assert.doesNotMatch(css, /\.co-landing \.stat span \{/);
+});
