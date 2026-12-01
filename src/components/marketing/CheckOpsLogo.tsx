@@ -1,10 +1,15 @@
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/hooks/useTheme";
 import logoDark from "@/assets/checksops-logo-dark.png";
 import logoLight from "@/assets/checksops-logo-light.png";
 
 interface CheckOpsLogoProps {
   className?: string;
-  /** Render the light-background variant (blue + black). Defaults to dark-bg variant (blue + white). */
+  /**
+   * Which surface the logo sits on. "dark" is the white-lettered mark, "light" the dark-lettered
+   * one. Left out, it follows the active theme; pass it only where the surface is fixed, such as
+   * the dark green bar on the marketing home page.
+   */
   variant?: "dark" | "light";
   /** Kept for backwards compatibility — wordmark is part of the image, this prop is ignored. */
   showWordmark?: boolean;
@@ -16,14 +21,14 @@ interface CheckOpsLogoProps {
 
 /**
  * ChecksOps brand mark — image-based wordmark with crosshair "O".
- * The blue matches the project's primary token; "ps" is white on dark
- * surfaces (default) and black on light surfaces.
+ * "PS" is white on dark surfaces and dark grey on light surfaces.
  */
 export function CheckOpsLogo({
   className,
-  variant = "dark",
+  variant,
 }: CheckOpsLogoProps) {
-  const src = variant === "light" ? logoLight : logoDark;
+  const { theme } = useTheme();
+  const src = (variant ?? theme) === "light" ? logoLight : logoDark;
   return (
     <img
       src={src}

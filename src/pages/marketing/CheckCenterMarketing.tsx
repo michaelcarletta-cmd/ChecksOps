@@ -148,7 +148,7 @@ export default function CheckCenterMarketing() {
     <div className="light co-landing">
       <header className="nav">
         <div className="wrap">
-          <a className="mark" href="#top"><CheckOpsLogo /></a>
+          <a className="mark" href="#top"><CheckOpsLogo variant="dark" /></a>
           <div className="nav-right">
             <nav aria-label="Main" className="nav-links">
               {NAV_ITEMS.map((item) => (
