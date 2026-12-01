@@ -86,6 +86,19 @@ export function claimLedgerExpected(settlement: ClaimSettlementAmounts | null | 
   return { totalRcv, totalRecDep, totalNonRecDep, totalDeductible, totalExpected };
 }
 
+/**
+ * What insurance itself is expected to release: the ledger's expected funds less the deductible, never
+ * below $0. The deductible is collected from the homeowner, not released by the carrier, so the ledger's
+ * progress bar measures against this figure (owner 2026-12-01: a file whose only balance is the
+ * deductible showed 30% released). The Outstanding figure still includes the deductible.
+ */
+export const claimLedgerInsuranceExpected = (totalExpected: number, totalDeductible: number) =>
+  Math.max(0, cents(n(totalExpected)) - cents(n(totalDeductible))) / 100;
+
+/** Share of the insurance funds already received, 0 to 100. Nothing expected from insurance reads 0. */
+export const claimLedgerReleasedPercent = (insuranceExpected: number, totalReceived: number) =>
+  insuranceExpected > 0 ? Math.max(0, Math.min(100, (n(totalReceived) / insuranceExpected) * 100)) : 0;
+
 /** Expected minus received, never below $0. */
 export const claimLedgerRemaining = (totalExpected: number, totalReceived: number) =>
   Math.max(0, totalExpected - totalReceived);
