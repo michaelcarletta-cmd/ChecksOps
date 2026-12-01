@@ -38,7 +38,7 @@ const ROWS: Row[] = [
   {
     topic: "What it is",
     checksops:
-      "A workflow control layer. Your company keeps the mortgage, carrier, payee, and banking decisions; ChecksOps provides the organized workflow, evidence, and status visibility. Not a bank or payment processor.",
+      "A workflow control layer. Your company keeps the carrier, payee, and banking decisions; ChecksOps provides the organized workflow, evidence, and status visibility, and its mortgage team works loss drafts with the mortgage company for you. Not a bank or payment processor.",
     iink: "A payments network that handles claim payments and loss drafts for you.",
   },
   {
@@ -111,8 +111,8 @@ export default function ChecksOpsVsIink() {
         <p className="mt-5 text-lg text-muted-foreground leading-relaxed max-w-3xl">
           Both help public adjusting firms deal with insurance claim checks and loss drafts. They are
           built differently: iink is a payments network that moves the money for you. ChecksOps is a
-          workflow your firm runs, with the money staying in your company's own wallet and the
-          mortgage-company relationship staying with your team.
+          workflow your firm runs, with the money staying in your company's own wallet and a
+          ChecksOps mortgage team working loss drafts with the mortgage company for you.
         </p>
         <p className="mt-3 text-xs text-muted-foreground">
           iink Payments details as of {IINK_FACTS_AS_OF}, from iink's public website. Prices change; check iink.com for current terms.
@@ -176,8 +176,8 @@ export default function ChecksOpsVsIink() {
               <h3 className="font-semibold">ChecksOps may fit better if</h3>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
                 You process claim checks at scale, want one flat price per check instead of a
-                percentage on mortgage checks, and want your firm to keep the wallet, the
-                decisions, and the mortgage-company relationship.
+                percentage on mortgage checks, want your firm to keep the wallet and the decisions,
+                and want a mortgage team handling the mortgage company for you.
               </p>
             </div>
           </div>

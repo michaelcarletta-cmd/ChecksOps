@@ -64,7 +64,7 @@ export const HOME_PAGE: MarketingPage = {
 export const VS_IINK_FAQ: readonly FaqEntry[] = [
   {
     q: "Is ChecksOps a payment processor like iink?",
-    a: "No. ChecksOps is workflow software, not a bank, lender, escrow service, or payment processor. Your company owns the process and controls all communications with carriers, mortgage companies, payees, and banks.",
+    a: "No. ChecksOps is workflow software, not a bank, lender, escrow service, or payment processor. Your company owns the process and its carrier, payee and banking relationships; the ChecksOps mortgage team works loss drafts with the mortgage company for you.",
   },
   {
     q: "How does the cost of a mortgage check compare?",
@@ -75,8 +75,8 @@ export const VS_IINK_FAQ: readonly FaqEntry[] = [
     a: "For a firm with a handful of checks a month, iink's $45-a-month Basic tier is a low monthly start. ChecksOps is built for firms that process insurance claim checks at scale; its pricing is quoted on a live demo.",
   },
   {
-    q: "Who controls the money and the mortgage company relationship?",
-    a: "With ChecksOps, your company does. Each organization has its own wallet, your company stays the merchant of record, and your team keeps mortgage-company communication.",
+    q: "Who controls the money, and who deals with the mortgage company?",
+    a: "With ChecksOps, your company controls the money: each organization has its own wallet and your company stays the merchant of record. The ChecksOps mortgage team works the loss draft with the mortgage company for you, with every step visible in the claim file.",
   },
 ];
 
@@ -100,7 +100,7 @@ export const CLAIM_CHECK_TRACKING_FAQ: readonly FaqEntry[] = [
   },
   {
     q: "How does ChecksOps track loss drafts?",
-    a: "Each loss draft stays on its claim file with the mortgage company, the amount held, draw requests and every status change in the audit log, while your team keeps the mortgage-company communication.",
+    a: "Each loss draft stays on its claim file with the mortgage company, the amount held, draw requests and every status change in the audit log, and the ChecksOps mortgage team works the draft with the mortgage company for you.",
   },
   ...HOME_FAQ.slice(2, 3),
 ];

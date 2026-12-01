@@ -1,8 +1,8 @@
 # ChecksOps
 
-> Claim check workflow for public adjusting firms and their restoration partners. ChecksOps organizes insurance checks by claim, captures endorsements, shows deposit readiness, and gives loss draft visibility without taking mortgage-company communication away from your team.
+> Claim check workflow for public adjusting firms and their restoration partners. ChecksOps organizes insurance checks by claim, captures endorsements, shows deposit readiness, and gives loss draft visibility, with a ChecksOps mortgage team that works loss drafts with the mortgage company for you.
 
-ChecksOps is workflow software, not a bank, lender, escrow service, or payment processor. Your company owns the process, controls all communications with carriers, mortgage companies, payees, and banks, and is responsible for deposit, endorsement, compliance, and release decisions. Money movement is powered by Moov, a regulated money services provider; your company remains the merchant of record.
+ChecksOps is workflow software, not a bank, lender, escrow service, or payment processor. Your company owns the process, keeps its carrier, payee and banking relationships, and is responsible for deposit, endorsement, compliance, and release decisions. The ChecksOps mortgage team works loss drafts with the mortgage company on your behalf: documents, draw requests and releases, visible in the claim file. Money movement is powered by Moov, a regulated money services provider; your company remains the merchant of record.
 
 Contact: support@checksops.com
 
