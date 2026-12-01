@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { submitDemoRequest } from "@/lib/demoRequest";
 import { toast } from "sonner";
 import { CheckOpsLogo } from "@/components/marketing/CheckOpsLogo";
+import { CountUpStat } from "@/components/marketing/CountUpStat";
 import { MarketingMenuButton, MarketingMobileMenu } from "@/components/marketing/MarketingMobileMenu";
 import { ExternalSignalStrip, FounderBlock, FounderFooterLink } from "@/components/marketing/MarketingProof";
 import { usePageMeta } from "@/hooks/usePageMeta";
@@ -195,7 +196,10 @@ export default function CheckCenterMarketing() {
               {stats.length > 0 && (
                 <div className="stats">
                   {stats.map((s) => (
-                    <div key={s.label} className="stat"><b>{s.value}</b><span>{s.label}</span></div>
+                    <div key={s.label} className="stat">
+                      <b>{s.countTo ? <CountUpStat value={s.value} countTo={s.countTo} /> : s.value}</b>
+                      <span>{s.label}</span>
+                    </div>
                   ))}
                 </div>
               )}
