@@ -108,6 +108,7 @@ export function LossDraftDashboard({ searchQuery = "" }: LossDraftDashboardProps
   const isVisibleInLossDraft = (d: LossDraftRow) =>
     !["endorsing"].includes(d.escrow_status);
   const visibleDrafts = drafts.filter(isVisibleInLossDraft);
+  const isMonitored = (d: LossDraftRow) => (d.monitoring_type ?? "monitored") !== "not_monitored";
 
   const q = (searchQuery ?? "").trim().toLowerCase();
   const searched = q
@@ -115,13 +116,12 @@ export function LossDraftDashboard({ searchQuery = "" }: LossDraftDashboardProps
         [d.claim_number, d.policyholder_name, d.mortgage_servicer, d.insurance_company, d.check_number, d.payee_line, d.carrier_name]
           .some(v => v && v.toString().toLowerCase().includes(q)) ||
         matchesAmountQuery(q, d.check_amount) ||
-        matchesAmountQuery(q, d.unreleased_amount) ||
-        matchesAmountQuery(q, d.total_escrowed)
+        // Escrow amounts are shown, and so searched, on monitored files only.
+        (isMonitored(d) && (matchesAmountQuery(q, d.unreleased_amount) || matchesAmountQuery(q, d.total_escrowed)))
       )
     : visibleDrafts;
 
   const isActiveDraft = (d: LossDraftRow) => d.escrow_status !== "final_release_complete";
-  const isMonitored = (d: LossDraftRow) => (d.monitoring_type ?? "monitored") !== "not_monitored";
 
   const activeCount = visibleDrafts.filter(isActiveDraft).length;
   const monitoredCount = visibleDrafts.filter(d => isActiveDraft(d) && isMonitored(d)).length;
@@ -149,7 +149,8 @@ export function LossDraftDashboard({ searchQuery = "" }: LossDraftDashboardProps
     ),
   );
 
-  const visibleUnreleased = prioritized.reduce((s, d) => s + (d.unreleased_amount ?? 0), 0);
+  // Unreleased escrow is counted for monitored files only: a not-monitored file has no escrow or draws.
+  const visibleUnreleased = prioritized.reduce((s, d) => s + (isMonitored(d) ? (d.unreleased_amount ?? 0) : 0), 0);
   const isReturned = (d: LossDraftRow) =>
     Boolean(d.check_intake_item_id && returnAlerts?.[d.check_intake_item_id]?.actionRequired);
   const groups = groupLossDraftsByClaim(prioritized, extractInsuredName);
@@ -300,15 +301,19 @@ function LossDraftCompactRow({
             <Building2 className="h-3 w-3 shrink-0" />
             <span className="truncate">{d.mortgage_servicer || "No mortgage company"}</span>
           </Badge>
-          <Badge variant="outline" className="text-[10px] tabular-nums">
-            Escrowed {formatCompactAmount(escrowed)} · <span className="text-emerald-400">&nbsp;Released {formatCompactAmount(released)}</span>
-          </Badge>
-          {d.holdback_amount > 0 && (
+          {/* Escrow, holdback and draws: monitored files only (owner 2026-12-01). The stored amounts
+              stay on a not-monitored file and show again if it is set to Monitored. */}
+          {!notMonitored && (
+            <Badge variant="outline" className="text-[10px] tabular-nums">
+              Escrowed {formatCompactAmount(escrowed)} · <span className="text-emerald-400">&nbsp;Released {formatCompactAmount(released)}</span>
+            </Badge>
+          )}
+          {!notMonitored && d.holdback_amount > 0 && (
             <Badge variant="outline" className="text-[10px] tabular-nums">
               Holdback {formatCompactAmount(d.holdback_amount)}
             </Badge>
           )}
-          {d.draw_stage > 0 && (
+          {!notMonitored && d.draw_stage > 0 && (
             <Badge variant="outline" className="text-[10px]">Draw {d.draw_stage}</Badge>
           )}
           {notMonitored && (

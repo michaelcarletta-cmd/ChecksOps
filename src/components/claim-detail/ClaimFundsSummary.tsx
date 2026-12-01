@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { TrendingUp, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { nonRecoverableNotOwed } from "@/lib/claimLedgerTotals";
 
 interface ClaimFundsSummaryProps {
   settlement: any;
@@ -26,32 +27,39 @@ export function ClaimFundsSummary({ settlement, checks }: ClaimFundsSummaryProps
 
   // Expected amounts are tracked against full RCV. Recoverable depreciation is
   // broken out as its own category, so it is subtracted here to avoid double
-  // counting. Deductibles and withheld/non-recoverable amounts (e.g. Ordinance
-  // & Law paid when incurred) are NOT subtracted — they remain outstanding
-  // until released, otherwise a claim can look fully funded while money is due.
+  // counting. Non-recoverable depreciation is never released, so it is
+  // subtracted too (never more than the category's RCV): it is not expected and
+  // not outstanding. Deductibles and withheld amounts (e.g. Ordinance & Law paid
+  // when incurred) are NOT subtracted — they remain outstanding until released,
+  // otherwise a claim can look fully funded while money is due.
   const dwellingExpected = Math.max(0,
     Number(s.replacement_cost_value || 0)
     - Number(s.recoverable_depreciation || 0)
+    - nonRecoverableNotOwed(s.replacement_cost_value, s.non_recoverable_depreciation)
   );
 
   const otherStructuresExpected = Math.max(0,
     Number(s.other_structures_rcv || 0)
     - Number(s.other_structures_recoverable_depreciation || 0)
+    - nonRecoverableNotOwed(s.other_structures_rcv, s.other_structures_non_recoverable_depreciation)
   );
 
   const personalPropertyExpected = Math.max(0,
     Number(s.personal_property_rcv || 0)
     - Number(s.personal_property_recoverable_depreciation || 0)
+    - nonRecoverableNotOwed(s.personal_property_rcv, s.personal_property_non_recoverable_depreciation)
   );
 
   const ordinanceLawExpected = Math.max(0,
     Number(s.pwi_rcv || 0)
     - Number(s.pwi_recoverable_depreciation || 0)
+    - nonRecoverableNotOwed(s.pwi_rcv, s.pwi_non_recoverable_depreciation)
   );
 
   const aleExpected = Math.max(0,
     Number(s.ale_rcv || 0)
     - Number(s.ale_recoverable_depreciation || 0)
+    - nonRecoverableNotOwed(s.ale_rcv, s.ale_non_recoverable_depreciation)
   );
 
 

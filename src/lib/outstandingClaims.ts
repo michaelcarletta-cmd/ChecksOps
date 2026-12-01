@@ -1,7 +1,9 @@
 /**
  * Checks "Outstanding" tab (owner 2026-11-17): every claim that still has money outstanding, by the
- * claim ledger's own figure (claimLedgerTotals.ts): expected (the full RCV across all categories plus
- * any expected supplement) minus received (the checks on that claim). A claim stays listed while its
+ * claim ledger's own figure (claimLedgerTotals.ts): expected (the full RCV across all categories, less
+ * non-recoverable depreciation, plus any expected supplement) minus received (the checks on that claim).
+ * Non-recoverable depreciation is never released (owner 2026-12-01), so it is never outstanding: a claim
+ * whose only remaining balance is non-recoverable depreciation is not listed. A claim stays listed while its
  * balance is above $0, whatever happened to its checks since (deposited, released, disbursed); it
  * leaves when the balance reaches $0. Each row also shows recoverable depreciation and the deductible,
  * and opens the claim's most recent check (the check file and its ledger).
@@ -76,7 +78,7 @@ export interface OutstandingClaimRow {
   /** The claim's policyholder, or else an insured named on one of its checks; null only when no check names one. */
   policyholderName: string | null;
   policyholderAddress: string | null;
-  /** Full RCV plus any expected supplement. */
+  /** Full RCV less non-recoverable depreciation, plus any expected supplement. */
   expected: number;
   /** The amounts of the checks on the claim. */
   received: number;
@@ -337,7 +339,7 @@ export function outstandingClaimsTable(input: {
       totals.expected, totals.received, totals.recoverableDepreciation, totals.deductible, totals.outstanding,
     ])],
     note: input.showDeductible === false
-      ? "Outstanding = expected (full RCV across all categories plus any expected supplement, less the deductible) minus the checks received on the claim."
-      : "Outstanding = expected (full RCV across all categories plus any expected supplement) minus the checks received on the claim.",
+      ? "Outstanding = expected (full RCV across all categories, less non-recoverable depreciation, plus any expected supplement, less the deductible) minus the checks received on the claim."
+      : "Outstanding = expected (full RCV across all categories, less non-recoverable depreciation, plus any expected supplement) minus the checks received on the claim.",
   };
 }

@@ -28,7 +28,8 @@ const money = (n: number) => `$${Number(n || 0).toLocaleString("en-US", { minimu
 
 /**
  * Checks → Outstanding (owner 2026-11-17): every claim with a balance above $0 by the claim ledger's
- * own figure (expected minus received), with recoverable depreciation and the deductible. A row opens
+ * own figure (expected minus received), with recoverable depreciation and the deductible. Non-recoverable
+ * depreciation is never released, so the ledger's figure leaves it out (owner 2026-12-01). A row opens
  * the claim's most recent check: the check file and its ledger. Excel and PDF as the recipient report.
  */
 export default function OutstandingClaimsPanel({
@@ -156,7 +157,7 @@ export default function OutstandingClaimsPanel({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          Claims with a balance above $0: expected (full RCV plus any expected supplement
+          Claims with a balance above $0: expected (full RCV, less non-recoverable depreciation, plus any expected supplement
           {showDeductible ? "" : ", less the deductible"}) minus the checks received.
           A claim stays here until its balance is $0, even after its check is disbursed.
         </p>

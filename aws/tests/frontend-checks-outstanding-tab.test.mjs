@@ -1,6 +1,7 @@
 /**
  * Checks → Outstanding (owner 2026-11-17). A new "Outstanding" tab in Checks lists every claim with a balance above
- * $0 by the claim ledger's own figure: expected (the full RCV across all categories plus any expected supplement)
+ * $0 by the claim ledger's own figure: expected (the full RCV across all categories, less non-recoverable
+ * depreciation since owner 2026-12-01, plus any expected supplement)
  * minus received (the checks on that claim). Each row also shows recoverable depreciation and the deductible, stays
  * listed after its check is disbursed, and opens the check file and its ledger. Excel and PDF from the same menu and
  * writers as the recipient report. Website only: no database or API change.
@@ -60,22 +61,22 @@ const CHECKS = [
   { id: 'chk-x', claim_id: null, amount: 999, check_number: '9001', carrier_name: 'Nobody', created_at: '2026-09-04T00:00:00Z' },
 ];
 
-test('the ledger figure: expected is the full RCV across all categories plus the expected supplement; deductible and depreciation do not reduce it', () => {
+test('the ledger figure: expected is the full RCV across all categories, less non-recoverable depreciation (owner 2026-12-01), plus the expected supplement; deductible and recoverable depreciation do not reduce it', () => {
   const expected = claimLedgerExpected(SETTLEMENT_A);
-  assert.deepEqual(expected, { totalRcv: 70000, totalRecDep: 10000, totalDeductible: 2750, totalExpected: 74000.5 });
-  assert.deepEqual(claimLedgerExpected(null), { totalRcv: 0, totalRecDep: 0, totalDeductible: 0, totalExpected: 0 });
+  assert.deepEqual(expected, { totalRcv: 70000, totalRecDep: 10000, totalNonRecDep: 1000, totalDeductible: 2750, totalExpected: 73000.5 });
+  assert.deepEqual(claimLedgerExpected(null), { totalRcv: 0, totalRecDep: 0, totalNonRecDep: 0, totalDeductible: 0, totalExpected: 0 });
   assert.equal(claimLedgerRemaining(100, 40), 60);
   // Never below $0: an overpaid claim has nothing outstanding.
   assert.equal(claimLedgerRemaining(100, 140), 0);
   const totals = claimLedgerTotals(SETTLEMENT_A, CHECKS.filter((c) => c.claim_id === 'claim-a'));
   assert.equal(totals.totalReceived, 42000.25);
-  assert.equal(totals.remaining, 74000.5 - 42000.25);
+  assert.equal(totals.remaining, 73000.5 - 42000.25);
 });
 
 test('the Claim Ledger card takes its totals from the same functions (one figure in both places)', () => {
   const card = read('src/components/payments/ClaimLedgerCard.tsx');
   assert.match(card, /import \{ claimLedgerExpected, claimLedgerRemaining \} from "@\/lib\/claimLedgerTotals";/);
-  assert.match(card, /const \{ totalRecDep, totalRcv, totalDeductible, totalExpected \} = claimLedgerExpected\(s\);/);
+  assert.match(card, /const \{ totalRecDep, totalRcv, totalNonRecDep, totalDeductible, totalExpected \} = claimLedgerExpected\(s\);/);
   assert.match(card, /const totalReceived = fundsReceivedFromScopedIntakeRows\(siblingChecks\);/);
   assert.match(card, /const remaining = claimLedgerRemaining\(totalExpected, totalReceived\);/);
   // No second copy of the sums in the card.
@@ -91,7 +92,7 @@ test('every claim with a balance above $0 is listed, largest first, whatever its
   const [a, b] = rows;
   assert.deepEqual(a, {
     claimId: 'claim-a', claimNumber: 'CLM-100', policyholderName: 'THERESA JOHNSON', policyholderAddress: '12 Oak St',
-    expected: 74000.5, received: 42000.25, outstanding: 32000.25, recoverableDepreciation: 10000, deductible: 2750,
+    expected: 73000.5, received: 42000.25, outstanding: 31000.25, recoverableDepreciation: 10000, deductible: 2750,
     checkCount: 2,
     partners: [],
     // A row opens the claim's most recent check.
@@ -129,7 +130,7 @@ test('search and totals work on the rows as shown', () => {
   assert.deepEqual(filterOutstandingClaimRows(rows, 'acme').map((r) => r.claimId), ['claim-a']);
   assert.deepEqual(filterOutstandingClaimRows(rows, '1002').map((r) => r.claimId), ['claim-a']);
   assert.deepEqual(filterOutstandingClaimRows(rows, 'zzz'), []);
-  assert.deepEqual(outstandingTotals(rows), { count: 2, expected: 94000.5, received: 62000.24, outstanding: 32000.26, recoverableDepreciation: 13000, deductible: 3750 });
+  assert.deepEqual(outstandingTotals(rows), { count: 2, expected: 93000.5, received: 62000.24, outstanding: 31000.26, recoverableDepreciation: 13000, deductible: 3750 });
   assert.deepEqual(outstandingTotals([]), { count: 0, expected: 0, received: 0, outstanding: 0, recoverableDepreciation: 0, deductible: 0 });
 });
 
@@ -142,9 +143,9 @@ test('Excel and PDF: the list as shown with a grand total, through the recipient
   assert.deepEqual(table.columns.map((c) => c.label), ['Claim #', 'Policyholder', 'Partner(s)', 'Checks', 'Expected', 'Received', 'Recoverable Dep.', 'Deductible', 'Outstanding']);
   assert.equal(table.columns, OUTSTANDING_CLAIMS_COLUMNS);
   assert.deepEqual(table.columns.filter((c) => c.money).map((c) => c.label), ['Expected', 'Received', 'Recoverable Dep.', 'Deductible', 'Outstanding']);
-  assert.deepEqual(table.rows[0], ['CLM-100', 'theresa johnson', '', 2, 74000.5, 42000.25, 10000, 2750, 32000.25]);
-  assert.deepEqual(table.totals, [['Total (2 claims)', '', '', '', 94000.5, 62000.24, 13000, 3750, 32000.26]]);
-  assert.match(table.note, /expected \(full RCV across all categories plus any expected supplement\) minus the checks received/);
+  assert.deepEqual(table.rows[0], ['CLM-100', 'theresa johnson', '', 2, 73000.5, 42000.25, 10000, 2750, 31000.25]);
+  assert.deepEqual(table.totals, [['Total (2 claims)', '', '', '', 93000.5, 62000.24, 13000, 3750, 31000.26]]);
+  assert.match(table.note, /expected \(full RCV across all categories, less non-recoverable depreciation, plus any expected supplement\) minus the checks received/);
   for (const row of [...table.rows, ...table.totals]) assert.equal(row.length, table.columns.length);
   assert.equal(outstandingClaimsTable({ rows: rows.slice(0, 1), asOfLabel: 'As of today' }).totals[0][0], 'Total (1 claim)');
   assert.equal(outstandingClaimsTable({ rows: [], asOfLabel: 'As of today' }).subtitle, 'Claims with a balance above $0 – As of today');
@@ -155,11 +156,11 @@ test('Excel and PDF: the list as shown with a grand total, through the recipient
   const sheet = book.getWorksheet('Outstanding');
   const first = sheet.getRow(REPORT_FIRST_ROW);
   assert.equal(first.getCell(1).value, 'CLM-100');
-  assert.equal(first.getCell(9).value, 32000.25);
+  assert.equal(first.getCell(9).value, 31000.25);
   assert.equal(first.getCell(9).numFmt, RECIPIENT_REPORT_CURRENCY_FORMAT);
   const total = sheet.getRow(REPORT_FIRST_ROW + table.rows.length);
   assert.equal(total.getCell(1).value, 'Total (2 claims)');
-  assert.equal(total.getCell(9).value, 32000.26);
+  assert.equal(total.getCell(9).value, 31000.26);
   // PDF: a real PDF file.
   const pdf = reportTablePdf(table);
   assert.equal(Buffer.from(pdf.slice(0, 5)).toString('latin1'), '%PDF-');
@@ -354,8 +355,8 @@ test('deductibles can be hidden: the export drops the column; the outstanding am
   const shown = outstandingClaimsTable({ rows, asOfLabel: 'As of today' });
   const hidden = outstandingClaimsTable({ rows, asOfLabel: 'As of today', showDeductible: false });
   assert.deepEqual(hidden.columns.map((c) => c.label), ['Claim #', 'Policyholder', 'Partner(s)', 'Checks', 'Expected', 'Received', 'Recoverable Dep.', 'Outstanding']);
-  assert.deepEqual(hidden.rows[0], ['CLM-100', 'THERESA JOHNSON', '', 2, 74000.5, 42000.25, 10000, 32000.25]);
-  assert.deepEqual(hidden.totals, [['Total (2 claims)', '', '', '', 94000.5, 62000.24, 13000, 32000.26]]);
+  assert.deepEqual(hidden.rows[0], ['CLM-100', 'THERESA JOHNSON', '', 2, 73000.5, 42000.25, 10000, 31000.25]);
+  assert.deepEqual(hidden.totals, [['Total (2 claims)', '', '', '', 93000.5, 62000.24, 13000, 31000.26]]);
   for (const row of [...hidden.rows, ...hidden.totals]) assert.equal(row.length, hidden.columns.length);
   // Same figures as with the column shown, minus that one cell.
   assert.deepEqual(shown.rows[0].filter((_c, i) => i !== 7), hidden.rows[0]);
@@ -503,7 +504,7 @@ test('with the deductible off, expected and outstanding drop by each claim\'s de
   assert.equal(applyDeductibleChoice(rows, true), rows);
   const off = applyDeductibleChoice(rows, false);
   // claim-a: expected 74,000.50 less the 2,750 deductible; received unchanged; outstanding 32,000.25 less 2,750.
-  assert.deepEqual(off.map((r) => [r.claimId, r.expected, r.received, r.deductible, r.outstanding]), [['claim-a', 71250.5, 42000.25, 2750, 29250.25]]);
+  assert.deepEqual(off.map((r) => [r.claimId, r.expected, r.received, r.deductible, r.outstanding]), [['claim-a', 70250.5, 42000.25, 2750, 28250.25]]);
   // claim-b had one cent outstanding against a 1,000 deductible: nothing is due without the deductible, so it is not listed.
   assert.equal(off.some((r) => r.claimId === 'claim-b'), false);
   // Expected minus received is still the outstanding amount on every row.
@@ -512,9 +513,9 @@ test('with the deductible off, expected and outstanding drop by each claim\'s de
   const { expected: _e, outstanding: _o, ...restOff } = off[0];
   const { expected: _e2, outstanding: _o2, ...restOn } = rows[0];
   assert.deepEqual(restOff, restOn);
-  assert.equal(rows[0].outstanding, 32000.25);
+  assert.equal(rows[0].outstanding, 31000.25);
   // Totals follow.
-  assert.deepEqual(outstandingTotals(off), { count: 1, expected: 71250.5, received: 42000.25, outstanding: 29250.25, recoverableDepreciation: 10000, deductible: 2750 });
+  assert.deepEqual(outstandingTotals(off), { count: 1, expected: 70250.5, received: 42000.25, outstanding: 28250.25, recoverableDepreciation: 10000, deductible: 2750 });
   // Order is by the adjusted balance: a large deductible can move a claim down.
   const two = buildOutstandingClaimRows({
     claims: [{ id: 'x', claim_number: 'X' }, { id: 'y', claim_number: 'Y' }],
@@ -531,7 +532,7 @@ test('with the deductible off, expected and outstanding drop by each claim\'s de
   const table = outstandingClaimsTable({ rows: off, asOfLabel: 'As of today', showDeductible: false });
   assert.equal(table.subtitle, 'Claims with a balance above $0 – deductible not included – As of today');
   assert.match(table.note, /plus any expected supplement, less the deductible\) minus the checks received/);
-  assert.deepEqual(table.rows[0], ['CLM-100', 'THERESA JOHNSON', '', 2, 71250.5, 42000.25, 10000, 29250.25]);
+  assert.deepEqual(table.rows[0], ['CLM-100', 'THERESA JOHNSON', '', 2, 70250.5, 42000.25, 10000, 28250.25]);
   assert.doesNotMatch(outstandingClaimsTable({ rows, asOfLabel: 'As of today' }).note, /less the deductible/);
 });
 

@@ -12,6 +12,8 @@ export type LossDraftGroupInput = {
   payee_line?: string | null;
   escrow_status: string;
   unreleased_amount: number | null;
+  /** "not_monitored" drafts have no escrow or draws to total; anything else counts as monitored. */
+  monitoring_type?: string | null;
 };
 
 export type LossDraftClaimGroup<T extends LossDraftGroupInput> = {
@@ -73,13 +75,18 @@ function money(amount: number): string {
   return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** The one summary line of a claim file: the draft status(es) and what the lender still holds. */
+/**
+ * The one summary line of a claim file: the draft status(es) and what the lender still holds on its
+ * monitored drafts. A file with only not-monitored drafts has no escrow, so it has no unreleased line.
+ */
 export function lossDraftGroupDetails(
   drafts: LossDraftGroupInput[],
   statusLabel: (status: string) => string = (s) => s,
 ): string[] {
   const labels = [...new Set(drafts.map((d) => statusLabel(d.escrow_status)))];
   const status = labels.length <= 2 ? labels.join(", ") : `${labels.length} statuses`;
-  const unreleased = drafts.reduce((s, d) => s + (Number(d.unreleased_amount) || 0), 0);
+  const monitored = drafts.filter((d) => d.monitoring_type !== "not_monitored");
+  if (monitored.length === 0) return [status];
+  const unreleased = monitored.reduce((s, d) => s + (Number(d.unreleased_amount) || 0), 0);
   return [status, `${money(unreleased)} unreleased`];
 }

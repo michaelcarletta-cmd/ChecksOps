@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { DollarSign, ArrowRightLeft, CheckCircle2 } from "lucide-react";
+import { escrowLossDraftsForCheck } from "@/lib/lossDraftActions";
 
 interface Props {
   /** The claim whose loss drafts (and, in full mode, payments and checks) are summed. */
@@ -11,7 +12,8 @@ interface Props {
   checkIntakeItemId?: string | null;
   /**
    * Escrow only (check detail Funds tab): Total Escrowed, Released and Outstanding from
-   * loss_draft_tracking, shown only when a loss draft exists. No payment or check reads.
+   * loss_draft_tracking, shown only when a monitored loss draft exists (a not-monitored check has
+   * no escrow or draws to show). No payment or check reads.
    */
   escrowOnly?: boolean;
 }
@@ -22,9 +24,11 @@ type DraftAmounts = {
   draw_amount_released: number | string | null;
   holdback_amount: number | string | null;
   escrow_status: string;
+  monitoring_type: string | null;
+  check_intake_item_id: string | null;
 };
 
-const DRAFT_AMOUNT_COLUMNS = "id, total_escrowed, draw_amount_released, holdback_amount, escrow_status";
+const DRAFT_AMOUNT_COLUMNS = "id, total_escrowed, draw_amount_released, holdback_amount, escrow_status, monitoring_type, check_intake_item_id";
 const money = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (v: unknown) => {
   const n = Number(v ?? 0);
@@ -75,7 +79,7 @@ export function ClaimCashFlowCard({ claimId = null, checkIntakeItemId = null, es
 
   // Loss drafts of the claim, plus the check's own draft (keyed by check_intake_item_id,
   // which covers a draft whose check has no claim yet), deduped by id.
-  const { data: drafts = [] } = useQuery({
+  const { data: allDrafts = [] } = useQuery({
     queryKey: ["claim-loss-drafts", claimId, checkIntakeItemId],
     enabled: !!claimId || !!checkIntakeItemId,
     queryFn: async () => {
@@ -94,6 +98,9 @@ export function ClaimCashFlowCard({ claimId = null, checkIntakeItemId = null, es
       return [...seen.values()];
     },
   });
+  // Monitored drafts only: a not-monitored draft keeps its stored amounts, but they are neither
+  // shown nor summed here, and they return when the draft is set to Monitored again.
+  const drafts = escrowLossDraftsForCheck(allDrafts, checkIntakeItemId);
 
   if (escrowOnly) {
     if (drafts.length === 0) return null;

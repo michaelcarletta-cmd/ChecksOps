@@ -3,9 +3,13 @@
  * Checks "Outstanding" tab (outstandingClaims.ts) read the same figures.
  *
  * Expected funds = the full RCV across every category (dwelling, other structures, Ordinance & Law,
- * personal property, ALE) plus any expected supplement. Deductible and non-recoverable or withheld
- * amounts are shown in the breakdown but do not reduce the target: otherwise a claim can look fully
- * funded while money is still outstanding. Received = the amounts of the checks on the claim.
+ * personal property, ALE), less non-recoverable depreciation, plus any expected supplement.
+ * Non-recoverable depreciation is never released by the carrier (owner 2026-12-01: "When a user enters
+ * any amount in this section of the ledger, it should not be tracked as outstanding"), so it is taken
+ * out of the target, category by category and never more than that category's RCV. The amount itself
+ * stays in the breakdown. Deductible and withheld amounts (e.g. Ordinance & Law paid when incurred)
+ * are shown in the breakdown but do not reduce the target: otherwise a claim can look fully funded
+ * while money is still outstanding. Received = the amounts of the checks on the claim.
  * Remaining = expected minus received, never below $0.
  *
  * No "@/" imports: aws/tests load this file with --experimental-strip-types.
@@ -14,11 +18,12 @@ import { fundsReceivedFromScopedIntakeRows } from "./claimLedgerSync.ts";
 
 /** The claim_settlements columns the totals read (numbers, numeric strings or null). */
 export type ClaimSettlementAmounts = Partial<Record<
-  | "replacement_cost_value" | "recoverable_depreciation" | "deductible"
-  | "other_structures_rcv" | "other_structures_recoverable_depreciation" | "other_structures_deductible"
-  | "pwi_rcv" | "pwi_recoverable_depreciation"
-  | "personal_property_rcv" | "personal_property_recoverable_depreciation"
-  | "ale_rcv" | "ale_recoverable_depreciation"
+  | "replacement_cost_value" | "recoverable_depreciation" | "non_recoverable_depreciation" | "deductible"
+  | "other_structures_rcv" | "other_structures_recoverable_depreciation" | "other_structures_non_recoverable_depreciation"
+  | "other_structures_deductible"
+  | "pwi_rcv" | "pwi_recoverable_depreciation" | "pwi_non_recoverable_depreciation"
+  | "personal_property_rcv" | "personal_property_recoverable_depreciation" | "personal_property_non_recoverable_depreciation"
+  | "ale_rcv" | "ale_recoverable_depreciation" | "ale_non_recoverable_depreciation"
   | "supplement_expected",
   number | string | null
 >>;
@@ -28,13 +33,32 @@ export interface ClaimLedgerExpected {
   totalRcv: number;
   /** Recoverable depreciation across every category. */
   totalRecDep: number;
+  /**
+   * Non-recoverable depreciation across every category: never released, so never expected. Each
+   * category counts at most its own RCV (an amount above the RCV cannot make other categories owed less).
+   */
+  totalNonRecDep: number;
   /** Dwelling plus other structures deductible. */
   totalDeductible: number;
-  /** totalRcv plus the expected supplement. */
+  /** totalRcv less totalNonRecDep, plus the expected supplement. */
   totalExpected: number;
 }
 
 const n = (value: unknown) => Number(value || 0);
+const cents = (value: number) => Math.round(value * 100);
+
+/** The RCV and non-recoverable depreciation columns of each ledger category. */
+const NON_RECOVERABLE_BY_CATEGORY = [
+  ["replacement_cost_value", "non_recoverable_depreciation"],
+  ["other_structures_rcv", "other_structures_non_recoverable_depreciation"],
+  ["pwi_rcv", "pwi_non_recoverable_depreciation"],
+  ["personal_property_rcv", "personal_property_non_recoverable_depreciation"],
+  ["ale_rcv", "ale_non_recoverable_depreciation"],
+] as const;
+
+/** One category's non-recoverable depreciation as it reduces the target: between $0 and that category's RCV. */
+export const nonRecoverableNotOwed = (rcv: unknown, nonRecoverable: unknown) =>
+  Math.max(0, Math.min(n(rcv), n(nonRecoverable)));
 
 export function claimLedgerExpected(settlement: ClaimSettlementAmounts | null | undefined): ClaimLedgerExpected {
   const s = settlement || {};
@@ -53,8 +77,13 @@ export function claimLedgerExpected(settlement: ClaimSettlementAmounts | null | 
   const totalDeductible =
     n(s.deductible)
     + n(s.other_structures_deductible);
-  const totalExpected = totalRcv + n(s.supplement_expected);
-  return { totalRcv, totalRecDep, totalDeductible, totalExpected };
+  // Summed in whole cents, so $0.10 + $0.20 of non-recoverable depreciation leaves no stray fraction.
+  const totalNonRecDep = NON_RECOVERABLE_BY_CATEGORY
+    .reduce((sum, [rcv, non]) => sum + cents(nonRecoverableNotOwed(s[rcv], s[non])), 0) / 100;
+  const totalExpected = totalNonRecDep > 0
+    ? Math.max(0, cents(totalRcv) - cents(totalNonRecDep) + cents(n(s.supplement_expected))) / 100
+    : totalRcv + n(s.supplement_expected);
+  return { totalRcv, totalRecDep, totalNonRecDep, totalDeductible, totalExpected };
 }
 
 /** Expected minus received, never below $0. */

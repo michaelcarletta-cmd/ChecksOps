@@ -146,7 +146,12 @@ export function ClaimSettlementEditor({ open, onOpenChange, claimId, settlement 
                 <div className="space-y-2">
                   <Field label="Replacement Cost Value (RCV)" value={form[cols.rcv] ?? ""} onChange={(v) => set(cols.rcv, v)} />
                   <Field label="Recoverable Depreciation" value={form[cols.recDep] ?? ""} onChange={(v) => set(cols.recDep, v)} />
-                  <Field label="Non-Recoverable Depreciation" value={form[cols.nonRecDep] ?? ""} onChange={(v) => set(cols.nonRecDep, v)} />
+                  <Field
+                    label="Non-Recoverable Depreciation"
+                    hint="Never released by insurance: not counted as outstanding."
+                    value={form[cols.nonRecDep] ?? ""}
+                    onChange={(v) => set(cols.nonRecDep, v)}
+                  />
                   {cols.deductible && (
                     <Field label="Deductible" value={form[cols.deductible] ?? ""} onChange={(v) => set(cols.deductible!, v)} />
                   )}
@@ -173,10 +178,11 @@ export function ClaimSettlementEditor({ open, onOpenChange, claimId, settlement 
   );
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function Field({ label, hint, value, onChange }: { label: string; hint?: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="space-y-1">
       <Label className="text-xs">{label}</Label>
+      {hint && <p className="text-[10px] text-muted-foreground">{hint}</p>}
       <Input
         type="number"
         inputMode="decimal"
