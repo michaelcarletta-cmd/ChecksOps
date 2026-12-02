@@ -206,10 +206,11 @@ test('pin: SQL 154 staging-authorized from its read-live, code-derived, selectab
   assert.equal(PINS.sql151, undefined);
   assert.equal(packed['aws/workflows/sql/' + '151_tenant_starter_package.sql'], undefined);
   assert.doesNotMatch(workflow, /- sql151-/);
-  // SQL 102 and SQL 154 supersede SQL 98; only SQL 154 supersedes SQL 102; nothing supersedes, refuses after or
+  // SQL 102 and SQL 154 supersede SQL 98; SQL 154 supersedes SQL 102, and so does SQL 175, which replaces two other SQL
+  // 102 functions, the profile list and setter (release-sql175-executor.test.mjs); nothing supersedes, refuses after or
   // depends on SQL 154, and no refuse_after is added to SQL 102 (re-running it puts back its guard: fail closed).
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql98')), ['sql102', KEY]);
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql102')), [KEY]);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql102')), [KEY, 'sql175']);
   assert.equal(RELEASE_SQL_SPECS.sql102.refuse_after, undefined);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)

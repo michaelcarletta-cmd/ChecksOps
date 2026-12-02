@@ -1,0 +1,67 @@
+{
+  "id": "sql175-tenant-company-type-production-apply",
+  "migration": "sql175",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/175_tenant_company_type.sql",
+  "migration_id": "175_tenant_company_type",
+  "staging_pin_commit": "7606e671d6d575a947b3c8c4950d0665ee5b75c8",
+  "source_sha256": "8b1f99d79e191ed8b50d36baf8cf3660bd053f16248deac7313a0e977f1bd175",
+  "function_identities": [
+    "public.aws_tenant_profile_columns()",
+    "public.aws_platform_owner_set_tenant_profile(uuid, jsonb)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "d9ca9b37b4363ce5bc9a6820f45e4c59e799ed8b38c08cce8544ffe2b062ba01",
+  "authorization_phrase": "ADD_TENANT_COMPANY_TYPE",
+  "predecessors": [
+    "sql102"
+  ],
+  "order_note": "Predecessor and supersedes SQL 102 (applied to production on 2026-10-20, pin retired): SQL 175 replaces two of SQL 102's functions in place (owner 2026-12-01, \"For deductible build option A company settings. Platform tenant sets it. There should be a drop down to select the type of company. If a company does both we will leave it as contractor so they see the deductible.\"; option A, a company-level setting that says whether the company collects the deductible; contractor for every existing company is the operator's stated default, not objected to by the owner), public.aws_tenant_profile_columns() (SQL 102's list plus company_type) and public.aws_platform_owner_set_tenant_profile(uuid, jsonb) (SQL 102's body byte for byte plus one branch: company_type must be a JSON string equal to contractor or public_adjuster, else 22023 invalid_value, DETAIL company_type), each with SQL 102's attributes and EXECUTE ACL (checksops, authenticated and the owner; the file repeats SQL 102's REVOKE from PUBLIC and GRANT). No later migration defines either function (SQL 154 replaced only SQL 102's aws_tenants_member_column_guard()). The engine refuses SQL 175 (predecessors_applied) unless SQL 102 reads applied, which it does through SQL 154 (the guard as SQL 154 left it, every other SQL 102 object as SQL 102 left it); after SQL 175, SQL 102 counts as applied only while its guard is SQL 154's and these two functions are SQL 175's (staging pin superseded_intended_sha256.sql102 766c6013b82948f86db55d06194cb562343e154da28f10e001c786e49e07bff9: SQL 102's intended state with both replacements, releaseStateHash; SQL 154's own value for SQL 102, c7001f481b8a147ab4a623c9e724d34dd50eaaf11203a96da109b7e28c0fb529, names SQL 102's list and setter and stops matching by design). No refuse_after is added to SQL 102: re-running SQL 102 after SQL 175 puts back SQL 102's list and setter, which fails closed (nobody signed in could change company_type) until SQL 175 is re-run. New objects: tenants.company_type (text NOT NULL DEFAULT 'contractor': every existing and new tenant is a contractor) and the CHECK tenants_company_type_valid (contractor or public_adjuster). Who can change it: the tenants column guard (trigger aws_tenants_member_column_guard BEFORE UPDATE ON tenants, SQL 93; body SQL 154's) admits the columns of aws_tenant_profile_columns() for the platform owner only, so a member's UPDATE of company_type is refused (42501 tenant_column_not_member_writable); only the platform owner inserts a tenant (aws_insert_tenants, SQL 90); SQL 102's audit trigger (aws_tenant_profile_audit, aws_tenant_profile_audit_row()) writes one tenant_pricing_audit row per change. Neither the guard nor the audit function is changed. Members read the column through the existing SELECT policy on tenants. The file refuses (55000) sql175_prerequisite_missing (tenants, tenant_pricing_audit, the two functions it replaces, aws_tenant_profile_audit_row(), the guard, is_platform_owner(), auth.uid(), roles checksops and authenticated; the guard must read aws_tenant_profile_columns(); the guard and audit triggers must be on tenants, enabled) and sql175_unexpected_column (a company_type column of another shape; the engine's added_columns_absent_or_intended). The applying login must own tenants (altered_relations_owned_by_login) and the two functions (functions_owned_by_login) and reach tenants and tenant_pricing_audit as the definer functions' owner past RLS (definer_can_write_relations). Expected pre-state in both environments (SQL 102 and SQL 154 applied): the two functions as SQL 102 left them, the column and the CHECK absent (release sql175 v1: d62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d, releaseStateHash('sql175', { functions: SQL 102's two }), derived from SQL 102's bytes and read back on PostgreSQL 16 by aws/tests/release-sql175-executor.test.mjs). The API field that lets the platform owner set the company type and the website that shows it are later, separate changes (a Lambda overlay and a website upload, after this pin is applied in production). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql175-tenant-company-type-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql175-tenant-company-type",
+    "one_shot_migration": "sql175",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-175-apply.md",
+    "tests": [
+      "aws/tests/release-sql175-executor.test.mjs",
+      "aws/tests/release-sql175-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql175-tenant-company-type-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 175: sql175-tenant-company-type-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql175-tenant-company-type); production-sql-one-shot.mjs --migration sql175. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two functions' attributes, body hashes and EXECUTE ACLs, the column and the CHECK. SQL 175 supersedes SQL 102 (release-sql-specs.mjs; staging pin superseded_intended_sha256). The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 175 yet. Expected: prerequisites_missing [], predecessors { sql102: true } (through SQL 154), aws_tenant_profile_columns() and aws_platform_owner_set_tenant_profile(uuid, jsonb) as SQL 102 left them (state different), tenants.company_type and the CHECK tenants_company_type_valid absent, tenants and tenant_pricing_audit reachable by the definer (definer_can_write_relations), tenants owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql175: d62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d (derived from SQL 102's bytes, read back on PostgreSQL 16 by aws/tests/release-sql175-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a function body other than SQL 102's, the column or the CHECK present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "d9ca9b37b4363ce5bc9a6820f45e4c59e799ed8b38c08cce8544ffe2b062ba01",
+    "note": "tenants.company_type (text NOT NULL DEFAULT 'contractor', no column grant) and the CHECK tenants_company_type_valid (company_type contractor or public_adjuster); aws_tenant_profile_columns() (sql, IMMUTABLE, search_path public, returns text[]: SQL 102's eight fields plus company_type) and aws_platform_owner_set_tenant_profile(uuid, jsonb) (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, pg_temp, row_security off, returns jsonb: SQL 102's body plus the company_type branch), EXECUTE checksops, authenticated and the owner as before. No other function, table, column, policy, RLS setting, grant or trigger change (the tenants column guard and the profile audit trigger function keep their bodies); no row written at the apply (the column default makes every tenant a contractor). The fingerprint is releaseIntendedHash('sql175', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): d9ca9b37b4363ce5bc9a6820f45e4c59e799ed8b38c08cce8544ffe2b062ba01."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 175 (choice sql175-tenant-company-type) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql175-tenant-company-type-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

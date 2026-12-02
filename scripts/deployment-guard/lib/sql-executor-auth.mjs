@@ -4063,6 +4063,39 @@ export const AUTHORIZED_SQL174_CHECKALT_RESET_STRANDED_ATTEMPT = Object.freeze({
   ]),
 });
 
+// Tenant company type staging pin: SQL 175 (owner 2026-12-01, "For deductible build option A company settings. Platform
+// tenant sets it. There should be a drop down to select the type of company. If a company does both we will leave it as
+// contractor so they see the deductible.": a company type on every tenant, contractor or public adjuster, set only by
+// the platform owner; every existing and new tenant starts as contractor, the operator's stated default, not objected
+// to by the owner). One new column,
+// tenants.company_type, with the CHECK tenants_company_type_valid, and SQL 102's aws_tenant_profile_columns() and
+// aws_platform_owner_set_tenant_profile(uuid, jsonb) replaced in place (the list gains company_type, the setter its
+// branch), so the tenants column guard and the profile audit trigger pick the column up for the platform owner only.
+// Predecessor SQL 102 (through SQL 154); supersedes SQL 102 (release-sql-specs.mjs). Pending until a reviewed pin change
+// records a staging read-live; staging wave 67 when approved (ops/production-sql-175-apply.md).
+export const AUTHORIZED_SQL175_TENANT_COMPANY_TYPE = Object.freeze({
+  key: 'sql175',
+  filename: 'aws/workflows/sql/175_tenant_company_type.sql',
+  migration_id: '175_tenant_company_type',
+  // The commit that last authored the file bytes.
+  commit: '7606e671d6d575a947b3c8c4950d0665ee5b75c8',
+  source_sha256: '8b1f99d79e191ed8b50d36baf8cf3660bd053f16248deac7313a0e977f1bd175',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql175', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'd9ca9b37b4363ce5bc9a6820f45e4c59e799ed8b38c08cce8544ffe2b062ba01',
+  // Code-derived: SQL 102's intended state (releaseIntendedState('sql102', its bytes)) with the guard as SQL 154 renders
+  // it and the two functions below as these bytes render them, hashed by releaseStateHash('sql102', ...); re-derived by
+  // the tests. After SQL 175, SQL 102 counts as applied only when every other object of its own still matches.
+  superseded_intended_sha256: Object.freeze({ sql102: '766c6013b82948f86db55d06194cb562343e154da28f10e001c786e49e07bff9' }),
+  // The file replaces these functions in place and sets their ACL.
+  function_identities: Object.freeze([
+    'public.aws_tenant_profile_columns()',
+    'public.aws_platform_owner_set_tenant_profile(uuid, jsonb)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4145,6 +4178,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql172: AUTHORIZED_SQL172_CHECK_ENDORSEMENT_EMAIL_ENGAGEMENT,
   sql173: AUTHORIZED_SQL173_JOB_EXPENSES,
   sql174: AUTHORIZED_SQL174_CHECKALT_RESET_STRANDED_ATTEMPT,
+  sql175: AUTHORIZED_SQL175_TENANT_COMPANY_TYPE,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4161,7 +4195,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
