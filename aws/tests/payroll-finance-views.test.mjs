@@ -201,14 +201,16 @@ test('the speed fee never reaches the payee views (Payment History, By Recipient
   assert.equal(aggregateRecipientRows({ payrollRuns: paid, year: 2026 })[0].total, 600);
 });
 
-test('one fee schedule: the dialog and Revenue & Profit read the shared helper, and the query selects speed', () => {
+test('one fee schedule: the dialog reads the shared helper and the query selects speed; Revenue & Profit no longer counts speed fees', () => {
   const dialog = read('src/components/payroll/RunPayrollDialog.tsx');
   assert.match(dialog, /from "@\/lib\/payments\/payrollSpeedFees"/);
   assert.doesNotMatch(dialog, /next_day:\s*0\.75/);
   const revenue = read('src/components/ledger/RevenueSummary.tsx');
-  assert.match(revenue, /payrollSpeedFeeExpenseTotal\(payrollRuns\)/);
-  assert.match(revenue, /PAYROLL_SPEED_FEES_LABEL/);
-  assert.match(revenue, /totalOutgoing = disbursementOutgoing \+ payroll\.total \+ speedFees\.total/);
+  // Owner 2026-12-02: "Remove Payroll speed fees from Expenses in Revenue and Profit".
+  for (const file of ['src/components/ledger/RevenueSummary.tsx', 'src/lib/payments/revenueTotals.ts', 'src/lib/payments/revenueExpenseRows.ts', 'src/lib/payments/revenueProfitExport.ts', 'src/lib/payments/fileProfit.ts']) {
+    assert.doesNotMatch(read(file).replace(/\/\*[\s\S]*?\*\//g, ''), /SpeedFee|payrollSpeedFees|speed fee/i, file);
+  }
+  assert.match(revenue, /revenueParts\(shown\)/);
   for (const file of ['src/components/ledger/PaymentLedger.tsx', 'src/components/ledger/RecipientReport.tsx', 'src/components/ledger/TaxSummary.tsx']) {
     assert.doesNotMatch(read(file), /SpeedFee|payrollSpeedFees/, file);
   }

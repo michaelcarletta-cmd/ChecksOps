@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TrendingUp, TrendingDown, DollarSign, Wallet, ArrowRight, ChevronRight, FolderOpen, Send, Users } from "lucide-react";
+import { TrendingUp, TrendingDown, DollarSign, Wallet, ChevronRight, FolderOpen, Send, Users, Receipt, CalendarRange } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -23,23 +24,35 @@ import {
   PAYROLL_FINANCE_QUERY_KEY,
   PAYROLL_SOURCE_LABEL,
   fetchPayrollRuns,
-  payrollExpenseTotal,
-  payrollSpeedFeeExpenseTotal,
 } from "@/lib/payments/payrollRows";
-import { PAYROLL_SPEED_FEES_LABEL } from "@/lib/payments/payrollSpeedFees";
 import {
   REVENUE_EXPENSE_SPLIT_COLUMNS,
   revenueExpenseRows,
   type ExpenseSplit,
   type RevenueExpenseRow,
 } from "@/lib/payments/revenueExpenseRows";
-import { fileProfit, fileProfitLabel, formatCents, outgoingSections, toCents } from "@/lib/payments/fileProfit";
+import { fileProfit, fileProfitLabel, formatCents, outgoingSections } from "@/lib/payments/fileProfit";
+import { incomingRevenueRows, sendExpenseRows } from "@/lib/payments/transferFinanceRows";
 import {
-  incomingRevenueRows,
-  incomingRevenueTotal,
-  sendExpenseRows,
-  sendExpenseTotal,
-} from "@/lib/payments/transferFinanceRows";
+  ALL_TIME,
+  MONTH_NAMES,
+  REVENUE_PERIOD_KINDS,
+  availableYears,
+  percentChangeLabel,
+  periodLabel,
+  periodOfKind,
+  type RevenuePeriod,
+  type RevenuePeriodKind,
+} from "@/lib/payments/revenuePeriods";
+import { revenueActivityDates, revenueInputsInPeriod, revenueParts, yearComparison } from "@/lib/payments/revenueTotals";
+import { revenueProfitTotals } from "@/lib/payments/revenueProfitParts";
+import {
+  USAGE_FEES_LABEL,
+  USAGE_FEES_RANGE,
+  USAGE_FEES_RPC,
+  usageFeeEvents,
+  usageFeeExpenseRows,
+} from "@/lib/payments/usageFeeRows";
 import { useIncomingTransfers, useSentPaymentLegs } from "@/hooks/useTransferFinance";
 import { useToast } from "@/hooks/use-toast";
 import { ReportExportMenu, type ReportExportKind } from "./ReportExportMenu";
@@ -115,6 +128,8 @@ export function RevenueSummary() {
   const { toast } = useToast();
   // Clicking a tile opens the list behind it; clicking the open tile again returns to the overview.
   const [view, setView] = useState<RevenueView>("overview");
+  // The month, quarter or year the whole tab shows; all time until one is chosen.
+  const [period, setPeriod] = useState<RevenuePeriod>(ALL_TIME);
   const toggleView = (tile: RevenueTile) => setView((current) => (current === tile ? "overview" : tile));
   const tileProps = (tile: RevenueTile, className?: string) => ({
     role: "button",
@@ -191,8 +206,37 @@ export function RevenueSummary() {
   const { data: sentLegs, isLoading: sentLegsLoading } = useSentPaymentLegs();
   const { data: incomingTransfers, isLoading: incomingTransfersLoading } = useIncomingTransfers();
 
+  // ChecksOps usage fees are an expense: the charges the Usage page lists, every month in one read.
+  // Like the sends, this read does not hold the page back.
+  const { data: usageEvents, isLoading: usageLoading, isError: usageFailed } = useQuery({
+    queryKey: ["revenue-summary-usage-fees", tenant?.id],
+    enabled: !!tenant?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc(USAGE_FEES_RPC, {
+        _tenant_id: tenant!.id,
+        _month_start: USAGE_FEES_RANGE.start,
+        _month_end: USAGE_FEES_RANGE.end,
+      });
+      if (error) throw error;
+      return usageFeeEvents(data);
+    },
+  });
+
+  // Everything the page counts, then only what is dated inside the chosen period.
+  const allInputs = useMemo(
+    () => ({ checks: revenueData, paidInvoices, incomingTransfers, splits: disbursementData, payrollRuns, sentLegs, usageEvents }),
+    [revenueData, paidInvoices, incomingTransfers, disbursementData, payrollRuns, sentLegs, usageEvents],
+  );
+  const shown = useMemo(() => revenueInputsInPeriod(allInputs, period), [allInputs, period]);
+  const years = useMemo(() => {
+    const list = availableYears(revenueActivityDates(allInputs), new Date());
+    return period.kind !== "all" && !list.includes(period.year) ? [...list, period.year].sort((a, b) => b - a) : list;
+  }, [allInputs, period]);
+  // The same period in every year (each whole year when all time is shown), newest first.
+  const comparison = useMemo(() => yearComparison(allInputs, period, years), [allInputs, period, years]);
+
   const revenueSources = useMemo(() => {
-    const checks = (revenueData ?? []).map((check) => {
+    const checks = (shown.checks ?? []).map((check) => {
       // Customer first, carrier (and claim #) underneath; carrier when there is no customer name.
       const label = depositPartyLabel({
         customerName: depositCustomerName(check, caseInsuredNames),
@@ -210,7 +254,7 @@ export function RevenueSummary() {
         status: check.status === "deposited" ? "Deposited" : "Released",
       };
     });
-    const invoices = (paidInvoices ?? []).map((invoice) => ({
+    const invoices = (shown.paidInvoices ?? []).map((invoice) => ({
       key: `invoice-${invoice.id}`,
       at: invoice.at as string | null,
       title: invoice.customerName || "Invoice payment",
@@ -219,34 +263,32 @@ export function RevenueSummary() {
       amount: invoice.amountCents / 100,
       status: "Invoice paid",
     }));
-    return [...checks, ...invoices, ...incomingRevenueRows(incomingTransfers)].sort(
+    return [...checks, ...invoices, ...incomingRevenueRows(shown.incomingTransfers)].sort(
       (a, b) => (b.at ? new Date(b.at).getTime() : 0) - (a.at ? new Date(a.at).getTime() : 0),
     );
-  }, [revenueData, paidInvoices, incomingTransfers, caseInsuredNames]);
+  }, [shown, caseInsuredNames]);
 
-  // The items behind Total Paid (Expenses): settled splits, paid payroll, payroll speed fees, paid sends.
+  // The items behind Total Paid (Expenses): settled splits, paid payroll, paid sends and usage fees.
   const expenseRows = useMemo(
-    () => [...revenueExpenseRows({ splits: disbursementData, payrollRuns }), ...sendExpenseRows(sentLegs)]
-      .sort((a, b) => (b.at ? new Date(b.at).getTime() : 0) - (a.at ? new Date(a.at).getTime() : 0)),
-    [disbursementData, payrollRuns, sentLegs],
+    () => [
+      ...revenueExpenseRows({ splits: shown.splits, payrollRuns: shown.payrollRuns }),
+      ...sendExpenseRows(shown.sentLegs),
+      ...usageFeeExpenseRows(shown.usageEvents),
+    ].sort((a, b) => (b.at ? new Date(b.at).getTime() : 0) - (a.at ? new Date(a.at).getTime() : 0)),
+    [shown],
   );
 
+  // The parts of the two tiles in cents (the export writes the same parts), and the tiles' totals.
+  const parts = useMemo(() => revenueParts(shown), [shown]);
   const stats = useMemo(() => {
-    const checkIncoming = revenueData?.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
-    const invoiceIncoming = (paidInvoices ?? []).reduce((sum, invoice) => sum + invoice.amountCents, 0) / 100;
-    const partnerIncoming = incomingRevenueTotal(incomingTransfers).total;
-    const totalIncoming = checkIncoming + invoiceIncoming + partnerIncoming;
-    const disbursementOutgoing = disbursementData?.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
-    const payroll = payrollExpenseTotal(payrollRuns);
-    // Speed fees are not charged by ChecksOps or stored; derived from each paid run's speed.
-    const speedFees = payrollSpeedFeeExpenseTotal(payrollRuns);
-    const sends = sendExpenseTotal(sentLegs);
-    const totalOutgoing = disbursementOutgoing + payroll.total + speedFees.total + sends.total;
-    const profit = totalIncoming - totalOutgoing;
-    const margin = totalIncoming > 0 ? (profit / totalIncoming) * 100 : 0;
-
-    return { totalIncoming, disbursementOutgoing, payrollOutgoing: payroll.total, payrollCount: payroll.count, speedFeeOutgoing: speedFees.total, speedFeeCount: speedFees.count, sendOutgoing: sends.total, sendCount: sends.count, totalOutgoing, profit, margin };
-  }, [revenueData, paidInvoices, incomingTransfers, disbursementData, payrollRuns, sentLegs]);
+    const totals = revenueProfitTotals(parts);
+    return {
+      totalIncoming: totals.totalReceivedCents / 100,
+      totalOutgoing: totals.totalPaidCents / 100,
+      profit: totals.netProfitCents / 100,
+      margin: totals.marginPct,
+    };
+  }, [parts]);
 
   // Total Paid view: the same rows in two sections whose subtotals add up to the tile.
   const outgoing = useMemo(() => outgoingSections(expenseRows), [expenseRows]);
@@ -254,15 +296,16 @@ export function RevenueSummary() {
   // Net Profit view: one row per claim check file, then the money tied to no file, in cents.
   const profitByFile = useMemo(
     () => fileProfit({
-      checks: revenueData,
+      checks: shown.checks,
       caseInsuredNames,
-      splits: disbursementData,
-      sentLegs,
-      incomingTransfers,
-      payrollCents: toCents(payrollExpenseTotal(payrollRuns).total) + toCents(payrollSpeedFeeExpenseTotal(payrollRuns).total),
-      paidInvoiceCents: (paidInvoices ?? []).reduce((sum, invoice) => sum + invoice.amountCents, 0),
+      splits: shown.splits,
+      sentLegs: shown.sentLegs,
+      incomingTransfers: shown.incomingTransfers,
+      payrollCents: parts.payrollCents,
+      usageFeeCents: parts.usageFeesCents,
+      paidInvoiceCents: parts.paidInvoicesCents,
     }),
-    [revenueData, caseInsuredNames, disbursementData, sentLegs, incomingTransfers, payrollRuns, paidInvoices],
+    [shown, caseInsuredNames, parts],
   );
   const profitTotals = useMemo(() => {
     const moneyIn = profitByFile.unallocated.reduce((sum, line) => sum + Math.max(line.amountCents, 0), 0);
@@ -270,8 +313,8 @@ export function RevenueSummary() {
     return { receivedCents: profitByFile.filesReceivedCents + moneyIn, paidOutCents: profitByFile.filesPaidOutCents + moneyOut };
   }, [profitByFile]);
 
-  // Excel and PDF of the whole report (Summary, Revenue Sources, Disbursements, Payroll, Profit by
-  // file), whichever tile is open, with the shared report writers (as the Outstanding tab exports).
+  // Excel and PDF of the whole report for the period shown (Summary, Revenue Sources, Disbursements,
+  // Payroll, Usage Fees, Profit by file), whichever tile is open, with the shared report writers.
   const [exporting, setExporting] = useState<ReportExportKind | null>(null);
   const exportReport = async (kind: ReportExportKind) => {
     setExporting(kind);
@@ -280,31 +323,17 @@ export function RevenueSummary() {
       const { downloadReportFile } = await import("@/lib/depositedChecksExport");
       const { revenueProfitReportHeader, revenueProfitTables } = await import("@/lib/payments/revenueProfitExport");
       const now = new Date();
-      const header = { companyName: tenant?.name ?? "", asOfLabel: `As of ${format(now, "MM/dd/yyyy")}` };
-      const payroll = payrollExpenseTotal(payrollRuns);
-      const speedFees = payrollSpeedFeeExpenseTotal(payrollRuns);
-      const sends = sendExpenseTotal(sentLegs);
-      // The parts of the two tiles in cents, from the rows the tiles add up.
+      const header = { companyName: tenant?.name ?? "", asOfLabel: `${periodLabel(period)} · As of ${format(now, "MM/dd/yyyy")}` };
       const tables = revenueProfitTables({
         ...header,
-        parts: {
-          depositedChecksCents: (revenueData ?? []).reduce((sum, item) => sum + toCents(item.amount), 0),
-          paidInvoicesCents: (paidInvoices ?? []).reduce((sum, invoice) => sum + invoice.amountCents, 0),
-          partnerPaymentsCents: toCents(incomingRevenueTotal(incomingTransfers).total),
-          settledDisbursementsCents: (disbursementData ?? []).reduce((sum, item) => sum + toCents(item.amount), 0),
-          paymentsSentCents: toCents(sends.total),
-          paymentsSentCount: sends.count,
-          payrollCents: toCents(payroll.total),
-          payrollSpeedFeesCents: toCents(speedFees.total),
-          payrollSpeedFeeCount: speedFees.count,
-        },
+        parts,
         revenueSources,
         expenseRows,
         profit: profitByFile,
         formatCarrier: displayCase,
       });
       const report = revenueProfitReportHeader(header);
-      const name = reportFileName(["revenue-profit", format(now, "yyyy-MM-dd")], kind);
+      const name = reportFileName(["revenue-profit", periodLabel(period).toLowerCase().replace(/\s+/g, "-"), format(now, "yyyy-MM-dd")], kind);
       if (kind === "pdf") downloadReportFile(reportTablesPdf(tables, report), name, PDF_MIME);
       else downloadReportFile(await reportTablesXlsx(tables, report.title), name, XLSX_MIME);
     } catch (e) {
@@ -314,10 +343,56 @@ export function RevenueSummary() {
     }
   };
   // The sent and partner payment reads do not hold the page back, but an export waits for them.
-  const exportLoading = revenueLoading || disbursementLoading || invoicesLoading || payrollLoading || sentLegsLoading || incomingTransfersLoading;
+  const exportLoading = revenueLoading || disbursementLoading || invoicesLoading || payrollLoading || sentLegsLoading || incomingTransfersLoading || usageLoading;
   const nothingToExport = revenueSources.length === 0 && expenseRows.length === 0 && profitByFile.files.length === 0;
+  const changeKind = (kind: RevenuePeriodKind) => setPeriod((current) => periodOfKind(kind, current, new Date()));
   const exportBar = (
-    <div className="flex justify-end" data-revenue-export>
+    <div className="flex flex-wrap items-end justify-between gap-3" data-revenue-export>
+      <div className="flex flex-wrap items-end gap-2" data-revenue-period={period.kind}>
+        <div className="space-y-1">
+          <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <CalendarRange className="h-3 w-3" aria-hidden="true" /> Period
+          </p>
+          <Select value={period.kind} onValueChange={(value) => changeKind(value as RevenuePeriodKind)}>
+            <SelectTrigger className="h-8 w-[120px] text-xs" aria-label="Period type"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {REVENUE_PERIOD_KINDS.map((kind) => (
+                <SelectItem key={kind.value} value={kind.value} className="text-xs">{kind.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {period.kind === "quarter" && (
+          <Select value={String(period.quarter)} onValueChange={(value) => setPeriod({ ...period, quarter: Number(value) })}>
+            <SelectTrigger className="h-8 w-[84px] text-xs" aria-label="Quarter"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {[1, 2, 3, 4].map((quarter) => (
+                <SelectItem key={quarter} value={String(quarter)} className="text-xs">Q{quarter}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {period.kind === "month" && (
+          <Select value={String(period.month)} onValueChange={(value) => setPeriod({ ...period, month: Number(value) })}>
+            <SelectTrigger className="h-8 w-[130px] text-xs" aria-label="Month"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {MONTH_NAMES.map((name, index) => (
+                <SelectItem key={name} value={String(index + 1)} className="text-xs">{name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {period.kind !== "all" && (
+          <Select value={String(period.year)} onValueChange={(value) => setPeriod({ ...period, year: Number(value) })}>
+            <SelectTrigger className="h-8 w-[92px] text-xs" aria-label="Year"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {years.map((year) => (
+                <SelectItem key={year} value={String(year)} className="text-xs">{year}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
       <ReportExportMenu onExport={exportReport} busy={exporting} disabled={exportLoading || nothingToExport} label="Export Revenue & Profit" />
     </div>
   );
@@ -356,7 +431,7 @@ export function RevenueSummary() {
             <div className="text-2xl font-bold">
               ${stats.totalIncoming.toLocaleString("en-US", { minimumFractionDigits: 2 })}
             </div>
-            <p className="text-xs text-muted-foreground">From deposited checks, paid invoices and partner payments</p>
+            <p className="text-xs text-muted-foreground">From deposited checks, paid invoices and partner payments · {periodLabel(period)}</p>
             {tileHint("received", "View revenue sources")}
           </CardContent>
         </Card>
@@ -370,33 +445,36 @@ export function RevenueSummary() {
             <div className="text-2xl font-bold">
               ${stats.totalOutgoing.toLocaleString("en-US", { minimumFractionDigits: 2 })}
             </div>
-            {stats.payrollCount > 0 || stats.sendCount > 0 ? (
+            {parts.payrollCents > 0 || parts.paymentsSentCents > 0 || parts.usageFeesCents > 0 ? (
               <div className="text-xs text-muted-foreground space-y-0.5">
                 <p className="flex justify-between gap-2">
                   <span>Settled disbursements</span>
-                  <span>${stats.disbursementOutgoing.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
+                  <span>{formatCents(parts.settledDisbursementsCents)}</span>
                 </p>
-                {stats.sendCount > 0 && (
+                {parts.paymentsSentCents > 0 && (
                   <p className="flex justify-between gap-2">
-                    <span>Payments sent ({stats.sendCount})</span>
-                    <span>${stats.sendOutgoing.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
+                    <span>Payments sent ({parts.paymentsSentCount ?? 0})</span>
+                    <span>{formatCents(parts.paymentsSentCents)}</span>
                   </p>
                 )}
-                {stats.payrollCount > 0 && (
+                {parts.payrollCents > 0 && (
                   <p className="flex justify-between gap-2">
                     <span>{PAYROLL_SOURCE_LABEL}</span>
-                    <span>${stats.payrollOutgoing.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
+                    <span>{formatCents(parts.payrollCents)}</span>
                   </p>
                 )}
-                {stats.speedFeeCount > 0 && (
-                  <p className="flex justify-between gap-2">
-                    <span>{PAYROLL_SPEED_FEES_LABEL} ({stats.speedFeeCount})</span>
-                    <span>${stats.speedFeeOutgoing.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
+                {parts.usageFeesCents > 0 && (
+                  <p className="flex justify-between gap-2" data-usage-fees-part>
+                    <span>{USAGE_FEES_LABEL} ({parts.usageFeeCount ?? 0})</span>
+                    <span>{formatCents(parts.usageFeesCents)}</span>
                   </p>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">Settled disbursements, payments sent and payroll</p>
+              <p className="text-xs text-muted-foreground">Settled disbursements, payments sent, payroll and usage fees</p>
+            )}
+            {usageFailed && (
+              <p className="text-[11px] text-destructive" role="status">Usage fees could not be loaded and are not included.</p>
             )}
             {tileHint("paid", "View outgoing payments")}
           </CardContent>
@@ -421,6 +499,51 @@ export function RevenueSummary() {
           </CardContent>
         </Card>
       </div>
+
+      {view === "overview" && (
+        <Card data-year-comparison>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <CalendarRange className="h-4 w-4" /> {period.kind === "all" ? "Year by year" : `${periodLabel(period)} compared with other years`}
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              {period.kind === "all"
+                ? "Each calendar year. The change is against the year before."
+                : `The same ${period.kind} in each year. The change is against the same ${period.kind} of the year before.`}
+            </p>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    <th className="text-left p-2 sm:p-3 font-medium">Period</th>
+                    <th className="text-right p-2 sm:p-3 font-medium">Received</th>
+                    <th className="text-right p-2 sm:p-3 font-medium">Paid</th>
+                    <th className="text-right p-2 sm:p-3 font-medium">Net Profit</th>
+                    <th className="hidden sm:table-cell text-right p-2 sm:p-3 font-medium">Margin</th>
+                    <th className="text-right p-2 sm:p-3 font-medium">Profit change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comparison.map((row) => (
+                    <tr key={row.year} className={cn("border-b last:border-0", row.selected && "bg-primary/5 font-medium")} data-comparison-year={row.year}>
+                      <td className="p-2 sm:p-3 text-xs whitespace-nowrap">{row.label}</td>
+                      <td className="p-2 sm:p-3 text-right text-xs whitespace-nowrap">{formatCents(row.totalReceivedCents)}</td>
+                      <td className="p-2 sm:p-3 text-right text-xs whitespace-nowrap">{formatCents(row.totalPaidCents)}</td>
+                      <td className={cn("p-2 sm:p-3 text-right text-xs whitespace-nowrap", signedClass(row.netProfitCents))}>{formatCents(row.netProfitCents)}</td>
+                      <td className="hidden sm:table-cell p-2 sm:p-3 text-right text-xs whitespace-nowrap">{row.totalReceivedCents > 0 ? `${row.marginPct.toFixed(1)}%` : "—"}</td>
+                      <td className={cn("p-2 sm:p-3 text-right text-xs whitespace-nowrap", row.profitChangePct === null ? "text-muted-foreground" : signedClass(row.profitChangePct))}>
+                        {percentChangeLabel(row.profitChangePct)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {view !== "overview" && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -526,15 +649,30 @@ export function RevenueSummary() {
                 </span>
                 <span className="text-sm font-semibold whitespace-nowrap">{formatCents(outgoing.payroll.totalCents)}</span>
               </CardTitle>
-              <p className="text-xs text-muted-foreground">Paid payroll and payroll speed fees.</p>
+              <p className="text-xs text-muted-foreground">Paid payroll.</p>
             </CardHeader>
             <CardContent className="p-0">
               <ExpenseTable rows={outgoing.payroll.rows} emptyText="No paid payroll found." />
             </CardContent>
           </Card>
 
+          <Card data-outgoing-section="usage-fees">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <Receipt className="h-4 w-4" /> Usage fees
+                </span>
+                <span className="text-sm font-semibold whitespace-nowrap">{formatCents(outgoing.usageFees.totalCents)}</span>
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">ChecksOps usage fees by month and kind of fee. The Usage page lists each charge.</p>
+            </CardHeader>
+            <CardContent className="p-0">
+              <ExpenseTable rows={outgoing.usageFees.rows} emptyText="No usage fees found." />
+            </CardContent>
+          </Card>
+
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-            <span className="text-muted-foreground">Disbursements + Payroll = Total Paid</span>
+            <span className="text-muted-foreground">Disbursements + Payroll + Usage fees = Total Paid</span>
             <span className="font-semibold">{formatCents(outgoing.totalCents)}</span>
           </div>
         </>

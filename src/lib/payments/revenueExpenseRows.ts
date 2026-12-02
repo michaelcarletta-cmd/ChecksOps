@@ -1,17 +1,17 @@
 /**
  * Revenue & Profit: the itemised "Expenses" list under Revenue Sources.
  *
- * Owner request 2026-11-05: the Total Paid (Expenses) card counted settled disbursements, paid
- * payroll and payroll speed fees, but nothing on the tab listed them. These rows are exactly the
- * items behind that card, with the same rules, so the list sums to it:
+ * Owner request 2026-11-05: the Total Paid (Expenses) card counted settled disbursements and paid
+ * payroll, but nothing on the tab listed them. These rows are exactly the items behind that card,
+ * with the same rules, so the list sums to it:
  * - every settled disbursement split the card's query returns (status = settled);
- * - every paid payroll run (submitted / completed, as payrollExpenseTotal);
- * - every paid run's speed fee as its own row (as payrollSpeedFeeExpenseTotal).
+ * - every paid payroll run (submitted / completed, as payrollExpenseTotal).
+ * Owner request 2026-12-02: payroll speed fees are no longer an expense here (ChecksOps does not
+ * charge or store them); the usage fees ChecksOps does charge are (usageFeeRows.ts).
  * Pure: no data access; the component passes the rows it already reads.
  */
 
 import { PAYROLL_SOURCE_LABEL, isPayrollPaid, payrollAmount, payrollRecipientName, type PayrollRun } from "./payrollRows.ts";
-import { PAYROLL_SPEED_LABELS, isPayrollSpeed, payrollSpeedFee } from "./payrollSpeedFees.ts";
 
 /** The columns the Revenue & Profit split query selects (the display subset of Payment History's select). */
 export const REVENUE_EXPENSE_SPLIT_COLUMNS = `
@@ -19,8 +19,6 @@ export const REVENUE_EXPENSE_SPLIT_COLUMNS = `
   stakeholder_accounts (id, nickname, custname),
   disbursement_batches (id, check_intake_item_id, check_intake_items:check_intake_item_id (check_number))
 `;
-
-export const PAYROLL_SPEED_FEE_ROW_LABEL = "Payroll speed fee";
 
 export type ExpenseSplit = {
   id?: string | null;
@@ -40,7 +38,8 @@ export type ExpenseSplit = {
 };
 
 // "send": a payment sent from the Funds tab (payment_transfers send legs; transferFinanceRows.ts).
-export type RevenueExpenseKind = "disbursement" | "payroll" | "payroll_speed_fee" | "send";
+// "usage_fee": a ChecksOps usage fee, as the Usage page lists it (usageFeeRows.ts).
+export type RevenueExpenseKind = "disbursement" | "payroll" | "send" | "usage_fee";
 
 export type RevenueExpenseRow = {
   key: string;
@@ -96,8 +95,7 @@ function splitRow(split: ExpenseSplit, index: number): RevenueExpenseRow {
 /**
  * Expense rows, newest first. `splits` are the rows the card's query returned (already
  * filtered to settled); a split in any other status is skipped so the list never counts more
- * than the card. Payroll and speed-fee rows follow payrollExpenseTotal and
- * payrollSpeedFeeExpenseTotal exactly. A run's fee row sorts right after its payroll row.
+ * than the card. Payroll rows follow payrollExpenseTotal exactly.
  */
 export function revenueExpenseRows(input: {
   splits?: ExpenseSplit[] | null;
@@ -122,21 +120,7 @@ export function revenueExpenseRows(input: {
       amount: payrollAmount(run),
       status: "Paid",
     });
-    const fee = payrollSpeedFee(run.speed);
-    if (fee > 0 && isPayrollSpeed(run.speed)) {
-      rows.push({
-        key: `payroll-fee-${run.id}`,
-        kind: "payroll_speed_fee",
-        at,
-        title: PAYROLL_SPEED_FEE_ROW_LABEL,
-        subtitle: `${PAYROLL_SPEED_LABELS[run.speed]} · ${payee}`,
-        reference: PAYROLL_SPEED_LABELS[run.speed],
-        amount: fee,
-        status: "Fee",
-      });
-    }
   }
-  // Array.prototype.sort is stable, so a fee row stays right after its payroll row.
   return rows.sort((a, b) => time(b.at) - time(a.at));
 }
 
