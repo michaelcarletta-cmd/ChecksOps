@@ -49,7 +49,7 @@ other object of its own still matches: its guard as SQL 154 renders it and these
 design. No refuse-after marker is added to SQL 102: re-running SQL 102 after SQL 175 puts back SQL 102's list and
 setter, which fails closed (nobody signed in could change `company_type`) until SQL 175 is re-run.
 
-**Status:** applied in staging (wave 67, 2026-12-02, apply run 46881135966); staging acceptance: the staging apply under the owner's run approval ("run the SQL 175 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `1766ba87-4a3a-4aba-aafc-c3e33a93fc6f`, 2026-12-02) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 67, 2026-12-02, apply run 46881135966); staging acceptance: the staging apply under the owner's run approval ("run the SQL 175 staging apply"); applied to production (2026-12-02); the production pin is retired (`execute: false`). The API field and the website that set and show the company type are not done yet (later, separate guarded steps).
 
 **Staging read-live (2026-12-02).** Run 46794205691 (main `6b12827ef`, after executor inspect run 46793037370 and executor
 deploy run 46793735290 (executor CodeSha256 `1DN3Mzgq…` -> `zCK4x2zr…`)), under the owner's words "update the staging
@@ -89,6 +89,41 @@ staging apply took the transition production will. Recorded in the production pi
 acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges the
 pin change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
 `ADD_TENANT_COMPANY_TYPE`). Nothing has been written in production.
+
+**Production apply (2026-12-02).** After the pin change (#2138, approved in the owner's words "I approve the SQL 175 production apply" and
+merged to main as `2f57a0815` on the owner's "Merge 2138"), transfer run 46896737708 (`sql53-temporary-transfer.yml`; jobs package
+143515089208, contracts 143515294342 and upload 143515417832, all success) staged main `2f57a0815` (the merge of #2138; tarball sha256
+`e82ac055c5076a1bfb13bdf464c5fdaa45fe5a957b42532b4154c76d75c59ac5`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT` matched). The runner
+`i-0c35557c4e5385406` was started and stopped again for each command by `user/claude-code`. One-shot `--phase inspect` (SSM
+`ba98c77a-db99-429b-87b5-cedb74b01ca3`, Success, response code 0, 14:03:02Z to 14:03:13Z, run `313fe54d-f058-4fc9-bd9d-e517eb8f25f1`, approval statement
+"run the SQL 175 production inspect"; runner 14:02:24Z to 14:03:49Z): steps pin, source, inspect and contracts ok, live `d62217e1…`
+(`live_matches_expected` true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`), contracts claim-ledger,
+tenant-isolation and financial-write-protections ok; nothing written. That result was reported to the owner, who then sent
+"ADD_TENANT_COMPANY_TYPE". Under those words (passed verbatim as the approval statement, `--approval-scope sql175`), one-shot `--phase apply`
+(SSM `19bc3e23-6f7f-4fa6-9cb8-291089e73e5b`, AWS-RunShellScript, 2026-12-02T14:07:24.963Z to 14:07:41.963Z, Success, response code 0, run
+`e3765f9f-1834-4bfb-a93a-3aa22c88ec59`, workstream `prod-sql175-tenant-company-type-20261202`, one_use_id
+`sql175-prod-c227c0d9-e83c-4e64-ab09-9d10b874f7b1`; runner started 14:06:47Z, stopped 14:08:01Z): all 11 steps ok; its inspect step read live
+`d62217e1…` (`live_matches_expected` true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`); contracts
+claim-ledger, tenant-isolation and financial-write-protections ok; manifest `4678ac2d…`; receipt `d62217e1…` →
+`d9ca9b37b4363ce5bc9a6820f45e4c59e799ed8b38c08cce8544ffe2b062ba01` (intended), result `applied`; post-apply inspect `already_applied` true,
+`precondition_failures` `[]`, the two functions, `tenants.company_type` and the CHECK `tenants_company_type_valid` `intended`, `function_acl`
+`authenticated EXECUTE`, `checksops EXECUTE` and `owner EXECUTE` on both functions, predecessors `{ sql102: true }`. A separate read-only
+`--inspect` afterwards (SSM `88abdf8f-18e9-48bf-9112-a4c813c140a4`, Success, response code 0, 14:09:12Z to 14:09:17Z; runner 14:08:35Z to
+14:09:38Z): `ok` true, `read_only` true, `source_ok` true, `pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live
+`d9ca9b37…` equal to the intended hash, both functions, the column and the CHECK `intended`. The runner is stopped; its root volume was 39%
+used before the apply and 41% after the last command.
+
+**The apply command's output is recorded incomplete.** SSM returned only the first 24000 characters of it (the returned copy has sha256
+`f21858eb7e2ce20e91fe25a6856c4a58368a395dbd9d302af62a0a50a2be2695` and ends with `--output truncated--` inside the key after
+`details.not_observed_by_this_run`, `manifest_dele…`); no S3 or CloudWatch output was configured for the command, so the tail cannot be
+recovered. The returned part holds the top-level `ok` true, every step, `source`, both inspects, the contracts, the manifest hash, the
+receipt and the whole `details.applied` block, which is recorded in the pin's `applied` unchanged (plus `source_staged_by`, the three SSM
+command ids, `steps`, `manifest_sha256` and `migration_source_sha256` from the same output, and the operator's record appended to
+`one_shot_note`) and in `production_evidence`; `execute` is false again. Not observed for this run: `details.manifest_deleted`, the
+top-level `errors` list, the `ONESHOT_END` marker and anything printed after the one-shot. Not verified: no row of `tenants` was read and
+no company type was set after the apply; the owner had not reported a production acceptance when this was recorded. The API field
+(`tenant-billing-handlers.mjs`, a Lambda overlay) and the website (the company type dropdown and the Outstanding behaviour) are not done:
+each is its own guarded step.
 
 ## Fingerprint
 
