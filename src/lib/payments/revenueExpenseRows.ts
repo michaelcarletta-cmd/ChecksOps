@@ -17,7 +17,7 @@ import { PAYROLL_SPEED_LABELS, isPayrollSpeed, payrollSpeedFee } from "./payroll
 export const REVENUE_EXPENSE_SPLIT_COLUMNS = `
   id, amount, status, settled_at, created_at, method, recipient_name, external_check_number,
   stakeholder_accounts (id, nickname, custname),
-  disbursement_batches (id, check_intake_items:check_intake_item_id (check_number))
+  disbursement_batches (id, check_intake_item_id, check_intake_items:check_intake_item_id (check_number))
 `;
 
 export const PAYROLL_SPEED_FEE_ROW_LABEL = "Payroll speed fee";
@@ -32,7 +32,11 @@ export type ExpenseSplit = {
   recipient_name?: string | null;
   external_check_number?: string | null;
   stakeholder_accounts?: { nickname?: string | null; custname?: string | null } | null;
-  disbursement_batches?: { check_intake_items?: { check_number?: string | null } | null } | null;
+  /** check_intake_item_id: the check the batch released; it ties the split to its file (fileProfit.ts). */
+  disbursement_batches?: {
+    check_intake_item_id?: string | null;
+    check_intake_items?: { check_number?: string | null } | null;
+  } | null;
 };
 
 // "send": a payment sent from the Funds tab (payment_transfers send legs; transferFinanceRows.ts).
