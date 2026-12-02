@@ -47,6 +47,7 @@ import { TenantProBadgeManagement } from "@/components/settings/TenantProBadgeMa
 import { TenantProvider } from "@/contexts/TenantContext";
 import { tenantMoovDefaults } from "@/lib/payments/tenantMoovDefaults";
 import { saveTenantPricing, type TenantPricingPatch } from "@/lib/tenantPricing";
+import { COMPANY_TYPE_HELP, COMPANY_TYPE_LABELS, normalizeCompanyType, type CompanyType } from "@/lib/companyType";
 import { removeTenantMember, resendTenantInvite, saveTenantProfile, type TenantProfilePatch } from "@/lib/tenantProfile";
 import { isAwsStaging } from "@/lib/awsStaging";
 import { Switch } from "@/components/ui/switch";
@@ -76,6 +77,8 @@ type Tenant = {
   per_check_billing_enabled?: boolean | null;
   /** SQL 98 deposits switch (platform owner only); absent = on. */
   deposits_enabled?: boolean | null;
+  /** SQL 175 company type (platform owner only); absent or unknown = contractor. */
+  company_type?: string | null;
   per_check_rate_cents?: number | null;
   monthly_rate_cents?: number | null;
   referral_code?: string | null;
@@ -457,6 +460,7 @@ function CompanyTab({ tenant, onUpdated }: { tenant: Tenant; onUpdated: (t: Tena
   const [name, setName] = useState(tenant.name);
   const [customDomain, setCustomDomain] = useState(tenant.custom_domain || "");
   const [subStatus, setSubStatus] = useState(tenant.subscription_status || "inactive");
+  const [companyType, setCompanyType] = useState<CompanyType>(normalizeCompanyType(tenant.company_type));
   const [isTest, setIsTest] = useState(!!(tenant as any).is_test_account);
   const [maxChecks, setMaxChecks] = useState<number | "">(tenant.max_checks_per_month ?? 100);
   const { saving, save } = useTenantSave(tenant, onUpdated);
@@ -466,6 +470,7 @@ function CompanyTab({ tenant, onUpdated }: { tenant: Tenant; onUpdated: (t: Tena
     setName(tenant.name);
     setCustomDomain(tenant.custom_domain || "");
     setSubStatus(tenant.subscription_status || "inactive");
+    setCompanyType(normalizeCompanyType(tenant.company_type));
     setIsTest(!!tenant.is_test_account);
     setMaxChecks(tenant.max_checks_per_month ?? 100);
   }, [tenant]);
@@ -520,6 +525,17 @@ function CompanyTab({ tenant, onUpdated }: { tenant: Tenant; onUpdated: (t: Tena
             {maxChecks === "" && <p className="text-xs text-muted-foreground">Enter a whole number (0 or more).</p>}
           </div>
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="tenant-company-type">Company type</Label>
+          <Select value={companyType} onValueChange={(value) => setCompanyType(normalizeCompanyType(value))}>
+            <SelectTrigger id="tenant-company-type" className="sm:max-w-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="contractor">{COMPANY_TYPE_LABELS.contractor}</SelectItem>
+              <SelectItem value="public_adjuster">{COMPANY_TYPE_LABELS.public_adjuster}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{COMPANY_TYPE_HELP}</p>
+        </div>
         <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 p-3">
           <div className="space-y-0.5">
             <Label>Test Account</Label>
@@ -550,6 +566,7 @@ function CompanyTab({ tenant, onUpdated }: { tenant: Tenant; onUpdated: (t: Tena
             if (name.trim() !== tenant.name) patch.name = name.trim();
             if (domain !== (tenant.custom_domain || null)) patch.custom_domain = domain;
             if (subStatus !== (tenant.subscription_status || "inactive")) patch.subscription_status = subStatus;
+            if (companyType !== normalizeCompanyType(tenant.company_type)) patch.company_type = companyType;
             if (maxChecks !== "" && maxChecks !== tenant.max_checks_per_month) patch.max_checks_per_month = maxChecks;
             if (isTest !== !!tenant.is_test_account) patch.is_test_account = isTest;
             if (Object.keys(patch).length === 0) {
