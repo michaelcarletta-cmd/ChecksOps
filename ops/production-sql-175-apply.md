@@ -49,7 +49,7 @@ other object of its own still matches: its guard as SQL 154 renders it and these
 design. No refuse-after marker is added to SQL 102: re-running SQL 102 after SQL 175 puts back SQL 102's list and
 setter, which fails closed (nobody signed in could change `company_type`) until SQL 175 is re-run.
 
-**Status:** staging pin execute-authorized (wave 67); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 67, 2026-12-02, apply run 46881135966); staging acceptance: the staging apply under the owner's run approval ("run the SQL 175 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `1766ba87-4a3a-4aba-aafc-c3e33a93fc6f`, 2026-12-02) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-02).** Run 46794205691 (main `6b12827ef`, after executor inspect run 46793037370 and executor
 deploy run 46793735290 (executor CodeSha256 `1DN3Mzgq…` -> `zCK4x2zr…`)), under the owner's words "update the staging
@@ -60,6 +60,35 @@ Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`,
 pending) for the owner's approval of the staging apply authorization (recorded with wave 67 in
 `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the executor
 is redeployed carrying it, on the owner's words for that run. The production pin stays pending.
+
+**Staging executor refreshed and staging apply (2026-12-02).** The staging pin for SQL 175 (wave 67, PR #2136) merged as
+`c65bca613567cd3761e1e7889bf31ae36dc1a89b`. Executor inspect run 46804319379, then deploy run 46804932547 updated the staging guarded SQL
+executor (CodeSha256 `zCK4x2zr…` -> `xKi2IQneo9oGgDk8vepiePlFuI+Yt915HfTB9I0feDw=`, RevisionId `c4133d47-35d4-4186-9afc-827a9aaf68d9`).
+Read-live run 46805555114: `pin_executable` true, `apply_preconditions_met` true, `matches_pinned_expected` true, live
+`d62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d`.
+Apply run 46881135966 (job 143460196530, main `c65bca613`) under the owner's words "run the SQL 175 staging apply": `result` applied,
+`before_hash` `d62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d`, `after_hash`
+`d9ca9b37b4363ce5bc9a6820f45e4c59e799ed8b38c08cce8544ffe2b062ba01` (the intended hash); the two functions, the column and the CHECK
+`intended`, `function_acl` `authenticated EXECUTE`, `checksops EXECUTE` and `owner EXECUTE` on both functions, `definer_writes` `tenants` ok and
+`tenant_pricing_audit` ok, `prerequisites_missing` `[]`, predecessors `{ sql102: true }`. Read-live run 46882035713: `already_applied` true, live
+`d9ca9b37…`, `precondition_failures` `[]`. There is no separate staging record PR for SQL 175: these staging runs are recorded here and in the
+production pin's `staging_acceptance` by the production pin PR.
+
+**Production inspect (2026-12-02).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql175-tenant-company-type-production-apply.mjs --inspect`) through SSM
+`1766ba87-4a3a-4aba-aafc-c3e33a93fc6f` (AWS-RunShellScript) on `i-0c35557c4e5385406` (under the owner's words "run the SQL 175 production
+inspect"; runner started from stopped with no command in progress and stopped again afterwards), main `a6d157ccb` (tarball sha256
+`6a24a9f789306bdeb7cb465ad1afefd6534bfd85d4dc048c5924817d484a1b14`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched,
+staged by `sql53-temporary-transfer.yml` run 46885744239): `ok` true, `read_only` true, `source_ok` true, `current_user` `checksops_admin`,
+`predecessors_applied` true: live `d62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d` (SQL 102's two functions in place, the column
+and the CHECK absent: the derived pre-state, equal to staging's before its apply), predecessors `{ sql102: true }`, `prerequisites_missing` `[]`,
+`successors_applied` `[]`, `function_acl` `authenticated EXECUTE`, `checksops EXECUTE` and `owner EXECUTE` on both functions, `definer_writes`
+`tenants` ok and `tenant_pricing_audit` ok, `already_applied` false, `precondition_failures` `[]`, `apply_preconditions_met` false (no pre-state
+recorded yet). Production's pre-state equals staging's (read-live runs 46794205691 and 46805555114 and the staging apply's `before_hash`), so the
+staging apply took the transition production will. Recorded in the production pin with the staging apply (run 46881135966) as its staging
+acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges the
+pin change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
+`ADD_TENANT_COMPANY_TYPE`). Nothing has been written in production.
 
 ## Fingerprint
 
@@ -109,8 +138,9 @@ Each step is its own reviewed PR or run and waits for the owner's words for that
    `prerequisites_missing` `[]`, `predecessors` `{ sql102: true }`, live `d62217e1…`. Otherwise stop. Record
    `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved `authorization`,
    `execute: true`, wave 67) in a reviewed change, `apply`, then `read-live` again.
-2. Production: with the owner's OK for that read, the read-only inspect on the runner
-   (`node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql175 … --phase inspect`). Expected
+2. Production: with the owner's OK for that read, the tool's own read-only inspect on the runner
+   (`node scripts/deployment-guard/sql175-tenant-company-type-production-apply.mjs --inspect`; the one-shot's
+   `--phase inspect` refuses at its pin step while the pin is `execute: false`). Expected
    `precondition_failures` `[]`, live `d62217e1…`; otherwise stop. Record `production_inspect`, copy
    `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in `staging_acceptance`,
    set an owner-approved `authorization` and `execute: true`, in one reviewed change.
