@@ -356,7 +356,7 @@ export function ComplianceSettings({
         icon={<FileText className="h-4 w-4 text-sky-500" />}
         description="Identity, business and vetting documents. Stored in ChecksOps and submitted for verification."
       >
-        <DocumentsSection tenantId={tenantId} documents={data.documents} readOnly={readOnly} api={api} onChanged={reload} />
+        <DocumentsSection tenantId={tenantId} documents={data.documents} readOnly={readOnly} accountConnected={data.account.connected} api={api} onChanged={reload} />
       </SectionCard>
 
       <SectionCard

@@ -449,7 +449,14 @@ export const xhrPut: PutFn = (url, headers, body, onProgress) =>
 
 export type DocumentMoovTone = "ok" | "pending" | "error" | "none";
 
-export function describeDocumentStatus(doc: Pick<OnboardingDocument, "moov_file_id" | "moov_status">): {
+/**
+ * `accountConnected: false` means the tenant has no payment account yet, so a stored document
+ * cannot be submitted and a retry cannot succeed: it is waiting, not failed.
+ */
+export function describeDocumentStatus(
+  doc: Pick<OnboardingDocument, "moov_file_id" | "moov_status">,
+  opts: { accountConnected?: boolean } = {},
+): {
   label: string;
   tone: DocumentMoovTone;
   retryable: boolean;
@@ -457,12 +464,19 @@ export function describeDocumentStatus(doc: Pick<OnboardingDocument, "moov_file_
   const s = (doc.moov_status ?? "").toLowerCase();
   if (["approved", "accepted", "verified"].includes(s)) return { label: "Approved", tone: "ok", retryable: false };
   if (["rejected", "denied"].includes(s)) return { label: "Rejected", tone: "error", retryable: false };
+  if (!doc.moov_file_id && opts.accountConnected === false) {
+    return { label: "Stored, waiting for payment account", tone: "pending", retryable: false };
+  }
   if (["failed", "error", "sync_failed", "finalize_failed"].includes(s)) {
     return { label: "Not submitted", tone: "error", retryable: true };
   }
   if (!doc.moov_file_id) return { label: "Stored, not yet submitted", tone: "pending", retryable: true };
   return { label: "Submitted, in review", tone: "pending", retryable: false };
 }
+
+/** False when finalize stored the document but could not submit it (the server answers 200 either way). */
+export const documentWasSubmitted = (result: unknown): boolean =>
+  (result as { moov_synced?: unknown } | null)?.moov_synced !== false;
 
 /* ------------------------------------------------------------------ */
 /* Form <-> payload                                                    */

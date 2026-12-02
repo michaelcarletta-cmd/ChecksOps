@@ -14,6 +14,7 @@ import {
   clearSecrets,
   createOnboardingApi,
   describeDocumentStatus,
+  documentWasSubmitted,
   describeSyncStatus,
   emptyRepresentativeForm,
   maskedEin,
@@ -301,6 +302,18 @@ test("a finalize failure is retryable and keeps the document id", async () => {
   assert.equal(describeDocumentStatus({ moov_file_id: null, moov_status: "failed" }).retryable, true);
   assert.equal(describeDocumentStatus({ moov_file_id: "mf", moov_status: "pending" }).retryable, false);
   assert.match(docsSection, /api\.finalizeDocument\(tenantId, documentId\)/);
+});
+
+test("a stored document waits, without a retry, until the tenant has a payment account", () => {
+  const waiting = describeDocumentStatus({ moov_file_id: null, moov_status: "sync_failed" }, { accountConnected: false });
+  assert.deepEqual(waiting, { label: "Stored, waiting for payment account", tone: "pending", retryable: false });
+  const failed = describeDocumentStatus({ moov_file_id: null, moov_status: "sync_failed" }, { accountConnected: true });
+  assert.deepEqual(failed, { label: "Not submitted", tone: "error", retryable: true });
+  assert.equal(describeDocumentStatus({ moov_file_id: null, moov_status: "rejected" }, { accountConnected: false }).label, "Rejected");
+  assert.equal(documentWasSubmitted({ moov_synced: false, pending: true }), false);
+  assert.equal(documentWasSubmitted({ moov_synced: true }), true);
+  assert.equal(documentWasSubmitted({ id: "d1", moov_file_id: "mf_1" }), true);
+  assert.match(docsSection, /describeDocumentStatus\(d, \{ accountConnected \}\)/);
 });
 
 test("the SPA no longer builds upload URLs from VITE_SUPABASE_URL or posts multipart", () => {
