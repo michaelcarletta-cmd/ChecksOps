@@ -41,6 +41,8 @@ import {
   sendExpenseTotal,
 } from "@/lib/payments/transferFinanceRows";
 import { useIncomingTransfers, useSentPaymentLegs } from "@/hooks/useTransferFinance";
+import { useToast } from "@/hooks/use-toast";
+import { ReportExportMenu, type ReportExportKind } from "./ReportExportMenu";
 
 type RevenueCheck = DepositCustomerSource & {
   id: string;
@@ -110,6 +112,7 @@ const signedClass = (cents: number) => (cents > 0 ? "text-success" : cents < 0 ?
 
 export function RevenueSummary() {
   const { tenant } = useTenant();
+  const { toast } = useToast();
   // Clicking a tile opens the list behind it; clicking the open tile again returns to the overview.
   const [view, setView] = useState<RevenueView>("overview");
   const toggleView = (tile: RevenueTile) => setView((current) => (current === tile ? "overview" : tile));
@@ -185,8 +188,8 @@ export function RevenueSummary() {
   // Owner 2026-11-06: "Payment being sent to partners or anyone is an expense for that company and any
   // money coming in is income." Sends write payment_transfers legs, not splits; partner payments into
   // this wallet come from SQL 144's read (none until it is live). Neither blocks the page.
-  const { data: sentLegs } = useSentPaymentLegs();
-  const { data: incomingTransfers } = useIncomingTransfers();
+  const { data: sentLegs, isLoading: sentLegsLoading } = useSentPaymentLegs();
+  const { data: incomingTransfers, isLoading: incomingTransfersLoading } = useIncomingTransfers();
 
   const revenueSources = useMemo(() => {
     const checks = (revenueData ?? []).map((check) => {
@@ -267,26 +270,82 @@ export function RevenueSummary() {
     return { receivedCents: profitByFile.filesReceivedCents + moneyIn, paidOutCents: profitByFile.filesPaidOutCents + moneyOut };
   }, [profitByFile]);
 
+  // Excel and PDF of the whole report (Summary, Revenue Sources, Disbursements, Payroll, Profit by
+  // file), whichever tile is open, with the shared report writers (as the Outstanding tab exports).
+  const [exporting, setExporting] = useState<ReportExportKind | null>(null);
+  const exportReport = async (kind: ReportExportKind) => {
+    setExporting(kind);
+    try {
+      const { reportTablesPdf, reportTablesXlsx, reportFileName, PDF_MIME, XLSX_MIME } = await import("@/lib/payments/recipientReportExport");
+      const { downloadReportFile } = await import("@/lib/depositedChecksExport");
+      const { revenueProfitReportHeader, revenueProfitTables } = await import("@/lib/payments/revenueProfitExport");
+      const now = new Date();
+      const header = { companyName: tenant?.name ?? "", asOfLabel: `As of ${format(now, "MM/dd/yyyy")}` };
+      const payroll = payrollExpenseTotal(payrollRuns);
+      const speedFees = payrollSpeedFeeExpenseTotal(payrollRuns);
+      const sends = sendExpenseTotal(sentLegs);
+      // The parts of the two tiles in cents, from the rows the tiles add up.
+      const tables = revenueProfitTables({
+        ...header,
+        parts: {
+          depositedChecksCents: (revenueData ?? []).reduce((sum, item) => sum + toCents(item.amount), 0),
+          paidInvoicesCents: (paidInvoices ?? []).reduce((sum, invoice) => sum + invoice.amountCents, 0),
+          partnerPaymentsCents: toCents(incomingRevenueTotal(incomingTransfers).total),
+          settledDisbursementsCents: (disbursementData ?? []).reduce((sum, item) => sum + toCents(item.amount), 0),
+          paymentsSentCents: toCents(sends.total),
+          paymentsSentCount: sends.count,
+          payrollCents: toCents(payroll.total),
+          payrollSpeedFeesCents: toCents(speedFees.total),
+          payrollSpeedFeeCount: speedFees.count,
+        },
+        revenueSources,
+        expenseRows,
+        profit: profitByFile,
+        formatCarrier: displayCase,
+      });
+      const report = revenueProfitReportHeader(header);
+      const name = reportFileName(["revenue-profit", format(now, "yyyy-MM-dd")], kind);
+      if (kind === "pdf") downloadReportFile(reportTablesPdf(tables, report), name, PDF_MIME);
+      else downloadReportFile(await reportTablesXlsx(tables, report.title), name, XLSX_MIME);
+    } catch (e) {
+      toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setExporting(null);
+    }
+  };
+  // The sent and partner payment reads do not hold the page back, but an export waits for them.
+  const exportLoading = revenueLoading || disbursementLoading || invoicesLoading || payrollLoading || sentLegsLoading || incomingTransfersLoading;
+  const nothingToExport = revenueSources.length === 0 && expenseRows.length === 0 && profitByFile.files.length === 0;
+  const exportBar = (
+    <div className="flex justify-end" data-revenue-export>
+      <ReportExportMenu onExport={exportReport} busy={exporting} disabled={exportLoading || nothingToExport} label="Export Revenue & Profit" />
+    </div>
+  );
+
   if (revenueLoading || disbursementLoading || invoicesLoading || payrollLoading) {
     return (
-      <div className="grid gap-4 md:grid-cols-3">
-        {[1, 2, 3].map((i) => (
-          <Card key={i}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <Skeleton className="h-4 w-[100px]" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-[120px] mb-1" />
-              <Skeleton className="h-4 w-[80px]" />
-            </CardContent>
-          </Card>
-        ))}
+      <div className="space-y-4">
+        {exportBar}
+        <div className="grid gap-4 md:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Card key={i}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <Skeleton className="h-4 w-[100px]" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-8 w-[120px] mb-1" />
+                <Skeleton className="h-4 w-[80px]" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {exportBar}
       <div className="grid gap-4 md:grid-cols-3">
         <Card {...tileProps("received")}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
