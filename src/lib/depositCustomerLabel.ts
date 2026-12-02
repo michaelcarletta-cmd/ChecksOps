@@ -21,6 +21,13 @@ export type DepositCustomerSource = {
 /** check_intake_items columns/embeds the customer name needs (allowlisted tables only). */
 export const DEPOSIT_CUSTOMER_SELECT = "case_id, claims(policyholder_name), check_payees(payee_name, payee_type)";
 
+/**
+ * The same columns plus the claim number (the linked claim's, and the one read from the check), for
+ * views that also group checks by claim number (Revenue & Profit, profit by file).
+ */
+export const DEPOSIT_CUSTOMER_SELECT_WITH_CLAIM_NUMBER =
+  "detected_claim_number, case_id, claims(claim_number, policyholder_name), check_payees(payee_name, payee_type)";
+
 const clean = (value: unknown) => {
   const text = String(value ?? "").replace(/\s+/g, " ").trim();
   return text || null;
