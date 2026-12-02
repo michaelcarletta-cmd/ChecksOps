@@ -7,7 +7,7 @@
  * (contractor for every existing company is the operator's stated default, not objected to by the owner).
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 175 included); this file covers what is new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 102,
+ *   - the pin: staging-authorized (wave 67) from staging read-live run 46794205691, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 102,
  *     supersedes SQL 102 (two of its functions, the profile list and the setter, replaced in place), with
  *     superseded_intended_sha256.sql102 derived from the three files (SQL 102's state, SQL 154's guard, SQL 175's two
  *     functions);
@@ -163,7 +163,7 @@ ALTER TABLE public.moov_invoices ENABLE ROW LEVEL SECURITY;`;
 // Staging and production give every new table grants through default privileges (SQL 117's failure).
 const DEFAULT_PRIVILEGES = 'ALTER DEFAULT PRIVILEGES FOR ROLE checksops_admin IN SCHEMA public GRANT ALL ON TABLES TO checksops, authenticated;';
 
-test('pin: SQL 175 pending, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 102, supersedes SQL 102; the derived pre-state', () => {
+test('pin: SQL 175 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 102, supersedes SQL 102; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -174,11 +174,16 @@ test('pin: SQL 175 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql175-tenant-company-type');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending until a reviewed pin change records a staging read-live.
+  // Staging apply authorized (owner approved 2026-12-02) from staging read-live run 46794205691: already_applied false,
+  // precondition_failures [], predecessors { sql102: true }. It read the derived pre-state (SQL 102's two functions,
+  // the column and the CHECK absent).
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-02: staging apply (wave 67) from staging read-live run 46794205691');
+  assert.equal(pin.expected_live_definition_sha256, PRE);
+  assert.equal(pin.expected_live_definition_sha256, 'd62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d');
+  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-175-apply.md'), 'utf8'), /\*\*Status:\*\* staging pin execute-authorized \(wave 67\); not applied anywhere\. The production pin is pending\./);
+  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-175-apply.md'), 'utf8'), /read-live \(2026-12-02\)\.\*\* Run 46794205691/);
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(PRE, pin.intended_replacement_sha256);
   assert.notEqual(PRE, releaseStateHash(KEY, {}), 'the pre-state is SQL 102\'s functions, not absent ones');
@@ -206,7 +211,7 @@ test('pin: SQL 175 pending, code-derived, selectable, packed, in step with the p
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.match(runbook, /Staging\s+wave 67 when approved \(wave 65 is SQL 173's, also pending; wave 66, SQL 174, is the highest applied\)/);
+  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 67\); not applied anywhere\./);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -482,8 +487,10 @@ test('PostgreSQL 16, default privileges on: SQL 175 through the executor: the pr
     assert.equal(r.live_definition_sha256, PRE, 'the live pre-state equals the one derived from SQL 102\'s bytes');
     assert.equal(await bodyOf(COLS), old.aws_tenant_profile_columns.prosrc);
     assert.equal(await bodyOf(SETTER), old.aws_platform_owner_set_tenant_profile.prosrc);
-    // The committed staging pin is pending: it cannot apply, even on exactly this pre-state.
-    assert.equal(r.pin_executable, false);
+    // The committed staging pin is authorized on exactly this pre-state (wave 67, read-live run 46794205691).
+    assert.equal(r.pin_executable, true);
+    assert.equal(r.apply_preconditions_met, true);
+    // A pending pin cannot apply: a pending copy of the committed pin (the committed pin is staging-authorized, wave 67).
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: PRE });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).ok, false);
     assert.equal(await hasColumn(), false);

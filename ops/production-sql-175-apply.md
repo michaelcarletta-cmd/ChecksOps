@@ -49,8 +49,17 @@ other object of its own still matches: its guard as SQL 154 renders it and these
 design. No refuse-after marker is added to SQL 102: re-running SQL 102 after SQL 175 puts back SQL 102's list and
 setter, which fails closed (nobody signed in could change `company_type`) until SQL 175 is re-run.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave 67 when approved (wave 65 is SQL 173's, also pending; wave 66, SQL 174, is the highest applied).
+**Status:** staging pin execute-authorized (wave 67); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-02).** Run 46794205691 (main `6b12827ef`, after executor inspect run 46793037370 and executor
+deploy run 46793735290 (executor CodeSha256 `1DN3Mzgq…` -> `zCK4x2zr…`)), under the owner's words "update the staging
+executor for SQL 175": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, predecessors
+`{ sql102: true }`; SQL 102's two functions in place, the column and the CHECK absent. Live
+`d62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d`, equal to the derived pre-state; intended `d9ca9b37…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 67; wave 65 stays SQL 173's, still
+pending) for the owner's approval of the staging apply authorization (recorded with wave 67 in
+`aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the executor
+is redeployed carrying it, on the owner's words for that run. The production pin stays pending.
 
 ## Fingerprint
 
