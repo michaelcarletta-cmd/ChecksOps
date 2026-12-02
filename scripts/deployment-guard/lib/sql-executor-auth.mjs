@@ -4071,8 +4071,9 @@ export const AUTHORIZED_SQL174_CHECKALT_RESET_STRANDED_ATTEMPT = Object.freeze({
 // tenants.company_type, with the CHECK tenants_company_type_valid, and SQL 102's aws_tenant_profile_columns() and
 // aws_platform_owner_set_tenant_profile(uuid, jsonb) replaced in place (the list gains company_type, the setter its
 // branch), so the tenants column guard and the profile audit trigger pick the column up for the platform owner only.
-// Predecessor SQL 102 (through SQL 154); supersedes SQL 102 (release-sql-specs.mjs). Pending until a reviewed pin change
-// records a staging read-live; staging wave 67 when approved (ops/production-sql-175-apply.md).
+// Predecessor SQL 102 (through SQL 154); supersedes SQL 102 (release-sql-specs.mjs). Staging apply authorized (wave 67)
+// from staging read-live run 46794205691: SQL 102's two functions in place, the column and the CHECK absent, equal to
+// the derived pre-state (ops/production-sql-175-apply.md).
 export const AUTHORIZED_SQL175_TENANT_COMPANY_TYPE = Object.freeze({
   key: 'sql175',
   filename: 'aws/workflows/sql/175_tenant_company_type.sql',
@@ -4080,9 +4081,12 @@ export const AUTHORIZED_SQL175_TENANT_COMPANY_TYPE = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '7606e671d6d575a947b3c8c4950d0665ee5b75c8',
   source_sha256: '8b1f99d79e191ed8b50d36baf8cf3660bd053f16248deac7313a0e977f1bd175',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-02: staging apply (wave 67) from staging read-live run 46794205691',
+  execute: true,
+  // Staging read-live run 46794205691 (main 6b12827ef, executor deploy run 46793735290): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors { sql102: true }. Equal to the derived pre-state
+  // (SQL 102's two functions, the column and the CHECK absent).
+  expected_live_definition_sha256: 'd62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d',
   // Code-derived: releaseIntendedHash('sql175', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'd9ca9b37b4363ce5bc9a6820f45e4c59e799ed8b38c08cce8544ffe2b062ba01',
   // Code-derived: SQL 102's intended state (releaseIntendedState('sql102', its bytes)) with the guard as SQL 154 renders

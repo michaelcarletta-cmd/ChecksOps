@@ -343,6 +343,12 @@ export const STAGING_WAVE1 = Object.freeze({
   // already_applied false, precondition_failures [], prerequisites_missing [], counts checkalt_stranded_attempts_in_window
   // 0 and checkalt_reset_attempts_in_window 0, the function absent. Equal to the derived pre-state.
   sql174: Object.freeze({ wave: 66, approved: '2026-11-24', run: '45496290311', live: '51db2d269aed8dc824b02831671c6e945fde3cd2d772e167e6ea6bfe6824e83f' }),
+  // Wave 67 (owner approved 2026-12-02, "approve the SQL 175 staging apply"; wave 65 stays SQL 173's, still pending): SQL 175, a company
+  // type on every tenant. Read at main 6b12827ef with the executor current (inspect run 46793037370, deploy run
+  // 46793735290, CodeSha256 1DN3Mzgq... -> zCK4x2zr...): already_applied false, precondition_failures [],
+  // prerequisites_missing [], predecessors { sql102: true }, SQL 102's two functions in place, the column and the CHECK
+  // absent. Equal to the derived pre-state.
+  sql175: Object.freeze({ wave: 67, approved: '2026-12-02', run: '46794205691', live: 'd62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -354,7 +360,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64, 66 and 67 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */
