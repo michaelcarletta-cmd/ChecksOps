@@ -306,7 +306,23 @@ const DESK_RELINK_APPLIED_MANIFEST = 'aws/tests/fixtures/production-desk-monitor
 // applies it first.
 const COMPANY_TYPE_API_MANIFEST = 'aws/tests/fixtures/production-tenant-company-type-api-manifest-2026-12-02.json';
 const COMPANY_TYPE_API_PREVIOUS_HOLD = 'aws/workflows/sql/154_tenant_starter_package.sql';
-const companyTypeApiPre = (row) => {
+// Applied 2026-12-02 (production run 46922051673, VERIFIED): the row expects main's bytes and names the applied record,
+// whose previous_manifest is the planning manifest. companyTypeApiRecordPre reads such a row as it stood before that apply
+// (the planning row); companyTypeApiPre reads it as it stood before the plan.
+const COMPANY_TYPE_API_APPLIED_MANIFEST = 'aws/tests/fixtures/production-tenant-company-type-api-applied-manifest-2026-12-02.json';
+const companyTypeApiRecordPre = (row) => {
+  if (!row || row.manifest !== COMPANY_TYPE_API_APPLIED_MANIFEST) return row;
+  const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_TYPE_API_APPLIED_MANIFEST), 'utf8')).members;
+  const entry = Object.values(applied).find((e) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(entry, 'a tenant company type API applied row names its record entry');
+  assert.equal(entry.previous_manifest, COMPANY_TYPE_API_MANIFEST);
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members;
+  const plannedEntry = Object.values(planned).find((e) => e.accepted_sha256 === row.accepted_sha256);
+  assert.ok(plannedEntry, 'the applied record chains to its planning entry');
+  return { ...row, expected_live_sha256: plannedEntry.live_sha256, manifest: entry.previous_manifest };
+};
+const companyTypeApiPre = (row0) => {
+  const row = companyTypeApiRecordPre(row0);
   if (!row || row.manifest !== COMPANY_TYPE_API_MANIFEST) return row;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_TYPE_API_MANIFEST), 'utf8')).members;
   const entry = Object.values(planned).find((e) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
@@ -888,9 +904,9 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
       row = { ...row, accepted_sha256: planned.live_sha256, expected_live_sha256: planned.live_sha256, manifest: planned.previous_manifest };
       mainBytes = planned.live_sha256;
     }
-    // (And the tenant company type API field plan, 2026-12-02, planning only: the vendor payments API applied bytes it
-    // moves on from stand for main's; the read-backs below read the row as it stood before that plan.)
-    if (overlay.members[name]?.manifest === COMPANY_TYPE_API_MANIFEST) {
+    // (And the tenant company type API field plan, 2026-12-02, applied 2026-12-02 and recorded: the vendor payments API
+    // applied bytes it moves on from stand for main's; the read-backs below read the row as it stood before that plan.)
+    if (companyTypeApiRecordPre(overlay.members[name])?.manifest === COMPANY_TYPE_API_MANIFEST) {
       assert.equal(overlay.members[name].accepted_sha256, mainBytes, name);
       mainBytes = companyTypeApiPre(overlay.members[name]).accepted_sha256;
     }
