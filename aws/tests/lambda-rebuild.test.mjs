@@ -298,7 +298,23 @@ const DESK_MONITORING_PREVIOUS_ROWS = Object.freeze({
 // applied record, whose previous_manifest is the planning manifest. deskRecordPre reads such a row as it stood before those
 // applies (the planning row); deskMonitoringPre reads it as it stood before the plan.
 const DESK_RELINK_APPLIED_MANIFEST = 'aws/tests/fixtures/production-desk-monitoring-relink-api-applied-manifest-2026-11-14.json';
-const deskRecordPre = (row) => {
+// Tenant company type API field (2026-12-02, planning only; SQL 175; owner 2026-12-01 "Platform tenant sets it. There should be
+// a drop down to select the type of company."): tenant-billing-handlers.mjs REPLACEs its vendor payments API applied bytes
+// through the production overlay plan (its hold moves from SQL 154 to SQL 175, recorded live), planning only. Not a member of
+// any recorded rebuild section. companyTypeApiPre reads such a row as it stood before that plan (the vendor payments API
+// applied row, held on SQL 154); it is the newest plan for that row, so deskRecordPre, and through it every older read-back,
+// applies it first.
+const COMPANY_TYPE_API_MANIFEST = 'aws/tests/fixtures/production-tenant-company-type-api-manifest-2026-12-02.json';
+const COMPANY_TYPE_API_PREVIOUS_HOLD = 'aws/workflows/sql/154_tenant_starter_package.sql';
+const companyTypeApiPre = (row) => {
+  if (!row || row.manifest !== COMPANY_TYPE_API_MANIFEST) return row;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_TYPE_API_MANIFEST), 'utf8')).members;
+  const entry = Object.values(planned).find((e) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(entry, 'a tenant company type API row names its manifest entry');
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: COMPANY_TYPE_API_PREVIOUS_HOLD, manifest: entry.previous_manifest };
+};
+const deskRecordPre = (row0) => {
+  const row = companyTypeApiPre(row0);
   if (!row || row.manifest !== DESK_RELINK_APPLIED_MANIFEST) return row;
   const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, DESK_RELINK_APPLIED_MANIFEST), 'utf8')).members;
   const entry = Object.values(applied).find((e) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
@@ -871,6 +887,12 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
       assert.equal(planned.live_sha256, copyNoticeRow.expected_live_sha256, name);
       row = { ...row, accepted_sha256: planned.live_sha256, expected_live_sha256: planned.live_sha256, manifest: planned.previous_manifest };
       mainBytes = planned.live_sha256;
+    }
+    // (And the tenant company type API field plan, 2026-12-02, planning only: the vendor payments API applied bytes it
+    // moves on from stand for main's; the read-backs below read the row as it stood before that plan.)
+    if (overlay.members[name]?.manifest === COMPANY_TYPE_API_MANIFEST) {
+      assert.equal(overlay.members[name].accepted_sha256, mainBytes, name);
+      mainBytes = companyTypeApiPre(overlay.members[name]).accepted_sha256;
     }
     // (And the desk set monitoring plan, applied 2026-11-14 and recorded: the row it moved on from stands for main's.)
     if (deskRecordPre(overlay.members[name])?.manifest === DESK_MONITORING_MANIFEST) {
@@ -2792,8 +2814,12 @@ test('vendor payments API (2026-11-13): its three REPLACEs went through the prod
     // Main's bytes accepted (for workflow-rpc.mjs, until the Claim Ledger relink and then the desk set monitoring plans moved
     // it on: the applied bytes those plans start from); each starts from the bytes its overlay row recorded live (an applied
     // record), never main's.
+    // (For tenant-billing-handlers.mjs, until the tenant company type API field plan, 2026-12-02, planning only, moved it on:
+    // the applied bytes that plan starts from.)
     const relinkEntry = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, RELINK_API_MANIFEST), 'utf8')).members[name];
-    assert.equal(deskMonitoring[name]?.live_sha256 ?? relinkEntry?.live_sha256 ?? sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    const companyTypeEntry = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_TYPE_API_MANIFEST), 'utf8')).members[name];
+    if (companyTypeEntry) assert.equal(companyTypeEntry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), `${name}: main's bytes are the company type plan's accepted bytes`);
+    assert.equal(deskMonitoring[name]?.live_sha256 ?? relinkEntry?.live_sha256 ?? companyTypeEntry?.live_sha256 ?? sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
     assert.equal(entry.operation, 'replace', name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     // Applied 2026-11-14: the row expects main's bytes and names the applied record; read before the applies, it is the

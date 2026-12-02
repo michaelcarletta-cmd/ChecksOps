@@ -21,6 +21,7 @@ import {
 import {
   REMOVE_TENANT_MEMBER_SQL,
   SET_TENANT_PROFILE_SQL,
+  TENANT_COMPANY_TYPES,
   TENANT_PROFILE_KEYS,
   handleTenantBillingAdmin,
 } from '../functions/api/tenant-billing-handlers.mjs';
@@ -100,17 +101,71 @@ test('profile-update sends only the contract keys to SQL 102 and returns the sav
     kyc_status: 'approved',
     kyc_notes: 'ok',
     internal_notes: null,
+    company_type: 'public_adjuster',
     monthly_rate_cents: 1, // not a profile key: never forwarded
   };
   const res = await admin(client, body);
   assert.equal(res.ok, true, JSON.stringify(res));
   assert.equal(res.tenant.name, 'Acme Roofing');
+  assert.equal(res.tenant.company_type, 'public_adjuster');
   const call = client.queries.find((q) => q.sql === SET_TENANT_PROFILE_SQL);
   assert.equal(call.params[0], TENANT);
   const sent = JSON.parse(call.params[1]);
   assert.deepEqual(Object.keys(sent).sort(), [...TENANT_PROFILE_KEYS].sort());
   assert.equal('monthly_rate_cents' in sent, false);
   assert.equal(client.queries.some((q) => /UPDATE public\.tenants/.test(q.sql)), false);
+});
+
+test('profile-update: the platform owner sets the company type, contractor or public adjuster (SQL 175)', async () => {
+  assert.deepEqual([...TENANT_COMPANY_TYPES], ['contractor', 'public_adjuster']);
+  assert.ok(TENANT_PROFILE_KEYS.includes('company_type'));
+  for (const companyType of TENANT_COMPANY_TYPES) {
+    const client = txnClient();
+    // plan_tier and deductible_enabled are not profile keys: dropped, as before.
+    const res = await admin(client, {
+      action: 'profile-update', tenant_id: TENANT, company_type: companyType, plan_tier: 'gold', deductible_enabled: false,
+    });
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.saved, true);
+    assert.equal(res.tenant_id, TENANT);
+    assert.equal(res.tenant.company_type, companyType);
+    const calls = client.queries.filter((q) => q.sql === SET_TENANT_PROFILE_SQL);
+    assert.equal(calls.length, 1, companyType);
+    assert.equal(calls[0].params[0], TENANT);
+    assert.deepEqual(JSON.parse(calls[0].params[1]), { company_type: companyType });
+    assert.equal(client.queries.some((q) => /UPDATE public\.tenants/.test(q.sql)), false);
+  }
+  // Next to another profile field: both reach the setter in the one call.
+  const both = txnClient();
+  assert.equal((await admin(both, { action: 'profile-update', tenant_id: TENANT, name: 'Acme', company_type: 'contractor' })).ok, true);
+  assert.deepEqual(JSON.parse(both.queries.find((q) => q.sql === SET_TENANT_PROFILE_SQL).params[1]), { name: 'Acme', company_type: 'contractor' });
+});
+
+test('profile-update refuses any other company type before any SQL, with the SQL refusal\'s own reply', async () => {
+  // What the handler replies when the SQL 175 setter itself refuses the value (22023 invalid_value, DETAIL company_type).
+  const fromSql = await admin(txnClient({ profileError: sqlError('invalid_value', '22023', 'company_type') }), {
+    action: 'profile-update', tenant_id: TENANT, company_type: 'contractor',
+  });
+  assert.deepEqual(
+    { ok: fromSql.ok, statusCode: fromSql.statusCode, error: fromSql.error, field: fromSql.field, message: fromSql.message },
+    { ok: false, statusCode: 400, error: 'invalid_value', field: 'company_type', message: 'Company type has an invalid value.' },
+  );
+  for (const value of ['roofer', 'Contractor', 'PUBLIC_ADJUSTER', ' contractor', 'public adjuster', '', null, 5, true, ['contractor'], { type: 'contractor' }]) {
+    const client = txnClient();
+    // The name sent with it is not saved either: nothing reaches the setter.
+    const res = await admin(client, { action: 'profile-update', tenant_id: TENANT, name: 'Should Not Stick', company_type: value });
+    assert.deepEqual(res, fromSql, JSON.stringify(value));
+    assert.equal(client.queries.some((q) => q.sql === SET_TENANT_PROFILE_SQL), false, JSON.stringify(value));
+  }
+  // A member who is not the platform owner is refused first, whatever the value.
+  for (const value of ['public_adjuster', 'roofer']) {
+    const client = txnClient({ owner: false });
+    const res = await admin(client, { action: 'profile-update', tenant_id: TENANT, company_type: value });
+    assert.equal(res.statusCode, 403, value);
+    assert.equal(res.error, 'platform_owner_required');
+    assert.equal(client.queries.some((q) => q.sql === SET_TENANT_PROFILE_SQL), false, value);
+  }
 });
 
 test('profile-update refuses slug and partner_code before any SQL, and an empty or invalid request', async () => {
@@ -134,6 +189,7 @@ test('profile-update maps every SQL 102 refusal to a readable message', async ()
   const cases = [
     [sqlError('field_not_editable', '22023', 'slug'), 400, 'field_not_editable', /permanent/],
     [sqlError('invalid_value', '22023', 'max_checks_per_month'), 400, 'invalid_value', /^Monthly check limit has an invalid value\.$/],
+    [sqlError('invalid_value', '22023', 'company_type'), 400, 'invalid_value', /^Company type has an invalid value\.$/],
     [sqlError('invalid_field', '22023', 'plan_tier'), 400, 'invalid_field', /cannot be edited/],
     [sqlError('column_not_present', '22023', 'kyc_notes'), 400, 'column_not_present', /KYC notes/],
     [sqlError('moov_environment_locked', '55000', 'is_test_account'), 409, 'moov_environment_locked', /connected payment account, so test mode can't be changed/],

@@ -622,9 +622,15 @@ test('staging apply of a member held by sql_before is refused before any AWS cal
   const SQL167 = 'aws/workflows/sql/167_claim_ledger_relink_check.sql';
   stagingSqlLive.sql[SQL166] = { verified_live: false, evidence: null };
   stagingSqlLive.sql[SQL167] = { verified_live: false, evidence: null };
+  // The tenant company type API field plan (2026-12-02, planning only) moved tenant-billing-handlers.mjs (SQL 154 before) on to
+  // SQL 175 (live in staging, run 46881135966), shown the same way.
+  const SQL175 = 'aws/workflows/sql/175_tenant_company_type.sql';
+  stagingSqlLive.sql[SQL175] = { verified_live: false, evidence: null };
+  assert.equal(STAGING_SQL.sql[SQL175].verified_live, true);
+  assert.match(STAGING_SQL.sql[SQL175].evidence, /\(run 46881135966, /);
   assert.equal(STAGING_SQL.sql[SQL148].verified_live, true);
   const PENDING = new Set([]);
-  for (const [member, sqlBefore] of [['providers.mjs', SQL98], ['workflow-rpc.mjs', SQL167], ['mortgage-desk-return.mjs', SQL166], ['providers/production/moov-send.mjs', SQL165], ['tenant-billing-engine.mjs', SQL154], ['tenant-fee-invoice-email.mjs', SQL152], ['tenant-billing-handlers.mjs', SQL154]]) {
+  for (const [member, sqlBefore] of [['providers.mjs', SQL98], ['workflow-rpc.mjs', SQL167], ['mortgage-desk-return.mjs', SQL166], ['providers/production/moov-send.mjs', SQL165], ['tenant-billing-engine.mjs', SQL154], ['tenant-fee-invoice-email.mjs', SQL152], ['tenant-billing-handlers.mjs', SQL175]]) {
     assert.equal(PLAN.members[member].sql_before, sqlBefore, member);
     assert.equal(stagingSqlBefore(member).verified_live_in_staging, !PENDING.has(sqlBefore), `${member}: released by the committed record unless pending`);
     assert.deepEqual(stagingSqlBefore(member, { stagingSqlLive }), { sql_before: sqlBefore, verified_live_in_staging: false, evidence: null }, member);

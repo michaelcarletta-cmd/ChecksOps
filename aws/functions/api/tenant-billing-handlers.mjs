@@ -54,11 +54,15 @@ const clientAmountFields = (body) => CLIENT_AMOUNT_FIELDS.filter((key) => body?.
  * SQL 102 (aws_platform_owner_set_tenant_profile): the company profile keys the
  * platform owner edits on the tenant page. slug and partner_code are permanent
  * (owner decision) and are refused here before any SQL.
+ * SQL 175 added company_type (owner decision 2026-12-01: the platform owner sets whether a
+ * company is a contractor or a public adjuster; a company that does both stays a contractor).
  */
 export const TENANT_PROFILE_KEYS = Object.freeze([
   'name', 'custom_domain', 'subscription_status', 'max_checks_per_month', 'is_test_account',
-  'kyc_status', 'kyc_notes', 'internal_notes',
+  'kyc_status', 'kyc_notes', 'internal_notes', 'company_type',
 ]);
+/** SQL 175: the two company types (the CHECK tenants_company_type_valid and the setter's branch). */
+export const TENANT_COMPANY_TYPES = Object.freeze(['contractor', 'public_adjuster']);
 export const TENANT_PROFILE_LOCKED_KEYS = Object.freeze(['slug', 'partner_code']);
 export const SET_TENANT_PROFILE_SQL = 'SELECT public.aws_platform_owner_set_tenant_profile($1::uuid, $2::jsonb) AS result';
 export const REMOVE_TENANT_MEMBER_SQL = 'SELECT public.aws_platform_owner_remove_tenant_member($1::uuid, $2::uuid) AS result';
@@ -116,6 +120,7 @@ const PROFILE_FIELD_LABELS = Object.freeze({
   kyc_status: 'KYC status',
   kyc_notes: 'KYC notes',
   internal_notes: 'Internal notes',
+  company_type: 'Company type',
 });
 const profileFieldLabel = (field) => PROFILE_FIELD_LABELS[field] || 'A company detail';
 const PERMANENT_FIELDS_MESSAGE = 'The company URL (slug) and partner code are permanent.';
@@ -344,6 +349,11 @@ const handleTenantBillingAdminInTransaction = async (event, deps = {}) => {
         return denied(spoof, {
           statusCode: 400, error: 'missing_required_field', message: 'Nothing to save: no company detail was sent.',
         });
+      }
+      // SQL 175: the setter refuses any other company type (22023 invalid_value, DETAIL company_type).
+      // The same refusal, through the same mapping, before any SQL.
+      if (profile.company_type !== undefined && !TENANT_COMPANY_TYPES.includes(profile.company_type)) {
+        return denied(spoof, tenantProfileError({ code: '22023', message: 'invalid_value', detail: 'company_type' }));
       }
       try {
         const row = (await client.query(SET_TENANT_PROFILE_SQL, [tenantId, JSON.stringify(profile)])).rows[0];

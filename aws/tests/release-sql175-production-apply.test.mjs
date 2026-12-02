@@ -14,7 +14,8 @@
  *     the same pre-state (run 46881135966) as its acceptance; it is in step with the staging pin, the one-shot, the
  *     bypass inventory and the test lists;
  *   - predecessor SQL 102, whose profile list and setter the file replaces in place (supersedes SQL 102); one new column
- *     and one CHECK on tenants; the guard and the audit trigger are not changed; no overlay plan entry yet; the runbook,
+ *     and one CHECK on tenants; the guard and the audit trigger are not changed; the overlay plan holds
+ *     tenant-billing-handlers.mjs on it, recorded live; the runbook,
  *     one-shot doc and README name it;
  *   - the pending (pre-authorization) pin refuses before connecting; the committed pin allows only the manifest bound
  *     to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
@@ -233,7 +234,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-02
   }
 });
 
-test('order: predecessor SQL 102, whose profile list and setter are replaced in place (supersedes SQL 102); one new column and one CHECK; the guard and the audit trigger unchanged; no overlay plan entry yet; the runbook, one-shot doc and README name it', () => {
+test('order: predecessor SQL 102, whose profile list and setter are replaced in place (supersedes SQL 102); one new column and one CHECK; the guard and the audit trigger unchanged; the overlay plan holds tenant-billing-handlers.mjs on it, recorded live; the runbook, one-shot doc and README name it', () => {
   const spec = RELEASE_SQL_SPECS[KEY];
   assert.deepEqual(spec.predecessors, ['sql102']);
   assert.deepEqual(spec.supersedes, ['sql102']);
@@ -265,10 +266,19 @@ test('order: predecessor SQL 102, whose profile list and setter are replaced in 
     'No API, Lambda or SPA change is part of this pin', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(text), text);
   }
-  // The API field and the website are later steps: nothing in the overlay plan waits on SQL 175 yet.
+  // The API field (tenant-billing-handlers.mjs, the tenant company type API field plan of 2026-12-02, planning only) is the
+  // one member held on it; production records it verified live from this pin's applied record (#2139), staging from its
+  // apply run. The website is a later step.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL175_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /175_tenant_company_type/);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL175_FILE), ['tenant-billing-handlers.mjs']);
+  const pre = plan.sql_prerequisites[SQL175_FILE];
+  assert.equal(pre.verified_live, true);
+  assert.ok(pre.evidence.includes(`SSM ${COMMITTED.applied.apply_ssm_command_id}`));
+  assert.ok(pre.evidence.includes(COMMITTED.applied.one_use_id));
+  assert.ok(pre.evidence.includes('#2139'));
+  const stagingLive = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL175_FILE];
+  assert.equal(stagingLive.verified_live, true);
+  assert.ok(stagingLive.evidence.includes(`run ${COMMITTED.staging_acceptance.reference.split('/runs/')[1]}`));
   // The file: two guarded DO blocks, one column added, the two functions replaced with SQL 102's REVOKE and GRANT; no
   // trigger, policy or other grant, and no row written.
   const fileText = fs.readFileSync(path.join(ROOT, SQL175_FILE), 'utf8');
