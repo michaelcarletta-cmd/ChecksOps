@@ -371,7 +371,11 @@ test('panel: a per-user "Show deductible" switch, remembered in the browser, and
   const panel = read('src/components/checks/OutstandingClaimsPanel.tsx');
   assert.match(panel, /import \{ extractInsuredName \} from "@\/features\/check-command\/status";/);
   assert.match(panel, /const deductibleKey = `checksops\.outstanding\.showDeductible\.\$\{user\?\.id \?\? "anonymous"\}`;/);
-  assert.match(panel, /window\.localStorage\.getItem\(deductibleKey\) !== "0"/);
+  // The stored value is read as it is ("1", "0" or nothing); with nothing stored the company type decides
+  // (frontend-company-type.test.mjs), so the read no longer turns "nothing" into on.
+  assert.match(panel, /return window\.localStorage\.getItem\(key\);/);
+  assert.match(panel, /useState<string \| null>\(\(\) => readStoredDeductible\(deductibleKey\)\)/);
+  assert.match(panel, /const showDeductible = outstandingShowDeductible\(storedDeductible, companyType\);/);
   assert.match(panel, /window\.localStorage\.setItem\(deductibleKey, next \? "1" : "0"\)/);
   assert.match(panel, /<Switch id="outstanding-show-deductible" checked=\{showDeductible\} onCheckedChange=\{changeShowDeductible\} \/>/);
   assert.match(panel, /<Label htmlFor="outstanding-show-deductible"[^>]*>Include deductible<\/Label>/);

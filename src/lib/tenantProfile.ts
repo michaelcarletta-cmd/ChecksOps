@@ -17,6 +17,8 @@ export interface TenantProfilePatch {
   kyc_status?: string;
   kyc_notes?: string | null;
   internal_notes?: string | null;
+  /** SQL 175. The server refuses any other value ("Company type has an invalid value."). */
+  company_type?: "contractor" | "public_adjuster";
 }
 
 export const TENANT_PROFILE_KEYS: ReadonlyArray<keyof TenantProfilePatch> = [
@@ -28,6 +30,7 @@ export const TENANT_PROFILE_KEYS: ReadonlyArray<keyof TenantProfilePatch> = [
   "kyc_status",
   "kyc_notes",
   "internal_notes",
+  "company_type",
 ];
 
 type FunctionReply = { ok?: boolean; error?: string; message?: string } | null;

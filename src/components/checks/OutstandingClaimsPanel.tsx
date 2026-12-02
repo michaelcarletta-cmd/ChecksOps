@@ -11,6 +11,8 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { extractInsuredName } from "@/features/check-command/status";
 import { displayCase } from "@/lib/displayCase";
+import { outstandingShowDeductible } from "@/lib/companyType";
+import { useTenantCompanyType } from "@/lib/tenantCompanyType";
 import { OUTSTANDING_CLAIMS_QUERY_KEY, loadOutstandingClaims } from "@/lib/outstandingClaimsLoad";
 import {
   OUTSTANDING_PARTNER_ALL,
@@ -25,6 +27,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ReportExportMenu, type ReportExportKind } from "@/components/ledger/ReportExportMenu";
 
 const money = (n: number) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** This user's stored switch position: "1", "0", or null when never chosen (or storage is unavailable). */
+const readStoredDeductible = (key: string): string | null => {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Checks → Outstanding (owner 2026-11-17): every claim with a balance above $0 by the claim ledger's
@@ -49,7 +60,7 @@ export default function OutstandingClaimsPanel({
   compact?: boolean;
 }) {
   const { toast } = useToast();
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading: claimsLoading, error } = useQuery({
     queryKey: [OUTSTANDING_CLAIMS_QUERY_KEY, tenantId],
     enabled: !!tenantId,
     queryFn: () => loadOutstandingClaims(supabase, tenantId!, { insuredNameFromPayeeLine: extractInsuredName }),
@@ -58,18 +69,22 @@ export default function OutstandingClaimsPanel({
   // Deductibles can be left out (owner 2026-11-17: public adjusters and attorneys do not collect deductibles, only
   // contractors do). The choice is this user's, remembered in this browser. Off also takes each claim's deductible
   // out of its expected and outstanding amounts ("it should also adjust the outstanding amount").
+  // Until the user chooses, the company type decides (owner 2026-12-01): on for a contractor, off for a public
+  // adjuster. Nothing is stored until the user moves the switch, so a later change of company type still applies.
   const { user } = useAuth();
   const deductibleKey = `checksops.outstanding.showDeductible.${user?.id ?? "anonymous"}`;
-  const [showDeductible, setShowDeductible] = useState(true);
+  const [storedDeductible, setStoredDeductible] = useState<string | null>(() => readStoredDeductible(deductibleKey));
   useEffect(() => {
-    try {
-      setShowDeductible(window.localStorage.getItem(deductibleKey) !== "0");
-    } catch {
-      setShowDeductible(true);
-    }
+    setStoredDeductible(readStoredDeductible(deductibleKey));
   }, [deductibleKey]);
+  const { companyType, isLoading: companyTypeLoading } = useTenantCompanyType(tenantId);
+  const showDeductible = outstandingShowDeductible(storedDeductible, companyType);
+  // No stored choice and the company type not read yet: wait (list and switch), so a public adjuster never sees
+  // the contractor list or an "on" switch first.
+  const deductibleDefaultPending = companyTypeLoading && storedDeductible !== "1" && storedDeductible !== "0";
+  const isLoading = claimsLoading || deductibleDefaultPending;
   const changeShowDeductible = useCallback((next: boolean) => {
-    setShowDeductible(next);
+    setStoredDeductible(next ? "1" : "0");
     try {
       window.localStorage.setItem(deductibleKey, next ? "1" : "0");
     } catch {
@@ -149,7 +164,7 @@ export default function OutstandingClaimsPanel({
                 ))}
               </SelectContent>
             </Select>
-            <div className="flex items-center gap-2">
+            <div className={`flex items-center gap-2${deductibleDefaultPending ? " invisible" : ""}`}>
               <Switch id="outstanding-show-deductible" checked={showDeductible} onCheckedChange={changeShowDeductible} />
               <Label htmlFor="outstanding-show-deductible" className="text-xs font-normal cursor-pointer">Include deductible</Label>
             </div>
