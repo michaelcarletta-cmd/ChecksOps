@@ -10719,6 +10719,96 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 175 (owner 2026-12-01: "For deductible build option A company settings. Platform tenant sets it. There should be
+  // a drop down to select the type of company. If a company does both we will leave it as contractor so they see the
+  // deductible."; option A is a company-level setting that says whether the company collects the deductible): a company
+  // type on every tenant, contractor or public adjuster, set only by the platform owner; every existing and new tenant is
+  // a contractor until the platform owner says otherwise (the operator's stated default, not objected to by the owner,
+  // not the owner's words). New: tenants.company_type (text NOT
+  // NULL DEFAULT 'contractor') and the CHECK tenants_company_type_valid. Replaced in place, both SQL 102's and defined by
+  // no later migration: aws_tenant_profile_columns() (SQL 102's list plus company_type) and
+  // aws_platform_owner_set_tenant_profile(uuid, jsonb) (SQL 102's body plus the company_type branch: a JSON string equal
+  // to contractor or public_adjuster, else 22023 invalid_value), each with SQL 102's attributes and ACL (the file repeats
+  // SQL 102's REVOKE from PUBLIC and GRANT to checksops and authenticated). The tenants column guard (SQL 154's body) and
+  // SQL 102's audit trigger function read aws_tenant_profile_columns(), so the column is the platform owner's and audited
+  // with no change to either; members get no write path (the guard's member list is not touched). Predecessor SQL 102,
+  // which reads applied through SQL 154 (SQL 154 replaced its guard); SQL 175 supersedes SQL 102 too, so after SQL 175
+  // SQL 102 counts as applied only while every other object of its own still matches: its guard as SQL 154 renders it and
+  // these two functions as SQL 175 renders them (staging pin superseded_intended_sha256.sql102, the two replacements
+  // composed on SQL 102's intended state; SQL 154's own value for SQL 102 names SQL 102's list and setter and stops
+  // matching by design). No refuse_after is added to SQL 102: re-running SQL 102 puts back its list and setter, which
+  // fails closed (nobody signed in could change company_type). Prerequisites the file's own that the spec format can
+  // state (the file also requires the guard and audit triggers on tenants, enabled, and the guard reading the list).
+  // definer_writes: the setter updates tenants past RLS, and that update fires SQL 102's audit trigger function, which
+  // writes tenant_pricing_audit.
+  sql175: {
+    "key": "sql175",
+    "label": "SQL 175",
+    "choice": "sql175-tenant-company-type",
+    "production_pin_rel": "ops/deployment-guard/sql175-tenant-company-type-production-apply.json",
+    "script": "sql175-tenant-company-type-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.tenant_pricing_audit",
+      "public.aws_tenant_profile_columns()",
+      "public.aws_platform_owner_set_tenant_profile(uuid, jsonb)",
+      "public.aws_tenant_profile_audit_row()",
+      "public.aws_tenants_member_column_guard()",
+      "public.is_platform_owner()",
+      "auth.uid()",
+      "role checksops",
+      "role authenticated",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql102"
+    ],
+    "supersedes": [
+      "sql102"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_tenant_profile_columns()",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_platform_owner_set_tenant_profile(uuid, jsonb)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "added_columns": [
+      {
+        "table": "public.tenants",
+        "column": "company_type",
+        "type": "text",
+        "notnull": true,
+        "default": "'contractor'::text",
+        "acl": []
+      }
+    ],
+    "constraints": [
+      {
+        "table": "public.tenants",
+        "name": "tenants_company_type_valid",
+        "def": "CHECK ((company_type = ANY (ARRAY['contractor'::text, 'public_adjuster'::text])))"
+      }
+    ],
+    "definer_writes": [
+      "public.tenants",
+      "public.tenant_pricing_audit"
+    ],
+    "altered_relations": [
+      "public.tenants"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
