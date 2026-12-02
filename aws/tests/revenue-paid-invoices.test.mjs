@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { paidInvoiceRevenue } from '../../src/lib/payments/invoiceWalletActivity.ts';
+import { revenueParts } from '../../src/lib/payments/revenueTotals.ts';
+import { revenueProfitTotals } from '../../src/lib/payments/revenueProfitExport.ts';
 
 const TENANT = '2eff5f1a-929d-4ce3-9a8b-cd96b98df42a';
 const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -48,8 +50,16 @@ test('3 drafts, unpaid, overdue, canceled, void, other tenants and sandbox invoi
 test('4 Revenue & Profit adds paid invoices to revenue (and so to profit) and lists them as revenue sources', () => {
   assert.match(summary, /usePaidInvoiceRevenue\(\)/);
   // Partner payments into the wallet are income too (transfer-finance-rows.test.mjs).
-  assert.match(summary, /const totalIncoming = checkIncoming \+ invoiceIncoming \+ partnerIncoming;/);
-  assert.match(summary, /const profit = totalIncoming - totalOutgoing;/);
+  assert.match(summary, /\{ checks: revenueData, paidInvoices, incomingTransfers, splits: disbursementData, payrollRuns, sentLegs, usageEvents \}/);
+  assert.match(summary, /const parts = useMemo\(\(\) => revenueParts\(shown\), \[shown\]\);/);
+  assert.match(summary, /profit: totals\.netProfitCents \/ 100,/);
+  // Paid invoices are part of Total Received, and so of Net Profit.
+  const invoiceParts = revenueParts({ paidInvoices: [{ amountCents: 12345, at: '2026-10-01T12:00:00Z' }, { amountCents: 55, at: null }] });
+  assert.equal(invoiceParts.paidInvoicesCents, 12400);
+  assert.deepEqual(
+    [revenueProfitTotals(invoiceParts).totalReceivedCents, revenueProfitTotals(invoiceParts).netProfitCents],
+    [12400, 12400],
+  );
   assert.match(summary, /revenueSources\.map/);
   assert.match(summary, /From deposited checks, paid invoices and partner payments/);
   assert.match(summary, /revenueLoading \|\| disbursementLoading \|\| invoicesLoading/);

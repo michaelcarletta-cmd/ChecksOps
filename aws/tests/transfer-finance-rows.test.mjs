@@ -237,10 +237,16 @@ test('the read degrades to no rows while SQL 144 or its API is not live', async 
 
 test('wiring: Revenue & Profit, Payment History, By Recipient, WalletOps and Funds Received read them; Tax & 1099 does not', () => {
   const revenue = read('src/components/ledger/RevenueSummary.tsx');
-  assert.match(revenue, /\.\.\.incomingRevenueRows\(incomingTransfers\)/);
-  assert.match(revenue, /const totalIncoming = checkIncoming \+ invoiceIncoming \+ partnerIncoming;/);
-  assert.match(revenue, /const totalOutgoing = disbursementOutgoing \+ payroll\.total \+ speedFees\.total \+ sends\.total;/);
-  assert.match(revenue, /\.\.\.sendExpenseRows\(sentLegs\)/);
+  // The page reads everything, keeps what is dated inside the chosen period (`shown`), and adds it up
+  // with revenueParts: partner payments are income, payments sent are an expense.
+  assert.match(revenue, /\{ checks: revenueData, paidInvoices, incomingTransfers, splits: disbursementData, payrollRuns, sentLegs, usageEvents \}/);
+  assert.match(revenue, /const shown = useMemo\(\(\) => revenueInputsInPeriod\(allInputs, period\), \[allInputs, period\]\);/);
+  assert.match(revenue, /\.\.\.incomingRevenueRows\(shown\.incomingTransfers\)/);
+  assert.match(revenue, /\.\.\.sendExpenseRows\(shown\.sentLegs\)/);
+  assert.match(revenue, /const parts = useMemo\(\(\) => revenueParts\(shown\), \[shown\]\);/);
+  const totals = read('src/lib/payments/revenueTotals.ts');
+  assert.match(totals, /partnerPaymentsCents: toCents\(incomingRevenueTotal\(inputs\.incomingTransfers\)\.total\),/);
+  assert.match(totals, /const sends = sendExpenseTotal\(inputs\.sentLegs\);/);
   const ledger = read('src/components/ledger/PaymentLedger.tsx');
   assert.match(ledger, /\(\) => inRange\(sendLedgerRows\(sentLegs\), \(r\) => r\.created_at, dateFilters\)/);
   assert.match(ledger, /if \(id\.startsWith\("send:"\)\) return;/);
