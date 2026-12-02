@@ -7,7 +7,8 @@
  * (contractor for every existing company is the operator's stated default, not objected to by the owner).
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 175 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 67) from staging read-live run 46794205691, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 102,
+ *   - the pin: staging-authorized (wave 67) from staging read-live run 46794205691 (applied in staging by run 46881135966), code-derived,
+ *     selectable, packed, in step with the execute-authorized production pin (production's own pre-state); predecessor SQL 102,
  *     supersedes SQL 102 (two of its functions, the profile list and the setter, replaced in place), with
  *     superseded_intended_sha256.sql102 derived from the three files (SQL 102's state, SQL 154's guard, SQL 175's two
  *     functions);
@@ -163,7 +164,7 @@ ALTER TABLE public.moov_invoices ENABLE ROW LEVEL SECURITY;`;
 // Staging and production give every new table grants through default privileges (SQL 117's failure).
 const DEFAULT_PRIVILEGES = 'ALTER DEFAULT PRIVILEGES FOR ROLE checksops_admin IN SCHEMA public GRANT ALL ON TABLES TO checksops, authenticated;';
 
-test('pin: SQL 175 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 102, supersedes SQL 102; the derived pre-state', () => {
+test('pin: SQL 175 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin; predecessor SQL 102, supersedes SQL 102; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -182,7 +183,7 @@ test('pin: SQL 175 staging-authorized from its read-live, code-derived, selectab
   assert.equal(pin.authorization, 'Owner approved 2026-12-02: staging apply (wave 67) from staging read-live run 46794205691');
   assert.equal(pin.expected_live_definition_sha256, PRE);
   assert.equal(pin.expected_live_definition_sha256, 'd62217e16aa227c910dbedff7870ba3e5c91bd3437e8dd36fe4153f657d26d5d');
-  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-175-apply.md'), 'utf8'), /\*\*Status:\*\* staging pin execute-authorized \(wave 67\); not applied anywhere\. The production pin is pending\./);
+  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-175-apply.md'), 'utf8'), /\*\*Status:\*\* applied in staging \(wave 67, 2026-12-02, apply run 46881135966\); staging acceptance: the staging apply under the owner's run approval \("run the SQL 175 staging apply"\); production pin execute-authorized on production's own pre-state \(read-only inspect SSM `1766ba87-4a3a-4aba-aafc-c3e33a93fc6f`, 2026-12-02\) by the owner-reviewed pin change; not applied in production\./);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-175-apply.md'), 'utf8'), /read-live \(2026-12-02\)\.\*\* Run 46794205691/);
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(PRE, pin.intended_replacement_sha256);
@@ -211,7 +212,7 @@ test('pin: SQL 175 staging-authorized from its read-live, code-derived, selectab
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 67\); not applied anywhere\./);
+  assert.match(runbook, /\*\*Status:\*\* applied in staging \(wave 67, 2026-12-02, apply run 46881135966\);/);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -252,12 +253,19 @@ test('pin: SQL 175 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.source_sha256, pin.source_sha256);
   assert.deepEqual(prod.function_identities, [...pin.function_identities]);
   assert.deepEqual(prod.predecessors, ['sql102']);
-  assert.equal(prod.execute, false);
-  assert.equal(prod.authorization, 'pending');
+  // Production pin execute-authorized (owner-approved pin change of 2026-12-02) on the staging apply from the same pre-state. Its
+  // pre-state is production's own (read-only inspect SSM 1766ba87): SQL 102's two functions, the column and the CHECK absent, equal
+  // to the staging pin's.
+  assert.equal(prod.execute, true);
+  assert.match(prod.authorization, /^Owner approved 2026-12-02 /);
   assert.equal(prod.authorization_phrase, 'ADD_TENANT_COMPANY_TYPE');
-  assert.equal(prod.expected_live_definition_sha256, null);
-  assert.equal(prod.production_inspect.status, 'pending');
-  assert.equal(prod.staging_acceptance.ok, false);
+  assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
+  assert.equal(prod.expected_live_definition_sha256, PRE);
+  assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
+  assert.notEqual(prod.expected_live_definition_sha256, pin.intended_replacement_sha256);
+  assert.equal(prod.production_inspect.status, 'recorded');
+  assert.equal(prod.staging_acceptance.ok, true);
+  assert.equal(prod.staging_acceptance.reference, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/46881135966');
   assert.ok(prod.production_inspect.note.includes(PRE));
   assert.ok(prod.order_note.includes(PRE));
   assert.ok(prod.order_note.includes(pin.superseded_intended_sha256.sql102));
