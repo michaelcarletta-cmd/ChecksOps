@@ -16,6 +16,7 @@ import {
 import {
   DocumentUploadError,
   describeDocumentStatus,
+  documentWasSubmitted,
   safeErrorMessage,
   uploadOnboardingDocument,
   validateDocumentFile,
@@ -46,6 +47,8 @@ interface Props {
   tenantId: string;
   documents: OnboardingDocument[];
   readOnly: boolean;
+  /** False until the tenant has a payment account; documents are stored and submitted after. */
+  accountConnected: boolean;
   api: Pick<OnboardingApi, "requestUploadUrl" | "finalizeDocument" | "viewDocument">;
   onChanged: () => void | Promise<unknown>;
 }
@@ -56,7 +59,7 @@ interface Props {
  * be retried. Documents stay stored in ChecksOps and visible in Tenant
  * Management.
  */
-export function DocumentsSection({ tenantId, documents, readOnly, api, onChanged }: Props) {
+export function DocumentsSection({ tenantId, documents, readOnly, accountConnected, api, onChanged }: Props) {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [purpose, setPurpose] = useState<VerificationPurpose>("business_verification");
@@ -64,12 +67,23 @@ export function DocumentsSection({ tenantId, documents, readOnly, api, onChanged
   const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  /** Finalize answers 200 when the file is stored, whether or not it reached the provider. */
+  function reportStored(result: unknown) {
+    if (documentWasSubmitted(result)) {
+      toast({ title: "Document uploaded", description: "Stored in ChecksOps and submitted for review." });
+    } else if (!accountConnected) {
+      toast({ title: "Document stored", description: "It will be submitted for review once the payment account is set up." });
+    } else {
+      toast({ title: "Stored, not yet submitted", description: "The document is saved. Use Retry to submit it for review.", variant: "destructive" });
+    }
+  }
+
   async function runUpload(file: File, p: VerificationPurpose, retryOf?: string) {
     setProgress(0);
     try {
-      await uploadOnboardingDocument({ api, put: xhrPut, tenantId, purpose: p, file, onProgress: setProgress });
+      const result = await uploadOnboardingDocument({ api, put: xhrPut, tenantId, purpose: p, file, onProgress: setProgress });
       if (retryOf) setFailed((f) => f.filter((x) => x.localId !== retryOf));
-      toast({ title: "Document uploaded", description: "Stored in ChecksOps and submitted for review." });
+      reportStored(result);
     } catch (e) {
       const err = e instanceof DocumentUploadError ? e : new DocumentUploadError("upload_url", safeErrorMessage(e));
       if (err.stage !== "validate") {
@@ -108,9 +122,9 @@ export function DocumentsSection({ tenantId, documents, readOnly, api, onChanged
   async function retryFinalize(documentId: string, localId?: string) {
     setBusyId(localId ?? documentId);
     try {
-      await api.finalizeDocument(tenantId, documentId);
+      const result = await api.finalizeDocument(tenantId, documentId);
       if (localId) setFailed((f) => f.filter((x) => x.localId !== localId));
-      toast({ title: "Submitted for review" });
+      reportStored(result);
     } catch (e) {
       toast({ title: "Still couldn't submit", description: safeErrorMessage(e), variant: "destructive" });
     } finally {
@@ -205,7 +219,7 @@ export function DocumentsSection({ tenantId, documents, readOnly, api, onChanged
         <div className="grid gap-1.5 sm:grid-cols-2">
           {VETTING_PURPOSES.map((t) => {
             const match = documents.find((d) => d.purpose === t);
-            const st = match ? describeDocumentStatus(match) : null;
+            const st = match ? describeDocumentStatus(match, { accountConnected }) : null;
             return (
               <div key={t} className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="truncate">{PURPOSE_LABEL[t] ?? t}</span>
@@ -223,7 +237,7 @@ export function DocumentsSection({ tenantId, documents, readOnly, api, onChanged
           <p className="text-xs text-muted-foreground">No onboarding documents uploaded yet.</p>
         ) : (
           documents.map((d) => {
-            const st = describeDocumentStatus(d);
+            const st = describeDocumentStatus(d, { accountConnected });
             return (
               <div key={d.id} className="flex items-start justify-between gap-3 rounded-md bg-muted/40 p-2.5">
                 <div className="min-w-0">
