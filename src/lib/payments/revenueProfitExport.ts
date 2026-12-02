@@ -2,33 +2,37 @@
  * Revenue & Profit as Excel and PDF (owner 2026-12-02: "I want to be able to export revenue and
  * profit in PDF and xls").
  *
- * The whole report, whichever tile is open, as five tables in this order:
+ * The whole report for the period the page shows, whichever tile is open, as six tables in this
+ * order:
  *  1. Summary: Total Received and Total Paid with their parts, Net Profit and the margin;
  *  2. Revenue Sources: the rows behind Total Received;
- *  3. Disbursements and 4. Payroll: the rows behind Total Paid in the two sections of the Total
- *     Paid view (outgoingSections), each with its subtotal, then Total Paid;
- *  5. Profit by File: one row per claim check file (fileProfit), the files subtotal, the money tied
+ *  3. Disbursements, 4. Payroll and 5. Usage Fees: the rows behind Total Paid in the three sections
+ *     of the Total Paid view (outgoingSections), each with its subtotal, then Total Paid;
+ *  6. Profit by File: one row per claim check file (fileProfit), the files subtotal, the money tied
  *     to no file and Net Profit.
  * The tables go to the shared writers (recipientReportExport.ts): reportTablesXlsx, one sheet per
  * table with amounts as numbers in currency format, and reportTablesPdf, one after the other.
  *
  * Every total is a sum of integer cents over the same rows and parts the tiles count, so the
  * export equals the screen: Total Received = its three parts = the Revenue Sources rows; Total
- * Paid = its four parts = Disbursements + Payroll; Net Profit = Total Received - Total Paid = the
+ * Paid = its four parts = Disbursements + Payroll + Usage Fees; Net Profit = Total Received - Total Paid = the
  * files plus the lines tied to no file.
  *
  * Pure: no data access.
  */
 import { format } from "date-fns";
 import { PAYROLL_SOURCE_LABEL } from "./payrollRows.ts";
-import { PAYROLL_SPEED_FEES_LABEL } from "./payrollSpeedFees.ts";
+import { USAGE_FEES_LABEL } from "./usageFeeRows.ts";
 import { fileProfitLabel, outgoingSections, toCents, type FileProfitResult } from "./fileProfit.ts";
 import type { RevenueExpenseRow } from "./revenueExpenseRows.ts";
 import type { ReportCell, ReportColumn, ReportTable } from "./recipientReportExport.ts";
+import { revenueProfitTotals, type RevenueProfitParts } from "./revenueProfitParts.ts";
+
+export { revenueProfitTotals, type RevenueProfitParts, type RevenueProfitTotals } from "./revenueProfitParts.ts";
 
 export const REVENUE_PROFIT_REPORT_TITLE = "Revenue & Profit";
 /** The sections (Excel sheets, PDF headings) in the order they are written. */
-export const REVENUE_PROFIT_SECTIONS = ["Summary", "Revenue Sources", "Disbursements", "Payroll", "Profit by File"] as const;
+export const REVENUE_PROFIT_SECTIONS = ["Summary", "Revenue Sources", "Disbursements", "Payroll", "Usage Fees", "Profit by File"] as const;
 
 /** A Revenue Sources row as the screen lists it. */
 export type RevenueSourceRow = {
@@ -41,28 +45,6 @@ export type RevenueSourceRow = {
   status: string;
 };
 
-/** The parts of the two tiles, in integer cents. */
-export type RevenueProfitParts = {
-  depositedChecksCents: number;
-  paidInvoicesCents: number;
-  partnerPaymentsCents: number;
-  settledDisbursementsCents: number;
-  paymentsSentCents: number;
-  payrollCents: number;
-  payrollSpeedFeesCents: number;
-  /** Shown beside the label as the tile shows them; omitted or 0 leaves the label bare. */
-  paymentsSentCount?: number | null;
-  payrollSpeedFeeCount?: number | null;
-};
-
-export type RevenueProfitTotals = {
-  totalReceivedCents: number;
-  totalPaidCents: number;
-  netProfitCents: number;
-  /** Net Profit as a percentage of Total Received; 0 when nothing was received (as the tile). */
-  marginPct: number;
-};
-
 const cents = (value: unknown): number => Math.round(Number(value ?? 0)) || 0;
 const dollars = (value: number): number => value / 100;
 const day = (at: string | null | undefined): string => {
@@ -72,14 +54,6 @@ const day = (at: string | null | undefined): string => {
 const join = (...parts: Array<string | null | undefined>) => parts.map((p) => String(p ?? "").trim()).filter(Boolean).join(" – ");
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const marginLabel = (pct: number | null): string => (pct === null ? "" : `${pct.toFixed(1)}%`);
-
-/** The tiles' totals from their parts, in cents. */
-export function revenueProfitTotals(parts: RevenueProfitParts): RevenueProfitTotals {
-  const totalReceivedCents = cents(parts.depositedChecksCents) + cents(parts.paidInvoicesCents) + cents(parts.partnerPaymentsCents);
-  const totalPaidCents = cents(parts.settledDisbursementsCents) + cents(parts.paymentsSentCents) + cents(parts.payrollCents) + cents(parts.payrollSpeedFeesCents);
-  const netProfitCents = totalReceivedCents - totalPaidCents;
-  return { totalReceivedCents, totalPaidCents, netProfitCents, marginPct: totalReceivedCents > 0 ? (netProfitCents / totalReceivedCents) * 100 : 0 };
-}
 
 export const REVENUE_PROFIT_SUMMARY_COLUMNS: ReportColumn[] = [
   { label: "Section", width: 26, pdf: 200 },
@@ -115,12 +89,12 @@ export const PROFIT_BY_FILE_COLUMNS: ReportColumn[] = [
 const detailTotal = (label: string, amountCents: number): ReportCell[] => [label, "", "", "", dollars(amountCents), ""];
 
 /**
- * The five tables of the report. Pass what the screen shows: the Revenue Sources rows, the
+ * The six tables of the report. Pass what the screen shows: the Revenue Sources rows, the
  * Expenses rows (both sections are taken from them) and the fileProfit result.
  */
 export function revenueProfitTables(input: {
   companyName?: string | null;
-  /** e.g. "As of 12/02/2026". */
+  /** e.g. "December 2026 · As of 12/02/2026". */
   asOfLabel: string;
   parts: RevenueProfitParts;
   revenueSources?: RevenueSourceRow[] | null;
@@ -149,7 +123,7 @@ export function revenueProfitTables(input: {
       [PAID, "Settled disbursements", dollars(cents(parts.settledDisbursementsCents))],
       [PAID, counted("Payments sent", parts.paymentsSentCount), dollars(cents(parts.paymentsSentCents))],
       [PAID, PAYROLL_SOURCE_LABEL, dollars(cents(parts.payrollCents))],
-      [PAID, counted(PAYROLL_SPEED_FEES_LABEL, parts.payrollSpeedFeeCount), dollars(cents(parts.payrollSpeedFeesCents))],
+      [PAID, counted(USAGE_FEES_LABEL, parts.usageFeeCount), dollars(cents(parts.usageFeesCents))],
     ],
     totals: [
       [RECEIVED, "", dollars(totals.totalReceivedCents)],
@@ -190,11 +164,20 @@ export function revenueProfitTables(input: {
     subtitle,
     columns: OUTGOING_PAYMENTS_COLUMNS,
     rows: outgoing.payroll.rows.map(expense),
+    totals: [detailTotal(`Payroll subtotal (${plural(outgoing.payroll.rows.length, "payment", "payments")})`, outgoing.payroll.totalCents)],
+    note: "Paid payroll.",
+  };
+  const usageFees: ReportTable = {
+    sheetName: REVENUE_PROFIT_SECTIONS[4],
+    title: title(REVENUE_PROFIT_SECTIONS[4]),
+    subtitle,
+    columns: OUTGOING_PAYMENTS_COLUMNS,
+    rows: outgoing.usageFees.rows.map(expense),
     totals: [
-      detailTotal(`Payroll subtotal (${plural(outgoing.payroll.rows.length, "payment", "payments")})`, outgoing.payroll.totalCents),
-      detailTotal("Total Paid (Disbursements + Payroll)", outgoing.totalCents),
+      detailTotal(`Usage fees subtotal (${plural(outgoing.usageFees.rows.length, "line", "lines")})`, outgoing.usageFees.totalCents),
+      detailTotal("Total Paid (Disbursements + Payroll + Usage Fees)", outgoing.totalCents),
     ],
-    note: "Paid payroll and payroll speed fees.",
+    note: "ChecksOps usage fees by month and kind of fee. The Usage page lists each charge.",
   };
 
   const moneyIn = profit.unallocated.reduce((sum, line) => sum + Math.max(line.amountCents, 0), 0);
@@ -203,7 +186,7 @@ export function revenueProfitTables(input: {
   const paidOutCents = profit.filesPaidOutCents + moneyOut;
   const pct = (profitCents: number, received: number): number | null => (received > 0 ? (profitCents / received) * 100 : null);
   const byFile: ReportTable = {
-    sheetName: REVENUE_PROFIT_SECTIONS[4],
+    sheetName: REVENUE_PROFIT_SECTIONS[5],
     heading: "Profit by claim check file",
     title: title("Profit by claim check file"),
     subtitle,
@@ -235,7 +218,7 @@ export function revenueProfitTables(input: {
     note: "Received on the file (deposited checks and partner payments for the same claim or insured) minus everything paid out of it, settled payments only.",
   };
 
-  return [summary, revenue, disbursements, payroll, byFile];
+  return [summary, revenue, disbursements, payroll, usageFees, byFile];
 }
 
 /** The report header of the PDF and the workbook title. */

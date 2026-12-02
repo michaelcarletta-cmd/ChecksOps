@@ -113,22 +113,33 @@ export interface SentPayment {
   sources: Array<"balance" | "bank">;
 }
 
+/** The payment a send leg belongs to: the legs of one recipient's payment share this key. */
+export const sendLegGroupKey = (leg: SendLeg): string => {
+  const meta = leg.provider_metadata ?? {};
+  return meta.request_hash
+    ? `${meta.request_hash}|${meta.recipient_index ?? meta.recipient_id ?? ""}`
+    : `leg|${leg.id}`;
+};
+
+/** The date a leg counts on: completed, else submitted, else created. */
+export const transferLegAt = (
+  leg: { completed_at?: string | null; submitted_at?: string | null; created_at?: string | null },
+): string | null => leg.completed_at || leg.submitted_at || leg.created_at || null;
+
 /** The sender's paid sends, one per recipient per send, newest first. */
 export function sentPayments(legs: SendLeg[] | null | undefined): SentPayment[] {
   const groups = new Map<string, SentPayment>();
   for (const leg of legs ?? []) {
     if (!isPaidSendLeg(leg)) continue;
     const meta = leg.provider_metadata ?? {};
-    const key = meta.request_hash
-      ? `${meta.request_hash}|${meta.recipient_index ?? meta.recipient_id ?? ""}`
-      : `leg|${leg.id}`;
+    const key = sendLegGroupKey(leg);
     const declaredKind = lower(meta.recipient_kind);
     const kind = declaredKind === "vendor"
       ? "vendor"
       : leg.destination_tenant_id || declaredKind === "partner"
         ? "partner"
         : declaredKind === "stakeholder" ? "stakeholder" : "recipient";
-    const at = leg.completed_at || leg.submitted_at || leg.created_at || null;
+    const at = transferLegAt(leg);
     const g = groups.get(key) ?? {
       key: `send-${key}`,
       at: null,
@@ -422,6 +433,10 @@ export interface IncomingPayment {
   environment: string | null;
 }
 
+/** The incoming payment a row belongs to (returned legs apart). */
+export const incomingRowGroupKey = (row: IncomingTransferRow): string =>
+  `${row.sender_tenant_id ?? ""}|${row.check_id ?? ""}|${row.created_at ?? row.id}|${lower(row.status) === "returned" ? "returned" : "paid"}`;
+
 /** The recipient's incoming payments, one per sender, check and send (returned legs apart), newest first. */
 export function incomingPayments(rows: IncomingTransferRow[] | null | undefined): IncomingPayment[] {
   const groups = new Map<string, IncomingPayment>();
@@ -430,8 +445,8 @@ export function incomingPayments(rows: IncomingTransferRow[] | null | undefined)
     const status = lower(row.status);
     const returned = status === "returned";
     if (!returned && !ACCEPTED_SEND_STATUSES.has(status)) continue;
-    const key = `${row.sender_tenant_id ?? ""}|${row.check_id ?? ""}|${row.created_at ?? row.id}|${returned ? "returned" : "paid"}`;
-    const at = row.completed_at || row.submitted_at || row.created_at || null;
+    const key = incomingRowGroupKey(row);
+    const at = transferLegAt(row);
     const g = groups.get(key) ?? {
       key: `incoming-${key}`,
       at: null,

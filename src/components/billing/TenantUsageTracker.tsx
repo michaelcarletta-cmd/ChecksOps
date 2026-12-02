@@ -355,11 +355,16 @@ export function TenantUsageTracker() {
             <CardDescription className="text-[10px]">Usage for {format(now, "MMMM yyyy")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold">{invoiceFeeRows.length}</span>
-              <span className="text-xs text-muted-foreground">invoices sent</span>
-              <span className="text-xl font-bold ml-2">{failedDepositRows.length}</span>
-              <span className="text-xs text-muted-foreground">failed deposits</span>
+            {/* Two counts: each keeps its number and label together, and the second wraps under the first on a narrow card. */}
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold">{invoiceFeeRows.length}</span>
+                <span className="text-xs text-muted-foreground whitespace-nowrap">invoices sent</span>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold">{failedDepositRows.length}</span>
+                <span className="text-xs text-muted-foreground whitespace-nowrap">failed deposits</span>
+              </div>
             </div>
             <p className="text-xs text-muted-foreground mt-2">
               Estimated fees: <span className="font-semibold text-foreground">

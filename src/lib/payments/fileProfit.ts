@@ -27,8 +27,8 @@
  * check the sender shares with this organization. A file made only of partner payments has no
  * check of its own (checkCount 0).
  *
- * Money that belongs to no file is listed as its own lines (payroll, paid invoices, and payments in
- * or out that match none of the files), so the file rows plus those lines equal the Net Profit
+ * Money that belongs to no file is listed as its own lines (payroll, paid invoices, usage fees,
+ * and payments in or out that match none of the files), so the file rows plus those lines equal the Net Profit
  * tile: totalIncoming - totalOutgoing. All sums are integer cents.
  *
  * Pure: no data access.
@@ -41,6 +41,7 @@ import { incomingPayments, sentPayments, type IncomingTransferRow, type SendLeg 
 export const UNKNOWN_INSURED_LABEL = "Unknown insured";
 export const PAYROLL_LINE_LABEL = "Payroll (not tied to a file)";
 export const INVOICES_LINE_LABEL = "Paid invoices (not tied to a file)";
+export const USAGE_FEES_LINE_LABEL = "Usage fees (not tied to a file)";
 export const OTHER_IN_LINE_LABEL = "Other payments in (not tied to a file)";
 export const OTHER_OUT_LINE_LABEL = "Other payments out (not tied to a file)";
 
@@ -89,7 +90,7 @@ export type FileProfitRow = {
 };
 
 export type FileProfitLine = {
-  key: "payroll" | "invoices" | "other_in" | "other_out";
+  key: "payroll" | "invoices" | "usage_fees" | "other_in" | "other_out";
   label: string;
   /** Signed: money in is positive, money out is negative. */
   amountCents: number;
@@ -98,7 +99,7 @@ export type FileProfitLine = {
 export type FileProfitResult = {
   /** One row per file, most recent activity first. */
   files: FileProfitRow[];
-  /** Money tied to no file. Payroll and paid invoices always; the "other" lines only when non-zero. */
+  /** Money tied to no file. Payroll and paid invoices always; usage fees and the "other" lines only when non-zero. */
   unallocated: FileProfitLine[];
   filesReceivedCents: number;
   filesPaidOutCents: number;
@@ -158,8 +159,10 @@ export function fileProfit(input: {
   sentLegs?: SendLeg[] | null;
   /** get_tenant_incoming_transfers rows; counted as incomingRevenueTotal counts them (returned ones never). */
   incomingTransfers?: IncomingTransferRow[] | null;
-  /** Paid payroll plus payroll speed fees, in cents (positive). */
+  /** Paid payroll, in cents (positive). */
   payrollCents?: number | null;
+  /** ChecksOps usage fees, in cents (positive). */
+  usageFeeCents?: number | null;
   /** Paid invoices, in cents (positive). */
   paidInvoiceCents?: number | null;
 }): FileProfitResult {
@@ -275,10 +278,12 @@ export function fileProfit(input: {
 
   const payrollCents = Math.round(Number(input.payrollCents ?? 0)) || 0;
   const paidInvoiceCents = Math.round(Number(input.paidInvoiceCents ?? 0)) || 0;
+  const usageFeeCents = Math.round(Number(input.usageFeeCents ?? 0)) || 0;
   const unallocated: FileProfitLine[] = [
     { key: "payroll", label: PAYROLL_LINE_LABEL, amountCents: payrollCents === 0 ? 0 : -payrollCents },
     { key: "invoices", label: INVOICES_LINE_LABEL, amountCents: paidInvoiceCents },
   ];
+  if (usageFeeCents !== 0) unallocated.push({ key: "usage_fees", label: USAGE_FEES_LINE_LABEL, amountCents: -usageFeeCents });
   if (otherInCents !== 0) unallocated.push({ key: "other_in", label: OTHER_IN_LINE_LABEL, amountCents: otherInCents });
   if (otherOutCents !== 0) unallocated.push({ key: "other_out", label: OTHER_OUT_LINE_LABEL, amountCents: -otherOutCents });
 
@@ -314,23 +319,26 @@ export function fileProfitLabel(
 export type OutgoingSection = { rows: RevenueExpenseRow[]; totalCents: number };
 
 /**
- * The Total Paid view: the Expenses rows in two sections, each in the order given.
+ * The Total Paid view: the Expenses rows in three sections, each in the order given.
  * Disbursements: settled splits (payments made outside ChecksOps included) and payments sent.
- * Payroll: paid payroll and payroll speed fees. The two totals add up to the Total Paid tile.
+ * Payroll: paid payroll. Usage fees: the ChecksOps usage fees. The three totals add up to the
+ * Total Paid tile.
  */
 export function outgoingSections(rows: RevenueExpenseRow[] | null | undefined): {
   disbursements: OutgoingSection;
   payroll: OutgoingSection;
+  usageFees: OutgoingSection;
   totalCents: number;
 } {
   const disbursements: OutgoingSection = { rows: [], totalCents: 0 };
   const payroll: OutgoingSection = { rows: [], totalCents: 0 };
+  const usageFees: OutgoingSection = { rows: [], totalCents: 0 };
   for (const row of rows ?? []) {
-    const section = row.kind === "payroll" || row.kind === "payroll_speed_fee" ? payroll : disbursements;
+    const section = row.kind === "payroll" ? payroll : row.kind === "usage_fee" ? usageFees : disbursements;
     section.rows.push(row);
     section.totalCents += toCents(row.amount);
   }
-  return { disbursements, payroll, totalCents: disbursements.totalCents + payroll.totalCents };
+  return { disbursements, payroll, usageFees, totalCents: disbursements.totalCents + payroll.totalCents + usageFees.totalCents };
 }
 
 /** "$1,234.50" / "-$1,234.50" for integer cents. */

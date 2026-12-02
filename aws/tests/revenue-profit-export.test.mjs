@@ -21,6 +21,7 @@ import {
 } from '../../src/lib/payments/revenueProfitExport.ts';
 import {
   INVOICES_LINE_LABEL,
+  USAGE_FEES_LINE_LABEL,
   OTHER_IN_LINE_LABEL,
   OTHER_OUT_LINE_LABEL,
   PAYROLL_LINE_LABEL,
@@ -28,7 +29,9 @@ import {
   outgoingSections,
   toCents,
 } from '../../src/lib/payments/fileProfit.ts';
-import { payrollExpenseTotal, payrollSpeedFeeExpenseTotal } from '../../src/lib/payments/payrollRows.ts';
+import { payrollExpenseTotal } from '../../src/lib/payments/payrollRows.ts';
+import { revenueParts } from '../../src/lib/payments/revenueTotals.ts';
+import { usageFeeExpenseRows } from '../../src/lib/payments/usageFeeRows.ts';
 import { revenueExpenseRows } from '../../src/lib/payments/revenueExpenseRows.ts';
 import { incomingRevenueRows, incomingRevenueTotal, sendExpenseRows, sendExpenseTotal } from '../../src/lib/payments/transferFinanceRows.ts';
 import {
@@ -95,8 +98,15 @@ const paidInvoices = [
   { id: 'inv1', amountCents: 123456, at: '2026-10-30T12:00:00Z', customerName: 'Invoice Customer', invoiceNumber: 'INV-7' },
   { id: 'inv2', amountCents: 99, at: '2026-10-31T12:00:00Z', customerName: '', invoiceNumber: '' },
 ];
+// ChecksOps usage fees: two charged, one voided and one a Starter Package covered ($0).
+const usageEvents = [
+  { id: 'u1', event_type: 'check_processing', unit_price_cents: 400, status: 'billed', billed_at: '2026-10-06T12:00:00Z', check_number: '10a1', payee_name: 'Maria Lopez' },
+  { id: 'u2', event_type: 'moov_same_day', unit_price_cents: '100', status: 'billed', billed_at: '2026-11-02T12:00:00Z' },
+  { id: 'u3', event_type: 'check_processing', unit_price_cents: 400, status: 'voided', billed_at: '2026-10-07T12:00:00Z' },
+  { id: 'u4', event_type: 'check_processing', unit_price_cents: 0, status: 'billed', billed_at: '2026-10-08T12:00:00Z' },
+];
 
-/** The tile formulas, as RevenueSummary.tsx computes them (dollars, floats). */
+/** The tile formulas written out on their own (dollars, floats), to check the parts the page adds up in cents. */
 function tiles(d) {
   const checkIncoming = d.checks.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
   const invoiceIncoming = d.paidInvoices.reduce((sum, invoice) => sum + invoice.amountCents, 0) / 100;
@@ -104,9 +114,9 @@ function tiles(d) {
   const totalIncoming = checkIncoming + invoiceIncoming + partnerIncoming;
   const disbursementOutgoing = d.splits.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
   const payroll = payrollExpenseTotal(d.payrollRuns);
-  const speedFees = payrollSpeedFeeExpenseTotal(d.payrollRuns);
+  const usageFees = (d.usageEvents ?? []).filter((e) => e.status !== 'voided').reduce((sum, e) => sum + Number(e.unit_price_cents || 0), 0) / 100;
   const sends = sendExpenseTotal(d.sentLegs);
-  const totalOutgoing = disbursementOutgoing + payroll.total + speedFees.total + sends.total;
+  const totalOutgoing = disbursementOutgoing + payroll.total + usageFees + sends.total;
   const profit = totalIncoming - totalOutgoing;
   return { totalIncoming, totalOutgoing, profit, margin: totalIncoming > 0 ? (profit / totalIncoming) * 100 : 0 };
 }
@@ -119,29 +129,16 @@ function reportInput(d) {
     ...d.paidInvoices.map((i) => ({ at: i.at, title: i.customerName || 'Invoice payment', subtitle: 'Invoice payment', reference: i.invoiceNumber || '—', amount: i.amountCents / 100, status: 'Invoice paid' })),
     ...incomingRevenueRows(d.incomingTransfers),
   ].sort(byTime);
-  const expenseRows = [...revenueExpenseRows({ splits: d.splits, payrollRuns: d.payrollRuns }), ...sendExpenseRows(d.sentLegs)].sort(byTime);
-  const payroll = payrollExpenseTotal(d.payrollRuns);
-  const speedFees = payrollSpeedFeeExpenseTotal(d.payrollRuns);
-  const sends = sendExpenseTotal(d.sentLegs);
-  const paidInvoiceCents = d.paidInvoices.reduce((sum, invoice) => sum + invoice.amountCents, 0);
+  const expenseRows = [...revenueExpenseRows({ splits: d.splits, payrollRuns: d.payrollRuns }), ...sendExpenseRows(d.sentLegs), ...usageFeeExpenseRows(d.usageEvents)].sort(byTime);
+  const parts = revenueParts(d);
   const profit = fileProfit({
     checks: d.checks, splits: d.splits, sentLegs: d.sentLegs, incomingTransfers: d.incomingTransfers,
-    payrollCents: toCents(payroll.total) + toCents(speedFees.total), paidInvoiceCents,
+    payrollCents: parts.payrollCents, usageFeeCents: parts.usageFeesCents, paidInvoiceCents: parts.paidInvoicesCents,
   });
   return {
     companyName: 'Freedom Adjustment',
     asOfLabel: 'As of 12/02/2026',
-    parts: {
-      depositedChecksCents: d.checks.reduce((sum, item) => sum + toCents(item.amount), 0),
-      paidInvoicesCents: paidInvoiceCents,
-      partnerPaymentsCents: toCents(incomingRevenueTotal(d.incomingTransfers).total),
-      settledDisbursementsCents: d.splits.reduce((sum, item) => sum + toCents(item.amount), 0),
-      paymentsSentCents: toCents(sends.total),
-      paymentsSentCount: sends.count,
-      payrollCents: toCents(payroll.total),
-      payrollSpeedFeesCents: toCents(speedFees.total),
-      payrollSpeedFeeCount: speedFees.count,
-    },
+    parts,
     revenueSources,
     expenseRows,
     profit,
@@ -149,14 +146,14 @@ function reportInput(d) {
   };
 }
 
-const DATA = { checks, splits, sentLegs, incomingTransfers, payrollRuns, paidInvoices };
-const EMPTY = { checks: [], splits: [], sentLegs: [], incomingTransfers: [], payrollRuns: [], paidInvoices: [] };
+const DATA = { checks, splits, sentLegs, incomingTransfers, payrollRuns, paidInvoices, usageEvents };
+const EMPTY = { checks: [], splits: [], sentLegs: [], incomingTransfers: [], payrollRuns: [], paidInvoices: [], usageEvents: [] };
 const sumCol = (table, col) => table.rows.reduce((sum, row) => sum + cents(row[col]), 0);
 const totalOf = (table, label) => table.totals.find((row) => String(row[0]).startsWith(label));
 
-test('the report is five tables in order, each titled with the company, the report and the as-of date', () => {
+test('the report is six tables in order, each titled with the company, the report and the as-of date', () => {
   const tables = revenueProfitTables(reportInput(DATA));
-  assert.deepEqual(REVENUE_PROFIT_SECTIONS, ['Summary', 'Revenue Sources', 'Disbursements', 'Payroll', 'Profit by File']);
+  assert.deepEqual(REVENUE_PROFIT_SECTIONS, ['Summary', 'Revenue Sources', 'Disbursements', 'Payroll', 'Usage Fees', 'Profit by File']);
   assert.deepEqual(tables.map((t) => t.sheetName), [...REVENUE_PROFIT_SECTIONS]);
   assert.equal(REVENUE_PROFIT_REPORT_TITLE, 'Revenue & Profit');
   assert.deepEqual(tables.map((t) => t.title), [
@@ -164,10 +161,11 @@ test('the report is five tables in order, each titled with the company, the repo
     'Freedom Adjustment – Revenue & Profit – Revenue Sources',
     'Freedom Adjustment – Revenue & Profit – Disbursements',
     'Freedom Adjustment – Revenue & Profit – Payroll',
+    'Freedom Adjustment – Revenue & Profit – Usage Fees',
     'Freedom Adjustment – Revenue & Profit – Profit by claim check file',
   ]);
   for (const t of tables) assert.equal(t.subtitle, 'As of 12/02/2026');
-  assert.equal(tables[4].heading, 'Profit by claim check file');
+  assert.equal(tables[5].heading, 'Profit by claim check file');
   assert.deepEqual(revenueProfitReportHeader({ companyName: 'Freedom Adjustment', asOfLabel: 'As of 12/02/2026' }), { title: 'Freedom Adjustment – Revenue & Profit', subtitle: 'As of 12/02/2026' });
   // No company name on the screen: the report title alone.
   assert.equal(revenueProfitReportHeader({ companyName: '', asOfLabel: 'As of 12/02/2026' }).title, 'Revenue & Profit');
@@ -191,10 +189,11 @@ test('Summary: the parts of both tiles, and totals equal to the tile formulas in
     ['Total Paid (Expenses)', 'Settled disbursements'],
     ['Total Paid (Expenses)', 'Payments sent (2)'],
     ['Total Paid (Expenses)', 'Payroll'],
-    ['Total Paid (Expenses)', 'Payroll speed fees (2)'],
+    ['Total Paid (Expenses)', 'Usage fees (2)'],
   ]);
-  assert.deepEqual(summary.rows.map((r) => r[2]), [17600.3, 1235.55, 1133.33, 7825.9, 1040, 550.33, summary.rows[6][2]]);
-  assert.equal(cents(summary.rows[6][2]), toCents(payrollSpeedFeeExpenseTotal(payrollRuns).total));
+  // Payroll is the paid runs alone (400.00 + 150.33): a run's speed adds nothing. Usage fees: 4.00 + 1.00.
+  assert.deepEqual(summary.rows.map((r) => r[2]), [17600.3, 1235.55, 1133.33, 7825.9, 1040, 550.33, 5]);
+  assert.equal(cents(summary.rows[5][2]), toCents(payrollExpenseTotal(payrollRuns).total));
   assert.deepEqual(summary.totals.map((r) => r[0]), ['Total Received (Revenue)', 'Total Paid (Expenses)', 'Net Profit', 'Margin']);
   // The tiles: Total Received, Total Paid, Net Profit, margin.
   assert.equal(cents(summary.totals[0][2]), cents(tile.totalIncoming));
@@ -208,14 +207,14 @@ test('Summary: the parts of both tiles, and totals equal to the tile formulas in
   assert.equal(totals.netProfitCents, totals.totalReceivedCents - totals.totalPaidCents);
   assert.ok(Number.isInteger(totals.totalReceivedCents) && Number.isInteger(totals.totalPaidCents));
   // Counts of 0 leave the labels bare.
-  const bare = revenueProfitTables({ ...input, parts: { ...input.parts, paymentsSentCount: 0, payrollSpeedFeeCount: null } })[0];
-  assert.deepEqual([bare.rows[4][1], bare.rows[6][1]], ['Payments sent', 'Payroll speed fees']);
+  const bare = revenueProfitTables({ ...input, parts: { ...input.parts, paymentsSentCount: 0, usageFeeCount: null } })[0];
+  assert.deepEqual([bare.rows[4][1], bare.rows[6][1]], ['Payments sent', 'Usage fees']);
 });
 
-test('Revenue Sources, Disbursements and Payroll: the rows shown, subtotals and totals that tie to the tiles', () => {
+test('Revenue Sources, Disbursements, Payroll and Usage Fees: the rows shown, subtotals and totals that tie to the tiles', () => {
   const input = reportInput(DATA);
   const tile = tiles(DATA);
-  const [summary, revenue, disbursements, payroll] = revenueProfitTables(input);
+  const [summary, revenue, disbursements, payroll, usageFees] = revenueProfitTables(input);
 
   assert.equal(revenue.rows.length, input.revenueSources.length);
   assert.equal(revenue.rows.length, checks.length + paidInvoices.length + 3);
@@ -232,19 +231,28 @@ test('Revenue Sources, Disbursements and Payroll: the rows shown, subtotals and 
   assert.equal(disbursements.rows.length, sections.disbursements.rows.length);
   assert.equal(payroll.rows.length, sections.payroll.rows.length);
   assert.equal(disbursements.rows.length, 6, '4 settled splits and 2 sends');
-  assert.equal(payroll.rows.length, 4, '2 paid runs and their speed fees');
+  assert.equal(payroll.rows.length, 2, '2 paid runs; no speed fee rows');
+  assert.equal(usageFees.rows.length, sections.usageFees.rows.length);
+  assert.equal(usageFees.rows.length, 2, '2 charged fees; the voided and the $0 one are left out');
+  assert.deepEqual(usageFees.rows.map((r) => [r[1], r[2], r[3], r[4], r[5]]), [
+    ['Same-day payment', 'Usage fee · 1 charge · November 2026', 'Usage fee', 1, 'Billed'],
+    ['Check processing', 'Usage fee · 1 charge · October 2026', 'Usage fee', 4, 'Billed'],
+  ]);
   const paid = sections.disbursements.rows[0];
   assert.deepEqual(disbursements.rows[0], [day(paid.at), paid.title, paid.subtitle ?? '', paid.reference, paid.amount, paid.status]);
   assert.deepEqual(disbursements.totals.map((r) => r[0]), ['Disbursements subtotal (6 payments)']);
-  assert.deepEqual(payroll.totals.map((r) => r[0]), ['Payroll subtotal (4 payments)', 'Total Paid (Disbursements + Payroll)']);
+  assert.deepEqual(payroll.totals.map((r) => r[0]), ['Payroll subtotal (2 payments)']);
+  assert.deepEqual(usageFees.totals.map((r) => r[0]), ['Usage fees subtotal (2 lines)', 'Total Paid (Disbursements + Payroll + Usage Fees)']);
   assert.equal(cents(disbursements.totals[0][4]), sumCol(disbursements, 4));
   assert.equal(cents(disbursements.totals[0][4]), sections.disbursements.totalCents);
   assert.equal(cents(payroll.totals[0][4]), sumCol(payroll, 4));
   assert.equal(cents(payroll.totals[0][4]), sections.payroll.totalCents);
-  // Disbursements + Payroll = Total Paid = the tile.
-  assert.equal(cents(disbursements.totals[0][4]) + cents(payroll.totals[0][4]), cents(payroll.totals[1][4]));
-  assert.equal(cents(payroll.totals[1][4]), cents(tile.totalOutgoing));
-  assert.equal(payroll.totals[1][4], summary.totals[1][2]);
+  assert.equal(cents(usageFees.totals[0][4]), sumCol(usageFees, 4));
+  assert.equal(cents(usageFees.totals[0][4]), sections.usageFees.totalCents);
+  // Disbursements + Payroll + Usage Fees = Total Paid = the tile.
+  assert.equal(cents(disbursements.totals[0][4]) + cents(payroll.totals[0][4]) + cents(usageFees.totals[0][4]), cents(usageFees.totals[1][4]));
+  assert.equal(cents(usageFees.totals[1][4]), cents(tile.totalOutgoing));
+  assert.equal(usageFees.totals[1][4], summary.totals[1][2]);
   // One payment reads "1 payment".
   const one = revenueProfitTables(reportInput({ ...EMPTY, splits: [split('s1', 10, null)] }));
   assert.equal(one[2].totals[0][0], 'Disbursements subtotal (1 payment)');
@@ -254,7 +262,7 @@ test('Revenue Sources, Disbursements and Payroll: the rows shown, subtotals and 
 test('Profit by file: same-name files stay separate rows with their claim numbers; subtotal, unallocated lines and Net Profit tie', () => {
   const input = reportInput(DATA);
   const tile = tiles(DATA);
-  const byFile = revenueProfitTables(input)[4];
+  const byFile = revenueProfitTables(input)[5];
   assert.equal(byFile.rows.length, input.profit.files.length);
 
   const maria = byFile.rows.filter((r) => r[0] === 'Maria Lopez');
@@ -272,7 +280,7 @@ test('Profit by file: same-name files stay separate rows with their claim number
   for (const row of byFile.rows) for (const col of [3, 4, 5]) assert.equal(typeof row[col], 'number');
 
   assert.deepEqual(byFile.totals.map((r) => r[0]), [
-    `Files subtotal (${input.profit.files.length})`, PAYROLL_LINE_LABEL, INVOICES_LINE_LABEL, OTHER_IN_LINE_LABEL, OTHER_OUT_LINE_LABEL, 'Net Profit',
+    `Files subtotal (${input.profit.files.length})`, PAYROLL_LINE_LABEL, INVOICES_LINE_LABEL, USAGE_FEES_LINE_LABEL, OTHER_IN_LINE_LABEL, OTHER_OUT_LINE_LABEL, 'Net Profit',
   ]);
   const subtotal = byFile.totals[0];
   assert.equal(cents(subtotal[3]), sumCol(byFile, 3));
@@ -280,7 +288,8 @@ test('Profit by file: same-name files stay separate rows with their claim number
   assert.equal(cents(subtotal[5]), sumCol(byFile, 5));
   assert.equal(cents(subtotal[5]), input.profit.filesProfitCents);
   // Money tied to no file: in under Received, out under Paid Out, signed under Profit.
-  assert.deepEqual(totalOf(byFile, PAYROLL_LINE_LABEL).slice(3, 6), ['', cents(input.parts.payrollCents + input.parts.payrollSpeedFeesCents) / 10000, -(input.parts.payrollCents + input.parts.payrollSpeedFeesCents) / 100]);
+  assert.deepEqual(totalOf(byFile, PAYROLL_LINE_LABEL).slice(3, 6), ['', 550.33, -550.33]);
+  assert.deepEqual(totalOf(byFile, USAGE_FEES_LINE_LABEL).slice(3, 6), ['', 5, -5]);
   assert.deepEqual(totalOf(byFile, INVOICES_LINE_LABEL).slice(3, 6), [1235.55, '', 1235.55]);
   assert.deepEqual(totalOf(byFile, OTHER_IN_LINE_LABEL).slice(3, 6), [33.33, '', 33.33]);
   assert.deepEqual(totalOf(byFile, OTHER_OUT_LINE_LABEL).slice(3, 6), ['', 115.5, -115.5]);
@@ -292,21 +301,22 @@ test('Profit by file: same-name files stay separate rows with their claim number
   assert.equal(cents(net[4]), cents(tile.totalOutgoing));
   assert.equal(net[6], `${tile.margin.toFixed(1)}%`);
   // The "other" lines appear only when non-zero.
-  const plain = revenueProfitTables(reportInput({ ...EMPTY, checks: [checks[0]], splits: [splits[0]] }))[4];
+  const plain = revenueProfitTables(reportInput({ ...EMPTY, checks: [checks[0]], splits: [splits[0]] }))[5];
   assert.deepEqual(plain.totals.map((r) => r[0]), ['Files subtotal (1)', PAYROLL_LINE_LABEL, INVOICES_LINE_LABEL, 'Net Profit']);
 });
 
-test('no data: five tables with no rows and zero totals', () => {
+test('no data: six tables with no rows and zero totals', () => {
   const tables = revenueProfitTables(reportInput(EMPTY));
-  assert.deepEqual(tables.map((t) => t.rows.length), [7, 0, 0, 0, 0]);
+  assert.deepEqual(tables.map((t) => t.rows.length), [7, 0, 0, 0, 0, 0]);
   assert.deepEqual(tables[0].rows.map((r) => r[2]), [0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(tables[0].totals.map((r) => r[2]), [0, 0, 0, '0.0%']);
   assert.deepEqual(tables[1].totals[0].slice(4, 5), [0]);
-  assert.deepEqual(tables[3].totals.map((r) => r[4]), [0, 0]);
-  assert.deepEqual(tables[4].totals.map((r) => [r[0], r[5], r[6]]), [['Files subtotal (0)', 0, ''], [PAYROLL_LINE_LABEL, 0, ''], [INVOICES_LINE_LABEL, 0, ''], ['Net Profit', 0, '0.0%']]);
+  assert.deepEqual(tables[3].totals.map((r) => r[4]), [0]);
+  assert.deepEqual(tables[4].totals.map((r) => r[4]), [0, 0]);
+  assert.deepEqual(tables[5].totals.map((r) => [r[0], r[5], r[6]]), [['Files subtotal (0)', 0, ''], [PAYROLL_LINE_LABEL, 0, ''], [INVOICES_LINE_LABEL, 0, ''], ['Net Profit', 0, '0.0%']]);
   // Missing lists are read as empty.
   const bare = revenueProfitTables({ asOfLabel: 'As of 12/02/2026', parts: reportInput(EMPTY).parts, profit: fileProfit({}) });
-  assert.deepEqual(bare.map((t) => t.rows.length), [7, 0, 0, 0, 0]);
+  assert.deepEqual(bare.map((t) => t.rows.length), [7, 0, 0, 0, 0, 0]);
 });
 
 const load = async (bytes) => {
@@ -349,13 +359,13 @@ test('Excel (.xlsx): one sheet per section in order, amounts are numbers in the 
   assert.equal(cents(summary.getCell(REPORT_FIRST_ROW + 8, 3).value), cents(tile.totalOutgoing));
   assert.equal(cents(summary.getCell(REPORT_FIRST_ROW + 9, 3).value), cents(tile.profit));
   const files = book.getWorksheet('Profit by File');
-  const netAt = REPORT_FIRST_ROW + tables[4].rows.length + tables[4].totals.length - 1;
+  const netAt = REPORT_FIRST_ROW + tables[5].rows.length + tables[5].totals.length - 1;
   assert.equal(files.getCell(netAt, 1).value, 'Net Profit');
   assert.equal(cents(files.getCell(netAt, 6).value), cents(tile.profit));
-  // No data: still a workbook of five sheets with headers and zero totals.
+  // No data: still a workbook of six sheets with headers and zero totals.
   const empty = await load(await reportTablesXlsx(revenueProfitTables(reportInput(EMPTY)), 'Revenue & Profit'));
   assert.deepEqual(empty.worksheets.map((s) => s.name), [...REVENUE_PROFIT_SECTIONS]);
-  assert.equal(empty.getWorksheet('Payroll').getCell(REPORT_FIRST_ROW + 1, 5).value, 0);
+  assert.equal(empty.getWorksheet('Usage Fees').getCell(REPORT_FIRST_ROW + 1, 5).value, 0);
 });
 
 const pdfText = (bytes) => Buffer.from(bytes).toString('latin1');
@@ -372,7 +382,7 @@ test('PDF: one document, the report header on every page, the sections in order 
   const n = pages(pdf);
   assert.equal((pdf.match(/\(Freedom Adjustment . Revenue & Profit\) Tj/g) || []).length, n, 'the report title on every page');
   assert.equal(count(pdf, 'As of 12/02/2026'), n, 'the as-of line on every page');
-  const headings = ['Summary', 'Revenue Sources', 'Disbursements', 'Payroll', 'Profit by claim check file'];
+  const headings = ['Summary', 'Revenue Sources', 'Disbursements', 'Payroll', 'Usage Fees', 'Profit by claim check file'];
   // Each heading is printed after the one before it ("Payroll" is also an item of the Summary).
   let from = 0;
   for (const heading of headings) {
@@ -382,7 +392,7 @@ test('PDF: one document, the report header on every page, the sections in order 
   }
   assert.ok(at(pdf, 'Disbursements') < pdf.lastIndexOf('(Payroll) Tj'));
   for (const text of ['Total Received \\(Revenue\\)', 'Deposited checks', 'Payments sent \\(2\\)', 'Net Profit', 'Margin', 'Disbursements subtotal \\(6 payments\\)',
-    'Payroll subtotal \\(4 payments\\)', 'Total Paid \\(Disbursements + Payroll\\)', 'CLM-100', 'CLM-200', '$13,000.30', '-$150.25', 'Paid Out', 'Check / Invoice #']) {
+    'Payroll subtotal \\(2 payments\\)', 'Usage fees subtotal \\(2 lines\\)', 'Total Paid \\(Disbursements + Payroll + Usage Fees\\)', 'CLM-100', 'CLM-200', '$13,000.30', '-$150.25', 'Paid Out', 'Check / Invoice #']) {
     assert.ok(pdf.includes(text), text);
   }
   const tile = tiles(DATA);
@@ -399,12 +409,12 @@ test('PDF: one document, the report header on every page, the sections in order 
   assert.ok(count(long, 'Profit by claim check file (continued)') >= 3);
   assert.equal(count(long, 'Revenue Sources'), 1);
   assert.equal(count(long, 'Date Received'), 1 + count(long, 'Revenue Sources (continued)'), 'the column header with every heading');
-  assert.equal(count(long, 'Total Paid (Disbursements + Payroll)'), 1);
+  assert.equal(count(long, 'Total Paid (Disbursements + Payroll + Usage Fees)'), 1);
   assert.ok(long.lastIndexOf('Page 1)') < long.lastIndexOf(`Page ${ln})`));
   // No data: a valid PDF that says so in each section.
   const empty = pdfText(reportTablesPdf(revenueProfitTables(reportInput(EMPTY)), { title: 'Revenue & Profit', subtitle: 'As of 12/02/2026' }));
   assert.equal(empty.slice(0, 5), '%PDF-');
-  assert.equal(count(empty, 'No rows for this selection.'), 4);
+  assert.equal(count(empty, 'No rows for this selection.'), 5);
   // One table through the single-table writer is unchanged: its own title heads the page, no section heading.
   const single = pdfText(reportTablePdf(revenueProfitTables(input)[0]));
   assert.equal(pages(single), 1);
@@ -431,7 +441,7 @@ test('Revenue & Profit: one Export menu (Excel, PDF) with the shared menu, write
   assert.equal(summary.split('<ReportExportMenu').length - 1, 1, 'one export control');
   assert.match(summary, /<ReportExportMenu onExport=\{exportReport\} busy=\{exporting\} disabled=\{exportLoading \|\| nothingToExport\} label="Export Revenue & Profit" \/>/);
   // Disabled while anything the report reads is loading, and when there is nothing to export (as the Outstanding tab).
-  assert.match(summary, /const exportLoading = revenueLoading \|\| disbursementLoading \|\| invoicesLoading \|\| payrollLoading \|\| sentLegsLoading \|\| incomingTransfersLoading;/);
+  assert.match(summary, /const exportLoading = revenueLoading \|\| disbursementLoading \|\| invoicesLoading \|\| payrollLoading \|\| sentLegsLoading \|\| incomingTransfersLoading \|\| usageLoading;/);
   assert.match(summary, /const nothingToExport = revenueSources\.length === 0 && expenseRows\.length === 0 && profitByFile\.files\.length === 0;/);
   // The shared writers and download, loaded only when an export is asked for.
   assert.match(summary, /const \{ reportTablesPdf, reportTablesXlsx, reportFileName, PDF_MIME, XLSX_MIME \} = await import\("@\/lib\/payments\/recipientReportExport"\);/);
@@ -439,21 +449,24 @@ test('Revenue & Profit: one Export menu (Excel, PDF) with the shared menu, write
   assert.match(summary, /const \{ revenueProfitReportHeader, revenueProfitTables \} = await import\("@\/lib\/payments\/revenueProfitExport"\);/);
   assert.doesNotMatch(summary, /from "@\/lib\/payments\/(recipientReportExport|revenueProfitExport)"/);
   assert.doesNotMatch(summary, /from "(exceljs|jspdf)"/);
-  // Company, as-of date and file name as the Outstanding export.
-  assert.match(summary, /const header = \{ companyName: tenant\?\.name \?\? "", asOfLabel: `As of \$\{format\(now, "MM\/dd\/yyyy"\)\}` \};/);
-  assert.match(summary, /reportFileName\(\["revenue-profit", format\(now, "yyyy-MM-dd"\)\], kind\)/);
+  // Company, the period shown, the as-of date and the file name (the period is part of both).
+  assert.match(summary, /const header = \{ companyName: tenant\?\.name \?\? "", asOfLabel: `\$\{periodLabel\(period\)\} · As of \$\{format\(now, "MM\/dd\/yyyy"\)\}` \};/);
+  assert.match(summary, /reportFileName\(\["revenue-profit", periodLabel\(period\)\.toLowerCase\(\)\.replace\(\/\\s\+\/g, "-"\), format\(now, "yyyy-MM-dd"\)\], kind\)/);
+  assert.equal(reportFileName(['revenue-profit', 'q4-2026', '2026-12-02'], 'pdf'), 'revenue-profit-q4-2026-2026-12-02.pdf');
   assert.match(summary, /if \(kind === "pdf"\) downloadReportFile\(reportTablesPdf\(tables, report\), name, PDF_MIME\);\n\s+else downloadReportFile\(await reportTablesXlsx\(tables, report\.title\), name, XLSX_MIME\);/);
   // The whole report from what the screen shows, whichever tile is open: the export never reads `view`.
   const body = summary.slice(summary.indexOf('const exportReport = async'), summary.indexOf('const exportLoading'));
-  assert.match(body, /revenueSources,\n\s+expenseRows,\n\s+profit: profitByFile,\n\s+formatCarrier: displayCase,/);
+  assert.match(body, /parts,\n\s+revenueSources,\n\s+expenseRows,\n\s+profit: profitByFile,\n\s+formatCarrier: displayCase,/);
   assert.doesNotMatch(body, /\bview\b/);
-  for (const part of ['depositedChecksCents', 'paidInvoicesCents', 'partnerPaymentsCents', 'settledDisbursementsCents', 'paymentsSentCents', 'payrollCents', 'payrollSpeedFeesCents']) {
-    assert.match(body, new RegExp(`${part}: `), part);
+  // The parts are the ones the tiles show (revenueParts of the period shown).
+  const totalsLib = read('src/lib/payments/revenueTotals.ts');
+  for (const part of ['depositedChecksCents', 'paidInvoicesCents', 'partnerPaymentsCents', 'settledDisbursementsCents', 'paymentsSentCents', 'payrollCents', 'usageFeesCents']) {
+    assert.match(totalsLib, new RegExp(`${part}: `), part);
   }
   assert.match(body, /toast\(\{ title: "Export failed", description: e instanceof Error \? e\.message : String\(e\), variant: "destructive" \}\);/);
   // Shown above the tiles, also while the page is loading (disabled then); right aligned at any width.
   assert.equal(summary.split('{exportBar}').length - 1, 2);
-  assert.match(summary, /<div className="flex justify-end" data-revenue-export>/);
+  assert.match(summary, /<div className="flex flex-wrap items-end justify-between gap-3" data-revenue-export>/);
   // No new dependency, and the Outstanding export still uses the same menu and writers.
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.dependencies.exceljs && pkg.dependencies.jspdf);

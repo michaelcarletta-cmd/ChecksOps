@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import {
   INVOICES_LINE_LABEL,
+  USAGE_FEES_LINE_LABEL,
   OTHER_IN_LINE_LABEL,
   OTHER_OUT_LINE_LABEL,
   PAYROLL_LINE_LABEL,
@@ -24,7 +25,10 @@ import {
   toCents,
 } from '../../src/lib/payments/fileProfit.ts';
 import { DEPOSIT_CUSTOMER_SELECT_WITH_CLAIM_NUMBER } from '../../src/lib/depositCustomerLabel.ts';
-import { payrollExpenseTotal, payrollSpeedFeeExpenseTotal } from '../../src/lib/payments/payrollRows.ts';
+import { payrollExpenseTotal } from '../../src/lib/payments/payrollRows.ts';
+import { revenueParts } from '../../src/lib/payments/revenueTotals.ts';
+import { revenueProfitTotals } from '../../src/lib/payments/revenueProfitParts.ts';
+import { usageFeeExpenseRows } from '../../src/lib/payments/usageFeeRows.ts';
 import { REVENUE_EXPENSE_SPLIT_COLUMNS, revenueExpenseRows } from '../../src/lib/payments/revenueExpenseRows.ts';
 import { incomingRevenueTotal, sendExpenseRows, sendExpenseTotal } from '../../src/lib/payments/transferFinanceRows.ts';
 
@@ -105,7 +109,7 @@ const paidInvoices = [{ id: 'inv1', amountCents: 123456 }, { id: 'inv2', amountC
 
 const cents = (n) => Math.round(n * 100);
 
-/** The tile formulas, copied from RevenueSummary.tsx (pinned below). */
+/** The tile formulas written out on their own (dollars, floats); the page adds the same up in cents (pinned below). */
 function tiles() {
   const checkIncoming = checks.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
   const invoiceIncoming = paidInvoices.reduce((sum, invoice) => sum + invoice.amountCents, 0) / 100;
@@ -114,11 +118,11 @@ function tiles() {
   const settled = splits.filter((s) => s.status === 'settled'); // the query's .eq("status", "settled")
   const disbursementOutgoing = settled.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 0;
   const payroll = payrollExpenseTotal(payrollRuns);
-  const speedFees = payrollSpeedFeeExpenseTotal(payrollRuns);
   const sends = sendExpenseTotal(sentLegs);
-  const totalOutgoing = disbursementOutgoing + payroll.total + speedFees.total + sends.total;
+  // A payroll run's speed adds no expense (owner 2026-12-02).
+  const totalOutgoing = disbursementOutgoing + payroll.total + sends.total;
   const profit = totalIncoming - totalOutgoing;
-  return { totalIncoming, totalOutgoing, profit, payroll, speedFees };
+  return { totalIncoming, totalOutgoing, profit, payroll };
 }
 
 const result = () => {
@@ -128,7 +132,7 @@ const result = () => {
     splits,
     sentLegs,
     incomingTransfers,
-    payrollCents: toCents(t.payroll.total) + toCents(t.speedFees.total),
+    payrollCents: toCents(t.payroll.total),
     paidInvoiceCents: paidInvoices.reduce((sum, invoice) => sum + invoice.amountCents, 0),
   });
 };
@@ -264,7 +268,7 @@ test('money tied to no file is its own lines', () => {
   const r = result();
   const lines = new Map(r.unallocated.map((l) => [l.key, l]));
   assert.deepEqual([...lines.keys()], ['payroll', 'invoices', 'other_in', 'other_out']);
-  assert.deepEqual(lines.get('payroll'), { key: 'payroll', label: PAYROLL_LINE_LABEL, amountCents: -(40000 + 15033 + 100 + 75) });
+  assert.deepEqual(lines.get('payroll'), { key: 'payroll', label: PAYROLL_LINE_LABEL, amountCents: -(40000 + 15033) });
   assert.deepEqual(lines.get('invoices'), { key: 'invoices', label: INVOICES_LINE_LABEL, amountCents: 123555 });
   // i7 (a check nothing is known about) and i8 (no check). i3 is returned and counted nowhere.
   assert.deepEqual(lines.get('other_in'), { key: 'other_in', label: OTHER_IN_LINE_LABEL, amountCents: 3337 });
@@ -318,18 +322,39 @@ test('empty inputs: no files, zero payroll and invoice lines, no "other" lines, 
   assert.equal(Object.is(r.unallocated[0].amountCents, -0), false);
 });
 
-test('Total Paid view: Disbursements and Payroll sections add up to the tile', () => {
+test('Total Paid view: Disbursements, Payroll and Usage fees sections add up to the tile', () => {
   const settled = splits.filter((s) => s.status === 'settled');
   const rows = [...revenueExpenseRows({ splits: settled, payrollRuns }), ...sendExpenseRows(sentLegs)];
   const sections = outgoingSections(rows);
   assert.deepEqual([...new Set(sections.disbursements.rows.map((r) => r.kind))].sort(), ['disbursement', 'send']);
-  assert.deepEqual([...new Set(sections.payroll.rows.map((r) => r.kind))].sort(), ['payroll', 'payroll_speed_fee']);
+  assert.deepEqual([...new Set(sections.payroll.rows.map((r) => r.kind))].sort(), ['payroll']);
   assert.equal(sections.disbursements.rows.length + sections.payroll.rows.length, rows.length);
-  assert.equal(sections.payroll.totalCents, 40000 + 15033 + 100 + 75);
+  assert.equal(sections.payroll.totalCents, 40000 + 15033);
+  assert.deepEqual(sections.usageFees, { rows: [], totalCents: 0 });
   assert.equal(sections.disbursements.totalCents, 600005 + 150010 + 25025 + 7550 + 2000 + 102550 + 4000 + 30000);
   assert.equal(sections.disbursements.totalCents + sections.payroll.totalCents, sections.totalCents);
   assert.equal(sections.totalCents, cents(tiles().totalOutgoing));
-  assert.deepEqual(outgoingSections(null), { disbursements: { rows: [], totalCents: 0 }, payroll: { rows: [], totalCents: 0 }, totalCents: 0 });
+  assert.deepEqual(outgoingSections(null), { disbursements: { rows: [], totalCents: 0 }, payroll: { rows: [], totalCents: 0 }, usageFees: { rows: [], totalCents: 0 }, totalCents: 0 });
+  // The page's own total for the same data, in cents.
+  assert.equal(revenueProfitTotals(revenueParts({ checks, paidInvoices, incomingTransfers, splits, payrollRuns, sentLegs })).totalPaidCents, sections.totalCents);
+
+  // Usage fees are a third section and a line tied to no file; the three sections are Total Paid.
+  const usageEvents = [
+    { id: 'u1', event_type: 'check_processing', unit_price_cents: 400, status: 'billed', billed_at: '2026-10-06T12:00:00Z' },
+    { id: 'u2', event_type: 'failed_deposit', unit_price_cents: 2500, status: 'billed', billed_at: '2026-10-07T12:00:00Z' },
+    { id: 'u3', event_type: 'check_processing', unit_price_cents: 400, status: 'voided', billed_at: '2026-10-08T12:00:00Z' },
+  ];
+  const withFees = outgoingSections([...rows, ...usageFeeExpenseRows(usageEvents)]);
+  assert.deepEqual(withFees.usageFees.rows.map((r) => [r.kind, r.title, r.amount]), [['usage_fee', 'Check processing', 4], ['usage_fee', 'Failed deposit', 25]]);
+  assert.equal(withFees.usageFees.totalCents, 2900);
+  assert.equal(withFees.totalCents, sections.totalCents + 2900);
+  const parts = revenueParts({ checks, paidInvoices, incomingTransfers, splits, payrollRuns, sentLegs, usageEvents });
+  assert.deepEqual([parts.usageFeesCents, parts.usageFeeCount], [2900, 2]);
+  assert.equal(revenueProfitTotals(parts).totalPaidCents, withFees.totalCents);
+  const fees = fileProfit({ checks, splits, sentLegs, incomingTransfers, payrollCents: parts.payrollCents, usageFeeCents: parts.usageFeesCents, paidInvoiceCents: parts.paidInvoicesCents });
+  assert.deepEqual(fees.unallocated.find((line) => line.key === 'usage_fees'), { key: 'usage_fees', label: USAGE_FEES_LINE_LABEL, amountCents: -2900 });
+  assert.equal(fees.netProfitCents, revenueProfitTotals(parts).netProfitCents);
+  assert.equal(fees.netProfitCents, result().netProfitCents - 2900);
 });
 
 test('formatCents and toCents', () => {
@@ -373,7 +398,7 @@ test('Revenue & Profit: the three tiles are clickable and open their views', () 
   assert.match(revenue, /\{view === "overview" && \(\s*<Card>[\s\S]{0,300}<ExpenseTable rows=\{expenseRows\} emptyText="No paid expenses found\." \/>/);
 });
 
-test('Revenue & Profit: Total Paid shows Disbursements and Payroll, Net Profit shows the files', () => {
+test('Revenue & Profit: Total Paid shows Disbursements, Payroll and Usage fees, Net Profit shows the files', () => {
   const revenue = read('src/components/ledger/RevenueSummary.tsx');
   assert.match(revenue, /const outgoing = useMemo\(\(\) => outgoingSections\(expenseRows\), \[expenseRows\]\);/);
   assert.match(revenue, /\{view === "paid" && \(/);
@@ -389,9 +414,12 @@ test('Revenue & Profit: Total Paid shows Disbursements and Payroll, Net Profit s
   assert.match(revenue, /\{file\.checkCount === 0 \? "—" : file\.checkCount\}/);
   assert.match(revenue, /profitByFile\.unallocated\.map\(/);
   assert.match(revenue, /formatCents\(profitByFile\.netProfitCents\)/);
-  assert.match(revenue, /payrollCents: toCents\(payrollExpenseTotal\(payrollRuns\)\.total\) \+ toCents\(payrollSpeedFeeExpenseTotal\(payrollRuns\)\.total\),/);
-  // The tile formulas are unchanged.
-  assert.match(revenue, /const totalIncoming = checkIncoming \+ invoiceIncoming \+ partnerIncoming;/);
-  assert.match(revenue, /const totalOutgoing = disbursementOutgoing \+ payroll\.total \+ speedFees\.total \+ sends\.total;/);
-  assert.match(revenue, /const profit = totalIncoming - totalOutgoing;/);
+  assert.match(revenue, /data-outgoing-section="usage-fees"[\s\S]{0,400}Usage fees[\s\S]{0,300}formatCents\(outgoing\.usageFees\.totalCents\)/);
+  assert.match(revenue, /<ExpenseTable rows=\{outgoing\.usageFees\.rows\} emptyText="No usage fees found\." \/>/);
+  assert.match(revenue, /Disbursements \+ Payroll \+ Usage fees = Total Paid/);
+  assert.match(revenue, /payrollCents: parts\.payrollCents,\n\s+usageFeeCents: parts\.usageFeesCents,\n\s+paidInvoiceCents: parts\.paidInvoicesCents,/);
+  // The tiles are the totals of the parts of the period shown.
+  assert.match(revenue, /const parts = useMemo\(\(\) => revenueParts\(shown\), \[shown\]\);/);
+  assert.match(revenue, /const totals = revenueProfitTotals\(parts\);/);
+  assert.match(revenue, /profit: totals\.netProfitCents \/ 100,/);
 });
