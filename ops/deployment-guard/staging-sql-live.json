@@ -147,6 +147,10 @@
     "aws/workflows/sql/171_device_push_tokens.sql": {
       "verified_live": true,
       "evidence": "Guarded staging SQL executor apply of sql171-device-push-tokens on 2026-11-19 (run 44614240107, wave 63, executor deploy run 44613639425; read-live run 44614848373 already_applied true, precondition_failures [], prerequisites_missing [], live 254a44e1\u2026 = the pin's intended_replacement_sha256)."
+    },
+    "aws/workflows/sql/175_tenant_company_type.sql": {
+      "verified_live": true,
+      "evidence": "Guarded staging SQL executor apply of sql175-tenant-company-type on 2026-12-02 (run 46881135966, job 143460196530, main c65bca613, wave 67, executor deploy run 46804932547; read-live run 46882035713 already_applied true): receipt before d62217e1\u2026, after d9ca9b37\u2026 = the pin's intended_replacement_sha256; precondition_failures [], prerequisites_missing []."
     }
   }
 }

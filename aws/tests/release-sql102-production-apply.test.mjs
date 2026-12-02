@@ -187,7 +187,18 @@ test('plan: SQL 102 holds tenant-billing-handlers.mjs (sql_before); live in stag
   // (The Starter Package plan, 2026-11-10, moved it on to SQL 151, which refuses to run without SQL 102's guard.)
   // (SQL 154 since 2026-11-11: it replaces SQL 151, never applied, which gave checksops no EXECUTE on aws_starter_package_checks_used.)
   const SQL154_FILE = 'aws/workflows/sql/154_tenant_starter_package.sql';
-  if (plan.members['tenant-billing-handlers.mjs'].sql_before === SQL154_FILE) {
+  // (SQL 175 since the tenant company type API field plan, 2026-12-02, planning only: it replaces SQL 102's profile list and
+  // setter in place and refuses to run without them, the audit trigger function and the guard.)
+  const SQL175_FILE = 'aws/workflows/sql/175_tenant_company_type.sql';
+  if (plan.members['tenant-billing-handlers.mjs'].sql_before === SQL175_FILE) {
+    const sql175 = fs.readFileSync(path.join(ROOT, SQL175_FILE), 'utf8');
+    for (const needed of ['public.aws_tenant_profile_columns() (SQL 102)', 'public.aws_platform_owner_set_tenant_profile(uuid, jsonb) (SQL 102)', 'public.aws_tenant_profile_audit_row() (SQL 102)']) {
+      assert.ok(sql175.includes(`array_append(v_missing, '${needed}')`), needed);
+    }
+    assert.deepEqual(RELEASE_SQL_SPECS.sql175.predecessors, ['sql102']);
+    assert.equal(plan.sql_prerequisites[SQL175_FILE].verified_live, true);
+    assert.equal(stagingLive.sql[SQL175_FILE].verified_live, true);
+  } else if (plan.members['tenant-billing-handlers.mjs'].sql_before === SQL154_FILE) {
     assert.match(fs.readFileSync(path.join(ROOT, SQL154_FILE), 'utf8'), /aws_tenants_member_column_guard\(\) \(SQL 102\)/);
   } else {
     assert.equal(plan.members['tenant-billing-handlers.mjs'].sql_before, SQL102_FILE);

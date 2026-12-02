@@ -1115,6 +1115,28 @@ const vendorApiRecordPre = (plan) => {
   }
   return plan;
 };
+// Tenant company type API field (2026-12-02, planning only; SQL 175): tenant-billing-handlers.mjs REPLACE again, from the bytes
+// the vendor payments API apply put live (production run 43548654658), its hold moved from SQL 154 to SQL 175 (recorded live in
+// sql_prerequisites); its own test is at the end. The vendor payments API test reads the row as it stood before this plan
+// (companyTypeApiPre: the row back on the applied record, accepted and expected live, the SQL 154 hold and the previous
+// manifest named, the SQL 175 prerequisite absent), and VENDOR_API_HANDLERS_APPLIED_BYTES (this plan's live_sha256) stands for
+// main's bytes there.
+const COMPANY_TYPE_API_REL = 'aws/tests/fixtures/production-tenant-company-type-api-manifest-2026-12-02.json';
+const COMPANY_TYPE_API = JSON.parse(fs.readFileSync(path.join(ROOT, COMPANY_TYPE_API_REL), 'utf8'));
+const SQL175_FILE = 'aws/workflows/sql/175_tenant_company_type.sql';
+const COMPANY_TYPE_API_PREVIOUS_HOLDS = Object.freeze({ 'tenant-billing-handlers.mjs': SQL154_FILE });
+const VENDOR_API_HANDLERS_APPLIED_BYTES = COMPANY_TYPE_API.members['tenant-billing-handlers.mjs'].live_sha256;
+const companyTypeApiPre = (plan) => {
+  for (const [name, entry] of Object.entries(COMPANY_TYPE_API.members)) {
+    if (plan.members[name]?.manifest !== COMPANY_TYPE_API_REL) continue;
+    plan.members[name] = {
+      ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256,
+      sql_before: COMPANY_TYPE_API_PREVIOUS_HOLDS[name], manifest: entry.previous_manifest,
+    };
+    delete plan.sql_prerequisites[SQL175_FILE];
+  }
+  return plan;
+};
 /** For replays that run main's bytes: only the holds the vendor payments API plan moved on, put back (accepted stays main's). */
 const vendorApiHoldPre = (plan) => {
   for (const name of Object.keys(VENDOR_API.members)) plan.members[name] = { ...plan.members[name], sql_before: VENDOR_API_PREVIOUS_HOLDS[name] };
@@ -10000,14 +10022,20 @@ test('Vendor payments API (owner 2026-11-13): moov-send.mjs, workflow-rpc.mjs an
   assert.ok(PLAN.notes.includes(`Recorded in ${VENDOR_API_APPLIED_REL}. The three rows expect the applied bytes and name the vendor payments API applied record; their holds (SQL 165, SQL 165, SQL 154) are unchanged.`));
   // (Read with the Claim Ledger relink plan, which came later and moved workflow-rpc.mjs on from the applied bytes, undone:
   // relinkPre, relinkApplied; its own test is at the end.)
-  const planNow = relinkPre(structuredClone(PLAN));
-  const preApply = vendorApiRecordPre(relinkPre(structuredClone(PLAN)));
+  // (And with the tenant company type API field plan, 2026-12-02, planning only, which moved tenant-billing-handlers.mjs on
+  // from the applied bytes, undone first: companyTypeApiPre; those applied bytes, VENDOR_API_HANDLERS_APPLIED_BYTES, stand for
+  // main's there. Its own test is at the end.)
+  const companyTypeMovedOn = PLAN.members[HANDLERS].manifest === COMPANY_TYPE_API_REL;
+  assert.equal(VENDOR_API_HANDLERS_APPLIED_BYTES, record.members[HANDLERS].accepted_sha256);
+  const acceptedThen = (name) => (companyTypeMovedOn && COMPANY_TYPE_API.members[name] ? COMPANY_TYPE_API.members[name].live_sha256 : relinkApplied(name));
+  const planNow = relinkPre(companyTypeApiPre(structuredClone(PLAN)));
+  const preApply = vendorApiRecordPre(relinkPre(companyTypeApiPre(structuredClone(PLAN))));
   for (const name of REPLACES) {
     const entry = VENDOR_API.members[name];
     const before = PLAN_PRE_VENDOR_API.members[name];
     assert.deepEqual(record.members[name], { live_sha256: entry.accepted_sha256, accepted_sha256: entry.accepted_sha256, operation: 'replace', previous_manifest: VENDOR_API_REL }, name);
     assert.equal(before.expected_live_sha256, before.accepted_sha256, name);
-    assert.deepEqual(entry, { live_sha256: before.accepted_sha256, accepted_sha256: relinkApplied(name), operation: 'replace', previous_manifest: before.manifest }, name);
+    assert.deepEqual(entry, { live_sha256: before.accepted_sha256, accepted_sha256: acceptedThen(name), operation: 'replace', previous_manifest: before.manifest }, name);
     const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
     assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [entry.live_sha256, entry.live_sha256], `${name}: the previous manifest is an applied record`);
     assert.deepEqual(planNow.members[name], {
@@ -10068,6 +10096,8 @@ test('Vendor payments API (owner 2026-11-13): moov-send.mjs, workflow-rpc.mjs an
   // (Replayed with main's bytes, as other replays are: workflow-rpc.mjs's main bytes are the desk set monitoring ones now.
   // On today's plan its applied vendor bytes are that REPLACE's expected live bytes: READY, not ALREADY_ACCEPTED.)
   for (const name of REPLACES) if (DESK_MONITORING.members[name]) preApply.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
+  // (Likewise tenant-billing-handlers.mjs since the tenant company type API field plan: the guard accepts only main's bytes.)
+  for (const name of REPLACES) if (companyTypeMovedOn && COMPANY_TYPE_API.members[name]) preApply.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   for (const name of REPLACES) {
     if (RELINK_API.members[name]) {
@@ -10092,6 +10122,23 @@ test('Vendor payments API (owner 2026-11-13): moov-send.mjs, workflow-rpc.mjs an
     const ready = await run(inspect(name), { root: ROOT, plan: preApply, inspectLive: liveFor(name, { sha256: VENDOR_API.members[name].live_sha256, plan: preApply }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
+    if (companyTypeMovedOn && COMPANY_TYPE_API.members[name]) {
+      // The tenant company type API field plan (planning only) REPLACEs these applied bytes: on today's plan they are that
+      // REPLACE's expected live bytes, READY, and main's bytes ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a
+      // reconciliation stop (the plan as it stood before that plan, with main's bytes no longer its accepted bytes, cannot be
+      // replayed here; planNow's row is checked above).
+      assert.equal(COMPANY_TYPE_API.members[name].live_sha256, VENDOR_API.members[name].accepted_sha256, name);
+      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: VENDOR_API.members[name].accepted_sha256 }) })).state, 'READY', name);
+      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
+      for (const other of [VENDOR_API.members[name].live_sha256, 'c'.repeat(64)]) {
+        await assert.rejects(
+          run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }),
+          (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+          `${name} ${other}`,
+        );
+      }
+      continue;
+    }
     assert.equal((await run(inspect(name), { root: ROOT, plan: planNow, inspectLive: liveFor(name, { sha256: VENDOR_API.members[name].accepted_sha256, plan: planNow }) })).state, 'ALREADY_ACCEPTED', name);
     for (const other of [VENDOR_API.members[name].live_sha256, 'c'.repeat(64)]) {
       await assert.rejects(
@@ -11768,4 +11815,125 @@ test('Platform Finance P&L check activity per organization (2026-11-29, planning
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${PLATFORM_PNL_CHECK_ACTIVITY_APPLIED_REL}. The row expects the applied bytes and names the Platform Finance P&L check activity per organization applied record.`));
+});
+
+test('Tenant company type API field (2026-12-02, planning only): tenant-billing-handlers.mjs REPLACE from the bytes production run 43548654658 applied, held on SQL 175 (recorded live in staging and production)', async () => {
+  const MEMBER = 'tenant-billing-handlers.mjs';
+  const PREVIOUS_REL = VENDOR_API_APPLIED_REL;
+  const manifest = COMPANY_TYPE_API;
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  const previous = JSON.parse(fs.readFileSync(path.join(ROOT, PREVIOUS_REL), 'utf8'));
+  const applied = previous.members[MEMBER].accepted_sha256;
+  assert.equal(manifest.workstream_id, 'production-tenant-company-type-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-02\)\. Planning only/);
+  assert.equal(manifest.live_lambda, 'checksops-production-prep-api');
+  for (const text of ['"For deductible build option A company settings. Platform tenant sets it. There should be a drop down to select the type of company. If a company does both we will leave it as contractor so they see the deductible."',
+    'profile-update', 'TENANT_PROFILE_KEYS gains company_type', 'contractor and public_adjuster', 'refused before any SQL', '400 invalid_value, field company_type',
+    'tenantProfileError', '403 platform_owner_required', 'No key is removed and no import is added', 'A company that does both stays a contractor',
+    'sql_before aws/workflows/sql/175_tenant_company_type.sql', '46881135966', '46882035713', '19bc3e23-6f7f-4fa6-9cb8-291089e73e5b', 'record #2139',
+    'Not verified by this manifest', '43548654658', 'read-only production overlay inspect must confirm', 'No frontend change', 'drop down on the platform owner\'s tenant page is a later, separate step',
+    'No release-lock change', 'No owner approval exists for any overlay run of this member', 'Nothing deployed.']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // No approval is recorded anywhere for this plan: the owner's words are the decision to build it, not a deploy approval.
+  assert.doesNotMatch(manifest.notes, /DEPLOY tenant-billing-handlers\.mjs TO PRODUCTION/);
+  // From the bytes the vendor payments API apply put live (VERIFIED, production run 43548654658) to main's bytes.
+  assert.match(previous.notes, /production apply run 43548654658 /);
+  assert.match(previous.notes, /VERIFIED with 7d606a2b live/);
+  assert.equal(previous.members[MEMBER].live_sha256, applied);
+  assert.equal(applied, VENDOR_API_HANDLERS_APPLIED_BYTES);
+  assert.deepEqual(manifest.members, { [MEMBER]: { live_sha256: applied, accepted_sha256: onMain, operation: 'replace', previous_manifest: PREVIOUS_REL } });
+  assert.notEqual(onMain, applied);
+  // The hold: SQL 175 (the column and the setter's company_type branch), in place of SQL 154; one hold per row.
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied, sql_before: SQL175_FILE, manifest: COMPANY_TYPE_API_REL });
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
+  assert.ok(manifest.notes.includes(`${MEMBER} REPLACE ${applied.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.includes(`${MEMBER} REPLACE ${applied.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.includes(`Manifest ${COMPANY_TYPE_API_REL}. Nothing deployed.`));
+  assert.ok(PLAN.notes.includes('Tenant company type API field (2026-12-02, planning only; owner 2026-12-01 "For deductible build option A company settings.'));
+  assert.ok(PLAN.notes.includes('No owner approval exists for any overlay run of it.'));
+  // Read back, the row is the applied record's, on its SQL 154 hold, and nothing waits on SQL 175; no member added, order unchanged.
+  const before = companyTypeApiPre(structuredClone(PLAN));
+  assert.deepEqual(before.members[MEMBER], { operation: 'replace', accepted_sha256: applied, expected_live_sha256: applied, sql_before: SQL154_FILE, manifest: PREVIOUS_REL });
+  assert.equal(before.sql_prerequisites[SQL175_FILE], undefined);
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(Object.keys(before.members), Object.keys(PLAN.members));
+  assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL175_FILE), [MEMBER]);
+  // SQL 175 is recorded verified live in production from its retired pin's applied record (#2139), and in staging from its
+  // guarded staging SQL executor apply run (the pin's staging acceptance).
+  const pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql175-tenant-company-type-production-apply.json'), 'utf8'));
+  assert.equal(pin.filename, SQL175_FILE);
+  assert.equal(pin.source_sha256, sha(SQL175_FILE));
+  assert.equal(pin.execute, false);
+  assert.equal(pin.applied.result, 'applied');
+  assert.equal(pin.applied.receipt.after_hash, pin.intended_replacement_sha256);
+  const pre = PLAN.sql_prerequisites[SQL175_FILE];
+  assert.equal(pre.verified_live, true);
+  for (const text of [`${pin.applied.date} guarded production SQL one-shot`, `SSM ${pin.applied.apply_ssm_command_id}`, `run ${pin.applied.one_shot_run_id}`, pin.applied.workstream_id,
+    `main ${pin.applied.source_commit.slice(0, 9)}`, pin.applied.one_use_id, `before ${pin.applied.receipt.before_hash.slice(0, 8)}…`, `after ${pin.intended_replacement_sha256.slice(0, 8)}…`,
+    `SSM ${pin.applied.post_apply_inspect_ssm_command_id}`, 'ops/production-sql-175-apply.md', 'ops/deployment-guard/sql175-tenant-company-type-production-apply.json', 'record #2139',
+    'Its predecessor SQL 102 is recorded live above.']) {
+    assert.ok(pre.evidence.includes(text), text);
+  }
+  assert.deepEqual(pin.predecessors, ['sql102']);
+  assert.equal(PLAN.sql_prerequisites['aws/workflows/sql/102_platform_owner_tenant_profile.sql'].verified_live, true);
+  assert.ok(Object.keys(PLAN.sql_prerequisites).indexOf('aws/workflows/sql/102_platform_owner_tenant_profile.sql') < Object.keys(PLAN.sql_prerequisites).indexOf(SQL175_FILE));
+  const staging = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL175_FILE];
+  assert.equal(staging.verified_live, true);
+  const stagingRun = pin.staging_acceptance.reference.split('/runs/')[1];
+  assert.match(stagingRun, /^[0-9]{11}$/);
+  for (const text of ['Guarded staging SQL executor apply of sql175-tenant-company-type on 2026-12-02', `run ${stagingRun}`, 'read-live run 46882035713 already_applied true',
+    `before ${pin.expected_live_definition_sha256.slice(0, 8)}…`, `after ${pin.intended_replacement_sha256.slice(0, 8)}…`]) {
+    assert.ok(staging.evidence.includes(text), text);
+  }
+  // The same runs and hashes as the pin's staging acceptance records them.
+  for (const text of [`Guarded staging SQL executor apply of sql175-tenant-company-type, run ${stagingRun} `, 'Read-live run 46882035713 then reported already_applied true',
+    `before ${pin.expected_live_definition_sha256}`, `after ${pin.intended_replacement_sha256}`]) {
+    assert.ok(pin.staging_acceptance.basis.includes(text), text);
+  }
+  // What the member needs from that file: the setter, which takes company_type since SQL 175; the two values are the CHECK's.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  for (const key of ['public.aws_platform_owner_set_tenant_profile($1::uuid, $2::jsonb)', "'kyc_status', 'kyc_notes', 'internal_notes', 'company_type',",
+    "export const TENANT_COMPANY_TYPES = Object.freeze(['contractor', 'public_adjuster']);", "company_type: 'Company type',",
+    "tenantProfileError({ code: '22023', message: 'invalid_value', detail: 'company_type' })"]) {
+    assert.ok(source.includes(key), key);
+  }
+  assert.match(fs.readFileSync(path.join(ROOT, SQL175_FILE), 'utf8'), /company_type IN \('contractor', 'public_adjuster'\)/);
+  // Inspect: the applied bytes are READY, main's bytes ALREADY_ACCEPTED, any other bytes a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: applied }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  for (const older of [VENDOR_API.members[MEMBER].live_sha256, TENANT_LIFECYCLE_APPLIED_BYTES, 'c'.repeat(64)]) {
+    assert.notEqual(older, applied);
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: older }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+      older,
+    );
+  }
+  // Apply (dry): refused while SQL 175 is not recorded verified live, or has no record at all; refused without the exact
+  // approval phrase; with the record as committed it passes the gates from the applied bytes with no mutation and one receipt.
+  const applyRun = (plan, extra = {}) => run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: applied, ...extra }), { ...applyDeps(MEMBER, { sha256: applied, plan }).deps, plan });
+  const pending = structuredClone(PLAN);
+  pending.sql_prerequisites[SQL175_FILE] = { verified_live: false, evidence: null };
+  const absent = structuredClone(PLAN);
+  delete absent.sql_prerequisites[SQL175_FILE];
+  for (const plan of [pending, absent]) {
+    await assert.rejects(applyRun(plan), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === SQL175_FILE);
+  }
+  for (const approval of ['', 'What is next to get this all live?', 'DEPLOY tenant-billing-handlers.mjs TO STAGING', `${approvalPhrase(MEMBER)} `.toLowerCase()]) {
+    await assert.rejects(applyRun(structuredClone(PLAN), { CHECKSOPS_PRODUCTION_APPROVAL: approval }), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED, approval);
+  }
+  const plan = structuredClone(PLAN);
+  const { deps, calls } = applyDeps(MEMBER, { sha256: applied, plan });
+  const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: applied }), { ...deps, plan });
+  assert.equal(result.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+  // The member still follows money-write-flag.mjs, which it imports, and imports nothing new.
+  assert.ok(PLAN.order.indexOf('money-write-flag.mjs') < PLAN.order.indexOf(MEMBER));
+  assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
 });

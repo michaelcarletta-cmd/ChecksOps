@@ -300,7 +300,15 @@ test('order: predecessor SQL 102 (supersedes SQL 102 and SQL 98); four functions
     assert.ok(plan.sql_prerequisites[SQL154_FILE].evidence.includes(evidence), evidence);
   }
   assert.equal(plan.members['tenant-billing-engine.mjs'].sql_before, SQL154_FILE);
-  assert.equal(plan.members['tenant-billing-handlers.mjs'].sql_before, SQL154_FILE);
+  // (tenant-billing-handlers.mjs waited on SQL 154 until the tenant company type API field plan, 2026-12-02, planning only,
+  // moved it on to SQL 175, which refuses to run without SQL 154's guard; SQL 154 stays recorded live.)
+  const SQL175_FILE = 'aws/workflows/sql/175_tenant_company_type.sql';
+  if (plan.members['tenant-billing-handlers.mjs'].sql_before === SQL175_FILE) {
+    assert.ok(fs.readFileSync(path.join(ROOT, SQL175_FILE), 'utf8').includes("array_append(v_missing, 'public.aws_tenants_member_column_guard() (SQL 154)')"));
+    assert.equal(plan.sql_prerequisites[SQL175_FILE].verified_live, true);
+  } else {
+    assert.equal(plan.members['tenant-billing-handlers.mjs'].sql_before, SQL154_FILE);
+  }
   // Two public triggers more once applied: the DB validator followed the staging apply (run 43063499920; staging
   // /db-readonly-validate then answered 503, 189 against the named 187-set), as 9e81beda3 did for SQL 152, and
   // justifies both by name (189). Its production overlay row was a REPLACE with sql_before SQL 154, recorded live by the SQL 154 record
@@ -309,7 +317,10 @@ test('order: predecessor SQL 102 (supersedes SQL 102 and SQL 98); four functions
   assert.match(validator, /table: 'check_billing_events',\n\s+trigger: 'aws_check_billing_event_starter_package',\n\s+functionName: 'aws_apply_starter_package_to_event'/);
   assert.match(validator, /table: 'tenants',\n\s+trigger: 'aws_tenant_starter_package_audit',\n\s+functionName: 'aws_tenant_starter_package_audit_row'/);
   assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 192;/);
-  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL154_FILE).sort(), ['tenant-billing-engine.mjs', 'tenant-billing-handlers.mjs']);
+  // (tenant-billing-handlers.mjs is counted as it stood before the tenant company type API field plan moved it on to SQL 175.)
+  const movedOnTo175 = (m) => m === 'tenant-billing-handlers.mjs' && plan.members[m].sql_before === SQL175_FILE;
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL154_FILE || movedOnTo175(m)).sort(), ['tenant-billing-engine.mjs', 'tenant-billing-handlers.mjs']);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL175_FILE), ['tenant-billing-handlers.mjs']);
   assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/168_mortgage_desk_same_agent_new_check.sql');
   assert.equal(plan.sql_prerequisites[SQL151_FILE], undefined);
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL151_FILE], undefined);
