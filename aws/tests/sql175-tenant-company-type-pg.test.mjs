@@ -48,7 +48,6 @@ import {
 import { releaseFunctionDefinitions, releaseIntendedState, releaseStateHash } from '../../scripts/deployment-guard/lib/release-sql-state.mjs';
 import { MEMBER_A, MEMBER_B, PLATFORM_OWNER, TENANT_A, TENANT_B, pgSkipReason, releaseFixture, sql98To100Schema } from './helpers/release-sql-pg.mjs';
 import { PAYMENT_SCHEMA } from './helpers/sql109-payment-schema.mjs';
-import { SET_TENANT_PROFILE_SQL, handleTenantBillingAdmin } from '../functions/api/tenant-billing-handlers.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const KEY = 'sql175';
@@ -360,46 +359,59 @@ test('PostgreSQL 16: SQL 175 through its production tool: every tenant a contrac
 
     // 9b) The API: tenant-billing-admin profile-update (tenant-billing-handlers.mjs) reaches this setter as the API role,
     //     inside the request's transaction, and returns the saved company type.
-    const viaApi = async (user, body) => {
-      const sent = [];
-      const client = { query: (text, params) => { sent.push(String(text)); return api.query(text, params); } };
-      await api.query('BEGIN');
-      try {
-        await api.query("SELECT set_config('request.app_user_id', $1, true)", [user]);
-        const res = await handleTenantBillingAdmin({ body: JSON.stringify({ action: 'profile-update', tenant_id: TENANT_A, ...body }) },
-          { client, mapping: { application_user_id: user } });
-        await api.query(res.ok === true ? 'COMMIT' : 'ROLLBACK');
-        return { res, setterCalls: sent.filter((text) => text === SET_TENANT_PROFILE_SQL).length };
-      } catch (error) {
-        await api.query('ROLLBACK');
-        throw error;
-      }
-    };
-    since = await now();
-    const apiSaved = await viaApi(PLATFORM_OWNER, { company_type: 'public_adjuster', company_kind: 'x' });
-    assert.equal(apiSaved.res.ok, true, JSON.stringify(apiSaved.res));
-    assert.deepEqual([apiSaved.res.statusCode, apiSaved.res.saved, apiSaved.res.tenant_id, apiSaved.res.tenant.company_type, apiSaved.setterCalls],
-      [200, true, TENANT_A, 'public_adjuster', 1]);
-    assert.deepEqual(await audit(since), [{ field: 'company_type', actor_id: PLATFORM_OWNER, old_value: 'contractor', new_value: 'public_adjuster' }]);
-    // A bad value: refused by the API before the setter is called, nothing written.
-    since = await now();
-    for (const value of ['roofer', 'Contractor', '', null, 5]) {
-      const bad = await viaApi(PLATFORM_OWNER, { name: 'Should Not Stick', company_type: value });
-      assert.deepEqual([bad.res.ok, bad.res.statusCode, bad.res.error, bad.res.field, bad.res.message, bad.setterCalls],
-        [false, 400, 'invalid_value', 'company_type', 'Company type has an invalid value.', 0], JSON.stringify(value));
+    //     The handler imports the API's own dependencies (@aws-sdk/client-ses through email.mjs). The deployment-guard job
+    //     installs only pg, so this section runs where those are installed (aws-migration-guards, and locally) and says
+    //     so where they are not. Any other import error fails the test.
+    let apiHandlers = null;
+    try {
+      apiHandlers = await import('../functions/api/tenant-billing-handlers.mjs');
+    } catch (error) {
+      if (error?.code !== 'ERR_MODULE_NOT_FOUND' || !/@aws-sdk\//.test(String(error.message))) throw error;
+      t.diagnostic(`section 9b (the API handler) not run here: ${error.message}`);
     }
-    // A member is refused by the API (is_platform_owner() is false for them) before the setter is called.
-    const apiMember = await viaApi(MEMBER_A, { company_type: 'contractor' });
-    assert.deepEqual([apiMember.res.ok, apiMember.res.statusCode, apiMember.res.error, apiMember.setterCalls], [false, 403, 'platform_owner_required', 0]);
-    assert.deepEqual(await audit(since), []);
-    assert.deepEqual((await admin.query('SELECT name, company_type FROM public.tenants WHERE id = $1', [TENANT_A])).rows[0],
-      { name: 'Acme Roofing', company_type: 'public_adjuster' });
-    // Back to contractor through the API.
-    since = await now();
-    const apiBack = await viaApi(PLATFORM_OWNER, { company_type: 'contractor' });
-    assert.deepEqual([apiBack.res.ok, apiBack.res.tenant.company_type, apiBack.setterCalls], [true, 'contractor', 1]);
-    assert.deepEqual(await audit(since), [{ field: 'company_type', actor_id: PLATFORM_OWNER, old_value: 'public_adjuster', new_value: 'contractor' }]);
-    assert.deepEqual(await types(), { [TENANT_A]: 'contractor', [TENANT_B]: 'public_adjuster' });
+    if (apiHandlers) {
+      const { SET_TENANT_PROFILE_SQL, handleTenantBillingAdmin } = apiHandlers;
+      const viaApi = async (user, body) => {
+        const sent = [];
+        const client = { query: (text, params) => { sent.push(String(text)); return api.query(text, params); } };
+        await api.query('BEGIN');
+        try {
+          await api.query("SELECT set_config('request.app_user_id', $1, true)", [user]);
+          const res = await handleTenantBillingAdmin({ body: JSON.stringify({ action: 'profile-update', tenant_id: TENANT_A, ...body }) },
+            { client, mapping: { application_user_id: user } });
+          await api.query(res.ok === true ? 'COMMIT' : 'ROLLBACK');
+          return { res, setterCalls: sent.filter((text) => text === SET_TENANT_PROFILE_SQL).length };
+        } catch (error) {
+          await api.query('ROLLBACK');
+          throw error;
+        }
+      };
+      since = await now();
+      const apiSaved = await viaApi(PLATFORM_OWNER, { company_type: 'public_adjuster', company_kind: 'x' });
+      assert.equal(apiSaved.res.ok, true, JSON.stringify(apiSaved.res));
+      assert.deepEqual([apiSaved.res.statusCode, apiSaved.res.saved, apiSaved.res.tenant_id, apiSaved.res.tenant.company_type, apiSaved.setterCalls],
+        [200, true, TENANT_A, 'public_adjuster', 1]);
+      assert.deepEqual(await audit(since), [{ field: 'company_type', actor_id: PLATFORM_OWNER, old_value: 'contractor', new_value: 'public_adjuster' }]);
+      // A bad value: refused by the API before the setter is called, nothing written.
+      since = await now();
+      for (const value of ['roofer', 'Contractor', '', null, 5]) {
+        const bad = await viaApi(PLATFORM_OWNER, { name: 'Should Not Stick', company_type: value });
+        assert.deepEqual([bad.res.ok, bad.res.statusCode, bad.res.error, bad.res.field, bad.res.message, bad.setterCalls],
+          [false, 400, 'invalid_value', 'company_type', 'Company type has an invalid value.', 0], JSON.stringify(value));
+      }
+      // A member is refused by the API (is_platform_owner() is false for them) before the setter is called.
+      const apiMember = await viaApi(MEMBER_A, { company_type: 'contractor' });
+      assert.deepEqual([apiMember.res.ok, apiMember.res.statusCode, apiMember.res.error, apiMember.setterCalls], [false, 403, 'platform_owner_required', 0]);
+      assert.deepEqual(await audit(since), []);
+      assert.deepEqual((await admin.query('SELECT name, company_type FROM public.tenants WHERE id = $1', [TENANT_A])).rows[0],
+        { name: 'Acme Roofing', company_type: 'public_adjuster' });
+      // Back to contractor through the API.
+      since = await now();
+      const apiBack = await viaApi(PLATFORM_OWNER, { company_type: 'contractor' });
+      assert.deepEqual([apiBack.res.ok, apiBack.res.tenant.company_type, apiBack.setterCalls], [true, 'contractor', 1]);
+      assert.deepEqual(await audit(since), [{ field: 'company_type', actor_id: PLATFORM_OWNER, old_value: 'public_adjuster', new_value: 'contractor' }]);
+      assert.deepEqual(await types(), { [TENANT_A]: 'contractor', [TENANT_B]: 'public_adjuster' });
+    }
 
     // 10) The functions' shape: SQL 102's attributes and ACL (EXECUTE for checksops and authenticated, not PUBLIC).
     const shape = (await admin.query(`SELECT p.proname, p.prosecdef, p.provolatile, p.proconfig, pg_catalog.pg_get_userbyid(p.proowner) AS owner,
