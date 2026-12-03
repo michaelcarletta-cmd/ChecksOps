@@ -62,7 +62,7 @@ or SPA change is part of this pin.
 claim reads and `aws_push_remove_tokens` deletes from. SQL 176 replaces, supersedes and refuses after nothing; nothing
 names it.
 
-**Status:** staging pin execute-authorized (wave 68); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 68, 2026-12-03, apply run 47102815772); staging acceptance: the staging apply under the owner's run approval ("run the SQL 176 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `8b709132-d370-4138-bc6e-a95775766652`, 2026-12-03) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-03).** Run 47025002804 (main `51a76803e`, after executor inspect run 47024105088 and executor
 deploy run 47024557448 (executor CodeSha256 `xKi2IQne…` -> `17aV2jcf…`, RevisionId `8d4ae879…`)), under the owner's words
@@ -73,6 +73,35 @@ Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`,
 pending) under the owner's words "run the SQL 176 staging apply" (recorded with wave 68 in
 `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the executor
 is redeployed carrying it, on those words. The production pin stays pending.
+
+**Staging executor refreshed and staging apply (2026-12-03).** The staging pin for SQL 176 (wave 68, PR #2148) merged as
+`7cedf5183`. Executor inspect run 47097178740, then deploy run 47097764473 updated the staging guarded SQL executor
+(CodeSha256 `17aV2jcf…` -> `zuGz6MqPIq7eTwC4xV69Cja4x1ShN1aoDA8wobdKh6s=`, RevisionId `19e9506a-1c0c-4c36-b52b-64c31c0de3f6`).
+Read-live run 47098321252 failed `UNRELATED_MUTATION` only because the staging database was stopped by its night schedule
+(`aws/staging/db-night-schedule.yaml`); once it was `available`, it was re-run once with the same inputs as read-live run
+47102197981: `pin_executable` true, `apply_preconditions_met` true, `matches_pinned_expected` true, live
+`dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f`.
+Apply run 47102815772 (job 144240703664, main `7cedf5183`) under the owner's words "run the SQL 176 staging apply": `result` applied,
+`before_hash` `dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f`, `after_hash`
+`79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e` (the intended hash). Read-live run 47103302786: `already_applied` true,
+live `79d2a4be…`, `precondition_failures` `[]`. There is no separate staging record PR for SQL 176: these staging runs are recorded here and
+in the production pin's `staging_acceptance` by the production pin PR.
+
+**Production inspect (2026-12-03).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql176-push-notification-outbox-production-apply.mjs --inspect`) through SSM
+`8b709132-d370-4138-bc6e-a95775766652` (AWS-RunShellScript) on `i-0c35557c4e5385406` (under the owner's words "the SQL 176 production
+inspect"; runner started from stopped with no command in progress at 18:37:28Z and stopped again at 18:38:33Z), main `e0a870d1b` (tarball sha256
+`145ea4060d1228192c1c50a11d935fe33e3cf467580a3a469042870f8dd254b9`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched,
+staged by `sql53-temporary-transfer.yml` run 47175608117): `ok` true, `read_only` true, `source_ok` true, `current_user` `checksops_admin`,
+`predecessors_applied` true: live `dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f` (the table, the eleven functions and
+the five triggers absent: the derived pre-state, equal to staging's before its apply), predecessors `{ sql171: true }`, `prerequisites_missing`
+`[]`, `successors_applied` `[]`, `definer_writes` `device_push_tokens`, `tenant_users`, `tenants`, `check_intake_items`, `signature_requests` and
+`shared_checks` ok, `already_applied` false, `precondition_failures` `[]`, `apply_preconditions_met` false (no pre-state recorded yet).
+Production's pre-state equals staging's (read-live runs 47025002804 and 47102197981 and the staging apply's `before_hash`), so the staging
+apply took the transition production will. Recorded in the production pin with the staging apply (run 47102815772) as its staging acceptance
+and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges the pin
+change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
+`QUEUE_PUSH_NOTIFICATIONS`). Nothing has been written in production.
 
 ## Fingerprint
 
@@ -181,8 +210,9 @@ Each step is its own reviewed PR or run and waits for the owner's words for that
    `prerequisites_missing` `[]`, `predecessors` `{ sql171: true }`, live `dafeaded…`. Otherwise stop. Record
    `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved `authorization`,
    `execute: true`, wave 68) in a reviewed change, `apply`, then `read-live` again.
-2. Production: with the owner's OK for that read, the read-only inspect on the runner
-   (`node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql176 … --phase inspect`). Expected
+2. Production: with the owner's OK for that read, the tool's own read-only inspect on the runner
+   (`node scripts/deployment-guard/sql176-push-notification-outbox-production-apply.mjs --inspect`; the one-shot's
+   `--phase inspect` refuses at its pin step while the pin is `execute: false`). Expected
    `precondition_failures` `[]`, live `dafeaded…`; otherwise stop. Record `production_inspect`, copy
    `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in `staging_acceptance`,
    set an owner-approved `authorization` and `execute: true`, in one reviewed change.
