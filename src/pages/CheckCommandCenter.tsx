@@ -126,6 +126,14 @@ const LossDraftDashboard = lazy(loadLossDraftDashboard);
 // intermittent "click does nothing" behavior when the chunk was slow to fetch.
 import { EndorsementAdjuster } from "@/components/checks/EndorsementAdjuster";
 import { SHOW_CHECKALT } from "@/lib/depositRails";
+import {
+  depositChecksInSequence,
+  describeBulkDepositSummary,
+  describeResendSummary,
+  fetchEndorsementsForChecks,
+  isBulkSelectLane,
+  resendEndorsementEmails,
+} from "@/lib/checkBulkActions";
 const preloadEndorsementAdjuster = () => Promise.resolve();
 
 /**
@@ -610,41 +618,99 @@ export default function CheckCommandCenter() {
       }
     }).catch(() => { /* prefetch is best-effort */ });
   }, [qc, tenantId]);
-  const runBulkDecision = useCallback(async (path: string, label: string) => {
-    if (!user?.id || bulkSelected.size === 0) return;
+  // Select checks / Select all (owner 2026-12-03): only on Endorsing and Ready for Deposit, and never
+  // to move a check to another status. Endorsing resends the endorsement emails of the selected
+  // checks; Ready for Deposit deposits them through CheckAlt, one after another. See checkBulkActions.ts.
+  const bulkSelectLane = isBulkSelectLane(activeTab);
+  useEffect(() => { setBulkSelected(new Set()); }, [activeTab]);
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
+  const { requireStepUp: requireBulkStepUp } = useStepUp();
+  const bulkCheckAltAccess = useCheckAltAccess();
+  const { depositsEnabled: bulkDepositsEnabled } = useTenantDepositsEnabled(tenantId);
+  const { data: bulkCheckAltEnabledRaw = false } = useQuery({
+    queryKey: ["checkalt-enabled", tenantId],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("is_checkalt_enabled_for_tenant", { _tenant_id: tenantId });
+      if (error) throw error;
+      return !!data;
+    },
+    enabled: !!tenantId && activeTab === "ready",
+  });
+  const canBulkDeposit = SHOW_CHECKALT && bulkCheckAltEnabledRaw && !!tenantId && bulkCheckAltAccess.canOperateIn(tenantId);
+
+  const runBulkResend = useCallback(async (checks: Array<{ id: string; claimId: string | null }>) => {
+    if (checks.length === 0) return;
     setBulkRunning(true);
-    const ids = Array.from(bulkSelected);
-    const idSet = new Set(ids);
-
-    // Phase 4: Optimistic update — move checks to the target stage immediately
-    // across every queue cache, then roll back if anything fails server-side.
-    const rollback = optimisticStage(qc, idSet, path);
-
-    let ok = 0; const failed: string[] = []; const failedIds: string[] = [];
-    for (const id of ids) {
-      const { error } = await supabase.rpc("submit_check_review_decision_safe", {
-        p_check_id: id,
-        p_reviewer_id: user.id,
-        p_deposit_path: path,
-        p_reviewer_notes: `Bulk decision: ${label}`,
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) throw new Error("Not authenticated");
+      // The CC the per-payee resend fills in by default: the claim's saved signature CC email.
+      const claimOf = new Map(checks.map((c) => [c.id, c.claimId]));
+      const claimIds = [...new Set(checks.map((c) => c.claimId).filter(Boolean))] as string[];
+      const ccByClaim = new Map<string, string>();
+      if (claimIds.length) {
+        const { data: claimRows } = await supabase.from("claims").select("id, signature_cc_email").in("id", claimIds);
+        for (const claim of (claimRows ?? []) as Array<{ id: string; signature_cc_email?: string | null }>) {
+          const cc = String(claim.signature_cc_email ?? "").trim();
+          if (cc) ccByClaim.set(claim.id, cc);
+        }
+      }
+      const summary = await resendEndorsementEmails(checks.map((c) => c.id), {
+        fetchEndorsements: (ids) => fetchEndorsementsForChecks(supabase, ids),
+        sendOne: async (row) => {
+          const claimId = claimOf.get(String(row.check_id));
+          const cc = claimId ? ccByClaim.get(claimId) : undefined;
+          const { error } = await supabase.functions.invoke("check-endorsement", {
+            body: { action: "send_endorsement_request", endorsementId: row.id, method: "email", cc: cc ? [cc] : undefined },
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          return { error: error ? await getFunctionErrorMessage(error, "Failed to send endorsement request") : null };
+        },
       });
-      if (error) { failed.push(error.message); failedIds.push(id); } else ok++;
+      const told = describeResendSummary(summary);
+      if (told.ok) sonnerToast.success(told.title, { description: told.description || undefined });
+      else if (summary.sent > 0) sonnerToast.warning(told.title, { description: told.description || undefined });
+      else sonnerToast.error(told.title, { description: told.description || undefined });
+      if (summary.sent > 0) clearBulk();
+    } catch (e: unknown) {
+      sonnerToast.error("Could not resend endorsement emails", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBulkRunning(false);
+      qc.invalidateQueries({ queryKey: ["check-endorsements-summary"] });
+      qc.invalidateQueries({ queryKey: ["check-intake-items"] });
     }
-    setBulkRunning(false);
-    if (failed.length === 0) {
-      sonnerToast.success(`${ok} check${ok === 1 ? "" : "s"} moved to ${label}`);
-    } else {
-      // Any failure rolls the optimistic patch back; the refetch below is the
-      // source of truth for the rows that did succeed.
-      rollback();
-      sonnerToast.error(`${ok} succeeded, ${failed.length} failed. ${failed[0] ?? ""}`);
-    }
+  }, [clearBulk, qc]);
 
-    clearBulk();
-    qc.invalidateQueries({ queryKey: ["check-intake-items"] });
-    qc.invalidateQueries({ queryKey: ["check-review-queue"] });
-    qc.invalidateQueries({ queryKey: ["check-dashboard-counts"] });
-  }, [bulkSelected, user?.id, clearBulk, qc, tenantId]);
+  const runBulkDeposit = useCallback(async (checks: Array<{ id: string; owned: boolean; label: string }>) => {
+    if (!checks.length || !user?.id) return;
+    if (!bulkDepositsEnabled) {
+      sonnerToast.error("Deposits are off", { description: DEPOSITS_DISABLED_MESSAGE });
+      return;
+    }
+    if (!confirm(`Deposit ${checks.length} check${checks.length === 1 ? "" : "s"} with CheckAlt? Each check is sent one after another, the same as clicking Deposit on it.`)) return;
+    setBulkRunning(true);
+    const labels = new Map(checks.map((c) => [c.id, c.label]));
+    try {
+      const summary = await depositChecksInSequence(
+        checks,
+        (checkId) => runCheckAltDepositClick(checkId, { apiBaseUrl: awsApiBaseUrl(), requireStepUp: requireBulkStepUp }),
+        (done, total) => setBulkProgress(done < total ? `Depositing ${done + 1} of ${total}…` : null),
+      );
+      const told = describeBulkDepositSummary(summary, (id) => labels.get(id) ?? `Check ${id.slice(0, 8)}`);
+      if (told.ok) sonnerToast.success(told.title, { description: told.description || undefined });
+      else if (summary.submitted.length || summary.held.length) sonnerToast.warning(told.title, { description: told.description || undefined });
+      else sonnerToast.error(told.title, { description: told.description || undefined });
+      const left = new Set([...summary.failed.map((f) => f.checkId), ...summary.notTried, ...summary.skippedShared]);
+      setBulkSelected(left);
+    } finally {
+      setBulkProgress(null);
+      setBulkRunning(false);
+      qc.invalidateQueries({ queryKey: ["check-intake-items"] });
+      qc.invalidateQueries({ queryKey: ["check-dashboard-counts"] });
+      qc.invalidateQueries({ queryKey: ["deposit-items"] });
+    }
+  }, [user?.id, bulkDepositsEnabled, requireBulkStepUp, qc]);
 
   // On mobile, scroll to top when a check is opened. Review-panel open is
   // handled by scrollReviewPanelToTop so the two scrolls do not fight.
@@ -2170,24 +2236,61 @@ export default function CheckCommandCenter() {
                 );
               })()}
               <CardContent className="p-0 h-full">
-                {bulkSelected.size > 0 && (
-                  <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b bg-primary/10 px-3 py-2 backdrop-blur safe-bottom sm:pb-2">
-                    <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      {bulkRunning && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                      {bulkSelected.size} selected
-                    </span>
-                    <div className="ml-auto flex flex-wrap gap-1" aria-busy={bulkRunning || undefined}>
-                      <Button size="sm" variant="outline" className="touch-target" disabled={bulkRunning} onClick={() => runBulkDecision("endorsements_in_progress", "Endorsing")}>Endorsing</Button>
-                      <Button size="sm" variant="outline" className="touch-target" disabled={bulkRunning} onClick={() => runBulkDecision("needs_review", "Review")}>Review</Button>
-                      <Button size="sm" variant="outline" className="touch-target" disabled={bulkRunning} onClick={() => runBulkDecision("loss_draft_required", "Loss Draft")}>Loss Draft</Button>
-                      <Button size="sm" variant="outline" className="touch-target" disabled={bulkRunning} onClick={() => runBulkDecision("reissue_requested", "Reissue")}>Reissue</Button>
-                      <Button size="sm" variant="outline" className="touch-target text-destructive" disabled={bulkRunning} onClick={() => { if (confirm(`Void ${bulkSelected.size} check(s)?`)) runBulkDecision("voided", "Void"); }}>Void</Button>
-                      <Button size="sm" variant="ghost" className="touch-target" disabled={bulkRunning} onClick={clearBulk}>Clear</Button>
+                {bulkSelectLane && bulkSelected.size > 0 && (() => {
+                  // The selected checks still in this lane (a refresh can move one out).
+                  const inLane = filteredChecks.filter((c) => bulkSelected.has(c.id));
+                  const depositable = inLane.map((c) => ({
+                    id: c.id,
+                    owned: !(c as { _shared?: boolean })._shared && c.tenant_id === tenantId,
+                    label: c.check_number ? `Check #${c.check_number}` : `Check ${c.id.slice(0, 8)}`,
+                  }));
+                  return (
+                    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b bg-primary/10 px-3 py-2 backdrop-blur safe-bottom sm:pb-2">
+                      <span className="flex items-center gap-2 text-xs font-semibold text-foreground" aria-live="polite">
+                        {bulkRunning && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                        {bulkProgress ?? `${inLane.length} selected`}
+                      </span>
+                      <div className="ml-auto flex flex-wrap gap-1" aria-busy={bulkRunning || undefined}>
+                        {activeTab === "endorsements" && (
+                          <Button size="sm" variant="outline" className="touch-target" disabled={bulkRunning || inLane.length === 0} onClick={() => runBulkResend(inLane.map((c) => ({ id: c.id, claimId: c.claim_id ?? null })))}>
+                            <Send className="h-3.5 w-3.5 mr-1" aria-hidden="true" />Resend endorsement emails
+                          </Button>
+                        )}
+                        {activeTab === "ready" && (
+                          <Button
+                            size="sm"
+                            variant="success"
+                            className="touch-target"
+                            disabled={bulkRunning || !canBulkDeposit || !bulkDepositsEnabled || inLane.length === 0}
+                            title={!canBulkDeposit ? "CheckAlt deposit is not available for your organization or role" : !bulkDepositsEnabled ? DEPOSITS_DISABLED_MESSAGE : undefined}
+                            onClick={() => runBulkDeposit(depositable)}
+                          >
+                            <Banknote className="h-3.5 w-3.5 mr-1" aria-hidden="true" />Deposit {inLane.length} check{inLane.length === 1 ? "" : "s"}
+                          </Button>
+                        )}
+                        <Button size="sm" variant="ghost" className="touch-target" disabled={bulkRunning} onClick={clearBulk}>Clear</Button>
+                      </div>
                     </div>
-                  </div>
-
-                )}
+                  );
+                })()}
                 <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 bg-muted/30">
+                  {bulkSelectLane && filteredChecks.length > 0 && (() => {
+                    const allSelected = filteredChecks.every((c) => bulkSelected.has(c.id));
+                    const someSelected = !allSelected && filteredChecks.some((c) => bulkSelected.has(c.id));
+                    return (
+                      <label className="mr-2 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-primary cursor-pointer"
+                          checked={allSelected}
+                          ref={(el) => { if (el) el.indeterminate = someSelected; }}
+                          disabled={bulkRunning}
+                          onChange={() => setBulkSelected(allSelected ? new Set() : new Set(filteredChecks.map((c) => c.id)))}
+                        />
+                        Select all
+                      </label>
+                    );
+                  })()}
                   <span className="text-[11px] font-medium text-muted-foreground tracking-wide">Class</span>
                   <Select value={classFilter} onValueChange={setClassFilter}>
                     <SelectTrigger className="h-7 w-[220px] text-xs">
@@ -2241,7 +2344,7 @@ export default function CheckCommandCenter() {
 
                       const renderHeaderRow = (group: CheckGroup) => {
                         let leading: JSX.Element | null = null;
-                        if (group.checks.length > 1) {
+                        if (bulkSelectLane && group.checks.length > 1) {
                           const groupIds = group.checks.map((c) => c.id);
                           const allChecked = groupIds.every((id) => bulkSelected.has(id));
                           const someChecked = !allChecked && groupIds.some((id) => bulkSelected.has(id));
@@ -2302,7 +2405,7 @@ export default function CheckCommandCenter() {
                             onMouseEnter={() => prefetchCheckDetail(check.id)}
                             onFocus={() => prefetchCheckDetail(check.id)}
                             onClick={() => setSelectedCheck(isSelected ? null : check.id)}
-                            leading={
+                            leading={bulkSelectLane ? (
                               <input
                                 type="checkbox"
                                 className="h-4 w-4 accent-primary cursor-pointer"
@@ -2310,7 +2413,7 @@ export default function CheckCommandCenter() {
                                 onChange={() => toggleBulk(check.id)}
                                 aria-label="Select check"
                               />
-                            }
+                            ) : undefined}
                             titleAdornment={
                               <>
                                 {isShared && <SharedChecksBadge sourceTenantName={sourceTenantName} />}
