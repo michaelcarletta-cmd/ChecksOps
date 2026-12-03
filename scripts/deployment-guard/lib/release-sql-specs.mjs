@@ -10809,6 +10809,383 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.tenants"
     ]
   },
+  // SQL 176 (owner 2026-11-19, decisions 2026-12-03: phone notifications when a signature is received, funds are disbursed
+  // or received, the wallet changes, or a message arrives; to everyone in the company that owns the check or transfer except
+  // the person who did it, the text naming the amount and the person or company, within about a minute): the queue of app
+  // push notifications and what fills it. One new table, public.push_outbox (RLS on, no policy, no grant to anyone but the
+  // owner, default privileges included, as SQL 118, SQL 158 and SQL 171), its unique source key and due index; eleven
+  // functions, all EXECUTE for the owner only except the sender's three: the internal insert aws_push_enqueue (SECURITY
+  // DEFINER), aws_push_money_text and aws_push_actor (invoker helpers), the five SECURITY DEFINER trigger functions, and
+  // aws_push_outbox_claim / aws_push_outbox_finish / aws_push_remove_tokens (SECURITY DEFINER, EXECUTE checksops and the
+  // owner); and five AFTER triggers on existing tables (check_endorsements, signature_signers, payment_transfers,
+  // check_messages, shared_check_messages), whose definitions are as pg_get_triggerdef prints them. aws_push_outbox_claim
+  // returns TABLE(...), stated as pg_get_function_result renders it (SQL 117). Constraint and index texts are as the
+  // catalog prints them. Predecessor SQL 171 (device_push_tokens, which the claim reads and remove_tokens deletes from).
+  // Prerequisites: the file's own sql176_prerequisite_missing list that the spec format can state. definer_writes: the
+  // existing relations the DEFINER functions reach past RLS as their owner (row_security off): device_push_tokens (read
+  // and deleted), tenant_users, tenants, check_intake_items, signature_requests and shared_checks (read); push_outbox is
+  // the file's own table, which the login owns. altered_relations: the five tables the file creates triggers on (DROP
+  // TRIGGER needs their owner). No policy, column, grant or data change on any existing table.
+  sql176: {
+    "key": "sql176",
+    "label": "SQL 176",
+    "choice": "sql176-push-notification-outbox",
+    "production_pin_rel": "ops/deployment-guard/sql176-push-notification-outbox-production-apply.json",
+    "script": "sql176-push-notification-outbox-production-apply",
+    "prerequisites": [
+      "public.device_push_tokens",
+      "public.tenant_users",
+      "public.tenants",
+      "public.check_intake_items",
+      "public.check_endorsements",
+      "public.signature_requests",
+      "public.signature_signers",
+      "public.payment_transfers",
+      "public.check_messages",
+      "public.shared_check_messages",
+      "public.shared_checks",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "column public.device_push_tokens.user_id",
+      "column public.device_push_tokens.platform",
+      "column public.device_push_tokens.token",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.tenants.id",
+      "column public.tenants.name",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.uploaded_by",
+      "column public.check_intake_items.check_number",
+      "column public.check_intake_items.amount",
+      "column public.check_endorsements.id",
+      "column public.check_endorsements.check_id",
+      "column public.check_endorsements.tenant_id",
+      "column public.check_endorsements.payee_name",
+      "column public.check_endorsements.status",
+      "column public.signature_requests.id",
+      "column public.signature_requests.created_by",
+      "column public.signature_requests.document_name",
+      "column public.signature_requests.check_intake_item_id",
+      "column public.signature_signers.id",
+      "column public.signature_signers.signature_request_id",
+      "column public.signature_signers.signer_name",
+      "column public.signature_signers.status",
+      "column public.payment_transfers.id",
+      "column public.payment_transfers.tenant_id",
+      "column public.payment_transfers.destination_tenant_id",
+      "column public.payment_transfers.status",
+      "column public.payment_transfers.amount_cents",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.leg_role",
+      "column public.payment_transfers.is_facilitator_fee",
+      "column public.check_messages.id",
+      "column public.check_messages.check_id",
+      "column public.check_messages.sender_id",
+      "column public.check_messages.body",
+      "column public.check_messages.is_deleted",
+      "column public.shared_check_messages.id",
+      "column public.shared_check_messages.check_id",
+      "column public.shared_check_messages.sender_user_id",
+      "column public.shared_check_messages.body",
+      "column public.shared_checks.check_id",
+      "column public.shared_checks.source_tenant_id",
+      "column public.shared_checks.target_tenant_id",
+      "column public.shared_checks.revoked_at"
+    ],
+    "predecessors": [
+      "sql171"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_money_text(bigint)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_actor()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_endorsement_signed()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_signer_signed()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_transfer_status()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_check_message()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_shared_check_message()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_outbox_claim(integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(outbox_id uuid, kind text, title text, body text, data jsonb, devices jsonb)"
+      },
+      {
+        "identity": "public.aws_push_outbox_finish(uuid, integer, integer, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_remove_tokens(text[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.push_outbox",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "kind",
+            "text",
+            true,
+            null
+          ],
+          [
+            "audience",
+            "text",
+            true,
+            null
+          ],
+          [
+            "tenant_id",
+            "uuid",
+            false,
+            null
+          ],
+          [
+            "user_id",
+            "uuid",
+            false,
+            null
+          ],
+          [
+            "exclude_user_id",
+            "uuid",
+            false,
+            null
+          ],
+          [
+            "title",
+            "text",
+            true,
+            null
+          ],
+          [
+            "body",
+            "text",
+            true,
+            null
+          ],
+          [
+            "data",
+            "jsonb",
+            true,
+            "'{}'::jsonb"
+          ],
+          [
+            "source_table",
+            "text",
+            true,
+            null
+          ],
+          [
+            "source_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "source_event",
+            "text",
+            true,
+            null
+          ],
+          [
+            "status",
+            "text",
+            true,
+            "'pending'::text"
+          ],
+          [
+            "attempts",
+            "integer",
+            true,
+            "0"
+          ],
+          [
+            "sent_count",
+            "integer",
+            true,
+            "0"
+          ],
+          [
+            "failed_count",
+            "integer",
+            true,
+            "0"
+          ],
+          [
+            "last_error",
+            "text",
+            false,
+            null
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()"
+          ],
+          [
+            "claimed_at",
+            "timestamp with time zone",
+            false,
+            null
+          ],
+          [
+            "finished_at",
+            "timestamp with time zone",
+            false,
+            null
+          ]
+        ],
+        "constraints": [
+          [
+            "push_outbox_body_len",
+            "CHECK (((length(body) >= 1) AND (length(body) <= 400)))"
+          ],
+          [
+            "push_outbox_has_audience",
+            "CHECK (((tenant_id IS NOT NULL) OR (user_id IS NOT NULL)))"
+          ],
+          [
+            "push_outbox_kind",
+            "CHECK ((kind = ANY (ARRAY['signature'::text, 'money'::text, 'wallet'::text, 'message'::text])))"
+          ],
+          [
+            "push_outbox_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "push_outbox_source_key",
+            "UNIQUE (source_table, source_id, source_event, audience)"
+          ],
+          [
+            "push_outbox_status",
+            "CHECK ((status = ANY (ARRAY['pending'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'no_devices'::text, 'expired'::text])))"
+          ],
+          [
+            "push_outbox_title_len",
+            "CHECK (((length(title) >= 1) AND (length(title) <= 120)))"
+          ]
+        ],
+        "indexes": [
+          [
+            "push_outbox_due_idx",
+            "CREATE INDEX push_outbox_due_idx ON public.push_outbox USING btree (created_at) WHERE (status = ANY (ARRAY['pending'::text, 'sending'::text]))"
+          ],
+          [
+            "push_outbox_pkey",
+            "CREATE UNIQUE INDEX push_outbox_pkey ON public.push_outbox USING btree (id)"
+          ],
+          [
+            "push_outbox_source_key",
+            "CREATE UNIQUE INDEX push_outbox_source_key ON public.push_outbox USING btree (source_table, source_id, source_event, audience)"
+          ]
+        ],
+        "acl": []
+      }
+    ],
+    "triggers": [
+      {
+        "table": "public.check_endorsements",
+        "name": "aws_push_endorsement_signed",
+        "def": "CREATE TRIGGER aws_push_endorsement_signed AFTER INSERT OR UPDATE OF status ON public.check_endorsements FOR EACH ROW EXECUTE FUNCTION public.aws_push_on_endorsement_signed()"
+      },
+      {
+        "table": "public.signature_signers",
+        "name": "aws_push_signer_signed",
+        "def": "CREATE TRIGGER aws_push_signer_signed AFTER INSERT OR UPDATE OF status ON public.signature_signers FOR EACH ROW EXECUTE FUNCTION public.aws_push_on_signer_signed()"
+      },
+      {
+        "table": "public.payment_transfers",
+        "name": "aws_push_transfer_status",
+        "def": "CREATE TRIGGER aws_push_transfer_status AFTER INSERT OR UPDATE OF status ON public.payment_transfers FOR EACH ROW EXECUTE FUNCTION public.aws_push_on_transfer_status()"
+      },
+      {
+        "table": "public.check_messages",
+        "name": "aws_push_check_message",
+        "def": "CREATE TRIGGER aws_push_check_message AFTER INSERT ON public.check_messages FOR EACH ROW EXECUTE FUNCTION public.aws_push_on_check_message()"
+      },
+      {
+        "table": "public.shared_check_messages",
+        "name": "aws_push_shared_check_message",
+        "def": "CREATE TRIGGER aws_push_shared_check_message AFTER INSERT ON public.shared_check_messages FOR EACH ROW EXECUTE FUNCTION public.aws_push_on_shared_check_message()"
+      }
+    ],
+    "definer_writes": [
+      "public.device_push_tokens",
+      "public.tenant_users",
+      "public.tenants",
+      "public.check_intake_items",
+      "public.signature_requests",
+      "public.shared_checks"
+    ],
+    "altered_relations": [
+      "public.check_endorsements",
+      "public.signature_signers",
+      "public.payment_transfers",
+      "public.check_messages",
+      "public.shared_check_messages"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

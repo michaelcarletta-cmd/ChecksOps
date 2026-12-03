@@ -153,10 +153,11 @@ test('pin: SQL 171 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.functions.map((fn) => fn.identity), FNS);
   assert.deepEqual(spec.predecessors, []);
   for (const absent of ['supersedes', 'runs_before', 'refuse_after', 'production_only']) assert.equal(spec[absent], undefined, absent);
-  // Nothing supersedes, refuses after or depends on SQL 171, and no other release migration names its table or functions.
+  // Nothing supersedes or refuses after SQL 171; only SQL 176, whose push sender reads device_push_tokens, depends on it
+  // (release-sql176-executor.test.mjs); no other release migration names its table or functions.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql176']);
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     assert.ok(!(other.tables || []).some((t) => t.name === TABLE), `${key} ${TABLE}`);

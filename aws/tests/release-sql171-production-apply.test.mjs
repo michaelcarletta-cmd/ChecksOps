@@ -222,7 +222,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-11-19
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql171-device-push-tokens-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql171-production-apply"\]/);
-  assert.match(rows, /sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175\)/);
+  assert.match(rows, /sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql171-executor.test.mjs', 'aws/tests/release-sql171-production-apply.test.mjs', 'aws/tests/sql171-device-push-tokens-pg.test.mjs']) {
@@ -243,8 +243,12 @@ test('order: no predecessor; one new table and two new DEFINER functions, nothin
   for (const absent of ['views', 'policies', 'table_privileges', 'column_acl', 'dropped_functions', 'acl_functions', 'indexes', 'added_columns', 'altered_columns', 'constraints', 'triggers', 'dropped_triggers', 'definer_writes', 'altered_relations']) {
     assert.equal(spec[absent], undefined, absent);
   }
-  // No other release migration names the table or the functions.
-  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
+  // No other release migration names the table or the functions, except SQL 176, whose push sender reads and prunes the
+  // table: it names it only as a prerequisite and a definer reach, never as a table it creates or changes.
+  const sql176 = RELEASE_SQL_SPECS.sql176;
+  assert.ok(sql176.prerequisites.includes(TABLE) && sql176.definer_writes.includes(TABLE));
+  assert.ok(!sql176.tables.some((t) => t.name === TABLE) && !sql176.altered_relations.includes(TABLE));
+  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY && k !== 'sql176')) {
     const other = JSON.stringify(RELEASE_SQL_SPECS[key]);
     for (const name of ['device_push_tokens', 'aws_push_register_device', 'aws_push_unregister_device']) assert.ok(!other.includes(name), `${key} ${name}`);
   }
@@ -291,7 +295,7 @@ test('order: no predecessor; one new table and two new DEFINER functions, nothin
   assert.match(runbook, /\*\*Production inspect \(2026-11-19\)\.\*\* Read-only `--inspect` through SSM `ffa9f784-a7f8-49ff-b10e-895b1aae7f0b`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql171` \|/);
-  assert.match(oneShot, /`sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`\) \|/);
+  assert.match(oneShot, /`sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql171-device-push-tokens-production-apply\.mjs --inspect/);
 });
 

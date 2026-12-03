@@ -1,0 +1,76 @@
+{
+  "id": "sql176-push-notification-outbox-production-apply",
+  "migration": "sql176",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/176_push_notification_outbox.sql",
+  "migration_id": "176_push_notification_outbox",
+  "staging_pin_commit": "413422ef7e155bc7fe1d1d158c4521e2e91fbec9",
+  "source_sha256": "16425f80efb4bc023c97a74ce3c29ccca9e1d96005b0d65ab12a16cbf54ac21d",
+  "function_identities": [
+    "public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)",
+    "public.aws_push_money_text(bigint)",
+    "public.aws_push_actor()",
+    "public.aws_push_on_endorsement_signed()",
+    "public.aws_push_on_signer_signed()",
+    "public.aws_push_on_transfer_status()",
+    "public.aws_push_on_check_message()",
+    "public.aws_push_on_shared_check_message()",
+    "public.aws_push_outbox_claim(integer)",
+    "public.aws_push_outbox_finish(uuid, integer, integer, text)",
+    "public.aws_push_remove_tokens(text[])"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e",
+  "authorization_phrase": "QUEUE_PUSH_NOTIFICATIONS",
+  "predecessors": [
+    "sql171"
+  ],
+  "order_note": "Predecessor SQL 171 (applied to production on 2026-11-19, pin retired): SQL 176's claim function reads SQL 171's public.device_push_tokens and aws_push_remove_tokens deletes from it; the file refuses (55000 sql176_prerequisite_missing) without it, and the engine refuses SQL 176 (predecessors_applied) unless SQL 171 reads applied. SQL 176 replaces, supersedes and refuses after nothing; nothing names it. Owner 2026-11-19 (phone notifications when a signature is received, funds are disbursed or received, the wallet changes, or a message arrives) and owner decisions 2026-12-03 (who: everyone in the company that owns the check or transfer, except the person who did it; what: the text names the amount and the person or company; when: within about a minute, the sender's schedule). New objects: the table public.push_outbox (one row per notification and audience; RLS on, no policy, no grant to anyone but the owner, whatever the default privileges give, the file's revoke block as SQL 118, SQL 158 and SQL 171; unique push_outbox_source_key (source_table, source_id, source_event, audience), so a repeated update never queues the same notification twice; due index push_outbox_due_idx); eleven functions: aws_push_enqueue (the one internal insert, SECURITY DEFINER), aws_push_money_text and aws_push_actor (invoker helpers), the five SECURITY DEFINER trigger functions, all EXECUTE for the owner only, and the sender's aws_push_outbox_claim(integer), aws_push_outbox_finish(uuid, integer, integer, text) and aws_push_remove_tokens(text[]) (SECURITY DEFINER, EXECUTE checksops and the owner); five AFTER triggers: aws_push_endorsement_signed on check_endorsements, aws_push_signer_signed on signature_signers, aws_push_transfer_status on payment_transfers (completed, failed or returned on send_wallet, send_bank, wallet_funding and wallet_withdrawal legs, never facilitator-fee legs), aws_push_check_message on check_messages and aws_push_shared_check_message on shared_check_messages. Each trigger reports any error as a WARNING (sql176_push_enqueue_failed) and never fails the write it watches. Nothing is sent by the file: the sender (a Lambda on a one-minute schedule) is a later, separate step. The file refuses (55000) sql176_prerequisite_missing (SQL 171's device_push_tokens, the tables and columns the triggers read, auth.uid(), gen_random_uuid(), role checksops) and sql176_unexpected_table (a push_outbox of other columns; the engine's created_tables_absent_or_intended). The applying login must own the five trigger tables (altered_relations_owned_by_login: DROP TRIGGER IF EXISTS needs the owner) and reach device_push_tokens, tenant_users, tenants, check_intake_items, signature_requests and shared_checks as the definer functions' owner past RLS (definer_can_write_relations). Expected pre-state in both environments: everything SQL 176 creates absent (release sql176 v1: dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f, releaseStateHash('sql176', {}), read back on PostgreSQL 16 by aws/tests/release-sql176-executor.test.mjs). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql176-push-notification-outbox-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql176-push-notification-outbox",
+    "one_shot_migration": "sql176",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-176-apply.md",
+    "tests": [
+      "aws/tests/release-sql176-executor.test.mjs",
+      "aws/tests/release-sql176-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql176-push-notification-outbox-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 176: sql176-push-notification-outbox-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql176-push-notification-outbox); production-sql-one-shot.mjs --migration sql176. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the eleven functions' attributes, body hashes and EXECUTE ACLs, the table (RLS, columns, constraints, indexes, no policy, no grant) and the five trigger definitions. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 176 yet. Expected: prerequisites_missing [], predecessors { sql171: true }, the eleven functions, push_outbox and the five triggers absent, the five trigger tables owned by checksops_admin, device_push_tokens, tenant_users, tenants, check_intake_items, signature_requests and shared_checks reachable by the definer (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql176: dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f (everything absent, releaseStateHash('sql176', {}), read back on PostgreSQL 16 by aws/tests/release-sql176-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (any of the objects present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e",
+    "note": "public.push_outbox (RLS on, not forced, no policy, no trigger, no grant but the owner's; columns, CHECKs push_outbox_kind, push_outbox_status, push_outbox_title_len, push_outbox_body_len, push_outbox_has_audience, the primary key, UNIQUE push_outbox_source_key and the partial index push_outbox_due_idx as the spec states them); aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text) (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off, returns void), aws_push_money_text(bigint) (sql, IMMUTABLE, search_path public, returns text), aws_push_actor() (plpgsql, STABLE, search_path public, returns uuid) and the five trigger functions (plpgsql, SECURITY DEFINER, search_path public, row_security off, returns trigger), EXECUTE the owner only; aws_push_outbox_claim(integer) (returns TABLE(outbox_id uuid, kind text, title text, body text, data jsonb, devices jsonb)), aws_push_outbox_finish(uuid, integer, integer, text) (returns text) and aws_push_remove_tokens(text[]) (returns integer), plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner; the five AFTER ... FOR EACH ROW triggers. No other function, table, column, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql176', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 176 (choice sql176-push-notification-outbox) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql176-push-notification-outbox-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

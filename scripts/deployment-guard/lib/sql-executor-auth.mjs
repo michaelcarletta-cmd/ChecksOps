@@ -4100,6 +4100,44 @@ export const AUTHORIZED_SQL175_TENANT_COMPANY_TYPE = Object.freeze({
   ]),
 });
 
+// Push notification outbox staging pin: SQL 176 (owner 2026-11-19, decisions 2026-12-03: phone notifications when a
+// signature is received, funds are disbursed or received, the wallet changes, or a message arrives; to everyone in the
+// company that owns the check or transfer except the person who did it; the text names the amount and the person or
+// company; within about a minute). One new table, public.push_outbox (RLS on, no policy, no grant), eleven functions
+// (the owner-only internal insert, two invoker helpers and five SECURITY DEFINER trigger functions; the sender's
+// aws_push_outbox_claim, aws_push_outbox_finish and aws_push_remove_tokens, EXECUTE checksops and the owner) and five AFTER
+// triggers on check_endorsements, signature_signers, payment_transfers, check_messages and shared_check_messages. Nothing
+// is sent by the file (the sender Lambda is a later, separate step). Predecessor SQL 171 (device_push_tokens). Pending
+// until a reviewed pin change records a staging read-live; staging wave 68 when approved
+// (ops/production-sql-176-apply.md).
+export const AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX = Object.freeze({
+  key: 'sql176',
+  filename: 'aws/workflows/sql/176_push_notification_outbox.sql',
+  migration_id: '176_push_notification_outbox',
+  // The commit that last authored the file bytes.
+  commit: '413422ef7e155bc7fe1d1d158c4521e2e91fbec9',
+  source_sha256: '16425f80efb4bc023c97a74ce3c29ccca9e1d96005b0d65ab12a16cbf54ac21d',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql176', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e',
+  // The file creates these functions and sets their ACL.
+  function_identities: Object.freeze([
+    'public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)',
+    'public.aws_push_money_text(bigint)',
+    'public.aws_push_actor()',
+    'public.aws_push_on_endorsement_signed()',
+    'public.aws_push_on_signer_signed()',
+    'public.aws_push_on_transfer_status()',
+    'public.aws_push_on_check_message()',
+    'public.aws_push_on_shared_check_message()',
+    'public.aws_push_outbox_claim(integer)',
+    'public.aws_push_outbox_finish(uuid, integer, integer, text)',
+    'public.aws_push_remove_tokens(text[])',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4183,6 +4221,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql173: AUTHORIZED_SQL173_JOB_EXPENSES,
   sql174: AUTHORIZED_SQL174_CHECKALT_RESET_STRANDED_ATTEMPT,
   sql175: AUTHORIZED_SQL175_TENANT_COMPANY_TYPE,
+  sql176: AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4199,7 +4238,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
