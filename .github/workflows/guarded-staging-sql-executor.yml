@@ -120,6 +120,7 @@ on:
           - sql173-job-expenses
           - sql174-checkalt-reset-stranded-attempt
           - sql175-tenant-company-type
+          - sql176-push-notification-outbox
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -296,6 +297,7 @@ jobs:
           node --test aws/tests/release-sql173-executor.test.mjs
           node --test aws/tests/release-sql174-executor.test.mjs
           node --test aws/tests/release-sql175-executor.test.mjs
+          node --test aws/tests/release-sql176-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs

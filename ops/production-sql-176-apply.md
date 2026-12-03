@@ -1,0 +1,189 @@
+# Production SQL 176 (the queue of app push notifications and what fills it)
+
+| key | file | what it does |
+|---|---|---|
+| `sql176` | `aws/workflows/sql/176_push_notification_outbox.sql` (sha256 `16425f80efb4bc023c97a74ce3c29ccca9e1d96005b0d65ab12a16cbf54ac21d`) | Refuses without SQL 171's `device_push_tokens`, the tables and columns the triggers read (`tenant_users`, `tenants`, `check_intake_items`, `check_endorsements`, `signature_requests`, `signature_signers`, `payment_transfers` with `leg_role` and `is_facilitator_fee`, `check_messages`, `shared_check_messages`, `shared_checks`), `auth.uid()`, `gen_random_uuid()` and the role `checksops` (`55000 sql176_prerequisite_missing`), and when a `push_outbox` table with other columns exists (`55000 sql176_unexpected_table`). Then creates `public.push_outbox`, eleven functions and five AFTER triggers. |
+
+**Why.** Owner 2026-11-19: phone notifications when a signature is received, funds are disbursed or received, the
+wallet changes, or a message arrives. SQL 171 keeps the phones (`device_push_tokens`). Owner decisions 2026-12-03:
+who, everyone in the company that owns the check or transfer, except the person who did it; what, the text names the
+amount and the person or company (shown on the lock screen); when, within about a minute (the sender's schedule), not
+from the request itself. This file records each of those moments as one row in a queue, inside the same transaction
+as the change itself. Nothing in it sends anything: the sender (a Lambda on a one-minute schedule that sends to Apple)
+is a later, separate step through its own guarded path and approval.
+
+**What it changes.**
+- `public.push_outbox`: one row per notification and audience (a company, a user, or both): `kind` (`signature`,
+  `money`, `wallet`, `message`), title (1 to 120 characters), body (1 to 400), a small `data` object (`check_id`,
+  `transfer_id`, ...), the source row and event, and the delivery state (`pending`, `sending`, `sent`, `failed`,
+  `no_devices`, `expired`; attempts and counts). Unique `push_outbox_source_key` (source table, source id, event,
+  audience): a repeated update never queues the same notification twice. Partial index `push_outbox_due_idx`. ROW LEVEL
+  SECURITY on, no policy, no grant to anyone but the owner, whatever the default privileges gave the new table (the
+  revoke block is SQL 118's, as SQL 158's and SQL 171's).
+- `aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)` (plpgsql, SECURITY DEFINER,
+  `search_path` public, `row_security` off): the one internal insert (`ON CONFLICT ... DO NOTHING`). EXECUTE the owner
+  only.
+- `aws_push_money_text(bigint)` (sql, IMMUTABLE: `$1,234.56`) and `aws_push_actor()` (plpgsql, STABLE: `auth.uid()` or
+  NULL): invoker helpers, EXECUTE the owner only.
+- Five SECURITY DEFINER trigger functions (`search_path` public, `row_security` off; EXECUTE the owner only) and their
+  AFTER ... FOR EACH ROW triggers. Each catches every error and reports it as a WARNING
+  (`sql176_push_enqueue_failed`), so a notification can never fail the change it watches. The person who made the
+  change (`auth.uid()`, or the message sender) is left out (`exclude_user_id`).
+  - `aws_push_endorsement_signed` on `check_endorsements` (AFTER INSERT OR UPDATE OF status), status becomes `signed`:
+    "Endorsement signed" to the check's company (or the uploader when the check has none).
+  - `aws_push_signer_signed` on `signature_signers` (AFTER INSERT OR UPDATE OF status), status becomes `signed`:
+    "Document signed" to the request's creator and the linked check's company.
+  - `aws_push_transfer_status` on `payment_transfers` (AFTER INSERT OR UPDATE OF status), status becomes `completed`,
+    `failed` or `returned` on `send_wallet`, `send_bank`, `wallet_funding` and `wallet_withdrawal` legs, never a
+    facilitator-fee leg: "Payment sent" / "Payment failed" / "Payment returned" to the sending company, "Payment
+    received" to a receiving ChecksOps company (completed only), "Wallet funded" / "Wallet withdrawal completed" (or the
+    failed / returned text) for wallet legs.
+  - `aws_push_check_message` on `check_messages` (AFTER INSERT), a message that is not deleted: "Message on check #N"
+    to the check's company.
+  - `aws_push_shared_check_message` on `shared_check_messages` (AFTER INSERT): the same, to every company the check is
+    shared between (revoked shares left out).
+- The sender's three, SECURITY DEFINER (`search_path` public, `row_security` off), EXECUTE `checksops` (the API login)
+  and the owner only:
+  - `aws_push_outbox_claim(integer)` returns `TABLE(outbox_id uuid, kind text, title text, body text, data jsonb, devices
+    jsonb)`: takes up to `_limit` (1 to 100) due rows, marks them `sending` and returns each with the phones (platform,
+    token) of the company's members (and the named user), the excluded user left out. A row with no phone is closed as
+    `no_devices`; a row older than one day as `expired`. A row left `sending` for 5 minutes is taken again, at most 3
+    attempts in all, then `failed` (`not_finished`).
+  - `aws_push_outbox_finish(uuid, integer, integer, text)`: records the outcome (`sent` when any phone was reached; back
+    to `pending` when none was, there is an error and attempts are left; otherwise `failed`).
+  - `aws_push_remove_tokens(text[])`: removes phone tokens Apple reported as no longer valid (at most 500 per call).
+
+Not changed: no existing function, column, constraint, index, policy, RLS setting or grant; no row written by the
+apply. The definer functions read `device_push_tokens`, `tenant_users`, `tenants`, `check_intake_items`,
+`signature_requests` and `shared_checks` and delete from `device_push_tokens` as their owner, past RLS. No API, Lambda
+or SPA change is part of this pin.
+
+**Predecessor.** SQL 171 (`device_push_tokens`; applied to production on 2026-11-19, pin retired), whose table the
+claim reads and `aws_push_remove_tokens` deletes from. SQL 176 replaces, supersedes and refuses after nothing; nothing
+names it.
+
+**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
+wave 68 when approved (wave 65 is SQL 173's, also pending; wave 67, SQL 175, is the highest applied). The staging
+pin's `commit` and the production pin's `staging_pin_commit` must name the commit that adds the file before the
+staging read-live.
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql176` in
+`release-sql-specs.mjs`). Intended `79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e`:
+
+```
+release sql176 v1
+function public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text): lang=plpgsql vol=v parallel=u secdef=true result=void config=row_security=off;search_path=public prosrc=288eb4a695b95199a354c942e8d6fbc786801face3862b1cc79b83fe18a34895 acl=owner EXECUTE
+function public.aws_push_money_text(bigint): lang=sql vol=i parallel=u secdef=false result=text config=search_path=public prosrc=e6fb9157fb7861debd9b36ffc946fcac70a5ca952e6d12b28f89c5a117417b47 acl=owner EXECUTE
+function public.aws_push_actor(): lang=plpgsql vol=s parallel=u secdef=false result=uuid config=search_path=public prosrc=cb7b98ac179022be342be461cc459622523716faa668af886907d4a36aaece4f acl=owner EXECUTE
+function public.aws_push_on_endorsement_signed(): lang=plpgsql vol=v parallel=u secdef=true result=trigger config=row_security=off;search_path=public prosrc=ea9259b85814b3a2ea6ae6de268e1faf51bcb38f99ed5357894c326547ecf28b acl=owner EXECUTE
+function public.aws_push_on_signer_signed(): lang=plpgsql vol=v parallel=u secdef=true result=trigger config=row_security=off;search_path=public prosrc=12f589bd5c88bd83decaa8811afb04c7af9163623a94725b61ba3d10423e3134 acl=owner EXECUTE
+function public.aws_push_on_transfer_status(): lang=plpgsql vol=v parallel=u secdef=true result=trigger config=row_security=off;search_path=public prosrc=6d34ac00dcff25e3e18cb114b0ec3166f3d1ad37b77a2f9cf8b9fe0e752536c8 acl=owner EXECUTE
+function public.aws_push_on_check_message(): lang=plpgsql vol=v parallel=u secdef=true result=trigger config=row_security=off;search_path=public prosrc=e260a022d2a64e1d1cd0588d03316607a2bbfa8e89c2fa52a5bbd39521588f9d acl=owner EXECUTE
+function public.aws_push_on_shared_check_message(): lang=plpgsql vol=v parallel=u secdef=true result=trigger config=row_security=off;search_path=public prosrc=ef3d2b2c233632a27527eec645a4da17ecbc66e117a38e74f2b6ca1e1c463c29 acl=owner EXECUTE
+function public.aws_push_outbox_claim(integer): lang=plpgsql vol=v parallel=u secdef=true result=TABLE(outbox_id uuid, kind text, title text, body text, data jsonb, devices jsonb) config=row_security=off;search_path=public prosrc=b7f634d9a3a426d68e4a6f99f94fb5398b35d23ef4d0bd7d9f446287097e6ff6 acl=checksops EXECUTE;owner EXECUTE
+function public.aws_push_outbox_finish(uuid, integer, integer, text): lang=plpgsql vol=v parallel=u secdef=true result=text config=row_security=off;search_path=public prosrc=7c8f0bb65629d0596a07199b979c641252f2b0dea5c1a9443c49bc28ca5fce1f acl=checksops EXECUTE;owner EXECUTE
+function public.aws_push_remove_tokens(text[]): lang=plpgsql vol=v parallel=u secdef=true result=integer config=row_security=off;search_path=public prosrc=23ca475744067b2cb1da8f27d8065344dd9358606a1232cb47afaf3c81926bc0 acl=checksops EXECUTE;owner EXECUTE
+table public.push_outbox: kind=r rls=true forced=false
+table public.push_outbox column id: uuid notnull=true default=eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33 acl=
+table public.push_outbox column kind: text notnull=true default=- acl=
+table public.push_outbox column audience: text notnull=true default=- acl=
+table public.push_outbox column tenant_id: uuid notnull=false default=- acl=
+table public.push_outbox column user_id: uuid notnull=false default=- acl=
+table public.push_outbox column exclude_user_id: uuid notnull=false default=- acl=
+table public.push_outbox column title: text notnull=true default=- acl=
+table public.push_outbox column body: text notnull=true default=- acl=
+table public.push_outbox column data: jsonb notnull=true default=8001f2ba79d7ee0ed7c18f82705408c75c1e6f9ac6859477febdad7f5599c099 acl=
+table public.push_outbox column source_table: text notnull=true default=- acl=
+table public.push_outbox column source_id: uuid notnull=true default=- acl=
+table public.push_outbox column source_event: text notnull=true default=- acl=
+table public.push_outbox column status: text notnull=true default=a89df8d14a00b7bd2ead7e86414dcd5232bff306786856171b38584e153bb73f acl=
+table public.push_outbox column attempts: integer notnull=true default=5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9 acl=
+table public.push_outbox column sent_count: integer notnull=true default=5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9 acl=
+table public.push_outbox column failed_count: integer notnull=true default=5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9 acl=
+table public.push_outbox column last_error: text notnull=false default=- acl=
+table public.push_outbox column created_at: timestamp with time zone notnull=true default=28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f acl=
+table public.push_outbox column claimed_at: timestamp with time zone notnull=false default=- acl=
+table public.push_outbox column finished_at: timestamp with time zone notnull=false default=- acl=
+table public.push_outbox constraint push_outbox_body_len: 796bb604660c81f7502e4ed9e27831ce8c57971b4bba1dee5da0c8511deee1a2 validated=true
+table public.push_outbox constraint push_outbox_has_audience: a071e1786ee90f909929690f55282433965b5751d4bf2832ed028a3119d75e1e validated=true
+table public.push_outbox constraint push_outbox_kind: ceb83761f9b5ef7ea67390247250229d93b683d0ae644a32e02097b3a69756ab validated=true
+table public.push_outbox constraint push_outbox_pkey: 8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5 validated=true
+table public.push_outbox constraint push_outbox_source_key: 927e95fc676ea22557b5f2f018a36635dcd1090c5dc16e93efec2d6539e8a9a5 validated=true
+table public.push_outbox constraint push_outbox_status: 8c9f96e7a5ab285ad767b1bad4c4302f6ddf52d0ec57a7e9658e89da723047f2 validated=true
+table public.push_outbox constraint push_outbox_title_len: 07077409c005fcbe01c66005c656c508b755f2bd9632ddf43f065aecd1b813a4 validated=true
+table public.push_outbox index push_outbox_due_idx: 38dde4492fa36d11298df19edc59483f2a964d66f7da54a0bb25cf652cadd591
+table public.push_outbox index push_outbox_pkey: 0d3f9065f874e1daa90f8adef32d8bb756bdec906ec8fa97a15437eeb557e5e8
+table public.push_outbox index push_outbox_source_key: 86032f070ab63d8fe5965c9cd67c2db9cae97bb47ae9f30d04a8d60d0816b125
+table public.push_outbox policies: 
+table public.push_outbox triggers: 
+table public.push_outbox acl: 
+trigger public.check_endorsements aws_push_endorsement_signed: enabled=O def=8218b31bef63806d2c033226039f7610734b129a0bd633f48d1d1d2415412425
+trigger public.signature_signers aws_push_signer_signed: enabled=O def=5cacee929fdb02da23568b16cab1d3bc0dcc1c98ce805538c6fae9f99c634ab1
+trigger public.payment_transfers aws_push_transfer_status: enabled=O def=49730d32cf6fe2cccc92264eaa691804faed9d22bca6c906eece91fb3c47ee7f
+trigger public.check_messages aws_push_check_message: enabled=O def=7e61d93e9935dc9525db0f04af3a3a2f40891674779e6b4d9cbce8c4f68f1660
+trigger public.shared_check_messages aws_push_shared_check_message: enabled=O def=3b11f169db0d217d56b2a48ecbb567ff9984637d891d6390a3352a773110f8b4
+```
+
+**Expected pre-state (both environments).** Everything SQL 176 creates absent (SQL 171 applied):
+
+```
+release sql176 v1
+function public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text): absent
+function public.aws_push_money_text(bigint): absent
+function public.aws_push_actor(): absent
+function public.aws_push_on_endorsement_signed(): absent
+function public.aws_push_on_signer_signed(): absent
+function public.aws_push_on_transfer_status(): absent
+function public.aws_push_on_check_message(): absent
+function public.aws_push_on_shared_check_message(): absent
+function public.aws_push_outbox_claim(integer): absent
+function public.aws_push_outbox_finish(uuid, integer, integer, text): absent
+function public.aws_push_remove_tokens(text[]): absent
+table public.push_outbox: absent
+trigger public.check_endorsements aws_push_endorsement_signed: absent
+trigger public.signature_signers aws_push_signer_signed: absent
+trigger public.payment_transfers aws_push_transfer_status: absent
+trigger public.check_messages aws_push_check_message: absent
+trigger public.shared_check_messages aws_push_shared_check_message: absent
+```
+
+That is `dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f` (`releaseStateHash('sql176', {})`), read back on PostgreSQL 16 by
+`aws/tests/release-sql176-executor.test.mjs`. Each pin records its own environment's read; neither value is written
+into a pin before a run reads it. A pre-state other than this one is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present`; `predecessors_applied` (SQL 171); `functions_owned_by_login`, `function_results_match` and
+`function_acl_replaceable` (the eleven functions, when present); `created_tables_absent_or_intended` (`push_outbox`);
+`altered_relations_owned_by_login` (`check_endorsements`, `signature_signers`, `payment_transfers`, `check_messages`,
+`shared_check_messages`: `DROP TRIGGER IF EXISTS` needs the owner); `definer_can_write_relations` on
+`device_push_tokens`, `tenant_users`, `tenants`, `check_intake_items`, `signature_requests` and `shared_checks`.
+
+Post-conditions: the intended fingerprint; the functions and the table owned by the login; everything else in schema
+`public` unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 176 first (executor package refresh through the guarded staging
+   executor `deploy` mode, its own reviewed run; the package carries the file and the spec). Then `read-live` for
+   `sql176-push-notification-outbox`. Expected `already_applied` false, `precondition_failures` `[]`,
+   `prerequisites_missing` `[]`, `predecessors` `{ sql171: true }`, live `dafeaded…`. Otherwise stop. Record
+   `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved `authorization`,
+   `execute: true`, wave 68) in a reviewed change, `apply`, then `read-live` again.
+2. Production: with the owner's OK for that read, the read-only inspect on the runner
+   (`node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql176 … --phase inspect`). Expected
+   `precondition_failures` `[]`, live `dafeaded…`; otherwise stop. Record `production_inspect`, copy
+   `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in `staging_acceptance`,
+   set an owner-approved `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql176
+   --approval-scope sql176 … --phase apply` with the owner's words (authorization phrase `QUEUE_PUSH_NOTIFICATIONS`).
+4. Record the apply and retire the pin (`execute: false`).
+5. Then the sender (the Lambda that claims, sends to Apple and finishes), through its own guarded path and approval.
+   Until it runs, rows only accumulate and expire after a day.
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): a new numbered migration that drops the
+five triggers, the eleven functions and the table.
