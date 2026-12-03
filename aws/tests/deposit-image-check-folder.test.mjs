@@ -10,9 +10,11 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
+  depositApprovalPatch,
   depositImagePathForCheck,
   depositImagePersistPatch,
   isGeneratedBackArtifactPath,
+  isImagePathScopedToCheck,
 } from '../../src/lib/checkImageInvariants.ts';
 import {
   isCheckScopedPathFor,
@@ -73,4 +75,65 @@ test('the adjuster uses the helper, not the original photo folder', () => {
   const src = readFileSync(new URL('../../src/components/checks/EndorsementAdjuster.tsx', import.meta.url), 'utf8');
   assert.match(src, /depositImagePathForCheck\(checkId, originalImagePath, version\)/);
   assert.doesNotMatch(src, /originalImagePath\.replace\(/);
+});
+
+// Owner 2026-12-03 (Brian Conrad's check): "Approve Deposit Image" failed with "image path is not
+// scoped to this check". The approval re-wrote back_image_original_path with the clean rear under
+// the uploader's folder, which the server refuses for this check.
+const LEGACY_REAR = `checks/${UPLOADER}/unclaimed/1786993369162_back_image_cropped.jpg`;
+const DEPOSIT = `checks/${CHECK}/endorsed_deposit_abc123.checkalt.jpg`;
+
+test('the client scope rule agrees with the server guard', () => {
+  for (const path of [
+    LEGACY_REAR,
+    `checks/${CHECK}/back-1.jpg`,
+    `checks/reupload/${CHECK}/back.jpg`,
+    `check-intake/${CHECK}/files/back.jpg`,
+    `check-intake/${CHECK}/other/back.jpg`,
+    `checks/${UPLOADER}/${CHECK}/back.jpg`,
+    `claim-files/checks/${CHECK}/back.jpg`,
+    DEPOSIT,
+  ]) {
+    const rel = normalizePath(path, 'claim-files');
+    assert.equal(isImagePathScopedToCheck(rel, CHECK), acceptedByServer(path), path);
+  }
+});
+
+test('approving a legacy-folder check never sends the refused rear path', () => {
+  for (const stored of [LEGACY_REAR, null]) {
+    const { patch, originalWritten, originalSkippedReason } = depositApprovalPatch({
+      checkId: CHECK,
+      depositPath: DEPOSIT,
+      cleanOriginalPath: LEGACY_REAR,
+      storedOriginalPath: stored,
+    });
+    assert.deepEqual(patch, { back_image_deposit_path: DEPOSIT });
+    assert.equal(originalWritten, false);
+    assert.equal(originalSkippedReason, stored ? 'unchanged' : 'not_check_scoped');
+    for (const value of Object.values(patch)) assert.equal(acceptedByServer(value), true);
+  }
+});
+
+test('approving writes the clean rear only when it changes and is in this check\'s folder', () => {
+  const own = `checks/${CHECK}/back-1.jpg`;
+  const changed = depositApprovalPatch({
+    checkId: CHECK, depositPath: DEPOSIT, cleanOriginalPath: own,
+    storedOriginalPath: `checks/${CHECK}/back-1_endorsed_1787324815745.svg`,
+  });
+  assert.deepEqual(changed.patch, { back_image_deposit_path: DEPOSIT, back_image_original_path: own });
+  assert.equal(changed.originalWritten, true);
+  const same = depositApprovalPatch({ checkId: CHECK, depositPath: DEPOSIT, cleanOriginalPath: own, storedOriginalPath: own });
+  assert.deepEqual(same.patch, { back_image_deposit_path: DEPOSIT });
+  assert.equal(same.originalSkippedReason, 'unchanged');
+  assert.throws(() => depositApprovalPatch({ checkId: CHECK, depositPath: own, cleanOriginalPath: own, storedOriginalPath: null }), /generated artifact/);
+  assert.throws(() => depositApprovalPatch({ checkId: CHECK, depositPath: DEPOSIT, cleanOriginalPath: DEPOSIT, storedOriginalPath: null }), /generated artifact/);
+});
+
+test('the Check Command Center approval uses depositApprovalPatch', () => {
+  const page = readFileSync(new URL('../../src/pages/CheckCommandCenter.tsx', import.meta.url), 'utf8');
+  const start = page.indexOf('onDepositImageApproved={async ({ depositPath }) => {');
+  const block = page.slice(start, page.indexOf('onClose={requestCloseEndorsementAdjuster}', start));
+  assert.match(block, /depositApprovalPatch\(\{/);
+  assert.match(block, /\.update\(\{\s*\.\.\.approvalPatch,/);
+  assert.doesNotMatch(block, /back_image_original_path: originalToPersist/);
 });

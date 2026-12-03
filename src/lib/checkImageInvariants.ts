@@ -429,6 +429,63 @@ function isFolderScopedToCheck(folder: string, checkId: string): boolean {
     .some((prefix) => probe.startsWith(prefix));
 }
 
+/** True when the server's image-path guard accepts `path` for this check (CHECK_WRITE_PREFIXES). */
+export function isImagePathScopedToCheck(path: string | null | undefined, checkId: string): boolean {
+  const id = String(checkId ?? "").trim().toLowerCase();
+  const rel = String(path ?? "").trim().split("?")[0].replace(/^\/+/, "");
+  if (!CHECK_UUID_RE.test(id) || !rel || rel.includes("..")) return false;
+  return isFolderScopedToCheck(rel.replace(/\/[^/]+$/, ""), id);
+}
+
+/**
+ * The row update for "Approve Deposit Image" in the Endorsement Adjuster.
+ *
+ * Owner report 2026-12-03 (Brian Conrad's check): approving failed with "image path is not scoped to
+ * this check". The approval re-wrote back_image_original_path with the clean rear's path even when it
+ * was unchanged, and an older upload keeps the rear under the uploader's folder
+ * (checks/<uploader id>/unclaimed/...), which the server refuses to store for this check (it may
+ * only point a check at its own folder). The deposit image itself is already written under
+ * checks/<check id>/ (depositImagePathForCheck).
+ *
+ * So the clean original is written only when it changes and the server accepts it. Otherwise the
+ * column is left as it is: the clean rear is still the check's own back_image_path or its stored
+ * original, and generation already recorded it in endorsement_render_meta.original_back_image_path.
+ */
+export function depositApprovalPatch(input: {
+  checkId: string;
+  depositPath: string;
+  cleanOriginalPath: string;
+  storedOriginalPath: string | null | undefined;
+  normalizePath?: (value: string | null | undefined) => string | null;
+}): {
+  patch: { back_image_deposit_path: string; back_image_original_path?: string };
+  originalWritten: boolean;
+  originalSkippedReason: "unchanged" | "not_check_scoped" | null;
+} {
+  const normalize = input.normalizePath ?? ((value: string | null | undefined) => {
+    const rel = String(value ?? "").trim().split("?")[0].replace(/^\/+/, "");
+    return rel || null;
+  });
+  const deposit = String(input.depositPath ?? "").trim();
+  if (!deposit || !isGeneratedBackArtifactPath(deposit)) {
+    throw new Error("Deposit persist path must be a generated artifact.");
+  }
+  const clean = assertCleanBackOriginalPath(input.cleanOriginalPath);
+  const patch: { back_image_deposit_path: string; back_image_original_path?: string } = {
+    back_image_deposit_path: deposit,
+  };
+  const stored = normalize(input.storedOriginalPath);
+  const next = normalize(clean) ?? clean;
+  if (stored && stored === next) {
+    return { patch, originalWritten: false, originalSkippedReason: "unchanged" };
+  }
+  if (!isImagePathScopedToCheck(next, input.checkId)) {
+    return { patch, originalWritten: false, originalSkippedReason: "not_check_scoped" };
+  }
+  patch.back_image_original_path = clean;
+  return { patch, originalWritten: true, originalSkippedReason: null };
+}
+
 export function depositImagePersistPatch(
   depositPath: string,
   originalPath: string,
