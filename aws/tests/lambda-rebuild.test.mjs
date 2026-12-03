@@ -211,7 +211,7 @@ const assertThirdSectionAccepted = (apiRoot, name, accepted) => {
 const CHANGED_SINCE_TENTH_SECTION = new Set([
   // Push sender (2026-12-03, owner "build the push sender"): index.mjs routes the EventBridge Scheduler job 'push-send'
   // to push-sender.mjs (off unless AWS_PUSH_SENDER_ENABLED is 'true'). Not deployed by that change: staging has it from its
-  // overlay (run 47198779715); the twelfth production section (inspect 47207508363, not applied) lists it.
+  // overlay (run 47198779715); the twelfth production section (inspect 47207508363, applied by run 47216240312) lists it.
   'index.mjs',
 ]);
 const assertTenthSectionAccepted = (apiRoot, name, accepted) => {
@@ -2073,12 +2073,12 @@ test('the staging plan section accepts inspect run 47203539094 and records apply
   }
   assert.ok(overlayPlan.do_not_overlay.includes('index.mjs'));
   assert.ok(CHANGED_SINCE_TENTH_SECTION.has('index.mjs'));
-  // No applied production section lists main's bytes of any of them (an earlier section recorded older invoice-provider.mjs
-  // bytes): production does not have these bytes. The twelfth production section (inspect 47207508363) lists them and is
-  // not applied.
+  // No production section in history lists main's bytes of any of them (an earlier section recorded older
+  // invoice-provider.mjs bytes). The twelfth production section (inspect 47207508363) lists them and is applied (run
+  // 47216240312): production has these bytes.
   const onMain = Object.fromEntries(['invoice-provider.mjs', 'apns.mjs', 'push-sender.mjs', 'index.mjs'].map((name) => [name, sha256(fs.readFileSync(path.join(apiRoot, name)))]));
-  assert.equal(raw.environments.production.status, 'accepted');
-  assert.equal(raw.environments.production.applied, undefined);
+  assert.equal(raw.environments.production.status, 'applied');
+  assert.equal(raw.environments.production.applied.run_id, '47216240312');
   for (const production of raw.environments.production.history) {
     assert.equal(production.status, 'applied');
     for (const [name, bytes] of Object.entries(onMain)) {
@@ -2603,14 +2603,33 @@ test('the production history keeps the eleventh section (inspect 45664834020, ap
   assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
-test('the production plan section accepts inspect run 47207508363: the invoice resend and push sender rebuild (2 changed, 2 added, 0 removed), the candidate staging applied and verified', () => {
+test('the production plan section accepts inspect run 47207508363 and records apply 47216240312: the invoice resend and push sender rebuild (2 changed, 2 added, 0 removed), the candidate staging applied and verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const staging = raw.environments.staging;
   const eleventh = production.history[10];
-  // Accepted from the inspect, not applied: the apply needs the owner's exact phrase.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-03 (run 47216240312) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the staging
+  // reference the section names.
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '47216240312');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47216240312');
+  assert.equal(production.applied.main_commit, 'f72ea6d540090d2fc086fa086136e14c65ae870f');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, '03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=');
+  assert.equal(production.applied.revision_id_after, 'c13731c0-8498-4698-8a7e-fa89ad9a1707');
+  assert.equal(production.applied.applied_at, '2026-12-03T22:20:41.680Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package staging runs.
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2166', 'github-production-rebuild-47216240312', '144646422436', '4c4c2437d0bd4dbd906f949b795dbe8d3caccdf2760ff00de511ec6fe836c2ae', '8756c3ae-c163-4788-991c-9fe9ced6f212', '2250a467ebdf07d8499ec0588998c29607a59bdb45d7fba174b96630dd5c8be9', 'sends nothing', 'no overlay row', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(production.inspect.run_id, '47207508363');
   assert.equal(production.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207508363');
   assert.equal(production.inspect.main_commit, '8b2c1bbd23296bfdb4ee13a5e2ce69b3bc41cebb');
