@@ -1191,7 +1191,7 @@ test('the production history keeps the fifth section (inspect 43210883811, apply
 test('the staging history keeps the first rebuild (inspect 39585059839, apply 39587414391) and every accepted hash is the bytes on main or a listed later change', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
-  assert.equal(staging.history.length, 10);
+  assert.equal(staging.history.length, 11);
   const first = staging.history[0];
   assert.equal(first.status, 'applied');
   assert.equal(first.applied.run_id, '39587414391');
@@ -1899,10 +1899,12 @@ test('the staging history keeps the tenth section (inspect 45623998343, apply 45
   assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
-test('the staging plan section accepts inspect run 45659053880 and records apply 45664041653: the endorsement request email wording rebuild (1 changed, 0 added, 0 removed)', () => {
+test('the staging history keeps the eleventh section (inspect 45659053880, apply 45664041653): the endorsement request email wording rebuild (1 changed, 0 added, 0 removed)', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
-  const staging = raw.environments.staging;
-  const tenth = staging.history[9];
+  // The twelfth section (inspect 47203539094, the invoice resend and the push sender) moved the eleventh into
+  // history[10] verbatim.
+  const staging = raw.environments.staging.history[10];
+  const tenth = raw.environments.staging.history[9];
   // Applied 2026-11-25 (run 45664041653) on the owner's "DEPLOY FULL API PACKAGE TO STAGING". The staging acceptance is
   // the guarded apply and its verification: staging email is in sink mode and no endorsement request with the new
   // wording was sent.
@@ -1945,7 +1947,8 @@ test('the staging plan section accepts inspect run 45659053880 and records apply
   for (const evidence of ['#2082', 'Gmail spam', 'SPF, DKIM and DMARC', 'not an overlay member', '139363589201', 'history[9]', 'BLOCKED', 'Planning only until applied', 'Not verified by this record']) {
     assert.ok(staging.inspect.notes.includes(evidence), evidence);
   }
-  const section = loadRebuildPlan(REPO_ROOT, 'staging');
+  const section = staging;
+  const plan = { environments: { staging: { function_name: raw.environments.staging.function_name, ...staging } } };
   const CHANGED = ['email-templates.mjs'];
   assert.deepEqual(Object.keys(section.members), CHANGED);
   assert.deepEqual(section.added, {});
@@ -1982,10 +1985,91 @@ test('the staging plan section accepts inspect run 45659053880 and records apply
   // The plan as committed makes the inspected live package READY, not BLOCKED; another live hash is a collision.
   const live = Object.fromEntries(CHANGED.map((name) => [name, section.members[name].live_sha256]));
   const candidate = Object.fromEntries(CHANGED.map((name) => [name, section.members[name].accepted_sha256]));
+  const result = evaluateRebuild({ plan, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.details.state, 'READY');
+  const drifted = evaluateRebuild({ plan, environment: 'staging', liveMemberHashes: { ...live, 'email-templates.mjs': 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(drifted.ok, false);
+  assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
+  assert.deepEqual(drifted.details.problems.map((p) => p.reason), ['live_mismatch']);
+  // Another changed member still blocks.
+  const extra = evaluateRebuild({ plan, environment: 'staging', liveMemberHashes: { ...live, 'workflow-rpc.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'workflow-rpc.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(extra.ok, false);
+  assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
+  assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
+});
+
+test('the staging plan section accepts inspect run 47203539094: the invoice resend and push sender rebuild (1 changed, 0 added, 0 removed)', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const staging = raw.environments.staging;
+  const eleventh = staging.history[10];
+  // Accepted from the inspect, not applied: the apply needs the owner's exact phrase.
+  assert.equal(staging.status, 'accepted');
+  assert.equal(staging.applied, undefined);
+  assert.equal(staging.inspect.run_id, '47203539094');
+  assert.equal(staging.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47203539094');
+  assert.equal(staging.inspect.main_commit, '38c58bff65099102cd37160103b7062f09242000');
+  assert.equal(staging.inspect.live_code_sha256, '6L99i/2gPKo1y7T80da2JZPEFZxxVmDdB8uxNB9H690=');
+  assert.equal(staging.inspect.live_revision_id, 'fac0ea47-01fe-4e73-91c4-55e2c6e25ce9');
+  assert.equal(staging.inspect.candidate_zip_sha256, 'd37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599');
+  assert.equal(staging.inspect.live_member_count, 6793);
+  assert.equal(staging.inspect.candidate_member_count, 6793);
+  assert.equal(staging.inspect.same, 216);
+  assert.equal(staging.inspect.changed, 1);
+  assert.equal(staging.inspect.added, 0);
+  assert.equal(staging.inspect.removed, 0);
+  assert.deepEqual(staging.inspect.dependency_counts, { live: 54, candidate: 54 });
+  // The package the rebuild starts from is not the eleventh rebuild's own: guarded staging overlays changed it since
+  // (the SQL 176 validator, the push sender's three members).
+  assert.equal(eleventh.inspect.run_id, '45659053880');
+  assert.equal(eleventh.applied.run_id, '45664041653');
+  assert.notEqual(staging.inspect.live_code_sha256, eleventh.applied.code_sha256_after);
+  for (const evidence of ['Carry both', 'cfeb2ff47', 'resend invoices', '#2161', 'build the push sender', 'do_not_overlay', '144601404028', '47198202951', '47198477077', '47198779715', '#2162', 'history[10]', 'BLOCKED', 'Planning only until applied', 'Not verified by this record']) {
+    assert.ok(staging.inspect.notes.includes(evidence), evidence);
+  }
+  const section = loadRebuildPlan(REPO_ROOT, 'staging');
+  const CHANGED = ['invoice-provider.mjs'];
+  assert.deepEqual(Object.keys(section.members), CHANGED);
+  assert.deepEqual(section.added, {});
+  assert.deepEqual(section.removed, {});
+  assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
+  // Accepted is main's bytes; live is what the inspect printed (the money-write flag bytes main had before the resend).
+  const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
+  const INSPECTED = {
+    'invoice-provider.mjs': ['27ee5709505eace64dc9a47fbbeee1eab9050922a11cc5f8431172f8ddcabf6e', '083b286dc42d35cb312dba4f383bf28b608e9946a46ed60824c3934a92556d21'],
+  };
+  for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
+    assert.equal(section.members[name].accepted_sha256, accepted, name);
+    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    assert.equal(section.members[name].live_sha256, live, name);
+    assert.equal(CHANGED_SINCE_SECOND_REBUILD[name], 'changed', name);
+    assert.ok(CHANGED_SINCE_FOURTH_PRODUCTION_REBUILD.has(name), name);
+  }
+  // Not an overlay member: a rebuild is the only way it reaches a function. The push sender's index.mjs is never overlaid
+  // in production either; staging already has it (and apns.mjs, push-sender.mjs) from its overlays, so they are same here.
+  const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  for (const name of CHANGED) {
+    assert.equal(overlayPlan.members[name], undefined, name);
+    assert.equal(overlayPlan.order.includes(name), false, name);
+  }
+  assert.ok(overlayPlan.do_not_overlay.includes('index.mjs'));
+  assert.ok(CHANGED_SINCE_TENTH_SECTION.has('index.mjs'));
+  // No production section lists main's bytes of any of them (an earlier section recorded older invoice-provider.mjs bytes):
+  // production has none of these bytes.
+  const onMain = Object.fromEntries(['invoice-provider.mjs', 'apns.mjs', 'push-sender.mjs', 'index.mjs'].map((name) => [name, sha256(fs.readFileSync(path.join(apiRoot, name)))]));
+  for (const production of [raw.environments.production, ...raw.environments.production.history]) {
+    for (const [name, bytes] of Object.entries(onMain)) {
+      assert.notEqual(production.members[name]?.accepted_sha256, bytes, name);
+      assert.notEqual(production.added[name], bytes, name);
+    }
+  }
+  // The plan as committed makes the inspected live package READY, not BLOCKED; another live hash is a collision.
+  const live = Object.fromEntries(CHANGED.map((name) => [name, section.members[name].live_sha256]));
+  const candidate = Object.fromEntries(CHANGED.map((name) => [name, section.members[name].accepted_sha256]));
   const result = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(result.ok, true, result.message);
   assert.equal(result.details.state, 'READY');
-  const drifted = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'email-templates.mjs': 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const drifted = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'invoice-provider.mjs': 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(drifted.ok, false);
   assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
   assert.deepEqual(drifted.details.problems.map((p) => p.reason), ['live_mismatch']);
@@ -2413,7 +2497,8 @@ test('the production history keeps the tenth section (inspect 45630323564, apply
 test('the production plan section accepts inspect run 45664834020 and records apply 45672485106: the endorsement request email wording rebuild (1 changed, 0 added, 0 removed), the candidate staging applied and verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
-  const staging = raw.environments.staging;
+  // The staging eleventh section is history[10] since the twelfth (inspect 47203539094, the invoice resend and the push sender).
+  const staging = raw.environments.staging.history[10];
   const tenth = production.history[9];
   // Applied 2026-11-25 (run 45672485106) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the staging
   // reference the section names.
@@ -2880,7 +2965,7 @@ test('vendor payments API (2026-11-13): its three REPLACEs went through the prod
   assert.equal(raw.environments.staging.history[7].status, 'applied');
   // The production eighth section is history[7] since the ninth (inspect 44152135321), which lists none of them either.
   assert.equal(raw.environments.production.history[7].status, 'applied');
-  for (const [environment, section] of [['staging', raw.environments.staging.history[7]], ['staging ninth', raw.environments.staging.history[8]], ['staging tenth', raw.environments.staging.history[9]], ['staging eleventh', raw.environments.staging], ['production', raw.environments.production.history[7]], ['production ninth', raw.environments.production.history[8]], ['production tenth', raw.environments.production.history[9]], ['production eleventh', raw.environments.production]]) {
+  for (const [environment, section] of [['staging', raw.environments.staging.history[7]], ['staging ninth', raw.environments.staging.history[8]], ['staging tenth', raw.environments.staging.history[9]], ['staging eleventh', raw.environments.staging.history[10]], ['staging twelfth', raw.environments.staging], ['production', raw.environments.production.history[7]], ['production ninth', raw.environments.production.history[8]], ['production tenth', raw.environments.production.history[9]], ['production eleventh', raw.environments.production]]) {
     for (const name of REPLACES) {
       assert.equal(section.members[name], undefined, `${environment} ${name}`);
       assert.equal(section.added[name], undefined, `${environment} ${name}`);
