@@ -488,14 +488,9 @@ function InvoiceActions({
           </DropdownMenuItem>
         )}
         {(inv.public_token || inv.payment_link_url) && (
-          <>
-            <DropdownMenuItem onClick={() => copyLink(brandedInvoiceUrl(inv))}>
-              <Link2 className="mr-2 h-4 w-4" /> Copy payment link
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => window.open(brandedInvoiceUrl(inv), "_blank", "noopener")}>
-              <FileText className="mr-2 h-4 w-4" /> Open invoice page
-            </DropdownMenuItem>
-          </>
+          <DropdownMenuItem onClick={() => copyLink(brandedInvoiceUrl(inv))}>
+            <Link2 className="mr-2 h-4 w-4" /> Copy payment link
+          </DropdownMenuItem>
         )}
         {inv.status !== "paid" && inv.status !== "canceled" && (
           <DropdownMenuItem className="text-destructive" onClick={() => cancelInvoice.mutate(inv.id)}>
