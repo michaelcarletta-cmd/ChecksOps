@@ -102,8 +102,8 @@ test('APNs secret: field aliases, literal \\n, bare base64 key; missing and malf
   assert.doesNotMatch(JSON.stringify(missing), /KEY1234567|hunter2/);
   assert.equal(parseApnsSecret('not json').error, 'apns_secret_not_json');
   assert.equal(parseApnsSecret(JSON.stringify({ team_id: 'TEAM123456', key_id: 'KEY1234567', private_key: 'garbage' })).error, 'apns_private_key_unreadable');
-  const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
-  assert.equal(parseApnsSecret(JSON.stringify({ team_id: 'TEAM123456', key_id: 'KEY1234567', private_key: rsa })).error, 'apns_private_key_not_ec');
+  const notEc = crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' });
+  assert.equal(parseApnsSecret(JSON.stringify({ team_id: 'TEAM123456', key_id: 'KEY1234567', private_key: notEc })).error, 'apns_private_key_not_ec');
   assert.equal(parseApnsSecret(JSON.stringify({ team_id: 'team', key_id: 'KEY1234567', private_key: PEM })).error, 'apns_ids_malformed');
   assert.deepEqual(APNS_SECRET_IDS, { production: 'checksops/production/apns', staging: 'checksops/staging/apns' });
 });
