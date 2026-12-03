@@ -14,7 +14,7 @@
  *     the same pre-state (run 47102815772) as its acceptance; it is in step with the staging pin, the one-shot, the
  *     bypass inventory and the test lists;
  *   - predecessor SQL 171 (device_push_tokens), supersedes nothing; one new table, eleven functions and five triggers on
- *     existing tables; no overlay plan entry; the runbook, one-shot doc and README name it;
+ *     existing tables; the overlay plan holds only the DB validator on it; the runbook, one-shot doc and README name it;
  *   - the pending (pre-authorization) pin refuses before connecting; the committed pin allows only the manifest bound
  *     to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
  *     and refuses with execute false, another live hash, another staging reference or a wrong phrase; the CLI spends no
@@ -243,7 +243,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-03
   }
 });
 
-test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one table, eleven functions and five triggers on existing tables; no overlay plan entry; the runbook, one-shot doc and README name it', () => {
+test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one table, eleven functions and five triggers on existing tables; the overlay plan holds only the DB validator on it; the runbook, one-shot doc and README name it', () => {
   const spec = RELEASE_SQL_SPECS[KEY];
   assert.deepEqual(spec.predecessors, ['sql171']);
   for (const absent of ['supersedes', 'refuse_after', 'runs_before', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
@@ -269,10 +269,20 @@ test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one t
     'definer_can_write_relations', 'sql176_push_enqueue_failed', 'Nothing is sent by the file', 'No API, Lambda or SPA change is part of this pin', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(text), text);
   }
-  // The sender is a later step: nothing in the overlay plan waits on SQL 176.
+  // The sender is a later step. Only the DB validator waits on SQL 176 (2026-12-03, owner "Yes step 1"): its bytes justify
+  // the five triggers by name (197); SQL 176 is recorded live in production (#2160) and in staging (staging-sql-live.json).
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL176_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /176_push_notification_outbox/);
+  assert.equal(plan.sql_prerequisites?.[SQL176_FILE]?.verified_live, true);
+  assert.ok(plan.sql_prerequisites[SQL176_FILE].evidence.includes('d9476ad4-0f1e-4b83-afb0-b15ea99891b6'));
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL176_FILE), ['db-readonly-validate.mjs']);
+  assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL176_FILE].verified_live, true);
+  const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 197;/);
+  for (const [table, name, fn] of [['check_endorsements', 'aws_push_endorsement_signed', 'aws_push_on_endorsement_signed'],
+    ['signature_signers', 'aws_push_signer_signed', 'aws_push_on_signer_signed'], ['payment_transfers', 'aws_push_transfer_status', 'aws_push_on_transfer_status'],
+    ['check_messages', 'aws_push_check_message', 'aws_push_on_check_message'], ['shared_check_messages', 'aws_push_shared_check_message', 'aws_push_on_shared_check_message']]) {
+    assert.match(validator, new RegExp(`table: '${table}',\\n\\s+trigger: '${name}',\\n\\s+functionName: '${fn}'`));
+  }
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'QUEUE_PUSH_NOTIFICATIONS']) {
     assert.ok(runbook.includes(value), value);

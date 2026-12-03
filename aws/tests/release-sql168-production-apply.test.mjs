@@ -256,14 +256,16 @@ test('order: no predecessor; two new SECURITY DEFINER functions with their ACL a
   // The API calls nothing new. Only the DB validator waits on SQL 168 (2026-11-16, "fix the staging validator"): its
   // bytes justify the two triggers by name (192), so its production REPLACE follows SQL 168's production record. SQL 168
   // is recorded live in production by its record-and-retire change (SSM 6781f116, 2026-11-16), so the validator is no longer
-  // held; in staging it is live too (staging-sql-live.json).
+  // held; in staging it is live too (staging-sql-live.json). Production run 43966510078 applied those bytes; since the SQL 176
+  // validator plan (2026-12-03) the validator's row waits on SQL 176 instead, and nothing waits on SQL 168.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL168_FILE]?.verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL168_FILE].evidence.includes('6781f116-8801-4164-a110-80ccbcb8f437'));
-  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL168_FILE), ['db-readonly-validate.mjs']);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL168_FILE), []);
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/176_push_notification_outbox.sql');
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL168_FILE].verified_live, true);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 192;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 197;/);
   for (const [table, name] of TRIGGERS) {
     assert.match(validator, new RegExp(`table: '${table.replace(/^public\./, '')}',\\n\\s+trigger: '${name}',\\n\\s+functionName: 'aws_mortgage_desk_route_same_agent_trigger'`));
   }

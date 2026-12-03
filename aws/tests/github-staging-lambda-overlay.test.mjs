@@ -509,9 +509,9 @@ test('staging SQL record: every sql_before of the plan has an entry; the pending
   // homeowner link plan, 2026-11-13, moved mortgage-desk-esign.mjs on to SQL 163; SQL 148 since the vendor payments API
   // plan, 2026-11-13, moved workflow-rpc.mjs on to SQL 165; SQL 122 since the desk set monitoring plan, 2026-11-14, moved
   // mortgage-desk-return.mjs on to SQL 166; SQL 121 since the Delete Check keep-charges plan, 2026-11-16, moved workflow.mjs on to
-  // SQL 169).
+  // SQL 169; SQL 168 since the SQL 176 validator plan, 2026-12-03, moved db-readonly-validate.mjs on to SQL 176).
   const released = Object.keys(STAGING_SQL.sql).filter((file) => !required.includes(file)).sort();
-  assert.deepEqual(released, ['aws/workflows/sql/102_platform_owner_tenant_profile.sql', 'aws/workflows/sql/120_usage_events_at_approval_and_send.sql', 'aws/workflows/sql/121_cash_jobs_production_grants.sql', 'aws/workflows/sql/122_mortgage_desk_return_to_tenant.sql', 'aws/workflows/sql/124_mortgage_desk_signature_and_reads.sql', 'aws/workflows/sql/143_mortgage_companies_member_delete_unused.sql', 'aws/workflows/sql/148_second_mortgagee_link.sql', 'aws/workflows/sql/158_mortgage_desk_oversight_and_agent_notes.sql']);
+  assert.deepEqual(released, ['aws/workflows/sql/102_platform_owner_tenant_profile.sql', 'aws/workflows/sql/120_usage_events_at_approval_and_send.sql', 'aws/workflows/sql/121_cash_jobs_production_grants.sql', 'aws/workflows/sql/122_mortgage_desk_return_to_tenant.sql', 'aws/workflows/sql/124_mortgage_desk_signature_and_reads.sql', 'aws/workflows/sql/143_mortgage_companies_member_delete_unused.sql', 'aws/workflows/sql/148_second_mortgagee_link.sql', 'aws/workflows/sql/158_mortgage_desk_oversight_and_agent_notes.sql', 'aws/workflows/sql/168_mortgage_desk_same_agent_new_check.sql']);
   for (const file of released) {
     assert.equal(STAGING_SQL.sql[file].verified_live, true, file);
     assert.equal(PLAN.sql_prerequisites[file]?.verified_live, true, file);
