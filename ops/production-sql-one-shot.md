@@ -155,7 +155,12 @@ An unexpected exception also ends in one failure summary:
   before anything else.
 
 1. **Pin.** Refuses unless the pin has `execute: true`, a staging acceptance
-   (`ok: true` plus a reference) and an authorization phrase. SQL 175's pin is `execute: false`
+   (`ok: true` plus a reference) and an authorization phrase. SQL 176's pin is `execute: true`
+   (owner-approved pin change of 2026-12-03: the read-only production inspect of 2026-12-03, SSM
+   `8b709132-d370-4138-bc6e-a95775766652`, recorded as its pre-state, the same pre-state staging had, on its
+   guarded staging apply run 47102815772; see `ops/production-sql-176-apply.md`) until its
+   record-and-retire change; the production apply still needs the owner's words for that run.
+   SQL 175's pin is `execute: false`
    again since its 2026-12-02 apply (owner statement "ADD_TENANT_COMPANY_TYPE"; see
    `ops/production-sql-175-apply.md`).
    SQL 174's pin is `execute: false`
