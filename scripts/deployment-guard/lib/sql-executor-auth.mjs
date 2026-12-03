@@ -4107,9 +4107,9 @@ export const AUTHORIZED_SQL175_TENANT_COMPANY_TYPE = Object.freeze({
 // (the owner-only internal insert, two invoker helpers and five SECURITY DEFINER trigger functions; the sender's
 // aws_push_outbox_claim, aws_push_outbox_finish and aws_push_remove_tokens, EXECUTE checksops and the owner) and five AFTER
 // triggers on check_endorsements, signature_signers, payment_transfers, check_messages and shared_check_messages. Nothing
-// is sent by the file (the sender Lambda is a later, separate step). Predecessor SQL 171 (device_push_tokens). Pending
-// until a reviewed pin change records a staging read-live; staging wave 68 when approved
-// (ops/production-sql-176-apply.md).
+// is sent by the file (the sender Lambda is a later, separate step). Predecessor SQL 171 (device_push_tokens). Staging
+// apply authorized (wave 68) from staging read-live run 47025002804: the table, the functions and the triggers absent,
+// equal to the derived pre-state (ops/production-sql-176-apply.md).
 export const AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX = Object.freeze({
   key: 'sql176',
   filename: 'aws/workflows/sql/176_push_notification_outbox.sql',
@@ -4117,9 +4117,12 @@ export const AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '413422ef7e155bc7fe1d1d158c4521e2e91fbec9',
   source_sha256: '16425f80efb4bc023c97a74ce3c29ccca9e1d96005b0d65ab12a16cbf54ac21d',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-03: staging apply (wave 68) from staging read-live run 47025002804',
+  execute: true,
+  // Staging read-live run 47025002804 (main 51a76803e, executor deploy run 47024557448): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors { sql171: true }. Equal to the derived pre-state
+  // (the table, the eleven functions and the five triggers absent).
+  expected_live_definition_sha256: 'dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f',
   // Code-derived: releaseIntendedHash('sql176', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e',
   // The file creates these functions and sets their ACL.
