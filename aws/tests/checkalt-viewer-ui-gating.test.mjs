@@ -168,6 +168,19 @@ test('Check detail hides the Check Alt Deposit button from viewers and shared-ch
   assert.match(src, /<CheckAltAccessNote\s+state=\{checkAltDepositAccess\}\s+action="deposit"/);
 });
 
+test('Ready for Deposit bulk deposit is gated like the per-check Deposit button', () => {
+  const src = sourceOf('src/pages/CheckCommandCenter.tsx');
+  // Operators of this organization only, CheckAlt on for it, and deposits switched on.
+  assert.match(src, /const canBulkDeposit = SHOW_CHECKALT && bulkCheckAltEnabledRaw && !!tenantId && bulkCheckAltAccess\.canOperateIn\(tenantId\);/);
+  assert.match(src, /disabled=\{bulkRunning \|\| !canBulkDeposit \|\| !bulkDepositsEnabled \|\| inLane\.length === 0\}/);
+  assert.equal(count(src, 'onClick={() => runBulkDeposit(depositable)}'), 1);
+  assert.match(src, /\{activeTab === "ready" && \(\s*<Button/);
+  // A check another organization shared is never deposited by this one.
+  assert.match(src, /owned: !\(c as \{ _shared\?: boolean \}\)\._shared && c\.tenant_id === tenantId,/);
+  // The same orchestrator as the Deposit button: preflight, two-factor, submit.
+  assert.match(src, /runCheckAltDepositClick\(checkId, \{ apiBaseUrl: awsApiBaseUrl\(\), requireStepUp: requireBulkStepUp \}\)/);
+});
+
 test('Deposit operations hide Check Alt Submit/Resubmit Deposit from viewers', () => {
   const src = sourceOf('src/components/deposit-ops/DepositOperationsConsole.tsx');
   assert.match(src, /const canOperateCheckAlt = checkAltAccess\.canOperateIn\(tenantId\);/);
@@ -198,7 +211,9 @@ test('Check Alt submit/approve/poll call sites in the SPA are exactly the known 
       'checkalt-poll-status': 4,
     },
     'src/components/deposit-ops/DepositOperationsConsole.tsx': { runCheckAltDepositClick: 2 },
-    'src/pages/CheckCommandCenter.tsx': { runCheckAltDepositClick: 2 },
+    // The check panel's Deposit button (import + call), and the Ready for Deposit lane's
+    // "Deposit N checks" bulk action (owner 2026-12-03, CheckAlt chosen by the owner).
+    'src/pages/CheckCommandCenter.tsx': { runCheckAltDepositClick: 3 },
   };
   const found = {};
   const walk = (dir) => {
