@@ -103,6 +103,9 @@ const resend = (client, fetchImpl, sendEmail) => {
   }));
 };
 
+/** Every href in the email, so a link is compared whole, never as a substring. */
+const hrefs = (html) => [...String(html).matchAll(/href="([^"]*)"/g)].map((m) => m[1].replace(/&amp;/g, "&")).filter((h) => /^https?:/.test(h));
+
 const mailer = (result = { deliveredCount: 1, sunkCount: 0 }) => {
   const sent = [];
   return { sent, send: async (mail) => { sent.push(mail); return result; } };
@@ -124,7 +127,7 @@ test('resend of an invoice the provider already sent: emailed by ChecksOps, no p
     assert.equal(message.to, 'pat@example.com');
     assert.equal(message.tenantId, TENANT);
     assert.equal(message.subject, 'Acme Roofing: Invoice INV-1042 ($1,250.00 due)');
-    assert.ok(message.html.includes(PAY_LINK), 'the provider-hosted link when there is no custom domain');
+    assert.deepEqual([...new Set(hrefs(message.html))], [PAY_LINK], 'the provider-hosted link when there is no custom domain');
     assert.ok(message.text.includes('Amount due: $1,250.00, due 2026-12-15.'));
     assert.doesNotMatch(`${message.subject} ${message.text}`, /\bmoov\b(?!\.money)/i);
     // Logged as a resend, sent_at kept.
@@ -211,8 +214,7 @@ test('a custom domain sends the customer to the branded invoice page', async () 
   const mail = mailer();
   const result = await resend(client, provider({ invoiceID: MOOV_INVOICE, status: 'unpaid', paymentLinkURL: PAY_LINK }).fetchImpl, mail.send);
   assert.equal(result.success, true, JSON.stringify(result));
-  assert.ok(mail.sent[0].html.includes('https://pay.acme.com/invoice/tok_abc'));
-  assert.equal(mail.sent[0].html.includes(PAY_LINK), false);
+  assert.deepEqual([...new Set(hrefs(mail.sent[0].html))], ['https://pay.acme.com/invoice/tok_abc']);
 });
 
 test('the email escapes what the invoice says', () => {
