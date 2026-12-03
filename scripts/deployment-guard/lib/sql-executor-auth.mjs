@@ -4146,8 +4146,8 @@ export const AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX = Object.freeze({
 // it from platform admin compliance and docs for the tenant"). public.payment_provider_methods gains
 // account_number_ciphertext and routing_number_ciphertext (nullable text, KMS ciphertext only: CHECK NULL or
 // 'kms:v1:%'). No function, policy, trigger, grant or row change. Predecessor SQL 91 (routing_last_four).
-// Pending until a reviewed pin change records a staging read-live; staging wave 69 when approved
-// (ops/production-sql-177-apply.md).
+// Staging apply authorized (wave 69) from staging read-live run 47222044244: both columns and both CHECKs absent, equal
+// to the derived pre-state (ops/production-sql-177-apply.md).
 export const AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT = Object.freeze({
   key: 'sql177',
   filename: 'aws/workflows/sql/177_bank_account_number_ciphertext.sql',
@@ -4155,9 +4155,12 @@ export const AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '50531bd322e655884d72ea0c4a9986d10bd55959',
   source_sha256: '3f32d5e96a5bb07ace28756c58fde0f30be3f5a8e8f6bf9a6de2e7f903a4cc8e',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-03: staging apply (wave 69) from staging read-live run 47222044244',
+  execute: true,
+  // Staging read-live run 47222044244 (main 7084b289c, executor deploy run 47221422395): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors { sql91: true }. Equal to the derived pre-state
+  // (both columns and both CHECKs absent).
+  expected_live_definition_sha256: '963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f',
   // Code-derived: releaseIntendedHash('sql177', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc',
   // The file creates, replaces and sets the ACL of no function.
