@@ -554,6 +554,19 @@ export const handler = async (event) => {
     });
   }
 
+  // Push sender (push-sender.mjs): EventBridge Scheduler direct invocation of job 'push-send' only.
+  if (path === '/scheduled/push-send') {
+    const { handlePushSendJob, isPushSendInvocation } = await import('./push-sender.mjs');
+    if (isPushSendInvocation(event)) {
+      const sent = await handlePushSendJob(event);
+      return json(sent.statusCode || (sent.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...sent,
+      });
+    }
+  }
+
   // Non-financial Class A scheduled jobs (EventBridge → shared secret).
   if (path.startsWith('/scheduled')) {
     const { handleScheduledRequest } = await import('./scheduled.mjs');
