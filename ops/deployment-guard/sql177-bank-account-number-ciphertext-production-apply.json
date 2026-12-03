@@ -1,0 +1,64 @@
+{
+  "id": "sql177-bank-account-number-ciphertext-production-apply",
+  "migration": "sql177",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/177_bank_account_number_ciphertext.sql",
+  "migration_id": "177_bank_account_number_ciphertext",
+  "staging_pin_commit": "50531bd322e655884d72ea0c4a9986d10bd55959",
+  "source_sha256": "3f32d5e96a5bb07ace28756c58fde0f30be3f5a8e8f6bf9a6de2e7f903a4cc8e",
+  "function_identities": [],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc",
+  "authorization_phrase": "STORE_BANK_NUMBER_CIPHERTEXT",
+  "predecessors": [
+    "sql91"
+  ],
+  "order_note": "Predecessor SQL 91 (applied to production, pin retired): SQL 91 adds public.payment_provider_methods.routing_last_four, which SQL 177 requires with the table; the file refuses (55000 sql177_prerequisite_missing) without them, and the engine refuses SQL 177 (predecessors_applied) unless SQL 91 reads applied. SQL 91 fingerprints only its own routing_last_four column and CHECK on this table, so SQL 177 leaves SQL 91's fingerprint as it is and supersedes, replaces and refuses after nothing; nothing names it. Owner 2026-12-03: \"I send a form directly to check alt which is why i need to see the EIN, account and routing number. I cant view it in Moov so i need to be able to see it from platform admin compliance and docs for the tenant\". Moov returns only the last four digits of an account number once a bank is added, so the full numbers must be kept when they are entered, encrypted as the EIN already is (moov_onboarding_profiles.ein_ciphertext, SQL 91: KMS with the onboarding PII key, bound to the tenant and the field, stored as 'kms:v1:...'). New objects: the columns public.payment_provider_methods.account_number_ciphertext and routing_number_ciphertext (text, nullable, no default, no column grant; every existing row reads NULL) and the CHECKs payment_provider_methods_account_number_ciphertext_check and payment_provider_methods_routing_number_ciphertext_check (each column NULL or LIKE 'kms:v1:%', the rule of moov_onboarding_profiles_ein_ciphertext_check, so a plaintext number is refused). No function, policy, trigger, RLS setting or grant change: SQL 105's table grants cover the new columns and SQL 91's policies stay the write boundary. No row is written. The file refuses (55000) sql177_prerequisite_missing (the table, its routing_last_four column, role checksops or authenticated) and sql177_unexpected_column (a column of either name that is not a nullable text column with no default; the engine's added_columns_absent_or_intended). The applying login must own payment_provider_methods (altered_relations_owned_by_login: ALTER TABLE needs the owner). Expected pre-state in both environments: both columns and both CHECKs absent (release sql177 v1: 963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f, releaseStateHash('sql177', {}), read back on PostgreSQL 16 by aws/tests/release-sql177-executor.test.mjs). No API, Lambda or SPA change is part of this pin: writing the ciphertext when a bank is added, the platform owner's audited reveal and the Compliance & Docs screen are later, separate steps.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql177-bank-account-number-ciphertext-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql177-bank-account-number-ciphertext",
+    "one_shot_migration": "sql177",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-177-apply.md",
+    "tests": [
+      "aws/tests/release-sql177-executor.test.mjs",
+      "aws/tests/release-sql177-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql177-bank-account-number-ciphertext-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 177: sql177-bank-account-number-ciphertext-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql177-bank-account-number-ciphertext); production-sql-one-shot.mjs --migration sql177. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two columns (type, NOT NULL, default, column ACL) and the two CHECK definitions. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 177 yet. Expected: prerequisites_missing [], predecessors { sql91: true }, both columns and both CHECKs absent, payment_provider_methods owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql177: 963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f (everything absent, releaseStateHash('sql177', {}), read back on PostgreSQL 16 by aws/tests/release-sql177-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (either column or CHECK present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc",
+    "note": "public.payment_provider_methods.account_number_ciphertext and routing_number_ciphertext (text, nullable, no default, no column grant) and the CHECKs payment_provider_methods_account_number_ciphertext_check, CHECK (((account_number_ciphertext IS NULL) OR (account_number_ciphertext ~~ 'kms:v1:%'::text))), and payment_provider_methods_routing_number_ciphertext_check, CHECK (((routing_number_ciphertext IS NULL) OR (routing_number_ciphertext ~~ 'kms:v1:%'::text))), both validated. No other function, table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql177', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 177 (choice sql177-bank-account-number-ciphertext) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql177-bank-account-number-ciphertext-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

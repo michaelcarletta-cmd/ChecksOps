@@ -136,9 +136,9 @@ test('pin: SQL 116 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.supersedes, ['sql91']);
   assert.equal(spec.runs_before, undefined);
   assert.equal(spec.refuse_after, undefined);
-  // Only SQL 116 supersedes SQL 91; SQL 104, 105 and 109 keep SQL 91 as their predecessor.
+  // Only SQL 116 supersedes SQL 91; SQL 104, 105, 109 and 177 keep SQL 91 as their predecessor.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql91')), [KEY]);
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes('sql91')), ['sql104', 'sql105', 'sql109', KEY]);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes('sql91')), ['sql104', 'sql105', 'sql109', KEY, 'sql177']);
   // Nothing in the release refuses after SQL 116, supersedes it or needs it.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)

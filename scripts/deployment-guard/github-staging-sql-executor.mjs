@@ -180,6 +180,7 @@ export const MIGRATIONS = Object.freeze({
   'sql174-checkalt-reset-stranded-attempt': RELEASE_2026_10_17_PENDING_SQL_PINS.sql174,
   'sql175-tenant-company-type': RELEASE_2026_10_17_PENDING_SQL_PINS.sql175,
   'sql176-push-notification-outbox': RELEASE_2026_10_17_PENDING_SQL_PINS.sql176,
+  'sql177-bank-account-number-ciphertext': RELEASE_2026_10_17_PENDING_SQL_PINS.sql177,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;
