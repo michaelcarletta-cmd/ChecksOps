@@ -216,10 +216,37 @@ export const POST_RESTORE_PUBLIC_TRIGGERS = Object.freeze([
     table: 'check_intake_items',
     trigger: 'aws_check_claim_route_same_agent',
     functionName: 'aws_mortgage_desk_route_same_agent_trigger',
+  }),  // SQL 176 (176_push_notification_outbox.sql), applied to staging 2026-12-03 (run 47102815772, wave 68) and production
+  // 2026-12-03 (SSM d9476ad4-0f1e-4b83-afb0-b15ea99891b6, #2160): a signature, a transfer status change and a check message
+  // queue a phone notification in push_outbox.
+  Object.freeze({
+    table: 'check_endorsements',
+    trigger: 'aws_push_endorsement_signed',
+    functionName: 'aws_push_on_endorsement_signed',
+  }),
+  Object.freeze({
+    table: 'signature_signers',
+    trigger: 'aws_push_signer_signed',
+    functionName: 'aws_push_on_signer_signed',
+  }),
+  Object.freeze({
+    table: 'payment_transfers',
+    trigger: 'aws_push_transfer_status',
+    functionName: 'aws_push_on_transfer_status',
+  }),
+  Object.freeze({
+    table: 'check_messages',
+    trigger: 'aws_push_check_message',
+    functionName: 'aws_push_on_check_message',
+  }),
+  Object.freeze({
+    table: 'shared_check_messages',
+    trigger: 'aws_push_shared_check_message',
+    functionName: 'aws_push_on_shared_check_message',
   }),
 ]);
 
-export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 192;
+export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 197;
 
 const unqualified = (value) => {
   const text = String(value || '');

@@ -151,6 +151,10 @@
     "aws/workflows/sql/175_tenant_company_type.sql": {
       "verified_live": true,
       "evidence": "Guarded staging SQL executor apply of sql175-tenant-company-type on 2026-12-02 (run 46881135966, job 143460196530, main c65bca613, wave 67, executor deploy run 46804932547; read-live run 46882035713 already_applied true): receipt before d62217e1\u2026, after d9ca9b37\u2026 = the pin's intended_replacement_sha256; precondition_failures [], prerequisites_missing []."
+    },
+    "aws/workflows/sql/176_push_notification_outbox.sql": {
+      "verified_live": true,
+      "evidence": "Guarded staging SQL executor apply of sql176-push-notification-outbox on 2026-12-03 (run 47102815772, job 144240703664, main 7cedf5183, wave 68, executor deploy run 47097764473; read-live run 47103302786 already_applied true): receipt before dafeaded\u2026, after 79d2a4be\u2026 = the pin's intended_replacement_sha256; precondition_failures []. Recorded as staging_acceptance in ops/deployment-guard/sql176-push-notification-outbox-production-apply.json."
     }
   }
 }

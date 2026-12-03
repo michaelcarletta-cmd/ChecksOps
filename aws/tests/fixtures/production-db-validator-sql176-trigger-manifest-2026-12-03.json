@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-db-validator-sql176-trigger",
+  "authorization": "Pending owner review (2026-12-03). Planning only: nothing is live or verified in production. The production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "SQL 176 (176_push_notification_outbox.sql) adds five public triggers: check_endorsements.aws_push_endorsement_signed, signature_signers.aws_push_signer_signed, payment_transfers.aws_push_transfer_status, check_messages.aws_push_check_message and shared_check_messages.aws_push_shared_check_message. Applied to staging 2026-12-03 (apply run 47102815772, wave 68, read-live run 47103302786 already_applied true) and production 2026-12-03 (SSM d9476ad4-0f1e-4b83-afb0-b15ea99891b6, recorded #2160); the apply's unrelated catalog counts recorded 192 public triggers before it. Owner 2026-12-03: \"Yes step 1\" (fix the validator before the push sender staging overlay). Observed 2026-12-03: the guarded staging Lambda overlay inspects of apns.mjs (run 47191606431) and index.mjs (run 47191636412, main 9dbc93402) read the expected live members and failed their public smoke: /health and /db-health 200, /db-readonly-validate 503 unhealthy; production https://checksops.com/prep/db-readonly-validate also answered 503 unhealthy (/health and /db-health 200). The smoke withholds the response body, so the count the validator read was not observed; SQL 176's five triggers are the public triggers both databases gained since the SQL 168 validator bytes (bdb818b5, the named 192-set) went live. These bytes add SQL 176's five triggers to the justified set and raise EXPECTED_PUBLIC_TRIGGERS to 197. REPLACE db-readonly-validate.mjs bdb818b5 -> 9ee50881: live_sha256 is the SQL 168 validator bytes production applied (previous_manifest, the applied record). sql_before is SQL 176, recorded verified live in production (sql_prerequisites) and in staging (ops/deployment-guard/staging-sql-live.json). Whether these bytes bring /db-readonly-validate to 200 is not verified: it must be observed after each apply. A read-only overlay inspect must confirm the live member before any apply.",
+  "members": {
+    "db-readonly-validate.mjs": {
+      "live_sha256": "bdb818b523c20c95544c5f3b1d5d144fa7f5cd649e55cf2713f7f24454e4549e",
+      "accepted_sha256": "9ee508817c227d13600c5259e0018bbb0c1426e275aeee02e1a60bee81d32faa",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql168-trigger-applied-manifest-2026-11-16.json"
+    }
+  }
+}
