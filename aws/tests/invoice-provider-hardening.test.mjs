@@ -256,8 +256,10 @@ test('M2: send refuses an invoice that was already sent (resend is the path for 
     assert.equal(client.calls.some((c) => /UPDATE public\.moov_invoices/.test(c.sql)), false);
   }
   {
+    // Resend PATCHes only an invoice the provider still holds as a draft (it refuses unpaid -> unpaid);
+    // a provider-sent invoice is emailed by ChecksOps (invoice-resend.test.mjs).
     const client = store({ invoices: [sentRow] });
-    const { fetchImpl, calls } = provider();
+    const { fetchImpl, calls } = provider([{ match: `/invoices/${MOOV_INVOICE}`, method: 'GET', body: { invoiceID: MOOV_INVOICE, status: 'draft' } }]);
     const result = await act(client, { action: 'resend', invoice_id: INVOICE_ROW }, fetchImpl);
     assert.equal(result.success, true, JSON.stringify(result));
     assert.equal(calls.filter((c) => c.method === 'PATCH').length, 1);

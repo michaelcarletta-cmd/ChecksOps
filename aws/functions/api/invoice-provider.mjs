@@ -2,7 +2,12 @@
  * Provider-backed Invoice lifecycle recovered from INV3/INV6.
  * Create/reuse Moov customer → create Moov invoice → persist moov_invoices
  * with durable moov_invoice_id, payment_link_url, public_token, provider metadata.
- * Send/resend = PATCH { status: 'unpaid' } (the proven customer-email transition).
+ * Send = PATCH { status: 'unpaid' } (the proven customer-email transition). The provider accepts that
+ * only while its invoice is a draft ("An invoice status can only be set to unpaid if it is in draft
+ * status"), so resend PATCHes only an invoice the provider still holds as a draft; an invoice it has
+ * already sent is emailed to the customer again by ChecksOps (SES, the tenant's sender and branding),
+ * with the same link the Invoices page copies (owner 2026-12-03: "i also need to be able to resend
+ * invoices").
  * Sync = GET provider invoice and write status/paid_amount/paid_at from provider truth.
  * Does not grant RLS, disable RLS, or fall back to the 5480 local persist path.
  * Does not enable AWS_MOOV_ENABLED or AWS_PROVIDER_EXECUTION_ENABLED.
@@ -13,6 +18,9 @@ import { loadMoovAccount, logPaymentEvent, sanitize } from './providers/parity/d
 import { failClosedMissingAccount, requireMoovProviderEnvironment } from './providers/parity/moov-provider-env.mjs';
 import { MoovError, moovFetch } from './providers/parity/moov-client.mjs';
 import { generatePublicToken } from './invoice-actions.mjs';
+import { sendViaSesOrSink } from './email.mjs';
+import { brandingQuery, emailAssetOrigin, resolveEmailBranding } from './email-branding.mjs';
+import { renderChecksOpsEmail } from './email-layout.mjs';
 import { setMoneyWriteFlag } from './money-write-flag.mjs';
 
 export const INVOICE_API_VERSION = 'v2026.07.00';
@@ -248,7 +256,71 @@ const loadTenantInvoice = async (client, tenantId, invoiceId) => {
   )).rows[0] || null;
 };
 
-export async function runProviderInvoiceAction({ client, body = {}, ctx = {}, fetchImpl } = {}) {
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/**
+ * The link a resent invoice email carries: the same rule as the Invoices page's copy link
+ * (src/pages/payments/InvoicesTab.tsx brandedInvoiceUrl). With a custom domain, the branded
+ * /invoice/<token> page there; without one, the provider-hosted payment link, else the app's own
+ * /invoice/<token> page.
+ */
+export function invoiceCustomerUrl({ publicToken = null, paymentLinkUrl = null, customDomain = null, appOrigin = '' } = {}) {
+  const host = String(customDomain || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const token = publicToken ? encodeURIComponent(String(publicToken)) : null;
+  if (!host) return paymentLinkUrl || (token ? `${String(appOrigin).replace(/\/+$/, '')}/invoice/${token}` : null);
+  if (!token) return paymentLinkUrl || null;
+  return `https://${host}/invoice/${token}`;
+}
+
+const formatUsd = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null;
+};
+
+/** The customer's resent invoice email, in the tenant's branding. Never names the payment provider. */
+export function buildInvoiceResendEmail({ invoice = {}, url, branding = {} } = {}) {
+  const company = String(branding.companyName || 'ChecksOps').slice(0, 120);
+  const number = invoice.invoice_number ? String(invoice.invoice_number).slice(0, 60) : null;
+  const total = Number(invoice.total_amount ?? 0);
+  const paid = Number(invoice.paid_amount ?? 0);
+  const due = Math.max(0, Math.round((total - paid) * 100) / 100);
+  const dueDate = invoice.due_date ? String(invoice.due_date).slice(0, 10) : null;
+  const label = number ? `Invoice ${number}` : 'Your invoice';
+  const paragraphs = [
+    `${company} sent you a reminder about ${number ? `invoice ${number}` : 'your invoice'}.`,
+    invoice.description ? String(invoice.description).slice(0, 300) : null,
+    `Amount due: ${formatUsd(due)}${dueDate ? `, due ${dueDate}` : ''}.`,
+    'Use the button below to view the invoice and pay it online.',
+  ].filter(Boolean);
+  const layout = renderChecksOpsEmail({
+    title: label,
+    preview: `${company}: ${label.toLowerCase()} for ${formatUsd(due)}`,
+    greeting: invoice.customer_name ? `Hi ${String(invoice.customer_name).slice(0, 120)},` : 'Hi,',
+    paragraphs,
+    ctaLabel: 'View and pay invoice',
+    ctaUrl: url,
+    fallbackUrl: url,
+    companySubtitle: branding.companySubtitle || company,
+    primaryColor: branding.primaryColor,
+    logoUrl: branding.logoUrl || null,
+  });
+  return {
+    subject: `${company}: ${label} (${formatUsd(due)} due)`,
+    html: layout.html,
+    text: [label, ...paragraphs, url].join('\n'),
+  };
+}
+
+const loadTenantCustomDomain = async (client, tenantId) => {
+  try {
+    return (await brandingQuery(client, 'invoice_resend_domain',
+      'SELECT custom_domain FROM public.tenants WHERE id = $1::uuid LIMIT 1', [tenantId])).rows[0]?.custom_domain || null;
+  } catch {
+    return null;
+  }
+};
+
+export async function runProviderInvoiceAction({ client, body = {}, ctx = {}, fetchImpl, sendEmail = sendViaSesOrSink } = {}) {
   try {
     const envRes = requireMoovProviderEnvironment(ctx);
     if (!envRes.ok) {
@@ -609,6 +681,86 @@ export async function runProviderInvoiceAction({ client, body = {}, ctx = {}, fe
       }
       if (action === 'send' && row.sent_at) {
         return fail('This invoice was already sent; use resend', 409, { error: 'invoice_already_sent', liveProviderCalled: false, emailed: false });
+      }
+      if (action === 'resend') {
+        // The provider's current invoice decides: a draft is sent below (its first send); anything
+        // else was already sent, and the provider refuses to set it to unpaid again.
+        const current = await moovFetch(
+          `/accounts/${merchantAccountId}/invoices/${row.moov_invoice_id}`,
+          { scopes: invoiceScopes(merchantAccountId), apiVersion: INVOICE_API_VERSION, fetchImpl },
+        );
+        const providerStatus = String(current?.status ?? '').toLowerCase();
+        if (providerStatus && providerStatus !== 'draft') {
+          const refreshed = (await client.query(
+            `UPDATE public.moov_invoices
+             SET status = $2,
+                 invoice_number = $3,
+                 payment_link_url = $4,
+                 paid_amount = $5,
+                 paid_at = $6,
+                 last_synced_at = now(),
+                 provider_metadata = $7::jsonb
+             WHERE id = $1::uuid AND tenant_id = $8::uuid
+             RETURNING *`,
+            [
+              row.id,
+              current.status ?? row.status,
+              current.invoiceNumber ?? row.invoice_number,
+              current.paymentLinkURL ?? row.payment_link_url,
+              current.paidAmount ? invoiceDecimal(current.paidAmount) : Number(row.paid_amount || 0),
+              current.paidOn ?? row.paid_at,
+              JSON.stringify(sanitize(current)),
+              ctx.tenantId,
+            ],
+          )).rows[0] || { ...row, status: current.status ?? row.status };
+          if (providerStatus === 'paid') {
+            return fail('This invoice is already paid', 400, { error: 'invoice_paid', invoice: refreshed, liveProviderCalled: true, emailed: false });
+          }
+          if (providerStatus === 'canceled' || providerStatus === 'void') {
+            return fail('A canceled invoice cannot be resent', 400, { error: 'invoice_canceled', invoice: refreshed, liveProviderCalled: true, emailed: false });
+          }
+          const to = String(refreshed.customer_email || row.customer_email || '').trim().toLowerCase();
+          if (!EMAIL_RE.test(to)) {
+            return fail('This invoice has no customer email address to resend to', 400, { error: 'invoice_customer_email_missing', liveProviderCalled: true, emailed: false });
+          }
+          const url = invoiceCustomerUrl({
+            publicToken: refreshed.public_token || row.public_token,
+            paymentLinkUrl: refreshed.payment_link_url || row.payment_link_url,
+            customDomain: await loadTenantCustomDomain(client, ctx.tenantId),
+            appOrigin: emailAssetOrigin(),
+          });
+          if (!url) {
+            return fail('This invoice has no payment link to resend yet; refresh the invoice and try again', 409, { error: 'invoice_link_missing', liveProviderCalled: true, emailed: false });
+          }
+          const branding = await resolveEmailBranding(client, { tenantId: ctx.tenantId });
+          const mail = buildInvoiceResendEmail({ invoice: refreshed, url, branding });
+          const delivery = await sendEmail({
+            to, subject: mail.subject, html: mail.html, text: mail.text,
+            from: branding.from, replyTo: branding.replyTo,
+            tenantId: ctx.tenantId, messageCategory: 'invoice',
+          });
+          const emailed = (delivery?.deliveredCount || 0) > 0 || (delivery?.sunkCount || 0) > 0;
+          if (!emailed) {
+            return fail('The invoice email could not be sent. Try again in a few minutes.', 502, { error: 'invoice_email_not_sent', liveProviderCalled: true, emailed: false });
+          }
+          await logPaymentEvent(client, {
+            tenant_id: ctx.tenantId,
+            event_type: 'invoice.resent',
+            previous_status: row.status,
+            new_status: refreshed.status,
+            environment,
+            provider_metadata: { invoiceID: row.moov_invoice_id, delivery: 'checksops_email' },
+          });
+          return jsonResult({
+            success: true,
+            invoice: refreshed,
+            liveProviderCalled: true,
+            emailed: true,
+            resentBy: 'checksops_email',
+            idempotent: true,
+            apiVersion: INVOICE_API_VERSION,
+          });
+        }
       }
       const sent = await moovFetch(
         `/accounts/${merchantAccountId}/invoices/${row.moov_invoice_id}`,

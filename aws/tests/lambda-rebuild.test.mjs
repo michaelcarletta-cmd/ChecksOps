@@ -226,12 +226,18 @@ const CHANGED_SINCE_FOURTH_PRODUCTION_REBUILD = new Set([
   // longer refuses a contractor payee. The row expects edd20078, the bytes this rebuild put live (the endorsement
   // link expiry change); before this plan it recorded 7c6ae301, the recording error this section's notes describe.
   'check-endorsement.mjs',
+  // Invoice resend (2026-12-03, owner "i also need to be able to resend invoices"): resend of an invoice the provider
+  // already sent emails the customer from ChecksOps instead of the provider PATCH it refuses. Not an overlay member: it
+  // reaches a function only with a rebuild, whose sections are written from their own inspects.
+  'invoice-provider.mjs',
 ]);
 // Members of the fourth staging section (history[3], inspect 41311016111) that main changed since: the section keeps
 // the accepted hash it recorded as evidence; the new bytes are the fifth staging section's (inspect 43207489743).
 const CHANGED_SINCE_FOURTH_STAGING_SECTION = new Set([
   // Second mortgage company fee (2026-11-11, SQL 153, planning only).
   'mortgage-ops-usage.mjs',
+  // Invoice resend (2026-12-03): the provider-sent invoice is emailed by ChecksOps. Reaches a function only with a rebuild.
+  'invoice-provider.mjs',
 ]);
 // Of those, the members whose overlay REPLACE has since been applied in production and recorded: the row expects main's
 // bytes and names the applied record, whose previous_manifest (the planning manifest) started from the rebuild's bytes.
