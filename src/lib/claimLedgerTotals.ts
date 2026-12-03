@@ -103,6 +103,20 @@ export const claimLedgerReleasedPercent = (insuranceExpected: number, totalRecei
 export const claimLedgerRemaining = (totalExpected: number, totalReceived: number) =>
   Math.max(0, totalExpected - totalReceived);
 
+/**
+ * The Claim Ledger card's Outstanding figure. With the deductible counted it is the ledger's remaining
+ * figure. Without it (a public adjuster does not collect the deductible; owner 2026-12-03: the card
+ * should not show it as outstanding either) it is what insurance has still to release.
+ */
+export const claimLedgerOutstanding = (
+  totalExpected: number,
+  totalDeductible: number,
+  totalReceived: number,
+  includeDeductible: boolean,
+) => includeDeductible
+  ? claimLedgerRemaining(totalExpected, totalReceived)
+  : Math.max(0, cents(claimLedgerInsuranceExpected(totalExpected, totalDeductible)) - cents(n(totalReceived))) / 100;
+
 export interface ClaimLedgerTotals extends ClaimLedgerExpected {
   totalReceived: number;
   remaining: number;

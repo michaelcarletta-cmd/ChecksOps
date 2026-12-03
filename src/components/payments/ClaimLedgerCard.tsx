@@ -13,6 +13,11 @@ import { getDepositLabel } from "@/lib/depositLabel";
 import { fundsReceivedFromScopedIntakeRows } from "@/lib/claimLedgerSync";
 import { claimLedgerExpected, claimLedgerRemaining } from "@/lib/claimLedgerTotals";
 import { claimLedgerInsuranceExpected, claimLedgerReleasedPercent } from "@/lib/claimLedgerTotals";
+import { claimLedgerOutstanding } from "@/lib/claimLedgerTotals";
+import { outstandingDeductibleKey, outstandingShowDeductible, readOutstandingDeductibleChoice } from "@/lib/companyType";
+import { useTenantCompanyType } from "@/lib/tenantCompanyType";
+import { useTenantFilter } from "@/hooks/useTenantFilter";
+import { useAuth } from "@/hooks/useAuth";
 import {
   CLAIM_LEDGER_LINK_RPC,
   CLAIM_LEDGER_NOT_LINKED,
@@ -77,6 +82,14 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
   const [saving, setSaving] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [inspectResult, setInspectResult] = useState<any>(null);
+  // Outstanding follows the viewer's company, as the Checks "Outstanding" tab does: a public adjuster does
+  // not collect the deductible, so it is not outstanding for them. The user's own switch on that tab wins.
+  const { user } = useAuth();
+  const { tenantId: viewerTenantId } = useTenantFilter();
+  const { companyType, isLoading: companyTypeLoading } = useTenantCompanyType(viewerTenantId);
+  const storedDeductible = readOutstandingDeductibleChoice(outstandingDeductibleKey(user?.id));
+  const includeDeductible = outstandingShowDeductible(storedDeductible, companyType);
+  const deductibleChoicePending = companyTypeLoading && storedDeductible !== "1" && storedDeductible !== "0";
   // Linked check Save on the AWS backend: the move the user is asked to confirm, or the rename warning.
   const [relinkPrompt, setRelinkPrompt] = useState<ClaimLedgerRelinkResult | null>(null);
   const [renamePrompt, setRenamePrompt] = useState<ReturnType<typeof claimLedgerRenameWarning>>(null);
@@ -674,8 +687,10 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
   const totalReceived = fundsReceivedFromScopedIntakeRows(siblingChecks);
   const remaining = claimLedgerRemaining(totalExpected, totalReceived);
   // The bar measures what insurance releases: the deductible comes from the homeowner, so it is not
-  // part of the bar's target. Outstanding above still includes it.
+  // part of the bar's target. Outstanding includes it for a contractor and leaves it out for a public adjuster.
   const insuranceExpected = claimLedgerInsuranceExpected(totalExpected, totalDeductible);
+  const outstanding = claimLedgerOutstanding(totalExpected, totalDeductible, totalReceived, includeDeductible);
+  const deductibleLeftOut = !includeDeductible && totalDeductible > 0;
   const pct = claimLedgerReleasedPercent(insuranceExpected, totalReceived);
 
   type CatRow = {
@@ -833,9 +848,12 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
           </div>
           <div className="rounded-md bg-muted/40 p-2">
             <p className="text-[10px] text-muted-foreground tracking-wide">Outstanding</p>
-            <p className={`text-sm font-bold ${remaining === 0 && totalExpected > 0 ? "text-emerald-600" : "text-amber-600"}`}>
-              {fmt(remaining)}
+            <p className={`text-sm font-bold ${outstanding === 0 && totalExpected > 0 ? "text-emerald-600" : "text-amber-600"}`}>
+              {deductibleChoicePending ? "…" : fmt(outstanding)}
             </p>
+            {deductibleLeftOut && !deductibleChoicePending && (
+              <p className="text-[10px] text-muted-foreground">Deductible not included</p>
+            )}
           </div>
         </div>
 
