@@ -30,3 +30,16 @@ export function outstandingShowDeductible(stored: string | null | undefined, com
   if (stored === "0") return false;
   return normalizeCompanyType(companyType) !== "public_adjuster";
 }
+
+/** Where the Outstanding tab keeps this user's own deductible choice in this browser. */
+export const outstandingDeductibleKey = (userId: string | null | undefined) =>
+  `checksops.outstanding.showDeductible.${userId ?? "anonymous"}`;
+
+/** The stored choice ("1", "0") or null; null too when storage cannot be read. Read only, never written here. */
+export function readOutstandingDeductibleChoice(key: string): string | null {
+  try {
+    return globalThis.localStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}

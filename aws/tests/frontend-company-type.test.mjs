@@ -130,6 +130,6 @@ test('Outstanding panel: the company type sets the default, the user\'s choice i
   assert.match(panel, /applyDeductibleChoice\(data\?\.rows \?\? \[\], showDeductible\)/);
   assert.match(panel, /checked=\{showDeductible\}/);
   assert.match(panel, /displayName: displayCase,\s+showDeductible,/);
-  // The Claim Ledger card is not part of this step.
-  assert.doesNotMatch(read('src/components/payments/ClaimLedgerCard.tsx'), /company_type|useTenantCompanyType|companyType/);
+  // The Claim Ledger card follows the same choice (claim-ledger-outstanding-company-type.test.mjs) and never writes it.
+  assert.doesNotMatch(read('src/components/payments/ClaimLedgerCard.tsx'), /localStorage\.setItem\(/);
 });
