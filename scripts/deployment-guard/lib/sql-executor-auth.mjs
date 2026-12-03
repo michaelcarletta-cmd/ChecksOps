@@ -4141,6 +4141,29 @@ export const AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX = Object.freeze({
   ]),
 });
 
+// Bank account and routing number ciphertext staging pin: SQL 177 (owner 2026-12-03: "I send a form directly to check
+// alt which is why i need to see the EIN, account and routing number. I cant view it in Moov so i need to be able to see
+// it from platform admin compliance and docs for the tenant"). public.payment_provider_methods gains
+// account_number_ciphertext and routing_number_ciphertext (nullable text, KMS ciphertext only: CHECK NULL or
+// 'kms:v1:%'). No function, policy, trigger, grant or row change. Predecessor SQL 91 (routing_last_four).
+// Pending until a reviewed pin change records a staging read-live; staging wave 69 when approved
+// (ops/production-sql-177-apply.md).
+export const AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT = Object.freeze({
+  key: 'sql177',
+  filename: 'aws/workflows/sql/177_bank_account_number_ciphertext.sql',
+  migration_id: '177_bank_account_number_ciphertext',
+  // The commit that last authored the file bytes.
+  commit: '50531bd322e655884d72ea0c4a9986d10bd55959',
+  source_sha256: '3f32d5e96a5bb07ace28756c58fde0f30be3f5a8e8f6bf9a6de2e7f903a4cc8e',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql177', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc',
+  // The file creates, replaces and sets the ACL of no function.
+  function_identities: Object.freeze([]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4225,6 +4248,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql174: AUTHORIZED_SQL174_CHECKALT_RESET_STRANDED_ATTEMPT,
   sql175: AUTHORIZED_SQL175_TENANT_COMPANY_TYPE,
   sql176: AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX,
+  sql177: AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4241,7 +4265,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

@@ -11186,6 +11186,67 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.shared_check_messages"
     ]
   },
+  // SQL 177 (owner 2026-12-03: "I send a form directly to check alt which is why i need to see the EIN, account and
+  // routing number. I cant view it in Moov so i need to be able to see it from platform admin compliance and docs for the
+  // tenant"): the full bank account and routing numbers of a Moov bank, kept only as KMS ciphertext ('kms:v1:...', as
+  // SQL 91's ein_ciphertext). public.payment_provider_methods (SQL 91) gains account_number_ciphertext and
+  // routing_number_ciphertext (text, nullable, no default, no column grant: SQL 105's table grants cover them) and the
+  // CHECKs payment_provider_methods_account_number_ciphertext_check and ..._routing_number_ciphertext_check (NULL or
+  // LIKE 'kms:v1:%'; constraint texts as the catalog prints them). No function, policy, trigger, grant or row change.
+  // Predecessor SQL 91 (routing_last_four, which the file requires). SQL 91 fingerprints only its own column and CHECK
+  // on this table (routing_last_four), not the table's full column list, so SQL 177 supersedes nothing: SQL 91 keeps
+  // reading applied by its own fingerprint. Prerequisites: the file's own sql177_prerequisite_missing list.
+  // altered_relations: ALTER TABLE needs the table's owner.
+  sql177: {
+    "key": "sql177",
+    "label": "SQL 177",
+    "choice": "sql177-bank-account-number-ciphertext",
+    "production_pin_rel": "ops/deployment-guard/sql177-bank-account-number-ciphertext-production-apply.json",
+    "script": "sql177-bank-account-number-ciphertext-production-apply",
+    "prerequisites": [
+      "public.payment_provider_methods",
+      "column public.payment_provider_methods.routing_last_four",
+      "role checksops",
+      "role authenticated"
+    ],
+    "predecessors": [
+      "sql91"
+    ],
+    "functions": [],
+    "added_columns": [
+      {
+        "table": "public.payment_provider_methods",
+        "column": "account_number_ciphertext",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": []
+      },
+      {
+        "table": "public.payment_provider_methods",
+        "column": "routing_number_ciphertext",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": []
+      }
+    ],
+    "constraints": [
+      {
+        "table": "public.payment_provider_methods",
+        "name": "payment_provider_methods_account_number_ciphertext_check",
+        "def": "CHECK (((account_number_ciphertext IS NULL) OR (account_number_ciphertext ~~ 'kms:v1:%'::text)))"
+      },
+      {
+        "table": "public.payment_provider_methods",
+        "name": "payment_provider_methods_routing_number_ciphertext_check",
+        "def": "CHECK (((routing_number_ciphertext IS NULL) OR (routing_number_ciphertext ~~ 'kms:v1:%'::text)))"
+      }
+    ],
+    "altered_relations": [
+      "public.payment_provider_methods"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
