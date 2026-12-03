@@ -452,18 +452,24 @@ export function PaymentLedger() {
                     <th className="text-left p-3 font-medium">Date</th>
                     <th className="text-left p-3 font-medium">From</th>
                     <th className="text-left p-3 font-medium hidden md:table-cell">Check #</th>
-                    <th className="text-left p-3 font-medium hidden lg:table-cell">Carrier</th>
+                    <th className="text-left p-3 font-medium">Customer / Carrier</th>
                     <th className="text-right p-3 font-medium">Amount</th>
                     <th className="text-left p-3 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {received.map((r) => (
+                  {received.map((r) => {
+                    // Who the payment was received for: customer first, carrier and claim # underneath.
+                    const party = depositPartyLabel({ customerName: r.customerName, carrierName: r.carrier, claimNumber: r.claimNumber ? `Claim #${r.claimNumber}` : null, formatCarrier: displayCase });
+                    return (
                     <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
                       <td className="p-3 text-xs text-muted-foreground whitespace-nowrap">{format(new Date(r.at), "MMM d, yyyy")}</td>
                       <td className="p-3 text-xs font-medium">{r.senderName}</td>
                       <td className="p-3 text-xs font-mono hidden md:table-cell">{r.checkNumber ?? "—"}</td>
-                      <td className="p-3 text-xs hidden lg:table-cell">{displayCase(r.carrier) || "—"}</td>
+                      <td className="p-3 text-xs" data-received-customer>
+                        <p className="font-medium">{party.primary}</p>
+                        {party.secondary && <p className="text-[10px] text-muted-foreground">{party.secondary}</p>}
+                      </td>
                       <td className="p-3 text-right font-medium text-sm text-emerald-600">+${r.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
                       <td className="p-3">
                         <Badge variant="outline" className={`text-[10px] ${STATUS_COLORS[r.status === "completed" ? "settled" : r.status === "returned" ? "returned" : "submitted"]}`}>
@@ -471,7 +477,8 @@ export function PaymentLedger() {
                         </Badge>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr className="border-t bg-muted/20">

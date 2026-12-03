@@ -22,7 +22,8 @@
  * sender), so its check id is rarely one of this organization's own checks. It is put on a file in
  * this order: its check id is one of the file's checks; else the claim number the read returned
  * for it (claim_number, then detected_claim_number), joining the file with that claim number or
- * making a file of its own; else the policyholder name, likewise; else it is "other payments in".
+ * making a file of its own; else the customer name (incomingCustomerName: the policyholder, else the
+ * insured on the check's payee line), likewise; else it is "other payments in".
  * get_tenant_incoming_transfers (SQL 144) returns the claim number and policyholder only for a
  * check the sender shares with this organization. A file made only of partner payments has no
  * check of its own (checkCount 0).
@@ -36,7 +37,7 @@
 
 import { depositCustomerName, type DepositCustomerSource } from "../depositCustomerLabel.ts";
 import type { RevenueExpenseRow } from "./revenueExpenseRows.ts";
-import { incomingPayments, sentPayments, type IncomingTransferRow, type SendLeg } from "./transferFinanceRows.ts";
+import { incomingCustomerName, incomingPayments, sentPayments, type IncomingTransferRow, type SendLeg } from "./transferFinanceRows.ts";
 
 export const UNKNOWN_INSURED_LABEL = "Unknown insured";
 export const PAYROLL_LINE_LABEL = "Payroll (not tied to a file)";
@@ -213,17 +214,17 @@ export function fileProfit(input: {
   const senderCheck = new Map<string, IncomingTransferRow>();
   for (const row of input.incomingTransfers ?? []) {
     if (!row?.check_id || senderCheck.has(row.check_id)) continue;
-    if (text(row.claim_number) || text(row.detected_claim_number) || text(row.policyholder_name)) senderCheck.set(row.check_id, row);
+    if (text(row.claim_number) || text(row.detected_claim_number) || incomingCustomerName(row)) senderCheck.set(row.check_id, row);
   }
 
   for (const payment of incomingPayments(input.incomingTransfers)) {
     if (!payment.counted) continue;
     let file = payment.checkId ? fileOfCheck.get(payment.checkId) : undefined;
     if (!file) {
-      // Not one of this organization's checks: the claim number, then the policyholder, the read returned.
+      // Not one of this organization's checks: the claim number, then the customer, the read returned.
       const context = payment.checkId ? senderCheck.get(payment.checkId) : undefined;
       const claim = text(context?.claim_number) || text(context?.detected_claim_number);
-      const name = text(context?.policyholder_name);
+      const name = text(incomingCustomerName(context));
       if (claim) file = fileFor(`claim::${claim.toLowerCase()}`, "claim");
       else if (name) file = fileFor(`insured::${name.toLowerCase()}`, "insured");
       if (file) {
