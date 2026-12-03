@@ -62,10 +62,17 @@ or SPA change is part of this pin.
 claim reads and `aws_push_remove_tokens` deletes from. SQL 176 replaces, supersedes and refuses after nothing; nothing
 names it.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave 68 when approved (wave 65 is SQL 173's, also pending; wave 67, SQL 175, is the highest applied). The staging
-pin's `commit` and the production pin's `staging_pin_commit` must name the commit that adds the file before the
-staging read-live.
+**Status:** staging pin execute-authorized (wave 68); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-03).** Run 47025002804 (main `51a76803e`, after executor inspect run 47024105088 and executor
+deploy run 47024557448 (executor CodeSha256 `xKi2IQne…` -> `17aV2jcf…`, RevisionId `8d4ae879…`)), under the owner's words
+"update the staging executor for SQL 176": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing`
+`[]`, predecessors `{ sql171: true }`; the table, the eleven functions and the five triggers absent. Live
+`dafeadedd32f6cf48d289aec3bc99a9b0455766fbe1c8fb206d3b9b60383756f`, equal to the derived pre-state; intended `79d2a4be…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 68; wave 65 stays SQL 173's, still
+pending) under the owner's words "run the SQL 176 staging apply" (recorded with wave 68 in
+`aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the executor
+is redeployed carrying it, on those words. The production pin stays pending.
 
 ## Fingerprint
 
