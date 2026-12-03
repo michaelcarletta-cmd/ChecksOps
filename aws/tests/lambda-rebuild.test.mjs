@@ -205,6 +205,19 @@ const assertThirdSectionAccepted = (apiRoot, name, accepted) => {
   if (CHANGED_SINCE_THIRD_REBUILD.has(name)) assert.notEqual(onMain, accepted, `${name} is listed as changed since the third rebuild but main still has the accepted bytes`);
   else assert.equal(onMain, accepted, name);
 };
+// Members of the tenth sections (pen test API hardening; staging apply 45628951828, production apply 45633410707) that main
+// changed since. The sections keep the accepted hash they recorded as evidence; the new bytes reach a function only with
+// a later reviewed deploy.
+const CHANGED_SINCE_TENTH_SECTION = new Set([
+  // Push sender (2026-12-03, owner "build the push sender"): index.mjs routes the EventBridge Scheduler job 'push-send'
+  // to push-sender.mjs (off unless AWS_PUSH_SENDER_ENABLED is 'true'). Not deployed by that change.
+  'index.mjs',
+]);
+const assertTenthSectionAccepted = (apiRoot, name, accepted) => {
+  const onMain = sha256(fs.readFileSync(path.join(apiRoot, name)));
+  if (CHANGED_SINCE_TENTH_SECTION.has(name)) assert.notEqual(onMain, accepted, `${name} is listed as changed since the tenth section but main still has the accepted bytes`);
+  else assert.equal(onMain, accepted, name);
+};
 // Members of the fourth production rebuild section (apply run 41469896446, 2026-11-02) that main changed after
 // it was applied. The section keeps the accepted hash it recorded as evidence; the new bytes go through the
 // production overlay plan, whose row expects the bytes the rebuild put live.
@@ -1859,7 +1872,7 @@ test('the staging history keeps the tenth section (inspect 45623998343, apply 45
   };
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    assertTenthSectionAccepted(apiRoot, name, accepted);
     assert.equal(section.members[name].live_sha256, live, name);
     assert.equal(CHANGED_SINCE_SECOND_REBUILD[name], 'changed', name);
     assert.ok(OVERLAY_PLAN_CHANGES.has(name), name);
@@ -2374,11 +2387,11 @@ test('the production history keeps the tenth section (inspect 45630323564, apply
   assert.deepEqual(section.added, {});
   assert.deepEqual(section.removed, {});
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
-  // Same difference as staging's tenth section; accepted is main's bytes.
+  // Same difference as staging's tenth section; accepted is main's bytes, apart from members changed since.
   assert.deepEqual(section.members, staging.members);
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   for (const name of CHANGED) {
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), section.members[name].accepted_sha256, name);
+    assertTenthSectionAccepted(apiRoot, name, section.members[name].accepted_sha256);
     assert.equal(CHANGED_SINCE_SECOND_REBUILD[name], 'changed', name);
     assert.ok(OVERLAY_PLAN_CHANGES.has(name), name);
   }
