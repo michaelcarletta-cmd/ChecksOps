@@ -21,9 +21,17 @@
  * never counted. Legs of one send share sender, check and created_at (one transaction). Incoming
  * partner payments are income, never 1099 / tax payments.
  *
+ * Customer (owner 2026-12-03: "the wallet activity shows partner payment but not who the claim
+ * check file is for and it should. Payments and financials should show the customer name as well
+ * who the partner payment was received for"): each incoming payment carries the customer of the
+ * check it was paid from (incomingCustomerName), and the wallet activity, Payment History and
+ * Revenue rows show it. SQL 144 returns the check's claim and payee line only for a check the sender
+ * shares with this organization; without them there is no name to show and the rows read as before.
+ *
  * Pure: no data access.
  */
 
+import { extractInsuredName } from "../../features/check-command/status.ts";
 import type { RevenueExpenseRow } from "./revenueExpenseRows.ts";
 
 export const SEND_LEG_ROLES = ["send_wallet", "send_bank"] as const;
@@ -431,7 +439,25 @@ export interface IncomingPayment {
   /** Income: accepted and not returned. */
   counted: boolean;
   environment: string | null;
+  /** The customer (insured) of the check the payment was paid from; null when the read gave none. */
+  customerName: string | null;
+  /** That check's claim number (the linked claim's, else the one read from the check), or null. */
+  claimNumber: string | null;
 }
+
+const cleanText = (value: unknown): string | null => String(value ?? "").replace(/\s+/g, " ").trim() || null;
+
+/**
+ * Who an incoming payment was received for: the policyholder of the sender check's claim, else the
+ * insured parsed from the check's payee line (the check file's rule, without the payees the read
+ * does not return). Null when the sender does not share the check with this organization.
+ */
+export const incomingCustomerName = (row: IncomingTransferRow | null | undefined): string | null =>
+  row ? cleanText(row.policyholder_name) || cleanText(extractInsuredName(row.payee_line)) : null;
+
+/** The sender check's claim number: the linked claim's, else the one read from the check. */
+export const incomingClaimNumber = (row: IncomingTransferRow | null | undefined): string | null =>
+  row ? cleanText(row.claim_number) || cleanText(row.detected_claim_number) : null;
 
 /** The incoming payment a row belongs to (returned legs apart). */
 export const incomingRowGroupKey = (row: IncomingTransferRow): string =>
@@ -459,7 +485,11 @@ export function incomingPayments(rows: IncomingTransferRow[] | null | undefined)
       status: returned ? "returned" : "completed",
       counted: !returned,
       environment: row.environment ?? null,
+      customerName: null,
+      claimNumber: null,
     };
+    g.customerName ??= incomingCustomerName(row);
+    g.claimNumber ??= incomingClaimNumber(row);
     g.amountCents += cents(row.amount_cents);
     g.at = latest(g.at, at);
     if (!returned && status !== "completed") g.status = "in_transit";
@@ -481,15 +511,23 @@ export function incomingRevenueTotal(rows: IncomingTransferRow[] | null | undefi
   return { total: counted.reduce((sum, p) => sum + p.amountCents, 0) / 100, count: counted.length };
 }
 
-/** Revenue & Profit "Revenue Sources" rows for incoming partner payments. */
+/**
+ * Revenue & Profit "Revenue Sources" rows for incoming partner payments. With a customer name the
+ * row reads like a deposited check's (customer first) and the line underneath names the sender;
+ * without one the sender stays the title.
+ */
 export function incomingRevenueRows(rows: IncomingTransferRow[] | null | undefined) {
   return incomingPayments(rows)
     .filter((p) => p.counted)
     .map((p) => ({
       key: p.key,
       at: p.at,
-      title: p.senderName,
-      subtitle: p.check?.carrier_name ? `${INCOMING_SOURCE_LABEL} · ${p.check.carrier_name}` : INCOMING_SOURCE_LABEL,
+      title: p.customerName ?? p.senderName,
+      subtitle: [
+        p.customerName ? `${INCOMING_SOURCE_LABEL} from ${p.senderName}` : INCOMING_SOURCE_LABEL,
+        p.check?.carrier_name || null,
+        p.customerName && p.claimNumber ? `Claim #${p.claimNumber}` : null,
+      ].filter(Boolean).join(" · "),
       reference: p.check?.check_number || "—",
       amount: p.amountCents / 100,
       status: p.status === "completed" ? "Received" : "In transit",
@@ -505,7 +543,10 @@ export interface IncomingWalletActivityRow {
   amountCents: number;
 }
 
-/** Recent Wallet Activity credits: "From <sender>", pending until completed, returned as returned. */
+/**
+ * Recent Wallet Activity credits: "From <sender>", pending until completed, returned as returned.
+ * The line underneath names the customer the payment was for, when the read gave one.
+ */
 export function incomingWalletActivity(
   rows: IncomingTransferRow[] | null | undefined,
   { environment }: { environment?: string | null } = {},
@@ -515,12 +556,13 @@ export function incomingWalletActivity(
     if (environment && p.environment && p.environment !== environment) continue;
     const at = p.at ?? p.createdAt;
     if (!at) continue;
+    const customer = p.customerName ? ` · For ${p.customerName}` : "";
     const check = p.check?.check_number ? ` · Check ${p.check.check_number}` : "";
     out.push({
       key: p.key,
       at,
       title: `From ${p.senderName}`,
-      subtitle: `${INCOMING_SOURCE_LABEL}${check}`,
+      subtitle: `${INCOMING_SOURCE_LABEL}${customer}${check}`,
       status: p.status === "completed" ? "completed" : p.status === "returned" ? "returned" : "pending",
       amountCents: p.amountCents,
     });
@@ -568,6 +610,8 @@ export function incomingLedgerRows(rows: IncomingTransferRow[] | null | undefine
       id: p.key,
       at: p.at as string,
       senderName: p.senderName,
+      customerName: p.customerName,
+      claimNumber: p.claimNumber,
       checkNumber: p.check?.check_number ?? null,
       carrier: p.check?.carrier_name ?? null,
       amount: p.amountCents / 100,

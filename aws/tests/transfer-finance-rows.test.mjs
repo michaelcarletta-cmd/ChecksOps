@@ -12,6 +12,8 @@ import {
   INCOMING_TRANSFERS_RPC,
   fetchIncomingTransfers,
   incomingBySender,
+  incomingClaimNumber,
+  incomingCustomerName,
   incomingFundsReceivedRows,
   incomingLedgerRows,
   incomingPayments,
@@ -186,11 +188,22 @@ test('recipient: the legs of one send are one incoming payment; income counts ac
   const rows = incomingRevenueRows([...C1_ROWS, returned]);
   assert.equal(rows.length, 1);
   assert.deepEqual({ ...rows[0], key: undefined }, {
-    key: undefined, at: '2026-11-06T19:06:02Z', title: 'Freedom Adjustment', subtitle: 'Partner payment · State Farm', reference: '1001', amount: 8307, status: 'In transit',
+    key: undefined, at: '2026-11-06T19:06:02Z', title: 'Deen Bandhu', subtitle: 'Partner payment from Freedom Adjustment · State Farm · Claim #CL-1', reference: '1001', amount: 8307, status: 'In transit',
   });
+  // A check the sender does not share comes back without its claim and payee line: the sender stays the title.
+  const unshared = { claim_number: null, detected_claim_number: null, policyholder_name: null, payee_line: null };
+  assert.deepEqual(
+    incomingRevenueRows([incoming('u', unshared)]).map((r) => [r.title, r.subtitle]),
+    [['Freedom Adjustment', 'Partner payment · State Farm']],
+  );
   assert.equal(incomingRevenueRows([incoming('d', { status: 'completed', completed_at: '2026-11-06T21:00:00Z' })])[0].status, 'Received');
   // Payment History: received rows, the returned one shown but not counted.
   const ledger = incomingLedgerRows([...C1_ROWS, returned]);
+  // Owner 2026-12-03: Payment History shows who the partner payment was received for.
+  assert.deepEqual(ledger.map((r) => [r.senderName, r.customerName, r.claimNumber]), [
+    ['Freedom Adjustment', 'Deen Bandhu', 'CL-1'], ['Freedom Adjustment', 'Deen Bandhu', 'CL-1'],
+  ]);
+  assert.deepEqual(incomingLedgerRows([incoming('u', unshared)]).map((r) => [r.customerName, r.claimNumber]), [[null, null]]);
   assert.deepEqual(ledger.map((r) => [r.status, r.counted, r.amount]), [['in_transit', true, 8307], ['returned', false, 50]]);
   assert.deepEqual(incomingBySender([...C1_ROWS, returned]), [{ name: 'Freedom Adjustment', total: 8307, count: 1, last: '2026-11-06T19:06:02Z' }]);
   assert.deepEqual(incomingBySender(C1_ROWS, () => false), []);
@@ -208,7 +221,30 @@ test('recipient: Recent Wallet Activity credits "From <sender>", pending until c
     ['From Freedom Adjustment', 'pending', 830700],
     ['From Freedom Adjustment', 'returned', 5000],
   ]);
-  assert.equal(rows[1].subtitle, 'Partner payment · Check 1001');
+  // Owner 2026-12-03: "the wallet activity shows partner payment but not who the claim check file is for".
+  assert.equal(rows[1].subtitle, 'Partner payment · For Deen Bandhu · Check 1001');
+  const noName = { claim_number: null, detected_claim_number: null, policyholder_name: null, payee_line: null };
+  assert.equal(incomingWalletActivity([incoming('u', noName)])[0].subtitle, 'Partner payment · Check 1001');
+  assert.equal(incomingWalletActivity([incoming('u', { ...noName, check_number: null, carrier_name: null })])[0].subtitle, 'Partner payment');
+});
+
+test('recipient: the customer of an incoming payment is the policyholder, else the insured on the payee line', () => {
+  assert.equal(incomingCustomerName(incoming('a')), 'Deen Bandhu');
+  assert.equal(incomingCustomerName(incoming('a', { policyholder_name: '  ' })), 'Deen Bandhu', 'parsed from "Deen Bandhu & Freedom Adjustment"');
+  assert.equal(incomingCustomerName(incoming('a', { policyholder_name: null, payee_line: 'Albert  Aggrey and Some Bank' })), 'Albert Aggrey');
+  assert.equal(incomingCustomerName(incoming('a', { policyholder_name: null, payee_line: null })), null);
+  assert.equal(incomingCustomerName(null), null);
+  assert.equal(incomingClaimNumber(incoming('a')), 'CL-1');
+  assert.equal(incomingClaimNumber(incoming('a', { claim_number: null })), 'D-1');
+  assert.equal(incomingClaimNumber(incoming('a', { claim_number: null, detected_claim_number: '' })), null);
+  // The legs of one payment share the check: the first leg that has a name gives it.
+  const [p] = incomingPayments([incoming('w', { policyholder_name: null, payee_line: null }), incoming('b', { leg_role: 'send_bank' })]);
+  assert.equal(p.customerName, 'Deen Bandhu');
+  assert.equal(p.claimNumber, 'CL-1');
+  // Payment History's received table shows it.
+  const ledger = read('src/components/ledger/PaymentLedger.tsx');
+  assert.match(ledger, /depositPartyLabel\(\{ customerName: r\.customerName, carrierName: r\.carrier,/);
+  assert.match(ledger, /<th className="text-left p-3 font-medium">Customer \/ Carrier<\/th>/);
 });
 
 test('recipient: Funds Received lane rows open the check only when its context came back (a shared check)', () => {

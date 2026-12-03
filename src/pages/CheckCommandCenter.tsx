@@ -23,6 +23,7 @@ import { useTenantFilter } from "@/hooks/useTenantFilter";
 import { useTenant } from "@/contexts/TenantContext";
 import { endorsementCompanyNameForCheck } from "@/lib/endorsementCompanyName";
 import { useAwsPollingFallback } from "@/hooks/useAwsPollingFallback";
+import { fetchSharedChecksForQueue } from "@/lib/sharedChecksRead";
 import {
   PARTNER_CHECK_ENDORSEMENTS,
   PARTNER_CHECK_PAYEES,
@@ -819,45 +820,10 @@ export default function CheckCommandCenter() {
   // Partnerships enable the ability to share, but do NOT auto-share every check.
   const { data: sharedChecks = [] } = useQuery({
     queryKey: ["shared-with-me-checks", tenantId],
-    queryFn: async () => {
-      const { data: sharedData, error: sErr } = await supabase
-        .from("shared_checks")
-        .select("check_id, source_tenant_id")
-        .eq("target_tenant_id", tenantId!)
-        .is("revoked_at", null);
-      if (sErr) throw sErr;
-      if (!sharedData || sharedData.length === 0) return [];
-
-      const checkIds = sharedData.map((s: any) => s.check_id);
-      const sourceIds = [...new Set(sharedData.map((s: any) => s.source_tenant_id).filter(Boolean))];
-      const [{ data: checkData, error: checkErr }, { data: sourceTenants }] = await Promise.all([
-        supabase
-          .from("check_intake_items")
-          .select(
-            "*, check_payees(payee_name, payee_type, endorsement_status), checkalt_deposits(id, status, submitted_at, approved_at, updated_at)",
-          )
-          .in("id", checkIds)
-          .order("created_at", { ascending: false }),
-        sourceIds.length
-          ? supabase.from("tenants_public" as any).select("id, name").in("id", sourceIds)
-          : Promise.resolve({ data: [] as any[] }),
-      ]);
-      if (checkErr) throw checkErr;
-
-      const tenantNames = new Map((sourceTenants ?? []).map((t: any) => [t.id, t.name]));
-      const shareMap = new Map(sharedData.map((s: any) => [s.check_id, tenantNames.get(s.source_tenant_id) ?? "Partner"]));
-      const rows = await Promise.all(
-        (checkData ?? []).map(async (c: any) => {
-          const withPayees = await attachPartnerPayees(c, tenantId);
-          return {
-            ...withPayees,
-            _shared: true,
-            _sourceTenantName: shareMap.get(c.id) ?? "Partner",
-          };
-        }),
-      );
-      return rows as unknown as (CheckItem & { _shared: true; _sourceTenantName: string })[];
-    },
+    // One read for the checks and one for their partner-safe payees (sharedChecksRead.ts), not a
+    // request per check: this list is refreshed every few seconds.
+    queryFn: async () =>
+      (await fetchSharedChecksForQueue(supabase, tenantId!)) as unknown as (CheckItem & { _shared: true; _sourceTenantName: string })[],
     enabled: !!tenantId,
     refetchOnWindowFocus: false, // Prevent page jump when switching tabs
   });
