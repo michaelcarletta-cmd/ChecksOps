@@ -72,6 +72,7 @@ import { ViewCheckImageButton } from "@/components/checks/ViewCheckImageButton";
 import { toStorageObjectPath } from "@/lib/storagePath";
 import {
   assertCleanBackOriginalPath,
+  depositApprovalPatch,
   isGeneratedBackArtifactPath,
   recoverCleanBackOriginalPath,
   resolveCleanBackOriginalPath,
@@ -4797,13 +4798,22 @@ function CheckDetailPanel({
                             const originalToPersist = assertCleanBackOriginalPath(
                               recovered.ok ? recovered.path : endorsementAdjusterSourcePath,
                             );
+                            // Preserve the clean rear image pointer; never overwrite it with the
+                            // deposit-ready artifact. Deposit flows read back_image_deposit_path.
+                            // The pointer is written only when it changes and lies in this check's
+                            // folder: an older upload's rear under the uploader's folder is refused
+                            // by the server ("image path is not scoped to this check").
+                            const { patch: approvalPatch } = depositApprovalPatch({
+                              checkId,
+                              depositPath,
+                              cleanOriginalPath: originalToPersist,
+                              storedOriginalPath: ((check as any)?.back_image_original_path as string | null) ?? null,
+                              normalizePath: (value) => toStorageObjectPath(value),
+                            });
                             const { error: saveErr } = await supabase
                               .from("check_intake_items")
                               .update({
-                                // Preserve the clean rear image pointer; never overwrite it with the
-                                // deposit-ready artifact. Deposit flows read back_image_deposit_path.
-                                back_image_original_path: originalToPersist,
-                                back_image_deposit_path: depositPath,
+                                ...approvalPatch,
                                 updated_at: new Date().toISOString(),
                               })
                               .eq("id", checkId);
