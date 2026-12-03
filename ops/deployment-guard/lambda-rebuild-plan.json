@@ -6,9 +6,9 @@
       "function_name": "checksops-staging-api",
       "status": "applied",
       "members": {
-        "email-templates.mjs": {
-          "live_sha256": "f7f79f6d270e3d2e738ee9c54190dd1de1f972437721c839f025520afaa26ef0",
-          "accepted_sha256": "ac065f2854bc9fa0443a7cde990fb0772f6bfb8168558c782003705828c7bd72"
+        "invoice-provider.mjs": {
+          "live_sha256": "27ee5709505eace64dc9a47fbbeee1eab9050922a11cc5f8431172f8ddcabf6e",
+          "accepted_sha256": "083b286dc42d35cb312dba4f383bf28b608e9946a46ed60824c3934a92556d21"
         }
       },
       "added": {},
@@ -19,15 +19,15 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "45659053880",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45659053880",
-        "main_commit": "353a6a189cbdac2fbd179752fc2b8fd11bb40f94",
-        "live_code_sha256": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
-        "live_revision_id": "7f32fa17-6cda-472d-8280-520795a1bb75",
-        "live_member_count": 6791,
-        "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
-        "candidate_member_count": 6791,
-        "same": 214,
+        "run_id": "47203539094",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47203539094",
+        "main_commit": "38c58bff65099102cd37160103b7062f09242000",
+        "live_code_sha256": "6L99i/2gPKo1y7T80da2JZPEFZxxVmDdB8uxNB9H690=",
+        "live_revision_id": "fac0ea47-01fe-4e73-91c4-55e2c6e25ce9",
+        "live_member_count": 6793,
+        "candidate_zip_sha256": "d37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599",
+        "candidate_member_count": 6793,
+        "same": 216,
         "changed": 1,
         "added": 0,
         "removed": 0,
@@ -35,26 +35,7 @@
           "live": 54,
           "candidate": 54
         },
-        "notes": "Eleventh staging rebuild, for the endorsement request email wording (#2082 \"Endorsement request email: say who is asking, why, and how to reach them (planning only)\", merge 353a6a189). Why: owner 2026-11-25, endorsement requests landed in Gmail spam, on a mailbox that had never received one, with SPF, DKIM and DMARC passing; the message was a greeting, one sentence, an amount and a button. main's email-templates.mjs names the company handling the claim, says the reader is a payee on the check and that a signature is needed before deposit, says what the button does (\"Review and sign\") and tells the reader to reply or write to the company if they were not expecting it; the amount stays. The subject line and the sender name are not in this file and do not change. email-templates.mjs is not an overlay member, so it reaches a function only with a rebuild. Inspect run 45659053880 (job 139363589201, main 353a6a189, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED (unlisted_change) for exactly this one member, which this section lists: 1 changed (email-templates.mjs f7f79f6d... -> ac065f28...), 0 added, 0 removed, 214 same, dependencies identical (54 live, 54 candidate, no delta), 6791 live and 6791 candidate members, candidate ZIP 4824da79.... The live package it read is CodeSha256 N9/GF3IO... (RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75), the CodeSha256 and RevisionId the tenth section recorded after its apply (run 45628951828): the rebuild starts from the tenth rebuild's own package. The run's public staging smoke (/health, /db-health, /db-readonly-validate) answered 200 ok on the live package. The accepted hash is the sha256 of main's file at 353a6a189, computed for this record and equal to the inspect's candidate hash. Planning only until applied. Not verified by this record: nothing is applied; no endorsement request with the new wording has been sent from any environment, and whether the wording changes spam placement is not known; no production section lists the member, so production does not have these bytes. The apply needs the owner's exact phrase and re-reads the live package. The tenth section (inspect 45623998343, apply 45628951828) is history[9], verbatim."
-      },
-      "applied": {
-        "run_id": "45664041653",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664041653",
-        "main_commit": "c773bd13fed877e7f8cd6da486272d2a45822326",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
-        "revision_id_before": "7f32fa17-6cda-472d-8280-520795a1bb75",
-        "code_sha256_after": "SCTaeQ8sLpsMRXTc6NkswBu30/Zg8aiIyvJjxmcIC/Y=",
-        "revision_id_after": "383b96c4-c449-4b09-b4af-27102c0fb951",
-        "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
-        "applied_at": "2026-11-25T17:22:51.538Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "notes": "Eleventh staging rebuild, for the endorsement request email wording (#2082: email-templates.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-11-25) from main c773bd13f (the merged plan #2083), with expected_live_code_sha256 N9/GF3IO... (inspect 45659053880). Apply run 45664041653 (job 139381239505): every step success. The job's own inspect step read READY (1 changed: email-templates.mjs f7f79f6d... -> ac065f28...; 0 added, 0 removed, 214 same, dependencies 54/54; live RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75, candidate 4824da79..., 6791 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-45664041653 (acquired 2026-11-25T17:22:49.142Z). The receipt-gated writer consumed the receipt (MAC 11450da7a3f9f023ed7e0c597849d6d30553d7d29e6c8c4c9c0748316113f6d9); its immediately_before fingerprint read N9/GF3IO... (RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75), the same as its before fingerprint; its update returned CodeSha256 SCTaeQ8s... with RevisionId b549d271-a82b-42f0-a1b9-b8b176a1d474 while LastUpdateStatus was InProgress, and its after fingerprint read SCTaeQ8s... with RevisionId 383b96c4-c449-4b09-b4af-27102c0fb951, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, 46 environment variable names with variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 SCTaeQ8s..., RevisionId 383b96c4-c449-4b09-b4af-27102c0fb951, 6791 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Read by the operator after the apply (2026-11-25, about 17:28 UTC, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 SCTaeQ8s..., RevisionId 383b96c4-c449-4b09-b4af-27102c0fb951, State Active, LastUpdateStatus Successful, AWS_EMAIL_MODE sink. Not verified by this record: no endorsement request with the new wording has been sent from staging, and staging email is in sink mode, so no outside mailbox would receive one; the rendered email was not read; whether the wording changes spam placement is not known; whether anyone has signed in to staging since the apply was not observed."
+        "notes": "Twelfth staging rebuild, carrying two workstreams on the owner's \"Carry both\" (2026-12-03): the invoice resend (cfeb2ff47 \"Invoice resend: email an already-sent invoice instead of re-sending it through the provider\"; owner \"i also need to be able to resend invoices\") and the push sender (#2161, owner \"build the push sender\"), whose index.mjs route reaches production only with a rebuild (index.mjs is do_not_overlay in the production overlay plan). Inspect run 47203539094 (job 144601404028, main 38c58bff6, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED (unlisted_change) for exactly one member, which this section lists: 1 changed (invoice-provider.mjs 27ee5709... -> 083b286d...), 0 added, 0 removed, 216 same, dependencies identical (54 live, 54 candidate, no delta), 6793 live and 6793 candidate members, candidate ZIP d37fe54e.... invoice-provider.mjs is not an overlay member, so it reaches a function only with a rebuild; 27ee5709 is the money-write flag bytes (35b98790f), the bytes main had before the invoice resend. The live package it read is CodeSha256 6L99i/2g... (RevisionId fac0ea47-01fe-4e73-91c4-55e2c6e25ce9), not the eleventh apply's SCTaeQ8s...: guarded staging overlays changed it since, among them this workstream's db-readonly-validate.mjs (the SQL 176 trigger inventory, #2162) and the push sender's apns.mjs ADD (run 47198202951), push-sender.mjs ADD (run 47198477077) and index.mjs REPLACE (run 47198779715), each re-inspected equal to main. Every other member already equals main, so the push sender members are 'same' here and the staging rebuild changes only invoice-provider.mjs. The run's public staging smoke (/health, /db-health, /db-readonly-validate) answered 200 ok on the live package. The accepted hash is the sha256 of main's file at 4abe013c7 (unchanged since 38c58bff6), computed for this record and equal to the inspect's candidate hash. Planning only until applied. Not verified by this record: nothing is applied; no invoice has been resent from any environment with the new code; the push sender is off in staging (no AWS_PUSH_SENDER_ENABLED) and has sent nothing. No production section lists main's invoice-provider.mjs bytes (083b286d...; an earlier one recorded older bytes), apns.mjs, push-sender.mjs or main's index.mjs bytes, so production has none of them. The apply needs the owner's exact phrase and re-reads the live package. The eleventh section (inspect 45659053880, apply 45664041653) is history[10], verbatim."
       },
       "history": [
         {
@@ -1189,19 +1170,100 @@
             ],
             "notes": "Tenth staging rebuild, for the API hardening from penetration test PT-47865 (#2074: index.mjs and auth-cognito.mjs changed; authorization.mjs, the JWKS check text of 2026-11-17, carried with it), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-11-25; after \"Proceed with fixes\" and \"Merge 2077\") from main 508ef7e40 (the merged plan #2077), with expected_live_code_sha256 wyne27He... (inspect 45623998343). Apply run 45628951828 (job 139256652200): every step success. The job's own inspect step read READY (3 changed: auth-cognito.mjs 5478b83b... -> 0223b4b1..., authorization.mjs 2555f1f2... -> 9d9a985e..., index.mjs ec092b24... -> 2861d433...; 0 added, 0 removed, 212 same, dependencies 54/54; live RevisionId ed916294-137a-449e-851b-5a9f1c7edee7, candidate 37dfc617..., 6791 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-45628951828 (acquired 2026-11-25T13:58:31.798Z). The receipt-gated writer consumed the receipt (MAC 9dbcfc0877d66becaf92ede4fcedba0dbcab30d184ccecdd0114cb069676d334); its immediately_before fingerprint read wyne27He... (RevisionId ed916294-137a-449e-851b-5a9f1c7edee7), the same as its before fingerprint; its update returned CodeSha256 N9/GF3IO... with RevisionId 1820a769-4f20-46d3-8dac-7c82eca78984 while LastUpdateStatus was InProgress, and its after fingerprint read N9/GF3IO... with RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, 46 environment variable names with variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 N9/GF3IO..., RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75, 6791 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Read by the operator after the apply (2026-11-25, about 14:04 UTC, unauthenticated): GET /staging/health answered 200 with exactly {\"status\":\"ok\"}; POST /staging/auth/login answered 410 with error gone and message \"This endpoint is no longer available.\" (the body still carries service and environment, as other routes do); a path with no route answered 404; all three responses carried x-content-type-options nosniff, strict-transport-security max-age=31536000; includeSubDomains and x-frame-options DENY. Not verified by this record: no person has signed in to staging or used the application since the apply; authorization.mjs's /authorization/jwks-check text was not read."
           }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "email-templates.mjs": {
+              "live_sha256": "f7f79f6d270e3d2e738ee9c54190dd1de1f972437721c839f025520afaa26ef0",
+              "accepted_sha256": "ac065f2854bc9fa0443a7cde990fb0772f6bfb8168558c782003705828c7bd72"
+            }
+          },
+          "added": {},
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "45659053880",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45659053880",
+            "main_commit": "353a6a189cbdac2fbd179752fc2b8fd11bb40f94",
+            "live_code_sha256": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
+            "live_revision_id": "7f32fa17-6cda-472d-8280-520795a1bb75",
+            "live_member_count": 6791,
+            "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
+            "candidate_member_count": 6791,
+            "same": 214,
+            "changed": 1,
+            "added": 0,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "notes": "Eleventh staging rebuild, for the endorsement request email wording (#2082 \"Endorsement request email: say who is asking, why, and how to reach them (planning only)\", merge 353a6a189). Why: owner 2026-11-25, endorsement requests landed in Gmail spam, on a mailbox that had never received one, with SPF, DKIM and DMARC passing; the message was a greeting, one sentence, an amount and a button. main's email-templates.mjs names the company handling the claim, says the reader is a payee on the check and that a signature is needed before deposit, says what the button does (\"Review and sign\") and tells the reader to reply or write to the company if they were not expecting it; the amount stays. The subject line and the sender name are not in this file and do not change. email-templates.mjs is not an overlay member, so it reaches a function only with a rebuild. Inspect run 45659053880 (job 139363589201, main 353a6a189, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED (unlisted_change) for exactly this one member, which this section lists: 1 changed (email-templates.mjs f7f79f6d... -> ac065f28...), 0 added, 0 removed, 214 same, dependencies identical (54 live, 54 candidate, no delta), 6791 live and 6791 candidate members, candidate ZIP 4824da79.... The live package it read is CodeSha256 N9/GF3IO... (RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75), the CodeSha256 and RevisionId the tenth section recorded after its apply (run 45628951828): the rebuild starts from the tenth rebuild's own package. The run's public staging smoke (/health, /db-health, /db-readonly-validate) answered 200 ok on the live package. The accepted hash is the sha256 of main's file at 353a6a189, computed for this record and equal to the inspect's candidate hash. Planning only until applied. Not verified by this record: nothing is applied; no endorsement request with the new wording has been sent from any environment, and whether the wording changes spam placement is not known; no production section lists the member, so production does not have these bytes. The apply needs the owner's exact phrase and re-reads the live package. The tenth section (inspect 45623998343, apply 45628951828) is history[9], verbatim."
+          },
+          "applied": {
+            "run_id": "45664041653",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664041653",
+            "main_commit": "c773bd13fed877e7f8cd6da486272d2a45822326",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
+            "revision_id_before": "7f32fa17-6cda-472d-8280-520795a1bb75",
+            "code_sha256_after": "SCTaeQ8sLpsMRXTc6NkswBu30/Zg8aiIyvJjxmcIC/Y=",
+            "revision_id_after": "383b96c4-c449-4b09-b4af-27102c0fb951",
+            "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
+            "applied_at": "2026-11-25T17:22:51.538Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Eleventh staging rebuild, for the endorsement request email wording (#2082: email-templates.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-11-25) from main c773bd13f (the merged plan #2083), with expected_live_code_sha256 N9/GF3IO... (inspect 45659053880). Apply run 45664041653 (job 139381239505): every step success. The job's own inspect step read READY (1 changed: email-templates.mjs f7f79f6d... -> ac065f28...; 0 added, 0 removed, 214 same, dependencies 54/54; live RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75, candidate 4824da79..., 6791 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-45664041653 (acquired 2026-11-25T17:22:49.142Z). The receipt-gated writer consumed the receipt (MAC 11450da7a3f9f023ed7e0c597849d6d30553d7d29e6c8c4c9c0748316113f6d9); its immediately_before fingerprint read N9/GF3IO... (RevisionId 7f32fa17-6cda-472d-8280-520795a1bb75), the same as its before fingerprint; its update returned CodeSha256 SCTaeQ8s... with RevisionId b549d271-a82b-42f0-a1b9-b8b176a1d474 while LastUpdateStatus was InProgress, and its after fingerprint read SCTaeQ8s... with RevisionId 383b96c4-c449-4b09-b4af-27102c0fb951, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, 46 environment variable names with variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 SCTaeQ8s..., RevisionId 383b96c4-c449-4b09-b4af-27102c0fb951, 6791 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Read by the operator after the apply (2026-11-25, about 17:28 UTC, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 SCTaeQ8s..., RevisionId 383b96c4-c449-4b09-b4af-27102c0fb951, State Active, LastUpdateStatus Successful, AWS_EMAIL_MODE sink. Not verified by this record: no endorsement request with the new wording has been sent from staging, and staging email is in sink mode, so no outside mailbox would receive one; the rendered email was not read; whether the wording changes spam placement is not known; whether anyone has signed in to staging since the apply was not observed."
+          }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "47207215857",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207215857",
+        "main_commit": "8b2c1bbd23296bfdb4ee13a5e2ce69b3bc41cebb",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "6L99i/2gPKo1y7T80da2JZPEFZxxVmDdB8uxNB9H690=",
+        "revision_id_before": "fac0ea47-01fe-4e73-91c4-55e2c6e25ce9",
+        "code_sha256_after": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+        "revision_id_after": "c3ff9455-40f6-4695-8dc6-c7fdcd7f6302",
+        "candidate_zip_sha256": "d37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599",
+        "applied_at": "2026-12-03T21:30:24.413Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Twelfth staging rebuild (the invoice resend, cfeb2ff47, and the push sender, #2161), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-03) from main 8b2c1bbd2 (the merged plan #2165), with expected_live_code_sha256 6L99i/2g... (inspect 47203539094). Apply run 47207215857 (job 144614631844): every step success. The job's own inspect step read READY (1 changed: invoice-provider.mjs 27ee5709... -> 083b286d...; 0 added, 0 removed, 216 same, dependencies 54/54; live RevisionId fac0ea47-01fe-4e73-91c4-55e2c6e25ce9, candidate d37fe54e..., 6793 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-47207215857 (acquired 2026-12-03T21:30:22.668Z). The receipt-gated writer consumed the receipt (MAC 3a8d215f21bd7f914c2ca3bdbaa22e6a31402a289b739afe60df2d1da3fb34aa); its immediately_before fingerprint read 6L99i/2g... (RevisionId fac0ea47-01fe-4e73-91c4-55e2c6e25ce9), the same as its before fingerprint; its update returned CodeSha256 03/lTkHh... with RevisionId 18eb021a-c294-4418-a763-c97a4f9b6c50 while LastUpdateStatus was InProgress, and its after fingerprint read 03/lTkHh... with RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, 46 environment variable names with variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 03/lTkHh... (the base64 of the candidate ZIP's sha256 d37fe54e...), RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, 6793 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Read by the operator after the apply (2026-12-03, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 03/lTkHh..., RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, State Active, LastUpdateStatus Successful. Not verified by this record: no invoice was resent from staging with the new code and the resend email was not read; the push sender is off in staging (AWS_PUSH_SENDER_ENABLED is not set, no staging APNs secret) and has sent nothing; whether anyone has signed in to staging since the apply was not observed."
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
-        "email-templates.mjs": {
-          "live_sha256": "f7f79f6d270e3d2e738ee9c54190dd1de1f972437721c839f025520afaa26ef0",
-          "accepted_sha256": "ac065f2854bc9fa0443a7cde990fb0772f6bfb8168558c782003705828c7bd72"
+        "index.mjs": {
+          "live_sha256": "2861d4335227ecb80e2717a6967cf9fc012d1fdde877d0c644daebaacfb7946b",
+          "accepted_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b"
+        },
+        "invoice-provider.mjs": {
+          "live_sha256": "27ee5709505eace64dc9a47fbbeee1eab9050922a11cc5f8431172f8ddcabf6e",
+          "accepted_sha256": "083b286dc42d35cb312dba4f383bf28b608e9946a46ed60824c3934a92556d21"
         }
       },
-      "added": {},
+      "added": {
+        "apns.mjs": "b7a0f9c46dadd05b8c106735509cb64af5fcb0ea5488ccc17522ebc8c3ee4aa8",
+        "push-sender.mjs": "1a7ee5f403756d18ad0e36116ce4e7928d008e535bde2b4ff7c0648d2a4fc6ae"
+      },
       "removed": {},
       "dependencies": {
         "added": {},
@@ -1209,43 +1271,24 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "45664834020",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664834020",
-        "main_commit": "c773bd13fed877e7f8cd6da486272d2a45822326",
-        "live_code_sha256": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
-        "live_revision_id": "9ec432f2-5d07-4e7c-84d0-885ccc417517",
+        "run_id": "47207508363",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207508363",
+        "main_commit": "8b2c1bbd23296bfdb4ee13a5e2ce69b3bc41cebb",
+        "live_code_sha256": "9S6mD76dCS4s1BiLPgASekdiHA0SdiqJ3F96YCK7g/w=",
+        "live_revision_id": "a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448",
         "live_member_count": 6791,
-        "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
-        "candidate_member_count": 6791,
-        "same": 214,
-        "changed": 1,
-        "added": 0,
+        "candidate_zip_sha256": "d37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599",
+        "candidate_member_count": 6793,
+        "same": 213,
+        "changed": 2,
+        "added": 2,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664041653",
-        "notes": "Eleventh production rebuild, for the endorsement request email wording (#2082 \"Endorsement request email: say who is asking, why, and how to reach them (planning only)\", merge 353a6a189). Why: owner 2026-11-25, endorsement requests landed in Gmail spam, on a mailbox that had never received one, with SPF, DKIM and DMARC passing; the message was a greeting, one sentence, an amount and a button. main's email-templates.mjs names the company handling the claim, says the reader is a payee on the check and that a signature is needed before deposit, says what the button does (\"Review and sign\") and tells the reader to reply or write to the company if they were not expecting it; the amount stays. The subject line and the sender name are not in this file and do not change. email-templates.mjs is not an overlay member, so it reaches a function only with a rebuild. Inspect run 45664834020 (job 139384067306, main c773bd13f, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED (unlisted_change) for exactly this one member, which this section lists: 1 changed (email-templates.mjs f7f79f6d... -> ac065f28...), 0 added, 0 removed, 214 same, dependencies identical (54 live, 54 candidate, no delta), 6791 live and 6791 candidate members, candidate ZIP 4824da79.... The live production package it read is CodeSha256 N9/GF3IO... (RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517), the CodeSha256 and RevisionId the tenth production section recorded after its apply (run 45633410707): production starts from the tenth rebuild's own package, the same CodeSha256 staging ran before its eleventh rebuild, and the candidate is the ZIP staging applied and verified (staging apply run 45664041653, VERIFIED, CodeSha256 SCTaeQ8s... after). The run's public production smoke answered 200 ok for /health and /db-health on the live package. Staging acceptance is the guarded staging apply and its verification (recorded in the staging section); staging email is in sink mode and no endorsement request with the new wording was sent from it. Not verified by this record: nothing is applied to production; no endorsement request with the new wording has been sent from any environment, the rendered email was not read, and whether the wording changes spam placement is not known; the apply needs the owner's exact phrase and re-reads the live package. The tenth production section (inspect 45630323564, apply 45633410707) is history[9], verbatim."
-      },
-      "applied": {
-        "run_id": "45672485106",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45672485106",
-        "main_commit": "c9fac5015341f5f110a7f3db9453545028769ce4",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664041653",
-        "code_sha256_before": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
-        "revision_id_before": "9ec432f2-5d07-4e7c-84d0-885ccc417517",
-        "code_sha256_after": "SCTaeQ8sLpsMRXTc6NkswBu30/Zg8aiIyvJjxmcIC/Y=",
-        "revision_id_after": "1a13d5a7-c07a-4429-a796-832c0afdd849",
-        "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
-        "applied_at": "2026-11-25T18:11:38.071Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Eleventh production rebuild, for the endorsement request email wording (#2082: email-templates.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-11-25) from main c9fac5015 (the merged plan #2084; main moved from the inspect's c773bd13f by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 N9/GF3IO... (inspect 45664834020) and staging_acceptance_reference the staging apply run 45664041653. Apply run 45672485106 (job 139411183099): every step success. The job's own inspect step read READY (1 changed: email-templates.mjs f7f79f6d... -> ac065f28...; 0 added, 0 removed, 214 same, dependencies 54/54; live RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517, candidate 4824da79..., 6791 candidate members, mutation false): the same candidate ZIP SHA-256 staging applied and verified. It took the lease of workstream github-production-rebuild-45672485106 (acquired 2026-11-25T18:11:35.721Z). The receipt-gated writer consumed the receipt (MAC 423193107746257ad05e88825eb4d4fea34860324e68fc5ba3ebcb6295d2a2ae); its immediately_before fingerprint read N9/GF3IO... (RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517), the same as its before fingerprint; its update returned CodeSha256 SCTaeQ8s... with RevisionId da82ff64-1326-4ed3-b326-ee546bf6b6d8 while LastUpdateStatus was InProgress, and its after fingerprint read SCTaeQ8s... with RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, the one this record keeps. Configuration was the same before and after: Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB, 45 s, subnet-0df2518070c5b9ff0, sg-0bc4695a666baf49b and sg-0fe2698f236959353, 51 environment variable names (the same list on both sides) with variables_sha256 2250a467ebdf07d8499ec0588998c29607a59bdb45d7fba174b96630dd5c8be9 on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 SCTaeQ8s..., RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, 6791 members. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /prep/health and /prep/db-health on checksops.com. Read by the operator after the apply (2026-11-25T18:15:35Z, Lambda GetFunctionConfiguration, read-only): checksops-production-prep-api CodeSha256 SCTaeQ8sLpsMRXTc6NkswBu30/Zg8aiIyvJjxmcIC/Y=, RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, State Active, LastUpdateStatus Successful, LastModified 2026-11-25T18:11:42Z. After the apply the owner sent endorsement requests and reported both in Gmail spam: one to a mailbox that had already filed an earlier request as spam, one to a new address (\"Went to spam in a new email address used\"). So the wording alone does not change the placement; the cause is not established. Not verified by this record: the text of those messages was not read by the operator; www.checksops.com was not read. email-templates.mjs is not an overlay plan member, so no overlay row's live value is made stale by this rebuild."
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207215857",
+        "notes": "Twelfth production rebuild, carrying two workstreams on the owner's \"Carry both\" (2026-12-03): the invoice resend (cfeb2ff47, owner \"i also need to be able to resend invoices\": resend of an invoice the provider already sent emails the customer from ChecksOps instead of the provider PATCH it refuses) and the push sender (#2161, owner \"build the push sender\": apns.mjs, push-sender.mjs and the index.mjs route of the EventBridge Scheduler job 'push-send'). index.mjs is do_not_overlay in the production overlay plan and invoice-provider.mjs is not an overlay member, so they reach production only with a rebuild; apns.mjs and push-sender.mjs come with it rather than as separate overlay ADDs. Inspect run 47207508363 (job 144615649182, main 8b2c1bbd2, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED for exactly these four, which this section lists: 2 changed (index.mjs 2861d433... -> 718b57eb..., invoice-provider.mjs 27ee5709... -> 083b286d...; unlisted_change), 2 added (apns.mjs b7a0f9c4..., push-sender.mjs 1a7ee5f4...; unlisted_add), 0 removed, 213 same, dependencies identical (54 live, 54 candidate, no delta), 6791 live and 6793 candidate members, candidate ZIP d37fe54e..., the ZIP the twelfth staging apply (run 47207215857) put live and verified. The live production package it read is CodeSha256 9S6mD76d... (RevisionId a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448), not the eleventh apply's SCTaeQ8s...: guarded production overlays changed it since, the last the db-readonly-validate.mjs REPLACE for the SQL 176 trigger inventory (owner \"DEPLOY db-readonly-validate.mjs TO PRODUCTION\", 2026-12-03, recorded by #2163). index.mjs 2861d433 is the bytes the tenth production section put live (apply 45633410707). The run's public production smoke (/health, /db-health) answered 200 ok on the live package. Each accepted hash is the sha256 of main's file at 8b2c1bbd2, computed for this record and equal to the inspect's candidate hash. With the push sender: the scheduled job is off unless AWS_PUSH_SENDER_ENABLED is 'true', and no schedule invokes 'push-send'. Read by the operator on 2026-12-03 (read-only; names only, no value): the production function's 51 environment variable names include no AWS_PUSH_ or APNS name, and the role checksops-production-api-execution grants secretsmanager:GetSecretValue only on the Azure Document Intelligence secret and the database credentials, not on checksops/production/apns. So the apply puts the code live and sends nothing. Planning only until applied. Not verified by this record: nothing is applied to production; no invoice has been resent with the new code in any environment; no push has been sent from any environment. The apply needs the owner's exact phrase and this staging reference, and re-reads the live package. The eleventh section (inspect 45664834020, apply 45672485106) is history[10], verbatim."
       },
       "history": [
         {
@@ -2033,6 +2076,62 @@
               "/db-health"
             ],
             "notes": "Tenth production rebuild, for the API hardening from penetration test PT-47865 (#2074: index.mjs and auth-cognito.mjs changed; authorization.mjs, the JWKS check text of 2026-11-17, carried with it), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-11-25; after \"Merge it\" for the plan #2078) from main b31f7cdf1 (the merged plan #2078; main moved from the inspect's 508ef7e40 by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 wyne27He... (inspect 45630323564) and staging_acceptance_reference the staging apply run 45628951828. Apply run 45633410707 (job 139272387308): every step success. The job's own inspect step read READY (3 changed: auth-cognito.mjs 5478b83b... -> 0223b4b1..., authorization.mjs 2555f1f2... -> 9d9a985e..., index.mjs ec092b24... -> 2861d433...; 0 added, 0 removed, 212 same, dependencies 54/54; live RevisionId 816840fe-6c3e-4587-9b05-6ebc2897bb9c, candidate 37dfc617..., 6791 candidate members, mutation false): the same candidate ZIP SHA-256 staging applied and verified. It took the lease of workstream github-production-rebuild-45633410707 (acquired 2026-11-25T14:23:17.751Z). The receipt-gated writer consumed the receipt (MAC b697b63e8dfb5679c95a8935b6e0f827414450413570245a584158397ea2c13e); its immediately_before fingerprint read wyne27He... (RevisionId 816840fe-6c3e-4587-9b05-6ebc2897bb9c), the same as its before fingerprint; its update returned CodeSha256 N9/GF3IO... with RevisionId 622280ff-7449-4756-a8c6-ff70902c1a48 while LastUpdateStatus was InProgress, and its after fingerprint read N9/GF3IO... with RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517, the one this record keeps. Configuration was the same before and after: Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB, 45 s, subnet-0df2518070c5b9ff0, sg-0bc4695a666baf49b and sg-0fe2698f236959353, 51 environment variable names (the same list on both sides) with variables_sha256 2250a467ebdf07d8499ec0588998c29607a59bdb45d7fba174b96630dd5c8be9 on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 N9/GF3IO..., RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517, 6791 members. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /prep/health and /prep/db-health. Read by the operator after the apply (2026-11-25, about 14:30 UTC, unauthenticated, checksops.com): GET /prep/health answered 200 with exactly {\"status\":\"ok\"}; POST /prep/auth/login answered 410 with error gone and message \"This endpoint is no longer available.\" (the body still carries service and environment, as other routes do); GET /prep/db-health answered 200 ok. Through CloudFront the responses carry x-content-type-options nosniff, strict-transport-security max-age=31536000; includeSubDomains and x-frame-options SAMEORIGIN: the distribution's response headers policy sets them, so the function's own x-frame-options DENY is not what a browser receives on checksops.com. Not verified by this record: www.checksops.com was not reachable from the operator's environment and was not read; no person has signed in to production or used the application since the apply; authorization.mjs's /authorization/jwks-check text was not read. None of the three members is an overlay plan member, so no overlay row's live value is made stale by this rebuild."
+          }
+        },
+        {
+          "function_name": "checksops-production-prep-api",
+          "status": "applied",
+          "members": {
+            "email-templates.mjs": {
+              "live_sha256": "f7f79f6d270e3d2e738ee9c54190dd1de1f972437721c839f025520afaa26ef0",
+              "accepted_sha256": "ac065f2854bc9fa0443a7cde990fb0772f6bfb8168558c782003705828c7bd72"
+            }
+          },
+          "added": {},
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "45664834020",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664834020",
+            "main_commit": "c773bd13fed877e7f8cd6da486272d2a45822326",
+            "live_code_sha256": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
+            "live_revision_id": "9ec432f2-5d07-4e7c-84d0-885ccc417517",
+            "live_member_count": 6791,
+            "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
+            "candidate_member_count": 6791,
+            "same": 214,
+            "changed": 1,
+            "added": 0,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664041653",
+            "notes": "Eleventh production rebuild, for the endorsement request email wording (#2082 \"Endorsement request email: say who is asking, why, and how to reach them (planning only)\", merge 353a6a189). Why: owner 2026-11-25, endorsement requests landed in Gmail spam, on a mailbox that had never received one, with SPF, DKIM and DMARC passing; the message was a greeting, one sentence, an amount and a button. main's email-templates.mjs names the company handling the claim, says the reader is a payee on the check and that a signature is needed before deposit, says what the button does (\"Review and sign\") and tells the reader to reply or write to the company if they were not expecting it; the amount stays. The subject line and the sender name are not in this file and do not change. email-templates.mjs is not an overlay member, so it reaches a function only with a rebuild. Inspect run 45664834020 (job 139384067306, main c773bd13f, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED (unlisted_change) for exactly this one member, which this section lists: 1 changed (email-templates.mjs f7f79f6d... -> ac065f28...), 0 added, 0 removed, 214 same, dependencies identical (54 live, 54 candidate, no delta), 6791 live and 6791 candidate members, candidate ZIP 4824da79.... The live production package it read is CodeSha256 N9/GF3IO... (RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517), the CodeSha256 and RevisionId the tenth production section recorded after its apply (run 45633410707): production starts from the tenth rebuild's own package, the same CodeSha256 staging ran before its eleventh rebuild, and the candidate is the ZIP staging applied and verified (staging apply run 45664041653, VERIFIED, CodeSha256 SCTaeQ8s... after). The run's public production smoke answered 200 ok for /health and /db-health on the live package. Staging acceptance is the guarded staging apply and its verification (recorded in the staging section); staging email is in sink mode and no endorsement request with the new wording was sent from it. Not verified by this record: nothing is applied to production; no endorsement request with the new wording has been sent from any environment, the rendered email was not read, and whether the wording changes spam placement is not known; the apply needs the owner's exact phrase and re-reads the live package. The tenth production section (inspect 45630323564, apply 45633410707) is history[9], verbatim."
+          },
+          "applied": {
+            "run_id": "45672485106",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45672485106",
+            "main_commit": "c9fac5015341f5f110a7f3db9453545028769ce4",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/45664041653",
+            "code_sha256_before": "N9/GF3IOU7lFPtxYHu8MrtA7mwn04NX4Ai6RaoIYGMI=",
+            "revision_id_before": "9ec432f2-5d07-4e7c-84d0-885ccc417517",
+            "code_sha256_after": "SCTaeQ8sLpsMRXTc6NkswBu30/Zg8aiIyvJjxmcIC/Y=",
+            "revision_id_after": "1a13d5a7-c07a-4429-a796-832c0afdd849",
+            "candidate_zip_sha256": "4824da790f2c2e9b0c4574dce8d92cc01bb7d3f660f1a888caf263c667080bf6",
+            "applied_at": "2026-11-25T18:11:38.071Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Eleventh production rebuild, for the endorsement request email wording (#2082: email-templates.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-11-25) from main c9fac5015 (the merged plan #2084; main moved from the inspect's c773bd13f by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 N9/GF3IO... (inspect 45664834020) and staging_acceptance_reference the staging apply run 45664041653. Apply run 45672485106 (job 139411183099): every step success. The job's own inspect step read READY (1 changed: email-templates.mjs f7f79f6d... -> ac065f28...; 0 added, 0 removed, 214 same, dependencies 54/54; live RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517, candidate 4824da79..., 6791 candidate members, mutation false): the same candidate ZIP SHA-256 staging applied and verified. It took the lease of workstream github-production-rebuild-45672485106 (acquired 2026-11-25T18:11:35.721Z). The receipt-gated writer consumed the receipt (MAC 423193107746257ad05e88825eb4d4fea34860324e68fc5ba3ebcb6295d2a2ae); its immediately_before fingerprint read N9/GF3IO... (RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517), the same as its before fingerprint; its update returned CodeSha256 SCTaeQ8s... with RevisionId da82ff64-1326-4ed3-b326-ee546bf6b6d8 while LastUpdateStatus was InProgress, and its after fingerprint read SCTaeQ8s... with RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, the one this record keeps. Configuration was the same before and after: Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB, 45 s, subnet-0df2518070c5b9ff0, sg-0bc4695a666baf49b and sg-0fe2698f236959353, 51 environment variable names (the same list on both sides) with variables_sha256 2250a467ebdf07d8499ec0588998c29607a59bdb45d7fba174b96630dd5c8be9 on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 SCTaeQ8s..., RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, 6791 members. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /prep/health and /prep/db-health on checksops.com. Read by the operator after the apply (2026-11-25T18:15:35Z, Lambda GetFunctionConfiguration, read-only): checksops-production-prep-api CodeSha256 SCTaeQ8sLpsMRXTc6NkswBu30/Zg8aiIyvJjxmcIC/Y=, RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, State Active, LastUpdateStatus Successful, LastModified 2026-11-25T18:11:42Z. After the apply the owner sent endorsement requests and reported both in Gmail spam: one to a mailbox that had already filed an earlier request as spam, one to a new address (\"Went to spam in a new email address used\"). So the wording alone does not change the placement; the cause is not established. Not verified by this record: the text of those messages was not read by the operator; www.checksops.com was not read. email-templates.mjs is not an overlay plan member, so no overlay row's live value is made stale by this rebuild."
           }
         }
       ]
