@@ -62,7 +62,7 @@ or SPA change is part of this pin.
 claim reads and `aws_push_remove_tokens` deletes from. SQL 176 replaces, supersedes and refuses after nothing; nothing
 names it.
 
-**Status:** applied in staging (wave 68, 2026-12-03, apply run 47102815772); staging acceptance: the staging apply under the owner's run approval ("run the SQL 176 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `8b709132-d370-4138-bc6e-a95775766652`, 2026-12-03) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 68, 2026-12-03, apply run 47102815772); staging acceptance: the staging apply under the owner's run approval ("run the SQL 176 staging apply"); applied to production (2026-12-03); the production pin is retired (`execute: false`). The sender (the Lambda that delivers the queued notifications to Apple) is not built yet: a later, separate guarded step.
 
 **Staging read-live (2026-12-03).** Run 47025002804 (main `51a76803e`, after executor inspect run 47024105088 and executor
 deploy run 47024557448 (executor CodeSha256 `xKi2IQne…` -> `17aV2jcf…`, RevisionId `8d4ae879…`)), under the owner's words
@@ -102,6 +102,44 @@ apply took the transition production will. Recorded in the production pin with t
 and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges the pin
 change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
 `QUEUE_PUSH_NOTIFICATIONS`). Nothing has been written in production.
+
+**Production apply (2026-12-03).** After the pin change (#2159, approved in the owner's words "I approve the SQL 176 production apply" and
+merged to main as `e6843607f` on the owner's "Merge 2159"), transfer run 47178865333 (`sql53-temporary-transfer.yml`; jobs package
+144512206877, contracts 144512721632 and upload 144513186193, all success) staged main `e6843607f` (the merge of #2159; tarball sha256
+`bbb34aed010943e41f050fac22610c568228aafa0a25f88157b00796453dc48f`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "Run the SQL 176 production apply, QUEUE_PUSH_NOTIFICATIONS" (passed verbatim as the approval
+statement, `--approval-scope sql176`, workstream `prod-sql176-push-notification-outbox-20261203`).
+
+Runner: found stopped, but two AWS Inspector SSM documents (`AmazonInspector2-ConfigureInspectorSsmPlugin` `03d6de14-0477-43d1-875c-60290eb28b43` and
+`AmazonInspector2-ConfigureInspectorSsmPluginLinux` `835d665b-4817-469e-8561-0b305569dd34`), queued by AWS at 18:38Z while the runner was on for the
+production inspect above, were still listed in progress. The operator stopped and asked; the owner chose to let them finish first. The runner was
+started at 18:59:01Z; `835d665b` ended Failed on the runner and `03d6de14` ended on the runner with Failed (InvalidPlatform), though its
+command-level status stayed InProgress until it expired; on the owner's "go ahead" the SQL commands were sent with no other command running on the
+runner. The runner stayed on for the one-shot inspect, the apply, the post-apply inspect and the output reads, and was stopped at 19:12:13Z
+(stopped 19:12:44Z). Root volume 39% used before each command, 41% after the last.
+
+One-shot `--phase inspect` (SSM `a0d0321f-6626-4dd7-bab1-a2d1437bb109`, Success, response code 0, 19:10:57Z to 19:11:08Z, run
+`85dc637e-5b06-4087-b696-9a78521573c1`): steps pin, source, inspect and contracts ok, live `dafeaded…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`); nothing written. One-shot `--phase apply` (SSM
+`d9476ad4-0f1e-4b83-afb0-b15ea99891b6`, AWS-RunShellScript, 2026-12-03T19:11:22.316Z to 19:11:35.316Z, Success, response code 0, run
+`5820d57a-db06-4a72-9934-58afa470666f`, one_use_id `sql176-prod-48ffc7f9-ff40-48d4-8d67-82bb6fd9fa09`): all 11 steps ok; its inspect step read live
+`dafeaded…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger, tenant-isolation and financial-write-protections ok;
+manifest `79f9948e…`; receipt `dafeaded…` → `79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e` (intended), result `applied`; post-apply
+inspect `already_applied` true, `precondition_failures` `[]`, `push_outbox`, the eleven functions and the five triggers `intended`, EXECUTE the owner only
+on the helpers and trigger functions and `checksops` and the owner on the three sender functions, predecessors `{ sql171: true }`. A separate read-only
+`--inspect` afterwards (SSM `3bdf343f-6ba0-4dec-b548-f4d455e38282`, Success, response code 0, 19:12:03Z to 19:12:07Z): `ok` true, `read_only` true,
+`source_ok` true, `pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live `79d2a4be…` equal to the intended hash, all 17 objects
+`intended`.
+
+**The apply output is recorded whole.** SSM returned only the first 24000 characters of the apply command's stdout, but the command wrote the
+one-shot's whole output to `/var/tmp/sql176-prod-apply-1796325081.out` on the runner (outside the extracted tree) and printed its size and sha256
+(42694 bytes, `20bd76654fab4388a4554c448811fac59c79e7ff85cebd770ddd00688ace94a0`); it was read back in three read-only SSM commands
+(`76e0220a-8f81-4c6f-ae58-af8ffc0c7894`, `d314533b-9dd5-4fa0-b77a-80b822e55102`, `9af4edee-88b0-4753-8a3e-b40b099da403`), and the joined copy has the same size
+and sha256. Top-level `ok` true, `errors` `[]`, `manifest_deleted` true. The `details.applied` block is recorded in the pin's `applied` unchanged (plus
+`source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256` and `migration_source_sha256` from the same output, and the operator's
+record appended to `one_shot_note`) and in `production_evidence`; `execute` is false again. Not verified: no row of `push_outbox` was read and no
+notification was queued or sent after the apply; the owner had not reported a production acceptance when this was recorded. Nothing reaches a phone
+until the sender runs: queued rows wait, and expire after one day.
 
 ## Fingerprint
 
