@@ -28,10 +28,18 @@ those steps have no ciphertext: the tenant re-enters the account to fill it.
 fingerprints only its own `routing_last_four` column and CHECK on this table, so its fingerprint is unchanged by SQL
 177 and it keeps reading applied. SQL 177 supersedes, replaces and refuses after nothing; nothing names it.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave 69 when approved (wave 65 is SQL 173's, also pending; wave 68, SQL 176, is the highest applied). The staging
-pin's `commit` and the production pin's `staging_pin_commit` name the commit that added the file
-(`50531bd3`).
+**Status:** staging pin execute-authorized (wave 69); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-03).** Run 47222044244 (main `7084b289c`, after executor inspect run 47220764416 and executor
+deploy run 47221422395 (executor CodeSha256 `zuGz6MqP…` -> `rFsZgXzR…`, RevisionId `17cba988…`)), under the owner's words
+"SQL 177 staging work": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, predecessors
+`{ sql91: true }`; both columns and both CHECKs absent. Live
+`963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f`, equal to the derived pre-state; intended `2943d90e…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 69; wave 65 stays SQL 173's, still
+pending; recorded with wave 69 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging pin's `commit` and the
+production pin's `staging_pin_commit` name the commit that added the file (`50531bd3`). The staging apply is a separate
+run after this pin is merged and the executor is redeployed carrying it, on the owner's words for that run. The
+production pin stays pending.
 
 ## Fingerprint
 
