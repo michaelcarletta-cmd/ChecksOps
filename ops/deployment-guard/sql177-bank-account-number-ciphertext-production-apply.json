@@ -1,8 +1,8 @@
 {
   "id": "sql177-bank-account-number-ciphertext-production-apply",
   "migration": "sql177",
-  "authorization": "pending",
-  "execute": false,
+  "authorization": "Owner approved 2026-12-04 (the owner's words of 2026-12-03 and 2026-12-04: \"SQL 177 staging work\", \"the SQL 177 staging apply\", \"run the SQL 177 production inspect\" and, approving this pin change, \"open the SQL 177 production pin PR\", none of them the run-time words for a production apply run; the change itself is reviewed and merged by the owner): production apply of SQL 177 after the staging apply below (production 963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f -> 2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc); execute true takes effect only when the owner reviews and merges this change. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
+  "execute": true,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -11,7 +11,7 @@
   "staging_pin_commit": "50531bd322e655884d72ea0c4a9986d10bd55959",
   "source_sha256": "3f32d5e96a5bb07ace28756c58fde0f30be3f5a8e8f6bf9a6de2e7f903a4cc8e",
   "function_identities": [],
-  "expected_live_definition_sha256": null,
+  "expected_live_definition_sha256": "963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f",
   "intended_replacement_sha256": "2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc",
   "authorization_phrase": "STORE_BANK_NUMBER_CIPHERTEXT",
   "predecessors": [
@@ -41,24 +41,24 @@
     "note": "Guarded tooling for SQL 177: sql177-bank-account-number-ciphertext-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql177-bank-account-number-ciphertext); production-sql-one-shot.mjs --migration sql177. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two columns (type, NOT NULL, default, column ACL) and the two CHECK definitions. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
   },
   "production_inspect": {
-    "status": "pending",
-    "date": null,
-    "ssm_command_id": null,
-    "source_commit": null,
+    "status": "recorded",
+    "date": "2026-12-04",
+    "ssm_command_id": "b53d9356-6815-4543-aa80-e2e0c5f56ddb",
+    "source_commit": "60eecede40a35ba6184de2c8fe836ed755c42d64",
     "read_only": true,
     "connected_as": "checksops_admin",
-    "live_definition_sha256": null,
-    "apply_preconditions_met": null,
-    "precondition_failures": null,
-    "note": "Pending: no release-engine production inspect has been run for SQL 177 yet. Expected: prerequisites_missing [], predecessors { sql91: true }, both columns and both CHECKs absent, payment_provider_methods owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql177: 963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f (everything absent, releaseStateHash('sql177', {}), read back on PostgreSQL 16 by aws/tests/release-sql177-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (either column or CHECK present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+    "live_definition_sha256": "963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-04 (SSM command b53d9356-6815-4543-aa80-e2e0c5f56ddb, AWS-RunShellScript, node scripts/deployment-guard/sql177-bank-account-number-ciphertext-production-apply.mjs --inspect, under the owner's words \"run the SQL 177 production inspect\", on the SQL53 runner i-0c35557c4e5385406 (started from stopped with no command in progress at 00:52:00Z and stopped again at 00:53:10Z) from main 60eecede4 (tarball source-60eecede40a35ba6184de2c8fe836ed755c42d64.tar.gz sha256 2b23c9d3293b91e80cf3d6346007349e83e3ce996a65211e8786ff589d9de23a, checked by sha256sum -c on the runner, SOURCE_COMMIT matched, the migration file sha256 equal to source_sha256, staged by the transfer workflow sql53-temporary-transfer.yml run 47238097545)): ok true, read_only true, source_ok true, current_user, session_user and admin_login checksops_admin, pin_execute false, predecessors_applied true, missing_dependencies [], prerequisites_missing [], predecessors { sql91: true }, successors_applied [], precondition_failures []; both columns and both CHECKs absent. live_definition_sha256 963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f (not the intended 2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc: already_applied false), the derived pre-state the earlier note below names, equal to staging's before its apply (read-live runs 47222044244 and 47235331409 and the staging apply's before_hash). live_matches_expected false and apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 177 yet. Expected: prerequisites_missing [], predecessors { sql91: true }, both columns and both CHECKs absent, payment_provider_methods owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql177: 963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f (everything absent, releaseStateHash('sql177', {}), read back on PostgreSQL 16 by aws/tests/release-sql177-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (either column or CHECK present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
   },
   "intended_post_state": {
     "fingerprint": "2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc",
     "note": "public.payment_provider_methods.account_number_ciphertext and routing_number_ciphertext (text, nullable, no default, no column grant) and the CHECKs payment_provider_methods_account_number_ciphertext_check, CHECK (((account_number_ciphertext IS NULL) OR (account_number_ciphertext ~~ 'kms:v1:%'::text))), and payment_provider_methods_routing_number_ciphertext_check, CHECK (((routing_number_ciphertext IS NULL) OR (routing_number_ciphertext ~~ 'kms:v1:%'::text))), both validated. No other function, table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql177', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc."
   },
   "staging_acceptance": {
-    "ok": false,
-    "reference": null,
-    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 177 (choice sql177-bank-account-number-ciphertext) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql177-bank-account-number-ciphertext-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47235838216",
+    "basis": "Guarded staging SQL executor apply of sql177-bank-account-number-ciphertext, run 47235838216 (job 144714592745, 2026-12-04, main 60eecede4, wave 69, staging pin PR #2168), under the owner's words \"the SQL 177 staging apply\", on the executor redeployed by deploy run 47234787497 (after executor inspect run 47234294175; CodeSha256 rFsZgXzR... -> ICPbbOLF..., RevisionId ed233596-70f4-4210-96ad-e7611ba6112b), after the fresh read-live run 47235331409 (pin_executable true, apply_preconditions_met true, live equal to the pinned expected), from the staging pre-state read by read-live run 47222044244 (963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f; main 7084b289c after executor inspect run 47220764416 and deploy run 47221422395, CodeSha256 zuGz6MqP... -> rFsZgXzR..., under the owner's words \"SQL 177 staging work\"): receipt result applied, before 963ebfe6b561b010bdfb5d6c1cf1b7ed988740094f2f9f057b7e2f3bb8a4499f, after 2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc == intended. Read-live run 47236324956 then reported already_applied true, precondition_failures [], both columns and both CHECKs intended, predecessors { sql91: true }. The behavior (the CHECKs refuse plaintext, NULL and kms:v1: values are accepted, SQL 91 unchanged) is covered on PostgreSQL 16 through this production tool by aws/tests/sql177-bank-account-number-ciphertext-pg.test.mjs, and through the executor by aws/tests/release-sql177-executor.test.mjs. No separate staging record PR: these staging runs are recorded here and in ops/production-sql-177-apply.md by the production pin PR. Production's pre-state (production_inspect) equals staging's, so staging accepted exactly the production transition. The same file bytes (source_sha256) are pinned in both."
   }
 }
