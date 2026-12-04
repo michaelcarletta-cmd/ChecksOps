@@ -26,6 +26,7 @@ import { BusinessSection } from "./compliance/BusinessSection";
 import { RepresentativesSection } from "./compliance/RepresentativesSection";
 import { DocumentsSection } from "./compliance/DocumentsSection";
 import { BankSection } from "./compliance/BankSection";
+import { CheckAltRevealPanel } from "./compliance/CheckAltRevealPanel";
 import { UnderwritingQuestionnairePanel } from "@/components/payments/UnderwritingQuestionnairePanel";
 import { moovOnboardingQueryKey, useMoovOnboarding, useOnboardingApi } from "@/hooks/useMoovOnboarding";
 import {
@@ -408,6 +409,18 @@ export function ComplianceSettings({
           onChanged={reload}
         />
       </SectionCard>
+
+      {/* Tenant Management (platform owner only; the server refuses anyone else). */}
+      {adminView && (
+        <SectionCard
+          title="Check Alt form"
+          accent="bg-gradient-to-r from-amber-500/60 to-amber-500/10"
+          icon={<Lock className="h-4 w-4 text-amber-500" />}
+          description="EIN and full bank numbers for the form sent to Check Alt."
+        >
+          <CheckAltRevealPanel tenantId={tenantId} />
+        </SectionCard>
+      )}
     </div>
   );
 }
