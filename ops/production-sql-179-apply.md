@@ -35,9 +35,20 @@ its registration writer, which this file neither reads nor changes. The table,
 its columns and `is_platform_owner()` (SQL 137, applied to production) are prerequisites. SQL 179 supersedes, replaces
 and refuses after nothing; nothing names it.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave 71 when approved (wave 70, SQL 178, is the highest applied). The staging pin's `commit` and the production pin's
-`staging_pin_commit` name the commit that last authored the file (`b0398657`).
+**Status:** staging pin execute-authorized (wave 71); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-04).** Run 47418747771 (main `4eca97fa5`, after executor inspect run 47417737940 and executor
+deploy run 47418259000 (executor CodeSha256 `nkfQTYpL…` -> `4xkiD0pSJ+4v6C9m8BUz2eY2b2mtI4kopHaYAAdhrlg=`, RevisionId
+`51faabb9-c176-44c3-b3a4-6c78a7be1633`)), under the owner's words "run the SQL 179 staging read-live" and "yes, refresh the
+staging executor too": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, predecessors
+`{}`, counts `checkalt_tenant_accounts_rls_enabled` 1 and `checkalt_tenant_accounts_tenant_id_unique` 1, `definer_writes`
+`checkalt_tenant_accounts` ok; both columns, both CHECKs and the setter absent.
+Live `fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc`, equal to the derived pre-state; intended `9d094dc0…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 71, on the owner's words "open the
+SQL 179 staging pin PR"; wave 65 stays SQL 173's, still pending; recorded with wave 71 in
+`aws/tests/helpers/staging-sql-wave1.mjs`). The staging pin's `commit` and the production pin's `staging_pin_commit` name
+the commit that last authored the file (`b0398657`). The staging apply is a separate run after this pin is merged and the
+executor is redeployed carrying it, on the owner's words for that run. The production pin stays pending.
 
 ## Fingerprint
 

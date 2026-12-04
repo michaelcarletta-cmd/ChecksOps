@@ -4199,7 +4199,8 @@ export const AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES = Object.freeze({
 // bus_unit_name (nullable text) with their CHECKs, and the platform-owner-only setter
 // public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb). No policy, trigger, grant or row change. No
 // predecessor.
-// Pending until a reviewed pin change records a staging read-live (ops/production-sql-179-apply.md).
+// Staging apply authorized (wave 71) from staging read-live run 47418747771: the columns, CHECKs and setter absent, equal to
+// the derived pre-state (ops/production-sql-179-apply.md).
 export const AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT = Object.freeze({
   key: 'sql179',
   filename: 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql',
@@ -4207,9 +4208,12 @@ export const AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'b03986573a4170d7aaa5d82b02a881edea095e57',
   source_sha256: '908ee77f6d6a151242a502ee39f2249f5c7106c4cfd0f143d91932b548cda641',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-04: staging apply (wave 71) from staging read-live run 47418747771',
+  execute: true,
+  // Staging read-live run 47418747771 (main 4eca97fa5, executor deploy run 47418259000): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, both counts 1. Equal to the derived pre-state
+  // (both columns, both CHECKs and the setter absent).
+  expected_live_definition_sha256: 'fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc',
   // Code-derived: releaseIntendedHash('sql179', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9',
   function_identities: Object.freeze([
