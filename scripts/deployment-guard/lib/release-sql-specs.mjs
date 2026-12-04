@@ -11314,6 +11314,98 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.shared_check_messages"
     ]
   },
+  // SQL 179 (owner 2026-12-04: "Under each individual tenant go to integrations and add areas for FI Key, busUnitID,
+  // busUnitName."; Check Alt then had every tenant registered with the owner's own ssoKey and FI key, so only the business
+  // unit is per tenant; "start the migration PR"): a Check Alt business unit on each tenant's Check Alt account, set only
+  // by the platform owner. public.checkalt_tenant_accounts gains bus_unit_id and bus_unit_name (text, nullable, no
+  // default, no column grant) and the CHECKs checkalt_tenant_accounts_bus_unit_id_valid (1 to 18 digits) and
+  // ..._bus_unit_name_valid (1 to 200 characters, trimmed, no control characters), constraint texts as the catalog prints
+  // them (observed on PostgreSQL 16). New function public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb)
+  // (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, pg_temp, row_security = off; EXECUTE checksops and
+  // authenticated, PUBLIC revoked, as SQL 81's writer): the platform owner sets or clears the two values on an existing
+  // account; it never creates one and never touches the registration, enabled or auto_approve_* fields. The column and
+  // function comments are not fingerprinted (the engine renders policy comments only). No predecessor: no migration under
+  // aws/workflows/sql fingerprints a column, constraint or function of this file (SQL 90 fingerprints only the table's
+  // write policy, which this file leaves as it is; SQL 126 names the table as a prerequisite; SQL 81 only defines its
+  // writer function, which this file neither reads nor changes); the table, its columns and is_platform_owner() (SQL 137) are
+  // prerequisites. Prerequisites: the file's own sql179_prerequisite_missing list that the spec format can state; the
+  // rest (RLS on the table, a unique index on tenant_id alone) are extra_preconditions read as catalog counts (never
+  // rows), each exactly 1, null failing closed. definer_writes: the setter updates the table past RLS as its owner.
+  // altered_relations: ALTER TABLE needs the table's owner. No policy, trigger, grant or row change.
+  sql179: {
+    "key": "sql179",
+    "label": "SQL 179",
+    "choice": "sql179-checkalt-tenant-business-unit",
+    "production_pin_rel": "ops/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.json",
+    "script": "sql179-checkalt-tenant-business-unit-production-apply",
+    "prerequisites": [
+      "public.checkalt_tenant_accounts",
+      "column public.checkalt_tenant_accounts.tenant_id",
+      "column public.checkalt_tenant_accounts.updated_at",
+      "public.is_platform_owner()",
+      "role checksops",
+      "role authenticated"
+    ],
+    "predecessors": [],
+    "extra_preconditions": [
+      "checkalt_tenant_accounts_rls_enabled",
+      "checkalt_tenant_accounts_tenant_id_unique"
+    ],
+    "counts": {
+      "checkalt_tenant_accounts_rls_enabled": {
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_class c WHERE c.oid = pg_catalog.to_regclass('public.checkalt_tenant_accounts') AND c.relkind = 'r' AND c.relrowsecurity"
+      },
+      "checkalt_tenant_accounts_tenant_id_unique": {
+        "sql": "SELECT (count(*) > 0)::int AS n FROM pg_catalog.pg_index i JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] WHERE i.indrelid = pg_catalog.to_regclass('public.checkalt_tenant_accounts') AND i.indisunique AND i.indnkeyatts = 1 AND i.indpred IS NULL AND a.attname = 'tenant_id' AND a.atttypid = 'pg_catalog.uuid'::pg_catalog.regtype"
+      }
+    },
+    "functions": [
+      {
+        "identity": "public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "added_columns": [
+      {
+        "table": "public.checkalt_tenant_accounts",
+        "column": "bus_unit_id",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": []
+      },
+      {
+        "table": "public.checkalt_tenant_accounts",
+        "column": "bus_unit_name",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": []
+      }
+    ],
+    "constraints": [
+      {
+        "table": "public.checkalt_tenant_accounts",
+        "name": "checkalt_tenant_accounts_bus_unit_id_valid",
+        "def": "CHECK (((bus_unit_id IS NULL) OR (bus_unit_id ~ '^[0-9]{1,18}$'::text)))"
+      },
+      {
+        "table": "public.checkalt_tenant_accounts",
+        "name": "checkalt_tenant_accounts_bus_unit_name_valid",
+        "def": "CHECK (((bus_unit_name IS NULL) OR (((char_length(bus_unit_name) >= 1) AND (char_length(bus_unit_name) <= 200)) AND (bus_unit_name = btrim(bus_unit_name)) AND (bus_unit_name !~ '[[:cntrl:]]'::text))))"
+      }
+    ],
+    "definer_writes": [
+      "public.checkalt_tenant_accounts"
+    ],
+    "altered_relations": [
+      "public.checkalt_tenant_accounts"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
