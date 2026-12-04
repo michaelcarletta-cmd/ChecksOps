@@ -230,17 +230,8 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "planned",
-      "set": {
-        "AWS_PUSH_SENDER_ENABLED": {
-          "from": null,
-          "to": "true"
-        },
-        "AWS_PUSH_APNS_ENVIRONMENT": {
-          "from": null,
-          "to": "production"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "47242806462",
@@ -610,7 +601,40 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "47245047934",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47245047934",
+        "main_commit": "c9af1b3e046ab1ee1c6b1851370bebadc9a59762",
+        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2172",
+        "change_sha256": "54d31057148b1d1ca4b3bf9ea715420e0601c0c0514942a9c8ea6ee1fd3719cc",
+        "revision_id_before": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
+        "revision_id_after": "76fd8805-c516-4323-9e91-9209b4abafd5",
+        "configuration_sha256_before": "019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd",
+        "configuration_sha256_after": "ff148f163e0dbcc58f9779b47f085b50b6427ddbf2f8a488ec777f5f66e12f7d",
+        "applied_at": "2026-12-04T01:38:02.653Z",
+        "smoke": [
+          "/health",
+          "/db-health"
+        ],
+        "code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+        "state": "VERIFIED",
+        "notes": "Owner approval: \"Merge 2172 when green\" and \"APPLY API CONFIGURATION TO PRODUCTION\". #2172 merged as c9af1b3e0 on green CI. Pre-apply inspect 47244802182 on main c9af1b3e0: state READY, RevisionId c13731c0, configuration 019c2e3a, 51 variables, change sha256 54d31057, 0 keys off their recorded live value. The run re-read the same immediately before the write (receipt consumed). Verify step VERIFIED (53 variables: 51 + AWS_PUSH_SENDER_ENABLED + AWS_PUSH_APNS_ENVIRONMENT; both already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_PUSH_SENDER_ENABLED \"true\", AWS_PUSH_APNS_ENVIRONMENT \"production\", 53 variables, RevisionId 76fd8805-c516-4323-9e91-9209b4abafd5, LastUpdateStatus Successful. Nothing is sent yet: no schedule invokes 'push-send' until the separate guarded schedule step. Staging acceptance: the reviewed plan PR #2172 (staging has no APNs secret and needs no change).",
+        "applied_change": {
+          "set": {
+            "AWS_PUSH_SENDER_ENABLED": {
+              "from": null,
+              "to": "true"
+            },
+            "AWS_PUSH_APNS_ENVIRONMENT": {
+              "from": null,
+              "to": "production"
+            }
+          },
+          "unset": {}
+        }
+      }
     }
   }
 }

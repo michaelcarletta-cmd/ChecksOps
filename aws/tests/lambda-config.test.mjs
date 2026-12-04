@@ -834,18 +834,15 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.deepEqual(staging.unset, {});
 });
 
-test('the committed plan turns the push sender on in production (planned 2026-12-04, inspect 47242806462)', () => {
-  // Owner, 2026-12-03: "build the push sender"; 2026-12-04: "Done, I added the IAM policy".
+test('the committed plan records the push sender on in production (run 47245047934)', () => {
+  // Owner, 2026-12-03: "build the push sender"; 2026-12-04: "Done, I added the IAM policy", then "Merge 2172 when green"
+  // and "APPLY API CONFIGURATION TO PRODUCTION".
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'production');
-  assert.equal(section.status, 'planned');
-  assert.deepEqual(section.set, {
-    AWS_PUSH_SENDER_ENABLED: { from: null, to: 'true' },
-    AWS_PUSH_APNS_ENVIRONMENT: { from: null, to: 'production' },
-  });
+  assert.equal(section.status, 'applied');
+  assert.deepEqual(section.set, {});
   assert.deepEqual(section.unset, {});
   const row = raw.environments.production;
-  assert.equal(row.applied, undefined, 'nothing applied yet');
   assert.equal(row.inspect.run_id, '47242806462');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47242806462');
   assert.equal(row.inspect.main_commit, '60eecede40a35ba6184de2c8fe836ed755c42d64');
@@ -861,15 +858,39 @@ test('the committed plan turns the push sender on in production (planned 2026-12
   for (const evidence of ['build the push sender', 'Done, I added the IAM policy', 'PushApnsProductionSecretRead', 'checksops/production/apns-9aGvKp', '47216240312', '#2167', '47240403003', 'staging acceptance is this plan PR', 'Rollback']) {
     assert.ok(row.inspect.notes.includes(evidence), evidence);
   }
-  // Neither key is live (from null): READY on the inspected variables, ALREADY_ACCEPTED once both hold their targets,
-  // and a collision if either is set to anything else first.
-  const ready = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { AWS_EMAIL_MODE: 'ses' } });
+  assert.equal(row.applied.run_id, '47245047934');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47245047934');
+  assert.equal(row.applied.main_commit, 'c9af1b3e046ab1ee1c6b1851370bebadc9a59762');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO PRODUCTION');
+  assert.equal(row.applied.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/pull/2172');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '76fd8805-c516-4323-9e91-9209b4abafd5');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'ff148f163e0dbcc58f9779b47f085b50b6427ddbf2f8a488ec777f5f66e12f7d');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  const appliedChange = {
+    set: {
+      AWS_PUSH_SENDER_ENABLED: { from: null, to: 'true' },
+      AWS_PUSH_APNS_ENVIRONMENT: { from: null, to: 'production' },
+    },
+    unset: {},
+  };
+  assert.deepEqual(row.applied.applied_change, appliedChange);
+  // The recorded change hash is the one the run's receipt owned.
+  assert.equal(changeSha256({ function_name: row.function_name, ...row.applied.applied_change }), row.applied.change_sha256);
+  for (const evidence of ['Merge 2172 when green', '47244802182', '53 variables', 'LastUpdateStatus Successful']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  // Re-running the recorded change: ALREADY_ACCEPTED on the live targets, a collision if either key drifted.
+  const replay = { ...raw, environments: { ...raw.environments, production: { ...row, status: 'planned', ...appliedChange } } };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { AWS_EMAIL_MODE: 'ses' } });
   assert.equal(ready.ok, true);
   assert.equal(ready.details.state, 'READY');
-  const done = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { AWS_PUSH_SENDER_ENABLED: 'true', AWS_PUSH_APNS_ENVIRONMENT: 'production' } });
+  const done = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { AWS_PUSH_SENDER_ENABLED: 'true', AWS_PUSH_APNS_ENVIRONMENT: 'production' } });
   assert.equal(done.ok, true);
   assert.equal(done.details.state, 'ALREADY_ACCEPTED');
-  const drifted = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { AWS_PUSH_SENDER_ENABLED: 'false' } });
+  const drifted = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { AWS_PUSH_SENDER_ENABLED: 'false' } });
   assert.equal(drifted.ok, false);
   // The keys the sender reads, and the secret the production environment name picks.
   const sender = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/push-sender.mjs'), 'utf8');
@@ -877,8 +898,8 @@ test('the committed plan turns the push sender on in production (planned 2026-12
   assert.match(sender, /APNS_SECRET_IDS\[String\(process\.env\.AWS_PUSH_APNS_ENVIRONMENT \|\| ''\)\]/);
   const apns = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/apns.mjs'), 'utf8');
   assert.match(apns, /production: 'checksops\/production\/apns'/);
-  // Neither key is credential-like, and staging needs no change (no APNs secret; the app's aps-environment is production).
-  for (const key of Object.keys(section.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
+  for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
   assert.deepEqual(staging.set, {});
   assert.deepEqual(staging.unset, {});
