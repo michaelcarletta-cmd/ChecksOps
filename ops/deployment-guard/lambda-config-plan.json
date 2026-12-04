@@ -234,14 +234,14 @@
       "set": {},
       "unset": {},
       "inspect": {
-        "run_id": "44445904800",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/44445904800",
-        "main_commit": "d8d24eea18012bea3974accf59910be05f6cac37",
-        "live_code_sha256": "RXdhPzXIvGDCBa4LWirOhn/m7Nrz23ZZpVUFR57wkcc=",
-        "live_revision_id": "7879cc8a-b71d-4c57-9841-fe4c184a9246",
-        "live_configuration_sha256": "c0dbeaa95f1395a172d56b542d945919e88d48c6c0a01dd1703c04937aeb2246",
-        "live_variable_count": 50,
-        "notes": "Owner, 2026-11-19: \"Send everything from notify@, replies to support@\". Every email the shared mailer sends through SES (email.mjs sendViaSesOrSink: the claim ledger link, team and portal invites, e-sign requests, homeowner upload codes, payment-direction requests, fee invoices and the other ChecksOps-branded notices) takes its sender from AWS_EMAIL_FROM (email-policy.mjs defaultFromAddress, through email-branding.mjs platformBranding) and its reply-to from AWS_EMAIL_REPLY_TO (defaultReplyTo, which falls back to support@checksops.com when the key is absent). Endorsement requests already send from notify@checksops.com through Resend and are not affected. The inspect (state PENDING_PLAN, 50 variables) read AWS_EMAIL_FROM \"ChecksOps <support@checksops.com>\" and no AWS_EMAIL_REPLY_TO (the same values a boto3 GetFunctionConfiguration read on 2026-11-18, user/claude-code). Setting AWS_EMAIL_REPLY_TO to support@checksops.com keeps today's replies exactly as they are (the code default) and pins them if the sender changes again. Tenants with their own reply address keep it: resolveEmailBranding prefers the tenant's reply_to / email_reply_to and uses the platform value only as the fallback. Sending as notify@checksops.com needs no new identity or permission: the SES domain identity checksops.com is verified with DKIM signing (SUCCESS), and the production role checksops-production-api-execution holds ses:SendEmail on identity/checksops.com (inline policy ProductionApiSesSend), both read 2026-11-18. Neither name is credential-like. Staging needs no change: staging runs AWS_EMAIL_MODE=sink and never delivers; its sender stays \"ChecksOps Staging <noreply@checksops.com>\"; staging acceptance is this reviewed plan PR, as for the production sends switch (#1610). Rollback: a plan with from and to swapped (AWS_EMAIL_FROM back to support@, AWS_EMAIL_REPLY_TO unset)."
+        "run_id": "47242806462",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47242806462",
+        "main_commit": "60eecede40a35ba6184de2c8fe836ed755c42d64",
+        "live_code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+        "live_revision_id": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
+        "live_configuration_sha256": "019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd",
+        "live_variable_count": 51,
+        "notes": "Owner, 2026-12-03: \"build the push sender\" (push notifications for signatures, funds disbursed or received, wallet updates and messages, to everyone in the company but the actor, amount and names on the lock screen, within about a minute), then \"DEPLOY FULL API PACKAGE TO PRODUCTION\" and, 2026-12-04, \"Done, I added the IAM policy\". push-sender.mjs (#2161) runs the EventBridge Scheduler job 'push-send' (index.mjs routes /scheduled/push-send to it) only while AWS_PUSH_SENDER_ENABLED is the string \"true\" (pushSenderEnabled), and AWS_PUSH_APNS_ENVIRONMENT picks the APNs secret from apns.mjs APNS_SECRET_IDS ('production' is checksops/production/apns); with either missing the job does nothing. The code is live in production: the twelfth production rebuild (apply run 47216240312, VERIFIED, recorded by #2167) put index.mjs 718b57eb, apns.mjs b7a0f9c4 and push-sender.mjs 1a7ee5f4 live. IAM: the owner added the inline policy PushApnsProductionSecretRead (Sid ApnsProductionSecretRead) to checksops-production-api-execution, secretsmanager:GetSecretValue on exactly arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/production/apns-9aGvKp; read by the operator on 2026-12-04 (read-only), and an IAM policy simulation allows that secret and still denies an unrelated production secret. The secret uses the default Secrets Manager key, so no KMS grant is needed; its value was never read. Inspect run 47242806462 (job 144737498464, main 60eecede4, read-only, mutation false) read PENDING_PLAN with 51 variables, none named AWS_PUSH_ or APNS, so both from values are null; RevisionId c13731c0 is the one the twelfth rebuild left (an earlier dispatch of the same inspect, run 47240403003, ran no step for about 15 minutes and was cancelled). Neither name is credential-like; the values are a switch and an environment name. Effect of the apply alone: nothing is sent until a schedule invokes 'push-send', which is a separate guarded step; with the flag on and the schedule in place, the job claims pending outbox rows (SQL 176), sends to the company's registered iOS devices through api.push.apple.com and removes tokens APNs reports dead. Staging needs no change: it has no APNs secret and the app's aps-environment is production, so staging cannot deliver; staging acceptance is this plan PR. Rollback: a plan with from and to swapped (the job is a no-op again at once; no data changes)."
       },
       "history": [
         {
@@ -555,36 +555,81 @@
               "unset": {}
             }
           }
+        },
+        {
+          "inspect": {
+            "run_id": "44445904800",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/44445904800",
+            "main_commit": "d8d24eea18012bea3974accf59910be05f6cac37",
+            "live_code_sha256": "RXdhPzXIvGDCBa4LWirOhn/m7Nrz23ZZpVUFR57wkcc=",
+            "live_revision_id": "7879cc8a-b71d-4c57-9841-fe4c184a9246",
+            "live_configuration_sha256": "c0dbeaa95f1395a172d56b542d945919e88d48c6c0a01dd1703c04937aeb2246",
+            "live_variable_count": 50,
+            "notes": "Owner, 2026-11-19: \"Send everything from notify@, replies to support@\". Every email the shared mailer sends through SES (email.mjs sendViaSesOrSink: the claim ledger link, team and portal invites, e-sign requests, homeowner upload codes, payment-direction requests, fee invoices and the other ChecksOps-branded notices) takes its sender from AWS_EMAIL_FROM (email-policy.mjs defaultFromAddress, through email-branding.mjs platformBranding) and its reply-to from AWS_EMAIL_REPLY_TO (defaultReplyTo, which falls back to support@checksops.com when the key is absent). Endorsement requests already send from notify@checksops.com through Resend and are not affected. The inspect (state PENDING_PLAN, 50 variables) read AWS_EMAIL_FROM \"ChecksOps <support@checksops.com>\" and no AWS_EMAIL_REPLY_TO (the same values a boto3 GetFunctionConfiguration read on 2026-11-18, user/claude-code). Setting AWS_EMAIL_REPLY_TO to support@checksops.com keeps today's replies exactly as they are (the code default) and pins them if the sender changes again. Tenants with their own reply address keep it: resolveEmailBranding prefers the tenant's reply_to / email_reply_to and uses the platform value only as the fallback. Sending as notify@checksops.com needs no new identity or permission: the SES domain identity checksops.com is verified with DKIM signing (SUCCESS), and the production role checksops-production-api-execution holds ses:SendEmail on identity/checksops.com (inline policy ProductionApiSesSend), both read 2026-11-18. Neither name is credential-like. Staging needs no change: staging runs AWS_EMAIL_MODE=sink and never delivers; its sender stays \"ChecksOps Staging <noreply@checksops.com>\"; staging acceptance is this reviewed plan PR, as for the production sends switch (#1610). Rollback: a plan with from and to swapped (AWS_EMAIL_FROM back to support@, AWS_EMAIL_REPLY_TO unset)."
+          },
+          "applied": {
+            "run_id": "44447831441",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/44447831441",
+            "main_commit": "8ef818eac1c4759bbc950c58fb0b892036f753b6",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2012",
+            "change_sha256": "fb3870a8824013ea7b5c7a154ce070a23815a56c0b9934cc73c3294ce3d07811",
+            "revision_id_before": "7879cc8a-b71d-4c57-9841-fe4c184a9246",
+            "revision_id_after": "77244814-d877-4d09-b42f-1f2e8ad835c5",
+            "configuration_sha256_before": "c0dbeaa95f1395a172d56b542d945919e88d48c6c0a01dd1703c04937aeb2246",
+            "configuration_sha256_after": "b6efe5a9b5a8ae9fb8e40b8b830d65aca660849649dfe40beb78396c8875d919",
+            "applied_at": "2026-11-19T02:56:25.270Z",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "code_sha256": "RXdhPzXIvGDCBa4LWirOhn/m7Nrz23ZZpVUFR57wkcc=",
+            "state": "VERIFIED",
+            "notes": "Owner approval: \"Merge 2012\" and \"APPLY API CONFIGURATION TO PRODUCTION\". #2012 merged as 8ef818eac on green CI. Pre-apply inspect 44447745350 on main 8ef818eac: state READY, RevisionId 7879cc8a, configuration c0dbeaa9, 50 variables, change sha256 fb3870a8, 0 keys off their recorded live value. The run re-read the same immediately before the write. Verify step VERIFIED (51 variables: 50 + AWS_EMAIL_REPLY_TO; AWS_EMAIL_FROM and AWS_EMAIL_REPLY_TO already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_EMAIL_FROM \"ChecksOps <notify@checksops.com>\", AWS_EMAIL_REPLY_TO \"support@checksops.com\", AWS_EMAIL_MODE ses, 51 variables, RevisionId 77244814-d877-4d09-b42f-1f2e8ad835c5, LastUpdateStatus Successful. Staging acceptance: the reviewed plan PR #2012 (staging runs AWS_EMAIL_MODE=sink and needs no change, as for #1610).",
+            "applied_change": {
+              "set": {
+                "AWS_EMAIL_FROM": {
+                  "from": "ChecksOps <support@checksops.com>",
+                  "to": "ChecksOps <notify@checksops.com>"
+                },
+                "AWS_EMAIL_REPLY_TO": {
+                  "from": null,
+                  "to": "support@checksops.com"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
       ],
       "applied": {
-        "run_id": "44447831441",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/44447831441",
-        "main_commit": "8ef818eac1c4759bbc950c58fb0b892036f753b6",
+        "run_id": "47245047934",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47245047934",
+        "main_commit": "c9af1b3e046ab1ee1c6b1851370bebadc9a59762",
         "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2012",
-        "change_sha256": "fb3870a8824013ea7b5c7a154ce070a23815a56c0b9934cc73c3294ce3d07811",
-        "revision_id_before": "7879cc8a-b71d-4c57-9841-fe4c184a9246",
-        "revision_id_after": "77244814-d877-4d09-b42f-1f2e8ad835c5",
-        "configuration_sha256_before": "c0dbeaa95f1395a172d56b542d945919e88d48c6c0a01dd1703c04937aeb2246",
-        "configuration_sha256_after": "b6efe5a9b5a8ae9fb8e40b8b830d65aca660849649dfe40beb78396c8875d919",
-        "applied_at": "2026-11-19T02:56:25.270Z",
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2172",
+        "change_sha256": "54d31057148b1d1ca4b3bf9ea715420e0601c0c0514942a9c8ea6ee1fd3719cc",
+        "revision_id_before": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
+        "revision_id_after": "76fd8805-c516-4323-9e91-9209b4abafd5",
+        "configuration_sha256_before": "019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd",
+        "configuration_sha256_after": "ff148f163e0dbcc58f9779b47f085b50b6427ddbf2f8a488ec777f5f66e12f7d",
+        "applied_at": "2026-12-04T01:38:02.653Z",
         "smoke": [
           "/health",
           "/db-health"
         ],
-        "code_sha256": "RXdhPzXIvGDCBa4LWirOhn/m7Nrz23ZZpVUFR57wkcc=",
+        "code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
         "state": "VERIFIED",
-        "notes": "Owner approval: \"Merge 2012\" and \"APPLY API CONFIGURATION TO PRODUCTION\". #2012 merged as 8ef818eac on green CI. Pre-apply inspect 44447745350 on main 8ef818eac: state READY, RevisionId 7879cc8a, configuration c0dbeaa9, 50 variables, change sha256 fb3870a8, 0 keys off their recorded live value. The run re-read the same immediately before the write. Verify step VERIFIED (51 variables: 50 + AWS_EMAIL_REPLY_TO; AWS_EMAIL_FROM and AWS_EMAIL_REPLY_TO already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_EMAIL_FROM \"ChecksOps <notify@checksops.com>\", AWS_EMAIL_REPLY_TO \"support@checksops.com\", AWS_EMAIL_MODE ses, 51 variables, RevisionId 77244814-d877-4d09-b42f-1f2e8ad835c5, LastUpdateStatus Successful. Staging acceptance: the reviewed plan PR #2012 (staging runs AWS_EMAIL_MODE=sink and needs no change, as for #1610).",
+        "notes": "Owner approval: \"Merge 2172 when green\" and \"APPLY API CONFIGURATION TO PRODUCTION\". #2172 merged as c9af1b3e0 on green CI. Pre-apply inspect 47244802182 on main c9af1b3e0: state READY, RevisionId c13731c0, configuration 019c2e3a, 51 variables, change sha256 54d31057, 0 keys off their recorded live value. The run re-read the same immediately before the write (receipt consumed). Verify step VERIFIED (53 variables: 51 + AWS_PUSH_SENDER_ENABLED + AWS_PUSH_APNS_ENVIRONMENT; both already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_PUSH_SENDER_ENABLED \"true\", AWS_PUSH_APNS_ENVIRONMENT \"production\", 53 variables, RevisionId 76fd8805-c516-4323-9e91-9209b4abafd5, LastUpdateStatus Successful. Nothing is sent yet: no schedule invokes 'push-send' until the separate guarded schedule step. Staging acceptance: the reviewed plan PR #2172 (staging has no APNs secret and needs no change).",
         "applied_change": {
           "set": {
-            "AWS_EMAIL_FROM": {
-              "from": "ChecksOps <support@checksops.com>",
-              "to": "ChecksOps <notify@checksops.com>"
-            },
-            "AWS_EMAIL_REPLY_TO": {
+            "AWS_PUSH_SENDER_ENABLED": {
               "from": null,
-              "to": "support@checksops.com"
+              "to": "true"
+            },
+            "AWS_PUSH_APNS_ENVIRONMENT": {
+              "from": null,
+              "to": "production"
             }
           },
           "unset": {}
