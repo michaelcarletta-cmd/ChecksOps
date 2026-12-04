@@ -27,8 +27,8 @@
 -- anything else. The shared_checks lookup in the policy runs under the caller's RLS; a party to an active share can see
 -- that share through aws_select_shared_checks (public.aws_can_access_check), so the check only finds shares the caller
 -- may read.
--- SQL 176's AFTER INSERT trigger on this table (aws_push_on_shared_check_message) then queues the push for partner
--- messages too, as it does for the owner's.
+-- SQL 176's AFTER INSERT push trigger on this table then queues the notification for partner messages too, as it does
+-- for the owner's.
 --
 -- Not changed: no other policy, table, column, constraint, index, trigger, function, RLS setting or grant; no row is
 -- written. SQL 66's INSERT grant to checksops already covers the write.
