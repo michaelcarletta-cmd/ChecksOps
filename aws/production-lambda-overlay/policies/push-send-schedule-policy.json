@@ -1,0 +1,75 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InspectExactPushSendScheduleStack",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeStackResources",
+        "cloudformation:GetTemplate"
+      ],
+      "Resource": "arn:aws:cloudformation:us-east-1:806168576068:stack/checksops-production-push-send-schedule/*"
+    },
+    {
+      "Sid": "CreateExactPushSendScheduleStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateStack",
+      "Resource": "arn:aws:cloudformation:us-east-1:806168576068:stack/checksops-production-push-send-schedule/*"
+    },
+    {
+      "Sid": "UpdateExactPushSendScheduleStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:UpdateStack",
+      "Resource": "arn:aws:cloudformation:us-east-1:806168576068:stack/checksops-production-push-send-schedule/*"
+    },
+    {
+      "Sid": "InspectExactPushSendScheduleRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::806168576068:role/checksops-production-push-send-schedule"
+    },
+    {
+      "Sid": "CreateExactPushSendScheduleRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:TagRole"
+      ],
+      "Resource": "arn:aws:iam::806168576068:role/checksops-production-push-send-schedule"
+    },
+    {
+      "Sid": "PassPushSendScheduleRoleToSchedulerOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::806168576068:role/checksops-production-push-send-schedule",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "scheduler.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "InspectExactPushSendSchedule",
+      "Effect": "Allow",
+      "Action": "scheduler:GetSchedule",
+      "Resource": "arn:aws:scheduler:us-east-1:806168576068:schedule/default/checksops-production-push-send"
+    },
+    {
+      "Sid": "CreateUpdateExactPushSendSchedule",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:CreateSchedule",
+        "scheduler:UpdateSchedule"
+      ],
+      "Resource": "arn:aws:scheduler:us-east-1:806168576068:schedule/default/checksops-production-push-send"
+    }
+  ]
+}

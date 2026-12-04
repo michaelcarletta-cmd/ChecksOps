@@ -179,6 +179,17 @@ role has no CloudFormation, IAM or Scheduler rights until an operator attaches t
 statements in `aws/production-lambda-overlay/policies/permissions-policy.json` once (owner-approved,
 manual). Runbook: `ops/checkalt-status-reconcile-schedule.md`.
 
+The production stack `checksops-production-push-send-schedule` (the once-a-minute phone
+notification sender, job `push-send`; template `aws/production/push-send-schedule.yaml`, sha256
+pinned in `scripts/deployment-guard/production-push-send-schedule.mjs`) is created, paused and
+resumed through `guarded-production-push-send-schedule.yml` the same way: `create` needs the stack,
+role and schedule absent and `CREATE PUSH SEND SCHEDULE IN PRODUCTION`; `set-state` needs
+`PAUSE ...` or `RESUME PUSH SEND SCHEDULE IN PRODUCTION`. The `production-push-send-schedule` lease
+and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template or target
+state. Its deploy-role statements are a separate inline policy,
+`aws/production-lambda-overlay/policies/push-send-schedule-policy.json`, attached once by the owner.
+Runbook: `ops/push-send-schedule.md`.
+
 The production stack `checksops-production-onboarding-keys` (KMS keys
 `alias/checksops-production-compliance-documents` and `alias/checksops-production-moov-onboarding-pii`;
 template `aws/production/onboarding-keys.yaml`, sha256 pinned in
