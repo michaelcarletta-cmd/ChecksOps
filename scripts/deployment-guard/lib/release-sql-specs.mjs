@@ -11247,6 +11247,73 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.payment_provider_methods"
     ]
   },
+  // SQL 178 (owner 2026-12-04: "partners shared on a check cannot send a message . it says new row violates row-level
+  // security policy for table "shared_check_messages""): the only write policy on public.shared_check_messages
+  // (aws/rls/sql/24, aws_write_shared_check_messages FOR ALL on aws_can_write_check, narrowed by SQL 90 to the check's
+  // own company) refused a partner's message, though the API (executeSharedCheckMessages) admits a member of a company on
+  // an unrevoked share. The file adds one PERMISSIVE policy, aws_partner_insert_shared_check_messages FOR INSERT TO
+  // authenticated WITH CHECK (sender_user_id = auth.uid() AND aws_can_write_tenant(sender_tenant_id) AND an unrevoked
+  // shared_checks row for the check names sender_tenant_id as source or target), with its COMMENT (policy_comments: DROP
+  // + CREATE POLICY would lose it). The owner policy and the SELECT policy are not changed (the unrelated snapshot holds
+  // them). The pre-state is derivable (the policy absent). No predecessor: aws_can_write_tenant is a prerequisite (SQL
+  // 90's membership-only form, applied in production; SQL 101 supersedes SQL 90's fingerprint). altered_relations: CREATE
+  // POLICY needs the table owner. extra_preconditions / counts (read-only catalog counts, never rows): RLS on the ordinary
+  // table and its three uuid columns (the file raises sql178_* otherwise). No function, table, column, grant or trigger.
+  sql178: {
+    "key": "sql178",
+    "label": "SQL 178",
+    "choice": "sql178-partner-shared-check-messages",
+    "production_pin_rel": "ops/deployment-guard/sql178-partner-shared-check-messages-production-apply.json",
+    "script": "sql178-partner-shared-check-messages-production-apply",
+    "render": {
+      "policy_comments": true
+    },
+    "prerequisites": [
+      "public.shared_check_messages",
+      "column public.shared_check_messages.check_id",
+      "column public.shared_check_messages.sender_user_id",
+      "column public.shared_check_messages.sender_tenant_id",
+      "public.shared_checks",
+      "column public.shared_checks.check_id",
+      "column public.shared_checks.source_tenant_id",
+      "column public.shared_checks.target_tenant_id",
+      "column public.shared_checks.revoked_at",
+      "auth.uid()",
+      "public.aws_can_write_tenant(uuid)",
+      "role authenticated"
+    ],
+    "predecessors": [],
+    "extra_preconditions": [
+      "shared_check_messages_rls_enabled",
+      "shared_check_messages_sender_columns_uuid"
+    ],
+    "counts": {
+      "shared_check_messages_rls_enabled": {
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_class c WHERE c.oid = pg_catalog.to_regclass('public.shared_check_messages') AND c.relkind = 'r' AND c.relrowsecurity"
+      },
+      "shared_check_messages_sender_columns_uuid": {
+        "sql": "SELECT (count(*) = 3)::int AS n FROM pg_catalog.pg_attribute a WHERE a.attrelid = pg_catalog.to_regclass('public.shared_check_messages') AND a.attname IN ('check_id', 'sender_user_id', 'sender_tenant_id') AND NOT a.attisdropped AND a.atttypid = 'pg_catalog.uuid'::pg_catalog.regtype"
+      }
+    },
+    "functions": [],
+    "policies": [
+      {
+        "table": "public.shared_check_messages",
+        "name": "aws_partner_insert_shared_check_messages",
+        "cmd": "INSERT",
+        "roles": [
+          "authenticated"
+        ],
+        "permissive": true,
+        "qual": null,
+        "with_check": "((sender_user_id = auth.uid()) AND public.aws_can_write_tenant(sender_tenant_id) AND (EXISTS ( SELECT 1 FROM public.shared_checks sc WHERE ((sc.check_id = shared_check_messages.check_id) AND (sc.revoked_at IS NULL) AND ((shared_check_messages.sender_tenant_id = sc.source_tenant_id) OR (shared_check_messages.sender_tenant_id = sc.target_tenant_id))))))",
+        "comment": "SQL 178: a member of a company on an unrevoked share of the check (source or target) adds its own message, as that company. INSERT only; UPDATE and DELETE stay owner-only (aws_write_shared_check_messages)."
+      }
+    ],
+    "altered_relations": [
+      "public.shared_check_messages"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

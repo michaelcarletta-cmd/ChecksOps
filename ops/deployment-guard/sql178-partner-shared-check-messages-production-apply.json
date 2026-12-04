@@ -1,0 +1,62 @@
+{
+  "id": "sql178-partner-shared-check-messages-production-apply",
+  "migration": "sql178",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/178_partner_shared_check_messages.sql",
+  "migration_id": "178_partner_shared_check_messages",
+  "staging_pin_commit": "fe13b896f515dbfc438e992a847953348bff0495",
+  "source_sha256": "3e7137747504cdbe4278346fb16ff52d84e7ca29704abd14d4fac9884b9274c5",
+  "function_identities": [],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f",
+  "authorization_phrase": "ALLOW_PARTNER_MESSAGES",
+  "predecessors": [],
+  "order_note": "No predecessor: the file requires public.shared_check_messages (check_id, sender_user_id, sender_tenant_id, all uuid, RLS on), public.shared_checks (check_id, source_tenant_id, target_tenant_id, revoked_at), auth.uid(), public.aws_can_write_tenant(uuid) and the role authenticated, and refuses (55000 sql178_prerequisite_missing) without them; the engine checks the same prerequisites and the counts shared_check_messages_rls_enabled and shared_check_messages_sender_columns_uuid. aws_can_write_tenant is SQL 90's membership-only form (applied to production; SQL 101 supersedes SQL 90's fingerprint, so it is a prerequisite here, not a predecessor). SQL 178 supersedes, replaces and refuses after nothing; nothing names it. Owner 2026-12-04: \"partners shared on a check cannot send a message . it says new row violates row-level security policy for table \"shared_check_messages\"\". The API (aws/functions/api/write-app-metadata.mjs, executeSharedCheckMessages) already admits a member of the check's company or of a company on an unrevoked share and derives sender_user_id and sender_tenant_id; the only write policy on the table, aws_write_shared_check_messages (aws/rls/sql/24: FOR ALL on aws_can_write_check, which SQL 90 narrowed to the check's own company), refused the partner's row. New object: the PERMISSIVE policy aws_partner_insert_shared_check_messages FOR INSERT TO authenticated WITH CHECK ((sender_user_id = auth.uid()) AND public.aws_can_write_tenant(sender_tenant_id) AND (EXISTS ( SELECT 1 FROM public.shared_checks sc WHERE ((sc.check_id = shared_check_messages.check_id) AND (sc.revoked_at IS NULL) AND ((shared_check_messages.sender_tenant_id = sc.source_tenant_id) OR (shared_check_messages.sender_tenant_id = sc.target_tenant_id)))))), with its COMMENT. UPDATE and DELETE stay owner-only; aws_can_write_check, aws_write_shared_check_messages and aws_select_shared_check_messages are not changed (the unrelated snapshot holds them). No function, table, column, trigger, RLS setting or grant change; no row is written. The file refuses (55000) sql178_prerequisite_missing and sql178_unexpected_policy (a policy of the name that is not a permissive FOR INSERT TO authenticated policy; to the engine it is another pre-state than the recorded one, so the apply refuses it as drift). The applying login must own shared_check_messages (altered_relations_owned_by_login: CREATE POLICY needs the owner). Expected pre-state in both environments: the policy absent (release sql178 v1: 2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd, releaseStateHash('sql178', {}), read back on PostgreSQL 16 by aws/tests/release-sql178-executor.test.mjs). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql178-partner-shared-check-messages-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql178-partner-shared-check-messages",
+    "one_shot_migration": "sql178",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-178-apply.md",
+    "tests": [
+      "aws/tests/release-sql178-executor.test.mjs",
+      "aws/tests/release-sql178-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql178-partner-shared-check-messages-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 178: sql178-partner-shared-check-messages-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql178-partner-shared-check-messages); production-sql-one-shot.mjs --migration sql178. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the policy's command, permissiveness, roles, WITH CHECK and comment. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 178 yet. Expected: prerequisites_missing [], predecessors {}, the counts shared_check_messages_rls_enabled 1 and shared_check_messages_sender_columns_uuid 1, the policy absent, shared_check_messages owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql178: 2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd (everything absent, releaseStateHash('sql178', {}), read back on PostgreSQL 16 by aws/tests/release-sql178-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (the policy present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f",
+    "note": "public.shared_check_messages has the PERMISSIVE policy aws_partner_insert_shared_check_messages FOR INSERT TO authenticated, no USING, WITH CHECK ((sender_user_id = auth.uid()) AND public.aws_can_write_tenant(sender_tenant_id) AND (EXISTS ( SELECT 1 FROM public.shared_checks sc WHERE ((sc.check_id = shared_check_messages.check_id) AND (sc.revoked_at IS NULL) AND ((shared_check_messages.sender_tenant_id = sc.source_tenant_id) OR (shared_check_messages.sender_tenant_id = sc.target_tenant_id)))))), with the comment the file sets. No other function, table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql178', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 178 (choice sql178-partner-shared-check-messages) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql178-partner-shared-check-messages-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
