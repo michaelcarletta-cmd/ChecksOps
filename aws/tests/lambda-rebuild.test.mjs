@@ -325,6 +325,36 @@ const DESK_RELINK_APPLIED_MANIFEST = 'aws/tests/fixtures/production-desk-monitor
 // main's bytes as their rows recorded them. No recorded rebuild section lists them yet. sql177Before is a file's bytes before
 // that plan (its live_sha256 for a REPLACE, else main's); sql177RowPre reads a row as it stood before it (its previous record's
 // row), and is the newest read-back, so companyTypeApiPre, and through it every older one, applies it first.
+// Check Alt business unit API (SQL 179, 2026-12-04, planning only, intended for the full-package rebuild; owner 2026-12-04
+// "Under each individual tenant go to integrations and add areas for FI Key, busUnitID, busUnitName."): ADD
+// providers/checkalt-business-unit.mjs and REPLACE providers/production/checkalt-register.mjs (its hold moves from SQL 81 to
+// SQL 179, not applied anywhere), providers/parity/checkalt-functions.mjs and providers/catalog.mjs from main's bytes as their
+// rows recorded them. No recorded rebuild section lists them yet. checkaltBuBefore is a file's bytes before that plan (its
+// live_sha256 for a REPLACE, else main's); checkaltBuRowPre reads a row as it stood before it (its previous record's row), and
+// is the newest read-back, so sql177RowPre, and through it every older one, applies it first.
+const CHECKALT_BU_API_MANIFEST = 'aws/tests/fixtures/production-checkalt-business-unit-api-manifest-2026-12-04.json';
+const CHECKALT_BU_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CHECKALT_BU_API_MANIFEST), 'utf8'));
+const checkaltBuBefore = (name, onMain) => {
+  const entry = CHECKALT_BU_API.members[name];
+  if (!entry || entry.operation !== 'replace') return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt business unit API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const checkaltBuRowPre = (row) => {
+  if (!row || row.manifest !== CHECKALT_BU_API_MANIFEST) return row;
+  const found = Object.entries(CHECKALT_BU_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a Check Alt business unit API row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return {
+    operation: previous.operation,
+    accepted_sha256: previous.accepted_sha256,
+    expected_live_sha256: previous.live_sha256,
+    sql_before: name === 'providers/production/checkalt-register.mjs' ? 'aws/workflows/sql/81_checkalt_production_register.sql' : row.sql_before,
+    manifest: entry.previous_manifest,
+  };
+};
 const SQL177_API_MANIFEST = 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json';
 const SQL177_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SQL177_API_MANIFEST), 'utf8'));
 const sql177Before = (name, onMain) => {
@@ -333,7 +363,9 @@ const sql177Before = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 177 bank numbers API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const sql177RowPre = (row) => {
+const sql177RowPre = (row0) => {
+  // (The Check Alt business unit API plan, which came later, is read back first.)
+  const row = checkaltBuRowPre(row0);
   if (!row || row.manifest !== SQL177_API_MANIFEST) return row;
   const found = Object.entries(SQL177_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a SQL 177 bank numbers API row names its manifest entry');
@@ -476,7 +508,8 @@ const settlementRecordPre = (row) => {
 const seventhSectionBytes = (apiRoot, name) => {
   // (Read through the app push registration plan first: the ACH router bytes it moves on from stand for main's.)
   // (And through the SQL 177 bank numbers API plan, which came later: its pre-state bytes stand for main's.)
-  const onMain = beforePushRegister(name, sql177Before(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
+  // (And through the Check Alt business unit API plan, newer still: checkaltBuBefore.)
+  const onMain = beforePushRegister(name, sql177Before(name, checkaltBuBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))));
   if (!CHANGED_SINCE_SEVENTH_SECTION.has(name)) return onMain;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CHANGED_SINCE_SEVENTH_SECTION.get(name)), 'utf8')).members[name];
   assert.equal(planned.accepted_sha256, onMain, `${name}: main's bytes are the later plan's accepted bytes`);
@@ -907,7 +940,8 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
     // applied bytes stand for main's.
     // (And the SQL 177 bank numbers API plan, 2026-12-04, planning only: the bytes it moves on from stand for main's; the row
     // read-backs below apply sql177RowPre first.)
-    let mainBytes = sql177Before(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
+    // (And the Check Alt business unit API plan, 2026-12-04, planning only, newer still: checkaltBuBefore.)
+    let mainBytes = sql177Before(name, checkaltBuBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
     // (And the endorsement copy notice plan, 2026-11-18, planning only: the contractor payee applied bytes it moves on
     // from stand for main's, and the row is read as it stood before that plan.)
     // (Applied 2026-11-18, production run 44386297099: its applied record is read back to the plan it applied.)
@@ -2204,7 +2238,8 @@ test('the staging plan section accepts inspect run 47378869567 and records apply
   };
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    // (providers/catalog.mjs: the Check Alt business unit API plan, 2026-12-04, planning only, has since moved main on.)
+    assert.equal(checkaltBuBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     assert.equal(SQL177_API.members[name].accepted_sha256, accepted, name);
     assert.equal(SQL177_API.members[name].live_sha256, live, name);
@@ -2910,7 +2945,8 @@ test('the production plan section accepts inspect run 47383818208 and records ap
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   for (const [name, entry] of Object.entries(section.members)) {
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    // (providers/catalog.mjs: the Check Alt business unit API plan, 2026-12-04, planning only, has since moved main on.)
+    assert.equal(checkaltBuBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
     assert.equal(SQL177_API.members[name].live_sha256, entry.live_sha256, name);
   }
   for (const [name, bytes] of Object.entries(section.added)) assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), bytes, name);
@@ -3413,14 +3449,16 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): its six API files wa
   assert.equal(SQL177_API.deploy_authorized, false);
   assert.ok(SQL177_API.notes.includes('full-package API rebuild'));
   for (const [name, entry] of Object.entries(SQL177_API.members)) {
-    // Main's bytes are the accepted bytes; each REPLACE starts from the bytes its overlay row recorded, never main's.
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    // Main's bytes are the accepted bytes (read through the Check Alt business unit API plan, which came later and moved
+    // providers/catalog.mjs on again); each REPLACE starts from the bytes its overlay row recorded, never main's.
+    assert.equal(checkaltBuBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
     if (entry.operation === 'replace') {
       assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
       assert.equal(sql177Before(name, entry.accepted_sha256), entry.live_sha256, name);
     } else assert.equal(entry.live_sha256, null, name);
-    // The overlay rows name this manifest; read back, each is its previous record's row.
-    assert.equal(overlay.members[name].manifest, SQL177_API_MANIFEST, name);
+    // The overlay rows name this manifest (providers/catalog.mjs read back through the Check Alt business unit API plan,
+    // which came later); read back, each is its previous record's row.
+    assert.equal(checkaltBuRowPre(overlay.members[name]).manifest, SQL177_API_MANIFEST, name);
     const before = sql177RowPre(overlay.members[name]);
     if (entry.operation === 'add') assert.equal(before, undefined, name);
     else assert.deepEqual([before.accepted_sha256, before.manifest], [entry.live_sha256, entry.previous_manifest], name);
@@ -3437,4 +3475,49 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): its six API files wa
   assert.equal(raw.environments.production.history[11].status, 'applied');
   assert.equal(raw.environments.production.history[11].applied.run_id, '47216240312');
   assert.equal(raw.environments.production.history[11].applied.state, 'VERIFIED');
+});
+
+test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): its four API files wait for the full-package rebuild; no recorded section lists the new bytes, and each REPLACE starts from the bytes the thirteenth rebuild left live', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
+  const ADD = 'providers/checkalt-business-unit.mjs';
+  const CATALOG = 'providers/catalog.mjs';
+  const REPLACES = ['providers/production/checkalt-register.mjs', 'providers/parity/checkalt-functions.mjs', CATALOG];
+  assert.deepEqual(Object.keys(CHECKALT_BU_API.members), [ADD, ...REPLACES]);
+  assert.equal(CHECKALT_BU_API.deploy_authorized, false);
+  assert.ok(CHECKALT_BU_API.notes.includes('full-package API rebuild'));
+  for (const [name, entry] of Object.entries(CHECKALT_BU_API.members)) {
+    // Main's bytes are the accepted bytes; each REPLACE starts from the bytes its overlay row recorded, never main's.
+    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    if (entry.operation === 'replace') {
+      assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
+      assert.equal(checkaltBuBefore(name, entry.accepted_sha256), entry.live_sha256, name);
+    } else assert.equal(entry.live_sha256, null, name);
+    // The overlay rows name this manifest; read back, each is its previous record's row.
+    assert.equal(overlay.members[name].manifest, CHECKALT_BU_API_MANIFEST, name);
+    const before = checkaltBuRowPre(overlay.members[name]);
+    if (entry.operation === 'add') assert.equal(before, undefined, name);
+    else assert.deepEqual([before.accepted_sha256, before.manifest], [entry.live_sha256, entry.previous_manifest], name);
+  }
+  // The thirteenth sections (production apply 47387423274, VERIFIED) are the current ones in both environments: they put
+  // providers/catalog.mjs's SQL 177 bytes live (the REPLACE's starting point) and list none of the other three, so they
+  // counted those as the same as main. No section lists the new bytes.
+  for (const environment of ['staging', 'production']) {
+    const section = raw.environments[environment];
+    assert.equal(section.status, 'applied', environment);
+    assert.equal(section.applied.state, 'VERIFIED', environment);
+    assert.equal(section.members[CATALOG].accepted_sha256, CHECKALT_BU_API.members[CATALOG].live_sha256, environment);
+    for (const name of [ADD, ...REPLACES.filter((n) => n !== CATALOG)]) {
+      assert.equal(section.members[name], undefined, `${environment} ${name}`);
+      assert.equal(section.added[name], undefined, `${environment} ${name}`);
+    }
+    for (const past of [...section.history, section]) {
+      for (const [name, entry] of Object.entries(CHECKALT_BU_API.members)) {
+        assert.notEqual(past.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${environment} ${name}`);
+        assert.equal(past.added?.[name], undefined, `${environment} ${name}`);
+      }
+    }
+  }
+  assert.equal(raw.environments.production.applied.run_id, '47387423274');
 });

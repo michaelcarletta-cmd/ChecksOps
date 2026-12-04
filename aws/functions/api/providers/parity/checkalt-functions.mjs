@@ -16,6 +16,7 @@ import { CHECKALT_UAT_HOST } from '../../sandbox-credentials.mjs';
 import { jsonResult, fail, checkAltParityContext } from './caller.mjs';
 import { loadCheckAltTenantRoles, roleAllowsCheckAlt } from '../production/checkalt-authz.mjs';
 import { accountLast4, maskCheckAltPayload, normalizeDepositAccountNumber } from '../checkalt-account-mask.mjs';
+import { CHECKALT_SET_BUSINESS_UNIT_ACTION, businessUnitOf, parseBusinessUnitBody } from '../checkalt-business-unit.mjs';
 import {
   buildDepositProcessBody,
   buildRegisterPayload,
@@ -177,6 +178,9 @@ const loadUatTenantAccount = async (client, tenantId) => {
       last_name: sandbox.metadata.last_name || null,
       email: sandbox.metadata.email || null,
       registered_at: sandbox.metadata.registered_at || sandbox.created_at || null,
+      // SQL 179's business unit, kept on the isolated UAT row in staging (never checkalt_tenant_accounts).
+      ...businessUnitOf(sandbox.metadata),
+      sandbox_provider_id: sandbox.sandbox_provider_id,
       source: 'uat_isolated_row',
     };
   }
@@ -274,11 +278,44 @@ const testConnection = {
   },
 };
 
+/**
+ * Staging: checkalt-register-account { action: "set_business_unit" } saves the business unit on the tenant's isolated
+ * UAT row (metadata bus_unit_id / bus_unit_name), never checkalt_tenant_accounts. No Check Alt call.
+ */
+const setUatBusinessUnit = async ({ client, tenantId, body }) => {
+  const parsed = parseBusinessUnitBody(body);
+  if (!parsed.values) return refuse(parsed.message, 400, { error: 'invalid_field', field: parsed.field, liveProviderCalled: false });
+  const acct = await loadUatTenantAccount(client, tenantId);
+  if (!acct?.sso_user_id || !acct.sandbox_provider_id) {
+    return refuse('Register this company with Check Alt first, then save its business unit.', 409, {
+      error: 'account_unregistered', liveProviderCalled: false,
+    });
+  }
+  const updated = (await client.query(
+    `UPDATE public.aws_provider_sandbox_objects
+        SET metadata = metadata || $3::jsonb
+      WHERE tenant_id = $1::uuid AND provider = 'checkalt' AND object_type = 'uat_tenant_account'
+        AND sandbox_provider_id = $2
+      RETURNING metadata`,
+    [tenantId, acct.sandbox_provider_id, JSON.stringify(parsed.values)],
+  )).rows[0];
+  return jsonResult({
+    success: true,
+    tenant_id: tenantId,
+    action: CHECKALT_SET_BUSINESS_UNIT_ACTION,
+    ...businessUnitOf(updated?.metadata),
+    environment: 'uat',
+    liveProviderCalled: false,
+    productionRecordsMutated: false,
+  });
+};
+
 const registerAccount = {
   requireAdmin: true,
   run: async ({ client, mapping, body, ctx, fetchImpl }) => {
     const tenantId = body.tenant_id || ctx.tenantId;
     if (!tenantId) return refuse('Choose a company first.', 400, { error: 'tenant_id_required', field: 'tenant_id' });
+    if (body.action === CHECKALT_SET_BUSINESS_UNIT_ACTION) return setUatBusinessUnit({ client, tenantId, body });
     const ssoUserId = String(body.sso_user_id || body.ssoUserId || '').trim()
       || `aws-uat-test-${crypto.randomUUID()}`;
     const fromSecret = String(ctx.uat.depositAccountNumber || '').trim();
@@ -339,6 +376,8 @@ const registerAccount = {
       userAccountPayload = info.json;
       if (info.ok) ssoKey = extractSsoKey(info.json, depositAccountNumber);
     } catch { /* non-fatal, same as production */ }
+    // A re-registration keeps the business unit, as production's SQL 81 writer leaves SQL 179's columns alone.
+    const previous = await loadUatTenantAccount(client, tenantId);
     await client.query(
       `INSERT INTO public.aws_provider_sandbox_objects
         (tenant_id, provider, object_type, sandbox_provider_id, metadata)
@@ -353,6 +392,8 @@ const registerAccount = {
         last_name: body.last_name,
         email: body.email,
         registered_at: new Date().toISOString(),
+        ...(previous?.bus_unit_id ? { bus_unit_id: previous.bus_unit_id } : {}),
+        ...(previous?.bus_unit_name ? { bus_unit_name: previous.bus_unit_name } : {}),
         register_response_keys: respJson && typeof respJson === 'object' ? Object.keys(respJson) : [],
         production_table_written: false,
         isolation: 'aws_provider_sandbox_objects only; production checkalt_tenant_accounts not overwritten',
@@ -393,6 +434,7 @@ const verifyAccount = {
       last_name: acct?.last_name || null,
       email: acct?.email || null,
       account_last4: accountLast4(acct?.deposit_account_number),
+      ...businessUnitOf(acct),
       environment: 'uat',
     };
     if (action === 'status') {

@@ -53,6 +53,13 @@ import {
   getDepositAccountInfo,
   getUserAccountInfo,
 } from '../parity/checkalt-client.mjs';
+import {
+  BUSINESS_UNIT_MESSAGES,
+  CHECKALT_BUSINESS_UNIT_SETTER,
+  CHECKALT_SET_BUSINESS_UNIT_ACTION,
+  businessUnitOf,
+  parseBusinessUnitBody,
+} from '../checkalt-business-unit.mjs';
 import { loadProductionCheckAltConfig } from './checkalt-config.mjs';
 import { bindCheckAltProductionGucs } from './checkalt-idempotency.mjs';
 import { loadProductionCheckAltSecrets } from './checkalt-secrets.mjs';
@@ -199,6 +206,86 @@ const loadStoredAccount = async (client, tenantId) => (await client.query(
    LIMIT 1`,
   [tenantId],
 )).rows[0] || null;
+
+/**
+ * SQL 179: the tenant's Check Alt business unit, only once SQL 179's setter exists in this database (before then the
+ * columns do not exist either, and the status reply leaves both keys out so the website shows a note, not fields).
+ * Reads the two values only, never the rest of the row.
+ */
+export const BUSINESS_UNIT_SQL = `SELECT
+  pg_catalog.to_regprocedure($1) IS NOT NULL AS supported,
+  (SELECT jsonb_build_object('bus_unit_id', to_jsonb(a) -> 'bus_unit_id', 'bus_unit_name', to_jsonb(a) -> 'bus_unit_name')
+     FROM public.checkalt_tenant_accounts a
+    WHERE a.tenant_id = $2::uuid
+    LIMIT 1) AS business_unit`;
+
+export const loadBusinessUnit = async (client, tenantId) => {
+  const row = (await client.query(BUSINESS_UNIT_SQL, [CHECKALT_BUSINESS_UNIT_SETTER, tenantId])).rows[0];
+  if (row?.supported !== true) return null;
+  return businessUnitOf(row.business_unit);
+};
+
+const SET_BUSINESS_UNIT_SQL = `SELECT public.aws_platform_owner_set_checkalt_business_unit($1::uuid, $2::jsonb) AS result`;
+
+/**
+ * checkalt-register-account { action: "set_business_unit" }: the platform owner saves the tenant's Check Alt business
+ * unit on its existing registration (SQL 179's setter). No Check Alt call, no change to the registration.
+ */
+export async function handleProductionCheckAltSetBusinessUnit({ client, body = {}, spoof } = {}) {
+  const tenantId = body.tenant_id;
+  if (!isUuid(tenantId)) {
+    return fail('invalid_uuid', 400, { field: 'tenant_id', productionExecution: false, message: FIELD_MESSAGES.tenant_id, spoofFieldsIgnored: spoof });
+  }
+  const parsed = parseBusinessUnitBody(body);
+  if (!parsed.values) {
+    return fail('invalid_field', 400, { field: parsed.field, productionExecution: false, message: parsed.message, spoofFieldsIgnored: spoof });
+  }
+  if ((await loadBusinessUnit(client, tenantId)) === null) {
+    return fail('business_unit_unavailable', 503, {
+      productionExecution: false,
+      message: 'The business unit cannot be saved yet: SQL 179 is not applied in this database.',
+      spoofFieldsIgnored: spoof,
+    });
+  }
+  let saved;
+  try {
+    saved = (await client.query(SET_BUSINESS_UNIT_SQL, [tenantId, JSON.stringify(parsed.values)])).rows[0]?.result;
+  } catch (error) {
+    const code = error?.code;
+    if (code === 'P0002') {
+      return fail('account_unregistered', 409, {
+        productionExecution: false,
+        message: 'Register this company with Check Alt first, then save its business unit.',
+        spoofFieldsIgnored: spoof,
+      });
+    }
+    if (code === '22023') {
+      const field = ['bus_unit_id', 'bus_unit_name'].includes(error?.detail) ? error.detail : null;
+      return fail('invalid_field', 400, {
+        field,
+        productionExecution: false,
+        message: BUSINESS_UNIT_MESSAGES[field] || 'The business unit is invalid.',
+        spoofFieldsIgnored: spoof,
+      });
+    }
+    if (code === '42501') {
+      return fail('not_authorized', 403, {
+        productionExecution: false,
+        message: 'Only the platform owner can set a tenant\'s Check Alt business unit.',
+        spoofFieldsIgnored: spoof,
+      });
+    }
+    throw error;
+  }
+  return ok({
+    tenant_id: tenantId,
+    action: CHECKALT_SET_BUSINESS_UNIT_ACTION,
+    ...businessUnitOf(saved),
+    liveProviderCalled: false,
+    productionRecordsMutated: true,
+    spoofFieldsIgnored: spoof,
+  });
+}
 
 /** Status the platform owner sees: Not registered / Registered. Last four only. */
 export const publicRegistrationStatus = (row) => {
@@ -469,6 +556,8 @@ export async function handleProductionCheckAltRegister({
       message: 'Check Alt host, merchant, FI key and credentials are server-derived. No routing number is accepted (Check Alt binds the bank through the FI key).',
     });
   }
+  // SQL 179: saving the business unit is its own action; it never reaches Check Alt or the registration path.
+  if (body.action === CHECKALT_SET_BUSINESS_UNIT_ACTION) return handleProductionCheckAltSetBusinessUnit({ client, body, spoof });
   const input = validateRegisterBody(body);
   if (input.error) return { ...input.error, spoofFieldsIgnored: spoof };
 
@@ -644,7 +733,17 @@ export async function handleProductionCheckAltVerify({
   const row = await loadStoredAccount(client, tenantId);
   const status = publicRegistrationStatus(row);
   if (action === 'status') {
-    return ok({ ...status, tenant_id: tenantId, action, liveProviderCalled: false, productionExecution: false, spoofFieldsIgnored: spoof });
+    // SQL 179: both keys once the setter exists (null when unset), neither before.
+    const businessUnit = await loadBusinessUnit(client, tenantId);
+    return ok({
+      ...status,
+      ...(businessUnit || {}),
+      tenant_id: tenantId,
+      action,
+      liveProviderCalled: false,
+      productionExecution: false,
+      spoofFieldsIgnored: spoof,
+    });
   }
   if (!status.registered) {
     return fail('account_unregistered', 409, {

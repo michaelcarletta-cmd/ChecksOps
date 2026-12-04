@@ -189,8 +189,8 @@
       "production_active": false,
       "environment": "unknown",
       "source": {
-        "git_sha": "bd97367b76a52444aa8b1438a3f035b6c4ea09b1",
-        "tree_hash": "c62fdd4aa2716a560f6f1123d5543270abb28e4661e9ba4b19abd2c8546bbef1",
+        "git_sha": "9ebbc87f6877488f27d1fab1806e70e632c2b593",
+        "tree_hash": "d326b5e212f59bf80aa9c3aa6b7a54a5a4f558b7537fc5ba2675d9775ee33f1f",
         "merged": true,
         "merged_pr": null
       },
@@ -239,7 +239,7 @@
         "#322",
         "#323"
       ],
-      "notes": "template.yaml on main keeps AWS_CHECKALT_ENABLED false. PR #359 retargets tree_hash for persistPollOutcome FinCapture depositDate mapping only. Writer SQL remains NOT_APPLIED. UNVERIFIED."
+      "notes": "template.yaml on main keeps AWS_CHECKALT_ENABLED false. PR #359 retargets tree_hash for persistPollOutcome FinCapture depositDate mapping only. The Check Alt business unit API (2026-12-04, SQL 179) retargets source.git_sha and tree_hash for checkalt-register.mjs only (action set_business_unit and the status fields); nothing else in this entry changes. Writer SQL remains NOT_APPLIED. UNVERIFIED."
     },
     "financial-ledger": {
       "id": "financial-ledger",
