@@ -1,6 +1,6 @@
 /**
  * SQL 178 (aws/workflows/sql/178_partner_shared_check_messages.sql) through the guarded staging SQL executor:
- *   - the staging pin is pending (execute false, no recorded pre-state), code-derived from the file bytes, selectable,
+ *   - the staging pin is execute-authorized (wave 70) from staging read-live run 47343411748, code-derived from the file bytes, selectable,
  *     packed and in step with the pending production pin; no predecessor, nothing supersedes or names it;
  *   - the reviewed file and spec: the prerequisite block, one DROP/CREATE of a permissive INSERT policy and its
  *     comment; the state texts (absent, intended) the runbook shows;
@@ -105,7 +105,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 178 pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; nothing names it', () => {
+test('pin: SQL 178 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; nothing names it', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -116,11 +116,14 @@ test('pin: SQL 178 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql178-partner-shared-check-messages');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending until a reviewed pin change records a staging read-live.
+  // Staging apply authorized (owner approved 2026-12-04) from staging read-live run 47343411748: already_applied false,
+  // precondition_failures [], predecessors {}. It read the derived pre-state (the policy absent).
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-04: staging apply (wave 70) from staging read-live run 47343411748');
+  assert.equal(pin.expected_live_definition_sha256, ABSENT);
+  assert.equal(pin.expected_live_definition_sha256, '2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd');
+  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-178-apply.md'), 'utf8'), /read-live \(2026-12-04\)\.\*\* Run 47343411748/);
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(ABSENT, pin.intended_replacement_sha256);
   assert.ok(RELEASE_STAGING_SQL_KEYS.includes(KEY));
@@ -129,7 +132,7 @@ test('pin: SQL 178 pending, code-derived, selectable, packed, in step with the p
   for (const value of [ABSENT, pin.intended_replacement_sha256, pin.source_sha256]) assert.ok(runbook.includes(value), value);
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, {})}\n\`\`\``));
-  assert.match(runbook, /Staging\s+wave 70 when approved \(wave 69, SQL 177, is the highest applied\)/);
+  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 70\); not applied anywhere\. The production pin is pending\./);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -328,7 +331,9 @@ test('PostgreSQL 16: SQL 178 through the executor: the absent state as derived, 
     // A pending pin cannot apply; a wrong recorded state refuses.
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: ABSENT });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).ok, false);
-    assert.equal((await handlerFor(connect)(releaseEvent({ expected_live_definition_sha256: ABSENT }))).ok, false);
+    // The committed staging pin is authorized on exactly this pre-state (wave 70, read-live run 47343411748).
+    assert.equal(pre.pin_executable, true);
+    assert.equal(pre.apply_preconditions_met, true);
     assert.equal((await apply(PINS[KEY].intended_replacement_sha256)).code, CODES.INVALID_MANIFEST);
     assert.equal((await apply('f'.repeat(64))).code, CODES.DEPLOYMENT_COLLISION);
     assert.equal((await inspect()).live_definition_sha256, ABSENT);
