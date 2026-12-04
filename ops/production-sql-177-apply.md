@@ -28,7 +28,7 @@ those steps have no ciphertext: the tenant re-enters the account to fill it.
 fingerprints only its own `routing_last_four` column and CHECK on this table, so its fingerprint is unchanged by SQL
 177 and it keeps reading applied. SQL 177 supersedes, replaces and refuses after nothing; nothing names it.
 
-**Status:** applied in staging (wave 69, 2026-12-04, apply run 47235838216); staging acceptance: the staging apply under the owner's run approval ("the SQL 177 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `b53d9356-6815-4543-aa80-e2e0c5f56ddb`, 2026-12-04) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 69, 2026-12-04, apply run 47235838216); staging acceptance: the staging apply under the owner's run approval ("the SQL 177 staging apply"); applied to production (2026-12-04); the production pin is retired (`execute: false`). Nothing writes the new columns yet: the API step that encrypts the numbers when a bank is added, and the platform-owner reveal, is a later, separate change.
 
 **Staging read-live (2026-12-03).** Run 47222044244 (main `7084b289c`, after executor inspect run 47220764416 and executor
 deploy run 47221422395 (executor CodeSha256 `zuGz6MqP…` -> `rFsZgXzR…`, RevisionId `17cba988…`)), under the owner's words
@@ -68,6 +68,38 @@ Recorded in the production pin with the staging apply (run 47235838216) as its s
 owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges the pin change; the apply runs only
 after that merge is on main and staged, under the owner's words for that run (phrase `STORE_BANK_NUMBER_CIPHERTEXT`). Nothing has been
 written in production.
+
+**Production apply (2026-12-04).** After the pin change (#2171, approved in the owner's words "open the SQL 177 production pin PR" and
+merged to main as `d0de9c8c5` on the owner's "Merge 2171"), transfer run 47251637272 (`sql53-temporary-transfer.yml`; jobs package
+144768585622, contracts 144768721909 and upload 144768829387, all success) staged main `d0de9c8c5` (the merge of #2171; tarball sha256
+`ee821add3fc365ebb02398638dffa8015b0aa6259abe064d33302d96637c041d`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "Run the SQL 177 production apply, STORE_BANK_NUMBER_CIPHERTEXT" (passed verbatim as the approval
+statement, `--approval-scope sql177`, workstream `prod-sql177-bank-account-number-ciphertext-20261204`).
+
+Runner: found stopped with no command in progress; started at 02:27:51Z (running and SSM Online 02:28:07Z). Root volume 39% used (16G, 6.2G
+used) before the SQL commands. It stayed on for the one-shot inspect, the apply and the post-apply inspect, and was stopped at 02:29:27Z
+(stopped 02:29:58Z).
+
+One-shot `--phase inspect` (SSM `b0ce1db6-0086-415e-85b6-738f9c1d8901`, Success, response code 0, 02:28:26Z to 02:28:38Z, run
+`e43d13a4-4e8d-4052-8211-82c3721f9caf`): steps pin, source, inspect and contracts ok, live `963ebfe6…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`); nothing written. One-shot `--phase apply` (SSM
+`fb29fa9d-1c75-4bc7-9ff8-eca82d17164d`, AWS-RunShellScript, 2026-12-04T02:28:54.179Z to 02:29:07.179Z, Success, response code 0, run
+`bcd43ee5-189a-494a-8fa1-dc13388ac991`, one_use_id `sql177-prod-fba5189e-40c6-45eb-a25b-d190ca2c7ab3`): all 11 steps ok; its inspect step read live
+`963ebfe6…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; manifest `494e2bbe…`; receipt `963ebfe6…` → `2943d90eb1ace50d216b91946ffa82da66a6b7c9cbd6c924ed07c654fea8c5dc`
+(intended), result `applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, both columns and both CHECKs on
+`payment_provider_methods` `intended`, predecessors `{ sql91: true }`. A separate read-only `--inspect` afterwards (SSM
+`1cb9a47e-0d17-419f-addd-2e7c335092d1`, Success, response code 0, 02:29:21Z to 02:29:25Z): `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live `2943d90e…` equal to the intended hash, all 4 objects `intended`.
+
+**The apply output is recorded whole.** The apply command's stdout came back whole from SSM (20968 characters, under the 24000-character
+limit); the command also wrote the one-shot's whole output to `/var/tmp/sql177-prod-apply-1796351334.out` on the runner and printed its size
+and sha256 (20406 bytes, `0a802d2a8c7ea4a81569f884b863a0ef20baabc77e8e969b181a5a83a1356512`), and the JSON part of the returned stdout has the
+same sha256. Top-level `ok` true, `errors` `[]`, `manifest_deleted` true. The `details.applied` block is recorded in the pin's `applied` unchanged
+(plus `source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256` and `migration_source_sha256` from the same output, and the
+operator's record appended to `one_shot_note`) and in `production_evidence`; `execute` is false again. Not verified: no row of
+`payment_provider_methods` was read and no ciphertext was written after the apply; the owner had not reported a production acceptance when this
+was recorded. Until the API step ships, both columns stay null.
 
 ## Fingerprint
 
