@@ -176,10 +176,14 @@ test('order: no predecessor, supersedes nothing; two columns and two CHECKs on c
     'No API, Lambda or SPA change is part of this pin', 'supersedes, replaces and refuses after nothing', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(text), text);
   }
-  // No API member is planned on SQL 179 yet: nothing in the overlay plan waits on it.
+  // The API step (the Check Alt business unit API plan, 2026-12-04, planning only) holds
+  // providers/production/checkalt-register.mjs, and only it, on SQL 179, which the overlay plan records not live
+  // (verified_live false, evidence null) until a reviewed record change after this pin's production apply.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL179_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /179_checkalt_tenant_business_unit|bus_unit/);
+  assert.equal(plan.sql_prerequisites[SQL179_FILE].verified_live, false);
+  assert.equal(plan.sql_prerequisites[SQL179_FILE].evidence, null);
+  assert.deepEqual(Object.keys(plan.members).filter((name) => plan.members[name].sql_before === SQL179_FILE), ['providers/production/checkalt-register.mjs']);
+  assert.equal(plan.members['providers/production/checkalt-register.mjs'].manifest, 'aws/tests/fixtures/production-checkalt-business-unit-api-manifest-2026-12-04.json');
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'SET_CHECKALT_BUSINESS_UNIT']) {
     assert.ok(runbook.includes(value), value);

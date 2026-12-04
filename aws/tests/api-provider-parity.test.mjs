@@ -1222,3 +1222,120 @@ test('UAT Check Alt refusals carry the code in error and a sentence in message; 
     assert.equal(JSON.stringify(thrown).includes('secret_internal_table'), false);
   });
 });
+
+// SQL 179 in staging: the business unit lives on the tenant's isolated UAT row (aws_provider_sandbox_objects metadata).
+const businessUnitClient = (opts = {}) => {
+  const client = parityClient({ platformOwner: true, ...opts });
+  const uat = opts.uatAccounts ?? [{
+    sandbox_provider_id: 'depositor-1',
+    metadata: { sso_user_id: 'depositor-1', deposit_account_number: '90001111', sso_key: 'sso-from-register' },
+  }];
+  const base = client.query;
+  client.updates = [];
+  client.query = async (sql, params = []) => {
+    if (sql.includes('UPDATE public.aws_provider_sandbox_objects')) {
+      client.queries.push({ sql, params });
+      client.updates.push({ sql, params });
+      const row = uat.find((r) => r.sandbox_provider_id === params[1]);
+      if (!row) return { rows: [] };
+      row.metadata = { ...row.metadata, ...JSON.parse(params[2]) };
+      return { rows: [{ metadata: row.metadata }] };
+    }
+    if (sql.includes('FROM public.aws_provider_sandbox_objects')) {
+      client.queries.push({ sql, params });
+      return { rows: uat };
+    }
+    return base(sql, params);
+  };
+  return client;
+};
+
+test('UAT Check Alt business unit (SQL 179): set_business_unit saves on the UAT row only, status returns it, no provider call', async () => {
+  await withEnv({ AWS_PROVIDER_SANDBOX_EXECUTION_ENABLED: 'true' }, async () => {
+    const { fetchImpl, calls } = uatReadFetch();
+    const client = businessUnitClient();
+    let result = await parityCall('checkalt-verify-account', client, fetchImpl, { tenant_id: FREEDOM_TENANT, action: 'status' });
+    assert.equal(result.success, true, JSON.stringify(result));
+    assert.equal(result.bus_unit_id, null);
+    assert.equal(result.bus_unit_name, null);
+    assert.equal(Object.hasOwn(result, 'bus_unit_id'), true);
+
+    result = await parityCall('checkalt-register-account', client, fetchImpl, {
+      tenant_id: FREEDOM_TENANT, action: 'set_business_unit', bus_unit_id: ' 207841 ', bus_unit_name: ' Freedom ',
+    });
+    assert.equal(result.success, true, JSON.stringify(result));
+    assert.equal(result.action, 'set_business_unit');
+    assert.equal(result.bus_unit_id, '207841');
+    assert.equal(result.bus_unit_name, 'Freedom');
+    assert.equal(result.liveProviderCalled, false);
+    assert.equal(result.productionRecordsMutated, false);
+    assert.equal(client.updates.length, 1);
+    assert.equal(client.updates[0].params[0], FREEDOM_TENANT);
+    assert.deepEqual(JSON.parse(client.updates[0].params[2]), { bus_unit_id: '207841', bus_unit_name: 'Freedom' });
+    // Never the production table, never a new depositor row, never Check Alt.
+    assert.equal(client.queries.some((q) => q.sql.includes('checkalt_tenant_accounts')), false);
+    assert.equal(client.queries.some((q) => q.sql.includes('INSERT INTO public.aws_provider_sandbox_objects')), false);
+    assert.equal(calls.length, 0);
+
+    result = await parityCall('checkalt-verify-account', client, fetchImpl, { tenant_id: FREEDOM_TENANT, action: 'status' });
+    assert.equal(result.bus_unit_id, '207841');
+    assert.equal(result.bus_unit_name, 'Freedom');
+
+    // An absent key stays as it is; an empty value clears.
+    result = await parityCall('checkalt-register-account', client, fetchImpl, { tenant_id: FREEDOM_TENANT, action: 'set_business_unit', bus_unit_name: '' });
+    assert.equal(result.bus_unit_id, '207841');
+    assert.equal(result.bus_unit_name, null);
+    assert.equal(calls.length, 0);
+  });
+});
+
+test('UAT Check Alt business unit: unregistered is 409, invalid is 400, non-owner is 403; nothing written', async () => {
+  await withEnv({ AWS_PROVIDER_SANDBOX_EXECUTION_ENABLED: 'true' }, async () => {
+    const { fetchImpl, calls } = uatReadFetch();
+    let client = businessUnitClient({ uatAccounts: [] });
+    let result = await parityCall('checkalt-register-account', client, fetchImpl, { tenant_id: FREEDOM_TENANT, action: 'set_business_unit', bus_unit_id: '1' });
+    assert.equal(result.statusCode, 409);
+    assert.equal(result.error, 'account_unregistered');
+    assert.equal(client.updates.length, 0);
+
+    for (const [body, field] of [
+      [{ bus_unit_id: '12A' }, 'bus_unit_id'],
+      [{ bus_unit_id: '1'.repeat(19) }, 'bus_unit_id'],
+      [{ bus_unit_name: 'a\nb' }, 'bus_unit_name'],
+      [{ bus_unit_name: 'x'.repeat(201) }, 'bus_unit_name'],
+      [{}, 'bus_unit_id'],
+    ]) {
+      client = businessUnitClient();
+      result = await parityCall('checkalt-register-account', client, fetchImpl, { tenant_id: FREEDOM_TENANT, action: 'set_business_unit', ...body });
+      assert.equal(result.statusCode, 400, JSON.stringify(body));
+      assert.equal(result.error, 'invalid_field', JSON.stringify(body));
+      assert.equal(result.field, field, JSON.stringify(body));
+      assert.equal(client.updates.length, 0, JSON.stringify(body));
+    }
+
+    client = businessUnitClient({ platformOwner: false, tenantRole: 'owner', platformAdmin: true });
+    result = await parityCall('checkalt-register-account', client, fetchImpl, { tenant_id: FREEDOM_TENANT, action: 'set_business_unit', bus_unit_id: '1' });
+    assert.equal(result.statusCode, 403);
+    assert.equal(client.updates.length, 0);
+    assert.equal(calls.length, 0);
+  });
+});
+
+test('UAT Check Alt re-registration keeps the business unit, as production keeps SQL 179 columns', async () => {
+  await withEnv({ AWS_PROVIDER_SANDBOX_EXECUTION_ENABLED: 'true' }, async () => {
+    const { fetchImpl } = uatReadFetch();
+    const client = businessUnitClient({ uatAccounts: [{
+      sandbox_provider_id: 'depositor-1',
+      metadata: { sso_user_id: 'depositor-1', deposit_account_number: '90001111', bus_unit_id: '207841', bus_unit_name: 'Freedom' },
+    }] });
+    const result = await parityCall('checkalt-register-account', client, fetchImpl, {
+      tenant_id: FREEDOM_TENANT, sso_user_id: 'depositor-2', deposit_account_number: '90002222',
+    });
+    assert.equal(result.success, true, JSON.stringify(result));
+    const insert = client.queries.find((q) => q.sql.includes('INSERT INTO public.aws_provider_sandbox_objects'));
+    assert.ok(insert, 'the UAT depositor row is written');
+    const metadata = JSON.parse(insert.params.find((p) => typeof p === 'string' && p.includes('sso_user_id')));
+    assert.equal(metadata.bus_unit_id, '207841');
+    assert.equal(metadata.bus_unit_name, 'Freedom');
+  });
+});

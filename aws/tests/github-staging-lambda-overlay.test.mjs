@@ -509,9 +509,11 @@ test('staging SQL record: every sql_before of the plan has an entry; the pending
   // homeowner link plan, 2026-11-13, moved mortgage-desk-esign.mjs on to SQL 163; SQL 148 since the vendor payments API
   // plan, 2026-11-13, moved workflow-rpc.mjs on to SQL 165; SQL 122 since the desk set monitoring plan, 2026-11-14, moved
   // mortgage-desk-return.mjs on to SQL 166; SQL 121 since the Delete Check keep-charges plan, 2026-11-16, moved workflow.mjs on to
-  // SQL 169; SQL 168 since the SQL 176 validator plan, 2026-12-03, moved db-readonly-validate.mjs on to SQL 176).
+  // SQL 169; SQL 168 since the SQL 176 validator plan, 2026-12-03, moved db-readonly-validate.mjs on to SQL 176; SQL 81 since the
+  // Check Alt business unit API plan, 2026-12-04, planning only, moved providers/production/checkalt-register.mjs on to SQL 179,
+  // which needs SQL 81's table).
   const released = Object.keys(STAGING_SQL.sql).filter((file) => !required.includes(file)).sort();
-  assert.deepEqual(released, ['aws/workflows/sql/102_platform_owner_tenant_profile.sql', 'aws/workflows/sql/120_usage_events_at_approval_and_send.sql', 'aws/workflows/sql/121_cash_jobs_production_grants.sql', 'aws/workflows/sql/122_mortgage_desk_return_to_tenant.sql', 'aws/workflows/sql/124_mortgage_desk_signature_and_reads.sql', 'aws/workflows/sql/143_mortgage_companies_member_delete_unused.sql', 'aws/workflows/sql/148_second_mortgagee_link.sql', 'aws/workflows/sql/158_mortgage_desk_oversight_and_agent_notes.sql', 'aws/workflows/sql/168_mortgage_desk_same_agent_new_check.sql']);
+  assert.deepEqual(released, ['aws/workflows/sql/102_platform_owner_tenant_profile.sql', 'aws/workflows/sql/120_usage_events_at_approval_and_send.sql', 'aws/workflows/sql/121_cash_jobs_production_grants.sql', 'aws/workflows/sql/122_mortgage_desk_return_to_tenant.sql', 'aws/workflows/sql/124_mortgage_desk_signature_and_reads.sql', 'aws/workflows/sql/143_mortgage_companies_member_delete_unused.sql', 'aws/workflows/sql/148_second_mortgagee_link.sql', 'aws/workflows/sql/158_mortgage_desk_oversight_and_agent_notes.sql', 'aws/workflows/sql/168_mortgage_desk_same_agent_new_check.sql', 'aws/workflows/sql/81_checkalt_production_register.sql']);
   for (const file of released) {
     assert.equal(STAGING_SQL.sql[file].verified_live, true, file);
     assert.equal(PLAN.sql_prerequisites[file]?.verified_live, true, file);
@@ -539,11 +541,15 @@ test('staging SQL record: every sql_before of the plan has an entry; the pending
   // applied, so the hold was SQL 154's until its record change (staging run 43063499920, production 2026-11-11). No SQL
   // is pending everywhere now. SQL 167 (the Claim Ledger relink, 2026-11-14, which holds workflow-rpc.mjs) was staging
   // first (run 43628481801, recorded below and in its production pin's staging_acceptance) until its production record
-  // change (SSM 83892c35, production 2026-11-14, record #1910). No SQL is pending in production now.
+  // change (SSM 83892c35, production 2026-11-14, record #1910). SQL 179 (the Check Alt business unit, 2026-12-04, which
+  // holds providers/production/checkalt-register.mjs since the Check Alt business unit API plan, planning only) is such a SQL
+  // now: not applied in staging or production, recorded verified_live false in both until its reviewed record changes.
+  const SQL179 = 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql';
   const pendingInProduction = Object.entries(PLAN.sql_prerequisites).filter(([, record]) => record.verified_live === false).map(([file]) => file).sort();
-  assert.deepEqual(pendingInProduction, []);
+  assert.deepEqual(pendingInProduction, [SQL179]);
+  assert.equal(PLAN.sql_prerequisites[SQL179].evidence, null);
   const pendingEverywhere = pendingInProduction.filter((file) => STAGING_SQL.sql[file]?.verified_live !== true);
-  assert.deepEqual(pendingEverywhere, []);
+  assert.deepEqual(pendingEverywhere, [SQL179]);
   for (const [file, record] of Object.entries(STAGING_SQL.sql)) assert.equal(record.verified_live, !pendingEverywhere.includes(file), file);
   // A SQL recorded true here is either recorded live in production (with its staging acceptance)
   // or, staging first (release 2026-10-17), names its guarded staging SQL executor apply run and
@@ -629,8 +635,12 @@ test('staging apply of a member held by sql_before is refused before any AWS cal
   assert.equal(STAGING_SQL.sql[SQL175].verified_live, true);
   assert.match(STAGING_SQL.sql[SQL175].evidence, /\(run 46881135966, /);
   assert.equal(STAGING_SQL.sql[SQL148].verified_live, true);
-  const PENDING = new Set([]);
-  for (const [member, sqlBefore] of [['providers.mjs', SQL98], ['workflow-rpc.mjs', SQL167], ['mortgage-desk-return.mjs', SQL166], ['providers/production/moov-send.mjs', SQL165], ['tenant-billing-engine.mjs', SQL154], ['tenant-fee-invoice-email.mjs', SQL152], ['tenant-billing-handlers.mjs', SQL175]]) {
+  // The Check Alt business unit API plan (2026-12-04, planning only) moved providers/production/checkalt-register.mjs (SQL 81
+  // before) on to SQL 179, which is not applied in staging: the committed record holds it.
+  const SQL179 = 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql';
+  assert.deepEqual(STAGING_SQL.sql[SQL179], { verified_live: false, evidence: null });
+  const PENDING = new Set([SQL179]);
+  for (const [member, sqlBefore] of [['providers/production/checkalt-register.mjs', SQL179], ['providers.mjs', SQL98], ['workflow-rpc.mjs', SQL167], ['mortgage-desk-return.mjs', SQL166], ['providers/production/moov-send.mjs', SQL165], ['tenant-billing-engine.mjs', SQL154], ['tenant-fee-invoice-email.mjs', SQL152], ['tenant-billing-handlers.mjs', SQL175]]) {
     assert.equal(PLAN.members[member].sql_before, sqlBefore, member);
     assert.equal(stagingSqlBefore(member).verified_live_in_staging, !PENDING.has(sqlBefore), `${member}: released by the committed record unless pending`);
     assert.deepEqual(stagingSqlBefore(member, { stagingSqlLive }), { sql_before: sqlBefore, verified_live_in_staging: false, evidence: null }, member);

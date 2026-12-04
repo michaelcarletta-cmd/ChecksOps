@@ -301,7 +301,11 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
     assert.ok(stagingLive.evidence.includes(evidence), evidence);
   }
   assert.equal(plan.members['auth-financial-totp.mjs'].sql_before, SQL132_FILE);
-  assert.equal(plan.members['providers/production/checkalt-register.mjs'].sql_before, 'aws/workflows/sql/81_checkalt_production_register.sql');
+  // checkalt-register.mjs kept SQL 81 until the Check Alt business unit API plan (2026-12-04, planning only) moved its hold on to
+  // SQL 179 (which needs SQL 81's table, and is not applied anywhere yet); its lockout row named SQL 81.
+  const BU_MANIFEST = 'aws/tests/fixtures/production-checkalt-business-unit-api-manifest-2026-12-04.json';
+  assert.equal(plan.members['providers/production/checkalt-register.mjs'].sql_before, 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql');
+  assert.equal(plan.sql_prerequisites['aws/workflows/sql/81_checkalt_production_register.sql'].verified_live, true);
   // The lockout REPLACEs ran after SQL 132 was recorded live: an applied member's row expects its accepted bytes
   // and names the applied record (production-financial-totp-lockout-applied-manifest-2026-10-31.json).
   const LOCKOUT_APPLIED = 'aws/tests/fixtures/production-financial-totp-lockout-applied-manifest-2026-10-31.json';
@@ -323,8 +327,12 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       assert.equal(plan.members[member].expected_live_sha256, loginMfa.accepted_sha256, `${member} expects the login MFA bytes live`);
       assert.equal(plan.members[member].manifest, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json', member);
     } else if (lockoutApplied[member]) {
-      assert.equal(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} records the applied lockout bytes`);
-      assert.equal(plan.members[member].manifest, LOCKOUT_APPLIED, member);
+      // The Check Alt business unit API plan (2026-12-04, planning only) has since moved the row on from the applied lockout
+      // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.
+      const bu = readJson(BU_MANIFEST).members[member];
+      assert.deepEqual([bu.live_sha256, bu.previous_manifest], [lockoutApplied[member].accepted_sha256, LOCKOUT_APPLIED], member);
+      assert.equal(plan.members[member].expected_live_sha256, lockoutApplied[member].accepted_sha256, `${member} records the applied lockout bytes`);
+      assert.equal(plan.members[member].manifest, BU_MANIFEST, member);
     } else {
       assert.notEqual(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} pends the lockout REPLACE`);
     }

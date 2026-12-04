@@ -159,6 +159,10 @@
     "aws/workflows/sql/177_bank_account_number_ciphertext.sql": {
       "verified_live": true,
       "evidence": "Guarded staging SQL executor apply of sql177-bank-account-number-ciphertext on 2026-12-04 (run 47235838216, job 144714592745, main 60eecede4, wave 69, executor deploy run 47234787497; read-live run 47236324956 already_applied true): receipt before 963ebfe6\u2026, after 2943d90e\u2026 = the pin's intended_replacement_sha256; precondition_failures []. Recorded as staging_acceptance in ops/deployment-guard/sql177-bank-account-number-ciphertext-production-apply.json."
+    },
+    "aws/workflows/sql/179_checkalt_tenant_business_unit.sql": {
+      "verified_live": false,
+      "evidence": null
     }
   }
 }
