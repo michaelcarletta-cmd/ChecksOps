@@ -289,7 +289,8 @@ test('SQL 179 refuses a column or function of another shape and a missing prereq
         (await superuser.query(FUNCTIONS_SQL)).rows];
       const error = await runFile(owner);
       assert.equal(error?.code, '55000', label);
-      assert.match(error.message, expectedMessage, label);
+      if (typeof expectedMessage === 'string') assert.equal(error.message, expectedMessage, label);
+      else assert.match(error.message, expectedMessage, label);
       assert.deepEqual([(await superuser.query(COLUMNS_SQL)).rows, (await superuser.query(CONSTRAINTS_SQL)).rows,
         (await superuser.query(FUNCTIONS_SQL)).rows], before, label);
     };
@@ -308,7 +309,7 @@ test('SQL 179 refuses a column or function of another shape and a missing prereq
     await superuser.query(`DROP FUNCTION ${SETTER}(uuid)`);
 
     // Missing prerequisites, listed together.
-    const refusal = async (expected) => unchanged(expected, new RegExp(`^sql179_prerequisite_missing: ${expected.replace(/[().]/g, '\\$&')}$`));
+    const refusal = async (expected) => unchanged(expected, `sql179_prerequisite_missing: ${expected}`);
     await superuser.query('ALTER TABLE public.checkalt_tenant_accounts DISABLE ROW LEVEL SECURITY');
     await refusal('row level security on public.checkalt_tenant_accounts');
     await superuser.query('ALTER TABLE public.checkalt_tenant_accounts ENABLE ROW LEVEL SECURITY');
