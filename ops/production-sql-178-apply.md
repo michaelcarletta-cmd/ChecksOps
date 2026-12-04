@@ -27,7 +27,7 @@ notifications for partner messages too.
 production; SQL 101 supersedes SQL 90's fingerprint). SQL 178 supersedes, replaces and refuses after nothing; nothing
 names it.
 
-**Status:** applied in staging (wave 70, 2026-12-04, apply run 47348466917); staging acceptance: the staging apply under the owner's run approval ("SQL 178 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `0e4f5679-e0fa-46ac-b462-85e75ea25c2f`, 2026-12-04) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 70, 2026-12-04, apply run 47348466917); staging acceptance: the staging apply under the owner's run approval ("SQL 178 staging apply"); applied to production (2026-12-04); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-04).** Run 47343411748 (main `89ea3fc85`, after executor inspect run 47342178677 and executor
 deploy run 47342720785 (executor CodeSha256 `ICPbbOLF…` -> `Zb0LyoT7…`, RevisionId `6da2ac8e…`)), under the owner's words
@@ -65,6 +65,40 @@ so the staging apply took the transition production will. Recorded in the produc
 staging acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The
 owner merges the pin change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
 `ALLOW_PARTNER_MESSAGES`). Nothing has been written in production.
+
+**Production apply (2026-12-04).** After the pin change (#2179, approved in the owner's words "open the SQL 178 production pin PR" and
+merged to main as `1b952b96f` on the owner's "Merge 2179 when green"), transfer run 47356661705 (`sql53-temporary-transfer.yml`; jobs package
+145122907356, contracts 145123143458 and upload 145123271350, all success) staged main `1b952b96f` (the merge of #2179; tarball sha256
+`5a60387760099d0fba3fb65a85890459e42704a6181d01c06a2ccc1a8a9b09bf`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "Run the SQL 178 production apply, ALLOW_PARTNER_MESSAGES" (passed verbatim as the approval
+statement, `--approval-scope sql178`, workstream `prod-sql178-partner-shared-check-messages-20261204`).
+
+Runner: found stopped with no command in progress; started (LaunchTime 14:43:17Z; SSM Online and a `df`, SSM `9ce2b8d1-32b1-4661-a3bb-184f6a314fc8`,
+at 14:43:33Z). Root volume 39% used (16G, 6.2G used) before the SQL commands. The start script was run a second time by mistake while the
+runner was already running: it again found no command in progress, its start request changed nothing, and it ran a second `df` (SSM
+`25c26a85-efd5-4f6a-911f-5fc8d96e17ca`, 14:43:44Z). The runner stayed on for the one-shot inspect, the apply and the post-apply inspect, and
+was stopped at 14:44:48Z (stopped 14:45:19Z).
+
+One-shot `--phase inspect` (SSM `7007eb5d-8ca7-4b5e-858d-88dc8cf94485`, Success, response code 0, 14:43:59Z to 14:44:13Z, run
+`14bf03af-388a-40a6-81e4-39ef07afc9d1`): steps pin, source, inspect and contracts ok, live `2b528319…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`); nothing written. One-shot `--phase apply` (SSM
+`5142dba7-8082-4d7c-9828-9dd0300b447f`, AWS-RunShellScript, 2026-12-04T14:44:22.078Z to 14:44:35.078Z, Success, response code 0, run
+`28eca934-11e2-42f7-9a46-e270ddc3e7d6`, one_use_id `sql178-prod-e0b292b9-5b54-4a8d-b471-e86697f656f2`): all 11 steps ok; its inspect step read live
+`2b528319…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; manifest `56bd0295…`; receipt `2b528319…` → `5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f`
+(intended), result `applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, the policy `aws_partner_insert_shared_check_messages`
+on `shared_check_messages` `intended` and its comment present, predecessors `{}`. A separate read-only `--inspect` afterwards (SSM
+`a76f9f6c-cfb7-4520-8950-d946c675eb44`, Success, response code 0, 14:44:41Z to 14:44:45Z): `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live `5e8c5a26…` equal to the intended hash, the policy `intended`.
+
+**The apply output is recorded whole.** The apply command's stdout came back whole from SSM (19890 characters, under the 24000-character
+limit); the command also wrote the one-shot's whole output to `/var/tmp/sql178-prod-apply-1796395462.out` on the runner and printed its size
+and sha256 (19328 bytes, `7eaf3aa960fc6446b21b46eabfdd8f15599593053f08c36147f4a245e98eca1f`), and the JSON part of the returned stdout has the
+same sha256. Top-level `ok` true, `errors` `[]`, `manifest_deleted` true. The `details.applied` block is recorded in the pin's `applied` unchanged
+(plus `source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256` and `migration_source_sha256` from the same output, and the
+operator's record appended to `one_shot_note`) and in `production_evidence`; `execute` is false again. Not verified: no row of
+`shared_check_messages` was read or written after the apply and no partner post through the app was observed; the owner had not reported a
+production acceptance when this was recorded.
 
 ## Fingerprint
 
