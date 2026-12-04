@@ -1,8 +1,8 @@
 {
   "id": "sql178-partner-shared-check-messages-production-apply",
   "migration": "sql178",
-  "authorization": "Owner approved 2026-12-04 (the owner's words of 2026-12-04: \"SQL 178 staging work\", \"SQL 178 staging apply\", \"run the SQL 178 production inspect\" and, approving this pin change, \"open the SQL 178 production pin PR\", none of them the run-time words for a production apply run; the change itself is reviewed and merged by the owner): production apply of SQL 178 after the staging apply below (production 2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd -> 5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f); execute true takes effect only when the owner reviews and merges this change. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-04; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 178 production pin change on 2026-12-04 in the words \"SQL 178 staging work\", \"SQL 178 staging apply\", \"run the SQL 178 production inspect\" and \"open the SQL 178 production pin PR\" (on the staging apply run 47348466917; 2b528319 -> 5e8c5a26, #2179, merged to main as 1b952b96f on the owner's \"Merge 2179 when green\") and the one apply run recorded in applied (workstream prod-sql178-partner-shared-check-messages-20261204, from main 1b952b96f, the merge of #2179) in the owner's message \"Run the SQL 178 production apply, ALLOW_PARTNER_MESSAGES\", which was passed to it verbatim as the approval statement. That approval covered that one run only.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -58,5 +58,242 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47348466917",
     "basis": "Guarded staging SQL executor apply of sql178-partner-shared-check-messages, run 47348466917 (job 145094301382, 2026-12-04, main a9aabd207, wave 70, staging pin PR #2178), under the owner's words \"SQL 178 staging apply\", on the executor redeployed by deploy run 47347903877 (after executor inspect run 47347334706; CodeSha256 Zb0LyoT7... -> nkfQTYpL2ouf4gcwf/392n0aqTwVumJ5Hzew0b2hdNs=, RevisionId ce9fbc67-02f9-493a-9907-040268967841), from the staging pre-state read by read-live run 47343411748 (2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd; main 89ea3fc85 after executor inspect run 47342178677 and deploy run 47342720785, CodeSha256 ICPbbOLF... -> Zb0LyoT7..., under the owner's words \"SQL 178 staging work\"): receipt result applied, before 2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd, after 5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f == intended. The apply checked the recorded pre-state itself (before_hash equal to the pinned expected); no separate read-live ran between the executor deploy and the apply. Read-live run 47349082491 then reported already_applied true, precondition_failures [], the policy intended and its comment present, predecessors {}. The behavior (a member of a company on an unrevoked share inserts as itself; a revoked share, another sender_user_id or a non-member is refused; UPDATE and DELETE stay owner-only) is covered on PostgreSQL 16 through this production tool by aws/tests/sql178-partner-shared-check-messages-pg.test.mjs, and through the executor by aws/tests/release-sql178-executor.test.mjs. No separate staging record PR: these staging runs are recorded here and in ops/production-sql-178-apply.md by the production pin PR. Production's pre-state (production_inspect) equals staging's, so staging accepted exactly the production transition. The same file bytes (source_sha256) are pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-04",
+    "result": "applied",
+    "source_commit": "1b952b96fd790d7bebd278d8d930511104448ff0",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-1b952b96fd790d7bebd278d8d930511104448ff0.tar.gz",
+      "sha256": "5a60387760099d0fba3fb65a85890459e42704a6181d01c06a2ccc1a8a9b09bf"
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 47356661705 (staged main 1b952b96fd790d7bebd278d8d930511104448ff0; TARBALL_SHA256 5a60387760099d0fba3fb65a85890459e42704a6181d01c06a2ccc1a8a9b09bf, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "3e7137747504cdbe4278346fb16ff52d84e7ca29704abd14d4fac9884b9274c5",
+    "migration_source_sha256_note": "The one-shot source step checked the pinned migration file in the tarball against source_sha256 (step source ok).",
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql178-partner-shared-check-messages-20261204",
+    "one_use_id": "sql178-prod-e0b292b9-5b54-4a8d-b471-e86697f656f2",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Run the SQL 178 production apply, ALLOW_PARTNER_MESSAGES",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql178; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "inspect_ssm_command_id": "7007eb5d-8ca7-4b5e-858d-88dc8cf94485",
+    "apply_ssm_command_id": "5142dba7-8082-4d7c-9828-9dd0300b447f",
+    "post_apply_inspect_ssm_command_id": "a76f9f6c-cfb7-4520-8950-d946c675eb44",
+    "one_shot_run_id": "28eca934-11e2-42f7-9a46-e270ddc3e7d6",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql178_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect. Recorded from the one-shot's JSON output in full: the apply command's stdout came back whole from SSM (19890 characters, under SSM's 24000-character limit), and the command also wrote the one-shot's whole output to /var/tmp/sql178-prod-apply-1796395462.out on the runner (outside the extracted tree, which the trap removed) and printed its size and sha256 there (19328 bytes, sha256 7eaf3aa960fc6446b21b46eabfdd8f15599593053f08c36147f4a245e98eca1f); the JSON part of the returned stdout has the same sha256. So the whole output was observed: top-level ok true, code null, message null, errors [], details.ok true, all 11 steps ok, details.manifest_deleted true, details.not_observed_by_this_run lists only the SSM command id and source_staged_by (both added here). Pre-apply inspect: one-shot --phase inspect SSM 7007eb5d-8ca7-4b5e-858d-88dc8cf94485 (Success, response code 0, 2026-12-04T14:43:59.602Z to 14:44:13.602Z, run 14bf03af-388a-40a6-81e4-39ef07afc9d1, approval statement the owner's same words, steps pin, source, inspect and contracts ok, nothing written, output returned whole) read live 2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd (live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures []); the apply command (SSM 5142dba7-8082-4d7c-9828-9dd0300b447f, AWS-RunShellScript, Success, response code 0, 2026-12-04T14:44:22.078Z to 14:44:35.078Z) was sent only after that result was read; its own inspect step read the same pre-state before the apply step. Source staged by transfer run 47356661705 (jobs package 145122907356, contracts 145123143458 and upload 145123271350, all success; main 1b952b96fd790d7bebd278d8d930511104448ff0, the merge of #2179, the pin change; TARBALL_SHA256 5a60387760099d0fba3fb65a85890459e42704a6181d01c06a2ccc1a8a9b09bf; the tarball passed sha256sum -c on the runner before each command and SOURCE_COMMIT matched). Runner: found stopped with no command in progress; started by user/claude-code (LaunchTime 14:43:17Z; SSM Online and a df command, SSM 9ce2b8d1-32b1-4661-a3bb-184f6a314fc8, at 14:43:33Z). Root volume 39% used (16G, 6.2G used) before the SQL commands. The operator ran the start script a second time by mistake while the runner was already running: it again found no command in progress, its start request changed nothing, and it ran a second df (SSM 25c26a85-efd5-4f6a-911f-5fc8d96e17ca, 14:43:44Z). The runner stayed on for the --phase inspect, the apply and the post-apply inspect, and with no command in progress was stopped at 14:44:48Z (stopped 14:45:19Z); it is stopped. Post-apply inspect (the one-shot's own): live 5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f (intended), already_applied true, precondition_failures [], the policy aws_partner_insert_shared_check_messages on shared_check_messages intended and its comment present, predecessors {}. Separate post-apply read-only inspect: the tool's --inspect, SSM a76f9f6c-cfb7-4520-8950-d946c675eb44 (Success, response code 0, 2026-12-04T14:44:41.947Z to 14:44:45.947Z, from the same tarball, output returned whole): ok true, read_only true, source_ok true, pin_execute true, already_applied true, precondition_failures [], live_definition_sha256 equal to intended_replacement_sha256, the policy intended and its comment present. Production acceptance: not reported by the owner when this was recorded. Not verified: no row of shared_check_messages was read or written after the apply, and no partner post through the app was observed.",
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1b952b96fd790d7bebd278d8d930511104448ff0 (production-sql-one-shot 28eca934-11e2-42f7-9a46-e270ddc3e7d6, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1b952b96fd790d7bebd278d8d930511104448ff0 (production-sql-one-shot 28eca934-11e2-42f7-9a46-e270ddc3e7d6, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1b952b96fd790d7bebd278d8d930511104448ff0 (production-sql-one-shot 28eca934-11e2-42f7-9a46-e270ddc3e7d6, node --test)"
+      }
+    },
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "shared_check_messages_rls_enabled": 1,
+        "shared_check_messages_sender_columns_uuid": 1
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [],
+        "policies": [
+          {
+            "name": "shared_check_messages aws_partner_insert_shared_check_messages",
+            "state": "absent"
+          }
+        ],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [],
+        "policy_comments": [
+          {
+            "name": "shared_check_messages aws_partner_insert_shared_check_messages",
+            "present": false
+          }
+        ],
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "shared_check_messages_rls_enabled": 1,
+          "shared_check_messages_sender_columns_uuid": 1
+        }
+      }
+    },
+    "manifest_sha256": "56bd02956a70eeefd1cc67db56d218e5b07f1c3cc504bbaec4f7b55b93cc2e7e",
+    "receipt": {
+      "migration": "sql178",
+      "workstream": "prod-sql178-partner-shared-check-messages-20261204",
+      "commit": "1b952b96fd790d7bebd278d8d930511104448ff0",
+      "sql_file": "aws/workflows/sql/178_partner_shared_check_messages.sql",
+      "before_hash": "2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd",
+      "after_hash": "5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f",
+      "release_sql_inspect": {
+        "live_definition_sha256": "5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [],
+        "policies": [
+          {
+            "name": "shared_check_messages aws_partner_insert_shared_check_messages",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [],
+        "policy_comments": [
+          {
+            "name": "shared_check_messages aws_partner_insert_shared_check_messages",
+            "present": true
+          }
+        ],
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "shared_check_messages_rls_enabled": 1,
+          "shared_check_messages_sender_columns_uuid": 1
+        }
+      },
+      "unrelated_catalog_sha256": "10a1d41a4d1f6671ba5f1613e0c69d0713a020f8ec65fb9b512f5cd0c5cf8d3b",
+      "unrelated_catalog_counts": {
+        "relations": 915,
+        "columns": 3629,
+        "constraints": 2317,
+        "policies": 481,
+        "functions": 1413,
+        "indexes": 672,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 197,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47348466917",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "shared_check_messages_rls_enabled": 1,
+        "shared_check_messages_sender_columns_uuid": 1
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [],
+        "policies": [
+          {
+            "name": "shared_check_messages aws_partner_insert_shared_check_messages",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [],
+        "policy_comments": [
+          {
+            "name": "shared_check_messages aws_partner_insert_shared_check_messages",
+            "present": true
+          }
+        ],
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "shared_check_messages_rls_enabled": 1,
+          "shared_check_messages_sender_columns_uuid": 1
+        }
+      }
+    }
+  },
+  "production_evidence": {
+    "2026-12-04 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql178-partner-shared-check-messages-20261204, main 1b952b96f (tarball 5a603877…, transfer run 47356661705, migration source 3e713774… == pin), owner-approved run (approval statement \"Run the SQL 178 production apply, ALLOW_PARTNER_MESSAGES\"), pre-apply --phase inspect SSM 7007eb5d-8ca7-4b5e-858d-88dc8cf94485 (live 2b528319…, live_matches_expected true, precondition_failures []), apply SSM 5142dba7-8082-4d7c-9828-9dd0300b447f (Success, 14:44:22Z to 14:44:35Z), run_id 28eca934-11e2-42f7-9a46-e270ddc3e7d6, one_use_id sql178-prod-e0b292b9-5b54-4a8d-b471-e86697f656f2: every step ok; contracts claim-ledger, tenant-isolation and financial-write-protections ok (see applied.contract_results); manifest 56bd0295…; 2b528319… -> 5e8c5a26…, result applied; post-apply inspect already_applied true, precondition_failures [], the policy aws_partner_insert_shared_check_messages on shared_check_messages intended and its comment present. A separate read-only --inspect afterwards (SSM a76f9f6c-cfb7-4520-8950-d946c675eb44) reported already_applied true, precondition_failures [] and live 5e8c5a26… == intended. The apply command's stdout came back whole, and the copy kept on the runner matches it (19328 bytes, sha256 7eaf3aa9…), so manifest_deleted (true), the top-level errors list ([]) and every block were observed. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }

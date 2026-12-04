@@ -768,10 +768,10 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 177's pin was execute-authorized (owner-approved pin change of 2026-12-04, after "run the SQL 177 production inspect", #2171:
 // the read-only production inspect SSM b53d9356 recorded as its pre-state, the guarded staging apply run 47235838216 from the same
 // pre-state) until its record-and-retire change after its 2026-12-04 apply ("Run the SQL 177 production apply, STORE_BANK_NUMBER_CIPHERTEXT").
-// SQL 178's pin is execute-authorized (owner-approved pin change of 2026-12-04, after "run the SQL 178 production inspect": the
-// read-only production inspect SSM 0e4f5679 recorded as its pre-state, the guarded staging apply run 47348466917 from the same
-// pre-state) until its record-and-retire change.
-const EXECUTE_AUTHORIZED = Object.freeze(['sql178']);
+// SQL 178's pin was execute-authorized (owner-approved pin change of 2026-12-04, after "run the SQL 178 production inspect", #2179:
+// the read-only production inspect SSM 0e4f5679 recorded as its pre-state, the guarded staging apply run 47348466917 from the same
+// pre-state) until its record-and-retire change after its 2026-12-04 apply ("Run the SQL 178 production apply, ALLOW_PARTNER_MESSAGES").
+const EXECUTE_AUTHORIZED = Object.freeze([]);
 // SQL 95's and SQL 99's production applies of 2026-10-21 (main dcd865256) and SQL 106's and SQL 97's
 // (main 7124a160b; both runs passed the SQL 106 workstream id), recorded in applied.
 const APPLIED_2026_10_21 = Object.freeze({
@@ -885,6 +885,8 @@ const APPLIED_2026_10_21 = Object.freeze({
   sql172: Object.freeze({ ssm: 'a071df6d-ac5d-42fc-a10c-5acd8e6e6d0b', run: '3f8c6c95-03dd-4a03-82c2-343480bf62a4', one_use_id: 'sql172-prod-9684d2f2-1fdb-4fb9-be08-d833dcfd09ad', workstream: 'prod-sql172-endorsement-email-engagement-20261123', approval: 'SHOW_ENDORSEMENT_EMAIL_OPENED_AND_CLICKED' }),
   // SQL 174's production apply of 2026-11-24 (main 9f27b726e), on the owner's "RESET_STRANDED_CHECKALT_ATTEMPT".
   sql174: Object.freeze({ ssm: '8f263b21-5dad-48e4-8b22-bf80f7c28a3f', run: '7d96c221-9353-4bdb-8802-e0c0adef9028', one_use_id: 'sql174-prod-56fbe756-0cad-4be8-98d4-1959e1d91866', workstream: 'prod-sql174-checkalt-reset-20261124', approval: 'RESET_STRANDED_CHECKALT_ATTEMPT' }),
+  // SQL 178's production apply of 2026-12-04 (main 1b952b96f), on the owner's "Run the SQL 178 production apply, ALLOW_PARTNER_MESSAGES".
+  sql178: Object.freeze({ ssm: '5142dba7-8082-4d7c-9828-9dd0300b447f', run: '28eca934-11e2-42f7-9a46-e270ddc3e7d6', one_use_id: 'sql178-prod-e0b292b9-5b54-4a8d-b471-e86697f656f2', workstream: 'prod-sql178-partner-shared-check-messages-20261204', approval: 'Run the SQL 178 production apply, ALLOW_PARTNER_MESSAGES' }),
   // SQL 177's production apply of 2026-12-04 (main d0de9c8c5), on the owner's "Run the SQL 177 production apply, STORE_BANK_NUMBER_CIPHERTEXT".
   sql177: Object.freeze({ ssm: 'fb29fa9d-1c75-4bc7-9ff8-eca82d17164d', run: 'bcd43ee5-189a-494a-8fa1-dc13388ac991', one_use_id: 'sql177-prod-fba5189e-40c6-45eb-a25b-d190ca2c7ab3', workstream: 'prod-sql177-bank-account-number-ciphertext-20261204', approval: 'Run the SQL 177 production apply, STORE_BANK_NUMBER_CIPHERTEXT' }),
   // SQL 176's production apply of 2026-12-03 (main e6843607f), on the owner's "Run the SQL 176 production apply, QUEUE_PUSH_NOTIFICATIONS".
