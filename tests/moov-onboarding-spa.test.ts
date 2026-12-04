@@ -439,3 +439,103 @@ test("Compliance tab: production onboarding switched off reads as not available 
   assert.match(compliance, /Payment account setup is not available yet/);
   assert.match(compliance, /isOnboardingUnavailableCode\(code\)/);
 });
+
+/* ------------------------------------------------------------------ */
+/* Check Alt form reveal (platform owner, Tenant Management)           */
+/* ------------------------------------------------------------------ */
+
+test("Check Alt reveal: action and function name match the server", async () => {
+  const { PLATFORM_CHECKALT_REVEAL_ACTION, CHECKALT_REVEAL_FUNCTION } = await import("../src/lib/payments/checkAltReveal.ts");
+  // @ts-expect-error -- untyped server module
+  const auth = await import("../aws/functions/api/auth-financial-totp.mjs");
+  // @ts-expect-error -- untyped server module
+  const reveal = await import("../aws/functions/api/providers/onboarding/checkalt-reveal.mjs");
+  assert.equal(PLATFORM_CHECKALT_REVEAL_ACTION, auth.PLATFORM_CHECKALT_REVEAL_TOTP_ACTION);
+  assert.equal(PLATFORM_CHECKALT_REVEAL_ACTION, reveal.PLATFORM_CHECKALT_REVEAL_TOTP_ACTION);
+  const handlers = read("aws/functions/api/providers/onboarding/handlers.mjs");
+  assert.match(handlers, new RegExp(`'${CHECKALT_REVEAL_FUNCTION}': \\{`));
+});
+
+test("Check Alt reveal: totp_required asks for a forced, tenant-bound code once, then retries once", async () => {
+  const { revealCheckAltDetails, PLATFORM_CHECKALT_REVEAL_ACTION } = await import("../src/lib/payments/checkAltReveal.ts");
+  const sent: unknown[] = [];
+  const prompts: { request: any; options: any }[] = [];
+  const replies = [
+    { data: null, error: { context: { body: { success: false, error: "totp_required", actionKey: PLATFORM_CHECKALT_REVEAL_ACTION } } } },
+    {
+      data: {
+        success: true,
+        ein: "12-3456789",
+        ein_masked: "••6789",
+        legal_name: "Acme Roofing LLC",
+        banks: [
+          { payment_method_id: "pm1", bank_name: "Bank", last_four: "1234", routing_last_four: "0021", is_default: true, account_number: "000111221234", routing_number: "021000021" },
+          { payment_method_id: "pm2", last_four: "9999", routing_last_four: "0001", account_number: null, routing_number: null },
+        ],
+      },
+      error: null,
+    },
+  ];
+  const result = await revealCheckAltDetails({
+    tenantId: "t-1",
+    send: async (body) => { sent.push(body); return replies.shift()!; },
+    requireStepUp: async (request, options) => { prompts.push({ request, options }); return true; },
+  });
+  assert.deepEqual(sent, [{ tenant_id: "t-1" }, { tenant_id: "t-1" }]);
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].request.actionKey, PLATFORM_CHECKALT_REVEAL_ACTION);
+  assert.equal(prompts[0].request.tenantId, "t-1");
+  assert.equal(prompts[0].request.checkId, null);
+  assert.deepEqual(prompts[0].options, { force: true });
+  assert.equal(result.ein, "12-3456789");
+  assert.equal(result.legal_name, "Acme Roofing LLC");
+  assert.equal(result.banks[0].account_number, "000111221234");
+  assert.equal(result.banks[0].routing_number, "021000021");
+  assert.equal(result.banks[0].is_default, true);
+  assert.equal(result.banks[1].account_number, null);
+  assert.equal(result.banks[1].is_default, false);
+});
+
+test("Check Alt reveal: a cancelled code, a second refusal and a non-owner all fail without numbers", async () => {
+  const { revealCheckAltDetails } = await import("../src/lib/payments/checkAltReveal.ts");
+  const totp = { data: null, error: { context: { body: { success: false, error: "totp_required", message: "Enter your two-factor code." } } } };
+
+  let calls = 0;
+  await assert.rejects(
+    revealCheckAltDetails({ tenantId: "t", send: async () => { calls += 1; return totp; }, requireStepUp: async () => false }),
+    /Two-factor confirmation is required/,
+  );
+  assert.equal(calls, 1);
+
+  calls = 0;
+  let prompts = 0;
+  await assert.rejects(
+    revealCheckAltDetails({ tenantId: "t", send: async () => { calls += 1; return totp; }, requireStepUp: async () => { prompts += 1; return true; } }),
+    /Enter your two-factor code/,
+  );
+  assert.equal(calls, 2);
+  assert.equal(prompts, 1);
+
+  prompts = 0;
+  await assert.rejects(
+    revealCheckAltDetails({
+      tenantId: "t",
+      send: async () => ({ data: null, error: { context: { json: async () => ({ success: false, error: "platform_owner_required" }) } } }),
+      requireStepUp: async () => { prompts += 1; return true; },
+    }),
+    /Only the platform owner/,
+  );
+  assert.equal(prompts, 0);
+});
+
+test("Check Alt reveal: shown in Tenant Management only, never cached, hidden on a timer", () => {
+  const panel = read("src/components/settings/compliance/CheckAltRevealPanel.tsx");
+  assert.match(compliance, /\{adminView && \(\s*<SectionCard\s+title="Check Alt form"/);
+  assert.match(compliance, /<CheckAltRevealPanel tenantId=\{tenantId\} \/>/);
+  assert.match(panel, /Show for Check Alt form/);
+  assert.match(panel, /setTimeout\(\(\) => setDetails\(null\), CHECKALT_REVEAL_MS\)/);
+  assert.doesNotMatch(panel, /useQuery|setQueryData|localStorage|sessionStorage|console\./);
+  // The reveal lib stays pure so these tests run under node.
+  const lib = read("src/lib/payments/checkAltReveal.ts");
+  assert.doesNotMatch(lib, /^import (?!type )/m);
+});
