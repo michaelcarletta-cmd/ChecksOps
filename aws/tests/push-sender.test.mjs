@@ -258,6 +258,13 @@ test('routing: index.mjs sends only a scheduler-direct push-send event to the se
   });
 });
 
+test('the production schedule (aws/production/push-send-schedule.yaml) sends an event the sender accepts', () => {
+  const template = fs.readFileSync(path.join(ROOT, 'production/push-send-schedule.yaml'), 'utf8');
+  const event = JSON.parse(template.match(/^\s+Input: '(\{.*\})'$/m)[1]);
+  assert.equal(isPushSendInvocation(event), true);
+  assert.deepEqual(event, { checksops_scheduler: 'eventbridge-scheduler', job: 'push-send', rawPath: '/scheduled/push-send', requestContext: { http: { method: 'POST' } } });
+});
+
 test('modules: built-ins and the existing helpers only; no logging', () => {
   const apns = fs.readFileSync(path.join(ROOT, 'functions/api/apns.mjs'), 'utf8');
   const sender = fs.readFileSync(path.join(ROOT, 'functions/api/push-sender.mjs'), 'utf8');
