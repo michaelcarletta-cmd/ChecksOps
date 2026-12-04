@@ -12272,7 +12272,8 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): ADD providers/onboar
   assert.deepEqual(PLAN_PRE_SQL177.members[HANDLERS], { operation: 'replace', accepted_sha256: manifest.members[HANDLERS].live_sha256, expected_live_sha256: manifest.members[HANDLERS].live_sha256, sql_before: SQL105_FILE, manifest: 'aws/tests/fixtures/production-bank-verified-connected-applied-manifest-2026-11-20.json' });
   assert.deepEqual(PLAN_PRE_SQL177.members['data.mjs'], dataRowNow());
   // The twelfth production rebuild (VERIFIED) read every other member the same as main: these bytes were live then.
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // (The twelfth production rebuild section is history[11] since the thirteenth, inspect 47383818208.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[11];
   assert.equal(rebuild.applied.run_id, '47216240312');
   assert.equal(rebuild.applied.state, 'VERIFIED');
   for (const name of REPLACES) assert.equal(rebuild.members[name], undefined, name);

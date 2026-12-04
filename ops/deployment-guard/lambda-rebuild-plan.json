@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "auth-financial-totp.mjs": {
           "live_sha256": "f5104282e508cffd88d8994b208e75846e27ce284c5de1884474d8dc803e5883",
@@ -1299,24 +1299,54 @@
             "notes": "Twelfth staging rebuild (the invoice resend, cfeb2ff47, and the push sender, #2161), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-03) from main 8b2c1bbd2 (the merged plan #2165), with expected_live_code_sha256 6L99i/2g... (inspect 47203539094). Apply run 47207215857 (job 144614631844): every step success. The job's own inspect step read READY (1 changed: invoice-provider.mjs 27ee5709... -> 083b286d...; 0 added, 0 removed, 216 same, dependencies 54/54; live RevisionId fac0ea47-01fe-4e73-91c4-55e2c6e25ce9, candidate d37fe54e..., 6793 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-47207215857 (acquired 2026-12-03T21:30:22.668Z). The receipt-gated writer consumed the receipt (MAC 3a8d215f21bd7f914c2ca3bdbaa22e6a31402a289b739afe60df2d1da3fb34aa); its immediately_before fingerprint read 6L99i/2g... (RevisionId fac0ea47-01fe-4e73-91c4-55e2c6e25ce9), the same as its before fingerprint; its update returned CodeSha256 03/lTkHh... with RevisionId 18eb021a-c294-4418-a763-c97a4f9b6c50 while LastUpdateStatus was InProgress, and its after fingerprint read 03/lTkHh... with RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, 46 environment variable names with variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 03/lTkHh... (the base64 of the candidate ZIP's sha256 d37fe54e...), RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, 6793 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Read by the operator after the apply (2026-12-03, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 03/lTkHh..., RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, State Active, LastUpdateStatus Successful. Not verified by this record: no invoice was resent from staging with the new code and the resend email was not read; the push sender is off in staging (AWS_PUSH_SENDER_ENABLED is not set, no staging APNs secret) and has sent nothing; whether anyone has signed in to staging since the apply was not observed."
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "47383582753",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47383582753",
+        "main_commit": "3b3671caa8b8829144e85c97ecddbe16dec0ca43",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+        "revision_id_before": "c3ff9455-40f6-4695-8dc6-c7fdcd7f6302",
+        "code_sha256_after": "3FzBEMWZfCYeGiOeqowog7cgMTSffp1118mjtGJDxm8=",
+        "revision_id_after": "762e5365-29cc-40f0-9d3e-d61e34a95da4",
+        "candidate_zip_sha256": "dc5cc110c5997c261e1a239eaa8c2883b72031349f7e9d75d7c9a3b46243c66f",
+        "applied_at": "2026-12-04T17:08:11.493Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Thirteenth staging rebuild (the SQL 177 API, #2183), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-04) from main 3b3671caa (the merged plan #2184), with expected_live_code_sha256 03/lTkHh... (inspect 47378869567). Apply run 47383582753 (job 145217865869): every step success. The job's own inspect step read READY (5 changed: auth-financial-totp.mjs f5104282... -> 18907fbf..., data.mjs 743348d9... -> 2d92f342..., providers/catalog.mjs b912585f... -> b18636fb..., providers/onboarding/handlers.mjs 0d8531a6... -> 4a291d45..., secret-columns.mjs 4f6c4c11... -> 6880f780...; 1 added: providers/onboarding/checkalt-reveal.mjs bd2310d3...; 0 removed, 212 same, dependencies 54/54; live RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, candidate dc5cc110..., 6794 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-47383582753 (acquired 2026-12-04T17:08:09.368Z). The receipt-gated writer consumed the receipt (MAC 359c606e918c701839e6d6e8f5935f6a942a2e070c37f5b055197fecd398bb6f); its immediately_before fingerprint read 03/lTkHh... (RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302), the same as its before fingerprint; its update returned CodeSha256 3FzBEMWZ... with RevisionId 788f2bdc-4f7a-45a8-95c9-e6aabbd3fab8 while LastUpdateStatus was InProgress, and its after fingerprint read 3FzBEMWZ... with RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 3FzBEMWZ... (the base64 of the candidate ZIP's sha256 dc5cc110...), RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, 6794 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Read by the operator after the apply (2026-12-04, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 3FzBEMWZ..., RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, State Active, LastUpdateStatus Successful. Not verified by this record: no bank was added, no routing number backfilled and no Check Alt reveal requested in staging with the new code; no frontend calls the new action; whether anyone has signed in to staging since the apply was not observed."
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
-        "index.mjs": {
-          "live_sha256": "2861d4335227ecb80e2717a6967cf9fc012d1fdde877d0c644daebaacfb7946b",
-          "accepted_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b"
+        "auth-financial-totp.mjs": {
+          "live_sha256": "f5104282e508cffd88d8994b208e75846e27ce284c5de1884474d8dc803e5883",
+          "accepted_sha256": "18907fbfb41cd375665c28b761caa46a23f771787b4b40212ff1f6e9dbef68f0"
         },
-        "invoice-provider.mjs": {
-          "live_sha256": "27ee5709505eace64dc9a47fbbeee1eab9050922a11cc5f8431172f8ddcabf6e",
-          "accepted_sha256": "083b286dc42d35cb312dba4f383bf28b608e9946a46ed60824c3934a92556d21"
+        "data.mjs": {
+          "live_sha256": "743348d9f570facff370c75f737eef58fe8ab2deec0b087c3a3747e0cf56e61c",
+          "accepted_sha256": "2d92f3427ee1f006fe7a217d52ad5ad611eba7caac9ed860d059c7d62294fdc3"
+        },
+        "providers/catalog.mjs": {
+          "live_sha256": "b912585f4ab6014af4a4a6da69cbe8f565c2882eefa61f3aa71975c825e3ceed",
+          "accepted_sha256": "b18636fb1cee9ad9b19338b58d3c31821f34c4ec8ba77368545697a53b7a1d56"
+        },
+        "providers/onboarding/handlers.mjs": {
+          "live_sha256": "0d8531a653a804a6262bc128308736fbb52e3863e19a30af6468664fe6bdd61d",
+          "accepted_sha256": "4a291d458da248a86e2a281cfae8c0c27626bc660f831ba7cd78062bbd2e6865"
+        },
+        "secret-columns.mjs": {
+          "live_sha256": "4f6c4c11805cb2d969f2fe49ed77a7c1d1fd7c712981b651d5af7c0a575ee3da",
+          "accepted_sha256": "6880f780d6336ef205adf23657aa438de1a1b1791df064af4962973fdb999dbf"
         }
       },
       "added": {
-        "apns.mjs": "b7a0f9c46dadd05b8c106735509cb64af5fcb0ea5488ccc17522ebc8c3ee4aa8",
-        "push-sender.mjs": "1a7ee5f403756d18ad0e36116ce4e7928d008e535bde2b4ff7c0648d2a4fc6ae"
+        "providers/onboarding/checkalt-reveal.mjs": "bd2310d3ccd4a2039c8820ebb4f11281d0776448653bb14706c69939c81ac61b"
       },
       "removed": {},
       "dependencies": {
@@ -1325,43 +1355,24 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "47207508363",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207508363",
-        "main_commit": "8b2c1bbd23296bfdb4ee13a5e2ce69b3bc41cebb",
-        "live_code_sha256": "9S6mD76dCS4s1BiLPgASekdiHA0SdiqJ3F96YCK7g/w=",
-        "live_revision_id": "a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448",
-        "live_member_count": 6791,
-        "candidate_zip_sha256": "d37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599",
-        "candidate_member_count": 6793,
-        "same": 213,
-        "changed": 2,
-        "added": 2,
+        "run_id": "47383818208",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47383818208",
+        "main_commit": "3b3671caa8b8829144e85c97ecddbe16dec0ca43",
+        "live_code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+        "live_revision_id": "76fd8805-c516-4323-9e91-9209b4abafd5",
+        "live_member_count": 6793,
+        "candidate_zip_sha256": "dc5cc110c5997c261e1a239eaa8c2883b72031349f7e9d75d7c9a3b46243c66f",
+        "candidate_member_count": 6794,
+        "same": 212,
+        "changed": 5,
+        "added": 1,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207215857",
-        "notes": "Twelfth production rebuild, carrying two workstreams on the owner's \"Carry both\" (2026-12-03): the invoice resend (cfeb2ff47, owner \"i also need to be able to resend invoices\": resend of an invoice the provider already sent emails the customer from ChecksOps instead of the provider PATCH it refuses) and the push sender (#2161, owner \"build the push sender\": apns.mjs, push-sender.mjs and the index.mjs route of the EventBridge Scheduler job 'push-send'). index.mjs is do_not_overlay in the production overlay plan and invoice-provider.mjs is not an overlay member, so they reach production only with a rebuild; apns.mjs and push-sender.mjs come with it rather than as separate overlay ADDs. Inspect run 47207508363 (job 144615649182, main 8b2c1bbd2, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED for exactly these four, which this section lists: 2 changed (index.mjs 2861d433... -> 718b57eb..., invoice-provider.mjs 27ee5709... -> 083b286d...; unlisted_change), 2 added (apns.mjs b7a0f9c4..., push-sender.mjs 1a7ee5f4...; unlisted_add), 0 removed, 213 same, dependencies identical (54 live, 54 candidate, no delta), 6791 live and 6793 candidate members, candidate ZIP d37fe54e..., the ZIP the twelfth staging apply (run 47207215857) put live and verified. The live production package it read is CodeSha256 9S6mD76d... (RevisionId a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448), not the eleventh apply's SCTaeQ8s...: guarded production overlays changed it since, the last the db-readonly-validate.mjs REPLACE for the SQL 176 trigger inventory (owner \"DEPLOY db-readonly-validate.mjs TO PRODUCTION\", 2026-12-03, recorded by #2163). index.mjs 2861d433 is the bytes the tenth production section put live (apply 45633410707). The run's public production smoke (/health, /db-health) answered 200 ok on the live package. Each accepted hash is the sha256 of main's file at 8b2c1bbd2, computed for this record and equal to the inspect's candidate hash. With the push sender: the scheduled job is off unless AWS_PUSH_SENDER_ENABLED is 'true', and no schedule invokes 'push-send'. Read by the operator on 2026-12-03 (read-only; names only, no value): the production function's 51 environment variable names include no AWS_PUSH_ or APNS name, and the role checksops-production-api-execution grants secretsmanager:GetSecretValue only on the Azure Document Intelligence secret and the database credentials, not on checksops/production/apns. So the apply puts the code live and sends nothing. Planning only until applied. Not verified by this record: nothing is applied to production; no invoice has been resent with the new code in any environment; no push has been sent from any environment. The apply needs the owner's exact phrase and this staging reference, and re-reads the live package. The eleventh section (inspect 45664834020, apply 45672485106) is history[10], verbatim."
-      },
-      "applied": {
-        "run_id": "47216240312",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47216240312",
-        "main_commit": "f72ea6d540090d2fc086fa086136e14c65ae870f",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207215857",
-        "code_sha256_before": "9S6mD76dCS4s1BiLPgASekdiHA0SdiqJ3F96YCK7g/w=",
-        "revision_id_before": "a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448",
-        "code_sha256_after": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
-        "revision_id_after": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
-        "candidate_zip_sha256": "d37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599",
-        "applied_at": "2026-12-03T22:20:41.680Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Twelfth production rebuild (the invoice resend, cfeb2ff47: invoice-provider.mjs; the push sender, #2161: index.mjs, ADD apns.mjs, ADD push-sender.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-03) from main f72ea6d54 (the merged plan #2166; main moved from the inspect's 8b2c1bbd2 by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 9S6mD76d... (inspect 47207508363) and staging_acceptance_reference the staging apply run 47207215857. Apply run 47216240312 (job 144646422436): every step success. The job's own inspect step read READY (2 changed: index.mjs 2861d433... -> 718b57eb..., invoice-provider.mjs 27ee5709... -> 083b286d...; 2 added: apns.mjs b7a0f9c4..., push-sender.mjs 1a7ee5f4...; 0 removed, 213 same, dependencies 54/54; 0 unlisted problems; live RevisionId a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448, candidate d37fe54e..., mutation false): the same candidate ZIP SHA-256 staging applied and verified. It took the lease of workstream github-production-rebuild-47216240312 (acquired 2026-12-03T22:20:39.551Z). The receipt-gated writer consumed the receipt (MAC 4c4c2437d0bd4dbd906f949b795dbe8d3caccdf2760ff00de511ec6fe836c2ae); its immediately_before fingerprint read 9S6mD76d... (RevisionId a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448), the same as its before fingerprint; its update returned CodeSha256 03/lTkHh... with RevisionId 8756c3ae-c163-4788-991c-9fe9ced6f212 while LastUpdateStatus was InProgress, and its after fingerprint read 03/lTkHh... with RevisionId c13731c0-8498-4698-8a7e-fa89ad9a1707, the one this record keeps. Configuration was the same before and after: Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB, 45 s, subnet-0df2518070c5b9ff0, sg-0bc4695a666baf49b and sg-0fe2698f236959353, 51 environment variable names with variables_sha256 2250a467ebdf07d8499ec0588998c29607a59bdb45d7fba174b96630dd5c8be9 on both sides (names and a hash only; no value was printed). The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 03/lTkHh... (the base64 of d37fe54e...), RevisionId c13731c0-8498-4698-8a7e-fa89ad9a1707. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /health and /db-health. Read by the operator after the apply (2026-12-03, Lambda GetFunctionConfiguration, read-only): checksops-production-prep-api CodeSha256 03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=, RevisionId c13731c0-8498-4698-8a7e-fa89ad9a1707, State Active, LastUpdateStatus Successful, LastModified 2026-12-03T22:20:45Z, 51 environment variable names. The push sender is live as code and sends nothing: no AWS_PUSH_SENDER_ENABLED, no schedule invokes 'push-send', and the API role has no read on checksops/production/apns (as the section's inspect notes record). None of the four is an overlay plan member, so no overlay row's live value is made stale by this rebuild. Not verified by this record: no invoice has been resent with the new code from production; no push has been sent; /db-readonly-validate is not part of the production smoke and was not read by this run."
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47383582753",
+        "notes": "Thirteenth production rebuild, for the SQL 177 API (#2183 \"SQL 177 API: encrypt bank numbers on add, routing backfill, platform-owner Check Alt reveal (planning only)\", merge 9458477b5), on the owner's \"start the full-package API rebuild\" (2026-12-04). Why: owner 2026-12-04, \"i send a form direclty to check alt which is why i need to see the EIN, account and routing number. I cant view it in Moov so i need to be able to see it from platform admin compliance and docs for the tenant\". Inspect run 47383818208 (job 145218711940, main 3b3671caa, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED for exactly the six members the thirteenth staging section lists, which this section lists: 5 changed (unlisted_change: auth-financial-totp.mjs f5104282... -> 18907fbf..., data.mjs 743348d9... -> 2d92f342..., providers/catalog.mjs b912585f... -> b18636fb..., providers/onboarding/handlers.mjs 0d8531a6... -> 4a291d45..., secret-columns.mjs 4f6c4c11... -> 6880f780...), 1 added (unlisted_add: providers/onboarding/checkalt-reveal.mjs bd2310d3...), 0 removed, 212 same, dependencies identical (54 live, 54 candidate, no delta), 6793 live and 6794 candidate members, candidate ZIP dc5cc110.... The candidate is the ZIP staging applied and verified (apply run 47383582753, VERIFIED); the staging acceptance is that run. The live package it read is CodeSha256 03/lTkHh..., the code the twelfth production apply left (run 47216240312); its RevisionId is 76fd8805-c516-4323-9e91-9209b4abafd5, not the twelfth apply's c13731c0-8498-4698-8a7e-fa89ad9a1707, because the guarded production configuration change of 2026-12-04 (run 47245047934, AWS_PUSH_SENDER_ENABLED true and AWS_PUSH_APNS_ENVIRONMENT production, recorded in lambda-config-plan.json) moved the revision without changing the code. The run's public production smoke (/health, /db-health) answered 200 ok on the live package. Each live hash is the sha256 of the file on main before #2183 (73a4d9068); each accepted hash is the sha256 of main's file at 3b3671caa, equal to the inspect's candidate hash. SQL 177 (the two ciphertext columns) is applied in production (record #2175). Planning only until applied. Not verified by this record: nothing is applied to production; no bank has been added, no routing number backfilled and no reveal requested in production with the new code; banks added before the apply keep no account number ciphertext and read account_number_on_file false until re-entered; whether the production function's role can use the KMS key for the new ciphertext columns was not read for this record; no frontend calls the new action (the Show for Check Alt form button in Platform Admin, Compliance & Docs is a later, separate step). The production overlay plan's live values for these six members are stale after a production apply. The apply needs the owner's exact phrase and re-reads the live package. The twelfth section (inspect 47207508363, apply 47216240312) is history[11], verbatim."
       },
       "history": [
         {
@@ -2205,6 +2216,69 @@
               "/db-health"
             ],
             "notes": "Eleventh production rebuild, for the endorsement request email wording (#2082: email-templates.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-11-25) from main c9fac5015 (the merged plan #2084; main moved from the inspect's c773bd13f by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 N9/GF3IO... (inspect 45664834020) and staging_acceptance_reference the staging apply run 45664041653. Apply run 45672485106 (job 139411183099): every step success. The job's own inspect step read READY (1 changed: email-templates.mjs f7f79f6d... -> ac065f28...; 0 added, 0 removed, 214 same, dependencies 54/54; live RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517, candidate 4824da79..., 6791 candidate members, mutation false): the same candidate ZIP SHA-256 staging applied and verified. It took the lease of workstream github-production-rebuild-45672485106 (acquired 2026-11-25T18:11:35.721Z). The receipt-gated writer consumed the receipt (MAC 423193107746257ad05e88825eb4d4fea34860324e68fc5ba3ebcb6295d2a2ae); its immediately_before fingerprint read N9/GF3IO... (RevisionId 9ec432f2-5d07-4e7c-84d0-885ccc417517), the same as its before fingerprint; its update returned CodeSha256 SCTaeQ8s... with RevisionId da82ff64-1326-4ed3-b326-ee546bf6b6d8 while LastUpdateStatus was InProgress, and its after fingerprint read SCTaeQ8s... with RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, the one this record keeps. Configuration was the same before and after: Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB, 45 s, subnet-0df2518070c5b9ff0, sg-0bc4695a666baf49b and sg-0fe2698f236959353, 51 environment variable names (the same list on both sides) with variables_sha256 2250a467ebdf07d8499ec0588998c29607a59bdb45d7fba174b96630dd5c8be9 on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 SCTaeQ8s..., RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, 6791 members. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /prep/health and /prep/db-health on checksops.com. Read by the operator after the apply (2026-11-25T18:15:35Z, Lambda GetFunctionConfiguration, read-only): checksops-production-prep-api CodeSha256 SCTaeQ8sLpsMRXTc6NkswBu30/Zg8aiIyvJjxmcIC/Y=, RevisionId 1a13d5a7-c07a-4429-a796-832c0afdd849, State Active, LastUpdateStatus Successful, LastModified 2026-11-25T18:11:42Z. After the apply the owner sent endorsement requests and reported both in Gmail spam: one to a mailbox that had already filed an earlier request as spam, one to a new address (\"Went to spam in a new email address used\"). So the wording alone does not change the placement; the cause is not established. Not verified by this record: the text of those messages was not read by the operator; www.checksops.com was not read. email-templates.mjs is not an overlay plan member, so no overlay row's live value is made stale by this rebuild."
+          }
+        },
+        {
+          "function_name": "checksops-production-prep-api",
+          "status": "applied",
+          "members": {
+            "index.mjs": {
+              "live_sha256": "2861d4335227ecb80e2717a6967cf9fc012d1fdde877d0c644daebaacfb7946b",
+              "accepted_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b"
+            },
+            "invoice-provider.mjs": {
+              "live_sha256": "27ee5709505eace64dc9a47fbbeee1eab9050922a11cc5f8431172f8ddcabf6e",
+              "accepted_sha256": "083b286dc42d35cb312dba4f383bf28b608e9946a46ed60824c3934a92556d21"
+            }
+          },
+          "added": {
+            "apns.mjs": "b7a0f9c46dadd05b8c106735509cb64af5fcb0ea5488ccc17522ebc8c3ee4aa8",
+            "push-sender.mjs": "1a7ee5f403756d18ad0e36116ce4e7928d008e535bde2b4ff7c0648d2a4fc6ae"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "47207508363",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207508363",
+            "main_commit": "8b2c1bbd23296bfdb4ee13a5e2ce69b3bc41cebb",
+            "live_code_sha256": "9S6mD76dCS4s1BiLPgASekdiHA0SdiqJ3F96YCK7g/w=",
+            "live_revision_id": "a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448",
+            "live_member_count": 6791,
+            "candidate_zip_sha256": "d37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599",
+            "candidate_member_count": 6793,
+            "same": 213,
+            "changed": 2,
+            "added": 2,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207215857",
+            "notes": "Twelfth production rebuild, carrying two workstreams on the owner's \"Carry both\" (2026-12-03): the invoice resend (cfeb2ff47, owner \"i also need to be able to resend invoices\": resend of an invoice the provider already sent emails the customer from ChecksOps instead of the provider PATCH it refuses) and the push sender (#2161, owner \"build the push sender\": apns.mjs, push-sender.mjs and the index.mjs route of the EventBridge Scheduler job 'push-send'). index.mjs is do_not_overlay in the production overlay plan and invoice-provider.mjs is not an overlay member, so they reach production only with a rebuild; apns.mjs and push-sender.mjs come with it rather than as separate overlay ADDs. Inspect run 47207508363 (job 144615649182, main 8b2c1bbd2, read-only, mutation false) read BLOCKED with SOURCE_RECONCILIATION_REQUIRED for exactly these four, which this section lists: 2 changed (index.mjs 2861d433... -> 718b57eb..., invoice-provider.mjs 27ee5709... -> 083b286d...; unlisted_change), 2 added (apns.mjs b7a0f9c4..., push-sender.mjs 1a7ee5f4...; unlisted_add), 0 removed, 213 same, dependencies identical (54 live, 54 candidate, no delta), 6791 live and 6793 candidate members, candidate ZIP d37fe54e..., the ZIP the twelfth staging apply (run 47207215857) put live and verified. The live production package it read is CodeSha256 9S6mD76d... (RevisionId a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448), not the eleventh apply's SCTaeQ8s...: guarded production overlays changed it since, the last the db-readonly-validate.mjs REPLACE for the SQL 176 trigger inventory (owner \"DEPLOY db-readonly-validate.mjs TO PRODUCTION\", 2026-12-03, recorded by #2163). index.mjs 2861d433 is the bytes the tenth production section put live (apply 45633410707). The run's public production smoke (/health, /db-health) answered 200 ok on the live package. Each accepted hash is the sha256 of main's file at 8b2c1bbd2, computed for this record and equal to the inspect's candidate hash. With the push sender: the scheduled job is off unless AWS_PUSH_SENDER_ENABLED is 'true', and no schedule invokes 'push-send'. Read by the operator on 2026-12-03 (read-only; names only, no value): the production function's 51 environment variable names include no AWS_PUSH_ or APNS name, and the role checksops-production-api-execution grants secretsmanager:GetSecretValue only on the Azure Document Intelligence secret and the database credentials, not on checksops/production/apns. So the apply puts the code live and sends nothing. Planning only until applied. Not verified by this record: nothing is applied to production; no invoice has been resent with the new code in any environment; no push has been sent from any environment. The apply needs the owner's exact phrase and this staging reference, and re-reads the live package. The eleventh section (inspect 45664834020, apply 45672485106) is history[10], verbatim."
+          },
+          "applied": {
+            "run_id": "47216240312",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47216240312",
+            "main_commit": "f72ea6d540090d2fc086fa086136e14c65ae870f",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47207215857",
+            "code_sha256_before": "9S6mD76dCS4s1BiLPgASekdiHA0SdiqJ3F96YCK7g/w=",
+            "revision_id_before": "a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448",
+            "code_sha256_after": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+            "revision_id_after": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
+            "candidate_zip_sha256": "d37fe54e41e153ffaa670fcc64402c24f6da637799f68a4e08fad3dbdfe3e599",
+            "applied_at": "2026-12-03T22:20:41.680Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Twelfth production rebuild (the invoice resend, cfeb2ff47: invoice-provider.mjs; the push sender, #2161: index.mjs, ADD apns.mjs, ADD push-sender.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-03) from main f72ea6d54 (the merged plan #2166; main moved from the inspect's 8b2c1bbd2 by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 9S6mD76d... (inspect 47207508363) and staging_acceptance_reference the staging apply run 47207215857. Apply run 47216240312 (job 144646422436): every step success. The job's own inspect step read READY (2 changed: index.mjs 2861d433... -> 718b57eb..., invoice-provider.mjs 27ee5709... -> 083b286d...; 2 added: apns.mjs b7a0f9c4..., push-sender.mjs 1a7ee5f4...; 0 removed, 213 same, dependencies 54/54; 0 unlisted problems; live RevisionId a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448, candidate d37fe54e..., mutation false): the same candidate ZIP SHA-256 staging applied and verified. It took the lease of workstream github-production-rebuild-47216240312 (acquired 2026-12-03T22:20:39.551Z). The receipt-gated writer consumed the receipt (MAC 4c4c2437d0bd4dbd906f949b795dbe8d3caccdf2760ff00de511ec6fe836c2ae); its immediately_before fingerprint read 9S6mD76d... (RevisionId a23e0e32-04ef-4ef1-ac4a-d3b02a7a5448), the same as its before fingerprint; its update returned CodeSha256 03/lTkHh... with RevisionId 8756c3ae-c163-4788-991c-9fe9ced6f212 while LastUpdateStatus was InProgress, and its after fingerprint read 03/lTkHh... with RevisionId c13731c0-8498-4698-8a7e-fa89ad9a1707, the one this record keeps. Configuration was the same before and after: Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB, 45 s, subnet-0df2518070c5b9ff0, sg-0bc4695a666baf49b and sg-0fe2698f236959353, 51 environment variable names with variables_sha256 2250a467ebdf07d8499ec0588998c29607a59bdb45d7fba174b96630dd5c8be9 on both sides (names and a hash only; no value was printed). The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 03/lTkHh... (the base64 of d37fe54e...), RevisionId c13731c0-8498-4698-8a7e-fa89ad9a1707. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /health and /db-health. Read by the operator after the apply (2026-12-03, Lambda GetFunctionConfiguration, read-only): checksops-production-prep-api CodeSha256 03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=, RevisionId c13731c0-8498-4698-8a7e-fa89ad9a1707, State Active, LastUpdateStatus Successful, LastModified 2026-12-03T22:20:45Z, 51 environment variable names. The push sender is live as code and sends nothing: no AWS_PUSH_SENDER_ENABLED, no schedule invokes 'push-send', and the API role has no read on checksops/production/apns (as the section's inspect notes record). None of the four is an overlay plan member, so no overlay row's live value is made stale by this rebuild. Not verified by this record: no invoice has been resent with the new code from production; no push has been sent; /db-readonly-validate is not part of the production smoke and was not read by this run."
           }
         }
       ]
