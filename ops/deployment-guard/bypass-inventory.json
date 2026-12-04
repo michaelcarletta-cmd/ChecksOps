@@ -185,6 +185,12 @@
       "note": "Read-only production inspect of one check whose endorsements are signed but which did not advance to ready for deposit; there is no apply. Accepts exactly --inspect --check-id <uuid> (every other argument, a check id that is not a uuid, and any CHECKSOPS_DEPLOYMENT_GUARD_* or CHECKSOPS_SKIP_DEPLOYMENT_GUARD variable, is refused before a secret is read). Credentials come only from the pinned production checksops_admin secret through the Secrets Manager VPC endpoint (ops/deployment-guard/check-endorsement-state-inspect.json, the same RDS and secret as the Mortgage Desk access inspect). One BEGIN READ ONLY ... ROLLBACK of fixed SELECTs on that check: its status and image columns, its endorsements (signature columns reduced in SQL to a drawn/other/empty class), its CheckAlt deposits, its composite audit paths and its 20 latest audit event types; the decisions are the Lambda's own pure helpers (finalizeEndorsementState, compositeEndorsementSignatures). No S3 call. Returns labels and booleans only: never an id, a name, an amount, an image path, a token or signature data."
     },
     {
+      "path": "scripts/deployment-guard/push-delivery-inspect.mjs",
+      "classification": "SAFE",
+      "capabilities": ["push-delivery-inspect"],
+      "note": "Read-only production inspect of phone push delivery; there is no apply. Accepts exactly --inspect (every other argument, and any CHECKSOPS_DEPLOYMENT_GUARD_* or CHECKSOPS_SKIP_DEPLOYMENT_GUARD variable, is refused before a secret is read). Credentials come only from the pinned production checksops_admin secret through the Secrets Manager VPC endpoint (ops/deployment-guard/push-delivery-inspect.json, the same RDS and secret as the Mortgage Desk access inspect). One BEGIN READ ONLY ... ROLLBACK of fixed SELECTs: the aws_push_* triggers and whether they are enabled, device_push_tokens per platform (counts and ages), push_outbox of the last 7 days by kind and status, last_error reduced in SQL to an Apple reason label, and the 25 newest rows with the audience aws_push_outbox_claim resolves for them (members, phones with and without the actor). No APNs call. Returns counts, labels and minute-rounded times only: never an id, a token, a name, a title, a body, an amount or a tenant."
+    },
+    {
       "path": "scripts/deployment-guard/check-ownership-inspect.mjs",
       "classification": "SAFE",
       "capabilities": ["check-ownership-inspect"],
