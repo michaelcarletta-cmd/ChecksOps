@@ -135,6 +135,10 @@ const makeDb = ({ tenantEnv = 'sandbox', account = true } = {}) => {
     locks: [],
     noStepUp: false,
     stepUpQueries: [],
+    // The platform owner's CheckAlt reveal step-up (platform.checkalt_bank_reveal) and its spent ids.
+    revealStepUp: false,
+    revealConsumed: [],
+    failAudit: false,
     commits: 0,
   };
   const clients = [];
@@ -172,6 +176,21 @@ const makeDb = ({ tenantEnv = 'sandbox', account = true } = {}) => {
         if (text.includes('pg_advisory_xact_lock')) {
           state.locks.push(params);
           return { rows: [{}] };
+        }
+        if (text.includes('INSERT INTO public.financial_stepup_log')) {
+          const meta = JSON.parse(params[3]);
+          if (params[2] === 'platform.checkalt_bank_reveal.consumed') state.revealConsumed.push({ user: params[0], tenant: params[1], stepup_id: meta.stepup_id, source: meta.source });
+          return { rows: [] };
+        }
+        if (text.includes('FROM public.financial_stepup_log') && params[2] === 'platform.checkalt_bank_reveal') {
+          state.stepUpQueries.push({ sql: text, params, user: user?.app ?? null });
+          // Bound to the signed-in user, this tenant, this login, 5 minutes, and not already spent.
+          const bound = params[0] === user?.app && params[1] === TENANT && params[3] === `${user?.sub}:auth:1760000000`
+            && params[4] === 5 && params[5] === 'platform.checkalt_bank_reveal.consumed'
+            && /\(s\.metadata->>'source'\) = 'app_financial_totp'/.test(text) && /\(s\.metadata->>'login_session'\) = \$4/.test(text) && /NOT EXISTS/.test(text);
+          const row = { id: 'reveal-stepup-1', tenant_id: TENANT };
+          const spent = state.revealConsumed.some((c) => c.stepup_id === row.id);
+          return { rows: state.revealStepUp && bound && !spent ? [row] : [] };
         }
         if (text.includes('FROM public.financial_stepup_log')) {
           state.stepUpQueries.push({ sql: text, params, user: user?.app ?? null });
@@ -373,9 +392,27 @@ const makeDb = ({ tenantEnv = 'sandbox', account = true } = {}) => {
 
         // banks / verifications / events
         if (text.includes('INSERT INTO public.payment_provider_methods')) {
-          const row = { id: nextId(), tenant_id: params[0], environment: params[1], provider_account_id: params[2], provider_bank_account_id: params[3], last_four: params[6], routing_last_four: params[7], verification_status: params[9], connection_status: 'connected', external_recipient_id: null };
+          const existing = state.methods.find((m) => m.environment === params[1] && m.provider_bank_account_id === params[3]);
+          if (existing) {
+            Object.assign(existing, { last_four: params[6], routing_last_four: params[7], account_number_ciphertext: params[11], routing_number_ciphertext: params[12] });
+            return { rows: [{ id: existing.id }] };
+          }
+          const row = {
+            id: nextId(), tenant_id: params[0], environment: params[1], provider_account_id: params[2], provider_bank_account_id: params[3],
+            bank_name: params[4], account_type: params[5], last_four: params[6], routing_last_four: params[7], holder_name: params[8],
+            verification_status: params[9], connection_status: 'connected', is_default: true, external_recipient_id: null,
+            account_number_ciphertext: params[11] ?? null, routing_number_ciphertext: params[12] ?? null,
+          };
           state.methods.push(row);
           return { rows: [{ id: row.id }] };
+        }
+        if (text.includes('FROM public.payment_provider_methods') && text.includes('routing_number_ciphertext IS NULL')) {
+          return { rows: state.methods.filter((m) => m.tenant_id === params[0] && m.environment === params[1] && !m.external_recipient_id && !m.routing_number_ciphertext && params[2].includes(m.provider_bank_account_id)) };
+        }
+        if (text.includes('UPDATE public.payment_provider_methods SET routing_number_ciphertext = $2')) {
+          const m = state.methods.find((x) => x.id === params[0] && !x.routing_number_ciphertext);
+          if (m) m.routing_number_ciphertext = params[1];
+          return { rows: [] };
         }
         if (text.includes('FROM public.payment_provider_methods')) {
           return { rows: state.methods.filter((m) => m.tenant_id === params[0] && m.environment === params[1] && (params[2] === undefined || m.id === params[2])) };
@@ -415,6 +452,7 @@ const makeDb = ({ tenantEnv = 'sandbox', account = true } = {}) => {
           return { rows: [] };
         }
         if (text.includes('INSERT INTO public.payment_event_log')) {
+          if (state.failAudit) throw Object.assign(new Error('audit insert refused'), { code: '42501' });
           state.events.push({ sql: text, params });
           return { rows: [] };
         }
@@ -512,7 +550,7 @@ const allPersisted = (db) => JSON.stringify([db.state.writes, db.state.profiles,
 test('catalog lists every onboarding function as a Moov function', () => {
   for (const name of ONBOARDING_FUNCTION_NAMES) assert.equal(FUNCTION_BY_NAME[name]?.provider, 'moov', name);
   assert.deepEqual([...NEW_ONBOARDING_FUNCTION_NAMES].sort(), [
-    'moov-document-finalize', 'moov-document-upload-url', 'moov-document-view',
+    'moov-checkalt-bank-reveal', 'moov-document-finalize', 'moov-document-upload-url', 'moov-document-view',
     'moov-ein-reveal', 'moov-onboarding-get', 'moov-onboarding-save',
   ]);
 });
@@ -2369,4 +2407,214 @@ test('moov-account-create: a terms token is used only for a member; the platform
       assert.equal('termsOfService' in JSON.parse(create.body), expectTerms, who);
     }
   });
+});
+
+// ------------------------------------------------------------------ SQL 177: full bank numbers for the CheckAlt form
+
+const ACCOUNT_NO = '000123456789';
+const ROUTING_NO = '021000021';
+const bankBody = () => ({ tenant_id: TENANT, holder_name: 'Freedom LLC', routing_number: ROUTING_NO, account_number: ACCOUNT_NO });
+const revealEvents = (db) => db.state.events.filter((e) => e.params.includes('onboarding.checkalt_bank_details_revealed'));
+
+test('SQL 177: a bank add keeps both full numbers as KMS ciphertext bound to the tenant and field, never plaintext', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const kms = fakeKms();
+    const added = await run('moov-bank-account-add', bankBody(), USERS.owner, { db, kms });
+    assert.equal(added.ok, true, JSON.stringify(added));
+    const [method] = db.state.methods;
+    assert.match(method.account_number_ciphertext, /^kms:v1:/);
+    assert.match(method.routing_number_ciphertext, /^kms:v1:/);
+    assert.equal(allPersisted(db).includes(ACCOUNT_NO), false);
+    assert.equal(allPersisted(db).includes(ROUTING_NO), false);
+    assert.equal(JSON.stringify(added).includes(ACCOUNT_NO), false);
+    assert.deepEqual(kms.calls.filter((c) => c.op === 'encrypt').map((c) => [c.KeyId, c.EncryptionContext]), [
+      [PII_KEY, { app: 'checksops-moov-onboarding', environment: 'sandbox', tenant_id: TENANT, field: 'bank_account_number' }],
+      [PII_KEY, { app: 'checksops-moov-onboarding', environment: 'sandbox', tenant_id: TENANT, field: 'bank_routing_number' }],
+    ]);
+    const insert = db.state.writes.find((w) => w.sql.includes('INSERT INTO public.payment_provider_methods'));
+    assert.match(insert.sql, /account_number_ciphertext = EXCLUDED\.account_number_ciphertext/);
+    assert.match(insert.sql, /routing_number_ciphertext = EXCLUDED\.routing_number_ciphertext/);
+    // The members' view stays masked.
+    const view = await run('moov-onboarding-get', { tenant_id: TENANT }, USERS.viewer, { db, kms });
+    assert.equal(JSON.stringify(view).includes('kms:v1:'), false);
+    assert.equal(JSON.stringify(view).includes(ACCOUNT_NO), false);
+  });
+});
+
+test('SQL 177: without the KMS key a bank add fails closed before Moov is called, nothing written', async () => {
+  await withEnv({ ...BASE_ENV, MOOV_ONBOARDING_PII_KMS_KEY_ARN: undefined }, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const fetch = moovFetch();
+    const refused = await run('moov-bank-account-add', bankBody(), USERS.owner, { db, fetch });
+    assert.equal(refused.ok, false);
+    assert.equal(refused.statusCode, 503);
+    assert.equal(refused.error, 'pii_encryption_unavailable');
+    assert.equal(fetch.calls.some((c) => c.url.includes('/bank-accounts')), false);
+    assert.deepEqual(db.state.methods, []);
+  });
+});
+
+test('SQL 177: a sync fills the routing ciphertext of an older bank from Moov, never the account number, never over a stored value', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const kms = fakeKms();
+    // An older bank (last fours only) and one with both numbers already kept.
+    db.state.methods.push(
+      { id: 'pm-old', tenant_id: TENANT, environment: 'sandbox', provider_account_id: MOOV_ACCOUNT, provider_bank_account_id: 'bank_old', last_four: '1111', routing_last_four: '0021', connection_status: 'connected', external_recipient_id: null, account_number_ciphertext: null, routing_number_ciphertext: null },
+      { id: 'pm-new', tenant_id: TENANT, environment: 'sandbox', provider_account_id: MOOV_ACCOUNT, provider_bank_account_id: 'bank_new', last_four: '2222', routing_last_four: '0021', connection_status: 'connected', external_recipient_id: null, account_number_ciphertext: 'kms:v1:keep-account', routing_number_ciphertext: 'kms:v1:keep-routing' },
+    );
+    const fetch = moovFetch([{ match: /\/bank-accounts$/, method: 'GET', body: [
+      { bankAccountID: 'bank_old', status: 'verified', routingNumber: ROUTING_NO, lastFourAccountNumber: '1111' },
+      { bankAccountID: 'bank_new', status: 'verified', routingNumber: '111000025', lastFourAccountNumber: '2222' },
+    ] }]);
+    const synced = await run('moov-sync', { tenant_id: TENANT }, USERS.owner, { db, kms, fetch });
+    assert.equal(synced.ok, true, JSON.stringify(synced));
+    const old = db.state.methods.find((m) => m.id === 'pm-old');
+    assert.match(old.routing_number_ciphertext, /^kms:v1:/);
+    assert.equal(old.account_number_ciphertext, null);
+    assert.equal(allPersisted(db).includes(ROUTING_NO), false);
+    const kept = db.state.methods.find((m) => m.id === 'pm-new');
+    assert.deepEqual([kept.account_number_ciphertext, kept.routing_number_ciphertext], ['kms:v1:keep-account', 'kms:v1:keep-routing']);
+    assert.deepEqual(kms.calls.filter((c) => c.op === 'encrypt').map((c) => c.EncryptionContext.field), ['bank_routing_number']);
+  });
+  // Without the key the sync still succeeds and leaves the bank as it was.
+  await withEnv({ ...BASE_ENV, MOOV_ONBOARDING_PII_KMS_KEY_ARN: undefined }, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    db.state.methods.push({ id: 'pm-old', tenant_id: TENANT, environment: 'sandbox', provider_account_id: MOOV_ACCOUNT, provider_bank_account_id: 'bank_old', connection_status: 'connected', external_recipient_id: null, account_number_ciphertext: null, routing_number_ciphertext: null });
+    const fetch = moovFetch([{ match: /\/bank-accounts$/, method: 'GET', body: [{ bankAccountID: 'bank_old', status: 'verified', routingNumber: ROUTING_NO }] }]);
+    const { result, lines } = await captureConsole(() => run('moov-sync', { tenant_id: TENANT }, USERS.owner, { db, fetch }));
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(db.state.methods[0].routing_number_ciphertext, null);
+    assert.ok(lines.some((line) => line.includes('moov_bank_routing_backfill_skipped')));
+    assert.equal(lines.join('\n').includes(ROUTING_NO), false);
+  });
+});
+
+test('SQL 177: moov-checkalt-bank-reveal answers the platform owner only, after a fresh single-use authenticator step-up, audit first', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const kms = fakeKms();
+    await run('moov-onboarding-save', saveBody(), USERS.owner, { db, kms });
+    await run('moov-bank-account-add', bankBody(), USERS.owner, { db, kms });
+    // An older bank: last fours only.
+    db.state.methods.push({ id: 'pm-old', tenant_id: TENANT, environment: 'sandbox', provider_bank_account_id: 'bank_old', bank_name: 'Old Bank', last_four: '1111', routing_last_four: '0021', connection_status: 'connected', external_recipient_id: null, is_default: false, account_number_ciphertext: null, routing_number_ciphertext: null });
+    db.state.revealStepUp = true;
+
+    // Members, partners and global admins are refused before any step-up lookup or decrypt.
+    for (const who of ['owner', 'admin', 'viewer', 'partner', 'globalAdmin']) {
+      const decrypts = kms.calls.filter((c) => c.op === 'decrypt').length;
+      const r = await run('moov-checkalt-bank-reveal', { tenant_id: TENANT }, USERS[who], { db, kms });
+      assert.equal(r.ok, false, who);
+      assert.equal(r.statusCode, 403, who);
+      assert.equal(JSON.stringify(r).includes(ACCOUNT_NO) || JSON.stringify(r).includes(EIN), false, who);
+      assert.equal(kms.calls.filter((c) => c.op === 'decrypt').length, decrypts, who);
+    }
+    assert.equal((await run('moov-checkalt-bank-reveal', { tenant_id: TENANT }, USERS.owner, { db, kms })).error, 'platform_owner_required');
+    assert.deepEqual(revealEvents(db), []);
+
+    // The platform owner without a step-up: 401 with the action key the SPA asks a code for.
+    db.state.revealStepUp = false;
+    const noCode = await run('moov-checkalt-bank-reveal', { tenant_id: TENANT }, USERS.platformOwner, { db, kms });
+    assert.equal(noCode.statusCode, 401);
+    assert.equal(noCode.error, 'totp_required');
+    assert.equal(noCode.actionKey, 'platform.checkalt_bank_reveal');
+    assert.equal(noCode.ein, undefined);
+    assert.deepEqual(revealEvents(db), []);
+    const lookup = db.state.stepUpQueries.at(-1);
+    assert.deepEqual(lookup.params, [USERS.platformOwner.app, TENANT, 'platform.checkalt_bank_reveal', `${USERS.platformOwner.sub}:auth:1760000000`, 5, 'platform.checkalt_bank_reveal.consumed']);
+    assert.ok(db.state.locks.some((p) => p[0] === USERS.platformOwner.app), 'per-user lock before the lookup');
+
+    // With the step-up: EIN and both full numbers, the older bank marked for re-entry.
+    db.state.revealStepUp = true;
+    const decryptsBefore = kms.calls.filter((c) => c.op === 'decrypt').length;
+    const shown = await run('moov-checkalt-bank-reveal', { tenant_id: TENANT }, USERS.platformOwner, { db, kms });
+    assert.equal(shown.ok, true, JSON.stringify(shown));
+    assert.equal(shown.ein, EIN);
+    assert.equal(shown.ein_on_file, true);
+    assert.equal(shown.ein_masked, '*****4321');
+    const [current, older] = shown.banks;
+    assert.equal(current.account_number, ACCOUNT_NO);
+    assert.equal(current.routing_number, ROUTING_NO);
+    assert.deepEqual([current.account_number_on_file, current.routing_number_on_file, current.last_four], [true, true, '6789']);
+    assert.equal(older.payment_method_id, 'pm-old');
+    assert.deepEqual([older.account_number, older.routing_number, older.account_number_on_file, older.routing_number_on_file], [null, null, false, false]);
+    assert.deepEqual(new Set(kms.calls.filter((c) => c.op === 'decrypt').slice(decryptsBefore).map((c) => c.EncryptionContext.field)), new Set(['ein', 'bank_account_number', 'bank_routing_number']));
+    // One audit row with last fours only, then the step-up is spent.
+    const [audit] = revealEvents(db);
+    assert.ok(audit);
+    const meta = JSON.parse(audit.params.at(-1));
+    assert.equal(meta.by, USERS.platformOwner.app);
+    assert.equal(meta.platform_owner, true);
+    assert.equal(meta.member, false);
+    assert.equal(meta.stepup_id, 'reveal-stepup-1');
+    assert.equal(meta.ein_last4, '4321');
+    assert.deepEqual(meta.banks.map((b) => [b.last_four, b.account_number_revealed]), [['6789', true], ['1111', false]]);
+    for (const secret of [EIN, ACCOUNT_NO, ROUTING_NO]) assert.equal(JSON.stringify(db.state.events).includes(secret), false, secret);
+    assert.deepEqual(db.state.revealConsumed, [{ user: USERS.platformOwner.app, tenant: TENANT, stepup_id: 'reveal-stepup-1', source: 'platform_checkalt_reveal_consumed' }]);
+    const writes = db.state.writes.map((w) => w.sql);
+    assert.ok(writes.findIndex((w) => w.includes('INSERT INTO public.payment_event_log') && w.includes('$3')) < writes.findIndex((w) => w.includes('INSERT INTO public.financial_stepup_log')));
+
+    // One code, one reveal: the same step-up does not answer again.
+    const again = await run('moov-checkalt-bank-reveal', { tenant_id: TENANT }, USERS.platformOwner, { db, kms });
+    assert.equal(again.statusCode, 401);
+    assert.equal(again.error, 'totp_required');
+    assert.equal(again.account_number, undefined);
+    assert.equal(revealEvents(db).length, 1);
+  });
+});
+
+test('SQL 177: if the reveal audit cannot be written, nothing is revealed and the step-up is not spent', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const kms = fakeKms();
+    await run('moov-onboarding-save', saveBody(), USERS.owner, { db, kms });
+    await run('moov-bank-account-add', bankBody(), USERS.owner, { db, kms });
+    db.state.revealStepUp = true;
+    db.state.failAudit = true;
+    const r = await run('moov-checkalt-bank-reveal', { tenant_id: TENANT }, USERS.platformOwner, { db, kms });
+    assert.notEqual(r.ok, true);
+    for (const secret of [EIN, ACCOUNT_NO, ROUTING_NO]) assert.equal(JSON.stringify(r).includes(secret), false, secret);
+    assert.deepEqual(db.state.revealConsumed, []);
+  });
+});
+
+test('SQL 177: /auth/mfa/step-up binds platform.checkalt_bank_reveal to one existing tenant and this login, for the platform owner only', async () => {
+  const { PLATFORM_CHECKALT_REVEAL_TOTP_ACTION: inAuth, resolveFinancialStepUpBinding } = await import('../functions/api/auth-financial-totp.mjs');
+  const { IS_PLATFORM_OWNER_SQL } = await import('../functions/api/data.mjs');
+  const { PLATFORM_CHECKALT_REVEAL_TOTP_ACTION: inModule } = await import('../functions/api/providers/onboarding/checkalt-reveal.mjs');
+  // The auth module keeps its own copy so no other step-up depends on the reveal module; the two must agree.
+  assert.equal(inAuth, inModule);
+  const client = (owner, tenantExists = true) => ({
+    queries: [],
+    async query(sql, params) {
+      this.queries.push({ sql, params });
+      if (sql === IS_PLATFORM_OWNER_SQL) return { rows: [{ is_owner: owner }] };
+      if (/FROM public\.tenants WHERE id = \$1::uuid/.test(sql)) return { rows: tenantExists ? [{ id: params[0] }] : [] };
+      throw new Error(`unexpected query: ${sql}`);
+    },
+  });
+  const claims = { sub: 'sub-platform', auth_time: 1760000000 };
+  const body = { action_key: inModule, tenant_id: TENANT.toUpperCase() };
+  const ok = await resolveFinancialStepUpBinding({ client: client(true), mapping: {}, claims, body, spoof: [] });
+  assert.deepEqual({ ok: ok.ok, kind: ok.kind, tenantId: ok.tenantId, loginSession: ok.loginSession, actionKey: ok.actionKey },
+    { ok: true, kind: 'login_session', tenantId: TENANT, loginSession: 'sub-platform:auth:1760000000', actionKey: inModule });
+  const notOwner = client(false);
+  const refused = await resolveFinancialStepUpBinding({ client: notOwner, mapping: {}, claims, body, spoof: [] });
+  assert.deepEqual([refused.ok, refused.statusCode, refused.error], [false, 403, 'platform_owner_required']);
+  assert.equal(notOwner.queries.length, 1, 'no tenant lookup for anyone but the platform owner');
+  const missing = await resolveFinancialStepUpBinding({ client: client(true, false), mapping: {}, claims, body, spoof: [] });
+  assert.deepEqual([missing.ok, missing.statusCode, missing.error], [false, 404, 'tenant_not_found']);
+  const noTenant = client(true);
+  const bad = await resolveFinancialStepUpBinding({ client: noTenant, mapping: {}, claims, body: { action_key: inModule, tenant_id: 'not-a-uuid' }, spoof: [] });
+  assert.deepEqual([bad.ok, bad.statusCode], [false, 400]);
+  assert.equal(noTenant.queries.length, 0);
+  const unbound = await resolveFinancialStepUpBinding({ client: client(true), mapping: {}, claims: { sub: 'sub-platform' }, body, spoof: [] });
+  assert.deepEqual([unbound.ok, unbound.statusCode, unbound.error], [false, 401, 'login_session_unbound']);
 });

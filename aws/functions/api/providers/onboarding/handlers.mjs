@@ -6,14 +6,27 @@
  *   - requires an explicit tenant_id the caller is a member of (or the platform owner),
  *   - submit = any member of THAT tenant or the platform owner (no role tiers),
  *   - takes the environment from the tenant's moov_environment and server config,
- *   - never returns or logs SSN, EIN (except moov-ein-reveal), DOB, account/routing numbers.
+ *   - never returns or logs SSN, EIN (except moov-ein-reveal and moov-checkalt-bank-reveal), DOB,
+ *     account/routing numbers (except moov-checkalt-bank-reveal, the platform owner's audited reveal).
+ *
+ * Full bank account and routing numbers are kept only as KMS ciphertext (SQL 177's
+ * payment_provider_methods.account_number_ciphertext and routing_number_ciphertext), encrypted
+ * before Moov is called so a bank is never created at Moov without them being kept.
  */
 import { evaluateReadiness } from '../readiness.mjs';
 import { MoovError, capabilityFlags, moovFetch, moovToken, normalizeOnboardingStatus, safeLastFour, scopes, withMoovContext } from '../parity/moov-client.mjs';
 import { MERCHANT_CAPABILITIES, MOOV_CAPABILITIES_API_VERSION, missingRequestedCapabilities } from '../parity/moov-capabilities.mjs';
 import { fail, jsonResult } from '../parity/caller.mjs';
 import { logPaymentEvent } from '../parity/db.mjs';
-import { OnboardingError } from './crypto.mjs';
+import { OnboardingError, decryptPii, encryptPii } from './crypto.mjs';
+import {
+  BANK_ACCOUNT_NUMBER_FIELD,
+  BANK_ROUTING_NUMBER_FIELD,
+  PLATFORM_CHECKALT_REVEAL_EVENT,
+  PLATFORM_CHECKALT_REVEAL_TOTP_ACTION,
+  consumeCheckAltRevealStepUp,
+  loadCheckAltRevealStepUp,
+} from './checkalt-reveal.mjs';
 import {
   isUuid,
   loadOnboardingMoovContext,
@@ -229,7 +242,49 @@ export function onboardingStatusFromMoov({ verification, capabilities, disabled 
   return MERCHANT_CAPABILITIES.every((id) => enabled.has(String(id).toLowerCase())) ? 'active' : status;
 }
 
-async function pullMoovStatus(client, ctx, { fetchImpl }) {
+/**
+ * Banks added before SQL 177 kept only their last four digits. Moov returns a bank's full routing
+ * number (never its full account number), so a sync fills routing_number_ciphertext where it is
+ * missing. It never replaces a stored value and never blocks the sync: if encryption is unavailable
+ * the bank is left as it was and the next sync tries again. The account number of such a bank can
+ * only come from the tenant entering the bank again.
+ */
+async function backfillRoutingCiphertext(client, ctx, { banks, deps }) {
+  const routingByBank = new Map();
+  for (const bank of banks) {
+    const bankId = bank?.bankAccountID ?? bank?.bankAccountId;
+    const routing = String(bank?.routingNumber ?? '').replace(/\D/g, '');
+    if (bankId && routing.length === 9) routingByBank.set(String(bankId), routing);
+  }
+  if (!routingByBank.size) return;
+  const missing = (await client.query(
+    `SELECT id, provider_bank_account_id FROM public.payment_provider_methods
+     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+       AND external_recipient_id IS NULL AND routing_number_ciphertext IS NULL
+       AND provider_bank_account_id = ANY($3::text[])`,
+    [ctx.tenantId, ctx.environment, [...routingByBank.keys()]],
+  )).rows;
+  for (const row of missing) {
+    const routing = routingByBank.get(String(row.provider_bank_account_id));
+    if (!routing) continue;
+    let enc;
+    try {
+      enc = await encryptPii(deps, { tenantId: ctx.tenantId, field: BANK_ROUTING_NUMBER_FIELD, environment: ctx.environment, plaintext: routing });
+    } catch (error) {
+      onboardingLog('moov_bank_routing_backfill_skipped', {
+        tenant: ctx.tenantId, environment: ctx.environment, error_code: error?.code ?? 'pii_encryption_failed',
+      });
+      return;
+    }
+    await client.query(
+      `UPDATE public.payment_provider_methods SET routing_number_ciphertext = $2
+       WHERE id = $1::uuid AND routing_number_ciphertext IS NULL`,
+      [row.id, enc.ciphertext],
+    );
+  }
+}
+
+async function pullMoovStatus(client, ctx, { fetchImpl, deps = {} }) {
   const account = await loadAccount(client, ctx.tenantId, ctx.environment);
   if (!account?.provider_account_id) return { status: 'not_started', liveProviderCalled: false };
   const accountId = account.provider_account_id;
@@ -294,6 +349,7 @@ async function pullMoovStatus(client, ctx, { fetchImpl }) {
       [ctx.tenantId, bankId, status, safeLastFour(bank?.routingNumber), ctx.environment],
     );
   }
+  await backfillRoutingCiphertext(client, ctx, { banks: banks ?? [], deps });
   return { status: onboarding, liveProviderCalled: true };
 }
 
@@ -480,6 +536,92 @@ export const ONBOARDING_HANDLERS = {
     },
   },
 
+  'moov-checkalt-bank-reveal': {
+    // The platform owner only: write access sets the onboarding writer flag the audit row needs.
+    access: access.submit,
+    run: async ({ client, ctx, claims, deps }) => {
+      if (ctx.platformOwner !== true) {
+        return fail('platform_owner_required', 403, { message: 'Only the platform owner can view these details.' });
+      }
+      const stepUp = await loadCheckAltRevealStepUp(client, {
+        userId: ctx.userId, tenantId: ctx.tenantId, loginSession: loginSessionBinding(claims),
+      });
+      if (!stepUp) {
+        return fail('totp_required', 401, {
+          actionKey: PLATFORM_CHECKALT_REVEAL_TOTP_ACTION,
+          message: 'Enter your two-factor code to view this organization\'s EIN and bank numbers.',
+        });
+      }
+      const profile = await loadProfile(client, ctx.tenantId, ctx.environment);
+      const ein = profile?.ein_ciphertext ? await decryptProfileEin(deps, profile) : null;
+      const rows = (await client.query(
+        `SELECT id, bank_name, holder_name, account_type, last_four, routing_last_four, verification_status,
+                connection_status, is_default, account_number_ciphertext, routing_number_ciphertext
+         FROM public.payment_provider_methods
+         WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+           AND external_recipient_id IS NULL AND connection_status <> 'disconnected'
+         ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST`,
+        [ctx.tenantId, ctx.environment],
+      )).rows;
+      const banks = [];
+      for (const row of rows) {
+        const accountNumber = row.account_number_ciphertext ? await decryptPii(deps, {
+          tenantId: ctx.tenantId, field: BANK_ACCOUNT_NUMBER_FIELD, environment: ctx.environment, ciphertext: row.account_number_ciphertext,
+        }) : null;
+        const routingNumber = row.routing_number_ciphertext ? await decryptPii(deps, {
+          tenantId: ctx.tenantId, field: BANK_ROUTING_NUMBER_FIELD, environment: ctx.environment, ciphertext: row.routing_number_ciphertext,
+        }) : null;
+        banks.push({
+          payment_method_id: row.id,
+          bank_name: row.bank_name ?? null,
+          holder_name: row.holder_name ?? null,
+          account_type: row.account_type ?? null,
+          last_four: row.last_four ?? null,
+          routing_last_four: row.routing_last_four ?? null,
+          verification_status: row.verification_status ?? null,
+          connection_status: row.connection_status ?? null,
+          is_default: row.is_default === true,
+          account_number: accountNumber,
+          routing_number: routingNumber,
+          // Added before SQL 177: only the last four were kept, so the tenant enters this bank again.
+          account_number_on_file: accountNumber !== null,
+          routing_number_on_file: routingNumber !== null,
+        });
+      }
+      // Audit, then spend the step-up, before anything is returned: if either cannot be written the
+      // transaction rolls back and nothing is revealed. Last fours only; never a full number.
+      await client.query(
+        `INSERT INTO public.payment_event_log (provider, environment, tenant_id, event_type, provider_metadata)
+         VALUES ('moov', $1, $2::uuid, $3, $4::jsonb)`,
+        [ctx.environment, ctx.tenantId, PLATFORM_CHECKALT_REVEAL_EVENT, JSON.stringify({
+          by: ctx.userId,
+          member: ctx.member,
+          platform_owner: ctx.platformOwner,
+          stepup_id: String(stepUp.id),
+          purpose: 'checkalt_form',
+          ein_last4: profile?.ein_last4 ?? null,
+          ein_revealed: ein !== null,
+          banks: banks.map((b) => ({
+            payment_method_id: b.payment_method_id,
+            last_four: b.last_four,
+            routing_last_four: b.routing_last_four,
+            account_number_revealed: b.account_number_on_file,
+            routing_number_revealed: b.routing_number_on_file,
+          })),
+        })],
+      );
+      await consumeCheckAltRevealStepUp(client, { userId: ctx.userId, stepUp });
+      return jsonResult({
+        success: true,
+        ein,
+        ein_on_file: ein !== null,
+        ein_masked: maskLast4(profile?.ein_last4),
+        legal_name: profile?.legal_name ?? null,
+        banks,
+      });
+    },
+  },
+
   'moov-document-upload-url': {
     access: access.submit,
     run: async ({ client, ctx, body, deps }) => jsonResult({ success: true, ...(await createUploadUrl(client, ctx, body, deps)) }),
@@ -571,7 +713,7 @@ export const ONBOARDING_HANDLERS = {
   'moov-bank-account-add': {
     access: access.submit,
     moov: true,
-    run: async ({ client, ctx, body, claims, fetchImpl }) => {
+    run: async ({ client, ctx, body, claims, deps, fetchImpl }) => {
       const stepUp = await requireBankStepUp(client, ctx, claims);
       if (stepUp) return stepUp;
       const holderName = String(body?.holder_name ?? '').trim();
@@ -585,6 +727,13 @@ export const ONBOARDING_HANDLERS = {
       const account = await loadAccount(client, ctx.tenantId, ctx.environment);
       const accountId = account?.provider_account_id;
       if (!accountId) return fail('Set up the payment account first.', 409, { error_code: 'moov_account_missing' });
+      // Encrypted before Moov is called: without the key nothing is created at Moov and no plaintext is kept.
+      const accountCipher = await encryptPii(deps, {
+        tenantId: ctx.tenantId, field: BANK_ACCOUNT_NUMBER_FIELD, environment: ctx.environment, plaintext: accountNumber,
+      });
+      const routingCipher = await encryptPii(deps, {
+        tenantId: ctx.tenantId, field: BANK_ROUTING_NUMBER_FIELD, environment: ctx.environment, plaintext: routingNumber,
+      });
       let created;
       try {
         created = await moovFetch(`/accounts/${accountId}/bank-accounts`, {
@@ -611,16 +760,20 @@ export const ONBOARDING_HANDLERS = {
         `INSERT INTO public.payment_provider_methods
           (tenant_id, provider, environment, provider_account_id, provider_bank_account_id,
            bank_name, account_type, last_four, routing_last_four, holder_name, verification_status, connection_status,
-           can_send, can_receive, is_default, connected_at, provider_metadata)
-         VALUES ($1::uuid, 'moov', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'connected', true, true, true, now(), $11::jsonb)
+           can_send, can_receive, is_default, connected_at, provider_metadata,
+           account_number_ciphertext, routing_number_ciphertext)
+         VALUES ($1::uuid, 'moov', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'connected', true, true, true, now(), $11::jsonb, $12, $13)
          ON CONFLICT (provider, environment, provider_bank_account_id) DO UPDATE SET
            bank_name = EXCLUDED.bank_name, last_four = EXCLUDED.last_four, routing_last_four = EXCLUDED.routing_last_four,
-           verification_status = EXCLUDED.verification_status, connection_status = 'connected', connected_at = now()
+           verification_status = EXCLUDED.verification_status, connection_status = 'connected', connected_at = now(),
+           account_number_ciphertext = EXCLUDED.account_number_ciphertext,
+           routing_number_ciphertext = EXCLUDED.routing_number_ciphertext
          RETURNING id`,
         [
           ctx.tenantId, ctx.environment, accountId, bankAccountId, created?.bankName ?? null, bankAccountType,
           lastFour, routingLastFour, holderName, status === 'verified' ? 'verified' : 'pending',
           JSON.stringify({ status, source: 'manual_entry' }),
+          accountCipher.ciphertext, routingCipher.ciphertext,
         ],
       )).rows[0];
       await client.query(
@@ -923,7 +1076,7 @@ export const ONBOARDING_HANDLERS = {
       let pulled = { status: null, liveProviderCalled: false };
       let pullError = null;
       try {
-        pulled = await pullMoovStatus(client, ctx, { fetchImpl });
+        pulled = await pullMoovStatus(client, ctx, { fetchImpl, deps });
       } catch (error) {
         if (!(error instanceof MoovError) && !isNetworkError(error)) throw error;
         pullError = moovErrorCode(error);
@@ -979,6 +1132,7 @@ export const NEW_ONBOARDING_FUNCTION_NAMES = Object.freeze([
   'moov-onboarding-get',
   'moov-onboarding-save',
   'moov-ein-reveal',
+  'moov-checkalt-bank-reveal',
   'moov-document-upload-url',
   'moov-document-finalize',
   'moov-document-view',

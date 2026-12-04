@@ -211,7 +211,11 @@ test('order: after SQL 91, whose file, pins and fingerprint are unchanged; recor
   assert.ok(prerequisite.evidence.includes(COMMITTED.applied.apply_ssm_command_id));
   assert.ok(prerequisite.evidence.includes(COMMITTED.applied.one_use_id));
   assert.match(prerequisite.evidence, /#1091/);
-  assert.deepEqual(Object.entries(plan.members).filter(([, m]) => m.sql_before === SQL105_FILE).map(([name]) => name).sort(), ['providers/onboarding/handlers.mjs', 'providers/onboarding/store.mjs', 'providers/onboarding/webhook-status.mjs']);
+  // (handlers.mjs moved its hold to SQL 177 with the SQL 177 bank numbers API plan, 2026-12-04, planning only: its INSERT
+  // writes SQL 177's two columns, which SQL 105's table grants cover; SQL 177 is recorded live in the plan too.)
+  assert.deepEqual(Object.entries(plan.members).filter(([, m]) => m.sql_before === SQL105_FILE).map(([name]) => name).sort(), ['providers/onboarding/store.mjs', 'providers/onboarding/webhook-status.mjs']);
+  assert.equal(plan.members['providers/onboarding/handlers.mjs'].sql_before, 'aws/workflows/sql/177_bank_account_number_ciphertext.sql');
+  assert.equal(plan.sql_prerequisites['aws/workflows/sql/177_bank_account_number_ciphertext.sql'].verified_live, true);
   assert.equal(plan.members['providers/onboarding/moov-sync.mjs'].sql_before, 'aws/workflows/sql/104_payment_idempotency_keys_grant.sql');
   assert.equal(plan.sql_prerequisites[SQL91_FILE].verified_live, true);
   const stagingLive = readJson('ops/deployment-guard/staging-sql-live.json');

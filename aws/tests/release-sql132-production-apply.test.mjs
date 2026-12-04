@@ -314,8 +314,14 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       // row now plans the login MFA REPLACE (2026-11-06) from them, naming its own planning manifest.
       const enroll = readJson('aws/tests/fixtures/production-financial-totp-enroll-email-code-manifest-2026-10-31.json').members[member];
       assert.equal(enroll.live_sha256, lockoutApplied[member].accepted_sha256, `${member}: finding 8 started from the applied lockout bytes`);
-      assert.equal(plan.members[member].expected_live_sha256, enroll.accepted_sha256, `${member} expects the finding 8 bytes live`);
-      assert.equal(plan.members[member].manifest, 'aws/tests/fixtures/production-login-mfa-manifest-2026-11-06.json', member);
+      // The SQL 177 bank numbers API plan (2026-12-04, planning only) has since moved the row on from the login MFA bytes
+      // (which the full-package rebuilds put live); it names that plan's manifest, which chains back to the login MFA one.
+      const loginMfa = readJson('aws/tests/fixtures/production-login-mfa-manifest-2026-11-06.json').members[member];
+      assert.equal(loginMfa.live_sha256, enroll.accepted_sha256, `${member}: the login MFA REPLACE started from the finding 8 bytes`);
+      const sql177 = readJson('aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json').members[member];
+      assert.deepEqual([sql177.live_sha256, sql177.previous_manifest], [loginMfa.accepted_sha256, 'aws/tests/fixtures/production-login-mfa-manifest-2026-11-06.json'], member);
+      assert.equal(plan.members[member].expected_live_sha256, loginMfa.accepted_sha256, `${member} expects the login MFA bytes live`);
+      assert.equal(plan.members[member].manifest, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json', member);
     } else if (lockoutApplied[member]) {
       assert.equal(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} records the applied lockout bytes`);
       assert.equal(plan.members[member].manifest, LOCKOUT_APPLIED, member);

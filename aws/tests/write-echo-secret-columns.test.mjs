@@ -17,7 +17,7 @@ const WRITE_ECHO_TABLES = [
   'company_branding',
 ];
 
-test('SECRET_COLUMNS is the PR #1213 data.mjs map, frozen', () => {
+test('SECRET_COLUMNS is the PR #1213 data.mjs map plus SQL 177 bank-number ciphertext, frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(SECRET_COLUMNS)), {
     check_endorsements: ['token'],
     check_payees: ['endorsement_token'],
@@ -30,6 +30,8 @@ test('SECRET_COLUMNS is the PR #1213 data.mjs map, frozen', () => {
     homeowner_bank_link_tokens: ['token'],
     homeowner_intro_requests: ['access_token'],
     mortgage_companies: ['portal_password'],
+    // SQL 177's bank-number ciphertext (moov-checkalt-bank-reveal is its only reader).
+    payment_provider_methods: ['account_number_ciphertext', 'routing_number_ciphertext'],
     profiles: ['jobnimbus_api_key'],
     signature_signers: ['token_hash'],
     stakeholder_accounts: ['plaid_access_token', 'verification_token'],
