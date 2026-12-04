@@ -243,9 +243,8 @@
       "evidence": "2026-12-04 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM fb29fa9d-1c75-4bc7-9ff8-eca82d17164d, run bcd43ee5-189a-494a-8fa1-dc13388ac991, workstream prod-sql177-bank-account-number-ciphertext-20261204, main d0de9c8c5, one_use_id sql177-prod-fba5189e-40c6-45eb-a25b-d190ca2c7ab3): receipt before 963ebfe6\u2026, after 2943d90e\u2026 = the pin's intended, result applied; post-apply inspect already_applied true (SSM 1cb9a47e-0d17-419f-addd-2e7c335092d1; ops/production-sql-177-apply.md, ops/deployment-guard/sql177-bank-account-number-ciphertext-production-apply.json, record #2175, merged as 059140147). Its predecessor SQL 91 is recorded live above."
     },
     "aws/workflows/sql/179_checkalt_tenant_business_unit.sql": {
-      "verified_live": false,
-      "evidence": null,
-      "note": "Check Alt business unit (SQL 179, 2026-12-04): NOT applied in production (its production pin is pending, execute false; no production inspect, no apply record; the staging pin is execute-authorized, wave 71, not applied). Holds providers/production/checkalt-register.mjs (sql_before, in place of SQL 81, which SQL 179 requires). The overlay apply of that member refuses until a reviewed record change sets verified_live true from SQL 179's guarded production apply."
+      "verified_live": true,
+      "evidence": "2026-12-04 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM a58f40d0-bd6a-4929-8e27-2164a3006c59, run de2ffb60-e2dd-4bb8-9647-0ee254cde442, workstream prod-sql179-checkalt-tenant-business-unit-20261204, main 6517fa9de, one_use_id sql179-prod-bf0a44eb-4ea9-4b11-b352-c2204cb3f587, on the owner's \"SET_CHECKALT_BUSINESS_UNIT\"): receipt before fafb5cb1…, after 9d094dc0… = the pin's intended, result applied; post-apply inspect already_applied true (SSM f562f71f-9b23-43af-9c62-4dec785c8871; ops/production-sql-179-apply.md, ops/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.json, recorded by the SQL 179 record change). It has no predecessor; SQL 81 and SQL 137, which it requires, are recorded live above. Releases providers/production/checkalt-register.mjs (sql_before SQL 179) for the overlay or full-package rebuild."
     }
   },
   "order": [

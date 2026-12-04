@@ -1,7 +1,7 @@
 /**
  * SQL 179 (aws/workflows/sql/179_checkalt_tenant_business_unit.sql) through the guarded staging SQL executor:
  *   - the staging pin is execute-authorized (wave 71) from staging read-live run 47418747771, code-derived from the file bytes, selectable,
- *     packed and in step with the execute-authorized production pin (production's own pre-state); no predecessor, nothing supersedes or names it;
+ *     packed and in step with the production pin (applied 2026-12-04 from production's own pre-state, retired); no predecessor, nothing supersedes or names it;
  *   - the reviewed file and spec: the prerequisite block, two columns, their two CHECKs, the platform owner's setter and
  *     its ACL; the state texts (absent, intended) the runbook shows;
  *   - on PostgreSQL 16 (helpers/sql179-checkalt-tenant-business-unit-schema.mjs, owned by checksops_admin): the read-live
@@ -109,7 +109,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 179 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin; no predecessor, supersedes nothing; nothing names it', () => {
+test('pin: SQL 179 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor, supersedes nothing; nothing names it', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -136,7 +136,7 @@ test('pin: SQL 179 staging-authorized from its read-live, code-derived, selectab
   for (const value of [ABSENT, pin.intended_replacement_sha256, pin.source_sha256]) assert.ok(runbook.includes(value), value);
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, {})}\n\`\`\``));
-  assert.match(runbook, /\*\*Status:\*\* applied in staging \(wave 71, 2026-12-04, apply run 47427754483\); staging acceptance: the staging apply under the owner's run approval \("run the SQL 179 staging apply"\); production pin execute-authorized on production's own pre-state \(read-only inspect SSM `d2052322-2f91-44b6-af0f-3a1d1cb294d1`, 2026-12-04\) by the owner-reviewed pin change; not applied in production\./);
+  assert.match(runbook, /\*\*Status:\*\* applied in staging \(wave 71, 2026-12-04, apply run 47427754483\); staging acceptance: the staging apply under the owner's run approval \("run the SQL 179 staging apply"\); applied to production \(2026-12-04\); the production pin is retired \(`execute: false`\)\./);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -180,8 +180,10 @@ test('pin: SQL 179 staging-authorized from its read-live, code-derived, selectab
   // Production pin execute-authorized (owner-approved pin change of 2026-12-04) on the staging apply from the same pre-state. Its
   // pre-state is production's own (read-only inspect SSM d2052322): the setter, both columns and both CHECKs absent, equal to the
   // staging pin's.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-04 /);
+  // Then applied 2026-12-04 ("SET_CHECKALT_BUSINESS_UNIT") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-04; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.authorization_phrase, 'SET_CHECKALT_BUSINESS_UNIT');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, ABSENT);

@@ -12482,19 +12482,21 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): ADD prov
   assert.equal(rebuild.members[CATALOG].accepted_sha256, manifest.members[CATALOG].live_sha256);
   for (const name of [REGISTER, PARITY]) assert.equal(rebuild.members[name], undefined, name);
   // The hold: SQL 179 for checkalt-register.mjs only (its set_business_unit action calls SQL 179's setter), in place of SQL 81,
-  // which SQL 179 requires and which stays recorded live. SQL 179 is not applied in production: its production pin has no applied record (execute true since its owner-approved pin change,
-  // still awaiting the production apply run), recorded verified_live
-  // false (evidence null) in production and in staging, so the overlay apply of the member refuses in both.
+  // which SQL 179 requires and which stays recorded live. SQL 179 is applied in production (2026-12-04, SSM a58f40d0, its
+  // production pin retired with the applied record) and in staging (run 47427754483), recorded verified_live true in both by
+  // its record change, so the hold lifts once the ADD is live and with the exact approval phrase.
   assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL179_FILE), [REGISTER]);
   assert.ok(fs.readFileSync(path.join(API, REGISTER), 'utf8').includes('public.aws_platform_owner_set_checkalt_business_unit($1::uuid, $2::jsonb)'));
   assert.ok(!fs.readFileSync(path.join(API, PARITY), 'utf8').includes('aws_platform_owner_set_checkalt_business_unit('));
-  assert.equal(PLAN.sql_prerequisites[SQL179_FILE].verified_live, false);
-  assert.equal(PLAN.sql_prerequisites[SQL179_FILE].evidence, null);
+  assert.equal(PLAN.sql_prerequisites[SQL179_FILE].verified_live, true);
+  assert.match(PLAN.sql_prerequisites[SQL179_FILE].evidence, /SSM a58f40d0-bd6a-4929-8e27-2164a3006c59/);
   assert.equal(PLAN.sql_prerequisites[SQL81_FILE].verified_live, true);
   assert.match(fs.readFileSync(path.join(ROOT, SQL179_FILE), 'utf8'), /NOT APPLIED\./);
   const sql179Pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.json'), 'utf8'));
-  assert.equal(sql179Pin.applied, undefined);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL179_FILE], { verified_live: false, evidence: null });
+  assert.equal(sql179Pin.execute, false);
+  assert.equal(sql179Pin.applied.result, 'applied');
+  assert.equal(sql179Pin.applied.receipt.after_hash, sql179Pin.intended_replacement_sha256);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL179_FILE].verified_live, true);
   assert.ok(PLAN.notes.includes('Check Alt business unit API (SQL 179, 2026-12-04, planning only, intended for the guarded full-package API rebuild'));
   assert.ok(PLAN.notes.includes(`Manifest ${CHECKALT_BU_API_REL}. No owner approval exists for any overlay or rebuild run of these members. Nothing deployed.`));
   for (const name of [ADD, ...REPLACES]) {
@@ -12515,19 +12517,20 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): ADD prov
     assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
     await assert.rejects(run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
   }
-  // Apply (dry): checkalt-register.mjs is refused while SQL 179 is not recorded verified live (as committed) or has no record,
-  // and, on a copy that records SQL 179 live, while the ADD is not live (its import would not link) and without the exact
-  // approval phrase; on that copy with the ADD live it passes the gates from its recorded bytes with no mutation and one
-  // receipt. The ADD and the other two REPLACEs pass from the committed plan.
+  // Apply (dry): checkalt-register.mjs is refused on a copy where SQL 179 is not recorded verified live (as before its record
+  // change) or has no record, and, with SQL 179 recorded live (as committed), while the ADD is not live (its import would not
+  // link) and without the exact approval phrase; with the ADD live it passes the gates from its recorded bytes with no
+  // mutation and one receipt. The ADD and the other two REPLACEs pass from the committed plan.
   const live = (name) => manifest.members[name].live_sha256;
   const applyRun = (name, plan, extra = {}, liveOpts = {}) => run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live(name), ...extra }), { ...applyDeps(name, { sha256: live(name), plan, ...liveOpts }).deps, plan });
+  const notLive = structuredClone(PLAN);
+  notLive.sql_prerequisites[SQL179_FILE] = { verified_live: false, evidence: null };
   const absent = structuredClone(PLAN);
   delete absent.sql_prerequisites[SQL179_FILE];
-  for (const plan of [structuredClone(PLAN), absent]) {
+  for (const plan of [notLive, absent]) {
     await assert.rejects(applyRun(REGISTER, plan), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === SQL179_FILE);
   }
   const sql179Live = structuredClone(PLAN);
-  sql179Live.sql_prerequisites[SQL179_FILE] = { verified_live: true, evidence: 'test' };
   await assert.rejects(applyRun(REGISTER, structuredClone(sql179Live), {}, { pending: [ADD] }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
   for (const approval of ['', `DEPLOY ${REGISTER} TO STAGING`, 'DEPLOY FULL API PACKAGE TO PRODUCTION', `${approvalPhrase(REGISTER)} `.toLowerCase()]) {
     await assert.rejects(applyRun(REGISTER, structuredClone(sql179Live), { CHECKSOPS_PRODUCTION_APPROVAL: approval }), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED, approval);

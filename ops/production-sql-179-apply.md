@@ -35,7 +35,7 @@ its registration writer, which this file neither reads nor changes. The table,
 its columns and `is_platform_owner()` (SQL 137, applied to production) are prerequisites. SQL 179 supersedes, replaces
 and refuses after nothing; nothing names it.
 
-**Status:** applied in staging (wave 71, 2026-12-04, apply run 47427754483); staging acceptance: the staging apply under the owner's run approval ("run the SQL 179 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d2052322-2f91-44b6-af0f-3a1d1cb294d1`, 2026-12-04) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 71, 2026-12-04, apply run 47427754483); staging acceptance: the staging apply under the owner's run approval ("run the SQL 179 staging apply"); applied to production (2026-12-04); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-04).** Run 47418747771 (main `4eca97fa5`, after executor inspect run 47417737940 and executor
 deploy run 47418259000 (executor CodeSha256 `nkfQTYpL…` -> `4xkiD0pSJ+4v6C9m8BUz2eY2b2mtI4kopHaYAAdhrlg=`, RevisionId
@@ -77,6 +77,42 @@ the transition production will. Recorded in the production pin with the staging 
 `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges the pin
 change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
 `SET_CHECKALT_BUSINESS_UNIT`). Nothing has been written in production.
+
+**Production apply (2026-12-04).** After the pin change (#2196, approved in the owner's words "the SQL 179 production pin PR" and
+merged to main as `6517fa9de` on the owner's "Merge 2196"), transfer run 47440348380 (`sql53-temporary-transfer.yml`; jobs package
+145416162102, contracts 145416351483 and upload 145416459396, all success) staged main `6517fa9de` (the merge of #2196; tarball sha256
+`79e2a320c0a4c8685ab01e9a80959c0897384411130e5b4e17fbaffd7854665d`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "SET_CHECKALT_BUSINESS_UNIT" (the owner's reply to the operator's request for the words for the
+SQL 179 production apply run; passed verbatim as the approval statement, `--approval-scope sql179`, workstream
+`prod-sql179-checkalt-tenant-business-unit-20261204`).
+
+Runner: found stopped with no command in progress; started (LaunchTime 22:42:45Z, SSM Online). Root volume 39% used (16G, 6.2G used) before
+each one-shot command. It stayed on for the one-shot inspect, the apply and a read-only tail of the output file (SSM
+`4c7c5c60-6b66-424d-b664-32aa43683d58`), and was stopped with no command in progress. It was started again from stopped with no command in
+progress (LaunchTime 22:56:24Z) for the read-only reads of the output file and the separate post-apply inspect, and was stopped at 22:57:44Z.
+
+One-shot `--phase inspect` (SSM `b4e7ece6-a96f-4edb-95c8-bbbdf4e0b8d8`, Success, response code 0, 22:43:25Z to 22:43:35Z, run
+`b7b49d5f-131b-40bc-be4a-b767f0b8f320`): steps pin, source, inspect and contracts ok, live `fafb5cb1…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`); nothing written. One-shot `--phase apply` (SSM
+`a58f40d0-bd6a-4929-8e27-2164a3006c59`, AWS-RunShellScript, 2026-12-04T22:43:53.065Z to 22:44:07.065Z, Success, response code 0, run
+`de2ffb60-e2dd-4bb8-9647-0ee254cde442`, one_use_id `sql179-prod-bf0a44eb-4ea9-4b11-b352-c2204cb3f587`): all 11 steps ok; its inspect step read live
+`fafb5cb1…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; manifest `0b03aa2c…`; receipt `fafb5cb1…` → `9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9`
+(intended), result `applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, the setter
+`aws_platform_owner_set_checkalt_business_unit(uuid, jsonb)` `intended` (EXECUTE `authenticated`, `checksops` and the owner), both columns and both
+CHECKs `intended`, predecessors `{}`. A separate read-only `--inspect` afterwards (SSM `f562f71f-9b23-43af-9c62-4dec785c8871`, Success, response
+code 0, 22:57:23Z to 22:57:28Z): `read_only` true, `source_ok` true, `pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live
+`9d094dc0…` equal to the intended hash.
+
+**The apply output is recorded whole.** The apply command wrote the one-shot's whole output to `/var/tmp/sql179-prod-apply-1796424233.out` on
+the runner and printed its size and sha256 (23754 bytes, `1a36bd2b04ef1e384738f43371dc96abe73f4de21b818d72f837f65a35ec9a98`); its stdout came back
+from SSM cut at the 24000-character limit, so the file was read back afterwards, read-only, in two parts (SSM
+`07faf962-807d-410e-874d-c88332aacf2c` and `c885896f-cc42-4ed3-8c0c-e46491429076`), and the joined parts have the same size and sha256. Top-level
+`ok` true, `errors` `[]`, `manifest_deleted` true. The `details.applied` block is recorded in the pin's `applied` unchanged (plus
+`source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256` and `migration_source_sha256` from the same output, and the operator's
+record appended to `one_shot_note`) and in `production_evidence`; `execute` is false again. Not verified: no row of `checkalt_tenant_accounts`
+was read or written after the apply and the setter was not called; the API and the Integrations card are not live yet; the owner had not
+reported a production acceptance when this was recorded.
 
 ## Fingerprint
 

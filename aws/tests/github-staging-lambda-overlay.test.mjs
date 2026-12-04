@@ -542,14 +542,14 @@ test('staging SQL record: every sql_before of the plan has an entry; the pending
   // is pending everywhere now. SQL 167 (the Claim Ledger relink, 2026-11-14, which holds workflow-rpc.mjs) was staging
   // first (run 43628481801, recorded below and in its production pin's staging_acceptance) until its production record
   // change (SSM 83892c35, production 2026-11-14, record #1910). SQL 179 (the Check Alt business unit, 2026-12-04, which
-  // holds providers/production/checkalt-register.mjs since the Check Alt business unit API plan, planning only) is such a SQL
-  // now: not applied in staging or production, recorded verified_live false in both until its reviewed record changes.
+  // holds providers/production/checkalt-register.mjs since the Check Alt business unit API plan, planning only) was such a SQL
+  // until its record change (staging run 47427754483, production 2026-12-04, SSM a58f40d0). No SQL is pending in production now.
   const SQL179 = 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql';
   const pendingInProduction = Object.entries(PLAN.sql_prerequisites).filter(([, record]) => record.verified_live === false).map(([file]) => file).sort();
-  assert.deepEqual(pendingInProduction, [SQL179]);
-  assert.equal(PLAN.sql_prerequisites[SQL179].evidence, null);
+  assert.deepEqual(pendingInProduction, []);
+  assert.match(PLAN.sql_prerequisites[SQL179].evidence, /SSM a58f40d0-bd6a-4929-8e27-2164a3006c59/);
   const pendingEverywhere = pendingInProduction.filter((file) => STAGING_SQL.sql[file]?.verified_live !== true);
-  assert.deepEqual(pendingEverywhere, [SQL179]);
+  assert.deepEqual(pendingEverywhere, []);
   for (const [file, record] of Object.entries(STAGING_SQL.sql)) assert.equal(record.verified_live, !pendingEverywhere.includes(file), file);
   // A SQL recorded true here is either recorded live in production (with its staging acceptance)
   // or, staging first (release 2026-10-17), names its guarded staging SQL executor apply run and
@@ -636,10 +636,12 @@ test('staging apply of a member held by sql_before is refused before any AWS cal
   assert.match(STAGING_SQL.sql[SQL175].evidence, /\(run 46881135966, /);
   assert.equal(STAGING_SQL.sql[SQL148].verified_live, true);
   // The Check Alt business unit API plan (2026-12-04, planning only) moved providers/production/checkalt-register.mjs (SQL 81
-  // before) on to SQL 179, which is not applied in staging: the committed record holds it.
+  // before) on to SQL 179 (live in staging, run 47427754483), shown the same way.
   const SQL179 = 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql';
-  assert.deepEqual(STAGING_SQL.sql[SQL179], { verified_live: false, evidence: null });
-  const PENDING = new Set([SQL179]);
+  assert.equal(STAGING_SQL.sql[SQL179].verified_live, true);
+  assert.match(STAGING_SQL.sql[SQL179].evidence, /\(run 47427754483, /);
+  stagingSqlLive.sql[SQL179] = { verified_live: false, evidence: null };
+  const PENDING = new Set([]);
   for (const [member, sqlBefore] of [['providers/production/checkalt-register.mjs', SQL179], ['providers.mjs', SQL98], ['workflow-rpc.mjs', SQL167], ['mortgage-desk-return.mjs', SQL166], ['providers/production/moov-send.mjs', SQL165], ['tenant-billing-engine.mjs', SQL154], ['tenant-fee-invoice-email.mjs', SQL152], ['tenant-billing-handlers.mjs', SQL175]]) {
     assert.equal(PLAN.members[member].sql_before, sqlBefore, member);
     assert.equal(stagingSqlBefore(member).verified_live_in_staging, !PENDING.has(sqlBefore), `${member}: released by the committed record unless pending`);
