@@ -1,0 +1,78 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Phone notification sender for production (stack
+  checksops-production-push-send-schedule). Once a minute EventBridge
+  Scheduler invokes checksops-production-prep-api directly with the job
+  push-send (aws/functions/api/push-sender.mjs): it claims the due rows of
+  public.push_outbox (SQL 176), sends one APNs request per registered iOS
+  phone and removes the tokens Apple reports dead. It moves no money and
+  writes nothing but the outbox and dead push tokens. The job does nothing
+  unless AWS_PUSH_SENDER_ENABLED is "true" on the function.
+  The invoke is IAM-authorized (this stack's role may only call
+  lambda:InvokeFunction on that one function); there is no shared secret.
+  Creating this stack is a production deploy step, run only through
+  guarded-production-push-send-schedule.yml (ops/push-send-schedule.md).
+  State DISABLED pauses the job without deleting it.
+
+Parameters:
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues:
+      - ENABLED
+      - DISABLED
+  ScheduleExpression:
+    Type: String
+    Default: rate(1 minute)
+    AllowedValues:
+      - rate(1 minute)
+      - rate(2 minutes)
+      - rate(5 minutes)
+
+Resources:
+  PushSendScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: checksops-production-push-send-schedule
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-prep-api-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+
+  PushSendSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: checksops-production-push-send
+      Description: Phone notification sender (push-send). Outbox and dead tokens only; no money.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: UTC
+      State: !Ref ScheduleState
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+        RoleArn: !GetAtt PushSendScheduleRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+        Input: '{"checksops_scheduler":"eventbridge-scheduler","job":"push-send","rawPath":"/scheduled/push-send","requestContext":{"http":{"method":"POST"}}}'
+
+Outputs:
+  ScheduleName:
+    Value: !Ref PushSendSchedule
+  ScheduleRoleArn:
+    Value: !GetAtt PushSendScheduleRole.Arn

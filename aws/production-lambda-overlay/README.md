@@ -40,6 +40,13 @@ owner's approval (`ops/checkalt-status-reconcile-schedule.md`). Note that `iam:C
 do; only the receipt-gated writer, which sends the pinned template bytes, uses them, and the two
 create-only statements can be detached after the stack exists.
 
+It also runs `guarded-production-push-send-schedule.yml` (the phone notification sender stack
+`checksops-production-push-send-schedule`). Its statements are not in `permissions-policy.json`:
+they are the separate inline policy `policies/push-send-schedule-policy.json` (Sids
+`*PushSendSchedule*`), the same shape as the Check Alt schedule's, scoped to that one stack, IAM
+role and schedule, PassRole only to `scheduler.amazonaws.com`, no delete. The owner attaches it
+once as `PushSendScheduleDeploy` (`ops/push-send-schedule.md`).
+
 It also runs `guarded-production-onboarding-keys.yml` (the stack
 `checksops-production-onboarding-keys`: the KMS keys for Compliance & Docs uploads and onboarding
 PII). Its statements (Sids `*OnboardingKeys*`) give CloudFormation describe/create on that one

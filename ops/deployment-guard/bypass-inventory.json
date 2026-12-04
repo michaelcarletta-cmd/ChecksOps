@@ -851,6 +851,20 @@
       "note": "Official production writer for the checksops-production-checkalt-status-schedule stack, run from guarded-production-checkalt-schedule.yml. Requires a production-checkalt-status-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the actor id, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
+      "path": "scripts/deployment-guard/github-production-push-send-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": [
+        "production-push-send-schedule-preflight"
+      ],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-push-send-schedule (the once-a-minute push-send job). Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase and a staging acceptance reference, then takes the production-push-send-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template or target state. Never writes AWS; production-push-send-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-push-send-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack", "cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-push-send-schedule stack, run from guarded-production-push-send-schedule.yml. Requires a production-push-send-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
       "path": "scripts/deployment-guard/github-production-onboarding-keys.mjs",
       "classification": "SAFE",
       "capabilities": [
