@@ -1,0 +1,104 @@
+# Production SQL 179 (a Check Alt business unit on each tenant's Check Alt account)
+
+| key | file | what it does |
+|---|---|---|
+| `sql179` | `aws/workflows/sql/179_checkalt_tenant_business_unit.sql` (sha256 `908ee77f6d6a151242a502ee39f2249f5c7106c4cfd0f143d91932b548cda641`) | Refuses without `public.checkalt_tenant_accounts` (with `tenant_id` uuid under a unique constraint or index, `updated_at`, RLS on), `public.is_platform_owner()` or the roles `checksops` and `authenticated` (`55000 sql179_prerequisite_missing`), when `bus_unit_id` or `bus_unit_name` exists and is not a nullable text column (`55000 sql179_unexpected_column`), and when a constraint of its names exists on another table or a function of its name has another signature or result (`55000 sql179_unexpected_constraint`). Then adds the two columns when absent, (re)creates their two CHECKs and (re)creates the setter. |
+
+**Why.** Owner 2026-12-04: "when entering a new tenants CheckAlt for them to be able to deposit checks, we need to enter
+their FI Key, busUnitID, and busUnitName. Check Alt is providing me with that information." and "Under each individual
+tenant go to integrations and add areas for FI Key, busUnitID, busUnitName." Check Alt then told the owner to register
+every tenant's deposit account with the owner's own ssoKey and FI key ("CheckAlt wants me to use my ssokey"), so the FI
+key stays the single platform key (Secrets Manager) and only the business unit is per tenant. Owner: "start the
+migration PR" (SQL 179's file, PR #2191). Which Check Alt requests carry busUnitId and busUnitName is not yet confirmed by
+Check Alt; this migration only stores them.
+
+**What it changes.**
+- `public.checkalt_tenant_accounts` gains `bus_unit_id` and `bus_unit_name` (text, nullable, no default, no column
+  grant; null on every existing row) with the CHECKs `checkalt_tenant_accounts_bus_unit_id_valid` (1 to 18 digits) and
+  `checkalt_tenant_accounts_bus_unit_name_valid` (1 to 200 characters, trimmed, no control characters).
+- New `public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb)` (plpgsql, VOLATILE, SECURITY DEFINER,
+  `search_path = public, pg_temp`, `row_security = off`; EXECUTE `checksops` and `authenticated`, PUBLIC revoked): the
+  platform owner (`is_platform_owner()`, SQL 137) sets or clears the two values on a tenant's existing Check Alt account.
+  Anyone else: `42501 not_authorized`. Keys other than the two: `22023 invalid_field`. Bad values: `22023
+  invalid_value`. No account: `P0002 not_found` (it never creates one). It changes only the two columns and
+  `updated_at`, and returns ok, the tenant id, the two values and `updated_at`, never the deposit account number.
+
+Not changed: SQL 81's registration writer (a re-registration leaves the business unit as it is), the table's policies
+(members of the tenant read the two columns through `aws_select_checkalt_tenant_accounts`, like the rest of the row),
+triggers, indexes, RLS setting and grants (there is still no table INSERT or UPDATE grant); no row written by the apply.
+No API, Lambda or SPA change is part of this pin: the API field and the Integrations card fields are later steps.
+
+**Predecessor.** None. No migration under `aws/workflows/sql` fingerprints the columns, constraints or functions of
+this file: SQL 90 fingerprints only the table's write policy `aws_write_checkalt_tenant_accounts`, which this file leaves
+as it is (the setter runs with `row_security = off`), and SQL 126 names the table as a prerequisite; SQL 81 only defines
+its registration writer, which this file neither reads nor changes. The table,
+its columns and `is_platform_owner()` (SQL 137, applied to production) are prerequisites. SQL 179 supersedes, replaces
+and refuses after nothing; nothing names it.
+
+**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
+wave 71 when approved (wave 70, SQL 178, is the highest applied). The staging pin's `commit` and the production pin's
+`staging_pin_commit` name the commit that last authored the file (`b0398657`).
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql179` in
+`release-sql-specs.mjs`). Intended `9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9`:
+
+```
+release sql179 v1
+function public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb): lang=plpgsql vol=v parallel=u secdef=true result=jsonb config=row_security=off;search_path=public, pg_temp prosrc=348f955bd308a9fa544334a64a5590bd44139224207f0f113e9a7924b03e0dd1 acl=authenticated EXECUTE;checksops EXECUTE;owner EXECUTE
+column public.checkalt_tenant_accounts.bus_unit_id: text notnull=false default=- acl=
+column public.checkalt_tenant_accounts.bus_unit_name: text notnull=false default=- acl=
+constraint public.checkalt_tenant_accounts checkalt_tenant_accounts_bus_unit_id_valid: bb99d50d72cc0779da6fbcc2de99217ada37fce2b848e36cb409bf706e6a4874 validated=true
+constraint public.checkalt_tenant_accounts checkalt_tenant_accounts_bus_unit_name_valid: 58e83c3e7a312459630b462fdedf2e521132a636beb9f0cdaba816d0272aefaf validated=true
+```
+
+The column and function comments the file sets are not part of the fingerprint.
+
+**Expected pre-state (both environments).** Everything absent:
+
+```
+release sql179 v1
+function public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb): absent
+column public.checkalt_tenant_accounts.bus_unit_id: absent
+column public.checkalt_tenant_accounts.bus_unit_name: absent
+constraint public.checkalt_tenant_accounts checkalt_tenant_accounts_bus_unit_id_valid: absent
+constraint public.checkalt_tenant_accounts checkalt_tenant_accounts_bus_unit_name_valid: absent
+```
+
+That is `fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc` (`releaseStateHash('sql179', {})`), read back on
+PostgreSQL 16 by `aws/tests/release-sql179-executor.test.mjs`. Each pin records its own environment's read; neither value
+is written into a pin before a run reads it. A pre-state other than this one is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present`; the counts `checkalt_tenant_accounts_rls_enabled` and
+`checkalt_tenant_accounts_tenant_id_unique` (each exactly 1); `definer_can_write_relations` (the setter updates
+`checkalt_tenant_accounts` past RLS as its owner); `altered_relations_owned_by_login` (`checkalt_tenant_accounts`:
+`ALTER TABLE` needs the owner). A column or constraint of the file's names with another definition is another pre-state
+than the recorded one, so the apply refuses it as drift.
+
+Post-conditions: the intended fingerprint; the table still owned by the login; everything else in schema `public`
+unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 179 first (executor package refresh through the guarded staging
+   executor `deploy` mode, its own reviewed run; the package carries the file and the spec). Then `read-live` for
+   `sql179-checkalt-tenant-business-unit`. Expected `already_applied` false, `precondition_failures` `[]`,
+   `prerequisites_missing` `[]`, live `fafb5cb1…`. Otherwise stop. Record `LIVE_DEFINITION_SHA256` in the staging pin
+   (`expected_live_definition_sha256`, owner-approved `authorization`, `execute: true`, wave 71) in a reviewed change,
+   `apply`, then `read-live` again.
+2. Production: with the owner's OK for that read, the tool's own read-only inspect on the runner
+   (`node scripts/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.mjs --inspect`; the one-shot
+   refuses while the pin is `execute: false`). Expected `precondition_failures` `[]`, live `fafb5cb1…`; otherwise stop.
+   Record `production_inspect`, copy `live_definition_sha256` into `expected_live_definition_sha256`, record the staging
+   runs in `staging_acceptance`, set an owner-approved `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql179
+   --approval-scope sql179 … --phase apply` with the owner's words (authorization phrase `SET_CHECKALT_BUSINESS_UNIT`).
+4. Record the apply and retire the pin (`execute: false`).
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): a new numbered migration that drops the
+function, the two CHECKs and the two columns.

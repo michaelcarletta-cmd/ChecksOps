@@ -1,0 +1,64 @@
+{
+  "id": "sql179-checkalt-tenant-business-unit-production-apply",
+  "migration": "sql179",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/179_checkalt_tenant_business_unit.sql",
+  "migration_id": "179_checkalt_tenant_business_unit",
+  "staging_pin_commit": "b03986573a4170d7aaa5d82b02a881edea095e57",
+  "source_sha256": "908ee77f6d6a151242a502ee39f2249f5c7106c4cfd0f143d91932b548cda641",
+  "function_identities": [
+    "public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9",
+  "authorization_phrase": "SET_CHECKALT_BUSINESS_UNIT",
+  "predecessors": [],
+  "order_note": "No predecessor: the file requires public.checkalt_tenant_accounts (tenant_id uuid under a unique index on tenant_id alone, updated_at, RLS on), public.is_platform_owner() (SQL 137, applied to production) and the roles checksops and authenticated, and refuses (55000 sql179_prerequisite_missing) without them; the engine checks the prerequisites the spec format can state and the counts checkalt_tenant_accounts_rls_enabled and checkalt_tenant_accounts_tenant_id_unique. No migration under aws/workflows/sql fingerprints a column, constraint or function of this file: SQL 90 fingerprints only the table's write policy aws_write_checkalt_tenant_accounts, which this file leaves as it is (the setter runs with row_security = off), and SQL 126 names the table as a prerequisite; SQL 81 only defines its registration writer, which this file neither reads nor changes. SQL 179 supersedes, replaces and refuses after nothing; nothing names it. Owner 2026-12-04: \"Under each individual tenant go to integrations and add areas for FI Key, busUnitID, busUnitName.\"; Check Alt then had every tenant registered with the owner's own ssoKey and FI key (\"CheckAlt wants me to use my ssokey\"), so the FI key stays the single platform key and only the business unit is per tenant; \"start the migration PR\". New objects: public.checkalt_tenant_accounts.bus_unit_id and .bus_unit_name (text, nullable, no default, no column grant), the CHECKs checkalt_tenant_accounts_bus_unit_id_valid CHECK (((bus_unit_id IS NULL) OR (bus_unit_id ~ '^[0-9]{1,18}$'::text))) and checkalt_tenant_accounts_bus_unit_name_valid CHECK (((bus_unit_name IS NULL) OR (((char_length(bus_unit_name) >= 1) AND (char_length(bus_unit_name) <= 200)) AND (bus_unit_name = btrim(bus_unit_name)) AND (bus_unit_name !~ '[[:cntrl:]]'::text)))), and the function public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb) (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, pg_temp, row_security = off; EXECUTE checksops and authenticated, PUBLIC revoked): the platform owner sets or clears the two values on a tenant's existing Check Alt account; it never creates one and never touches the registration, enabled or auto_approve_* fields. No policy, trigger, index, RLS setting or grant change; no row is written. The file refuses (55000) sql179_prerequisite_missing, sql179_unexpected_column (a column of either name that is not nullable text) and sql179_unexpected_constraint (a constraint of its names on another table, or a function of its name with another signature or result); to the engine a column, constraint or function of the file's names with another definition is another pre-state than the recorded one, so the apply refuses it as drift. The applying login must own checkalt_tenant_accounts (altered_relations_owned_by_login: ALTER TABLE needs the owner) and write it past RLS as the setter's owner (definer_can_write_relations). Expected pre-state in both environments: everything absent (release sql179 v1: fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc, releaseStateHash('sql179', {}), read back on PostgreSQL 16 by aws/tests/release-sql179-executor.test.mjs). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql179-checkalt-tenant-business-unit",
+    "one_shot_migration": "sql179",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-179-apply.md",
+    "tests": [
+      "aws/tests/release-sql179-executor.test.mjs",
+      "aws/tests/release-sql179-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql179-checkalt-tenant-business-unit-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 179: sql179-checkalt-tenant-business-unit-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql179-checkalt-tenant-business-unit); production-sql-one-shot.mjs --migration sql179. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the setter's attributes, body and ACL, the two columns and the two CHECKs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 179 yet. Expected: prerequisites_missing [], predecessors {}, the counts checkalt_tenant_accounts_rls_enabled 1 and checkalt_tenant_accounts_tenant_id_unique 1, the function, both columns and both CHECKs absent, checkalt_tenant_accounts owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql179: fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc (everything absent, releaseStateHash('sql179', {}), read back on PostgreSQL 16 by aws/tests/release-sql179-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9",
+    "note": "public.checkalt_tenant_accounts has bus_unit_id and bus_unit_name (text, nullable, no default, no column grant) with the CHECKs checkalt_tenant_accounts_bus_unit_id_valid and checkalt_tenant_accounts_bus_unit_name_valid, and public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb) exists as the file defines it (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, pg_temp, row_security = off; EXECUTE authenticated, checksops and the owner). No other function, table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql179', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 179 (choice sql179-checkalt-tenant-business-unit) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql179-checkalt-tenant-business-unit-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

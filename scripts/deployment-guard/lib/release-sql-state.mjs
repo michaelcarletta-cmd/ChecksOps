@@ -1,5 +1,5 @@
 /**
- * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178), shared by the staging
+ * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178, SQL 179), shared by the staging
  * guarded executor (aws/write-path/guarded-sql-executor/index.mjs) and the production tools
  * (release-sql-production-apply.mjs): the catalog state reader, the code-derived
  * fingerprints, the pre- and post-conditions, the predecessor rules and the unrelated-catalog
@@ -1033,6 +1033,12 @@ export function releaseSharedPreconditionFailures(key, state, text, { environmen
     // sender_tenant_id are uuid (the policy compares them with auth.uid() and the tenant helpers). Read-only catalog
     // counts (never rows); each must be exactly 1, null fails closed.
     for (const name of ['shared_check_messages_rls_enabled', 'shared_check_messages_sender_columns_uuid']) {
+      if (extra === name) checks.push([name, s.counts?.[name] === 1]);
+    }
+    // SQL 179: public.checkalt_tenant_accounts an RLS-enabled ordinary table with a unique index on tenant_id (uuid)
+    // alone (the setter finds a tenant's one account by it; the file raises sql179_prerequisite_missing otherwise).
+    // Read-only catalog counts (never rows); each must be exactly 1, null fails closed.
+    for (const name of ['checkalt_tenant_accounts_rls_enabled', 'checkalt_tenant_accounts_tenant_id_unique']) {
       if (extra === name) checks.push([name, s.counts?.[name] === 1]);
     }
   }
