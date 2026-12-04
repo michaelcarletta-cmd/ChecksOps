@@ -64,7 +64,19 @@ test('SPA uploads serve marketing pages as HTML and the text and XML files with 
   assert.equal(spaUploadContentType('sitemap.xml'), 'application/xml');
   assert.equal(spaUploadContentType('pricing'), 'text/html; charset=utf-8');
   assert.equal(spaUploadContentType('vs/checksops-vs-iink-payments'), 'text/html; charset=utf-8');
+  assert.equal(
+    spaUploadContentType('.well-known/apple-developer-merchantid-domain-association'),
+    'text/plain; charset=utf-8',
+  );
   assert.equal(isStaticPageKey('pricing'), true);
   assert.equal(isStaticPageKey('assets/index-abc.js'), false);
   assert.equal(isStaticPageKey('favicon.png'), false);
+});
+
+test('the Apple Pay domain verification file is published at its well-known path', () => {
+  const file = path.join(ROOT, 'public/.well-known/apple-developer-merchantid-domain-association');
+  const hex = fs.readFileSync(file, 'utf8');
+  assert.match(hex, /^[0-9a-f]+$/);
+  const decoded = JSON.parse(Buffer.from(hex, 'hex').toString('utf8'));
+  assert.equal(typeof decoded.pspId, 'string');
 });
