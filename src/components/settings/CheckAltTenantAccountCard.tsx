@@ -15,7 +15,16 @@ import {
   requireAwsCheckAltProviderPath,
 } from "@/lib/awsCheckAltMoneyPath";
 import { isPlatformOwner } from "@/lib/masterMerchant";
-import { AlertTriangle, Landmark, Loader2, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
+import {
+  CHECKALT_BUS_UNIT_NAME_MAX,
+  buildSetBusinessUnitBody,
+  businessUnitChanged,
+  businessUnitForm,
+  businessUnitFromStatus,
+  statusHasBusinessUnit,
+  validateBusinessUnit,
+} from "@/lib/payments/checkAltBusinessUnit";
+import { AlertTriangle, Building2, Landmark, Loader2, Save, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
 
 /** Digits only, 5-17. No routing number: Check Alt binds the bank through the platform FI key. */
 export const CHECKALT_ACCOUNT_NUMBER_PATTERN = /^\d{5,17}$/;
@@ -51,6 +60,9 @@ type CheckAltRegistrationStatus = {
   email?: string | null;
   account_last4?: string | null;
   environment?: string;
+  /** SQL 179: present (possibly null) only when the server supports the business unit. */
+  bus_unit_id?: string | null;
+  bus_unit_name?: string | null;
 };
 
 const invokeCheckAlt = async (name: string, body: Record<string, unknown>) => {
@@ -167,6 +179,46 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
     onError: (e: unknown) =>
       toast({
         title: "Registration failed",
+        description: e instanceof Error ? e.message : "Unknown error",
+        variant: "destructive",
+      }),
+  });
+
+  // Check Alt business unit (SQL 179): saved on the existing registration; never sent to Check Alt here.
+  const businessUnitSupported = statusHasBusinessUnit(status);
+  const storedBusinessUnit = businessUnitFromStatus(status);
+  const [busUnit, setBusUnit] = useState(() => businessUnitForm(null));
+  useEffect(() => {
+    if (status) setBusUnit(businessUnitForm(status));
+  }, [status]);
+  const busUnitErrors = validateBusinessUnit(busUnit);
+  const busUnitReady = Boolean(
+    tenantId
+    && registered
+    && businessUnitSupported
+    && Object.keys(busUnitErrors).length === 0
+    && businessUnitChanged(busUnit, storedBusinessUnit),
+  );
+
+  const businessUnitMutation = useMutation({
+    mutationFn: async () => {
+      if (!tenantId) throw new Error("No tenant selected");
+      const { data, error } = await invokeCheckAlt("checkalt-register-account", buildSetBusinessUnitBody(tenantId, busUnit));
+      if (error) throw new Error(checkAltErrorText(data, error));
+      return businessUnitFromStatus(data);
+    },
+    onSuccess: (saved) => {
+      toast({
+        title: "Business unit saved",
+        description: saved.bus_unit_id || saved.bus_unit_name
+          ? [saved.bus_unit_id ? `ID ${saved.bus_unit_id}` : null, saved.bus_unit_name].filter(Boolean).join(" · ")
+          : "The business unit was cleared.",
+      });
+      qc.invalidateQueries({ queryKey: ["checkalt-tenant-registration"] });
+    },
+    onError: (e: unknown) =>
+      toast({
+        title: "Couldn't save the business unit",
         description: e instanceof Error ? e.message : "Unknown error",
         variant: "destructive",
       }),
@@ -351,6 +403,69 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
                 </>
               ) : (
                 <span>Not registered</span>
+              )}
+            </div>
+
+            <div className="space-y-3 rounded-md border border-border/60 p-3" data-testid="checkalt-business-unit">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-primary" />
+                <p className="text-sm font-medium">Check Alt business unit</p>
+              </div>
+              {!businessUnitSupported && !statusError ? (
+                <p className="text-xs text-muted-foreground">
+                  The business unit fields appear here once the server update for them is live.
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    The busUnitId and busUnitName Check Alt gave you for this company. Saved with this tenant's
+                    registration; nothing is sent to Check Alt when you save.
+                    {!registered ? " Register the account first." : ""}
+                  </p>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="bus_unit_id">Business unit ID (busUnitId)</Label>
+                      <Input
+                        id="bus_unit_id"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder="e.g. 207841"
+                        value={busUnit.bus_unit_id}
+                        disabled={!registered}
+                        onChange={(e) => setBusUnit({ ...busUnit, bus_unit_id: e.target.value })}
+                      />
+                      {busUnitErrors.bus_unit_id ? (
+                        <p className="text-xs text-destructive">{busUnitErrors.bus_unit_id}</p>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="bus_unit_name">Business unit name (busUnitName)</Label>
+                      <Input
+                        id="bus_unit_name"
+                        autoComplete="off"
+                        maxLength={CHECKALT_BUS_UNIT_NAME_MAX}
+                        value={busUnit.bus_unit_name}
+                        disabled={!registered}
+                        onChange={(e) => setBusUnit({ ...busUnit, bus_unit_name: e.target.value })}
+                      />
+                      {busUnitErrors.bus_unit_name ? (
+                        <p className="text-xs text-destructive">{busUnitErrors.bus_unit_name}</p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      variant="outline"
+                      onClick={() => businessUnitMutation.mutate()}
+                      disabled={businessUnitMutation.isPending || !busUnitReady}
+                    >
+                      {businessUnitMutation.isPending
+                        ? <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                        : <Save className="h-4 w-4 mr-1" />}
+                      Save business unit
+                    </Button>
+                  </div>
+                </>
               )}
             </div>
 
