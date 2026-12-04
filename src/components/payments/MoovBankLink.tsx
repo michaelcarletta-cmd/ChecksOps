@@ -25,8 +25,9 @@ interface Props {
  * Settlement bank collection form.
  *
  * Moov.js exposes no hosted bank-account Drop, so the details are posted to the
- * `moov-bank-account-add` function, which forwards them straight to the payment
- * provider. Only safe metadata (bank name, account type, last four) is stored.
+ * `moov-bank-account-add` function, which forwards them to the payment provider.
+ * The server keeps the full account and routing numbers only as KMS ciphertext
+ * (SQL 177); the browser only ever reads back bank name, account type and last four.
  * Ownership is proven afterwards with instant micro-deposit verification.
  */
 export function MoovBankLink({ tenantId, onConnected, onExit }: Props) {
@@ -149,8 +150,8 @@ export function MoovBankLink({ tenantId, onConnected, onExit }: Props) {
 
       <p className="text-[11px] text-muted-foreground flex items-start gap-2">
         <ShieldCheck className="h-3.5 w-3.5 mt-px shrink-0" />
-        Bank details are sent directly to our payment provider. ChecksOps stores only
-        the bank name, account type, and last four digits.
+        Bank details are sent to our payment provider. ChecksOps keeps the full account and
+        routing numbers encrypted and shows only the last four digits.
       </p>
 
       <div className="flex gap-2 justify-end">
