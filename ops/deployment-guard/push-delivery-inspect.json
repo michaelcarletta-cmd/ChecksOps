@@ -1,0 +1,15 @@
+{
+  "id": "push-delivery-inspect",
+  "read_only": true,
+  "apply": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "tool": "scripts/deployment-guard/push-delivery-inspect.mjs",
+  "runbook": "ops/production-push-delivery-inspect.md",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "note": "Inspect-only configuration (no pin, no execute, no apply). Same production RDS and checksops_admin secret as ops/deployment-guard/mortgage-desk-access-production-inspect.json. The tool takes only --inspect, runs one BEGIN READ ONLY ... ROLLBACK of fixed SELECTs over the aws_push_* triggers, device_push_tokens and the last 7 days of push_outbox, and prints counts, labels and minute-rounded times only: no ids, tokens, names, titles, bodies, amounts or tenants. It makes no APNs call.",
+  "production_inspect": null
+}
