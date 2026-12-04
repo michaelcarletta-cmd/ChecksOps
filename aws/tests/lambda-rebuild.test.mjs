@@ -318,6 +318,36 @@ const DESK_MONITORING_PREVIOUS_ROWS = Object.freeze({
 // applied record, whose previous_manifest is the planning manifest. deskRecordPre reads such a row as it stood before those
 // applies (the planning row); deskMonitoringPre reads it as it stood before the plan.
 const DESK_RELINK_APPLIED_MANIFEST = 'aws/tests/fixtures/production-desk-monitoring-relink-api-applied-manifest-2026-11-14.json';
+// SQL 177 bank numbers API (2026-12-04, planning only, intended for the full-package rebuild; owner 2026-12-03 "i send a form
+// direclty to check alt which is why i need to see the EIN, account and routing number."): ADD
+// providers/onboarding/checkalt-reveal.mjs and REPLACE auth-financial-totp.mjs, data.mjs, secret-columns.mjs,
+// providers/onboarding/handlers.mjs (its hold moves from SQL 105 to SQL 177, recorded live) and providers/catalog.mjs from
+// main's bytes as their rows recorded them. No recorded rebuild section lists them yet. sql177Before is a file's bytes before
+// that plan (its live_sha256 for a REPLACE, else main's); sql177RowPre reads a row as it stood before it (its previous record's
+// row), and is the newest read-back, so companyTypeApiPre, and through it every older one, applies it first.
+const SQL177_API_MANIFEST = 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json';
+const SQL177_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SQL177_API_MANIFEST), 'utf8'));
+const sql177Before = (name, onMain) => {
+  const entry = SQL177_API.members[name];
+  if (!entry || entry.operation !== 'replace') return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 177 bank numbers API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const sql177RowPre = (row) => {
+  if (!row || row.manifest !== SQL177_API_MANIFEST) return row;
+  const found = Object.entries(SQL177_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a SQL 177 bank numbers API row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return {
+    operation: previous.operation,
+    accepted_sha256: previous.accepted_sha256,
+    expected_live_sha256: previous.live_sha256,
+    sql_before: name === 'providers/onboarding/handlers.mjs' ? 'aws/workflows/sql/105_onboarding_payment_table_grants.sql' : row.sql_before,
+    manifest: entry.previous_manifest,
+  };
+};
 // Tenant company type API field (2026-12-02, planning only; SQL 175; owner 2026-12-01 "Platform tenant sets it. There should be
 // a drop down to select the type of company."): tenant-billing-handlers.mjs REPLACEs its vendor payments API applied bytes
 // through the production overlay plan (its hold moves from SQL 154 to SQL 175, recorded live), planning only. Not a member of
@@ -342,7 +372,7 @@ const companyTypeApiRecordPre = (row) => {
   return { ...row, expected_live_sha256: plannedEntry.live_sha256, manifest: entry.previous_manifest };
 };
 const companyTypeApiPre = (row0) => {
-  const row = companyTypeApiRecordPre(row0);
+  const row = companyTypeApiRecordPre(sql177RowPre(row0));
   if (!row || row.manifest !== COMPANY_TYPE_API_MANIFEST) return row;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_TYPE_API_MANIFEST), 'utf8')).members;
   const entry = Object.values(planned).find((e) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
@@ -445,7 +475,8 @@ const settlementRecordPre = (row) => {
 /** A seventh-section file's bytes as that section accepted them: main's, unless listed as changed since. */
 const seventhSectionBytes = (apiRoot, name) => {
   // (Read through the app push registration plan first: the ACH router bytes it moves on from stand for main's.)
-  const onMain = beforePushRegister(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
+  // (And through the SQL 177 bank numbers API plan, which came later: its pre-state bytes stand for main's.)
+  const onMain = beforePushRegister(name, sql177Before(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
   if (!CHANGED_SINCE_SEVENTH_SECTION.has(name)) return onMain;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CHANGED_SINCE_SEVENTH_SECTION.get(name)), 'utf8')).members[name];
   assert.equal(planned.accepted_sha256, onMain, `${name}: main's bytes are the later plan's accepted bytes`);
@@ -874,7 +905,9 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
     // The transfer to bank plan (2026-11-13, planning only, intended for the full-package rebuild) moved app-services.mjs on
     // from its external disbursement applied bytes: the checks below read the row as it stood before that plan, and those
     // applied bytes stand for main's.
-    let mainBytes = sha256(fs.readFileSync(path.join(apiRoot, name)));
+    // (And the SQL 177 bank numbers API plan, 2026-12-04, planning only: the bytes it moves on from stand for main's; the row
+    // read-backs below apply sql177RowPre first.)
+    let mainBytes = sql177Before(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
     // (And the endorsement copy notice plan, 2026-11-18, planning only: the contractor payee applied bytes it moves on
     // from stand for main's, and the row is read as it stood before that plan.)
     // (Applied 2026-11-18, production run 44386297099: its applied record is read back to the plan it applied.)
@@ -3176,4 +3209,40 @@ test('transfer to bank settlement bank API (2026-11-15): moov-wallet-withdraw.mj
   // sections put it live.
   const sixth = raw.environments.production.history[5];
   assert.equal(sixth.members['providers/parity/sweep-read.mjs'].accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, 'providers/parity/sweep-read.mjs'))));
+});
+
+test('SQL 177 bank numbers API (2026-12-04, planning only): its six API files wait for the full-package rebuild; no recorded section lists them, and each REPLACE starts from the bytes the twelfth rebuild left live', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
+  const ADD = 'providers/onboarding/checkalt-reveal.mjs';
+  const REPLACES = ['auth-financial-totp.mjs', 'data.mjs', 'secret-columns.mjs', 'providers/onboarding/handlers.mjs', 'providers/catalog.mjs'];
+  assert.deepEqual(Object.keys(SQL177_API.members), [ADD, ...REPLACES]);
+  assert.equal(SQL177_API.deploy_authorized, false);
+  assert.ok(SQL177_API.notes.includes('full-package API rebuild'));
+  for (const [name, entry] of Object.entries(SQL177_API.members)) {
+    // Main's bytes are the accepted bytes; each REPLACE starts from the bytes its overlay row recorded, never main's.
+    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    if (entry.operation === 'replace') {
+      assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
+      assert.equal(sql177Before(name, entry.accepted_sha256), entry.live_sha256, name);
+    } else assert.equal(entry.live_sha256, null, name);
+    // The overlay rows name this manifest; read back, each is its previous record's row.
+    assert.equal(overlay.members[name].manifest, SQL177_API_MANIFEST, name);
+    const before = sql177RowPre(overlay.members[name]);
+    if (entry.operation === 'add') assert.equal(before, undefined, name);
+    else assert.deepEqual([before.accepted_sha256, before.manifest], [entry.live_sha256, entry.previous_manifest], name);
+  }
+  // The current (twelfth) sections, the last applied in each environment (production apply 47216240312, VERIFIED), list none
+  // of the six: they counted them as the same as main, so main's pre-plan bytes were live.
+  for (const [environment, section] of Object.entries(raw.environments)) {
+    assert.equal(section.status, 'applied', environment);
+    for (const name of [ADD, ...REPLACES]) {
+      assert.equal(section.members[name], undefined, `${environment} ${name}`);
+      assert.equal(section.added[name], undefined, `${environment} ${name}`);
+    }
+  }
+  assert.equal(raw.environments.production.status, 'applied');
+  assert.equal(raw.environments.production.applied.run_id, '47216240312');
+  assert.equal(raw.environments.production.applied.state, 'VERIFIED');
 });

@@ -9,7 +9,7 @@ import { evaluatePrivilegedEnrollment, privilegedAuthPolicy } from './privileged
 import { normalizeTotpCode, totpUserFailureMessage } from './auth-totp-code.mjs';
 import { getSecretStringFromAws } from './secrets.mjs';
 import { APP_USER_EMAIL_GUC, APP_USER_ID_GUC } from './cognito.mjs';
-import { commitWriteTransaction, withIdentityWrite } from './data.mjs';
+import { IS_PLATFORM_OWNER_SQL, commitWriteTransaction, withIdentityWrite } from './data.mjs';
 import { platformBranding } from './email-branding.mjs';
 import { renderChecksOpsEmail } from './email-layout.mjs';
 import { emailMode, isProductionEmailEnv } from './email-policy.mjs';
@@ -697,6 +697,38 @@ const resolveWalletFundStepUpBinding = async ({ client, mapping, claims, body, s
   return { ok: true, kind: 'login_session', tenantId, loginSession: session.loginSession, actionKey: boundActionKey || WALLET_FUND_TOTP_ACTION };
 };
 
+/**
+ * The action key of the platform owner's CheckAlt bank-details reveal. Kept here rather than imported
+ * from providers/onboarding/checkalt-reveal.mjs so that every other step-up keeps working whatever
+ * that module's live state; aws/tests/moov-onboarding.test.mjs asserts the two are equal.
+ */
+export const PLATFORM_CHECKALT_REVEAL_TOTP_ACTION = 'platform.checkalt_bank_reveal';
+
+/**
+ * The platform owner's CheckAlt bank-details reveal (providers/onboarding/checkalt-reveal.mjs): bound
+ * to one tenant and this login, recorded for the platform owner only. The platform owner need not be a
+ * member of the tenant (that is the point of the reveal), so tenant membership is not checked here;
+ * anyone else is refused before the code is checked.
+ */
+const resolvePlatformCheckAltRevealBinding = async ({ client, claims, body, spoof }) => {
+  const { isUuid } = await import('./financial-ownership.mjs');
+  const tenantId = String(body.tenant_id || body.tenantId || '').trim().toLowerCase();
+  if (!isUuid(tenantId)) {
+    return { ok: false, statusCode: 400, error: 'tenant_id is required', spoofFieldsIgnored: spoof, ...financialGate() };
+  }
+  const platformOwner = (await client.query(IS_PLATFORM_OWNER_SQL)).rows[0]?.is_owner === true;
+  if (!platformOwner) {
+    return { ok: false, statusCode: 403, error: 'platform_owner_required', spoofFieldsIgnored: spoof, ...financialGate() };
+  }
+  const tenant = (await client.query('SELECT id FROM public.tenants WHERE id = $1::uuid', [tenantId])).rows[0];
+  if (!tenant) {
+    return { ok: false, statusCode: 404, error: 'tenant_not_found', spoofFieldsIgnored: spoof, ...financialGate() };
+  }
+  const session = await resolveLoginSessionBinding({ claims, spoof });
+  if (!session.ok) return session;
+  return { ok: true, kind: 'login_session', tenantId, loginSession: session.loginSession, actionKey: PLATFORM_CHECKALT_REVEAL_TOTP_ACTION };
+};
+
 export const resolveFinancialStepUpBinding = async ({ client, mapping, claims, body, spoof }) => {
   const { TENANT_MEMBERSHIP_SQL } = await import('./identity.mjs');
   const { membershipForTenant } = await import('./financial-ownership.mjs');
@@ -720,6 +752,9 @@ export const resolveFinancialStepUpBinding = async ({ client, mapping, claims, b
   const { TEAM_RESET_TOTP_ACTION } = await import('./admin-reset-totp.mjs');
   if (actionKey === TEAM_RESET_TOTP_ACTION) {
     return resolveWalletFundStepUpBinding({ client, mapping, claims, body, spoof }, TEAM_RESET_TOTP_ACTION);
+  }
+  if (actionKey === PLATFORM_CHECKALT_REVEAL_TOTP_ACTION) {
+    return resolvePlatformCheckAltRevealBinding({ client, claims, body, spoof });
   }
   // If an older checkalt-authz.mjs is live (deploy order or rollback), keep
   // deposit.submit working rather than failing every check-bound step-up.

@@ -34,6 +34,8 @@ const EXPECTED_BLOCK = {
   homeowner_bank_link_tokens: ['token'],
   homeowner_intro_requests: ['access_token'],
   mortgage_companies: ['portal_password'],
+  // SQL 177: the KMS ciphertext of a tenant's full bank numbers; only moov-checkalt-bank-reveal decrypts it.
+  payment_provider_methods: ['account_number_ciphertext', 'routing_number_ciphertext'],
   profiles: ['jobnimbus_api_key'],
   signature_signers: ['token_hash'],
   stakeholder_accounts: ['plaid_access_token', 'verification_token'],

@@ -249,10 +249,13 @@ test('order: predecessor SQL 91 (routing_last_four), supersedes nothing; two col
     "'kms:v1:%'", 'No API, Lambda or SPA change is part of this pin', 'supersedes, replaces and refuses after nothing', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(text), text);
   }
-  // The API and website steps are later: nothing in the overlay plan waits on SQL 177.
+  // The API step (the SQL 177 bank numbers API plan, 2026-12-04, planning only) holds providers/onboarding/handlers.mjs, and only
+  // it, on SQL 177, which the overlay plan records verified live from this pin's applied record; the website step is later.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL177_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /177_bank_account_number_ciphertext/);
+  assert.equal(plan.sql_prerequisites[SQL177_FILE].verified_live, true);
+  assert.ok(plan.sql_prerequisites[SQL177_FILE].evidence.includes(`SSM ${COMMITTED.applied.apply_ssm_command_id}`));
+  assert.deepEqual(Object.keys(plan.members).filter((name) => plan.members[name].sql_before === SQL177_FILE), ['providers/onboarding/handlers.mjs']);
+  assert.equal(plan.members['providers/onboarding/handlers.mjs'].manifest, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json');
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'STORE_BANK_NUMBER_CIPHERTEXT']) {
     assert.ok(runbook.includes(value), value);

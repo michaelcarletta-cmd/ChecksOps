@@ -1,0 +1,45 @@
+{
+  "workstream_id": "production-sql177-bank-numbers-api",
+  "authorization": "Pending owner review (2026-12-04). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "SQL 177 bank numbers API (owner 2026-12-03: \"i send a form direclty to check alt which is why i need to see the EIN, account and routing number. I cant view it in Moov so i need to be able to see it from platform admin compliance and docs for the tenant\"; \"start the SQL 177 API step\", 2026-12-04). moov-bank-account-add encrypts the full account and routing numbers with the onboarding PII KMS key (fields bank_account_number and bank_routing_number, bound to the tenant and environment, stored as kms:v1:...) before the Moov call and writes them to SQL 177's payment_provider_methods.account_number_ciphertext and routing_number_ciphertext; with no key it refuses (503 pii_encryption_unavailable) before Moov is called. moov-sync fills routing_number_ciphertext for a bank that has none from the routing number Moov returns (Moov returns only the last four of the account number, so a bank added before this change shows account_number_on_file false until it is re-entered). New route moov-checkalt-bank-reveal (catalogued, IDENTITY_KYC): the platform owner only (403 platform_owner_required for members, partners and global admins, before any decrypt), after a fresh authenticator step-up for that tenant in that login (action platform.checkalt_bank_reveal, at most 5 minutes old, single use: a .consumed row under a per-user advisory lock), it returns the EIN and the full numbers of the tenant's active banks; it writes the audit row onboarding.checkalt_bank_details_revealed (last fours only) and spends the step-up before it answers, and returns nothing if either write fails. This replaces the 2026-10-17 rule (EIN shown to members of the tenant only) for the platform owner, through this route only. auth-financial-totp.mjs records that step-up for the platform owner only, for an existing tenant (400 bad tenant_id, 403 platform_owner_required, 404 tenant_not_found), and keeps its own copy of the action key so no other step-up depends on the new module. data.mjs SECRET_COLUMNS and secret-columns.mjs block both ciphertext columns from generic reads and write echoes. ADD providers/onboarding/checkalt-reveal.mjs bd2310d3 (no imports) before providers/onboarding/handlers.mjs; auth-financial-totp.mjs REPLACE f5104282 -> 18907fbf; data.mjs REPLACE 743348d9 -> 2d92f342; secret-columns.mjs REPLACE 4f6c4c11 -> 6880f780; providers/onboarding/handlers.mjs REPLACE 0d8531a6 -> 4a291d45; providers/catalog.mjs REPLACE b912585f -> b18636fb. Each REPLACE starts from main's bytes as its row recorded them (the record named as previous_manifest); the twelfth production rebuild (apply run 47216240312, VERIFIED 2026-12-03) read every one of these members the same as main, and main has not changed them since. Not verified by this manifest: no member was read live for it; a read-only production overlay or rebuild inspect must confirm the live bytes. Hold: providers/onboarding/handlers.mjs moves from sql_before aws/workflows/sql/105_onboarding_payment_table_grants.sql to sql_before aws/workflows/sql/177_bank_account_number_ciphertext.sql (its INSERT writes the two columns), recorded live in production (record #2175) and staging (run 47235838216). Intended path: the guarded full-package API rebuild (staging inspect, rebuild-plan PR, staging apply, production inspect, rebuild-plan PR, production apply), which carries all six files in one package; these rows keep main's bytes accepted so the overlay plan stays consistent and are no-ops (ALREADY_ACCEPTED) once a verified rebuild put them live. No frontend change: the Show for Check Alt form button in Platform Admin, Compliance & Docs is a later, separate step, so nothing in the UI calls the new route. index.mjs is untouched. No release-lock change. No owner approval exists for any overlay or rebuild run of these members. Nothing deployed.",
+  "members": {
+    "providers/onboarding/checkalt-reveal.mjs": {
+      "live_sha256": null,
+      "accepted_sha256": "bd2310d3ccd4a2039c8820ebb4f11281d0776448653bb14706c69939c81ac61b",
+      "operation": "add",
+      "required_imports": []
+    },
+    "auth-financial-totp.mjs": {
+      "live_sha256": "f5104282e508cffd88d8994b208e75846e27ce284c5de1884474d8dc803e5883",
+      "accepted_sha256": "18907fbfb41cd375665c28b761caa46a23f771787b4b40212ff1f6e9dbef68f0",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-login-mfa-manifest-2026-11-06.json"
+    },
+    "data.mjs": {
+      "live_sha256": "743348d9f570facff370c75f737eef58fe8ab2deec0b087c3a3747e0cf56e61c",
+      "accepted_sha256": "2d92f3427ee1f006fe7a217d52ad5ad611eba7caac9ed860d059c7d62294fdc3",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-shared-check-source-sends-api-applied-manifest-2026-11-13.json"
+    },
+    "secret-columns.mjs": {
+      "live_sha256": "4f6c4c11805cb2d969f2fe49ed77a7c1d1fd7c712981b651d5af7c0a575ee3da",
+      "accepted_sha256": "6880f780d6336ef205adf23657aa438de1a1b1791df064af4962973fdb999dbf",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-write-echo-secret-columns-manifest-2026-10-24.json"
+    },
+    "providers/onboarding/handlers.mjs": {
+      "live_sha256": "0d8531a653a804a6262bc128308736fbb52e3863e19a30af6468664fe6bdd61d",
+      "accepted_sha256": "4a291d458da248a86e2a281cfae8c0c27626bc660f831ba7cd78062bbd2e6865",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-bank-verified-connected-applied-manifest-2026-11-20.json"
+    },
+    "providers/catalog.mjs": {
+      "live_sha256": "b912585f4ab6014af4a4a6da69cbe8f565c2882eefa61f3aa71975c825e3ceed",
+      "accepted_sha256": "b18636fb1cee9ad9b19338b58d3c31821f34c4ec8ba77368545697a53b7a1d56",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-wallet-transfer-to-bank-manifest-2026-11-13.json"
+    }
+  }
+}

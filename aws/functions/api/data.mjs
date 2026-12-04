@@ -687,8 +687,10 @@ export const splitEmbedFilters = (filters = []) => {
 /**
  * Credential columns the generic data route never returns, per table: link and
  * session tokens, third-party passwords and API keys, webhook secrets, encrypted
- * secrets, and the tenant's full EIN (the audited moov-ein-reveal route is its
- * only reader). RLS still decides the rows; this decides the columns.
+ * secrets, the tenant's full EIN (the audited moov-ein-reveal route is its
+ * only reader) and the ciphertext of its full bank numbers (only the audited
+ * moov-checkalt-bank-reveal decrypts them). RLS still decides the rows; this
+ * decides the columns.
  *
  * - Named in a select (top level or embedded), a filter (eq/in/like/or/not and
  *   embedded `table.column` filters) or the order: 403 secret_column_denied, so
@@ -712,6 +714,8 @@ export const SECRET_COLUMNS = Object.freeze({
   homeowner_bank_link_tokens: Object.freeze(['token']),
   homeowner_intro_requests: Object.freeze(['access_token']),
   mortgage_companies: Object.freeze(['portal_password']),
+  // SQL 177: the KMS ciphertext of a tenant's full bank numbers; only moov-checkalt-bank-reveal decrypts it.
+  payment_provider_methods: Object.freeze(['account_number_ciphertext', 'routing_number_ciphertext']),
   profiles: Object.freeze(['jobnimbus_api_key']),
   signature_signers: Object.freeze(['token_hash']),
   stakeholder_accounts: Object.freeze(['plaid_access_token', 'verification_token']),

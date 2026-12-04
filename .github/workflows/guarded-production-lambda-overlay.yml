@@ -105,6 +105,7 @@ on:
           - providers/onboarding/documents.mjs
           - providers/onboarding/moov-sync.mjs
           - providers/onboarding/webhook-status.mjs
+          - providers/onboarding/checkalt-reveal.mjs
           - providers/onboarding/handlers.mjs
           - providers/catalog.mjs
           - providers/webhook-apply.mjs
