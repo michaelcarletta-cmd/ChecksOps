@@ -4172,8 +4172,8 @@ export const AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT = Object.freeze({
 // public.shared_check_messages, aws_partner_insert_shared_check_messages FOR INSERT TO authenticated: a member of a
 // company on an unrevoked share of the check (source or target) adds its own message as that company. No function,
 // table, column, grant, trigger or row change. No predecessor.
-// Pending until a reviewed pin change records a staging read-live; staging wave 70 when approved
-// (ops/production-sql-178-apply.md).
+// Staging apply authorized (wave 70) from staging read-live run 47343411748: the policy absent, equal to the derived
+// pre-state (ops/production-sql-178-apply.md).
 export const AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES = Object.freeze({
   key: 'sql178',
   filename: 'aws/workflows/sql/178_partner_shared_check_messages.sql',
@@ -4181,9 +4181,12 @@ export const AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'fe13b896f515dbfc438e992a847953348bff0495',
   source_sha256: '3e7137747504cdbe4278346fb16ff52d84e7ca29704abd14d4fac9884b9274c5',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-04: staging apply (wave 70) from staging read-live run 47343411748',
+  execute: true,
+  // Staging read-live run 47343411748 (main 89ea3fc85, executor deploy run 47342720785): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, both counts 1. Equal to the derived pre-state
+  // (the policy absent).
+  expected_live_definition_sha256: '2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd',
   // Code-derived: releaseIntendedHash('sql178', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f',
   // The file creates, replaces and sets the ACL of no function.

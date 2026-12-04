@@ -27,9 +27,18 @@ notifications for partner messages too.
 production; SQL 101 supersedes SQL 90's fingerprint). SQL 178 supersedes, replaces and refuses after nothing; nothing
 names it.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave 70 when approved (wave 69, SQL 177, is the highest applied). The staging pin's `commit` and the production pin's
-`staging_pin_commit` name the commit that last authored the file (`fe13b896`).
+**Status:** staging pin execute-authorized (wave 70); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-04).** Run 47343411748 (main `89ea3fc85`, after executor inspect run 47342178677 and executor
+deploy run 47342720785 (executor CodeSha256 `ICPbbOLF…` -> `Zb0LyoT7…`, RevisionId `6da2ac8e…`)), under the owner's words
+"SQL 178 staging work": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, predecessors
+`{}`, counts `shared_check_messages_rls_enabled` 1 and `shared_check_messages_sender_columns_uuid` 1; the policy absent.
+Live `2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd`, equal to the derived pre-state; intended `5e8c5a26…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 70; wave 65 stays SQL 173's, still
+pending; recorded with wave 70 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging pin's `commit` and the
+production pin's `staging_pin_commit` name the commit that last authored the file (`fe13b896`). The staging apply is a
+separate run after this pin is merged and the executor is redeployed carrying it, on the owner's words for that run. The
+production pin stays pending.
 
 ## Fingerprint
 
