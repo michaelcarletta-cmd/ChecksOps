@@ -24,7 +24,7 @@ const pillars = [
   {
     icon: Lock,
     title: "Encryption everywhere",
-    body: "TLS in transit. The database and file storage are encrypted at rest (AES-256) with keys held in AWS Key Management Service. Full bank account and routing numbers go straight to our payment partner and are never stored by ChecksOps — we keep only the last four digits. EINs and dates of birth are encrypted again at the application level.",
+    body: "TLS in transit. The database and file storage are encrypted at rest (AES-256) with keys held in AWS Key Management Service. EINs, dates of birth, and your organization's full bank account and routing numbers are encrypted again at the application level with AWS KMS, and screens show only the last four digits. Bank numbers that payees and homeowners enter go straight to our payment partner and are not stored by ChecksOps.",
   },
   {
     icon: Database,
