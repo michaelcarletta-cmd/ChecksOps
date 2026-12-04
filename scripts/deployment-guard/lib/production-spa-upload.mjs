@@ -70,6 +70,9 @@ function contentTypeForKey(key) {
   // llms.txt, robots.txt and sitemap.xml: served as binary/octet-stream without a type.
   if (key.endsWith('.txt')) return 'text/plain; charset=utf-8';
   if (key.endsWith('.xml')) return 'application/xml';
+  // Domain verification files (e.g. Apple Pay's apple-developer-merchantid-domain-association)
+  // are extensionless but are not pages.
+  if (key.startsWith('.well-known/')) return 'text/plain; charset=utf-8';
   // Extensionless keys are marketing pages with their own head (e.g. "pricing"); see
   // src/pages/marketing/marketingStaticHead.ts.
   if (isStaticPageKey(key)) return 'text/html; charset=utf-8';

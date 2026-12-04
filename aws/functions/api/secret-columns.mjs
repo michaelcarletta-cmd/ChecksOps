@@ -1,8 +1,10 @@
 /**
  * Credential columns the API never echoes to a client, per table: link and
  * session tokens, third-party passwords and API keys, webhook secrets, encrypted
- * secrets, and the tenant's full EIN (the audited moov-ein-reveal route is its
- * only reader). RLS still decides the rows; this decides the columns.
+ * secrets, the tenant's full EIN (the audited moov-ein-reveal route is its
+ * only reader) and the ciphertext of its full bank numbers (only the audited
+ * moov-checkalt-bank-reveal decrypts them). RLS still decides the rows; this
+ * decides the columns.
  *
  * The map is PR #1213's SECRET_COLUMNS (data.mjs) verbatim. The write routes
  * (write.mjs, write-app-metadata.mjs) strip these columns from every
@@ -25,6 +27,7 @@ export const SECRET_COLUMNS = Object.freeze({
   homeowner_bank_link_tokens: Object.freeze(['token']),
   homeowner_intro_requests: Object.freeze(['access_token']),
   mortgage_companies: Object.freeze(['portal_password']),
+  payment_provider_methods: Object.freeze(['account_number_ciphertext', 'routing_number_ciphertext']),
   profiles: Object.freeze(['jobnimbus_api_key']),
   signature_signers: Object.freeze(['token_hash']),
   stakeholder_accounts: Object.freeze(['plaid_access_token', 'verification_token']),
