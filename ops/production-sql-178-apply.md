@@ -27,7 +27,7 @@ notifications for partner messages too.
 production; SQL 101 supersedes SQL 90's fingerprint). SQL 178 supersedes, replaces and refuses after nothing; nothing
 names it.
 
-**Status:** staging pin execute-authorized (wave 70); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 70, 2026-12-04, apply run 47348466917); staging acceptance: the staging apply under the owner's run approval ("SQL 178 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `0e4f5679-e0fa-46ac-b462-85e75ea25c2f`, 2026-12-04) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-04).** Run 47343411748 (main `89ea3fc85`, after executor inspect run 47342178677 and executor
 deploy run 47342720785 (executor CodeSha256 `ICPbbOLF…` -> `Zb0LyoT7…`, RevisionId `6da2ac8e…`)), under the owner's words
@@ -39,6 +39,32 @@ pending; recorded with wave 70 in `aws/tests/helpers/staging-sql-wave1.mjs`). Th
 production pin's `staging_pin_commit` name the commit that last authored the file (`fe13b896`). The staging apply is a
 separate run after this pin is merged and the executor is redeployed carrying it, on the owner's words for that run. The
 production pin stays pending.
+
+**Staging executor refreshed and staging apply (2026-12-04).** The staging pin for SQL 178 (wave 70, PR #2178) merged as
+`a9aabd207`. Executor inspect run 47347334706, then deploy run 47347903877 updated the staging guarded SQL executor
+(CodeSha256 `Zb0LyoT7…` -> `nkfQTYpL2ouf4gcwf/392n0aqTwVumJ5Hzew0b2hdNs=`, RevisionId `ce9fbc67-02f9-493a-9907-040268967841`).
+Apply run 47348466917 (job 145094301382, main `a9aabd207`) under the owner's words "SQL 178 staging apply": `result` applied,
+`before_hash` `2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd` (equal to the pinned expected; no separate
+read-live ran between the deploy and the apply), `after_hash` `5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f`
+(the intended hash). Read-live run 47349082491: `already_applied` true, live `5e8c5a26…`, `precondition_failures` `[]`, the
+policy intended and its comment present, predecessors `{}`. There is no separate staging record PR for SQL 178: these staging
+runs are recorded here and in the production pin's `staging_acceptance` by the production pin PR.
+
+**Production inspect (2026-12-04).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql178-partner-shared-check-messages-production-apply.mjs --inspect`) through SSM
+`0e4f5679-e0fa-46ac-b462-85e75ea25c2f` (AWS-RunShellScript) on `i-0c35557c4e5385406` (under the owner's words "run the SQL 178 production
+inspect"; runner started from stopped with no command in progress at 14:04:33Z and stopped again at 14:05:30Z), main `a9aabd207` (tarball sha256
+`661e1eeaf30ad80d06f21c4c1ccfd44c0d6b7ea5e1dc14fae4826f3449c1b275`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched, the
+migration file's sha256 equal to `source_sha256`, staged by `sql53-temporary-transfer.yml` run 47349809914): `ok` true, `read_only` true,
+`source_ok` true, `current_user` `checksops_admin`, `predecessors_applied` true: live
+`2b528319daa5001c6cd56f179bcce73590d72ef074f9f5c7510951d649c737bd` (the policy absent: the derived pre-state, equal to staging's before its
+apply), predecessors `{}`, counts `shared_check_messages_rls_enabled` 1 and `shared_check_messages_sender_columns_uuid` 1,
+`prerequisites_missing` `[]`, `successors_applied` `[]`, `already_applied` false, `precondition_failures` `[]`, `apply_preconditions_met`
+false (no pre-state recorded yet). Production's pre-state equals staging's (read-live run 47343411748 and the staging apply's `before_hash`),
+so the staging apply took the transition production will. Recorded in the production pin with the staging apply (run 47348466917) as its
+staging acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The
+owner merges the pin change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
+`ALLOW_PARTNER_MESSAGES`). Nothing has been written in production.
 
 ## Fingerprint
 
