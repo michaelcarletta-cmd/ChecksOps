@@ -35,7 +35,7 @@ its registration writer, which this file neither reads nor changes. The table,
 its columns and `is_platform_owner()` (SQL 137, applied to production) are prerequisites. SQL 179 supersedes, replaces
 and refuses after nothing; nothing names it.
 
-**Status:** staging pin execute-authorized (wave 71); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 71, 2026-12-04, apply run 47427754483); staging acceptance: the staging apply under the owner's run approval ("run the SQL 179 staging apply"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d2052322-2f91-44b6-af0f-3a1d1cb294d1`, 2026-12-04) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-04).** Run 47418747771 (main `4eca97fa5`, after executor inspect run 47417737940 and executor
 deploy run 47418259000 (executor CodeSha256 `nkfQTYpL…` -> `4xkiD0pSJ+4v6C9m8BUz2eY2b2mtI4kopHaYAAdhrlg=`, RevisionId
@@ -49,6 +49,34 @@ SQL 179 staging pin PR"; wave 65 stays SQL 173's, still pending; recorded with w
 `aws/tests/helpers/staging-sql-wave1.mjs`). The staging pin's `commit` and the production pin's `staging_pin_commit` name
 the commit that last authored the file (`b0398657`). The staging apply is a separate run after this pin is merged and the
 executor is redeployed carrying it, on the owner's words for that run. The production pin stays pending.
+
+**Staging executor refreshed and staging apply (2026-12-04).** The staging pin for SQL 179 (wave 71, PR #2194) merged as
+`9ebbc87f6`. Executor inspect run 47426742430, then deploy run 47427223333 updated the staging guarded SQL executor
+(CodeSha256 `4xkiD0pS…` -> `c0L2JgtzYtglgfEeq0QShJ2ruDQ7hbfrm7xyRC0RZ2A=`, RevisionId `aeba5719-6c67-493f-92d6-0ba8eb02d2b2`).
+Apply run 47427754483 (job 145372632677, main `9ebbc87f6`) under the owner's words "run the SQL 179 staging apply": `result`
+applied, `before_hash` `fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc` (equal to the pinned expected; no
+separate read-live ran between the deploy and the apply), `after_hash` `9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9`
+(the intended hash). Read-live run 47428402637: `already_applied` true, live `9d094dc0…`, `precondition_failures` `[]`, the
+setter (EXECUTE `authenticated`, `checksops` and the owner), both columns and both CHECKs intended, predecessors `{}`. There is
+no separate staging record PR for SQL 179: these staging runs are recorded here and in the production pin's
+`staging_acceptance` by the production pin PR.
+
+**Production inspect (2026-12-04).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.mjs --inspect`) through SSM
+`d2052322-2f91-44b6-af0f-3a1d1cb294d1` (AWS-RunShellScript) on `i-0c35557c4e5385406` (under the owner's words "run the SQL 179 production
+inspect"; runner started from stopped with no command in progress at 22:15:56Z and stopped again at 22:16:44Z), main `ffead1199` (tarball sha256
+`85fd4ea71098ab81f0147e6e310b6502b7880e8e6cf93132562cf33a69cb6c24`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched, the
+migration file's sha256 equal to `source_sha256`, staged by `sql53-temporary-transfer.yml` run 47436280783): `ok` true, `read_only` true,
+`source_ok` true, `current_user` `checksops_admin`, `predecessors_applied` true: live
+`fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc` (the setter, both columns and both CHECKs absent: the derived pre-state,
+equal to staging's before its apply), predecessors `{}`, counts `checkalt_tenant_accounts_rls_enabled` 1 and
+`checkalt_tenant_accounts_tenant_id_unique` 1, `definer_writes` `checkalt_tenant_accounts` ok, `prerequisites_missing` `[]`,
+`successors_applied` `[]`, `already_applied` false, `precondition_failures` `[]`, `apply_preconditions_met` false (no pre-state recorded
+yet). Production's pre-state equals staging's (read-live run 47418747771 and the staging apply's `before_hash`), so the staging apply took
+the transition production will. Recorded in the production pin with the staging apply (run 47427754483) as its staging acceptance and
+`execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges the pin
+change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
+`SET_CHECKALT_BUSINESS_UNIT`). Nothing has been written in production.
 
 ## Fingerprint
 

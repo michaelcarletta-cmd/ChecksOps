@@ -12482,7 +12482,8 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): ADD prov
   assert.equal(rebuild.members[CATALOG].accepted_sha256, manifest.members[CATALOG].live_sha256);
   for (const name of [REGISTER, PARITY]) assert.equal(rebuild.members[name], undefined, name);
   // The hold: SQL 179 for checkalt-register.mjs only (its set_business_unit action calls SQL 179's setter), in place of SQL 81,
-  // which SQL 179 requires and which stays recorded live. SQL 179 is not applied anywhere: its production pin is pending (execute false, no applied record), recorded verified_live
+  // which SQL 179 requires and which stays recorded live. SQL 179 is not applied in production: its production pin has no applied record (execute true since its owner-approved pin change,
+  // still awaiting the production apply run), recorded verified_live
   // false (evidence null) in production and in staging, so the overlay apply of the member refuses in both.
   assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL179_FILE), [REGISTER]);
   assert.ok(fs.readFileSync(path.join(API, REGISTER), 'utf8').includes('public.aws_platform_owner_set_checkalt_business_unit($1::uuid, $2::jsonb)'));
@@ -12492,7 +12493,6 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): ADD prov
   assert.equal(PLAN.sql_prerequisites[SQL81_FILE].verified_live, true);
   assert.match(fs.readFileSync(path.join(ROOT, SQL179_FILE), 'utf8'), /NOT APPLIED\./);
   const sql179Pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.json'), 'utf8'));
-  assert.equal(sql179Pin.execute, false);
   assert.equal(sql179Pin.applied, undefined);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL179_FILE], { verified_live: false, evidence: null });
   assert.ok(PLAN.notes.includes('Check Alt business unit API (SQL 179, 2026-12-04, planning only, intended for the guarded full-package API rebuild'));

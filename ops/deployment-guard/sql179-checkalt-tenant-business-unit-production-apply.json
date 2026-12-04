@@ -1,8 +1,8 @@
 {
   "id": "sql179-checkalt-tenant-business-unit-production-apply",
   "migration": "sql179",
-  "authorization": "pending",
-  "execute": false,
+  "authorization": "Owner approved 2026-12-04 (the owner's words of 2026-12-04: \"run the SQL 179 staging read-live\", \"yes, refresh the staging executor too\", \"open the SQL 179 staging pin PR\", \"run the SQL 179 staging apply\", \"run the SQL 179 production inspect\" and, approving this pin change, \"the SQL 179 production pin PR\", none of them the run-time words for a production apply run; the change itself is reviewed and merged by the owner): production apply of SQL 179 after the staging apply below (production fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc -> 9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9); execute true takes effect only when the owner reviews and merges this change. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
+  "execute": true,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -13,7 +13,7 @@
   "function_identities": [
     "public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb)"
   ],
-  "expected_live_definition_sha256": null,
+  "expected_live_definition_sha256": "fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc",
   "intended_replacement_sha256": "9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9",
   "authorization_phrase": "SET_CHECKALT_BUSINESS_UNIT",
   "predecessors": [],
@@ -41,24 +41,24 @@
     "note": "Guarded tooling for SQL 179: sql179-checkalt-tenant-business-unit-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql179-checkalt-tenant-business-unit); production-sql-one-shot.mjs --migration sql179. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the setter's attributes, body and ACL, the two columns and the two CHECKs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
   },
   "production_inspect": {
-    "status": "pending",
-    "date": null,
-    "ssm_command_id": null,
-    "source_commit": null,
+    "status": "recorded",
+    "date": "2026-12-04",
+    "ssm_command_id": "d2052322-2f91-44b6-af0f-3a1d1cb294d1",
+    "source_commit": "ffead1199e8380389bc8f418a406fb359713f280",
     "read_only": true,
     "connected_as": "checksops_admin",
-    "live_definition_sha256": null,
-    "apply_preconditions_met": null,
-    "precondition_failures": null,
-    "note": "Pending: no release-engine production inspect has been run for SQL 179 yet. Expected: prerequisites_missing [], predecessors {}, the counts checkalt_tenant_accounts_rls_enabled 1 and checkalt_tenant_accounts_tenant_id_unique 1, the function, both columns and both CHECKs absent, checkalt_tenant_accounts owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql179: fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc (everything absent, releaseStateHash('sql179', {}), read back on PostgreSQL 16 by aws/tests/release-sql179-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+    "live_definition_sha256": "fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-04 (SSM command d2052322-2f91-44b6-af0f-3a1d1cb294d1, AWS-RunShellScript, node scripts/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.mjs --inspect, under the owner's words \"run the SQL 179 production inspect\", on the SQL53 runner i-0c35557c4e5385406 (started from stopped with no command in progress at 22:15:56Z and stopped again at 22:16:44Z) from main ffead1199 (tarball source-ffead1199e8380389bc8f418a406fb359713f280.tar.gz sha256 85fd4ea71098ab81f0147e6e310b6502b7880e8e6cf93132562cf33a69cb6c24, checked by sha256sum -c on the runner, SOURCE_COMMIT matched, the migration file sha256 equal to source_sha256, staged by the transfer workflow sql53-temporary-transfer.yml run 47436280783)): ok true, read_only true, source_ok true, current_user, session_user and admin_login checksops_admin, pin_execute false, predecessors_applied true, missing_dependencies [], prerequisites_missing [], predecessors {}, successors_applied [], precondition_failures []; counts checkalt_tenant_accounts_rls_enabled 1 and checkalt_tenant_accounts_tenant_id_unique 1; definer_writes checkalt_tenant_accounts ok; the setter, both columns and both CHECKs absent. live_definition_sha256 fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc (not the intended 9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9: already_applied false), the derived pre-state the earlier note below names, equal to staging's before its apply (read-live run 47418747771 and the staging apply's before_hash). live_matches_expected false and apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 179 yet. Expected: prerequisites_missing [], predecessors {}, the counts checkalt_tenant_accounts_rls_enabled 1 and checkalt_tenant_accounts_tenant_id_unique 1, the function, both columns and both CHECKs absent, checkalt_tenant_accounts owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql179: fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc (everything absent, releaseStateHash('sql179', {}), read back on PostgreSQL 16 by aws/tests/release-sql179-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
   },
   "intended_post_state": {
     "fingerprint": "9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9",
     "note": "public.checkalt_tenant_accounts has bus_unit_id and bus_unit_name (text, nullable, no default, no column grant) with the CHECKs checkalt_tenant_accounts_bus_unit_id_valid and checkalt_tenant_accounts_bus_unit_name_valid, and public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb) exists as the file defines it (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, pg_temp, row_security = off; EXECUTE authenticated, checksops and the owner). No other function, table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql179', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9."
   },
   "staging_acceptance": {
-    "ok": false,
-    "reference": null,
-    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 179 (choice sql179-checkalt-tenant-business-unit) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql179-checkalt-tenant-business-unit-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47427754483",
+    "basis": "Guarded staging SQL executor apply of sql179-checkalt-tenant-business-unit, run 47427754483 (job 145372632677, 2026-12-04, main 9ebbc87f6, wave 71, staging pin PR #2194), under the owner's words \"run the SQL 179 staging apply\", on the executor redeployed by deploy run 47427223333 (after executor inspect run 47426742430; CodeSha256 4xkiD0pS... -> c0L2JgtzYtglgfEeq0QShJ2ruDQ7hbfrm7xyRC0RZ2A=, RevisionId aeba5719-6c67-493f-92d6-0ba8eb02d2b2), from the staging pre-state read by read-live run 47418747771 (fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc; main 4eca97fa5 after executor inspect run 47417737940 and deploy run 47418259000, CodeSha256 nkfQTYpL... -> 4xkiD0pS..., under the owner's words \"run the SQL 179 staging read-live\" and \"yes, refresh the staging executor too\"): receipt result applied, before fafb5cb112977b74c027ef33d33a97f36720c1d16b7892054fd8c40d5569f0dc, after 9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9 == intended. The apply checked the recorded pre-state itself (before_hash equal to the pinned expected); no separate read-live ran between the executor deploy and the apply. Read-live run 47428402637 then reported already_applied true, precondition_failures [], the setter, both columns and both CHECKs intended (EXECUTE authenticated, checksops and the owner), predecessors {}. The behavior (the platform owner sets or clears the business unit on an existing Check Alt account; anyone else, another key, a bad value or a missing account is refused; registration, enabled and auto_approve fields are untouched) is covered on PostgreSQL 16 through this production tool by aws/tests/sql179-checkalt-tenant-business-unit-pg.test.mjs, and through the executor by aws/tests/release-sql179-executor.test.mjs. No separate staging record PR: these staging runs are recorded here and in ops/production-sql-179-apply.md by the production pin PR. Production's pre-state (production_inspect) equals staging's, so staging accepted exactly the production transition. The same file bytes (source_sha256) are pinned in both."
   }
 }
