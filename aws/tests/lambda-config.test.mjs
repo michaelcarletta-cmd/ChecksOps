@@ -173,7 +173,7 @@ test('the committed plan keeps the dead credential-key removals (runs 3965802303
     assert.equal(row.inspect.live_revision_id, want.revision);
     assert.equal(row.inspect.live_variable_count, want.count);
     // The earlier changes stay in history, oldest first.
-    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319']);
+    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441']);
     assert.equal(row.applied.run_id, want.run);
     assert.equal(row.applied.main_commit, 'fdde89459b5fb3a6669427677141ce955eaa9aac');
     assert.equal(row.applied.state, 'VERIFIED');
@@ -194,7 +194,7 @@ test('the committed plan records production payees on (run 40148243435); product
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = raw.environments.production;
   const row = section.history[3];
-  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319']);
+  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319', '44447831441']);
   assert.equal(row.inspect.run_id, '40147060785');
   assert.equal(row.inspect.main_commit, '2670a22d3ff077b3dc199be30afe638429d44ad8');
   // The inspect starts from the revision the credential-key removal left behind.
@@ -782,15 +782,12 @@ test('the committed plan records login MFA on in production (run 42293184319); p
   assert.equal(changeSha256({ function_name: row.function_name, ...row.applied.applied_change }), row.applied.change_sha256);
 });
 
-test('the committed plan records the platform sender notify@ with replies to support@ in production (run 44447831441)', () => {
+test('the committed plan records the platform sender notify@ with replies to support@ in production (run 44447831441); production keeps it in history', () => {
   // Owner, 2026-11-19: "Send everything from notify@, replies to support@", then "Merge 2012" and
   // "APPLY API CONFIGURATION TO PRODUCTION".
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
-  const section = loadConfigPlan(REPO_ROOT, 'production');
-  assert.equal(section.status, 'applied');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
-  const row = raw.environments.production;
+  // Moved to history when the push sender change (2026-12-04) was planned.
+  const row = { function_name: raw.environments.production.function_name, ...raw.environments.production.history[7] };
   assert.equal(row.inspect.run_id, '44445904800');
   assert.equal(row.inspect.main_commit, 'd8d24eea18012bea3974accf59910be05f6cac37');
   // The inspect read the package the endorsement copy notice overlay (run 44386297099) left behind.
@@ -832,6 +829,56 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
+  const staging = loadConfigPlan(REPO_ROOT, 'staging');
+  assert.deepEqual(staging.set, {});
+  assert.deepEqual(staging.unset, {});
+});
+
+test('the committed plan turns the push sender on in production (planned 2026-12-04, inspect 47242806462)', () => {
+  // Owner, 2026-12-03: "build the push sender"; 2026-12-04: "Done, I added the IAM policy".
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'production');
+  assert.equal(section.status, 'planned');
+  assert.deepEqual(section.set, {
+    AWS_PUSH_SENDER_ENABLED: { from: null, to: 'true' },
+    AWS_PUSH_APNS_ENVIRONMENT: { from: null, to: 'production' },
+  });
+  assert.deepEqual(section.unset, {});
+  const row = raw.environments.production;
+  assert.equal(row.applied, undefined, 'nothing applied yet');
+  assert.equal(row.inspect.run_id, '47242806462');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47242806462');
+  assert.equal(row.inspect.main_commit, '60eecede40a35ba6184de2c8fe836ed755c42d64');
+  // The inspect read the package the twelfth production rebuild left behind (apply run 47216240312).
+  assert.equal(row.inspect.live_revision_id, 'c13731c0-8498-4698-8a7e-fa89ad9a1707');
+  assert.equal(row.inspect.live_code_sha256, '03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=');
+  assert.equal(row.inspect.live_configuration_sha256, '019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd');
+  assert.equal(row.inspect.live_variable_count, 51);
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  assert.equal(rebuild.applied.run_id, '47216240312');
+  assert.equal(rebuild.applied.revision_id_after, row.inspect.live_revision_id);
+  assert.equal(rebuild.applied.code_sha256_after, row.inspect.live_code_sha256);
+  for (const evidence of ['build the push sender', 'Done, I added the IAM policy', 'PushApnsProductionSecretRead', 'checksops/production/apns-9aGvKp', '47216240312', '#2167', '47240403003', 'staging acceptance is this plan PR', 'Rollback']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // Neither key is live (from null): READY on the inspected variables, ALREADY_ACCEPTED once both hold their targets,
+  // and a collision if either is set to anything else first.
+  const ready = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { AWS_EMAIL_MODE: 'ses' } });
+  assert.equal(ready.ok, true);
+  assert.equal(ready.details.state, 'READY');
+  const done = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { AWS_PUSH_SENDER_ENABLED: 'true', AWS_PUSH_APNS_ENVIRONMENT: 'production' } });
+  assert.equal(done.ok, true);
+  assert.equal(done.details.state, 'ALREADY_ACCEPTED');
+  const drifted = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { AWS_PUSH_SENDER_ENABLED: 'false' } });
+  assert.equal(drifted.ok, false);
+  // The keys the sender reads, and the secret the production environment name picks.
+  const sender = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/push-sender.mjs'), 'utf8');
+  assert.match(sender, /process\.env\.AWS_PUSH_SENDER_ENABLED \|\| ''\) === 'true'/);
+  assert.match(sender, /APNS_SECRET_IDS\[String\(process\.env\.AWS_PUSH_APNS_ENVIRONMENT \|\| ''\)\]/);
+  const apns = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/apns.mjs'), 'utf8');
+  assert.match(apns, /production: 'checksops\/production\/apns'/);
+  // Neither key is credential-like, and staging needs no change (no APNs secret; the app's aps-environment is production).
+  for (const key of Object.keys(section.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
   assert.deepEqual(staging.set, {});
   assert.deepEqual(staging.unset, {});
