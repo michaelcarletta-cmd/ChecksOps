@@ -4193,6 +4193,30 @@ export const AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES = Object.freeze({
   function_identities: Object.freeze([]),
 });
 
+// Check Alt tenant business unit staging pin: SQL 179 (owner 2026-12-04: "Under each individual tenant go to integrations
+// and add areas for FI Key, busUnitID, busUnitName."; Check Alt then had every tenant registered with the owner's own
+// ssoKey and FI key, so only the business unit is per tenant). public.checkalt_tenant_accounts gains bus_unit_id and
+// bus_unit_name (nullable text) with their CHECKs, and the platform-owner-only setter
+// public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb). No policy, trigger, grant or row change. No
+// predecessor.
+// Pending until a reviewed pin change records a staging read-live (ops/production-sql-179-apply.md).
+export const AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT = Object.freeze({
+  key: 'sql179',
+  filename: 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql',
+  migration_id: '179_checkalt_tenant_business_unit',
+  // The commit that last authored the file bytes.
+  commit: 'b03986573a4170d7aaa5d82b02a881edea095e57',
+  source_sha256: '908ee77f6d6a151242a502ee39f2249f5c7106c4cfd0f143d91932b548cda641',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql179', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '9d094dc0c672369ad9c81045e51900b235b652d1344336f9558b53eb6a4dd0b9',
+  function_identities: Object.freeze([
+    'public.aws_platform_owner_set_checkalt_business_unit(uuid, jsonb)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4279,6 +4303,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql176: AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX,
   sql177: AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT,
   sql178: AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES,
+  sql179: AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4295,7 +4320,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
