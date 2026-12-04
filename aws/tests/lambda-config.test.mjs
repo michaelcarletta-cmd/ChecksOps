@@ -851,7 +851,8 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.equal(row.inspect.live_code_sha256, '03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=');
   assert.equal(row.inspect.live_configuration_sha256, '019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd');
   assert.equal(row.inspect.live_variable_count, 51);
-  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // (The twelfth production rebuild section is history[11] since the thirteenth, inspect 47383818208.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[11];
   assert.equal(rebuild.applied.run_id, '47216240312');
   assert.equal(rebuild.applied.revision_id_after, row.inspect.live_revision_id);
   assert.equal(rebuild.applied.code_sha256_after, row.inspect.live_code_sha256);
