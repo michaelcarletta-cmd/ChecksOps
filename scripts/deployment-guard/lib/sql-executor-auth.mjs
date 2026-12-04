@@ -4167,6 +4167,29 @@ export const AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT = Object.freeze({
   function_identities: Object.freeze([]),
 });
 
+// Partner shared-check messages staging pin: SQL 178 (owner 2026-12-04: "partners shared on a check cannot send a message
+// . it says new row violates row-level security policy for table "shared_check_messages""). One PERMISSIVE policy on
+// public.shared_check_messages, aws_partner_insert_shared_check_messages FOR INSERT TO authenticated: a member of a
+// company on an unrevoked share of the check (source or target) adds its own message as that company. No function,
+// table, column, grant, trigger or row change. No predecessor.
+// Pending until a reviewed pin change records a staging read-live; staging wave 70 when approved
+// (ops/production-sql-178-apply.md).
+export const AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES = Object.freeze({
+  key: 'sql178',
+  filename: 'aws/workflows/sql/178_partner_shared_check_messages.sql',
+  migration_id: '178_partner_shared_check_messages',
+  // The commit that last authored the file bytes.
+  commit: 'fe13b896f515dbfc438e992a847953348bff0495',
+  source_sha256: '3e7137747504cdbe4278346fb16ff52d84e7ca29704abd14d4fac9884b9274c5',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql178', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '5e8c5a267b0d6291a5efd38d47cb17803289f55dd6426425b59d39c3ffabe17f',
+  // The file creates, replaces and sets the ACL of no function.
+  function_identities: Object.freeze([]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4252,6 +4275,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql175: AUTHORIZED_SQL175_TENANT_COMPANY_TYPE,
   sql176: AUTHORIZED_SQL176_PUSH_NOTIFICATION_OUTBOX,
   sql177: AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT,
+  sql178: AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4268,7 +4292,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
