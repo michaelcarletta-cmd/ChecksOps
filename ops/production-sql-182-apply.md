@@ -33,9 +33,18 @@ apply. No API, Lambda or SPA change is part of this pin.
 **Predecessor.** None. `claim_settlements` came from the restored database and no AWS migration fingerprints its
 columns, so SQL 182 supersedes, replaces and refuses after nothing.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`4ab5e9cd`).
+**Status:** staging pin execute-authorized (wave 74); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-05).** Run 47540396057 (main `0e08d8ac1`, after executor inspect run 47539684479 and executor
+deploy run 47540046913 (executor CodeSha256 `8wZ/h/al…` -> `1VBjheSw…`, RevisionId `292d3c18…`)), under the owner's words
+"Proceed with the SQL 182 staging steps": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing`
+`[]`, predecessors `{}`, `claim_settlements.supplement_expected` absent, `claim_settlements_column_only_select_roles` 0.
+Live `d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593`, equal to the derived pre-state; intended `a6be39ca…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 74; wave 73 stays SQL 181's, still
+pending, and SQL 182 is applied before it) under the same words (recorded with wave 74 in
+`aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the executor
+is redeployed carrying it. The production pin stays pending. The staging pin's `commit` and the production pin's
+`staging_pin_commit` name the commit that added the file (`4ab5e9cd`).
 
 ## Fingerprint
 

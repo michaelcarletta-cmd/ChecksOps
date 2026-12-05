@@ -7,7 +7,7 @@
  * public.claim_settlements.supplement_expected). release-sql90-97-executor.test.mjs runs what every release key shares
  * (SQL 182 included); this file covers what is new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor,
+ *   - the pin: staging-authorized (wave 74) from staging read-live run 47540396057, code-derived, selectable, packed, in step with the pending production pin; no predecessor,
  *     supersedes nothing; nothing names it; SQL 181 requires its column (a prerequisite, not a predecessor) and is
  *     otherwise untouched;
  *   - the spec's added column (numeric(12,2), NOT NULL, default 0, no column grant) and its reported count of roles
@@ -113,7 +113,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 182 pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; nothing names it; SQL 181 requires its column', () => {
+test('pin: SQL 182 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; nothing names it; SQL 181 requires its column', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -124,11 +124,14 @@ test('pin: SQL 182 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql182-claim-settlements-supplement-expected');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending until a reviewed pin change records a staging read-live.
+  // Staging apply authorized (owner approved 2026-12-05) from staging read-live run 47540396057: already_applied false,
+  // precondition_failures [], predecessors {}. It read the derived pre-state (the column absent).
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-05: staging apply (wave 74) from staging read-live run 47540396057');
+  assert.equal(pin.expected_live_definition_sha256, ABSENT);
+  assert.equal(pin.expected_live_definition_sha256, 'd898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593');
+  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-182-apply.md'), 'utf8'), /read-live \(2026-12-05\)\.\*\* Run 47540396057/);
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(ABSENT, pin.intended_replacement_sha256);
   assert.ok(RELEASE_STAGING_SQL_KEYS.includes(KEY));
@@ -332,8 +335,10 @@ test('PostgreSQL 16: SQL 182 through the executor: the absent state as derived, 
   // SQL 181 names the column as a missing prerequisite while it is absent.
   const sql181Before = await inspect('sql181');
   assert.ok(sql181Before.release_sql_inspect.prerequisites_missing.includes(`column ${COLUMN}`));
-  // The committed pin is pending: it cannot apply (and neither can a pended copy with the pre-state).
-  assert.equal((await handlerFor(connect)(releaseEvent({ expected_live_definition_sha256: r.live_definition_sha256 }))).ok, false);
+  // The committed staging pin is authorized on exactly this pre-state (wave 74, read-live run 47540396057).
+  assert.equal(r.pin_executable, true);
+  assert.equal(r.apply_preconditions_met, true);
+  // A pending pin cannot apply: a pending copy of the committed pin (the committed pin is staging-authorized, wave 74).
   const pendingCopy = pendingPin({ ...PINS[KEY], expected_live_definition_sha256: r.live_definition_sha256 });
   const pending = await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy, expected_live_definition_sha256: r.live_definition_sha256 }));
   assert.equal(pending.ok, false);
