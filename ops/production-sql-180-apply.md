@@ -36,7 +36,7 @@ replacements, `releaseSupersededIntendedHash`). SQL 176's own intended value
 No refuse-after marker is added to SQL 176: re-running SQL 176 after SQL 180 only puts back SQL 176's notification text
 until SQL 180 is re-run.
 
-**Status:** applied in staging (wave 72, 2026-12-05, apply run 47526366357); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 180 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d17e9aed-23a3-432a-adcd-7e6ea3cc8a3d`, 2026-12-05) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 72, 2026-12-05, apply run 47526366357); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 180 staging steps"); applied to production (2026-12-05); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-05).** Run 47524338492 (main `34f3d843f`, after executor inspect run 47523765735 and executor
 deploy run 47524061104 (executor CodeSha256 `c0L2Jgtz…` -> `Bzz+/atU…`, RevisionId `37483fec…`)), under the owner's words
@@ -75,6 +75,47 @@ staging apply took the transition production will. Recorded in the production pi
 acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges
 the pin change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
 `NAME_PUSH_NOTIFICATIONS`). Nothing has been written in production.
+
+**Production apply (2026-12-05).** After the pin change (#2208, approved in the owner's words "Proceed with the SQL 180 production pin"
+and merged to main as `9108287ee` on the owner's "Merge 2208 when green"), transfer run 47531221582 (`sql53-temporary-transfer.yml`; jobs
+package 145708631714, contracts 145708761562 and upload 145708823852, all success) staged main `9108287ee` (the merge of #2208; tarball sha256
+`f68d60916b28a3e334705508e52f5b2aaa40a046a2694c296a0886c06d8e36d0`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "Run the SQL 180 production apply, NAME_PUSH_NOTIFICATIONS" (passed verbatim as the approval
+statement, `--approval-scope sql180`, workstream `prod-sql180-push-notification-names-20261205`).
+
+Runner: found stopped, with three AWS-queued SSM documents still listed in progress (`AWS-ConfigureAWSPackage`
+`c818207b-399c-4479-860d-88f655635e63`, `AmazonInspector2-ConfigureInspectorSsmPlugin` `77b4b883-1261-4909-b54c-3ea6fd6d403b` and
+`AmazonInspector2-ConfigureInspectorSsmPluginLinux` `4758ad60-0df8-47a4-8bc6-abf4a1d156e9`, queued while the runner was on for the production
+inspect above and left when it was stopped). The operator stopped and asked; the owner chose "Let them finish first". The runner was started at
+14:35:37Z (SSM Online 14:35:53Z); `c818207b` and `4758ad60` ended Success and `77b4b883` ended on the runner Failed (InvalidPlatform), though its
+command-level status stayed InProgress (its only target is the runner); the SQL commands were sent from 15:06Z with nothing executing on the
+runner. Root volume 28% used (16G, 4.4G used) before the one-shot inspect. It stayed on for the one-shot inspect, the apply and the separate
+post-apply inspect, and was stopped at 15:08:05Z (stopped 15:08:37Z).
+
+One-shot `--phase inspect` (SSM `0d67a0e3-7599-4a3c-aca7-2f7ca5477798`, Success, response code 0, 15:06:56Z to 15:07:10Z, run
+`47cc1a98-63c5-4ec3-a022-57bca096413b`): steps pin, source, inspect and contracts ok, live `9436ee7a…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`); nothing written. One-shot `--phase apply` (SSM
+`e3ec5056-58fd-49a7-b085-6534de0e63ac`, AWS-RunShellScript, 2026-12-05T15:07:19.226Z to 15:07:32.226Z, Success, response code 0, run
+`0ad783c7-381e-47f3-84bf-90a084db9c66`, one_use_id `sql180-prod-4127d33e-f895-40df-a652-07124cfc8bf0`): all 11 steps ok; its inspect step read live
+`9436ee7a…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; manifest `ffd8afc2…`; receipt `9436ee7a…` → `99228e805309ad1be0aed794d52d8b51f9847efe001cabcd60b248e948f1067e`
+(intended), result `applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, predecessors `{ sql176: true }`. A separate
+read-only `--inspect` afterwards (SSM `569c5a0d-de52-4a96-92e3-7a684f0ed706`, Success, response code 0, 15:07:59Z to 15:08:03Z): `read_only` true,
+`source_ok` true, `pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live `99228e80…` equal to the intended hash, the nine
+functions and the trigger `intended`.
+
+**The apply output was not returned whole.** SSM returned only the first 24000 characters of the apply command's stdout, and, unlike SQL 176's
+and SQL 179's applies, the command did not also write the one-shot's output to a file on the runner outside the extracted tree, so the tail is
+not recoverable (the trap removed the tree when the command exited). Returned whole: top-level `ok` true; every `details` block before
+`details.applied` (`run_id`, the 11 steps, `source`, `pre_apply_inspect`, `contract_results`, `manifest_sha256`, `post_apply_inspect` and
+`apply_result`, the receipt); and `details.applied` from `date` through `pre_apply_inspect`, cut inside its `contract_results`. The pin's `applied`
+takes those printed `details.applied` fields verbatim, and its `contract_results`, `receipt` and `post_apply_inspect` from the printed
+`details.contract_results`, `details.apply_result` and `details.post_apply_inspect`, which the one-shot assigns to `applied` unchanged
+(`scripts/deployment-guard/lib/production-sql-one-shot.mjs`); `source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256` and
+`migration_source_sha256` are added from the same output as for SQL 176 and SQL 179, and the operator's record is appended to `one_shot_note`.
+Not observed: the top-level `errors` list, `details.manifest_deleted` and `details.not_observed_by_this_run`. `execute` is false again. Not
+verified: no `push_outbox` row was read after the apply and no notification was triggered; the owner had not reported a production acceptance
+when this was recorded.
 
 ## Fingerprint
 
