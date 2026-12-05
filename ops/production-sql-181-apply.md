@@ -46,9 +46,9 @@ SQL 181 replaces none of its objects. No refuse-after marker is added to SQL 176
 SQL 181 only puts back SQL 176's claim (no reminders) until SQL 181 is re-run. `tenants.company_type` (SQL 175) is a
 column prerequisite, not a predecessor.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave 73 when approved (wave 72 is SQL 180's, the predecessor, which must be applied in staging first; wave 65 stays
-SQL 173's, still pending).
+**Status:** staging pin execute-authorized (wave 73); not applied anywhere. The production pin is pending. Staging
+wave 73 (wave 72 is SQL 180's, the predecessor, applied in staging first; wave 74 is SQL 182's, the column
+prerequisite, also applied in staging first; wave 65 stays SQL 173's, still pending).
 
 **SQL 182 first (2026-12-05).** SQL 181's first staging read-live (guarded staging SQL executor run 47529251184, main
 `a0b7b0b6`, after executor inspect run 47528632298 and deploy run 47528928084) read the derived pre-state
@@ -58,6 +58,15 @@ databases never had that column (only `supabase/migrations/20260607000000_claim_
 owner chose to add it (2026-12-05, "Option 1"): SQL 182 (`ops/production-sql-182-apply.md`) adds
 `claim_settlements.supplement_expected` and is applied before SQL 181 in each environment. Nothing in SQL 181's file,
 spec or pins changes; after SQL 182 is applied, SQL 181's staging read-live is run again.
+
+**Staging read-live (2026-12-05).** Run 47546582009 (main `3858172d4`, after SQL 182's staging apply run 47545906639 and
+read-live run 47546208304, on the executor deployed by run 47545603525 (CodeSha256 `1VBjheSw…` -> `ogg7EWaR…`, RevisionId
+`1f0522d7…`)), under the owner's words "Proceed with the SQL 181 staging steps": `already_applied` false,
+`precondition_failures` `[]`, `prerequisites_missing` `[]`, predecessors `{ sql176: true, sql180: true }`. Live
+`576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea`, equal to the derived pre-state; intended `8878de7d…`. Recorded in the staging
+pin (`expected_live_definition_sha256`, `execute: true`, wave 73) under the same words (recorded with wave 73 in
+`aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the executor
+is redeployed carrying it. The production pin stays pending.
 
 ## Fingerprint
 

@@ -4270,7 +4270,9 @@ export const AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES = Object.freeze({
 // (aws_push_claim_customer, aws_push_outstanding_scan, aws_push_outstanding_daily) and SQL 176's aws_push_outbox_claim
 // replaced in place (SQL 176's body after one call to the daily gate; same result and grant). Predecessors SQL 176 and
 // SQL 180; supersedes SQL 176 (release-sql-specs.mjs).
-// Pending until a reviewed pin change records a staging read-live (ops/production-sql-181-apply.md).
+// Staging apply authorized (wave 73) from staging read-live run 47546582009 (after SQL 182 was applied in staging): SQL
+// 176's claim, the three new functions and push_outstanding_runs absent, equal to the derived pre-state
+// (ops/production-sql-181-apply.md).
 export const AUTHORIZED_SQL181_PUSH_OUTSTANDING_REMINDERS = Object.freeze({
   key: 'sql181',
   filename: 'aws/workflows/sql/181_push_outstanding_reminders.sql',
@@ -4278,9 +4280,12 @@ export const AUTHORIZED_SQL181_PUSH_OUTSTANDING_REMINDERS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '67b44dcedb75fd06dbbc1ea999cb55234cd7f803',
   source_sha256: 'f7af3baa709e768be276f2dff25c7cb33b3e4df974ab89c58a3c00bd88ab88e8',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-05: staging apply (wave 73) from staging read-live run 47546582009',
+  execute: true,
+  // Staging read-live run 47546582009 (main 3858172d4, executor deploy run 47545603525, after SQL 182's staging apply run
+  // 47545906639): already_applied false, precondition_failures [], prerequisites_missing [], predecessors
+  // { sql176: true, sql180: true }. Equal to the derived pre-state.
+  expected_live_definition_sha256: '576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea',
   // Code-derived: releaseIntendedHash('sql181', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19',
   // Code-derived: SQL 176's intended state (releaseIntendedState('sql176', its bytes)) with its five trigger functions as
