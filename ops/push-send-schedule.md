@@ -89,3 +89,24 @@ changes only `ScheduleState`, and verify requires that nothing else moved. Turni
 then answers `push_sender_disabled` and claims nothing. To remove the schedule, delete the
 stack; the workflow cannot do that (no delete right), so it is a separate operator step. Each
 of these is a production change and needs the owner's approval of that run.
+
+## Record: production create, 2026-12-04
+
+- **Inspect**: run [47329881813](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47329881813)
+  (main `d0de9c8c5`), state `ABSENT`, snapshot SHA-256
+  `a60f08ce27b5a626f805cf7a637dc454645d028eb31a9efbcec7bf476eef7776`.
+- **Create**: run [47330022109](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47330022109)
+  (main `d0de9c8c55456b4e5ed919b21080a86caf3e07e2`, 2026-12-04 11:58–12:00 UTC), owner's words
+  `CREATE PUSH SEND SCHEDULE IN PRODUCTION`, staging acceptance reference #2173. Template sha256
+  `ffe533951f04c515602a99a3c8ded64b03e8c743a8e406d501929c64b8f64de5`.
+- **Verify** (same run): state `VERIFIED`; stack `CREATE_COMPLETE`; schedule `ENABLED`,
+  `rate(1 minute)`; prep Lambda revision `76fd8805-c516-4323-9e91-9209b4abafd5` unchanged.
+  Snapshot before `a60f08ce…7776`, after
+  `d19c5ec1cf4b22ef1ba4452dd2d245e375094edffa4a6330822e6f88c4517cea`.
+- **Delivery**: the first read-only push delivery inspect (`ops/production-push-delivery-inspect.md`,
+  SSM command `f8016fa3-cc69-43b2-b906-99a61c4ac970`, source `0e2ac0ea3`, 2026-12-04) found every
+  queued row `pending` with 0 attempts: the job ran each minute but stopped before claiming,
+  because `checksops/production/apns` still held placeholder values. The owner replaced them
+  with the real APNs key in the console (new secret version, 2026-12-05 11:46:39 UTC); nothing
+  else changed. A queued message notification then reached the owner's iPhone (owner
+  confirmation, 2026-12-05). Rows older than a day before the fix expired unsent, by design.
