@@ -124,6 +124,7 @@ on:
           - sql177-bank-account-number-ciphertext
           - sql178-partner-shared-check-messages
           - sql179-checkalt-tenant-business-unit
+          - sql180-push-notification-names
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -304,6 +305,7 @@ jobs:
           node --test aws/tests/release-sql177-executor.test.mjs
           node --test aws/tests/release-sql178-executor.test.mjs
           node --test aws/tests/release-sql179-executor.test.mjs
+          node --test aws/tests/release-sql180-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs

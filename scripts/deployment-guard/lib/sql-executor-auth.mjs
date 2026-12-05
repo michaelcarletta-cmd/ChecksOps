@@ -4221,6 +4221,43 @@ export const AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT = Object.freeze({
   ]),
 });
 
+// Push notification names staging pin: SQL 180 (owner 2026-12-05: "Can you just have the customer name, Jon Smith? I
+// don't want that subject line or any line to get dragged out longer than it needs to be."; the subject the customer on
+// the check, the partner who sent money, the customer who paid an invoice). SQL 176's five trigger functions replaced in
+// place (the title and body only), three invoker helpers (aws_push_short_name, aws_push_insured_from_payee_line,
+// aws_push_check_customer) and the invoice paid notification (aws_push_on_invoice_paid() and its trigger
+// aws_push_invoice_paid on public.moov_invoices). No table, column, policy or grant change. Predecessor SQL 176;
+// supersedes SQL 176 (release-sql-specs.mjs).
+// Pending until a reviewed pin change records a staging read-live (ops/production-sql-180-apply.md).
+export const AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES = Object.freeze({
+  key: 'sql180',
+  filename: 'aws/workflows/sql/180_push_notification_names.sql',
+  migration_id: '180_push_notification_names',
+  // The commit that last authored the file bytes.
+  commit: '94bb454432fcdbbdde4302c885a9475ddc018f15',
+  source_sha256: '4de746802479c1f868ab329f8f11aeaad999f3d261cd29eabd5eec6065ec4d11',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql180', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '99228e805309ad1be0aed794d52d8b51f9847efe001cabcd60b248e948f1067e',
+  // Code-derived: releaseSupersededIntendedHash('sql176', SQL 176's bytes, 'sql180', these bytes): SQL 176's intended
+  // state with the five trigger functions as these bytes render them; re-derived by the tests. After SQL 180, SQL 176
+  // counts as applied only when every other object of its own still matches.
+  superseded_intended_sha256: Object.freeze({ sql176: '5749f338affeeeaf49d6d3779ed5b233e04861b2c6600f782d7fafa6a0dd0dfc' }),
+  function_identities: Object.freeze([
+    'public.aws_push_short_name(text)',
+    'public.aws_push_insured_from_payee_line(text)',
+    'public.aws_push_check_customer(uuid)',
+    'public.aws_push_on_endorsement_signed()',
+    'public.aws_push_on_signer_signed()',
+    'public.aws_push_on_transfer_status()',
+    'public.aws_push_on_check_message()',
+    'public.aws_push_on_shared_check_message()',
+    'public.aws_push_on_invoice_paid()',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4308,6 +4345,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql177: AUTHORIZED_SQL177_BANK_ACCOUNT_NUMBER_CIPHERTEXT,
   sql178: AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES,
   sql179: AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT,
+  sql180: AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4324,7 +4362,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
