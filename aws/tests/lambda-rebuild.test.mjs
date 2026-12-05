@@ -2353,10 +2353,10 @@ test('the staging plan section accepts inspect run 47448529898 and records apply
   assert.equal(section.added[ADD], 'b8ad78dc192d00e64ad67b647170f1e894e5514cd932b80cf1b806a526c1b50a');
   assert.equal(sha256(fs.readFileSync(path.join(apiRoot, ADD))), section.added[ADD]);
   assert.equal(CHECKALT_BU_API.members[ADD].accepted_sha256, section.added[ADD]);
-  // No production section in history lists main's bytes of any of the four; the fourteenth production section (inspect
-  // 47455233898) lists them, accepted and not applied: production does not have them.
-  assert.equal(raw.environments.production.status, 'accepted');
-  assert.equal(raw.environments.production.applied, undefined);
+  // No production section in history lists main's bytes of any of the four. The fourteenth production section (inspect
+  // 47455233898) lists them and is applied (run 47457490843): production has these bytes.
+  assert.equal(raw.environments.production.status, 'applied');
+  assert.equal(raw.environments.production.applied.run_id, '47457490843');
   for (const production of raw.environments.production.history) {
     for (const name of [...CHANGED, ADD]) {
       const bytes = sha256(fs.readFileSync(path.join(apiRoot, name)));
@@ -3081,15 +3081,34 @@ test('the production history keeps the thirteenth section (inspect 47383818208, 
 });
 
 
-test('the production plan section accepts inspect run 47455233898: the Check Alt business unit API rebuild (3 changed, 1 added, 0 removed), the candidate staging applied and verified', () => {
+test('the production plan section accepts inspect run 47455233898 and records apply 47457490843: the Check Alt business unit API rebuild (3 changed, 1 added, 0 removed), the candidate staging applied and verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const staging = raw.environments.staging;
   const thirteenth = production.history[12];
-  // Accepted from the inspect, not applied: the apply needs the owner's exact phrase and the staging reference.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-05 (run 47457490843) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the staging
+  // reference the section names.
+  assert.equal(production.status, 'applied');
   assert.equal(production.history.length, 13);
+  assert.equal(production.applied.run_id, '47457490843');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47457490843');
+  assert.equal(production.applied.main_commit, 'e9bd424320c3618c566cfdcd2311fd34a31a6a41');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8=');
+  assert.equal(production.applied.revision_id_after, '26314b76-8e92-4f78-a4ce-8d583592e3d6');
+  assert.equal(production.applied.applied_at, '2026-12-05T00:53:02.761Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package staging runs.
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2199', 'github-production-rebuild-47457490843', '145474530231', '4778b444a4941c4c5b7a1b76ed453634a88c630d01055d4181408455d388b113', '66c3be15-595e-4da3-8800-2655134c8b16', '10e08acf7cd01c1a7ef54063a3118755308f9cfbecc6c2034f8fe21059d1cc19', '#2197', 'plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.inspect.run_id, '47455233898');
   assert.equal(production.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47455233898');
@@ -3707,7 +3726,8 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): its four
   // The fourteenth sections list exactly these four, from the manifest's live bytes to main's.
   for (const environment of ['staging', 'production']) {
     const current = raw.environments[environment];
-    assert.equal(current.status, environment === 'staging' ? 'applied' : 'accepted', environment);
+    assert.equal(current.status, 'applied', environment);
+    assert.equal(current.applied.state, 'VERIFIED', environment);
     for (const [name, entry] of Object.entries(CHECKALT_BU_API.members)) {
       if (entry.operation === 'add') assert.equal(current.added[name], entry.accepted_sha256, `${environment} ${name}`);
       else assert.deepEqual(current.members[name], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 }, `${environment} ${name}`);
