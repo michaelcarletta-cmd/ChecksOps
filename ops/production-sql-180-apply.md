@@ -36,8 +36,16 @@ replacements, `releaseSupersededIntendedHash`). SQL 176's own intended value
 No refuse-after marker is added to SQL 176: re-running SQL 176 after SQL 180 only puts back SQL 176's notification text
 until SQL 180 is re-run.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave 72 when approved (wave 71, SQL 179, is the highest applied; wave 65 stays SQL 173's, still pending).
+**Status:** staging pin execute-authorized (wave 72); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-05).** Run 47524338492 (main `34f3d843f`, after executor inspect run 47523765735 and executor
+deploy run 47524061104 (executor CodeSha256 `c0L2Jgtz…` -> `Bzz+/atU…`, RevisionId `37483fec…`)), under the owner's words
+"Proceed with the SQL 180 staging steps": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing`
+`[]`, predecessors `{ sql176: true }`; SQL 176's five trigger functions as SQL 176 left them, the four new functions and
+the trigger absent. Live `9436ee7a5e6ac38de064cc7bc5ee40767d197b2d22986c46be602ffe50af33aa`, equal to the derived pre-state; intended `99228e80…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 72; wave 65 stays SQL 173's, still
+pending) under the same words (recorded with wave 72 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a
+separate run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending.
 
 ## Fingerprint
 
