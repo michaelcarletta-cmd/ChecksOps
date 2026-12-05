@@ -12476,7 +12476,8 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): ADD prov
   assert.deepEqual(PLAN_PRE_CHECKALT_BU.members[CATALOG], { operation: 'replace', accepted_sha256: manifest.members[CATALOG].live_sha256, expected_live_sha256: SQL177_API.members[CATALOG].live_sha256, sql_before: null, manifest: SQL177_API_REL });
   // The thirteenth production rebuild (VERIFIED) put providers/catalog.mjs's SQL 177 bytes live and read the other two the
   // same as main: these bytes were live then.
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // (The thirteenth production rebuild section is history[12] since the fourteenth, inspect 47455233898.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[12];
   assert.equal(rebuild.applied.run_id, '47387423274');
   assert.equal(rebuild.applied.state, 'VERIFIED');
   assert.equal(rebuild.members[CATALOG].accepted_sha256, manifest.members[CATALOG].live_sha256);
