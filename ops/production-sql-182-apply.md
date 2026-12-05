@@ -33,7 +33,7 @@ apply. No API, Lambda or SPA change is part of this pin.
 **Predecessor.** None. `claim_settlements` came from the restored database and no AWS migration fingerprints its
 columns, so SQL 182 supersedes, replaces and refuses after nothing.
 
-**Status:** applied in staging (wave 74, 2026-12-05, apply run 47545906639); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 182 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `365184d6-23c0-42b3-93ed-af0e1ef1331b`, 2026-12-05) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 74, 2026-12-05, apply run 47545906639); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 182 staging steps"); applied to production (2026-12-05); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-05).** Run 47540396057 (main `0e08d8ac1`, after executor inspect run 47539684479 and executor
 deploy run 47540046913 (executor CodeSha256 `8wZ/h/al…` -> `1VBjheSw…`, RevisionId `292d3c18…`)), under the owner's words
@@ -73,6 +73,37 @@ staging apply took the transition production will. Recorded in the production pi
 acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges
 the pin change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
 `ADD_SUPPLEMENT_EXPECTED`). Nothing has been written in production.
+
+**Production apply (2026-12-05).** After the pin change (#2213, approved in the owner's words "Proceed with the SQL 182 production pin"
+and merged to main as `663e4571d` on the owner's "Merge 2213 when green"), transfer run 47552404548 (`sql53-temporary-transfer.yml`; jobs
+package 145774853024, contracts 145774985885 and upload 145775052685, all success) staged main `663e4571d` (the merge of #2213; tarball sha256
+`5f7ecaf8428383757aa0592dcb6facfd2aa71af64883cc5b2978383580f528b3`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "Run the SQL 182 production apply, ADD_SUPPLEMENT_EXPECTED" (passed verbatim as the approval
+statement, `--approval-scope sql182`, workstream `prod-sql182-claim-settlements-supplement-expected-20261205`).
+
+Runner: found stopped and started at 18:14:55Z (SSM Online 18:15:41Z). One AWS-queued SSM document was still listed in progress,
+`AmazonInspector2-ConfigureInspectorSsmPlugin` `38b98352-a60b-49e6-bede-dd47fd498307` (queued at 17:43:27Z while the runner was on for the production
+inspect above, and left when it was stopped); its only invocation, on the runner, had ended Failed, so nothing was executing, and the SQL commands
+were sent from 18:25Z (as for SQL 180, where `77b4b883` stayed listed the same way). Root volume 28% used (16G, 4.4G used) before each one-shot
+command. It stayed on for the one-shot inspect, the apply and the separate post-apply inspect, and was stopped at 18:26Z (stopped 18:26:35Z).
+
+One-shot `--phase inspect` (SSM `eba622d4-25d4-4a14-af44-3127e0550c67`, Success, response code 0, 18:25:10Z to 18:25:21Z, run
+`6861e5a5-35e6-4661-9314-d7436a8a2f1a`): steps pin, source, inspect and contracts ok, live `d898ee1d…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`, `claim_settlements_column_only_select_roles` 0); nothing written. One-shot
+`--phase apply` (SSM `85a01ba0-d22a-470a-a02d-2af041bd99be`, AWS-RunShellScript, 2026-12-05T18:25:31.425Z to 18:25:42.425Z, Success, response code 0, run
+`62eef45c-0957-4f2c-8908-c9f9c1f0a6cd`, one_use_id `sql182-prod-771fe384-5b40-465b-bb4d-98a76915aa2b`): all 11 steps ok; its inspect step read live
+`d898ee1d…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; receipt `d898ee1d…` → `a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa` (intended), result
+`applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, `claim_settlements.supplement_expected` intended. A separate
+read-only `--inspect` afterwards (SSM `52ba46d0-8fc6-44d6-9e06-25bb2d98c8a9`, Success, response code 0, 18:25:55Z to 18:25:58Z): `read_only` true,
+`source_ok` true, `pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live `a6be39ca…` equal to the intended hash.
+
+The apply output came back whole from SSM (18328 characters, under its 24000-character limit); the command also wrote it to
+`/var/tmp/os182-apply.out` on the runner. Observed: top-level `ok` true, `errors` `[]`, `details.manifest_deleted` true and
+`details.not_observed_by_this_run` naming only the SSM command id and `source_staged_by` (both added in the pin). The pin's `applied` is
+`details.applied` with `source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256` and `migration_source_sha256` added from the same
+output, as for SQL 179 and SQL 180. `execute` is false again. Not verified: no `claim_settlements` row was read after the apply; the owner had
+not reported a production acceptance when this was recorded. SQL 181, which needs this column, is not applied in production.
 
 ## Fingerprint
 
