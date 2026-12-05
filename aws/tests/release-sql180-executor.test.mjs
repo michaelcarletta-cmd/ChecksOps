@@ -204,13 +204,14 @@ test('pin: SQL 180 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.predecessors, ['sql176']);
   assert.deepEqual(spec.supersedes, ['sql176']);
   for (const absent of ['runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
-  // Only SQL 180 supersedes SQL 176; no refuse_after is added to SQL 176 (re-running it only puts back its own text);
-  // nothing supersedes, refuses after or depends on SQL 180.
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql176')), [KEY]);
+  // SQL 180 and SQL 181 (its aws_push_outbox_claim, none of SQL 180's objects) supersede SQL 176; no refuse_after is
+  // added to SQL 176 (re-running it only puts back its own text); nothing supersedes or refuses after SQL 180, and only
+  // SQL 181 depends on it (aws_push_short_name, aws_push_insured_from_payee_line; release-sql181-executor.test.mjs).
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql176')), [KEY, 'sql181']);
   assert.equal(RELEASE_SQL_SPECS.sql176.refuse_after, undefined);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
-    || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
+    || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)), []);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql181']);
   // No release migration but SQL 176 defines the five replaced functions; none defines the new ones or the trigger.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];

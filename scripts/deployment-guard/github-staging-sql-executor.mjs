@@ -184,6 +184,7 @@ export const MIGRATIONS = Object.freeze({
   'sql178-partner-shared-check-messages': RELEASE_2026_10_17_PENDING_SQL_PINS.sql178,
   'sql179-checkalt-tenant-business-unit': RELEASE_2026_10_17_PENDING_SQL_PINS.sql179,
   'sql180-push-notification-names': RELEASE_2026_10_17_PENDING_SQL_PINS.sql180,
+  'sql181-push-outstanding-reminders': RELEASE_2026_10_17_PENDING_SQL_PINS.sql181,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;

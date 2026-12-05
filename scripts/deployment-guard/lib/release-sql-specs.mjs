@@ -11591,6 +11591,175 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.moov_invoices"
     ]
   },
+  // SQL 181 (owner 2026-12-05: "I also want notifications for claim check files that are in outstanding. If there is a
+  // claim check file that has outstanding money for more than 30 days, a notification should be sent to all users and
+  // partners with the customer name and the subject line, advising there is outstanding funds for that claim"; then 30
+  // days from the last check, again every 30 days, partners with an active share, "Outstanding deductible is for
+  // contractors only to show"): outstanding-funds reminders. One new table, public.push_outstanding_runs (the days the
+  // scan ran; RLS on, no policy, no grant to anyone but the owner, default privileges included, as SQL 176's push_outbox),
+  // its primary key; three new functions, all EXECUTE for the owner only: aws_push_claim_customer(uuid, uuid) (sql,
+  // STABLE, invoker), aws_push_outstanding_scan(timestamptz) and aws_push_outstanding_daily() (plpgsql, VOLATILE,
+  // SECURITY DEFINER, search_path = public, row_security = off). Replaced in place, SQL 176's and defined by no other
+  // release migration: aws_push_outbox_claim(integer), with SQL 176's attributes, result and ACL (the file repeats the
+  // REVOKE from PUBLIC and the GRANT to checksops) and SQL 176's body after one call to aws_push_outstanding_daily(). The
+  // fingerprint is the catalog (bodies, attributes, ACLs, the table's columns, RLS, constraints, indexes and grants), never
+  // a row, so it does not depend on the time of day the daily gate (9:00 America/New_York) reads. Predecessors SQL 176 (the
+  // outbox, aws_push_enqueue, aws_push_money_text and the function this file replaces) and SQL 180 (aws_push_short_name,
+  // aws_push_insured_from_payee_line); SQL 181 supersedes SQL 176 too, so after SQL 181 SQL 176 counts as applied only
+  // while every other object of its own still matches: its table, its other functions and its five triggers as SQL 176
+  // renders them, its five trigger functions as SQL 180 renders them and aws_push_outbox_claim as SQL 181 renders it
+  // (staging pin superseded_intended_sha256.sql176, both replacements composed on SQL 176's intended state; SQL 180's own
+  // value for SQL 176 names SQL 176's claim and stops matching by design). No refuse_after is added to SQL 176 or SQL 180:
+  // re-running SQL 176 only puts back its own claim (no reminders), which fails closed. tenants.company_type (SQL 175) is a
+  // column prerequisite, not a predecessor (as the file checks it). Prerequisites: the file's own
+  // sql181_prerequisite_missing list. definer_writes: the existing relations the DEFINER functions read past RLS as their
+  // owner (row_security off, inherited by the invoker helper they call): device_push_tokens and tenant_users (the claim and
+  // aws_push_enqueue), tenants, claims, check_intake_items, check_payees, shared_checks and claim_settlements (the scan);
+  // push_outbox and push_outstanding_runs are owned by the login. No trigger, policy, column or data change on any
+  // existing table; no altered relation.
+  sql181: {
+    "key": "sql181",
+    "label": "SQL 181",
+    "choice": "sql181-push-outstanding-reminders",
+    "production_pin_rel": "ops/deployment-guard/sql181-push-outstanding-reminders-production-apply.json",
+    "script": "sql181-push-outstanding-reminders-production-apply",
+    "prerequisites": [
+      "public.push_outbox",
+      "public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)",
+      "public.aws_push_money_text(bigint)",
+      "public.aws_push_outbox_claim(integer)",
+      "public.aws_push_short_name(text)",
+      "public.aws_push_insured_from_payee_line(text)",
+      "public.device_push_tokens",
+      "public.tenants",
+      "public.tenant_users",
+      "public.claims",
+      "public.check_intake_items",
+      "public.check_payees",
+      "public.shared_checks",
+      "public.claim_settlements",
+      "column public.tenants.id",
+      "column public.tenants.company_type",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.claims.id",
+      "column public.claims.claim_number",
+      "column public.claims.policyholder_name",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.claim_id",
+      "column public.check_intake_items.amount",
+      "column public.check_intake_items.created_at",
+      "column public.check_intake_items.payee_line",
+      "column public.check_payees.check_id",
+      "column public.check_payees.payee_name",
+      "column public.check_payees.payee_type",
+      "column public.shared_checks.check_id",
+      "column public.shared_checks.source_tenant_id",
+      "column public.shared_checks.target_tenant_id",
+      "column public.shared_checks.revoked_at",
+      "column public.claim_settlements.id",
+      "column public.claim_settlements.claim_id",
+      "column public.claim_settlements.replacement_cost_value",
+      "column public.claim_settlements.non_recoverable_depreciation",
+      "column public.claim_settlements.deductible",
+      "column public.claim_settlements.other_structures_rcv",
+      "column public.claim_settlements.other_structures_non_recoverable_depreciation",
+      "column public.claim_settlements.other_structures_deductible",
+      "column public.claim_settlements.pwi_rcv",
+      "column public.claim_settlements.pwi_non_recoverable_depreciation",
+      "column public.claim_settlements.personal_property_rcv",
+      "column public.claim_settlements.personal_property_non_recoverable_depreciation",
+      "column public.claim_settlements.ale_rcv",
+      "column public.claim_settlements.ale_non_recoverable_depreciation",
+      "column public.claim_settlements.supplement_expected"
+    ],
+    "predecessors": [
+      "sql176",
+      "sql180"
+    ],
+    "supersedes": [
+      "sql176"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_push_claim_customer(uuid, uuid)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_outstanding_scan(timestamp with time zone)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_outstanding_daily()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_outbox_claim(integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(outbox_id uuid, kind text, title text, body text, data jsonb, devices jsonb)"
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.push_outstanding_runs",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          [
+            "run_date",
+            "date",
+            true,
+            null
+          ],
+          [
+            "ran_at",
+            "timestamp with time zone",
+            true,
+            "now()"
+          ],
+          [
+            "queued",
+            "integer",
+            false,
+            null
+          ]
+        ],
+        "constraints": [
+          [
+            "push_outstanding_runs_pkey",
+            "PRIMARY KEY (run_date)"
+          ]
+        ],
+        "indexes": [
+          [
+            "push_outstanding_runs_pkey",
+            "CREATE UNIQUE INDEX push_outstanding_runs_pkey ON public.push_outstanding_runs USING btree (run_date)"
+          ]
+        ],
+        "acl": []
+      }
+    ],
+    "definer_writes": [
+      "public.device_push_tokens",
+      "public.tenant_users",
+      "public.tenants",
+      "public.claims",
+      "public.check_intake_items",
+      "public.check_payees",
+      "public.shared_checks",
+      "public.claim_settlements"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
