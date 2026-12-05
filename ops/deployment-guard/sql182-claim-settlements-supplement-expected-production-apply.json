@@ -1,8 +1,8 @@
 {
   "id": "sql182-claim-settlements-supplement-expected-production-apply",
   "migration": "sql182",
-  "authorization": "Owner approved 2026-12-05 (the owner's words of 2026-12-05: \"Option 1\", \"Proceed with the SQL 182 staging steps\", \"Merge 2211 when green\", \"Proceed with the SQL 182 production inspect\" and, approving this pin change, \"Proceed with the SQL 182 production pin\", none of them the run-time words for a production apply run; the change itself is reviewed and merged by the owner): production apply of SQL 182 after the staging apply below (production d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593 -> a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa); execute true takes effect only when the owner reviews and merges this change. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-05; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 182 production pin change on 2026-12-05 in the words \"Option 1\", \"Proceed with the SQL 182 staging steps\", \"Merge 2211 when green\", \"Proceed with the SQL 182 production inspect\" and \"Proceed with the SQL 182 production pin\" (on the staging apply run 47545906639; d898ee1d -> a6be39ca, #2213, merged to main as 663e4571d on the owner's \"Merge 2213 when green\") and the one apply run recorded in applied (workstream prod-sql182-claim-settlements-supplement-expected-20261205, from main 663e4571d, the merge of #2213) in the owner's message \"Run the SQL 182 production apply, ADD_SUPPLEMENT_EXPECTED\", which was passed to it verbatim as the approval statement. That approval covered that one run only.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -58,5 +58,222 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47545906639",
     "basis": "Guarded staging SQL executor apply of sql182-claim-settlements-supplement-expected, run 47545906639 (job 145754349329, 2026-12-05, main 3858172d4, wave 74, staging pin PR #2211), under the owner's words \"Proceed with the SQL 182 staging steps\", on the executor redeployed by deploy run 47545603525 (after executor inspect run 47545233361; CodeSha256 1VBjheSw... -> ogg7EWaR..., RevisionId 1f0522d7-cec2-437b-8921-0ff3c46596fb), from the staging pre-state read by read-live run 47540396057 (d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593; main 0e08d8ac1 after executor inspect run 47539684479 and deploy run 47540046913, CodeSha256 8wZ/h/al... -> 1VBjheSw...): receipt result applied, before d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593, after a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa == intended. Read-live run 47546208304 then reported already_applied true, precondition_failures [], prerequisites_missing [], live a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa. The behavior (the column added as numeric(12,2) NOT NULL DEFAULT 0, every existing row reading 0, the refusals) is covered on PostgreSQL 16 by aws/tests/sql182-claim-settlements-supplement-expected-pg.test.mjs, and through the executor by aws/tests/release-sql182-executor.test.mjs. SQL 181's staging read-live run 47546582009 then found the column (prerequisites_missing []). No separate staging record PR: these staging runs are recorded here and in ops/production-sql-182-apply.md by the production pin PR. Production's pre-state (production_inspect) equals staging's, so staging accepted exactly the production transition. The same file bytes (source_sha256) are pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-05",
+    "result": "applied",
+    "source_commit": "663e4571d4a5bcbfdd2f61aafa6f654661ee345c",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-663e4571d4a5bcbfdd2f61aafa6f654661ee345c.tar.gz",
+      "sha256": "5f7ecaf8428383757aa0592dcb6facfd2aa71af64883cc5b2978383580f528b3"
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 47552404548 (staged main 663e4571d4a5bcbfdd2f61aafa6f654661ee345c; TARBALL_SHA256 5f7ecaf8428383757aa0592dcb6facfd2aa71af64883cc5b2978383580f528b3, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "c4b0ad97c3d39c1643b8cd4d1d57152b4334ea883cca9b15d0588e73899f4eab",
+    "migration_source_sha256_note": "The one-shot source step checked the pinned migration file in the tarball against source_sha256 (step source ok).",
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql182-claim-settlements-supplement-expected-20261205",
+    "one_use_id": "sql182-prod-771fe384-5b40-465b-bb4d-98a76915aa2b",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Run the SQL 182 production apply, ADD_SUPPLEMENT_EXPECTED",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql182; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "inspect_ssm_command_id": "eba622d4-25d4-4a14-af44-3127e0550c67",
+    "apply_ssm_command_id": "85a01ba0-d22a-470a-a02d-2af041bd99be",
+    "post_apply_inspect_ssm_command_id": "52ba46d0-8fc6-44d6-9e06-25bb2d98c8a9",
+    "one_shot_run_id": "62eef45c-0957-4f2c-8908-c9f9c1f0a6cd",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql182_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect. Recorded from the one-shot's JSON output in full: the apply command's stdout came back from SSM whole (18328 characters, under its 24000-character limit), and the command also wrote the one-shot's output to /var/tmp/os182-apply.out on the runner (outside the extracted tree, which the trap removed). So the whole output was observed: top-level ok true, code null, message null, errors [], details.ok true, all 11 steps ok, details.manifest_deleted true, details.not_observed_by_this_run lists only the SSM command id and source_staged_by (both added here). Pre-apply inspect: one-shot --phase inspect SSM eba622d4-25d4-4a14-af44-3127e0550c67 (Success, response code 0, 2026-12-05T18:25:10.268Z to 18:25:21.268Z, run 6861e5a5-35e6-4661-9314-d7436a8a2f1a, approval statement the owner's same words, steps pin, source, inspect and contracts ok, nothing written, output returned whole) read live d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593 (live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures [], counts.claim_settlements_column_only_select_roles 0); the apply command (SSM 85a01ba0-d22a-470a-a02d-2af041bd99be, AWS-RunShellScript, Success, response code 0, 2026-12-05T18:25:31.425Z to 18:25:42.425Z) was sent only after that result was read; its own inspect step read the same pre-state before the apply step. Source staged by transfer run 47552404548 (jobs package 145774853024, contracts 145774985885 and upload 145775052685, all success; main 663e4571d4a5bcbfdd2f61aafa6f654661ee345c, the merge of #2213, the pin change; TARBALL_SHA256 5f7ecaf8428383757aa0592dcb6facfd2aa71af64883cc5b2978383580f528b3; the tarball passed sha256sum -c on the runner before each command and SOURCE_COMMIT matched). Runner: found stopped; started at 18:14:55Z (SSM Online 18:15:41Z). One AWS-queued SSM document was still listed in progress: AmazonInspector2-ConfigureInspectorSsmPlugin 38b98352-a60b-49e6-bede-dd47fd498307, queued at 17:43:27Z while the runner was on for the production inspect and left when it was stopped; its only invocation (on the runner) had ended Failed, so nothing was executing, and the SQL commands were sent from 18:25Z (as for SQL 180, where 77b4b883 stayed listed the same way). Root volume 28% used (16G, 4.4G used) before each one-shot command. It stayed on for the --phase inspect, the apply and the separate post-apply inspect, and was stopped at 18:26Z (stopped 18:26:35Z); it is stopped. Post-apply inspect (the one-shot's own): live a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa (intended), already_applied true, precondition_failures [], claim_settlements.supplement_expected intended, counts.claim_settlements_column_only_select_roles 0, predecessors {}. Separate post-apply read-only inspect: the tool's --inspect, SSM 52ba46d0-8fc6-44d6-9e06-25bb2d98c8a9 (Success, response code 0, 2026-12-05T18:25:55.487Z to 18:25:58.487Z, from the same tarball, SOURCE_COMMIT matched, output returned whole): read_only true, source_ok true, pin_execute true, already_applied true, precondition_failures [], live_definition_sha256 equal to intended_replacement_sha256, current_user checksops_admin. Production acceptance: not reported by the owner when this was recorded. Not verified: no row of claim_settlements was read or written after the apply; no API or SPA change is part of this pin. SQL 181, which requires this column, is not applied in production (its production pin is pending).",
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 663e4571d4a5bcbfdd2f61aafa6f654661ee345c (production-sql-one-shot 62eef45c-0957-4f2c-8908-c9f9c1f0a6cd, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 663e4571d4a5bcbfdd2f61aafa6f654661ee345c (production-sql-one-shot 62eef45c-0957-4f2c-8908-c9f9c1f0a6cd, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 663e4571d4a5bcbfdd2f61aafa6f654661ee345c (production-sql-one-shot 62eef45c-0957-4f2c-8908-c9f9c1f0a6cd, node --test)"
+      }
+    },
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "claim_settlements_column_only_select_roles": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "claim_settlements.supplement_expected",
+            "state": "absent"
+          }
+        ],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "claim_settlements_column_only_select_roles": 0
+        }
+      }
+    },
+    "manifest_sha256": "9078b49164326b96161c9713a8f987e795c8c5593bbbf0547f0caaa4b88c5bd9",
+    "receipt": {
+      "migration": "sql182",
+      "workstream": "prod-sql182-claim-settlements-supplement-expected-20261205",
+      "commit": "663e4571d4a5bcbfdd2f61aafa6f654661ee345c",
+      "sql_file": "aws/workflows/sql/182_claim_settlements_supplement_expected.sql",
+      "before_hash": "d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593",
+      "after_hash": "a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa",
+      "release_sql_inspect": {
+        "live_definition_sha256": "a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "claim_settlements.supplement_expected",
+            "state": "intended"
+          }
+        ],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "claim_settlements_column_only_select_roles": 0
+        }
+      },
+      "unrelated_catalog_sha256": "2b1ed9943ca9aac6427a79abc3a9f4b05bfd3d1fe927fec3f732afabfece1ce3",
+      "unrelated_catalog_counts": {
+        "relations": 915,
+        "columns": 3631,
+        "constraints": 2319,
+        "policies": 482,
+        "functions": 1418,
+        "indexes": 672,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 198,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47545906639",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "claim_settlements_column_only_select_roles": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "claim_settlements.supplement_expected",
+            "state": "intended"
+          }
+        ],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "claim_settlements_column_only_select_roles": 0
+        }
+      }
+    }
+  },
+  "production_evidence": {
+    "2026-12-05 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql182-claim-settlements-supplement-expected-20261205, main 663e4571d (tarball 5f7ecaf8…, transfer run 47552404548, migration source c4b0ad97… == pin), owner-approved run (approval statement \"Run the SQL 182 production apply, ADD_SUPPLEMENT_EXPECTED\"), pre-apply --phase inspect SSM eba622d4-25d4-4a14-af44-3127e0550c67 (live d898ee1d…, live_matches_expected true, precondition_failures []), apply SSM 85a01ba0-d22a-470a-a02d-2af041bd99be (Success, 18:25:31Z to 18:25:42Z), run_id 62eef45c-0957-4f2c-8908-c9f9c1f0a6cd, one_use_id sql182-prod-771fe384-5b40-465b-bb4d-98a76915aa2b: every step ok; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok (see applied.contract_results); manifest 9078b491…; d898ee1d… -> a6be39ca…, result applied; post-apply inspect already_applied true, precondition_failures [], claim_settlements.supplement_expected intended. A separate read-only --inspect afterwards (SSM 52ba46d0-8fc6-44d6-9e06-25bb2d98c8a9) reported already_applied true, precondition_failures [] and live a6be39ca… == intended. The apply command's stdout came back from SSM whole (18328 characters), so manifest_deleted (true), the top-level errors list ([]) and every block were observed. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
