@@ -11760,6 +11760,51 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.claim_settlements"
     ]
   },
+  // SQL 182 (owner 2026-12-05, "Option 1"): public.claim_settlements.supplement_expected, numeric(12,2) NOT NULL DEFAULT
+  // 0 as supabase/migrations/20260607000000_claim_check_tracking.sql defined it and the website already reads it. The
+  // AWS databases never had it: SQL 181's staging read-live (run 47529251184) reported prerequisites_missing column
+  // public.claim_settlements.supplement_expected, so SQL 182 is applied before SQL 181 in each environment. Type and
+  // default as format_type and pg_get_expr print them. No column grant: nothing writes the column (the settlement writer
+  // and SQL 53 name only the category amounts), and a table-level SELECT covers a new column; the file refuses when
+  // checksops or authenticated reads the table through column grants only (sql182_column_level_select), and the count
+  // claim_settlements_column_only_select_roles reports that case in the inspect beforehand (reported, not a stop of its
+  // own; the file's refusal is the stop). No predecessor: claim_settlements came from the restored database, no AWS
+  // migration fingerprints its columns, so SQL 182 supersedes nothing. Prerequisites: the file's own
+  // sql182_prerequisite_missing list. altered_relations: ALTER TABLE needs the table's owner.
+  sql182: {
+    "key": "sql182",
+    "label": "SQL 182",
+    "choice": "sql182-claim-settlements-supplement-expected",
+    "production_pin_rel": "ops/deployment-guard/sql182-claim-settlements-supplement-expected-production-apply.json",
+    "script": "sql182-claim-settlements-supplement-expected-production-apply",
+    "prerequisites": [
+      "public.claim_settlements",
+      "column public.claim_settlements.claim_id"
+    ],
+    "predecessors": [],
+    "counts": {
+      "claim_settlements_column_only_select_roles": {
+        "requires": [
+          "public.claim_settlements"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_roles r WHERE r.rolname IN ('checksops', 'authenticated') AND NOT pg_catalog.has_table_privilege(r.oid, 'public.claim_settlements'::pg_catalog.regclass, 'SELECT') AND pg_catalog.has_any_column_privilege(r.oid, 'public.claim_settlements'::pg_catalog.regclass, 'SELECT')"
+      }
+    },
+    "functions": [],
+    "added_columns": [
+      {
+        "table": "public.claim_settlements",
+        "column": "supplement_expected",
+        "type": "numeric(12,2)",
+        "notnull": true,
+        "default": "0",
+        "acl": []
+      }
+    ],
+    "altered_relations": [
+      "public.claim_settlements"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

@@ -1,0 +1,62 @@
+{
+  "id": "sql182-claim-settlements-supplement-expected-production-apply",
+  "migration": "sql182",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/182_claim_settlements_supplement_expected.sql",
+  "migration_id": "182_claim_settlements_supplement_expected",
+  "staging_pin_commit": "4ab5e9cdfefc36bc7fc513b88d4f2cb03cdd9d16",
+  "source_sha256": "c4b0ad97c3d39c1643b8cd4d1d57152b4334ea883cca9b15d0588e73899f4eab",
+  "function_identities": [],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa",
+  "authorization_phrase": "ADD_SUPPLEMENT_EXPECTED",
+  "predecessors": [],
+  "order_note": "No predecessor; applied before SQL 181 in each environment (SQL 181 requires the column: its file refuses with 55000 sql181_prerequisite_missing and the engine's prerequisites_present fails without it; SQL 181's staging read-live, guarded-staging-sql-executor run 47529251184, reported prerequisites_missing [\"column public.claim_settlements.supplement_expected\"]). Owner 2026-12-05, \"Option 1\": add the missing column. The column was only ever added by supabase/migrations/20260607000000_claim_check_tracking.sql (DECIMAL(12,2) NOT NULL DEFAULT 0); no AWS migration created it. The website already reads it (src/lib/claimLedgerTotals.ts and the ledger cards) and treats a missing value as 0; every existing row reads 0 after the apply, so no figure changes. New object: the column public.claim_settlements.supplement_expected (numeric(12,2) NOT NULL DEFAULT 0, no column grant). No function, policy, trigger, constraint, RLS setting or grant change; no row is written. No grant: nothing writes the column (aws/functions/api/write-claim-settlement.mjs and SQL 53's save_claim_settlement_breakdown name only the category amounts), and a table-level SELECT covers a new column. The file refuses (55000) sql182_prerequisite_missing (the table or its claim_id column), sql182_unexpected_column (a supplement_expected that is not numeric(12,2) NOT NULL DEFAULT 0; the engine's added_columns_absent_or_intended) and sql182_column_level_select (checksops or authenticated reading the table through column grants only, where a new column would be unreadable; reported by the inspect beforehand as counts.claim_settlements_column_only_select_roles, which must be 0). A column already exactly as the Supabase migration made it reads as intended (already_applied true): then no apply is needed. The applying login must own claim_settlements (altered_relations_owned_by_login: ALTER TABLE needs the owner). Expected pre-state in both environments: the column absent (release sql182 v1: d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593, releaseStateHash('sql182', {}), read back on PostgreSQL 16 by aws/tests/release-sql182-executor.test.mjs). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql182-claim-settlements-supplement-expected-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql182-claim-settlements-supplement-expected",
+    "one_shot_migration": "sql182",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-182-apply.md",
+    "tests": [
+      "aws/tests/release-sql182-executor.test.mjs",
+      "aws/tests/release-sql182-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql182-claim-settlements-supplement-expected-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 182: sql182-claim-settlements-supplement-expected-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql182-claim-settlements-supplement-expected); production-sql-one-shot.mjs --migration sql182. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the column's type, NOT NULL, default and column ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 182 yet. Expected: prerequisites_missing [], predecessors {}, the column absent, counts.claim_settlements_column_only_select_roles 0, already_applied false. Expected release-engine fingerprint of that pre-state under sql182: d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593 (releaseStateHash('sql182', {}), read back on PostgreSQL 16 by aws/tests/release-sql182-executor.test.mjs). If production already has the column exactly as the Supabase migration made it, the inspect reads the intended fingerprint a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa with already_applied true: record that and retire the pin without an apply, in its own reviewed change. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state is neither (a supplement_expected of another shape), prerequisites_missing is not [], the count is not 0 or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa",
+    "note": "public.claim_settlements.supplement_expected exists as numeric(12,2) NOT NULL DEFAULT 0 with no column grant; every existing row reads 0. No other table, column, constraint, index, trigger, function, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql182', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 182 (choice sql182-claim-settlements-supplement-expected) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql182-claim-settlements-supplement-expected-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

@@ -50,6 +50,15 @@ column prerequisite, not a predecessor.
 wave 73 when approved (wave 72 is SQL 180's, the predecessor, which must be applied in staging first; wave 65 stays
 SQL 173's, still pending).
 
+**SQL 182 first (2026-12-05).** SQL 181's first staging read-live (guarded staging SQL executor run 47529251184, main
+`a0b7b0b6`, after executor inspect run 47528632298 and deploy run 47528928084) read the derived pre-state
+(`576c19ee…`, predecessors `{ sql176: true, sql180: true }`) but stopped on `precondition_failures`
+`["prerequisites_present"]`: `prerequisites_missing` `["column public.claim_settlements.supplement_expected"]`. The AWS
+databases never had that column (only `supabase/migrations/20260607000000_claim_check_tracking.sql` added it). The
+owner chose to add it (2026-12-05, "Option 1"): SQL 182 (`ops/production-sql-182-apply.md`) adds
+`claim_settlements.supplement_expected` and is applied before SQL 181 in each environment. Nothing in SQL 181's file,
+spec or pins changes; after SQL 182 is applied, SQL 181's staging read-live is run again.
+
 ## Fingerprint
 
 Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql181` in
