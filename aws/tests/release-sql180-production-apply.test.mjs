@@ -158,7 +158,7 @@ test('pin: the release pin shape, pending, in step with the staging pin, the one
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql180-push-notification-names-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql180-production-apply"\]/);
-  assert.match(rows, /sql177, sql178, sql179, sql180\)/);
+  assert.match(rows, /sql177, sql178, sql179, sql180, sql181\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql180-executor.test.mjs', 'aws/tests/release-sql180-production-apply.test.mjs', 'aws/tests/sql180-push-notification-names-pg.test.mjs']) {
@@ -185,11 +185,16 @@ test('order: predecessor SQL 176, whose five push trigger functions are replaced
   for (const absent of ['tables', 'policies', 'views', 'table_privileges', 'column_acl', 'dropped_functions', 'acl_functions', 'indexes', 'added_columns', 'constraints', 'altered_columns', 'dropped_triggers', 'dropped_policies']) {
     assert.equal(spec[absent], undefined, absent);
   }
-  // No other release migration names a new function or the trigger; only SQL 176 defines the five replaced functions.
+  // No other release migration names a new function or the trigger, except SQL 181, which requires two of the helpers
+  // (prerequisites only; predecessor SQL 180, aws/tests/release-sql181-*.test.mjs); only SQL 176 defines the five
+  // replaced functions.
+  assert.deepEqual(RELEASE_SQL_SPECS.sql181.predecessors, ['sql176', KEY]);
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
+    const named = key === 'sql181' ? { ...other, prerequisites: other.prerequisites.filter((p) => !['public.aws_push_short_name(text)',
+      'public.aws_push_insured_from_payee_line(text)'].includes(p)) } : other;
     for (const name of ['aws_push_short_name', 'aws_push_insured_from_payee_line', 'aws_push_check_customer', 'aws_push_on_invoice_paid', 'aws_push_invoice_paid']) {
-      assert.ok(!JSON.stringify(other).includes(name), `${key} ${name}`);
+      assert.ok(!JSON.stringify(named).includes(name), `${key} ${name}`);
     }
     for (const fn of REPLACED) assert.ok(!(other.functions || []).some((f) => f.identity === fn) || key === 'sql176', `${key} ${fn}`);
   }
@@ -209,7 +214,7 @@ test('order: predecessor SQL 176, whose five push trigger functions are replaced
   assert.match(runbook, /\*\*Status:\*\* tooling built; staging and production pins pending \(`execute: false`\)\. Nothing applied or read\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql180` \|/);
-  assert.match(oneShot, /`sql178`, `sql179`, `sql180`\) \|/);
+  assert.match(oneShot, /`sql178`, `sql179`, `sql180`, `sql181`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql180-push-notification-names-production-apply\.mjs --inspect/);
 });
 

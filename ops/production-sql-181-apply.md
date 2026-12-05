@@ -1,0 +1,123 @@
+# Production SQL 181 (outstanding-funds reminders every 30 days after a claim's last check)
+
+| key | file | what it does |
+|---|---|---|
+| `sql181` | `aws/workflows/sql/181_push_outstanding_reminders.sql` (sha256 `f7af3baa709e768be276f2dff25c7cb33b3e4df974ab89c58a3c00bd88ab88e8`) | Refuses without `push_outbox`, SQL 176's `aws_push_enqueue(...)`, `aws_push_money_text(bigint)` and `aws_push_outbox_claim(integer)`, SQL 180's `aws_push_short_name(text)` and `aws_push_insured_from_payee_line(text)`, `device_push_tokens` and every table and column it reads, `tenants.company_type` (SQL 175) among them (`55000 sql181_prerequisite_missing`), and with a `push_outstanding_runs` of other columns (`55000 sql181_unexpected_table`). Then creates `push_outstanding_runs`, three owner-only functions, and replaces SQL 176's `aws_push_outbox_claim(integer)` in place. |
+
+**Why.** Owner 2026-12-05: "I also want notifications for claim check files that are in outstanding. If there is a
+claim check file that has outstanding money for more than 30 days, a notification should be sent to all users and
+partners with the customer name and the subject line, advising there is outstanding funds for that claim". Then: 30
+days from the last check; again every 30 days until all funds are received; partners are the companies the claim's
+checks are actively shared with; "Outstanding deductible is for contractors only to show".
+
+**What it changes.**
+- New `public.push_outstanding_runs` (`run_date date` primary key, `ran_at timestamptz NOT NULL DEFAULT now()`,
+  `queued integer`): the days (America/New_York) the scan ran. RLS on, no policy, no grant to anyone but the owner
+  (default privileges included), as SQL 176's `push_outbox`.
+- New `aws_push_claim_customer(uuid, uuid)` (sql, STABLE, invoker, `search_path` public): the reminder's title.
+- New `aws_push_outstanding_scan(timestamptz)` and `aws_push_outstanding_daily()` (plpgsql, VOLATILE, SECURITY
+  DEFINER, `search_path` public, `row_security` off): the scan that queues the reminders due at a time, and the
+  once-a-day gate (from 9:00 America/New_York). All three new functions: owner EXECUTE only.
+- SQL 176's `aws_push_outbox_claim(integer)`: replaced in place with SQL 176's attributes, result and grant
+  (checksops and owner EXECUTE; the file repeats the REVOKE from PUBLIC and the GRANT to checksops) and SQL 176's body
+  after one call to `aws_push_outstanding_daily()` inside an exception handler (WARNING
+  `sql181_outstanding_scan_failed`): a failing scan never fails the sender's claim.
+
+Not changed: `push_outbox` (the reminders are ordinary rows of kind `money`), SQL 176's other functions and
+triggers, SQL 180's functions and trigger, any other table, column, constraint, policy, RLS setting or grant; no row
+written by the apply. The push sender (`aws/functions/api/push-sender.mjs`) calls `aws_push_outbox_claim` every
+minute as before: no Lambda or SPA change is part of this pin.
+
+**Time of day.** The fingerprint is the catalog only (function bodies, attributes and ACLs; the table's columns, RLS,
+constraint, index and grants), never a row of `push_outstanding_runs` or `push_outbox`, so inspect, apply and
+read-live do not depend on the time of day the daily gate reads. The engine runs no function the file defines.
+
+**Predecessors.** SQL 176 (the outbox, its enqueue and money-text functions and the claim this file replaces) and SQL
+180 (`aws_push_short_name`, `aws_push_insured_from_payee_line`). SQL 181 supersedes SQL 176 too, so after SQL
+181, SQL 176 counts as applied only while every other object of its own still matches: its outbox, its other functions
+and its five triggers as SQL 176 renders them, its five trigger functions as SQL 180 renders them and
+`aws_push_outbox_claim` as SQL 181 renders it (staging pin `superseded_intended_sha256.sql176`
+`2cb3c799d8427c816b8f549f6d7baadd7d664ff52d761650927652c2057f34c0`: SQL 176's intended state with both replacements
+composed, as SQL 175's value for SQL 102 composes SQL 154's guard). SQL 180's own value for SQL 176
+(`5749f338affeeeaf49d6d3779ed5b233e04861b2c6600f782d7fafa6a0dd0dfc`) names SQL 176's claim and stops matching once
+SQL 181 is applied, by design; it is not changed. SQL 176's own intended value
+(`79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e`) names SQL 176's text. SQL 180 is not superseded:
+SQL 181 replaces none of its objects. No refuse-after marker is added to SQL 176 or SQL 180: re-running SQL 176 after
+SQL 181 only puts back SQL 176's claim (no reminders) until SQL 181 is re-run. `tenants.company_type` (SQL 175) is a
+column prerequisite, not a predecessor.
+
+**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
+wave 73 when approved (wave 72 is SQL 180's, the predecessor, which must be applied in staging first; wave 65 stays
+SQL 173's, still pending).
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql181` in
+`release-sql-specs.mjs`). Intended `8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19`:
+
+```
+release sql181 v1
+function public.aws_push_claim_customer(uuid, uuid): lang=sql vol=s parallel=u secdef=false result=text config=search_path=public prosrc=f70d0ff574f537a39c44920cf19168cbc3c0916eec09a255c8ec27e179b7182b acl=owner EXECUTE
+function public.aws_push_outstanding_scan(timestamp with time zone): lang=plpgsql vol=v parallel=u secdef=true result=integer config=row_security=off;search_path=public prosrc=9064907993b3dc62dfb01dfbd64c3f39154f2af940499bd1b25f09375fd1baea acl=owner EXECUTE
+function public.aws_push_outstanding_daily(): lang=plpgsql vol=v parallel=u secdef=true result=void config=row_security=off;search_path=public prosrc=8a422bf5c8645041cbaf7baf7d572d25ea405d73749b8a8bc90904d450bb6707 acl=owner EXECUTE
+function public.aws_push_outbox_claim(integer): lang=plpgsql vol=v parallel=u secdef=true result=TABLE(outbox_id uuid, kind text, title text, body text, data jsonb, devices jsonb) config=row_security=off;search_path=public prosrc=9173a3cba5dbe7136203c16997a5b319c83b1e6540d10922e5eb635114bc2a76 acl=checksops EXECUTE;owner EXECUTE
+table public.push_outstanding_runs: kind=r rls=true forced=false
+table public.push_outstanding_runs column run_date: date notnull=true default=- acl=
+table public.push_outstanding_runs column ran_at: timestamp with time zone notnull=true default=28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f acl=
+table public.push_outstanding_runs column queued: integer notnull=false default=- acl=
+table public.push_outstanding_runs constraint push_outstanding_runs_pkey: 777a63b1158682e0c390c212cda87004fe4bcda5527203e8f0e40a325cb5a975 validated=true
+table public.push_outstanding_runs index push_outstanding_runs_pkey: cc1f1bb85e3ef1ed6d5da7d072ac5fd86f6c8f865cafba5bf326123d07b69af9
+table public.push_outstanding_runs policies: 
+table public.push_outstanding_runs triggers: 
+table public.push_outstanding_runs acl: 
+```
+
+**Expected pre-state (both environments).** `aws_push_outbox_claim(integer)` as SQL 176 left it, the three new
+functions and `push_outstanding_runs` absent (SQL 176 and SQL 180 applied):
+
+```
+release sql181 v1
+function public.aws_push_claim_customer(uuid, uuid): absent
+function public.aws_push_outstanding_scan(timestamp with time zone): absent
+function public.aws_push_outstanding_daily(): absent
+function public.aws_push_outbox_claim(integer): lang=plpgsql vol=v parallel=u secdef=true result=TABLE(outbox_id uuid, kind text, title text, body text, data jsonb, devices jsonb) config=row_security=off;search_path=public prosrc=b7f634d9a3a426d68e4a6f99f94fb5398b35d23ef4d0bd7d9f446287097e6ff6 acl=checksops EXECUTE;owner EXECUTE
+table public.push_outstanding_runs: absent
+```
+
+That is `576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea` (`releaseStateHash('sql181', { functions: SQL 176's claim })`,
+derived from SQL 176's bytes), read back on PostgreSQL 16 by `aws/tests/release-sql181-executor.test.mjs`. Each pin
+records its own environment's read; neither value is written into a pin before a run reads it. A pre-state other than
+this one is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present`; `predecessors_applied` (SQL 176 and SQL 180); `functions_owned_by_login`,
+`function_results_match` and `function_acl_replaceable` (the four functions, when present);
+`created_tables_absent_or_intended` (`push_outstanding_runs`); `definer_can_write_relations` on `device_push_tokens`, `tenant_users`,
+`tenants`, `claims`, `check_intake_items`, `check_payees`, `shared_checks` and `claim_settlements`.
+
+Post-conditions: the intended fingerprint; everything else in schema `public` unchanged. The tools roll back
+otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: SQL 180 applied in staging first (its own wave 72). The staging executor must carry SQL 181 (executor
+   package refresh through the guarded staging executor `deploy` mode, its own reviewed run; the package carries the
+   file and the spec). Then `read-live` for `sql181-push-outstanding-reminders`. Expected `already_applied` false,
+   `precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{ sql176: true, sql180: true }`,
+   live `576c19ee…`. Otherwise stop. Record `LIVE_DEFINITION_SHA256` in the staging pin
+   (`expected_live_definition_sha256`, owner-approved `authorization`, `execute: true`, wave 73) in a reviewed
+   change, `apply`, then `read-live` again.
+2. Production: SQL 180 applied in production first. With the owner's OK for that read, the read-only inspect on the
+   runner (`node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql181 … --phase inspect`). Expected
+   `precondition_failures` `[]`, live `576c19ee…`; otherwise stop. Record `production_inspect`, copy
+   `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in
+   `staging_acceptance`, set an owner-approved `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql181
+   --approval-scope sql181 … --phase apply` with the owner's words (authorization phrase `REMIND_OUTSTANDING_FUNDS`).
+4. Record the apply and retire the pin (`execute: false`).
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): a new numbered migration that puts back SQL
+176's `aws_push_outbox_claim` body and drops the three new functions and `push_outstanding_runs`.

@@ -1,0 +1,70 @@
+{
+  "id": "sql181-push-outstanding-reminders-production-apply",
+  "migration": "sql181",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/181_push_outstanding_reminders.sql",
+  "migration_id": "181_push_outstanding_reminders",
+  "staging_pin_commit": "67b44dcedb75fd06dbbc1ea999cb55234cd7f803",
+  "source_sha256": "f7af3baa709e768be276f2dff25c7cb33b3e4df974ab89c58a3c00bd88ab88e8",
+  "function_identities": [
+    "public.aws_push_claim_customer(uuid, uuid)",
+    "public.aws_push_outstanding_scan(timestamp with time zone)",
+    "public.aws_push_outstanding_daily()",
+    "public.aws_push_outbox_claim(integer)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19",
+  "authorization_phrase": "REMIND_OUTSTANDING_FUNDS",
+  "predecessors": [
+    "sql176",
+    "sql180"
+  ],
+  "order_note": "Predecessors SQL 176 and SQL 180; supersedes SQL 176 (owner 2026-12-05, \"I also want notifications for claim check files that are in outstanding. If there is a claim check file that has outstanding money for more than 30 days, a notification should be sent to all users and partners with the customer name and the subject line, advising there is outstanding funds for that claim\"; then 30 days from the last check, again every 30 days, partners with an active share, \"Outstanding deductible is for contractors only to show\"). SQL 181 replaces SQL 176's public.aws_push_outbox_claim(integer) in place with SQL 176's attributes, result and ACL (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off; checksops and owner EXECUTE) and SQL 176's body after one call to aws_push_outstanding_daily() inside an exception handler (WARNING sql181_outstanding_scan_failed). No other release migration defines it. New objects: public.push_outstanding_runs (run_date date primary key, ran_at timestamptz NOT NULL DEFAULT now(), queued integer; RLS on, no policy, no grant to anyone but the owner, default privileges included), the invoker helper aws_push_claim_customer(uuid, uuid) (sql, STABLE, search_path = public) and the SECURITY DEFINER aws_push_outstanding_scan(timestamptz) and aws_push_outstanding_daily() (plpgsql, VOLATILE, search_path = public, row_security = off), all owner EXECUTE only. The engine refuses SQL 181 (predecessors_applied) unless SQL 176 and SQL 180 read applied; after SQL 181, SQL 176 counts as applied only while its outbox, its other functions and its five triggers are as SQL 176 left them, its five trigger functions are SQL 180's and aws_push_outbox_claim is SQL 181's (staging pin superseded_intended_sha256.sql176 2cb3c799d8427c816b8f549f6d7baadd7d664ff52d761650927652c2057f34c0: SQL 176's intended state with both replacements composed; SQL 180's own value for SQL 176, 5749f338affeeeaf49d6d3779ed5b233e04861b2c6600f782d7fafa6a0dd0dfc, names SQL 176's claim and stops matching by design; SQL 176's own intended value 79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e names SQL 176's text). No refuse_after is added to SQL 176 or SQL 180: re-running SQL 176 after SQL 181 only puts back SQL 176's claim (no reminders) until SQL 181 is re-run. tenants.company_type (SQL 175) is a column prerequisite, not a predecessor. The file refuses (55000) sql181_prerequisite_missing (the outbox, SQL 176's enqueue, money_text and claim functions, SQL 180's short_name and insured_from_payee_line, device_push_tokens and every table and column it reads) and sql181_unexpected_table (a push_outstanding_runs with other columns). The applying login must own the replaced function (functions_owned_by_login) and reach device_push_tokens, tenant_users, tenants, claims, check_intake_items, check_payees, shared_checks and claim_settlements as the definer functions' owner past RLS (definer_can_write_relations). Expected pre-state in both environments (SQL 176 and SQL 180 applied): aws_push_outbox_claim as SQL 176 left it, the three new functions and push_outstanding_runs absent (release sql181 v1: 576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea, releaseStateHash('sql181', { functions: SQL 176's claim }), derived from SQL 176's bytes and read back on PostgreSQL 16 by aws/tests/release-sql181-executor.test.mjs). The fingerprint is the catalog only, never a row: it does not depend on the time of day the daily gate (9:00 America/New_York) reads. No API, Lambda or SPA change is part of this pin: the push sender calls aws_push_outbox_claim every minute as before, and the reminders are ordinary outbox rows (kind money).",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql181-push-outstanding-reminders-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql181-push-outstanding-reminders",
+    "one_shot_migration": "sql181",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-181-apply.md",
+    "tests": [
+      "aws/tests/release-sql181-executor.test.mjs",
+      "aws/tests/release-sql181-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql181-push-outstanding-reminders-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 181: sql181-push-outstanding-reminders-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql181-push-outstanding-reminders); production-sql-one-shot.mjs --migration sql181. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the four functions' attributes, bodies and ACLs and push_outstanding_runs (columns, RLS, constraint, index, grants). The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 181 yet. Expected: prerequisites_missing [], predecessors { sql176: true, sql180: true }, aws_push_outbox_claim(integer) as SQL 176 left it (state different), aws_push_claim_customer(uuid, uuid), aws_push_outstanding_scan(timestamp with time zone), aws_push_outstanding_daily() and public.push_outstanding_runs absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql181: 576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea (derived from SQL 176's bytes, read back on PostgreSQL 16 by aws/tests/release-sql181-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a claim body other than SQL 176's, a new function or the table present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19",
+    "note": "public.push_outstanding_runs exists as the file defines it (run_date date NOT NULL, ran_at timestamp with time zone NOT NULL DEFAULT now(), queued integer; primary key push_outstanding_runs_pkey (run_date); RLS on, not forced; no policy; no grant to anyone but the owner); aws_push_claim_customer(uuid, uuid) (sql, STABLE, invoker, search_path = public), aws_push_outstanding_scan(timestamp with time zone) and aws_push_outstanding_daily() (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off), all owner EXECUTE only; aws_push_outbox_claim(integer) as the file defines it (SQL 176's attributes, result and grant: checksops and owner EXECUTE). SQL 176's outbox, its other functions and triggers and SQL 180's functions unchanged. No other table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql181', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 181 (choice sql181-push-outstanding-reminders) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql181-push-outstanding-reminders-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

@@ -4258,6 +4258,40 @@ export const AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES = Object.freeze({
   ]),
 });
 
+// Outstanding-funds reminders staging pin: SQL 181 (owner 2026-12-05: "I also want notifications for claim check files
+// that are in outstanding. If there is a claim check file that has outstanding money for more than 30 days, a notification
+// should be sent to all users and partners with the customer name and the subject line, advising there is outstanding
+// funds for that claim"; 30 days from the last check, every 30 days, "Outstanding deductible is for contractors only to
+// show"). One table (public.push_outstanding_runs: RLS on, no policy, no grant), three owner-only functions
+// (aws_push_claim_customer, aws_push_outstanding_scan, aws_push_outstanding_daily) and SQL 176's aws_push_outbox_claim
+// replaced in place (SQL 176's body after one call to the daily gate; same result and grant). Predecessors SQL 176 and
+// SQL 180; supersedes SQL 176 (release-sql-specs.mjs).
+// Pending until a reviewed pin change records a staging read-live (ops/production-sql-181-apply.md).
+export const AUTHORIZED_SQL181_PUSH_OUTSTANDING_REMINDERS = Object.freeze({
+  key: 'sql181',
+  filename: 'aws/workflows/sql/181_push_outstanding_reminders.sql',
+  migration_id: '181_push_outstanding_reminders',
+  // The commit that last authored the file bytes.
+  commit: '67b44dcedb75fd06dbbc1ea999cb55234cd7f803',
+  source_sha256: 'f7af3baa709e768be276f2dff25c7cb33b3e4df974ab89c58a3c00bd88ab88e8',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql181', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19',
+  // Code-derived: SQL 176's intended state (releaseIntendedState('sql176', its bytes)) with its five trigger functions as
+  // SQL 180 renders them and aws_push_outbox_claim as these bytes render it, hashed by releaseStateHash('sql176', ...);
+  // re-derived by the tests. After SQL 181, SQL 176 counts as applied only when every other object of its own still
+  // matches. SQL 180's own value for SQL 176 (its staging pin) is not changed.
+  superseded_intended_sha256: Object.freeze({ sql176: '2cb3c799d8427c816b8f549f6d7baadd7d664ff52d761650927652c2057f34c0' }),
+  function_identities: Object.freeze([
+    'public.aws_push_claim_customer(uuid, uuid)',
+    'public.aws_push_outstanding_scan(timestamp with time zone)',
+    'public.aws_push_outstanding_daily()',
+    'public.aws_push_outbox_claim(integer)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4346,6 +4380,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql178: AUTHORIZED_SQL178_PARTNER_SHARED_CHECK_MESSAGES,
   sql179: AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT,
   sql180: AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES,
+  sql181: AUTHORIZED_SQL181_PUSH_OUTSTANDING_REMINDERS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4362,7 +4397,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
