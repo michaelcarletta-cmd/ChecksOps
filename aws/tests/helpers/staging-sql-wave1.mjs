@@ -380,6 +380,12 @@ export const STAGING_WAVE1 = Object.freeze({
   // five trigger functions as SQL 176 left them, the four new functions and the trigger absent. Equal to the derived
   // pre-state.
   sql180: Object.freeze({ wave: 72, approved: '2026-12-05', run: '47524338492', live: '9436ee7a5e6ac38de064cc7bc5ee40767d197b2d22986c46be602ffe50af33aa' }),
+  // Wave 74 (owner approved 2026-12-05, "Proceed with the SQL 182 staging steps"; wave 73 stays SQL 181's, still pending, and
+  // SQL 182 is applied before it): SQL 182, claim_settlements.supplement_expected (SQL 181's missing prerequisite). Read at
+  // main 0e08d8ac1 with the executor current (inspect run 47539684479, deploy run 47540046913, CodeSha256 8wZ/h/al... ->
+  // 1VBjheSw...): already_applied false, precondition_failures [], prerequisites_missing [], predecessors {}, the column
+  // absent, claim_settlements_column_only_select_roles 0. Equal to the derived pre-state.
+  sql182: Object.freeze({ wave: 74, approved: '2026-12-05', run: '47540396057', live: 'd898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -391,7 +397,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-72 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64, 66-72 and 74 recorded and approved (wave 65, SQL 173, and wave 73, SQL 181, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */

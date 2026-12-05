@@ -4301,7 +4301,8 @@ export const AUTHORIZED_SQL181_PUSH_OUTSTANDING_REMINDERS = Object.freeze({
 // public.claim_settlements.supplement_expected). public.claim_settlements gains supplement_expected numeric(12,2) NOT
 // NULL DEFAULT 0, as supabase/migrations/20260607000000_claim_check_tracking.sql defined it. No function, policy,
 // trigger, grant or row change; no predecessor. Applied before SQL 181 in each environment.
-// Pending until a reviewed pin change records a staging read-live (ops/production-sql-182-apply.md).
+// Staging apply authorized (wave 74) from staging read-live run 47540396057: the column absent, equal to the derived
+// pre-state (ops/production-sql-182-apply.md).
 export const AUTHORIZED_SQL182_CLAIM_SETTLEMENTS_SUPPLEMENT_EXPECTED = Object.freeze({
   key: 'sql182',
   filename: 'aws/workflows/sql/182_claim_settlements_supplement_expected.sql',
@@ -4309,9 +4310,12 @@ export const AUTHORIZED_SQL182_CLAIM_SETTLEMENTS_SUPPLEMENT_EXPECTED = Object.fr
   // The commit that last authored the file bytes.
   commit: '4ab5e9cdfefc36bc7fc513b88d4f2cb03cdd9d16',
   source_sha256: 'c4b0ad97c3d39c1643b8cd4d1d57152b4334ea883cca9b15d0588e73899f4eab',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-05: staging apply (wave 74) from staging read-live run 47540396057',
+  execute: true,
+  // Staging read-live run 47540396057 (main 0e08d8ac1, executor deploy run 47540046913): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, counts claim_settlements_column_only_select_roles 0.
+  // Equal to the derived pre-state (claim_settlements.supplement_expected absent).
+  expected_live_definition_sha256: 'd898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593',
   // Code-derived: releaseIntendedHash('sql182', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa',
   // The file creates, replaces and sets the ACL of no function.
