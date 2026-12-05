@@ -7,7 +7,7 @@
  * the invoice."
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 180 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 72) from staging read-live run 47524338492, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 176,
+ *   - the pin: staging-authorized (wave 72) from staging read-live run 47524338492, code-derived, selectable, packed, in step with the execute-authorized production pin (production's own pre-state); predecessor SQL 176,
  *     supersedes SQL 176 (its five push trigger functions replaced in place), with superseded_intended_sha256.sql176
  *     derived from the two files (SQL 176's state with SQL 180's five functions);
  *   - the file and spec: nine functions with their attributes and ACLs (owner EXECUTE only), the five replacements with
@@ -154,7 +154,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 180 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 176, supersedes SQL 176; the derived pre-state', () => {
+test('pin: SQL 180 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin; predecessor SQL 176, supersedes SQL 176; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -192,7 +192,7 @@ test('pin: SQL 180 staging-authorized from its read-live, code-derived, selectab
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 72\); not applied anywhere\. The production pin is pending\./);
+  assert.match(runbook, /\*\*Status:\*\*\ applied\ in\ staging\ \(wave\ 72,\ 2026\-12\-05,\ apply\ run\ 47526366357\);\ staging\ acceptance:\ the\ staging\ apply\ under\ the\ owner's\ run\ approval\ \("Proceed\ with\ the\ SQL\ 180\ staging\ steps"\);\ production\ pin\ execute\-authorized\ on\ production's\ own\ pre\-state\ \(read\-only\ inspect\ SSM\ `d17e9aed\-23a3\-432a\-adcd\-7e6ea3cc8a3d`,\ 2026\-12\-05\)\ by\ the\ owner\-reviewed\ pin\ change;\ not\ applied\ in\ production\./);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -235,12 +235,19 @@ test('pin: SQL 180 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.source_sha256, pin.source_sha256);
   assert.deepEqual(prod.function_identities, [...pin.function_identities]);
   assert.deepEqual(prod.predecessors, ['sql176']);
-  assert.equal(prod.execute, false);
-  assert.equal(prod.authorization, 'pending');
+  // Production pin execute-authorized (owner-approved pin change of 2026-12-05) on the staging apply from the same pre-state. Its
+  // pre-state is production's own (read-only inspect SSM d17e9aed): SQL 176's five trigger functions, the four new functions and the
+  // trigger absent, equal to the staging pin's.
+  assert.equal(prod.execute, true);
+  assert.match(prod.authorization, /^Owner approved 2026-12-05 /);
   assert.equal(prod.authorization_phrase, 'NAME_PUSH_NOTIFICATIONS');
-  assert.equal(prod.expected_live_definition_sha256, null);
-  assert.equal(prod.production_inspect.status, 'pending');
-  assert.equal(prod.staging_acceptance.ok, false);
+  assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
+  assert.equal(prod.expected_live_definition_sha256, PRE);
+  assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
+  assert.notEqual(prod.expected_live_definition_sha256, pin.intended_replacement_sha256);
+  assert.equal(prod.production_inspect.status, 'recorded');
+  assert.equal(prod.staging_acceptance.ok, true);
+  assert.equal(prod.staging_acceptance.reference, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47526366357');
   assert.ok(prod.production_inspect.note.includes(PRE));
   assert.ok(prod.order_note.includes(PRE));
   assert.ok(prod.order_note.includes(pin.superseded_intended_sha256.sql176));
