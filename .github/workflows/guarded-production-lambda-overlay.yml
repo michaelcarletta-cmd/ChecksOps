@@ -35,6 +35,7 @@ on:
           - providers/production/checkalt-idempotency.mjs
           - providers/production/checkalt-dual-control.mjs
           - providers/checkalt-business-unit.mjs
+          - providers/checkalt-tenant-fi-key.mjs
           - providers/production/checkalt-register.mjs
           - providers/production/checkalt-dispatch.mjs
           - providers/production/checkalt-holds.mjs
