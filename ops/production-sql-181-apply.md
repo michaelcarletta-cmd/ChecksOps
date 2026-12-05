@@ -46,7 +46,7 @@ SQL 181 replaces none of its objects. No refuse-after marker is added to SQL 176
 SQL 181 only puts back SQL 176's claim (no reminders) until SQL 181 is re-run. `tenants.company_type` (SQL 175) is a
 column prerequisite, not a predecessor.
 
-**Status:** applied in staging (wave 73, 2026-12-05, apply run 47548632881); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 181 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `e3b01e1a-87e2-4c10-a97b-9cb7a2d1ff5f`, 2026-12-05) by the owner-reviewed pin change; not applied in production. Staging
+**Status:** applied in staging (wave 73, 2026-12-05, apply run 47548632881); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 181 staging steps"); applied to production (2026-12-05); the production pin is retired (`execute: false`). Staging
 wave 73 (wave 72 is SQL 180's, the predecessor, applied in staging first; wave 74 is SQL 182's, the column
 prerequisite, also applied in staging first; wave 65 stays SQL 173's, still pending).
 
@@ -94,6 +94,41 @@ staging's (read-live run 47546582009 and the staging apply's `before_hash`), so 
 the production pin with the staging apply (run 47548632881) as its staging acceptance and `execute: true` by the owner-reviewed pin change (the
 owner's words are quoted in the pin's `authorization`). The owner merges the pin change; the apply runs only after that merge is on main and
 staged, under the owner's words for that run (phrase `REMIND_OUTSTANDING_FUNDS`). Nothing has been written in production.
+
+**Production apply (2026-12-05).** After the pin change (#2216, approved in the owner's words "Proceed with the SQL 181 production pin"
+and merged to main as `0fc9504f1` on the owner's "Merge 2216 when green"), transfer run 47558599511 (`sql53-temporary-transfer.yml`; jobs
+package 145794428936, contracts 145794549072 and upload 145794622533, all success) staged main `0fc9504f1` (the merge of #2216; tarball sha256
+`4d0347894802a0d4f5bbac34bde253530d42a8b7ea013f13fc48115a191df7b1`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "Run the SQL 181 production apply, REMIND_OUTSTANDING_FUNDS" (passed verbatim as the approval
+statement, `--approval-scope sql181`, workstream `prod-sql181-push-outstanding-reminders-20261205`).
+
+Runner: found stopped and started at 19:17:24Z (SSM Online 19:18:25Z). The only command listed in progress was the AWS-queued Inspector
+document `38b98352-a60b-49e6-bede-dd47fd498307`, whose only invocation, on the runner, had ended Failed, so nothing was executing. Root volume
+28% used (16G, 4.4G used) before each one-shot command. It stayed on for the one-shot inspect, the apply, three read-only reads of the
+apply's output file and the separate post-apply inspect, and was stopped at 19:20:12Z (stopped 19:20:42Z).
+
+One-shot `--phase inspect` (SSM `c8dbc5e2-5d92-4106-80ba-2cbc31e1a6ad`, Success, response code 0, 19:18:46Z to 19:19:00Z, run
+`926f0ee8-98b2-4124-8ae0-e13de8a9b1fb`): steps pin, source, inspect and contracts ok, live `576c19ee…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`); nothing written. One-shot `--phase apply` (SSM
+`7b20fee6-1b9b-4dec-bc6f-e84c48299649`, AWS-RunShellScript, 2026-12-05T19:19:07.684Z to 19:19:20.684Z, Success, response code 0, run
+`7f67d685-aa80-4c67-bb8c-ca1276460f87`, one_use_id `sql181-prod-ff74db29-f7cd-448d-a164-41e1f8e385c5`): all 11 steps ok; its inspect step read live
+`576c19ee…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; receipt `576c19ee…` → `8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19` (intended), result
+`applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, predecessors `{ sql176: true, sql180: true }`, the four
+functions and `push_outstanding_runs` intended. A separate read-only `--inspect` afterwards (SSM `2b9e6286-8b03-4c3a-b964-5e82d60818e7`, Success,
+response code 0, 19:20:05Z to 19:20:09Z): `read_only` true, `source_ok` true, `pin_execute` true, `already_applied` true, `precondition_failures`
+`[]`, live `8878de7d…` equal to the intended hash.
+
+**The apply output was read back from the runner.** SSM returned only the first 24000 characters of the apply command's stdout. The
+command also wrote the one-shot's whole output to `/var/tmp/os181-apply.out` on the runner, which was read back read-only: its size and
+sha256 (SSM `ee4b586a-c29a-4683-afa2-ea57aa8686d8`: 29174 bytes, sha256 `c41a37b025658aa3c336f91523a8fa7854b21ce7b31b25b804a138f37c1212bc`), then the
+first 15000 bytes (SSM `3eff4884-2c42-48e7-a617-7f664489df23`) and the rest (SSM `9a21d318-e5f3-4087-8602-24d737a5ecea`). The joined parts
+have the same size and sha256, and the returned stdout is a prefix of them. Observed: top-level `ok` true, `errors` `[]`,
+`details.manifest_deleted` true and `details.not_observed_by_this_run` naming only the SSM command id and `source_staged_by` (both added in
+the pin). The pin's `applied` is `details.applied` with `source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256` and
+`migration_source_sha256` added from the same output, as for SQL 179 and SQL 182. `execute` is false again. Not verified:
+`aws_push_outstanding_daily()` was not called and no `push_outbox` or `push_outstanding_runs` row was read after the apply; the owner had not
+reported a production acceptance when this was recorded.
 
 ## Fingerprint
 
