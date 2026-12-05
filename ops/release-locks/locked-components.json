@@ -189,8 +189,8 @@
       "production_active": false,
       "environment": "unknown",
       "source": {
-        "git_sha": "9ebbc87f6877488f27d1fab1806e70e632c2b593",
-        "tree_hash": "d326b5e212f59bf80aa9c3aa6b7a54a5a4f558b7537fc5ba2675d9775ee33f1f",
+        "git_sha": "663e4571d4a5bcbfdd2f61aafa6f654661ee345c",
+        "tree_hash": "8c94ba67a69d42d6458b4efe2309f1de45816ef33de236fe355e721c69d0cef1",
         "merged": true,
         "merged_pr": null
       },
@@ -239,7 +239,7 @@
         "#322",
         "#323"
       ],
-      "notes": "template.yaml on main keeps AWS_CHECKALT_ENABLED false. PR #359 retargets tree_hash for persistPollOutcome FinCapture depositDate mapping only. The Check Alt business unit API (2026-12-04, SQL 179) retargets source.git_sha and tree_hash for checkalt-register.mjs only (action set_business_unit and the status fields); nothing else in this entry changes. Writer SQL remains NOT_APPLIED. UNVERIFIED."
+      "notes": "template.yaml on main keeps AWS_CHECKALT_ENABLED false. PR #359 retargets tree_hash for persistPollOutcome FinCapture depositDate mapping only. The Check Alt business unit API (2026-12-04, SQL 179) retargets source.git_sha and tree_hash for checkalt-register.mjs only (action set_business_unit and the status fields); nothing else in this entry changes. The Check Alt tenant FI key API (2026-12-05) retargets source.git_sha and tree_hash for checkalt-register.mjs, checkalt-submit.mjs, checkalt-approve.mjs, checkalt-poll.mjs and checkalt-status-reconcile.mjs only (the tenant FI key from Secrets Manager, else the platform key; action set_fi_key and the status field); nothing else in this entry changes. Writer SQL remains NOT_APPLIED. UNVERIFIED."
     },
     "financial-ledger": {
       "id": "financial-ledger",

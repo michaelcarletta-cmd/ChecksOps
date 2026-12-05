@@ -3079,3 +3079,34 @@ test('status refresh polls the least recently polled deposits first and stamps u
   assert.match(src, /ORDER BY CASE WHEN status = 'pending_approval' THEN 0 ELSE 1 END,\s+last_polled_at ASC NULLS FIRST,/);
   assert.match(src, /\|\| \$1::jsonb,\s+last_polled_at = now\(\)\s+WHERE id = \$2::uuid/);
 });
+
+// A tenant's own FI key (providers/checkalt-tenant-fi-key.mjs): the deposit POST and the auto-approve POST carry it;
+// a tenant without one keeps the platform key; an unreadable tenant secret sends nothing.
+test('tenant FI key: deposit and auto-approve carry the tenant key; none keeps the platform key; unreadable sends nothing', async () => {
+  const own = autoApproveStore();
+  own.approvePayload = { success: true, status: 127, statusDescription: 'Approved' };
+  const seen = [];
+  const result = await submitOnce(own, {}, {
+    deps: { loadTenantFiKey: async (tenantId) => { seen.push(tenantId); return 'tenant-own-fi-key'; } },
+  });
+  assert.equal(result.statusCode, 200);
+  assert.ok(seen.length >= 1 && seen.every((id) => id === FREEDOM_TENANT));
+  assert.equal(own.processBodies[0].fiKey, 'tenant-own-fi-key');
+  assert.deepEqual(own.approveBodies[0], { fiKey: 'tenant-own-fi-key', referenceNumber: 9001, action: 1 });
+  assert.ok(!JSON.stringify(result).includes('tenant-own-fi-key'), 'the reply never carries the key');
+
+  const none = autoApproveStore();
+  none.approvePayload = { success: true, status: 127, statusDescription: 'Approved' };
+  await submitOnce(none, {}, { deps: { loadTenantFiKey: async () => null } });
+  assert.equal(none.processBodies[0].fiKey, 'prod-fi-key');
+  assert.deepEqual(none.approveBodies[0], { fiKey: 'prod-fi-key', referenceNumber: 9001, action: 1 });
+
+  const denied = autoApproveStore();
+  const refused = await submitOnce(denied, {}, {
+    deps: { loadTenantFiKey: async () => { throw Object.assign(new Error('x'), { code: 'tenant_fi_key_unreadable', awsError: 'AccessDeniedException' }); } },
+  });
+  assert.equal(refused.statusCode, 503);
+  assert.equal(refused.error, 'tenant_fi_key_unreadable');
+  assert.equal(denied.processPosts, 0);
+  assert.equal(denied.approvePosts || 0, 0);
+});
