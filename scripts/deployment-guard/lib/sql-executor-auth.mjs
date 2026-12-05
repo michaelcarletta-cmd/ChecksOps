@@ -4228,7 +4228,8 @@ export const AUTHORIZED_SQL179_CHECKALT_TENANT_BUSINESS_UNIT = Object.freeze({
 // aws_push_check_customer) and the invoice paid notification (aws_push_on_invoice_paid() and its trigger
 // aws_push_invoice_paid on public.moov_invoices). No table, column, policy or grant change. Predecessor SQL 176;
 // supersedes SQL 176 (release-sql-specs.mjs).
-// Pending until a reviewed pin change records a staging read-live (ops/production-sql-180-apply.md).
+// Staging apply authorized (wave 72) from staging read-live run 47524338492: SQL 176's five trigger functions as SQL 176 left
+// them, the four new functions and the trigger absent, equal to the derived pre-state (ops/production-sql-180-apply.md).
 export const AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES = Object.freeze({
   key: 'sql180',
   filename: 'aws/workflows/sql/180_push_notification_names.sql',
@@ -4236,9 +4237,12 @@ export const AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '94bb454432fcdbbdde4302c885a9475ddc018f15',
   source_sha256: '4de746802479c1f868ab329f8f11aeaad999f3d261cd29eabd5eec6065ec4d11',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-05: staging apply (wave 72) from staging read-live run 47524338492',
+  execute: true,
+  // Staging read-live run 47524338492 (main 34f3d843f, executor deploy run 47524061104): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors { sql176: true }. Equal to the derived pre-state
+  // (SQL 176's five trigger functions as SQL 176 left them; the four new functions and the trigger absent).
+  expected_live_definition_sha256: '9436ee7a5e6ac38de064cc7bc5ee40767d197b2d22986c46be602ffe50af33aa',
   // Code-derived: releaseIntendedHash('sql180', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '99228e805309ad1be0aed794d52d8b51f9847efe001cabcd60b248e948f1067e',
   // Code-derived: releaseSupersededIntendedHash('sql176', SQL 176's bytes, 'sql180', these bytes): SQL 176's intended
