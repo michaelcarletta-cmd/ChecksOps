@@ -151,6 +151,7 @@ export const EXECUTOR_PACK_MEMBERS = Object.freeze([
   ['aws/workflows/sql/177_bank_account_number_ciphertext.sql', 'sql/177_bank_account_number_ciphertext.sql'],
   ['aws/workflows/sql/178_partner_shared_check_messages.sql', 'sql/178_partner_shared_check_messages.sql'],
   ['aws/workflows/sql/179_checkalt_tenant_business_unit.sql', 'sql/179_checkalt_tenant_business_unit.sql'],
+  ['aws/workflows/sql/180_push_notification_names.sql', 'sql/180_push_notification_names.sql'],
   ['aws/functions/api/rds-global-bundle.pem', 'rds-global-bundle.pem'],
   ['scripts/deployment-guard/lib/sql-apply.mjs', 'lib/sql-apply.mjs'],
   ['scripts/deployment-guard/lib/sql-executor-auth.mjs', 'lib/sql-executor-auth.mjs'],

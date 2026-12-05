@@ -177,19 +177,24 @@ test('pin: SQL 176 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.functions.map((fn) => fn.identity), FNS);
   assert.deepEqual(spec.predecessors, ['sql171']);
   for (const absent of ['supersedes', 'runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
-  // Nothing supersedes, refuses after or depends on SQL 176; SQL 171 is applied and retired, and only SQL 176 depends on it.
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
-    || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
+  // SQL 180 supersedes SQL 176 and depends on it (its five trigger functions replaced in place,
+  // aws/tests/release-sql180-executor.test.mjs); nothing refuses after SQL 176; SQL 171 is applied and retired, and only
+  // SQL 176 depends on it.
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)), ['sql180']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql180']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)), []);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes('sql171')), [KEY]);
   const sql171 = JSON.parse(fs.readFileSync(path.join(ROOT, RELEASE_SQL_SPECS.sql171.production_pin_rel), 'utf8'));
   assert.equal(sql171.execute, false);
   assert.equal(sql171.applied.result, 'applied');
-  // No other release migration names the table, the functions or the triggers.
+  // No other release migration names the table, the functions or the triggers, except SQL 180 for the five trigger
+  // functions it replaces.
+  const replacedBy180 = FNS.filter((fn) => /^public\.aws_push_on_/.test(fn));
+  assert.equal(replacedBy180.length, 5);
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     assert.ok(!(other.tables || []).some((t) => t.name === TABLE), `${key} ${TABLE}`);
-    for (const fn of FNS) assert.ok(!(other.functions || []).some((f) => f.identity === fn), `${key} ${fn}`);
+    for (const fn of FNS) assert.ok(!(other.functions || []).some((f) => f.identity === fn) || (key === 'sql180' && replacedBy180.includes(fn)), `${key} ${fn}`);
     for (const [, name] of TRIGGERS) assert.ok(!(other.triggers || []).some((tr) => tr.name === name), `${key} ${name}`);
   }
   // No other file under aws/ or supabase/migrations names the functions or the table, except SQL 180, which replaces the

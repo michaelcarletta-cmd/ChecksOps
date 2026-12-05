@@ -27,24 +27,12 @@ import { fileURLToPath } from 'node:url';
 
 import { MEMBER_A, MEMBER_B, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
 import { SQL176_SCHEMA, applySql171 } from './helpers/sql176-push-schema.mjs';
+import { SQL180_SCHEMA } from './helpers/sql180-push-names-schema.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SQL176 = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql/176_push_notification_outbox.sql'), 'utf8');
 const SQL180 = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql/180_push_notification_names.sql'), 'utf8');
 const TABLE = 'public.push_outbox';
-
-/** The columns SQL 180 reads beyond SQL 176's fixture: the customer's name sources and the invoices. */
-const SQL180_SCHEMA = `
-ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS policyholder_name text;
-ALTER TABLE public.check_intake_items ADD COLUMN IF NOT EXISTS payee_line text;
-CREATE TABLE IF NOT EXISTS public.check_payees (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), check_id uuid NOT NULL, payee_name text NOT NULL, payee_type text);
-CREATE TABLE public.moov_invoices (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, customer_name text, invoice_number text,
-  total_amount numeric(12,2), paid_amount numeric(12,2), status text NOT NULL DEFAULT 'draft');
-ALTER TABLE public.check_payees ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.moov_invoices ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.claims ENABLE ROW LEVEL SECURITY;`;
 
 const HELPERS = Object.freeze([
   'public.aws_push_short_name(text)',

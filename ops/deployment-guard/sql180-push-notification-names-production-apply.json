@@ -1,0 +1,74 @@
+{
+  "id": "sql180-push-notification-names-production-apply",
+  "migration": "sql180",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/180_push_notification_names.sql",
+  "migration_id": "180_push_notification_names",
+  "staging_pin_commit": "94bb454432fcdbbdde4302c885a9475ddc018f15",
+  "source_sha256": "4de746802479c1f868ab329f8f11aeaad999f3d261cd29eabd5eec6065ec4d11",
+  "function_identities": [
+    "public.aws_push_short_name(text)",
+    "public.aws_push_insured_from_payee_line(text)",
+    "public.aws_push_check_customer(uuid)",
+    "public.aws_push_on_endorsement_signed()",
+    "public.aws_push_on_signer_signed()",
+    "public.aws_push_on_transfer_status()",
+    "public.aws_push_on_check_message()",
+    "public.aws_push_on_shared_check_message()",
+    "public.aws_push_on_invoice_paid()"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "99228e805309ad1be0aed794d52d8b51f9847efe001cabcd60b248e948f1067e",
+  "authorization_phrase": "NAME_PUSH_NOTIFICATIONS",
+  "predecessors": [
+    "sql176"
+  ],
+  "order_note": "Predecessor and supersedes SQL 176 (applied to production): SQL 180 replaces SQL 176's five push trigger functions in place (owner 2026-12-05, \"Can you just have the customer name, Jon Smith? I don't want that subject line or any line to get dragged out longer than it needs to be. ... if money has been received to your wallet, the subject line should show the partner's name who sent you money, if an invoice was paid, it should show the business name or customer name who paid the invoice.\"): public.aws_push_on_endorsement_signed(), aws_push_on_signer_signed(), aws_push_on_transfer_status(), aws_push_on_check_message() and aws_push_on_shared_check_message(), each with SQL 176's attributes and ACL (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off; owner EXECUTE only) and only the title, the body and the warning code changed; SQL 176's five triggers on them are not touched. No other release migration defines any of the five. New objects: the invoker helpers aws_push_short_name(text) (sql, IMMUTABLE), aws_push_insured_from_payee_line(text) (plpgsql, IMMUTABLE) and aws_push_check_customer(uuid) (sql, STABLE), search_path = public, owner EXECUTE only, and the SECURITY DEFINER trigger function aws_push_on_invoice_paid() with its trigger aws_push_invoice_paid AFTER INSERT OR UPDATE OF status ON public.moov_invoices. The engine refuses SQL 180 (predecessors_applied) unless SQL 176 reads applied; after SQL 180, SQL 176 counts as applied only while its outbox, its other six functions and its five triggers are as SQL 176 left them and the five trigger functions are SQL 180's (staging pin superseded_intended_sha256.sql176 5749f338affeeeaf49d6d3779ed5b233e04861b2c6600f782d7fafa6a0dd0dfc: SQL 176's intended state with the five replacements, releaseSupersededIntendedHash; SQL 176's own intended value 79d2a4be31ee8afd23c99730dd612b2aa6d85966a037b46e4f760b970b67c75e names SQL 176's text and stops matching by design). No refuse_after is added to SQL 176: re-running SQL 176 after SQL 180 only puts back SQL 176's notification text until SQL 180 is re-run. The file refuses (55000) sql180_prerequisite_missing (the outbox, SQL 176's enqueue, money_text and actor functions and the five functions it replaces, and every table and column it reads). The applying login must own moov_invoices (altered_relations_owned_by_login) and the five replaced functions (functions_owned_by_login) and reach check_intake_items, claims, check_payees, signature_requests, tenants and shared_checks as the definer functions' owner past RLS (definer_can_write_relations). Expected pre-state in both environments (SQL 176 applied): the five trigger functions as SQL 176 left them, the four new functions and the moov_invoices trigger absent (release sql180 v1: 9436ee7a5e6ac38de064cc7bc5ee40767d197b2d22986c46be602ffe50af33aa, releaseStateHash('sql180', { functions: SQL 176's five }), derived from SQL 176's bytes and read back on PostgreSQL 16 by aws/tests/release-sql180-executor.test.mjs). No API, Lambda or SPA change is part of this pin: the push sender (SQL 176's outbox reader) sends whatever title and body the outbox row carries.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql180-push-notification-names-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql180-push-notification-names",
+    "one_shot_migration": "sql180",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-180-apply.md",
+    "tests": [
+      "aws/tests/release-sql180-executor.test.mjs",
+      "aws/tests/release-sql180-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql180-push-notification-names-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 180: sql180-push-notification-names-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql180-push-notification-names); production-sql-one-shot.mjs --migration sql180. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the nine functions' attributes, bodies and ACLs and the moov_invoices trigger. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 180 yet. Expected: prerequisites_missing [], predecessors { sql176: true }, the five trigger functions as SQL 176 left them (state different), aws_push_short_name(text), aws_push_insured_from_payee_line(text), aws_push_check_customer(uuid), aws_push_on_invoice_paid() and the trigger aws_push_invoice_paid absent, the definer relations reachable (definer_can_write_relations), moov_invoices owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql180: 9436ee7a5e6ac38de064cc7bc5ee40767d197b2d22986c46be602ffe50af33aa (derived from SQL 176's bytes, read back on PostgreSQL 16 by aws/tests/release-sql180-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a trigger function body other than SQL 176's, a new function or the trigger present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "99228e805309ad1be0aed794d52d8b51f9847efe001cabcd60b248e948f1067e",
+    "note": "The five push trigger functions (aws_push_on_endorsement_signed(), aws_push_on_signer_signed(), aws_push_on_transfer_status(), aws_push_on_check_message(), aws_push_on_shared_check_message()) exist as the file defines them (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off; owner EXECUTE only), with titles that lead with the name; aws_push_short_name(text), aws_push_insured_from_payee_line(text) and aws_push_check_customer(uuid) (invoker, search_path = public, owner EXECUTE only); aws_push_on_invoice_paid() (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off; owner EXECUTE only) and its trigger aws_push_invoice_paid AFTER INSERT OR UPDATE OF status ON public.moov_invoices. SQL 176's outbox, its other functions and its five triggers unchanged. No table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql180', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 99228e805309ad1be0aed794d52d8b51f9847efe001cabcd60b248e948f1067e."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 180 (choice sql180-push-notification-names) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql180-push-notification-names-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

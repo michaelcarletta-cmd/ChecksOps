@@ -11406,6 +11406,191 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.checkalt_tenant_accounts"
     ]
   },
+  // SQL 180 (owner 2026-12-05: "Can you just have the customer name, Jon Smith? I don't want that subject line or any
+  // line to get dragged out longer than it needs to be. ... if money has been received to your wallet, the subject line
+  // should show the partner's name who sent you money, if an invoice was paid, it should show the business name or
+  // customer name who paid the invoice."): phone notifications lead with the name. Replaced in place, all SQL 176's and
+  // defined by no other release migration: the five trigger functions (aws_push_on_endorsement_signed,
+  // aws_push_on_signer_signed, aws_push_on_transfer_status, aws_push_on_check_message, aws_push_on_shared_check_message),
+  // with SQL 176's attributes and ACL (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off;
+  // owner EXECUTE only) and only the title, the body and the warning code changed; SQL 176's triggers on them are not
+  // touched. New: aws_push_short_name(text) (sql, IMMUTABLE), aws_push_insured_from_payee_line(text) (plpgsql,
+  // IMMUTABLE), aws_push_check_customer(uuid) (sql, STABLE), all invoker with search_path = public and owner EXECUTE
+  // only, and the SECURITY DEFINER trigger function aws_push_on_invoice_paid() with its AFTER INSERT OR UPDATE OF status
+  // trigger aws_push_invoice_paid on public.moov_invoices (as pg_get_triggerdef prints it). Predecessor SQL 176 (the
+  // outbox, aws_push_enqueue, aws_push_money_text, aws_push_actor and the five functions this file replaces); SQL 180
+  // supersedes SQL 176 too, so after SQL 180 SQL 176 counts as applied only while every other object of its own still
+  // matches: its table, its other six functions and its five triggers as SQL 176 renders them and the five trigger
+  // functions as SQL 180 renders them (staging pin superseded_intended_sha256.sql176). No refuse_after is added to SQL
+  // 176: re-running SQL 176 only puts back its own notification text. Prerequisites: the file's own
+  // sql180_prerequisite_missing list. definer_writes: the existing relations the DEFINER trigger functions read past RLS
+  // as their owner (row_security off, inherited by the invoker helpers they call): check_intake_items, claims,
+  // check_payees, signature_requests, tenants and shared_checks. altered_relations: moov_invoices, which the file creates
+  // a trigger on (DROP TRIGGER needs its owner). No table, column, policy, grant or data change.
+  sql180: {
+    "key": "sql180",
+    "label": "SQL 180",
+    "choice": "sql180-push-notification-names",
+    "production_pin_rel": "ops/deployment-guard/sql180-push-notification-names-production-apply.json",
+    "script": "sql180-push-notification-names-production-apply",
+    "prerequisites": [
+      "public.push_outbox",
+      "public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)",
+      "public.aws_push_money_text(bigint)",
+      "public.aws_push_actor()",
+      "public.aws_push_on_endorsement_signed()",
+      "public.aws_push_on_signer_signed()",
+      "public.aws_push_on_transfer_status()",
+      "public.aws_push_on_check_message()",
+      "public.aws_push_on_shared_check_message()",
+      "public.tenants",
+      "public.claims",
+      "public.check_intake_items",
+      "public.check_payees",
+      "public.check_endorsements",
+      "public.signature_requests",
+      "public.signature_signers",
+      "public.payment_transfers",
+      "public.check_messages",
+      "public.shared_check_messages",
+      "public.shared_checks",
+      "public.moov_invoices",
+      "column public.tenants.id",
+      "column public.tenants.name",
+      "column public.claims.id",
+      "column public.claims.policyholder_name",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.uploaded_by",
+      "column public.check_intake_items.check_number",
+      "column public.check_intake_items.amount",
+      "column public.check_intake_items.claim_id",
+      "column public.check_intake_items.payee_line",
+      "column public.check_payees.check_id",
+      "column public.check_payees.payee_name",
+      "column public.check_payees.payee_type",
+      "column public.check_endorsements.id",
+      "column public.check_endorsements.check_id",
+      "column public.check_endorsements.tenant_id",
+      "column public.check_endorsements.status",
+      "column public.signature_requests.id",
+      "column public.signature_requests.created_by",
+      "column public.signature_requests.document_name",
+      "column public.signature_requests.check_intake_item_id",
+      "column public.signature_signers.id",
+      "column public.signature_signers.signature_request_id",
+      "column public.signature_signers.signer_name",
+      "column public.signature_signers.status",
+      "column public.payment_transfers.id",
+      "column public.payment_transfers.tenant_id",
+      "column public.payment_transfers.destination_tenant_id",
+      "column public.payment_transfers.status",
+      "column public.payment_transfers.amount_cents",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.leg_role",
+      "column public.payment_transfers.is_facilitator_fee",
+      "column public.check_messages.id",
+      "column public.check_messages.check_id",
+      "column public.check_messages.sender_id",
+      "column public.check_messages.body",
+      "column public.check_messages.is_deleted",
+      "column public.shared_check_messages.id",
+      "column public.shared_check_messages.check_id",
+      "column public.shared_check_messages.sender_user_id",
+      "column public.shared_check_messages.body",
+      "column public.shared_checks.check_id",
+      "column public.shared_checks.source_tenant_id",
+      "column public.shared_checks.target_tenant_id",
+      "column public.shared_checks.revoked_at",
+      "column public.moov_invoices.id",
+      "column public.moov_invoices.tenant_id",
+      "column public.moov_invoices.customer_name",
+      "column public.moov_invoices.invoice_number",
+      "column public.moov_invoices.total_amount",
+      "column public.moov_invoices.paid_amount",
+      "column public.moov_invoices.status"
+    ],
+    "predecessors": [
+      "sql176"
+    ],
+    "supersedes": [
+      "sql176"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_push_short_name(text)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_insured_from_payee_line(text)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_check_customer(uuid)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_endorsement_signed()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_signer_signed()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_transfer_status()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_check_message()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_shared_check_message()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_push_on_invoice_paid()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "triggers": [
+      {
+        "table": "public.moov_invoices",
+        "name": "aws_push_invoice_paid",
+        "def": "CREATE TRIGGER aws_push_invoice_paid AFTER INSERT OR UPDATE OF status ON public.moov_invoices FOR EACH ROW EXECUTE FUNCTION public.aws_push_on_invoice_paid()"
+      }
+    ],
+    "definer_writes": [
+      "public.check_intake_items",
+      "public.claims",
+      "public.check_payees",
+      "public.signature_requests",
+      "public.tenants",
+      "public.shared_checks"
+    ],
+    "altered_relations": [
+      "public.moov_invoices"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
