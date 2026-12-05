@@ -1,0 +1,27 @@
+{
+  "read_at": "2026-12-05T18:27:30Z",
+  "read_by": "claude-code session (iam:GetRole, iam:ListRolePolicies, iam:SimulatePrincipalPolicy)",
+  "role": "checksops-staging-ApiFunctionRole-7E7XRyLe3nyi",
+  "simulated_resource_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/checkalt-tenant-fi-key/00000000-0000-0000-0000-000000000000-AbCdEf",
+  "inline_policy_names": [
+    "ApiFunctionRolePolicy0",
+    "ApiFunctionRolePolicy1",
+    "ApiFunctionRolePolicy2",
+    "ApiFunctionRolePolicy3",
+    "ApiFunctionRolePolicy4",
+    "ApiFunctionRolePolicy5",
+    "ApiFunctionRolePolicyClassA",
+    "ApiFunctionRolePolicyS3Delete",
+    "ApiFunctionRolePolicySesIdentity",
+    "AzureDiStagingSecretRead",
+    "StagingFinancialTotpWrapKeyRead",
+    "TeamTwoFactorResetCognito"
+  ],
+  "policy_CheckAltTenantFiKeySecrets": "absent",
+  "simulate": {
+    "secretsmanager:CreateSecret": "implicitDeny",
+    "secretsmanager:DescribeSecret": "implicitDeny",
+    "secretsmanager:GetSecretValue": "implicitDeny",
+    "secretsmanager:PutSecretValue": "implicitDeny"
+  }
+}
