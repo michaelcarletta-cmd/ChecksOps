@@ -385,6 +385,13 @@ export const STAGING_WAVE1 = Object.freeze({
   // main 0e08d8ac1 with the executor current (inspect run 47539684479, deploy run 47540046913, CodeSha256 8wZ/h/al... ->
   // 1VBjheSw...): already_applied false, precondition_failures [], prerequisites_missing [], predecessors {}, the column
   // absent, claim_settlements_column_only_select_roles 0. Equal to the derived pre-state.
+  // Wave 73 (owner approved 2026-12-05, "Proceed with the SQL 181 staging steps"): SQL 181, the outstanding-funds reminder.
+  // Read at main 3858172d4 after SQL 182 (wave 74) was applied in staging (apply run 47545906639), with the executor current
+  // (deploy run 47545603525, CodeSha256 1VBjheSw... -> ogg7EWaR...): already_applied false, precondition_failures [],
+  // prerequisites_missing [], predecessors { sql176: true, sql180: true }, SQL 176's claim as SQL 176 left it, the three
+  // new functions and push_outstanding_runs absent. Equal to the derived pre-state. (Its first read-live, run 47529251184,
+  // stopped on the missing claim_settlements.supplement_expected column that SQL 182 adds.)
+  sql181: Object.freeze({ wave: 73, approved: '2026-12-05', run: '47546582009', live: '576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea' }),
   sql182: Object.freeze({ wave: 74, approved: '2026-12-05', run: '47540396057', live: 'd898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
@@ -397,7 +404,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64, 66-72 and 74 recorded and approved (wave 65, SQL 173, and wave 73, SQL 181, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-74 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */
