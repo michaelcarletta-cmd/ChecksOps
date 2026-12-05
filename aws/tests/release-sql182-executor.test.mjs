@@ -7,7 +7,7 @@
  * public.claim_settlements.supplement_expected). release-sql90-97-executor.test.mjs runs what every release key shares
  * (SQL 182 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 74) from staging read-live run 47540396057, code-derived, selectable, packed, in step with the execute-authorized production pin (production's own pre-state); no predecessor,
+ *   - the pin: staging-authorized (wave 74) from staging read-live run 47540396057, code-derived, selectable, packed, in step with the production pin (applied 2026-12-05 from production's own pre-state, retired); no predecessor,
  *     supersedes nothing; nothing names it; SQL 181 requires its column (a prerequisite, not a predecessor) and is
  *     otherwise untouched;
  *   - the spec's added column (numeric(12,2), NOT NULL, default 0, no column grant) and its reported count of roles
@@ -113,7 +113,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 182 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); no predecessor, supersedes nothing; nothing names it; SQL 181 requires its column', () => {
+test('pin: SQL 182 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor, supersedes nothing; nothing names it; SQL 181 requires its column', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -182,8 +182,10 @@ test('pin: SQL 182 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.authorization_phrase, 'ADD_SUPPLEMENT_EXPECTED');
   // Production pin execute-authorized (owner-approved pin change of 2026-12-05) on the staging apply from the same pre-state. Its
   // pre-state is production's own (read-only inspect SSM 365184d6): the column absent, equal to the staging pin's.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-05 /);
+  // Then applied 2026-12-05 ("Run the SQL 182 production apply, ADD_SUPPLEMENT_EXPECTED") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-05; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, ABSENT);
   assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
