@@ -63,6 +63,14 @@ import {
 import { loadProductionCheckAltConfig } from './checkalt-config.mjs';
 import { bindCheckAltProductionGucs } from './checkalt-idempotency.mjs';
 import { loadProductionCheckAltSecrets } from './checkalt-secrets.mjs';
+import {
+  CHECKALT_FI_KEY_CHANGE_ACTION,
+  CHECKALT_SET_FI_KEY_ACTION,
+  describeTenantFiKey,
+  parseTenantFiKey,
+  saveTenantFiKey,
+  withTenantFiKey,
+} from '../checkalt-tenant-fi-key.mjs';
 import { loginSessionBinding } from './moov-fund-authz.mjs';
 
 const jwtCache = { token: null, expiresAt: null };
@@ -158,12 +166,15 @@ export const validateRegisterBody = (body = {}) => {
   return { tenantId, ssoUserId, firstName, lastName, email, depositAccountNumber };
 };
 
-const loadSecretsAndConfig = async (client, deps) => {
+const loadSecretsAndConfig = async (client, deps, tenantId) => {
   const secrets = await (deps.loadProductionSecrets || loadProductionCheckAltSecrets)(deps.getSecrets);
   if (!secrets.ok) return { errorResult: secrets };
   const loadedCfg = await loadProductionCheckAltConfig(client, { credentials: secrets.credentials });
   if (!loadedCfg.ok) return { errorResult: loadedCfg };
-  return { loadedCfg };
+  // The tenant's own FI key when it has one, else the platform key (checkalt-tenant-fi-key.mjs).
+  const keyed = await withTenantFiKey(loadedCfg.cfg, tenantId, deps);
+  if (!keyed.ok) return { errorResult: keyed };
+  return { loadedCfg: { ...loadedCfg, cfg: keyed.cfg }, fiKeySource: keyed.fiKeySource };
 };
 
 const parseJson = async (resp) => {
@@ -287,6 +298,67 @@ export async function handleProductionCheckAltSetBusinessUnit({ client, body = {
   });
 }
 
+/**
+ * checkalt-register-account { action: "set_fi_key", tenant_id, tenant_fi_key, totp_code }: the platform owner saves the
+ * tenant's own Check Alt FI key to Secrets Manager (checkalt-tenant-fi-key.mjs). Needs a fresh authenticator code,
+ * like a deposit account change: the FI key decides where Check Alt files the tenant's deposits. No Check Alt call, no
+ * database write besides the step-up log; the key is never logged or returned.
+ */
+export async function handleProductionCheckAltSetFiKey({ client, mapping, claims, body = {}, spoof, deps = {} } = {}) {
+  const tenantId = body.tenant_id;
+  if (!isUuid(tenantId)) {
+    return fail('invalid_uuid', 400, { field: 'tenant_id', productionExecution: false, message: FIELD_MESSAGES.tenant_id, spoofFieldsIgnored: spoof });
+  }
+  const parsed = parseTenantFiKey(body);
+  if (!parsed.value) {
+    return fail('invalid_field', 400, { field: parsed.field, productionExecution: false, message: parsed.message, spoofFieldsIgnored: spoof });
+  }
+  const tenant = (await client.query('SELECT EXISTS (SELECT 1 FROM public.tenants WHERE id = $1::uuid) AS tenant_exists', [tenantId])).rows[0];
+  if (!tenant?.tenant_exists) {
+    return { ...sqlErrorResult({ code: 'P0002' }), productionExecution: false, spoofFieldsIgnored: spoof };
+  }
+  if (body.totp_code === undefined || body.totp_code === null || body.totp_code === '') {
+    return {
+      ...codeFail('fi_key_change_code_required', 403, 'Saving an FI key needs a code from your authenticator app. Enter the 6-digit code and save again.'),
+      spoofFieldsIgnored: spoof,
+    };
+  }
+  const checked = await (deps.verifyAccountChangeCode || verifyAccountChangeCode)({
+    client,
+    mapping,
+    claims,
+    code: body.totp_code,
+    tenantId,
+    deps,
+    actionKey: CHECKALT_FI_KEY_CHANGE_ACTION,
+    notEnrolledMessage: 'Set up your authenticator app first, then save the FI key.',
+  });
+  if (!checked.ok) return { ...checked, spoofFieldsIgnored: spoof };
+  const saved = await (deps.saveTenantFiKey || saveTenantFiKey)(tenantId, parsed.value, deps);
+  if (!saved.ok) {
+    return fail(saved.error, saved.statusCode, {
+      productionExecution: false,
+      message: saved.message,
+      ...(saved.awsError ? { awsError: saved.awsError } : {}),
+      spoofFieldsIgnored: spoof,
+    });
+  }
+  console.log(JSON.stringify({
+    service: 'checksops-api', event: 'checkalt_tenant_fi_key_saved', tenant_id: tenantId, created: saved.created,
+    stepup_id: checked.stepupId || null,
+  }));
+  const described = await (deps.describeTenantFiKey || describeTenantFiKey)(tenantId, deps);
+  return ok({
+    tenant_id: tenantId,
+    action: CHECKALT_SET_FI_KEY_ACTION,
+    fi_key: { configured: true, updated_at: described.updated_at, source: 'tenant', readable: described.readable },
+    liveProviderCalled: false,
+    productionRecordsMutated: false,
+    secretWritten: true,
+    spoofFieldsIgnored: spoof,
+  });
+}
+
 /** Status the platform owner sees: Not registered / Registered. Last four only. */
 export const publicRegistrationStatus = (row) => {
   const registered = Boolean(row?.registered_at && row?.sso_user_id && row?.deposit_account_number);
@@ -344,7 +416,10 @@ const commitAndContinue = async (client, mapping, claims) => {
  * Same store, rate limit and verifier as the financial step-up (auth-financial-totp.mjs);
  * stricter on replay: the code's time step must be newer than the last one used.
  */
-export const verifyAccountChangeCode = async ({ client, mapping, claims, code, tenantId, deps = {} }) => {
+export const verifyAccountChangeCode = async ({
+  client, mapping, claims, code, tenantId, deps = {}, actionKey = CHECKALT_ACCOUNT_CHANGE_ACTION,
+  notEnrolledMessage = 'Set up your authenticator app first, then change the deposit account.',
+}) => {
   const normalized = normalizeTotpCode(code);
   if (!normalized.ok) return codeFail('invalid_code', 400, 'Enter the 6-digit code from your authenticator app.');
   const loginSession = loginSessionBinding(claims);
@@ -363,7 +438,7 @@ export const verifyAccountChangeCode = async ({ client, mapping, claims, code, t
   }
   // Keep the rate-limit hit: a wrong code fails the request, which rolls back.
   await commitAndContinue(client, mapping, claims);
-  const notEnrolled = () => codeFail('totp_not_enrolled', 403, 'Set up your authenticator app first, then change the deposit account.');
+  const notEnrolled = () => codeFail('totp_not_enrolled', 403, notEnrolledMessage);
   const enrollment = (await client.query(ENROLLMENT_SQL, [userId])).rows[0];
   if (!enrollment?.ciphertext) return notEnrolled();
   // The answer to a wrong code; also the answer while the enrollment is locked, so a locked check
@@ -390,7 +465,7 @@ export const verifyAccountChangeCode = async ({ client, mapping, claims, code, t
   const recorded = await insertAppStepUpLog(client, mapping, {
     kind: 'login_session',
     tenantId,
-    actionKey: CHECKALT_ACCOUNT_CHANGE_ACTION,
+    actionKey,
     loginSession,
   });
   if (!recorded?.ok) {
@@ -558,6 +633,10 @@ export async function handleProductionCheckAltRegister({
   }
   // SQL 179: saving the business unit is its own action; it never reaches Check Alt or the registration path.
   if (body.action === CHECKALT_SET_BUSINESS_UNIT_ACTION) return handleProductionCheckAltSetBusinessUnit({ client, body, spoof });
+  // The tenant's own FI key: Secrets Manager only, never the database; needs a fresh authenticator code.
+  if (body.action === CHECKALT_SET_FI_KEY_ACTION) {
+    return handleProductionCheckAltSetFiKey({ client, mapping, claims, body, spoof, deps });
+  }
   const input = validateRegisterBody(body);
   if (input.error) return { ...input.error, spoofFieldsIgnored: spoof };
 
@@ -591,7 +670,7 @@ export async function handleProductionCheckAltRegister({
     stepupId = checked.stepupId;
   }
 
-  const loaded = await loadSecretsAndConfig(client, deps);
+  const loaded = await loadSecretsAndConfig(client, deps, input.tenantId);
   if (loaded.errorResult) return { ...loaded.errorResult, spoofFieldsIgnored: spoof };
   const { cfg, credentials } = loaded.loadedCfg;
   if (input.ssoUserId === credentials.username) {
@@ -735,9 +814,11 @@ export async function handleProductionCheckAltVerify({
   if (action === 'status') {
     // SQL 179: both keys once the setter exists (null when unset), neither before.
     const businessUnit = await loadBusinessUnit(client, tenantId);
+    const fiKey = await (deps.describeTenantFiKey || describeTenantFiKey)(tenantId, deps);
     return ok({
       ...status,
       ...(businessUnit || {}),
+      fi_key: { configured: fiKey.configured, updated_at: fiKey.updated_at, source: fiKey.source, readable: fiKey.readable },
       tenant_id: tenantId,
       action,
       liveProviderCalled: false,
@@ -754,7 +835,7 @@ export async function handleProductionCheckAltVerify({
     });
   }
 
-  const loaded = await loadSecretsAndConfig(client, deps);
+  const loaded = await loadSecretsAndConfig(client, deps, tenantId);
   if (loaded.errorResult) return { ...loaded.errorResult, spoofFieldsIgnored: spoof };
   const { cfg, credentials } = loaded.loadedCfg;
   const result = action === 'account'

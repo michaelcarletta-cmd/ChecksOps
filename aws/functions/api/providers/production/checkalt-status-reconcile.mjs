@@ -4,6 +4,7 @@ import { loadDatabaseCredentials } from '../../secrets.mjs';
 import { buildWriteClientConfig, sanitizePublicError } from '../../db-health.mjs';
 import { loadProductionCheckAltConfig, loadProductionTenantAccount } from './checkalt-config.mjs';
 import { loadProductionCheckAltSecrets } from './checkalt-secrets.mjs';
+import { withTenantFiKey } from '../checkalt-tenant-fi-key.mjs';
 import { checkaltStatusReconcileEnabled } from './checkalt-holds.mjs';
 import { statusReadOnlyFetch } from './checkalt-status-read.mjs';
 import {
@@ -123,6 +124,7 @@ export async function runCheckAltStatusReconcile({
   let errors = 0;
   const deposits = [];
   const acctCache = new Map();
+  const cfgCache = new Map();
   for (const row of rows) {
     let acct = acctCache.get(row.tenant_id);
     if (!acct) {
@@ -130,13 +132,25 @@ export async function runCheckAltStatusReconcile({
       acctCache.set(row.tenant_id, acct);
     }
     const previousStatus = row.status;
+    // The tenant's own FI key when it has one, else the platform key. Unreadable: this row is skipped, not sent
+    // with the platform key.
+    let keyed = cfgCache.get(row.tenant_id);
+    if (!keyed) {
+      keyed = await withTenantFiKey(loadedCfg.cfg, row.tenant_id, deps);
+      cfgCache.set(row.tenant_id, keyed);
+    }
+    if (!keyed.ok) {
+      errors += 1;
+      deposits.push({ deposit_id: row.id, status: previousStatus, previous_status: previousStatus, reconciled: false, error: keyed.error });
+      continue;
+    }
     try {
       // Own savepoint per row: one failure cannot abort the other rows.
       const result = await refreshDepositRow({
         client,
         mapping: { application_user_id: actorId },
         row,
-        cfg: loadedCfg.cfg,
+        cfg: keyed.cfg,
         credentials: loadedCfg.credentials,
         acct,
         fetchImpl: safeFetch,

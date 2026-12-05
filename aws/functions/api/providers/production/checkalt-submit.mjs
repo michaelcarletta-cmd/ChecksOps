@@ -27,6 +27,7 @@ import {
 } from './checkalt-eligibility.mjs';
 import { loadProductionDepositImages } from './checkalt-images.mjs';
 import { loadProductionCheckAltSecrets } from './checkalt-secrets.mjs';
+import { withTenantFiKey } from '../checkalt-tenant-fi-key.mjs';
 import { reconcileProductionCheckAltDeposit, resolveSsoKey } from './checkalt-poll.mjs';
 
 const jwtCache = { token: null, expiresAt: null };
@@ -513,7 +514,10 @@ export async function handleProductionCheckAltSubmit({
         }),
       };
     }
-    return { secrets, loadedCfg, acct };
+    // The tenant's own FI key when it has one, else the platform key (checkalt-tenant-fi-key.mjs).
+    const keyed = await withTenantFiKey(loadedCfg.cfg, check.tenant_id, deps);
+    if (!keyed.ok) return { errorResult: { ...keyed, spoofFieldsIgnored: spoof } };
+    return { secrets, loadedCfg: { ...loadedCfg, cfg: keyed.cfg }, acct };
   };
 
   if (blocking) {

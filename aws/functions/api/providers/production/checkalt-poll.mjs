@@ -15,6 +15,7 @@ import {
 } from './checkalt-idempotency.mjs';
 import { productionCheckAltExecutionAllowed } from './checkalt-holds.mjs';
 import { loadProductionCheckAltSecrets } from './checkalt-secrets.mjs';
+import { withTenantFiKey } from '../checkalt-tenant-fi-key.mjs';
 import { authorizeCheckAltProduction } from './checkalt-authz.mjs';
 import { statusReadOnlyFetch } from './checkalt-status-read.mjs';
 import { isProviderNetworkError } from '../../sandbox-credentials.mjs';
@@ -731,6 +732,7 @@ export async function handleProductionCheckAltPoll({
     let processed = 0;
     const deposits = [];
     const acctCache = new Map();
+    const cfgCache = new Map();
     for (const row of rows) {
       if (Date.now() - startedAt >= CHECKALT_BATCH_BUDGET_MS) {
         stoppedEarly = 'time_budget';
@@ -748,13 +750,26 @@ export async function handleProductionCheckAltPoll({
         acctCache.set(row.tenant_id, acct);
       }
       const previousStatus = row.status;
+      // The tenant's own FI key when it has one, else the platform key. Unreadable: this row is skipped, not sent
+      // with the platform key.
+      let keyed = cfgCache.get(row.tenant_id);
+      if (!keyed) {
+        keyed = await withTenantFiKey(loaded.cfg, row.tenant_id, deps);
+        cfgCache.set(row.tenant_id, keyed);
+      }
+      if (!keyed.ok) {
+        errors += 1;
+        processed += 1;
+        deposits.push({ deposit_id: row.id, status: previousStatus, previous_status: previousStatus, reconciled: false, error: keyed.error });
+        continue;
+      }
       let result;
       try {
         result = await refreshDepositRow({
           client,
           mapping,
           row,
-          cfg: loaded.cfg,
+          cfg: keyed.cfg,
           credentials: loaded.credentials,
           acct,
           fetchImpl,
@@ -810,13 +825,16 @@ export async function handleProductionCheckAltPoll({
 
   const loaded = await loadPollSecrets({ client, deps });
   if (!loaded.ok) return { ...loaded, createdDeposit: false, spoofFieldsIgnored: spoof };
+  // The tenant's own FI key when it has one, else the platform key (checkalt-tenant-fi-key.mjs).
+  const keyed = await withTenantFiKey(loaded.cfg, row.tenant_id, deps);
+  if (!keyed.ok) return { ...keyed, createdDeposit: false, spoofFieldsIgnored: spoof };
   const acct = await loadProductionTenantAccount(client, row.tenant_id);
 
   const result = await reconcileProductionCheckAltDeposit({
     client,
     mapping,
     row,
-    cfg: loaded.cfg,
+    cfg: keyed.cfg,
     credentials: loaded.credentials,
     acct,
     fetchImpl,

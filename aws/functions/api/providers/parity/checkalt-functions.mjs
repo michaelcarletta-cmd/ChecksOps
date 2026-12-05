@@ -18,6 +18,15 @@ import { loadCheckAltTenantRoles, roleAllowsCheckAlt } from '../production/check
 import { accountLast4, maskCheckAltPayload, normalizeDepositAccountNumber } from '../checkalt-account-mask.mjs';
 import { CHECKALT_SET_BUSINESS_UNIT_ACTION, businessUnitOf, parseBusinessUnitBody } from '../checkalt-business-unit.mjs';
 import {
+  CHECKALT_FI_KEY_CHANGE_ACTION,
+  CHECKALT_SET_FI_KEY_ACTION,
+  describeTenantFiKey,
+  parseTenantFiKey,
+  saveTenantFiKey,
+} from '../checkalt-tenant-fi-key.mjs';
+import { verifyAccountChangeCode } from '../production/checkalt-register.mjs';
+import { IS_PLATFORM_OWNER_SQL } from '../../data.mjs';
+import {
   buildDepositProcessBody,
   buildRegisterPayload,
   checkAltFetch,
@@ -310,12 +319,65 @@ const setUatBusinessUnit = async ({ client, tenantId, body }) => {
   });
 };
 
+/**
+ * Staging: checkalt-register-account { action: "set_fi_key" } saves the tenant's own FI key to
+ * checksops/staging/checkalt-tenant-fi-key/<tenant_id>, as production does (platform owner, a fresh authenticator code,
+ * Secrets Manager only). The UAT calls in this file keep the UAT FI key from the sandbox secret: a tenant's production
+ * FI key is not a UAT key. No Check Alt call.
+ */
+const setUatTenantFiKey = async ({ client, mapping, claims, tenantId, body, deps = {} }) => {
+  const owner = (await client.query(IS_PLATFORM_OWNER_SQL)).rows[0];
+  if (!owner?.is_owner) {
+    return refuse('Only the platform owner can save a tenant\'s Check Alt FI key.', 403, { error: 'not_authorized', liveProviderCalled: false });
+  }
+  const parsed = parseTenantFiKey(body);
+  if (!parsed.value) return refuse(parsed.message, 400, { error: 'invalid_field', field: parsed.field, liveProviderCalled: false });
+  if (body.totp_code === undefined || body.totp_code === null || body.totp_code === '') {
+    return refuse('Saving an FI key needs a code from your authenticator app. Enter the 6-digit code and save again.', 403, {
+      error: 'fi_key_change_code_required', code_required: true, liveProviderCalled: false,
+    });
+  }
+  const checked = await (deps.verifyAccountChangeCode || verifyAccountChangeCode)({
+    client,
+    mapping,
+    claims,
+    code: body.totp_code,
+    tenantId,
+    deps,
+    actionKey: CHECKALT_FI_KEY_CHANGE_ACTION,
+    notEnrolledMessage: 'Set up your authenticator app first, then save the FI key.',
+  });
+  if (!checked.ok) return { ...checked, liveProviderCalled: false };
+  const saved = await (deps.saveTenantFiKey || saveTenantFiKey)(tenantId, parsed.value, deps);
+  if (!saved.ok) {
+    return refuse(saved.message, saved.statusCode, { error: saved.error, liveProviderCalled: false, ...(saved.awsError ? { awsError: saved.awsError } : {}) });
+  }
+  console.log(JSON.stringify({
+    service: 'checksops-api', event: 'checkalt_tenant_fi_key_saved', environment: 'staging', tenant_id: tenantId,
+    created: saved.created, stepup_id: checked.stepupId || null,
+  }));
+  const described = await (deps.describeTenantFiKey || describeTenantFiKey)(tenantId, deps);
+  return jsonResult({
+    success: true,
+    tenant_id: tenantId,
+    action: CHECKALT_SET_FI_KEY_ACTION,
+    fi_key: { configured: true, updated_at: described.updated_at, source: 'tenant', readable: described.readable },
+    environment: 'uat',
+    liveProviderCalled: false,
+    productionRecordsMutated: false,
+    secretWritten: true,
+  });
+};
+
 const registerAccount = {
   requireAdmin: true,
-  run: async ({ client, mapping, body, ctx, fetchImpl }) => {
+  run: async ({ client, mapping, claims, body, ctx, fetchImpl, deps }) => {
     const tenantId = body.tenant_id || ctx.tenantId;
     if (!tenantId) return refuse('Choose a company first.', 400, { error: 'tenant_id_required', field: 'tenant_id' });
     if (body.action === CHECKALT_SET_BUSINESS_UNIT_ACTION) return setUatBusinessUnit({ client, tenantId, body });
+    if (body.action === CHECKALT_SET_FI_KEY_ACTION) {
+      return setUatTenantFiKey({ client, mapping, claims, tenantId, body, deps });
+    }
     const ssoUserId = String(body.sso_user_id || body.ssoUserId || '').trim()
       || `aws-uat-test-${crypto.randomUUID()}`;
     const fromSecret = String(ctx.uat.depositAccountNumber || '').trim();
@@ -416,7 +478,7 @@ const registerAccount = {
 
 const verifyAccount = {
   requireAdmin: true,
-  run: async ({ client, body, ctx, fetchImpl }) => {
+  run: async ({ client, body, ctx, fetchImpl, deps }) => {
     const tenantId = body.tenant_id || ctx.tenantId;
     if (!['status', 'user', 'account'].includes(body.action)) {
       return fail('invalid_action', 400, { field: 'action', message: 'action must be status, user or account.', liveProviderCalled: false });
@@ -438,7 +500,15 @@ const verifyAccount = {
       environment: 'uat',
     };
     if (action === 'status') {
-      return jsonResult({ success: true, ...status, tenant_id: tenantId, action, liveProviderCalled: false });
+      const fiKey = await (deps?.describeTenantFiKey || describeTenantFiKey)(tenantId, deps || {});
+      return jsonResult({
+        success: true,
+        ...status,
+        fi_key: { configured: fiKey.configured, updated_at: fiKey.updated_at, source: fiKey.source, readable: fiKey.readable },
+        tenant_id: tenantId,
+        action,
+        liveProviderCalled: false,
+      });
     }
     if (!acct?.sso_user_id) {
       return refuse('No registered CheckAlt UAT account for this tenant. Register in Integration Settings first.', 409, {

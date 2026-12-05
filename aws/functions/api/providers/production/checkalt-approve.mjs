@@ -4,6 +4,7 @@ import { checkAltFetch } from '../parity/checkalt-client.mjs';
 import { loadProductionCheckAltConfig, loadProductionTenantAccount } from './checkalt-config.mjs';
 import { persistPollOutcome } from './checkalt-idempotency.mjs';
 import { loadProductionCheckAltSecrets } from './checkalt-secrets.mjs';
+import { withTenantFiKey } from '../checkalt-tenant-fi-key.mjs';
 import {
   authorizeCheckAltProduction,
   serverAmountCentsFromCheck,
@@ -179,8 +180,12 @@ export async function handleProductionCheckAltApprove({
 
   const secrets = await (deps.loadProductionSecrets || loadProductionCheckAltSecrets)(deps.getSecrets);
   if (!secrets.ok) return { ...secrets, createdDeposit: false, approvePosted: false, spoofFieldsIgnored: spoof };
-  const loadedCfg = await loadProductionCheckAltConfig(client, { credentials: secrets.credentials });
-  if (!loadedCfg.ok) return { ...loadedCfg, createdDeposit: false, approvePosted: false, spoofFieldsIgnored: spoof };
+  const platformCfg = await loadProductionCheckAltConfig(client, { credentials: secrets.credentials });
+  if (!platformCfg.ok) return { ...platformCfg, createdDeposit: false, approvePosted: false, spoofFieldsIgnored: spoof };
+  // The tenant's own FI key when it has one, else the platform key (checkalt-tenant-fi-key.mjs).
+  const keyed = await withTenantFiKey(platformCfg.cfg, row.tenant_id, deps);
+  if (!keyed.ok) return { ...keyed, createdDeposit: false, approvePosted: false, spoofFieldsIgnored: spoof };
+  const loadedCfg = { ...platformCfg, cfg: keyed.cfg };
   const acct = await loadProductionTenantAccount(client, row.tenant_id);
 
   const refreshed = await reconcileProductionCheckAltDeposit({

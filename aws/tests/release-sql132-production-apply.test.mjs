@@ -331,8 +331,13 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.
       const bu = readJson(BU_MANIFEST).members[member];
       assert.deepEqual([bu.live_sha256, bu.previous_manifest], [lockoutApplied[member].accepted_sha256, LOCKOUT_APPLIED], member);
-      assert.equal(plan.members[member].expected_live_sha256, lockoutApplied[member].accepted_sha256, `${member} records the applied lockout bytes`);
-      assert.equal(plan.members[member].manifest, BU_MANIFEST, member);
+      // (The Check Alt tenant FI key API plan, 2026-12-05, planning only, then moved it on again from the business unit bytes,
+      // which the fourteenth rebuild put live; it names that plan's manifest, which chains back to the business unit one.)
+      const TENANT_FI_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json';
+      const tenantFiKey = readJson(TENANT_FI_KEY_MANIFEST).members[member];
+      assert.deepEqual([tenantFiKey.live_sha256, tenantFiKey.previous_manifest], [bu.accepted_sha256, BU_MANIFEST], member);
+      assert.equal(plan.members[member].expected_live_sha256, bu.accepted_sha256, `${member} expects the business unit bytes live`);
+      assert.equal(plan.members[member].manifest, TENANT_FI_KEY_MANIFEST, member);
     } else {
       assert.notEqual(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} pends the lockout REPLACE`);
     }

@@ -263,7 +263,11 @@ test('order: no predecessor, supersedes nothing; two columns and two CHECKs on c
   assert.ok(plan.sql_prerequisites[SQL179_FILE].evidence.includes(COMMITTED.applied.apply_ssm_command_id));
   assert.ok(plan.sql_prerequisites[SQL179_FILE].evidence.includes(COMMITTED.applied.one_use_id));
   assert.deepEqual(Object.keys(plan.members).filter((name) => plan.members[name].sql_before === SQL179_FILE), ['providers/production/checkalt-register.mjs']);
-  assert.equal(plan.members['providers/production/checkalt-register.mjs'].manifest, 'aws/tests/fixtures/production-checkalt-business-unit-api-manifest-2026-12-04.json');
+  // (The Check Alt tenant FI key API plan, 2026-12-05, planning only, has since moved the row on from the business unit
+  // bytes; it keeps the SQL 179 hold and its manifest chains back to the business unit one.)
+  const registerRow = plan.members['providers/production/checkalt-register.mjs'];
+  assert.equal(registerRow.manifest, 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json');
+  assert.equal(readJson(registerRow.manifest).members['providers/production/checkalt-register.mjs'].previous_manifest, 'aws/tests/fixtures/production-checkalt-business-unit-api-manifest-2026-12-04.json');
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'SET_CHECKALT_BUSINESS_UNIT']) {
     assert.ok(runbook.includes(value), value);
