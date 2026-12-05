@@ -33,7 +33,7 @@ apply. No API, Lambda or SPA change is part of this pin.
 **Predecessor.** None. `claim_settlements` came from the restored database and no AWS migration fingerprints its
 columns, so SQL 182 supersedes, replaces and refuses after nothing.
 
-**Status:** staging pin execute-authorized (wave 74); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 74, 2026-12-05, apply run 47545906639); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 182 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `365184d6-23c0-42b3-93ed-af0e1ef1331b`, 2026-12-05) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-05).** Run 47540396057 (main `0e08d8ac1`, after executor inspect run 47539684479 and executor
 deploy run 47540046913 (executor CodeSha256 `8wZ/h/al…` -> `1VBjheSw…`, RevisionId `292d3c18…`)), under the owner's words
@@ -45,6 +45,34 @@ pending, and SQL 182 is applied before it) under the same words (recorded with w
 `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the executor
 is redeployed carrying it. The production pin stays pending. The staging pin's `commit` and the production pin's
 `staging_pin_commit` name the commit that added the file (`4ab5e9cd`).
+
+**Staging executor refreshed and staging apply (2026-12-05).** The staging pin for SQL 182 (wave 74, PR #2211) merged as
+`3858172d4`. Executor inspect run 47545233361, then deploy run 47545603525 updated the staging guarded SQL executor
+(CodeSha256 `1VBjheSw…` -> `ogg7EWaRQXUzH5SZ7IROphbXyU/Py7Tl7m1uf1t2m9g=`, RevisionId `1f0522d7-cec2-437b-8921-0ff3c46596fb`).
+Apply run 47545906639 (job 145754349329, main `3858172d4`) under the owner's words "Proceed with the SQL 182 staging steps": `result`
+applied, `before_hash` `d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593` (equal to the pinned expected; no
+separate read-live ran between the deploy and the apply), `after_hash` `a6be39ca1a4bb39857c65ca9f3a05c53b2edefb7d861d83039021774a8fe22fa`
+(the intended hash). Read-live run 47546208304: `already_applied` true, live `a6be39ca…`, `precondition_failures` `[]`,
+`prerequisites_missing` `[]`. SQL 181's staging read-live run 47546582009 then found the column (`prerequisites_missing` `[]`).
+There is no separate staging record PR for SQL 182: these staging runs are recorded here and in the production pin's
+`staging_acceptance` by the production pin PR.
+
+**Production inspect (2026-12-05).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql182-claim-settlements-supplement-expected-production-apply.mjs --inspect`) through SSM
+`365184d6-23c0-42b3-93ed-af0e1ef1331b` (AWS-RunShellScript) on `i-0c35557c4e5385406` (under the owner's words "Proceed with the SQL 182
+production inspect"; runner started from stopped with no command in progress at 17:42:54Z and stopped again at 17:53:58Z; an AWS Inspector
+SSM document queued by AWS while the runner was on, `38b98352-a60b-49e6-bede-dd47fd498307`, had its invocation Failed on the runner but was still listed
+in progress when it was stopped), main `b0cb13df0` (tarball sha256 `2a0d56ac3e2e5a25ce0c8c92cca9f34392be08256a41181357526be2aba7c1da`,
+checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched, staged by `sql53-temporary-transfer.yml` run 47549268915): `ok` true,
+`read_only` true, `source_ok` true, `current_user` `checksops_admin`, `predecessors_applied` true: live
+`d898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593` (`claim_settlements.supplement_expected` absent: the derived
+pre-state, equal to staging's before its apply), predecessors `{}`, `claim_settlements_column_only_select_roles` 0,
+`prerequisites_missing` `[]`, `successors_applied` `[]`, `already_applied` false, `precondition_failures` `[]`, `apply_preconditions_met` false
+(no pre-state recorded yet). Production's pre-state equals staging's (read-live run 47540396057 and the staging apply's `before_hash`), so the
+staging apply took the transition production will. Recorded in the production pin with the staging apply (run 47545906639) as its staging
+acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`). The owner merges
+the pin change; the apply runs only after that merge is on main and staged, under the owner's words for that run (phrase
+`ADD_SUPPLEMENT_EXPECTED`). Nothing has been written in production.
 
 ## Fingerprint
 
