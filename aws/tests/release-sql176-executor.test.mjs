@@ -192,12 +192,12 @@ test('pin: SQL 176 staging-authorized from its read-live, code-derived, selectab
     for (const fn of FNS) assert.ok(!(other.functions || []).some((f) => f.identity === fn), `${key} ${fn}`);
     for (const [, name] of TRIGGERS) assert.ok(!(other.triggers || []).some((tr) => tr.name === name), `${key} ${name}`);
   }
-  // No other file under aws/ or supabase/migrations defines the functions or the table.
+  // No other file under aws/ or supabase/migrations names the functions or the table, except SQL 180, which replaces the
+  // five trigger functions' notification text in place (aws/tests/sql180-push-notification-names-pg.test.mjs).
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
-  for (const file of sqlFiles.filter((f) => f !== PINS[KEY].filename)) {
-    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    assert.doesNotMatch(text, /\bpush_outbox\b|\baws_push_(enqueue|money_text|actor|on_\w+|outbox_\w+|remove_tokens)\b/, file);
-  }
+  const namers = sqlFiles.filter((f) => f !== PINS[KEY].filename
+    && /\bpush_outbox\b|\baws_push_(enqueue|money_text|actor|on_\w+|outbox_\w+|remove_tokens)\b/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  assert.deepEqual(namers, ['aws/workflows/sql/180_push_notification_names.sql']);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
