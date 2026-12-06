@@ -1293,7 +1293,7 @@ test('the production history keeps the fifth section (inspect 43210883811, apply
 test('the staging history keeps the first rebuild (inspect 39585059839, apply 39587414391) and every accepted hash is the bytes on main or a listed later change', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
-  assert.equal(staging.history.length, 13);
+  assert.equal(staging.history.length, 14);
   const first = staging.history[0];
   assert.equal(first.status, 'applied');
   assert.equal(first.applied.run_id, '39587414391');
@@ -2313,14 +2313,15 @@ test('the staging history keeps the thirteenth section (inspect 47378869567, app
 });
 
 
-test('the staging plan section accepts inspect run 47448529898 and records apply 47454405694: the Check Alt business unit API rebuild (3 changed, 1 added, 0 removed)', () => {
+test('the staging history keeps the fourteenth section (inspect 47448529898, apply 47454405694): the Check Alt business unit API rebuild (3 changed, 1 added, 0 removed)', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
-  const staging = raw.environments.staging;
-  const thirteenth = staging.history[12];
+  // The fifteenth section (inspect 47650663042, the Check Alt tenant FI key API) moved the fourteenth into history[13] verbatim.
+  const staging = raw.environments.staging.history[13];
+  const thirteenth = raw.environments.staging.history[12];
   // Applied 2026-12-05 (run 47454405694) on the owner's "DEPLOY FULL API PACKAGE TO STAGING." (passed without the period: the
   // workflow takes the phrase exactly). The staging acceptance is the guarded apply and its verification.
   assert.equal(staging.status, 'applied');
-  assert.equal(staging.history.length, 13);
+  assert.equal(staging.history, undefined);
   assert.equal(staging.applied.run_id, '47454405694');
   assert.equal(staging.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47454405694');
   assert.equal(staging.applied.main_commit, 'd67fff0bd584fc0208eceef2019cb18582293b6b');
@@ -2359,7 +2360,8 @@ test('the staging plan section accepts inspect run 47448529898 and records apply
   for (const evidence of ['#2195', 'Under each individual tenant go to integrations and add areas for FI Key, busUnitID, busUnitName.', 'start the API PR', 'Merge 2195 when green', 'Proceed with api rebuild', '145444087301', '9ebbc87f6', '47427754483', '#2197', 'history[12]', 'BLOCKED', 'Planning only until applied', 'Not verified by this record']) {
     assert.ok(staging.inspect.notes.includes(evidence), evidence);
   }
-  const section = loadRebuildPlan(REPO_ROOT, 'staging');
+  const section = staging;
+  const plan = { environments: { staging: { function_name: raw.environments.staging.function_name, ...staging } } };
   const ADD = 'providers/checkalt-business-unit.mjs';
   const CHANGED = ['providers/catalog.mjs', 'providers/parity/checkalt-functions.mjs', 'providers/production/checkalt-register.mjs'];
   assert.deepEqual(Object.keys(section.members), CHANGED);
@@ -2401,15 +2403,110 @@ test('the staging plan section accepts inspect run 47448529898 and records apply
   // The plan as committed makes the inspected live package READY, not BLOCKED; another live hash is a collision.
   const live = Object.fromEntries(CHANGED.map((name) => [name, section.members[name].live_sha256]));
   const candidate = { ...Object.fromEntries(CHANGED.map((name) => [name, section.members[name].accepted_sha256])), [ADD]: section.added[ADD] };
-  const result = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const result = evaluateRebuild({ plan, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(result.ok, true, result.message);
   assert.equal(result.details.state, 'READY');
   // The thirteenth section's live catalog hash (b912585f...) is a collision now, as the inspect read it.
-  const stale = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'providers/catalog.mjs': thirteenth.members['providers/catalog.mjs'].live_sha256 }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const stale = evaluateRebuild({ plan, environment: 'staging', liveMemberHashes: { ...live, 'providers/catalog.mjs': thirteenth.members['providers/catalog.mjs'].live_sha256 }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(stale.ok, false);
   assert.equal(stale.code, 'DEPLOYMENT_COLLISION');
   assert.deepEqual(stale.details.problems.map((p) => p.reason), ['live_mismatch']);
-  const drifted = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'providers/production/checkalt-register.mjs': 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const drifted = evaluateRebuild({ plan, environment: 'staging', liveMemberHashes: { ...live, 'providers/production/checkalt-register.mjs': 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(drifted.ok, false);
+  assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
+  assert.deepEqual(drifted.details.problems.map((p) => p.reason), ['live_mismatch']);
+  // Another changed member still blocks.
+  const extra = evaluateRebuild({ plan, environment: 'staging', liveMemberHashes: { ...live, 'workflow-rpc.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'workflow-rpc.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(extra.ok, false);
+  assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
+  assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
+});
+
+test('the staging plan section accepts inspect run 47650663042: the Check Alt tenant FI key API and DB validator rebuild (8 changed, 1 added, 0 removed)', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const staging = raw.environments.staging;
+  const fourteenth = staging.history[13];
+  // Accepted from the inspect, not applied: the apply needs the owner's exact phrase.
+  assert.equal(staging.status, 'accepted');
+  assert.equal(staging.applied, undefined);
+  assert.equal(staging.history.length, 14);
+  assert.equal(staging.inspect.run_id, '47650663042');
+  assert.equal(staging.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47650663042');
+  assert.equal(staging.inspect.main_commit, '0eff48340a4cb6ad8e91eb1a16cecb95551fc649');
+  assert.equal(staging.inspect.live_code_sha256, 'V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8=');
+  assert.equal(staging.inspect.live_revision_id, '57772ff0-6b9f-42b6-a158-e6bcfbb48c33');
+  assert.equal(staging.inspect.candidate_zip_sha256, '967b48aff71c05adc1e11d6377580ccd87cdcdf3d8300f64c2448a7935bd9e1f');
+  assert.equal(staging.inspect.live_member_count, 6795);
+  assert.equal(staging.inspect.candidate_member_count, 6796);
+  assert.equal(staging.inspect.same, 211);
+  assert.equal(staging.inspect.changed, 8);
+  assert.equal(staging.inspect.added, 1);
+  assert.equal(staging.inspect.removed, 0);
+  assert.deepEqual(staging.inspect.dependency_counts, { live: 54, candidate: 54 });
+  // The rebuild starts from the fourteenth rebuild's own package: the live CodeSha256 and RevisionId its apply recorded.
+  assert.equal(fourteenth.inspect.run_id, '47448529898');
+  assert.equal(fourteenth.applied.run_id, '47454405694');
+  assert.equal(staging.inspect.live_code_sha256, fourteenth.applied.code_sha256_after);
+  assert.equal(staging.inspect.live_revision_id, fourteenth.applied.revision_id_after);
+  for (const evidence of ['#2218', '#2221', 'Each tenant gets its on FI key', 'Yes, confirmed', 'Use platform key', 'Yes, start it', 'Yes start fix', 'Merge 2221', '146085713070', 'be8971028', '0eff48340', '6f5d45c9-70d5-4bca-8870-31483081f99d', '06068d5f-c9f1-4072-8df5-ec05cecfcbc9', '#2220', '47646249056', '47647030330', '/db-readonly-validate 503', 'DEPLOY FULL API PACKAGE TO STAGING', 'history[13]', 'BLOCKED', 'Planning only until applied', 'Not verified by this record']) {
+    assert.ok(staging.inspect.notes.includes(evidence), evidence);
+  }
+  const section = loadRebuildPlan(REPO_ROOT, 'staging');
+  const ADD = 'providers/checkalt-tenant-fi-key.mjs';
+  const CHANGED = ['db-readonly-validate.mjs', 'providers/catalog.mjs', 'providers/parity/checkalt-functions.mjs', 'providers/production/checkalt-approve.mjs', 'providers/production/checkalt-poll.mjs', 'providers/production/checkalt-register.mjs', 'providers/production/checkalt-status-reconcile.mjs', 'providers/production/checkalt-submit.mjs'];
+  assert.deepEqual(Object.keys(section.members), CHANGED);
+  assert.deepEqual(Object.keys(section.added), [ADD]);
+  assert.deepEqual(section.removed, {});
+  assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
+  // Accepted is main's bytes; live is what the inspect printed: main before #2218 (be8971028^1), or before #2221 (0eff48340^1)
+  // for db-readonly-validate.mjs. The Check Alt catalog, parity and register live bytes are the ones the fourteenth section
+  // accepted.
+  const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
+  const INSPECTED = {
+    'db-readonly-validate.mjs': ['9ee508817c227d13600c5259e0018bbb0c1426e275aeee02e1a60bee81d32faa', '56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4'],
+    'providers/catalog.mjs': ['6509bb4c45cb973b52b358fbac6172e1277f9d2a170557351f1f92404e542bcb', 'f9a2dd81db0ca6e9be2a99d6406d9a1b1fa1922ce4064ad5b795fb616129fd06'],
+    'providers/parity/checkalt-functions.mjs': ['47ff9c324c51f8658ad6bb91b3cc918e46df69f7fc75c832dbf15b794843ec46', 'c54a58c921426f06dd5b8eee4e84ed2bfedf79eca2bedf5385abeb04be111fde'],
+    'providers/production/checkalt-approve.mjs': ['f8805b18076619fc52c2fb210fe200407a9d6891307262047f7c9b3742d6ce5b', '9899923a7a7e41c4a2d8091b0424c42a1263bd36b0d398ea4577f1a26af0e21d'],
+    'providers/production/checkalt-poll.mjs': ['70f7252275b56e065f329785f2792c98a8cdea26c909907709958d3c261377da', 'c7819080a7f4ca3d41701073f6836822c7482e98ff0cd28f930b86b8e4805dde'],
+    'providers/production/checkalt-register.mjs': ['fd36a71440fbab4f7ac1bbab97de6b22ac959e05d378b9c6b8fdfa7605ea831b', 'd407f88f16d93770742caeecdef60023cdd79ace1bdd3d9949b8ce0cc95e9365'],
+    'providers/production/checkalt-status-reconcile.mjs': ['a7842b7bffa1f850a965cfb503059116a2f0b09a80845afe172c4c69e17c4676', '15167f3dd8b0b654eff31a84309280774af8041e0ad302fad22b30aca884f297'],
+    'providers/production/checkalt-submit.mjs': ['397cd03716222466e1dc7a9763a9cd24118da7e4dd686b58ef97af8a34993e42', '419520a725d52eaf376ee90d1d0dabc2e9df21fdb25f4f1f1d3556e1127bde58'],
+  };
+  for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
+    assert.equal(section.members[name].accepted_sha256, accepted, name);
+    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    assert.equal(section.members[name].live_sha256, live, name);
+    if (TENANT_FI_KEY_API.members[name]) {
+      assert.equal(TENANT_FI_KEY_API.members[name].accepted_sha256, accepted, name);
+      assert.equal(TENANT_FI_KEY_API.members[name].live_sha256, live, name);
+    }
+  }
+  for (const name of ['providers/catalog.mjs', 'providers/parity/checkalt-functions.mjs', 'providers/production/checkalt-register.mjs']) {
+    assert.equal(section.members[name].live_sha256, fourteenth.members[name].accepted_sha256, name);
+  }
+  assert.equal(section.added[ADD], '490dc71ee99371f12d17f5389136886be8ccdca4aca0291d3d27df8847c524ec');
+  assert.equal(sha256(fs.readFileSync(path.join(apiRoot, ADD))), section.added[ADD]);
+  assert.equal(TENANT_FI_KEY_API.members[ADD].accepted_sha256, section.added[ADD]);
+  // No production section lists main's bytes of any of the nine: production does not have them.
+  for (const production of [raw.environments.production, ...raw.environments.production.history]) {
+    for (const name of [...CHANGED, ADD]) {
+      const bytes = sha256(fs.readFileSync(path.join(apiRoot, name)));
+      assert.notEqual(production.members[name]?.accepted_sha256, bytes, name);
+      assert.notEqual(production.added[name], bytes, name);
+    }
+  }
+  // The plan as committed makes the inspected live package READY, not BLOCKED; another live hash is a collision.
+  const live = Object.fromEntries(CHANGED.map((name) => [name, section.members[name].live_sha256]));
+  const candidate = { ...Object.fromEntries(CHANGED.map((name) => [name, section.members[name].accepted_sha256])), [ADD]: section.added[ADD] };
+  const result = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.details.state, 'READY');
+  // The fourteenth section's live register hash (bea07991...) is a collision now, as the inspect read it.
+  const stale = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'providers/production/checkalt-register.mjs': fourteenth.members['providers/production/checkalt-register.mjs'].live_sha256 }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(stale.ok, false);
+  assert.equal(stale.code, 'DEPLOYMENT_COLLISION');
+  assert.deepEqual(stale.details.problems.map((p) => p.reason), ['live_mismatch']);
+  const drifted = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'db-readonly-validate.mjs': 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(drifted.ok, false);
   assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
   assert.deepEqual(drifted.details.problems.map((p) => p.reason), ['live_mismatch']);
@@ -2419,6 +2516,7 @@ test('the staging plan section accepts inspect run 47448529898 and records apply
   assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
+
 test('the production history keeps the sixth section (inspect 43425291017, apply 43430080268): the settlement bank fallback rebuild (1 changed, 0 added, 0 removed), the candidate staging applied and verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   // The seventh section (inspect 43461114623) moved the sixth into history[5] verbatim.
@@ -3118,7 +3216,8 @@ test('the production history keeps the thirteenth section (inspect 47383818208, 
 test('the production plan section accepts inspect run 47455233898 and records apply 47457490843: the Check Alt business unit API rebuild (3 changed, 1 added, 0 removed), the candidate staging applied and verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
-  const staging = raw.environments.staging;
+  // The staging fourteenth section is history[13] since the fifteenth (inspect 47650663042, the Check Alt tenant FI key API).
+  const staging = raw.environments.staging.history[13];
   const thirteenth = production.history[12];
   // Applied 2026-12-05 (run 47457490843) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the staging
   // reference the section names.
@@ -3139,7 +3238,7 @@ test('the production plan section accepts inspect run 47455233898 and records ap
   assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
   // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package staging runs.
   assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
-  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  assert.equal(production.applied.code_sha256_after, staging.applied.code_sha256_after);
   for (const evidence of ['#2199', 'github-production-rebuild-47457490843', '145474530231', '4778b444a4941c4c5b7a1b76ed453634a88c630d01055d4181408455d388b113', '66c3be15-595e-4da3-8800-2655134c8b16', '10e08acf7cd01c1a7ef54063a3118755308f9cfbecc6c2034f8fe21059d1cc19', '#2197', 'plan reconcile PR', 'Not verified by this record']) {
     assert.ok(production.applied.notes.includes(evidence), evidence);
   }
@@ -3752,7 +3851,9 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): its four
       assert.equal(section.members[name], undefined, `${environment} ${name}`);
       assert.equal(section.added[name], undefined, `${environment} ${name}`);
     }
-    for (const past of [...raw.environments[environment].history, section]) {
+    // (The staging history also holds the fourteenth section, history[13] since the fifteenth, inspect 47650663042; it is
+    // checked below.)
+    for (const past of [...raw.environments[environment].history.slice(0, 13), section]) {
       for (const [name, entry] of Object.entries(CHECKALT_BU_API.members)) {
         assert.notEqual(past.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${environment} ${name}`);
         assert.equal(past.added?.[name], undefined, `${environment} ${name}`);
@@ -3760,9 +3861,9 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): its four
     }
   }
   assert.equal(raw.environments.production.history[12].applied.run_id, '47387423274');
-  // The fourteenth sections list exactly these four, from the manifest's live bytes to main's.
-  for (const environment of ['staging', 'production']) {
-    const current = raw.environments[environment];
+  // The fourteenth sections list exactly these four, from the manifest's live bytes to main's (staging's is history[13]
+  // since the fifteenth section, inspect 47650663042, the Check Alt tenant FI key API).
+  for (const [environment, current] of [['staging', raw.environments.staging.history[13]], ['production', raw.environments.production]]) {
     assert.equal(current.status, 'applied', environment);
     assert.equal(current.applied.state, 'VERIFIED', environment);
     for (const [name, entry] of Object.entries(CHECKALT_BU_API.members)) {
@@ -3801,18 +3902,28 @@ test('Check Alt tenant FI key API (2026-12-05, planning only): its eight API fil
     }
   }
   // The business unit plan's three REPLACEs start from the bytes the fourteenth sections (VERIFIED in both environments)
-  // put live; the other four from the bytes those sections counted as the same as main.
-  for (const environment of ['staging', 'production']) {
-    const current = raw.environments[environment];
+  // put live; the other four from the bytes those sections counted as the same as main. Staging's fourteenth section is
+  // history[13] since the fifteenth (inspect 47650663042), which accepts these bytes, planning only (checked below).
+  for (const [environment, current] of [['staging', raw.environments.staging.history[13]], ['production', raw.environments.production]]) {
     assert.equal(current.status, 'applied', environment);
     assert.equal(current.applied.state, 'VERIFIED', environment);
     for (const name of BU_REPLACES) assert.equal(current.members[name].accepted_sha256, TENANT_FI_KEY_API.members[name].live_sha256, `${environment} ${name}`);
-    // No section, current or past, lists the new bytes.
-    for (const past of [...current.history, current]) {
+    // No applied section, current or past, lists the new bytes.
+    for (const past of [...raw.environments[environment].history, raw.environments[environment]].filter((section) => section.status === 'applied')) {
       for (const [name, entry] of Object.entries(TENANT_FI_KEY_API.members)) {
         assert.notEqual(past.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${environment} ${name}`);
         assert.equal(past.added?.[name], undefined, `${environment} ${name}`);
       }
     }
   }
+  // The fifteenth staging section (inspect 47650663042, accepted, planning only) lists exactly these eight, from the
+  // manifest's live bytes to main's, plus the DB validator (SQL 180's trigger, #2221).
+  const fifteenth = raw.environments.staging;
+  assert.equal(fifteenth.status, 'accepted');
+  assert.equal(fifteenth.inspect.run_id, '47650663042');
+  for (const [name, entry] of Object.entries(TENANT_FI_KEY_API.members)) {
+    if (entry.operation === 'add') assert.equal(fifteenth.added[name], entry.accepted_sha256, name);
+    else assert.deepEqual(fifteenth.members[name], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 }, name);
+  }
+  assert.deepEqual(Object.keys(fifteenth.members).filter((name) => !TENANT_FI_KEY_API.members[name]), ['db-readonly-validate.mjs']);
 });
