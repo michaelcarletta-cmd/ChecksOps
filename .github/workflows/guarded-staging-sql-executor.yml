@@ -128,6 +128,7 @@ on:
           - sql181-push-outstanding-reminders
           - sql182-claim-settlements-supplement-expected
           - sql183-loss-draft-inspection-progress
+          - sql184-cash-job-delete
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -312,6 +313,7 @@ jobs:
           node --test aws/tests/release-sql181-executor.test.mjs
           node --test aws/tests/release-sql182-executor.test.mjs
           node --test aws/tests/release-sql183-executor.test.mjs
+          node --test aws/tests/release-sql184-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs

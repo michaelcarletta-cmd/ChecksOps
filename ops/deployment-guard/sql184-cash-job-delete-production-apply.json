@@ -1,0 +1,64 @@
+{
+  "id": "sql184-cash-job-delete-production-apply",
+  "migration": "sql184",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/184_cash_job_delete.sql",
+  "migration_id": "184_cash_job_delete",
+  "staging_pin_commit": "55af5a5921bea3706e75cfaf289bfbbd5b5740ba",
+  "source_sha256": "aa2b282a367817e1921c24965194a0027cc9c3bc65c382d90393a6f81a8e4645",
+  "function_identities": [
+    "public.aws_delete_cash_job(uuid)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a",
+  "authorization_phrase": "ADD_CASH_JOB_DELETE",
+  "predecessors": [],
+  "order_note": "No predecessor. Owner 2026-12-06: \"Users should be able to delete any cash jobs.\" and \"new database change (SQL 184), plus the server change and a Delete button with a confirm step\". New object: the SECURITY DEFINER function public.aws_delete_cash_job(uuid) (plpgsql, VOLATILE, search_path public, pg_temp, RETURNS jsonb; EXECUTE checksops and the owner; PUBLIC, anon, authenticated and service_role revoked). A member of the job's tenant (aws_is_tenant_member) deletes the job in one transaction: its checks are kept and unlinked (check_intake_items.cash_job_id NULL, one check_audit_log row 'cash_job_unlinked' each), its cash_job_payments, cash_job_line_items and cash_job_attachments rows are deleted, one audit_logs row 'cash_job_deleted' keeps the job row and every payment, job_expenses (SQL 173, when present) cascade, and the attachments' and receipts' S3 keys are returned for the API to remove. It refuses not_authorized (42501) and cash_job_not_found (P0002, also for another tenant's job). No table, column, constraint, index, trigger, policy, RLS setting or grant change; no row is written at the apply. The file refuses (55000) sql184_prerequisite_missing (a relation, column, function or role it uses), sql184_definer_cannot_reach (the applying login does not reach cash_jobs, cash_job_payments, cash_job_line_items, cash_job_attachments, check_intake_items, audit_logs or check_audit_log, and job_expenses when present, past RLS; the engine's definer_can_write_relations for the seven always present) and sql184_unexpected_reference (a foreign key into the job's tables other than the four handled and job_expenses ON DELETE CASCADE; reported by the inspect beforehand as counts.cash_jobs_unexpected_references, which must be 0). Expected pre-state in both environments: the function absent (release sql184 v1: 5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc, releaseStateHash('sql184', {}), read back on PostgreSQL 16 by aws/tests/release-sql184-executor.test.mjs). No API, Lambda or SPA change is part of this pin: the API route that calls the function, the S3 clean-up and the website's Delete button with its confirm step are a later change.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql184-cash-job-delete-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql184-cash-job-delete",
+    "one_shot_migration": "sql184",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-184-apply.md",
+    "tests": [
+      "aws/tests/release-sql184-executor.test.mjs",
+      "aws/tests/release-sql184-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql184-cash-job-delete-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 184: sql184-cash-job-delete-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql184-cash-job-delete); production-sql-one-shot.mjs --migration sql184. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the function's attributes, body hash and EXECUTE ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 184 yet. Expected: prerequisites_missing [], predecessors {}, the function absent, counts.cash_jobs_unexpected_references 0, already_applied false. Expected release-engine fingerprint of that pre-state under sql184: 5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc (releaseStateHash('sql184', {}), read back on PostgreSQL 16 by aws/tests/release-sql184-executor.test.mjs). If production already has the function exactly as the file creates it, the inspect reads the intended fingerprint df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a with already_applied true: record that and retire the pin without an apply, in its own reviewed change. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state is not that one, prerequisites_missing is not [], the count is not 0 or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a",
+    "note": "public.aws_delete_cash_job(uuid) exists as the file defines it (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, pg_temp, RETURNS jsonb), EXECUTE checksops and the owner. No table, column, constraint, index, trigger, other function, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql184', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 184 (choice sql184-cash-job-delete) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql184-cash-job-delete-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
