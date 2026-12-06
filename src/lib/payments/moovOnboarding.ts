@@ -96,6 +96,25 @@ export interface OnboardingBank {
   verification: string | null;
 }
 
+export type BankVerificationState = "verified" | "pending_micro_deposit" | "not_started";
+
+/**
+ * Which verification control a settlement bank row shows.
+ *
+ * The API's `verification` (store.mjs `bankVerification`) is "verified", "failed", "pending_micro_deposit"
+ * (only after moov-micro-deposit-initiate asked Moov to send the $0.01) or "pending" (any other unverified
+ * bank, including one that was only added). A plain "pending" bank has had no deposit sent, so it must offer
+ * "Verify with instant micro-deposit", not the code entry: matching "pending" alone told Property Pro
+ * Consultants (2026-12-06) a deposit was on its way when none had ever been requested.
+ */
+export function bankVerificationState(b: Pick<OnboardingBank, "status" | "verification">): BankVerificationState {
+  const verification = String(b.verification ?? "").trim().toLowerCase();
+  const status = String(b.status ?? "").trim().toLowerCase();
+  if (verification === "verified" || status === "verified") return "verified";
+  if (verification === "pending_micro_deposit") return "pending_micro_deposit";
+  return "not_started";
+}
+
 export interface OnboardingSync {
   pending: boolean;
   last_error_code: string | null;
