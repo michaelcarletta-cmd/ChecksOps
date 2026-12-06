@@ -43,12 +43,17 @@ import { CODES, fail, ok } from './errors.mjs';
 export const INSPECT_ID = 'mortgage-desk-access-production-inspect';
 export const CONFIG_REL = 'ops/deployment-guard/mortgage-desk-access-production-inspect.json';
 
-/** The four Mortgage Desk tables whose policies, grants and triggers are reported. */
+/**
+ * The Mortgage Desk tables whose policies, grants and triggers are reported. loss_draft_tracking was added on
+ * 2026-12-06: SQL 183's production inspect counted both checksops and authenticated outside the grant shape its
+ * sql183_unexpected_grants check requires on it, and this inspect names which grants are live.
+ */
 export const DESK_TABLES = Object.freeze([
   'mortgage_handling_requests',
   'check_intake_items',
   'check_messages',
   'mortgage_agent_accounts',
+  'loss_draft_tracking',
 ]);
 /** Tables SQL 99's trigger chain reaches (owner and RLS / FORCE only). */
 export const OWNERSHIP_TABLES = Object.freeze(['homeowner_ledger_events', 'profiles', 'check_cases']);

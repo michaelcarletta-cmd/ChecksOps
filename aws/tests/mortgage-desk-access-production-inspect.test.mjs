@@ -385,6 +385,7 @@ CREATE TABLE public.mortgage_agent_accounts (user_id uuid PRIMARY KEY, is_active
 CREATE TABLE public.homeowner_ledger_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), claim_id uuid, case_id uuid);
 CREATE TABLE public.profiles (id uuid PRIMARY KEY, email text);
 CREATE TABLE public.check_cases (id uuid PRIMARY KEY, tenant_id uuid);
+CREATE TABLE public.loss_draft_tracking (id uuid PRIMARY KEY, check_intake_item_id uuid, monitoring_type text, escrow_status text);
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['check_intake_items','check_messages','mortgage_handling_requests','mortgage_agent_accounts'] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO checksops_admin', t);
@@ -404,6 +405,9 @@ GRANT UPDATE (status, work_notes) ON public.mortgage_handling_requests TO authen
 GRANT SELECT, INSERT, DELETE ON public.check_messages TO checksops, authenticated;
 GRANT SELECT ON public.check_messages TO PUBLIC;
 GRANT SELECT ON public.check_intake_items TO checksops WITH GRANT OPTION;
+GRANT SELECT ON public.loss_draft_tracking TO checksops;
+GRANT UPDATE (monitoring_type, escrow_status) ON public.loss_draft_tracking TO checksops;
+GRANT UPDATE ON public.loss_draft_tracking TO authenticated;
 `;
 
 /** Repository definitions (verbatim) plus drift: an agent policy and helpers that differ from the repo. */
@@ -590,6 +594,13 @@ test('PostgreSQL 16: the inspect is read-only, reports the live access surface a
     assert.deepEqual(mhr.grants.checksops_admin.table_acl.map((a) => a.privilege).sort(), ['DELETE', 'INSERT', 'REFERENCES', 'SELECT', 'TRIGGER', 'TRUNCATE', 'UPDATE']);
     assert.deepEqual(report.tables.check_messages.grants.PUBLIC.table_acl, [{ privilege: 'SELECT', grantable: false, grantor: 'checksops_admin' }]);
     assert.equal(report.tables.check_intake_items.grants.checksops.table_acl[0].grantable, true);
+    // loss_draft_tracking (SQL 183's grant shape): table and column grants per role, as granted.
+    const ldt = report.tables.loss_draft_tracking;
+    assert.equal(ldt.present ?? true, true);
+    assert.deepEqual(ldt.grants.checksops.table_acl.map((a) => a.privilege), ['SELECT']);
+    assert.deepEqual(ldt.grants.checksops.column_acl_entries.map((e) => `${e.privilege} ${e.column}`), ['UPDATE escrow_status', 'UPDATE monitoring_type']);
+    assert.deepEqual(ldt.grants.authenticated.table_acl.map((a) => a.privilege), ['UPDATE']);
+    assert.deepEqual(ldt.grants.authenticated.column_acl_entries, []);
     assert.deepEqual(report.tables.check_messages.triggers, [{ trigger: 'trg_mirror_check_message_to_homeowner_ledger', function: 'public.mirror_check_message_to_homeowner_ledger' }]);
 
     // Functions: repo-matching helpers are exact; drifted ones differ, text only when safe.
