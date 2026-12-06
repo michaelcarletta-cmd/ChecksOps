@@ -4,23 +4,43 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
+        "db-readonly-validate.mjs": {
+          "live_sha256": "9ee508817c227d13600c5259e0018bbb0c1426e275aeee02e1a60bee81d32faa",
+          "accepted_sha256": "56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4"
+        },
         "providers/catalog.mjs": {
-          "live_sha256": "b18636fb1cee9ad9b19338b58d3c31821f34c4ec8ba77368545697a53b7a1d56",
-          "accepted_sha256": "6509bb4c45cb973b52b358fbac6172e1277f9d2a170557351f1f92404e542bcb"
+          "live_sha256": "6509bb4c45cb973b52b358fbac6172e1277f9d2a170557351f1f92404e542bcb",
+          "accepted_sha256": "f9a2dd81db0ca6e9be2a99d6406d9a1b1fa1922ce4064ad5b795fb616129fd06"
         },
         "providers/parity/checkalt-functions.mjs": {
-          "live_sha256": "e794dda662db6bf26413a9744390ac67f0e2aa70687240e5dbd298784cc8007e",
-          "accepted_sha256": "47ff9c324c51f8658ad6bb91b3cc918e46df69f7fc75c832dbf15b794843ec46"
+          "live_sha256": "47ff9c324c51f8658ad6bb91b3cc918e46df69f7fc75c832dbf15b794843ec46",
+          "accepted_sha256": "c54a58c921426f06dd5b8eee4e84ed2bfedf79eca2bedf5385abeb04be111fde"
+        },
+        "providers/production/checkalt-approve.mjs": {
+          "live_sha256": "f8805b18076619fc52c2fb210fe200407a9d6891307262047f7c9b3742d6ce5b",
+          "accepted_sha256": "9899923a7a7e41c4a2d8091b0424c42a1263bd36b0d398ea4577f1a26af0e21d"
+        },
+        "providers/production/checkalt-poll.mjs": {
+          "live_sha256": "70f7252275b56e065f329785f2792c98a8cdea26c909907709958d3c261377da",
+          "accepted_sha256": "c7819080a7f4ca3d41701073f6836822c7482e98ff0cd28f930b86b8e4805dde"
         },
         "providers/production/checkalt-register.mjs": {
-          "live_sha256": "bea07991f94e02e6de7ce1f724cef7d7833989ebe5e960b7025c0fbb4d97ee12",
-          "accepted_sha256": "fd36a71440fbab4f7ac1bbab97de6b22ac959e05d378b9c6b8fdfa7605ea831b"
+          "live_sha256": "fd36a71440fbab4f7ac1bbab97de6b22ac959e05d378b9c6b8fdfa7605ea831b",
+          "accepted_sha256": "d407f88f16d93770742caeecdef60023cdd79ace1bdd3d9949b8ce0cc95e9365"
+        },
+        "providers/production/checkalt-status-reconcile.mjs": {
+          "live_sha256": "a7842b7bffa1f850a965cfb503059116a2f0b09a80845afe172c4c69e17c4676",
+          "accepted_sha256": "15167f3dd8b0b654eff31a84309280774af8041e0ad302fad22b30aca884f297"
+        },
+        "providers/production/checkalt-submit.mjs": {
+          "live_sha256": "397cd03716222466e1dc7a9763a9cd24118da7e4dd686b58ef97af8a34993e42",
+          "accepted_sha256": "419520a725d52eaf376ee90d1d0dabc2e9df21fdb25f4f1f1d3556e1127bde58"
         }
       },
       "added": {
-        "providers/checkalt-business-unit.mjs": "b8ad78dc192d00e64ad67b647170f1e894e5514cd932b80cf1b806a526c1b50a"
+        "providers/checkalt-tenant-fi-key.mjs": "490dc71ee99371f12d17f5389136886be8ccdca4aca0291d3d27df8847c524ec"
       },
       "removed": {},
       "dependencies": {
@@ -29,23 +49,23 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "47448529898",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47448529898",
-        "main_commit": "1f9dc52fa1a932ddb8d7ac574e7d5827c19f105f",
-        "live_code_sha256": "3FzBEMWZfCYeGiOeqowog7cgMTSffp1118mjtGJDxm8=",
-        "live_revision_id": "762e5365-29cc-40f0-9d3e-d61e34a95da4",
-        "live_member_count": 6794,
-        "candidate_zip_sha256": "577bf0e050d3c84ea092b97c8cdb96cd98243e1653d4e772eb230c71b072086f",
-        "candidate_member_count": 6795,
-        "same": 215,
-        "changed": 3,
+        "run_id": "47650663042",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47650663042",
+        "main_commit": "0eff48340a4cb6ad8e91eb1a16cecb95551fc649",
+        "live_code_sha256": "V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8=",
+        "live_revision_id": "57772ff0-6b9f-42b6-a158-e6bcfbb48c33",
+        "live_member_count": 6795,
+        "candidate_zip_sha256": "967b48aff71c05adc1e11d6377580ccd87cdcdf3d8300f64c2448a7935bd9e1f",
+        "candidate_member_count": 6796,
+        "same": 211,
+        "changed": 8,
         "added": 1,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "notes": "Fourteenth staging rebuild, for the Check Alt business unit API (#2195 \"Check Alt business unit API: set_business_unit and status fields (SQL 179), planning only\", merge ffead1199). Why: owner 2026-12-04, \"Under each individual tenant go to integrations and add areas for FI Key, busUnitID, busUnitName.\"; Check Alt then had every tenant registered with the owner's own ssoKey and the platform FI key, so only the business unit is per tenant; the owner then said \"start the API PR\", \"Merge 2195 when green\" and, after SQL 179's production apply (record #2197, merged as 1f9dc52fa), \"Proceed with api rebuild\". main's providers/production/checkalt-register.mjs adds the platform owner's set_business_unit action (SQL 179's aws_platform_owner_set_checkalt_business_unit) and returns bus_unit_id and bus_unit_name in the account status once SQL 179's setter exists; providers/parity/checkalt-functions.mjs does the same for the staging UAT row (aws_provider_sandbox_objects metadata, never checkalt_tenant_accounts) and keeps the business unit on re-registration; providers/checkalt-business-unit.mjs (new) holds the parse rules, the same as SQL 179's CHECKs; providers/catalog.mjs catalogues the action. The production overlay plan rows for these four members (three REPLACE, one ADD) keep main's bytes accepted and are intended for the full-package rebuild. Inspect run 47448529898 (job 145444087301, main 1f9dc52fa, read-only, mutation false) read BLOCKED for exactly these four members, which this section lists: 3 changed (providers/catalog.mjs b18636fb... -> 6509bb4c..., DEPLOYMENT_COLLISION live_mismatch only because the thirteenth section listed it with its earlier live b912585f...; providers/parity/checkalt-functions.mjs e794dda6... -> 47ff9c32... and providers/production/checkalt-register.mjs bea07991... -> fd36a714..., SOURCE_RECONCILIATION_REQUIRED unlisted_change), 1 added (unlisted_add: providers/checkalt-business-unit.mjs b8ad78dc...), 0 removed, 215 same, dependencies identical (54 live, 54 candidate, no delta), 6794 live and 6795 candidate members, candidate ZIP 577bf0e0.... Each live hash is the sha256 of the file on main before #2195 (9ebbc87f6; providers/catalog.mjs's is the thirteenth section's accepted bytes); each accepted hash is the sha256 of main's file at 1f9dc52fa, computed for this record and equal to the inspect's candidate hash. The live package it read is CodeSha256 3FzBEMWZ... (RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4), the CodeSha256 and RevisionId the thirteenth section recorded after its apply (run 47383582753): the rebuild starts from the thirteenth rebuild's own package. The run's public staging smoke (/health, /db-health, /db-readonly-validate) answered 200 ok on the live package. SQL 179 is applied in staging (run 47427754483, read-live 47428402637) and production (record #2197). Planning only until applied. Not verified by this record: nothing is applied; no business unit has been set or read in any environment with the new code; nothing sends the business unit to Check Alt; the Integrations card fields are a separate SPA step. No production section lists main's bytes of these members, so production does not have them. The apply needs the owner's exact phrase and re-reads the live package. The thirteenth section (inspect 47378869567, apply 47383582753) is history[12], verbatim."
+        "notes": "Fifteenth staging rebuild, for the Check Alt per-tenant FI key API (#2218 \"Check Alt tenant FI key API: per-tenant key from Secrets Manager, set_fi_key, status (planning only)\", merge be8971028) and the DB validator SQL 180 trigger fix (#2221 \"DB validator: justify SQL 180's public trigger (198)\", merge 0eff48340). Why: owner 2026-12-05, \"Each tenant gets its on FI key, not api username and password. Tenants are being registered under their FI key it seems . Business unit and business id is required still\"; asked whether each tenant's registration, deposits, status checks and approvals use that tenant's FI key with the owner's ssoKey: \"Yes, confirmed\"; for a tenant with no key of its own: \"Use platform key\"; then \"Merge 2218\". The IAM policy CheckAltTenantFiKeySecrets (#2215) was applied by the owner in staging (CloudTrail PutRolePolicy 6f5d45c9-70d5-4bca-8870-31483081f99d, 2026-12-06T10:49:33Z) and production (06068d5f-c9f1-4072-8df5-ec05cecfcbc9, 2026-12-06T11:30:49Z), recorded by #2220. For this rebuild the owner said \"Yes, start it\" (the inspect), \"Yes\" (re-run it after the staging DB's scheduled start), \"Yes start fix\" (the validator) and \"Merge 2221\". main's providers/checkalt-tenant-fi-key.mjs (new) keeps one Secrets Manager secret per tenant (checksops/staging/checkalt-tenant-fi-key/<tenant_id>) and resolves each Check Alt call's FI key, the tenant's own else the platform key, failing closed with 503 tenant_fi_key_unreadable on any other read error; providers/production/checkalt-register.mjs adds the platform owner's set_fi_key action (fresh authenticator code, step-up checkalt.tenant_fi_key.change) and the fi_key status fields; providers/production/checkalt-submit.mjs, checkalt-approve.mjs, checkalt-poll.mjs and checkalt-status-reconcile.mjs use the tenant's key; providers/parity/checkalt-functions.mjs adds the staging set_fi_key and status (UAT calls keep the UAT FI key); providers/catalog.mjs catalogues the action; db-readonly-validate.mjs justifies SQL 180's moov_invoices.aws_push_invoice_paid (198 public triggers). The production overlay plan rows for these nine members (eight REPLACE, one ADD) keep main's bytes accepted and are intended for the full-package rebuild. Inspect run 47650663042 (job 146085713070, main 0eff48340, read-only, mutation false) read BLOCKED for exactly these nine members, which this section lists: 8 changed (db-readonly-validate.mjs 9ee50881... -> 56e4c631..., providers/production/checkalt-approve.mjs f8805b18... -> 9899923a..., providers/production/checkalt-poll.mjs 70f72522... -> c7819080..., providers/production/checkalt-status-reconcile.mjs a7842b7b... -> 15167f3d... and providers/production/checkalt-submit.mjs 397cd037... -> 419520a7..., SOURCE_RECONCILIATION_REQUIRED unlisted_change; providers/catalog.mjs 6509bb4c... -> f9a2dd81..., providers/parity/checkalt-functions.mjs 47ff9c32... -> c54a58c9... and providers/production/checkalt-register.mjs fd36a714... -> d407f88f..., DEPLOYMENT_COLLISION live_mismatch only because the fourteenth section listed them with their earlier live b18636fb..., e794dda6... and bea07991...), 1 added (unlisted_add: providers/checkalt-tenant-fi-key.mjs 490dc71e...), 0 removed, 211 same, dependencies identical (54 live, 54 candidate, no delta), 6795 live and 6796 candidate members, candidate ZIP 967b48af.... Each live hash is the sha256 of the file on main before #2218 (be8971028^1) or, for db-readonly-validate.mjs, before #2221 (0eff48340^1); the Check Alt live hashes of catalog, parity and register are the fourteenth section's accepted bytes; each accepted hash is the sha256 of main's file at 0eff48340, computed for this record and equal to the inspect's candidate hash. The live package it read is CodeSha256 V3vw4FDT... (RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33), the CodeSha256 and RevisionId the fourteenth section recorded after its apply (run 47454405694): the rebuild starts from the fourteenth rebuild's own package. The run's public staging smoke answered /health 200 and /db-health 200 but /db-readonly-validate 503: live staging still runs the old validator (9ee50881..., expecting 197 public triggers while SQL 180 made 198). The earlier inspects 47646249056 (the staging DB was still in its scheduled 06:00-12:00 UTC stop, /db-health 503) and 47647030330 (/db-readonly-validate 503) read the same live package (V3vw4FDT..., same members). The apply's smoke runs after the upload, against the new validator. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; no tenant FI key has been saved or read in any environment with the new code; whether /db-readonly-validate answers 200 with the new validator is observable only after the apply; the Integrations card field is a separate SPA step. No production section lists main's bytes of these members, so production does not have them. The apply needs the owner's exact phrase and re-reads the live package. The fourteenth section (inspect 47448529898, apply 47454405694) is history[13], verbatim."
       },
       "history": [
         {
@@ -1363,27 +1383,73 @@
             ],
             "notes": "Thirteenth staging rebuild (the SQL 177 API, #2183), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-04) from main 3b3671caa (the merged plan #2184), with expected_live_code_sha256 03/lTkHh... (inspect 47378869567). Apply run 47383582753 (job 145217865869): every step success. The job's own inspect step read READY (5 changed: auth-financial-totp.mjs f5104282... -> 18907fbf..., data.mjs 743348d9... -> 2d92f342..., providers/catalog.mjs b912585f... -> b18636fb..., providers/onboarding/handlers.mjs 0d8531a6... -> 4a291d45..., secret-columns.mjs 4f6c4c11... -> 6880f780...; 1 added: providers/onboarding/checkalt-reveal.mjs bd2310d3...; 0 removed, 212 same, dependencies 54/54; live RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302, candidate dc5cc110..., 6794 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-47383582753 (acquired 2026-12-04T17:08:09.368Z). The receipt-gated writer consumed the receipt (MAC 359c606e918c701839e6d6e8f5935f6a942a2e070c37f5b055197fecd398bb6f); its immediately_before fingerprint read 03/lTkHh... (RevisionId c3ff9455-40f6-4695-8dc6-c7fdcd7f6302), the same as its before fingerprint; its update returned CodeSha256 3FzBEMWZ... with RevisionId 788f2bdc-4f7a-45a8-95c9-e6aabbd3fab8 while LastUpdateStatus was InProgress, and its after fingerprint read 3FzBEMWZ... with RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 3FzBEMWZ... (the base64 of the candidate ZIP's sha256 dc5cc110...), RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, 6794 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Read by the operator after the apply (2026-12-04, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 3FzBEMWZ..., RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, State Active, LastUpdateStatus Successful. Not verified by this record: no bank was added, no routing number backfilled and no Check Alt reveal requested in staging with the new code; no frontend calls the new action; whether anyone has signed in to staging since the apply was not observed."
           }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "providers/catalog.mjs": {
+              "live_sha256": "b18636fb1cee9ad9b19338b58d3c31821f34c4ec8ba77368545697a53b7a1d56",
+              "accepted_sha256": "6509bb4c45cb973b52b358fbac6172e1277f9d2a170557351f1f92404e542bcb"
+            },
+            "providers/parity/checkalt-functions.mjs": {
+              "live_sha256": "e794dda662db6bf26413a9744390ac67f0e2aa70687240e5dbd298784cc8007e",
+              "accepted_sha256": "47ff9c324c51f8658ad6bb91b3cc918e46df69f7fc75c832dbf15b794843ec46"
+            },
+            "providers/production/checkalt-register.mjs": {
+              "live_sha256": "bea07991f94e02e6de7ce1f724cef7d7833989ebe5e960b7025c0fbb4d97ee12",
+              "accepted_sha256": "fd36a71440fbab4f7ac1bbab97de6b22ac959e05d378b9c6b8fdfa7605ea831b"
+            }
+          },
+          "added": {
+            "providers/checkalt-business-unit.mjs": "b8ad78dc192d00e64ad67b647170f1e894e5514cd932b80cf1b806a526c1b50a"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "47448529898",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47448529898",
+            "main_commit": "1f9dc52fa1a932ddb8d7ac574e7d5827c19f105f",
+            "live_code_sha256": "3FzBEMWZfCYeGiOeqowog7cgMTSffp1118mjtGJDxm8=",
+            "live_revision_id": "762e5365-29cc-40f0-9d3e-d61e34a95da4",
+            "live_member_count": 6794,
+            "candidate_zip_sha256": "577bf0e050d3c84ea092b97c8cdb96cd98243e1653d4e772eb230c71b072086f",
+            "candidate_member_count": 6795,
+            "same": 215,
+            "changed": 3,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "notes": "Fourteenth staging rebuild, for the Check Alt business unit API (#2195 \"Check Alt business unit API: set_business_unit and status fields (SQL 179), planning only\", merge ffead1199). Why: owner 2026-12-04, \"Under each individual tenant go to integrations and add areas for FI Key, busUnitID, busUnitName.\"; Check Alt then had every tenant registered with the owner's own ssoKey and the platform FI key, so only the business unit is per tenant; the owner then said \"start the API PR\", \"Merge 2195 when green\" and, after SQL 179's production apply (record #2197, merged as 1f9dc52fa), \"Proceed with api rebuild\". main's providers/production/checkalt-register.mjs adds the platform owner's set_business_unit action (SQL 179's aws_platform_owner_set_checkalt_business_unit) and returns bus_unit_id and bus_unit_name in the account status once SQL 179's setter exists; providers/parity/checkalt-functions.mjs does the same for the staging UAT row (aws_provider_sandbox_objects metadata, never checkalt_tenant_accounts) and keeps the business unit on re-registration; providers/checkalt-business-unit.mjs (new) holds the parse rules, the same as SQL 179's CHECKs; providers/catalog.mjs catalogues the action. The production overlay plan rows for these four members (three REPLACE, one ADD) keep main's bytes accepted and are intended for the full-package rebuild. Inspect run 47448529898 (job 145444087301, main 1f9dc52fa, read-only, mutation false) read BLOCKED for exactly these four members, which this section lists: 3 changed (providers/catalog.mjs b18636fb... -> 6509bb4c..., DEPLOYMENT_COLLISION live_mismatch only because the thirteenth section listed it with its earlier live b912585f...; providers/parity/checkalt-functions.mjs e794dda6... -> 47ff9c32... and providers/production/checkalt-register.mjs bea07991... -> fd36a714..., SOURCE_RECONCILIATION_REQUIRED unlisted_change), 1 added (unlisted_add: providers/checkalt-business-unit.mjs b8ad78dc...), 0 removed, 215 same, dependencies identical (54 live, 54 candidate, no delta), 6794 live and 6795 candidate members, candidate ZIP 577bf0e0.... Each live hash is the sha256 of the file on main before #2195 (9ebbc87f6; providers/catalog.mjs's is the thirteenth section's accepted bytes); each accepted hash is the sha256 of main's file at 1f9dc52fa, computed for this record and equal to the inspect's candidate hash. The live package it read is CodeSha256 3FzBEMWZ... (RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4), the CodeSha256 and RevisionId the thirteenth section recorded after its apply (run 47383582753): the rebuild starts from the thirteenth rebuild's own package. The run's public staging smoke (/health, /db-health, /db-readonly-validate) answered 200 ok on the live package. SQL 179 is applied in staging (run 47427754483, read-live 47428402637) and production (record #2197). Planning only until applied. Not verified by this record: nothing is applied; no business unit has been set or read in any environment with the new code; nothing sends the business unit to Check Alt; the Integrations card fields are a separate SPA step. No production section lists main's bytes of these members, so production does not have them. The apply needs the owner's exact phrase and re-reads the live package. The thirteenth section (inspect 47378869567, apply 47383582753) is history[12], verbatim."
+          },
+          "applied": {
+            "run_id": "47454405694",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47454405694",
+            "main_commit": "d67fff0bd584fc0208eceef2019cb18582293b6b",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "3FzBEMWZfCYeGiOeqowog7cgMTSffp1118mjtGJDxm8=",
+            "revision_id_before": "762e5365-29cc-40f0-9d3e-d61e34a95da4",
+            "code_sha256_after": "V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8=",
+            "revision_id_after": "57772ff0-6b9f-42b6-a158-e6bcfbb48c33",
+            "candidate_zip_sha256": "577bf0e050d3c84ea092b97c8cdb96cd98243e1653d4e772eb230c71b072086f",
+            "applied_at": "2026-12-05T00:27:09.733Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Fourteenth staging rebuild (the Check Alt business unit API, #2195), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING.\" (2026-12-05; the workflow takes the phrase exactly, so it was passed without the closing period) from main d67fff0bd (the merged plan #2198), with expected_live_code_sha256 3FzBEMWZ... (inspect 47448529898). Apply run 47454405694 (job 145464091415): every step success. The job's own inspect step read READY (3 changed: providers/catalog.mjs b18636fb... -> 6509bb4c..., providers/parity/checkalt-functions.mjs e794dda6... -> 47ff9c32..., providers/production/checkalt-register.mjs bea07991... -> fd36a714...; 1 added: providers/checkalt-business-unit.mjs b8ad78dc...; 0 removed, 215 same, dependencies 54/54; live RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, candidate 577bf0e0..., 6795 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-47454405694 (acquired 2026-12-05T00:27:08.101Z). The receipt-gated writer consumed the receipt (MAC b3930f026632110b936cad85a25271ed10d2150fb7ebb24782405e4e56ae1b9b); its immediately_before fingerprint read 3FzBEMWZ... (RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4), the same as its before fingerprint; its update returned CodeSha256 V3vw4FDT... with RevisionId 05c00063-2674-44c7-b5e6-61bc37c9accd while LastUpdateStatus was InProgress, and its after fingerprint read V3vw4FDT... with RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 V3vw4FDT... (the base64 of the candidate ZIP's sha256 577bf0e0...), RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, 6795 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate (read-only true). Read by the operator after the apply (2026-12-05, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 V3vw4FDT..., RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, State Active, LastUpdateStatus Successful, LastModified 2026-12-05T00:27:12Z. Not verified by this record: no business unit has been set or read in staging with the new code; nothing sends the business unit to Check Alt; no frontend calls set_business_unit (the Integrations card fields are a separate SPA step); whether anyone has signed in to staging since the apply was not observed."
+          }
         }
-      ],
-      "applied": {
-        "run_id": "47454405694",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47454405694",
-        "main_commit": "d67fff0bd584fc0208eceef2019cb18582293b6b",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "3FzBEMWZfCYeGiOeqowog7cgMTSffp1118mjtGJDxm8=",
-        "revision_id_before": "762e5365-29cc-40f0-9d3e-d61e34a95da4",
-        "code_sha256_after": "V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8=",
-        "revision_id_after": "57772ff0-6b9f-42b6-a158-e6bcfbb48c33",
-        "candidate_zip_sha256": "577bf0e050d3c84ea092b97c8cdb96cd98243e1653d4e772eb230c71b072086f",
-        "applied_at": "2026-12-05T00:27:09.733Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "notes": "Fourteenth staging rebuild (the Check Alt business unit API, #2195), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING.\" (2026-12-05; the workflow takes the phrase exactly, so it was passed without the closing period) from main d67fff0bd (the merged plan #2198), with expected_live_code_sha256 3FzBEMWZ... (inspect 47448529898). Apply run 47454405694 (job 145464091415): every step success. The job's own inspect step read READY (3 changed: providers/catalog.mjs b18636fb... -> 6509bb4c..., providers/parity/checkalt-functions.mjs e794dda6... -> 47ff9c32..., providers/production/checkalt-register.mjs bea07991... -> fd36a714...; 1 added: providers/checkalt-business-unit.mjs b8ad78dc...; 0 removed, 215 same, dependencies 54/54; live RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4, candidate 577bf0e0..., 6795 candidate members, mutation false) and took the lease of workstream github-staging-rebuild-47454405694 (acquired 2026-12-05T00:27:08.101Z). The receipt-gated writer consumed the receipt (MAC b3930f026632110b936cad85a25271ed10d2150fb7ebb24782405e4e56ae1b9b); its immediately_before fingerprint read 3FzBEMWZ... (RevisionId 762e5365-29cc-40f0-9d3e-d61e34a95da4), the same as its before fingerprint; its update returned CodeSha256 V3vw4FDT... with RevisionId 05c00063-2674-44c7-b5e6-61bc37c9accd while LastUpdateStatus was InProgress, and its after fingerprint read V3vw4FDT... with RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, the one this record keeps. Configuration was the same before and after: Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB, 29 s, subnet-0df2518070c5b9ff0, sg-0fe2698f236959353, variables_sha256 fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b on both sides (names and a hash only; no value was printed). The writer reported ok true, code null, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 V3vw4FDT... (the base64 of the candidate ZIP's sha256 577bf0e0...), RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, 6795 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate (read-only true). Read by the operator after the apply (2026-12-05, Lambda GetFunctionConfiguration, read-only): checksops-staging-api CodeSha256 V3vw4FDT..., RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, State Active, LastUpdateStatus Successful, LastModified 2026-12-05T00:27:12Z. Not verified by this record: no business unit has been set or read in staging with the new code; nothing sends the business unit to Check Alt; no frontend calls set_business_unit (the Integrations card fields are a separate SPA step); whether anyone has signed in to staging since the apply was not observed."
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
