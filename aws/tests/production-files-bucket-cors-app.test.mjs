@@ -43,3 +43,9 @@ test('4 the runbook names the production bucket and the exact files, before and 
   assert.match(RUNBOOK, /ops\/production-files-bucket-cors\/after-app-origins\.json\) \\\n\s+&& echo "LIVE MATCHES AFTER"/);
   assert.match(RUNBOOK, /\*\*Rollback\.\*\* Run step 2 with `before-2026-11-15\.json`/);
 });
+
+test('5 the runbook records the applied change with its CloudTrail event and the read-back', () => {
+  assert.match(RUNBOOK, /## Applied 2026-12-06 \(record\)/);
+  assert.match(RUNBOOK, /PutBucketCors[\s\S]*2026-12-06T10:51:11Z, request id `M9VHS0GGAAW49BNN`/);
+  assert.match(RUNBOOK, /live configuration equals\s+`ops\/production-files-bucket-cors\/after-app-origins\.json`/);
+});
