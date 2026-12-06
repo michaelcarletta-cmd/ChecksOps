@@ -1,7 +1,9 @@
 /**
  * Sends between organizations in the finance views (owner 2026-11-06: "include partner payments as
  * income not tax. Payment being sent to partners or anyone is an expense for that company and any
- * money coming in is income").
+ * money coming in is income"). On the SENDER's Tax & 1099 tab, partner payments now appear too (owner
+ * 2026-12-06: "Tax / 1099 I want partner payments to appear on it", partnerSendTaxPayments below);
+ * the recipient's side is unchanged.
  *
  * A send from the Funds tab (aws/functions/api/providers/production/moov-send.mjs) writes
  * payment_transfers legs (leg_role send_wallet / send_bank) under the SENDER's tenant_id, one leg
@@ -298,6 +300,50 @@ export function vendorSendTaxPayments(
       vendor_tenant_id: tenantId,
       // The recorded name, never the "Partner"/"Vendor"/"Recipient" placeholder sentPayments puts in.
       vendor_name: named || (p.recipientName && !["Partner", "Vendor", "Recipient"].includes(p.recipientName) ? p.recipientName : null),
+      at: p.at,
+      amount: p.amountCents / 100,
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- partner payments (Tax & 1099)
+
+/**
+ * One payment to a partner organization, for Tax & 1099. Owner 2026-12-06: "Tax / 1099 I want
+ * partner payments to appear on it" (this replaces the 2026-11-06 rule that kept them off the tab;
+ * Revenue & Profit still counts them as the sender's expense). The receiving partner's side is
+ * unchanged: what it receives is income, never a 1099 payment.
+ */
+export interface PartnerTaxPayment {
+  partner_tenant_id: string;
+  partner_name: string | null;
+  /** When the money left: completed, else submitted, else created. */
+  at: string;
+  amount: number;
+}
+
+/**
+ * Check-bound sends to a partner organization, one per recipient per send: a leg sentPayments
+ * reads as "partner" (provider_metadata.recipient_kind 'partner', or a receiving organization with
+ * no recorded kind). A leg with no recorded kind whose receiving organization is one of
+ * `vendorTenantIds` is a vendor payment (vendorSendTaxPayments) and is left out here, so no payment
+ * is counted twice. Payroll legs are left out (payroll_runs counts those).
+ */
+export function partnerSendTaxPayments(
+  legs: SendLeg[] | null | undefined,
+  options: { vendorTenantIds?: Iterable<string> | null; names?: Map<string, string> | null } = {},
+): PartnerTaxPayment[] {
+  const knownVendors = new Set([...(options.vendorTenantIds ?? [])].map(lower));
+  const out: PartnerTaxPayment[] = [];
+  for (const p of sentPayments(legs)) {
+    const tenantId = p.partnerTenantId;
+    if (!tenantId || !p.at || p.recipientKind !== "partner") continue;
+    if (p.declaredKind === "" && knownVendors.has(lower(tenantId))) continue;
+    const named = options.names?.get(tenantId) ?? null;
+    out.push({
+      partner_tenant_id: tenantId,
+      partner_name: named || (p.recipientName && !["Partner", "Vendor", "Recipient"].includes(p.recipientName) ? p.recipientName : null),
       at: p.at,
       amount: p.amountCents / 100,
     });
