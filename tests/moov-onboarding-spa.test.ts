@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   DocumentUploadError,
+  bankVerificationState,
   buildSavePayload,
   businessFormFrom,
   clearSecrets,
@@ -538,4 +539,23 @@ test("Check Alt reveal: shown in Tenant Management only, never cached, hidden on
   // The reveal lib stays pure so these tests run under node.
   const lib = read("src/lib/payments/checkAltReveal.ts");
   assert.doesNotMatch(lib, /^import (?!type )/m);
+});
+
+test("a bank that was only added offers the micro-deposit, not the code entry (Property Pro Consultants, 2026-12-06)", () => {
+  // moov-bank-account-add stores verification_status 'pending'; the API reports it as verification and status "pending".
+  assert.equal(bankVerificationState({ status: "pending", verification: "pending" }), "not_started");
+  assert.equal(bankVerificationState({ status: null, verification: null }), "not_started");
+  assert.equal(bankVerificationState({ status: "failed", verification: "failed" }), "not_started");
+  // Only moov-micro-deposit-initiate sets pending_micro_deposit: a deposit was really requested from Moov.
+  assert.equal(bankVerificationState({ status: "pending", verification: "pending_micro_deposit" }), "pending_micro_deposit");
+  assert.equal(bankVerificationState({ status: "verified", verification: "verified" }), "verified");
+  assert.equal(bankVerificationState({ status: "verified", verification: null }), "verified");
+  assert.equal(bankVerificationState({ status: "pending", verification: "Verified " }), "verified");
+});
+
+test("the bank row takes its state from moovOnboarding.ts, not a local pending match", () => {
+  const src = readFileSync("src/components/settings/compliance/BankSection.tsx", "utf8");
+  assert.match(src, /import \{ bankVerificationState, type OnboardingBank \} from "@\/lib\/payments\/moovOnboarding";/);
+  assert.doesNotMatch(src, /function bankVerificationState/);
+  assert.doesNotMatch(src, /\/pending\|micro\//);
 });

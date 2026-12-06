@@ -4,14 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Landmark, Plus } from "lucide-react";
 import { MoovBankLink } from "@/components/payments/MoovBankLink";
 import { MicroDepositVerification } from "@/components/payments/MicroDepositVerification";
-import type { OnboardingBank } from "@/lib/payments/moovOnboarding";
-
-function bankVerificationState(b: OnboardingBank): "verified" | "pending_micro_deposit" | "not_started" {
-  const v = `${b.verification ?? ""} ${b.status ?? ""}`.toLowerCase();
-  if (/\bverified\b/.test(v) && !/unverified/.test(v)) return "verified";
-  if (/pending|micro/.test(v)) return "pending_micro_deposit";
-  return "not_started";
-}
+import { bankVerificationState, type OnboardingBank } from "@/lib/payments/moovOnboarding";
 
 interface Props {
   tenantId: string;
