@@ -16,13 +16,13 @@ import {
   ACCOUNT_TYPE_LABELS,
   LEGACY_INFORMATIONAL_THRESHOLD,
   MONTH_LABELS,
-  VENDOR_ORG_TYPE,
+  WALLET_ORG_TYPES,
   aggregateRecipientRows,
   buildPaymentReportingCsv,
   type RecipientRow,
 } from "@/lib/taxYtdSummary";
 import { PAYROLL_FINANCE_QUERY_KEY, fetchPayrollRuns, payrollExpenseTotal } from "@/lib/payments/payrollRows";
-import { fetchOrganizationSendLegs, vendorSendTaxPayments } from "@/lib/payments/transferFinanceRows";
+import { fetchOrganizationSendLegs, partnerSendTaxPayments, vendorSendTaxPayments } from "@/lib/payments/transferFinanceRows";
 import { TRANSFER_FINANCE_QUERY_KEY } from "@/hooks/useTransferFinance";
 import { useVendorPayees } from "@/hooks/useVendorPayees";
 import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
@@ -268,7 +268,8 @@ export function TaxSummary() {
   const { data: vendorPayees = [] } = useVendorPayees(tenant?.id);
   const { data: organizationSends } = useQuery({
     queryKey: [TRANSFER_FINANCE_QUERY_KEY, "tax-summary-vendor-sends", tenant?.id, year],
-    enabled: PAYMENT_FLAGS.SHOW_VENDOR_PAYMENTS && !!tenant?.id,
+    // Partner payments always count (owner 2026-12-06); vendor payments follow SHOW_VENDOR_PAYMENTS.
+    enabled: !!tenant?.id,
     queryFn: () => fetchOrganizationSendLegs(supabase, tenant!.id, {
       from: startOfYear(new Date(year, 0, 1)).toISOString(),
       to: endOfYear(new Date(year, 0, 1)).toISOString(),
@@ -283,10 +284,19 @@ export function TaxSummary() {
       : [],
     [organizationSends, vendorPayees],
   );
+  // Partners (owner, 2026-12-06: "Tax / 1099 I want partner payments to appear on it"): check-bound
+  // sends to a partner organization, one row per partner. A send counted as a vendor's is never counted here.
+  const partnerPayments = useMemo(
+    () => partnerSendTaxPayments(organizationSends?.legs, {
+      vendorTenantIds: vendorPayees.map((v) => v.vendor_tenant_id),
+      names: organizationSends?.names,
+    }),
+    [organizationSends, vendorPayees],
+  );
 
   const recipients: RecipientRow[] = useMemo(
-    () => aggregateRecipientRows({ payments: payments as any[], cashPayments: cashPayments as any[], payrollRuns, vendorPayments, year }),
-    [payments, cashPayments, payrollRuns, vendorPayments, year],
+    () => aggregateRecipientRows({ payments: payments as any[], cashPayments: cashPayments as any[], payrollRuns, vendorPayments, partnerPayments, year }),
+    [payments, cashPayments, payrollRuns, vendorPayments, partnerPayments, year],
   );
 
   const visibleRecipients = useMemo(() => {
@@ -575,7 +585,7 @@ export function TaxSummary() {
                         <p className="text-[10px] text-muted-foreground">
                           {r.custname}
                           {r.chk_acct ? ` · ••••${r.chk_acct.slice(-4)}` : ""}
-                          {r.account_type === VENDOR_ORG_TYPE ? " · no bank account on file" : ""}
+                          {WALLET_ORG_TYPES.includes(r.account_type) ? " · no bank account on file" : ""}
                         </p>
                       </td>
                       <td className="p-2 hidden lg:table-cell">
@@ -612,7 +622,7 @@ export function TaxSummary() {
                               title={canEditTaxProfile ? undefined : TAX_PROFILES_UNAVAILABLE_HEADING}
                               onClick={() => {
                                 if (!canEditTaxProfile) return;
-                                openEdit(r.id, r.account_type !== VENDOR_ORG_TYPE && r.custname && r.custname !== "External check" && r.custname !== "Cash job payee" ? r.custname : r.nickname);
+                                openEdit(r.id, !WALLET_ORG_TYPES.includes(r.account_type) && r.custname && r.custname !== "External check" && r.custname !== "Cash job payee" ? r.custname : r.nickname);
                               }}
                             >
                               <Pencil className="h-3 w-3 mr-1" />Tax info
