@@ -393,6 +393,12 @@ export const STAGING_WAVE1 = Object.freeze({
   // stopped on the missing claim_settlements.supplement_expected column that SQL 182 adds.)
   sql181: Object.freeze({ wave: 73, approved: '2026-12-05', run: '47546582009', live: '576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea' }),
   sql182: Object.freeze({ wave: 74, approved: '2026-12-05', run: '47540396057', live: 'd898ee1d7312938851a899e0b874ad99ff477727cff4321cf45eb5a49172a593' }),
+  // Wave 75 (owner approved 2026-12-06, "Proceed with the SQL 183 staging steps"): SQL 183, loss draft inspection date, tenant
+  // % work complete and the return to the same Mortgage Desk agent. Read at main ddf7ce204 with the executor current
+  // (inspect run 47700689226, deploy run 47700965505, CodeSha256 p07pE99s... -> 2htMs1xf...): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, the four columns, the constraint and the function
+  // absent, loss_draft_tracking_unexpected_grant_roles 0. Equal to the derived pre-state.
+  sql183: Object.freeze({ wave: 75, approved: '2026-12-06', run: '47701295399', live: '63cb6547e6d4b4bca155e9031c5c9bfcf8f1dc45d5e5ac492638ed46fbef93db' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -404,7 +410,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-74 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-75 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */

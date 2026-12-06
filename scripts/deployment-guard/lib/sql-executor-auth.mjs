@@ -4332,7 +4332,8 @@ export const AUTHORIZED_SQL182_CLAIM_SETTLEMENTS_SUPPLEMENT_EXPECTED = Object.fr
 // request."). public.loss_draft_tracking gains inspection_date, work_complete_pct (CHECK 0..100),
 // work_complete_updated_at and work_complete_updated_by, with column UPDATE for checksops and authenticated; new
 // SECURITY DEFINER public.aws_loss_draft_return_to_mortgage_agent(uuid, text), EXECUTE checksops only. No predecessor.
-// Pending until a reviewed pin change records a staging read-live (ops/production-sql-183-apply.md).
+// Staging apply authorized (wave 75) from staging read-live run 47701295399: every object absent, equal to the derived
+// pre-state (ops/production-sql-183-apply.md).
 export const AUTHORIZED_SQL183_LOSS_DRAFT_INSPECTION_PROGRESS = Object.freeze({
   key: 'sql183',
   filename: 'aws/workflows/sql/183_loss_draft_inspection_progress.sql',
@@ -4340,9 +4341,12 @@ export const AUTHORIZED_SQL183_LOSS_DRAFT_INSPECTION_PROGRESS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '4be14216a3dd4734eea8e0d55c53150514dcddb0',
   source_sha256: 'ddc92e23b767c67412da967302ef1e2073fe8a653fb983f2098d45697ad627c4',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-06: staging apply (wave 75) from staging read-live run 47701295399',
+  execute: true,
+  // Staging read-live run 47701295399 (main ddf7ce204, executor deploy run 47700965505): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, counts loss_draft_tracking_unexpected_grant_roles 0.
+  // Equal to the derived pre-state (every object absent).
+  expected_live_definition_sha256: '63cb6547e6d4b4bca155e9031c5c9bfcf8f1dc45d5e5ac492638ed46fbef93db',
   // Code-derived: releaseIntendedHash('sql183', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'd18e942fc9d44634a1f88f333ea7c7443fad7f1016485e185a167b6165b4e5de',
   // The one function the file creates.

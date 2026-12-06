@@ -34,9 +34,18 @@ Not changed: no other table, column, constraint, index, trigger, policy, RLS set
 by the apply. The API's allowlist, writer and route for the new columns and the function are a later change; no API,
 Lambda or SPA change is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`4be14216`).
+**Status:** staging pin execute-authorized (wave 75); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-06).** Run 47701295399 (main `ddf7ce204`, after executor inspect run 47700689226 and executor
+deploy run 47700965505 (executor CodeSha256 `p07pE99s…` -> `2htMs1xf…`, RevisionId `339fc207…`)), under the owner's words
+"Proceed with the SQL 183 staging steps": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing`
+`[]`, predecessors `{}`, the four `loss_draft_tracking` columns, the constraint and the function absent,
+`loss_draft_tracking_unexpected_grant_roles` 0. Live `63cb6547e6d4b4bca155e9031c5c9bfcf8f1dc45d5e5ac492638ed46fbef93db`,
+equal to the derived pre-state; intended `d18e942f…`. Recorded in the staging pin (`expected_live_definition_sha256`,
+`execute: true`, wave 75) under the same words (recorded with wave 75 in `aws/tests/helpers/staging-sql-wave1.mjs`). The
+staging apply is a separate run after this pin is merged and the executor is redeployed carrying it. The production pin
+stays pending. The staging pin's `commit` and the production pin's `staging_pin_commit` name the commit that added the
+file (`4be14216`).
 
 ## Fingerprint
 
