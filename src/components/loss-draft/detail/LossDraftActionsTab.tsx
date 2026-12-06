@@ -21,8 +21,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Send, Building2, ArrowRightLeft, DollarSign, CheckCircle2,
-  Clock, AlertTriangle, Eye, EyeOff, Shield, RotateCcw, PackageCheck, Upload,
+  Clock, AlertTriangle, Eye, EyeOff, Shield, RotateCcw, PackageCheck, Upload, Check,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { choiceButtonClass } from "@/lib/ui/choiceButton";
 import { format } from "date-fns";
 import { MortgageContactCard } from "../MortgageContactCard";
 import type { LossDraftRecord } from "@/hooks/queries/useLossDraft";
@@ -281,23 +283,25 @@ export function LossDraftActionsTab({ lossDraftId, draft, onChanged, onClosed }:
         <div className="flex items-center gap-2">
           <Button
             size="sm"
-            variant={isMonitored ? "default" : "outline"}
-            className="flex-1 text-xs"
+            variant="outline"
+            className={cn("flex-1 text-xs", choiceButtonClass(isMonitored))}
             aria-pressed={isMonitored}
             disabled={savingMonitoring !== null}
             onClick={() => setMonitoringType("monitored")}
           >
-            <Eye className="h-3.5 w-3.5 mr-1" /> {savingMonitoring === "monitored" ? "Saving..." : "Monitored"}
+            {isMonitored ? <Check className="h-3.5 w-3.5 mr-1" /> : <Eye className="h-3.5 w-3.5 mr-1" />}
+            {savingMonitoring === "monitored" ? "Saving..." : "Monitored"}
           </Button>
           <Button
             size="sm"
-            variant={!isMonitored ? "default" : "outline"}
-            className="flex-1 text-xs"
+            variant="outline"
+            className={cn("flex-1 text-xs", choiceButtonClass(!isMonitored))}
             aria-pressed={!isMonitored}
             disabled={savingMonitoring !== null}
             onClick={() => setMonitoringType("not_monitored")}
           >
-            <EyeOff className="h-3.5 w-3.5 mr-1" /> {savingMonitoring === "not_monitored" ? "Saving..." : "Not Monitored"}
+            {!isMonitored ? <Check className="h-3.5 w-3.5 mr-1" /> : <EyeOff className="h-3.5 w-3.5 mr-1" />}
+            {savingMonitoring === "not_monitored" ? "Saving..." : "Not Monitored"}
           </Button>
         </div>
         <p className="text-[10px] text-muted-foreground">
