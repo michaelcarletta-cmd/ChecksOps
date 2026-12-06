@@ -80,3 +80,26 @@ On the Windows desktop, run each command inside WSL (`wsl -d Ubuntu -- bash -ic 
 
 **Rollback.** Run step 2 with `before-2026-11-15.json`. That brings back the refused app uploads;
 the website is unaffected either way.
+
+## Applied 2026-12-06 (record)
+
+- Found 2026-12-05 while tracing "OCR is not working in the app": app check uploads got an upload URL
+  (`/storage/upload-url` 200) but never called `check-ocr-intake`, because the presigned `PUT`
+  preflight from the app was refused. Website uploads and OCR were working. Read-only checks before
+  the change: the live configuration equalled `before-2026-11-15.json`; preflights (`OPTIONS`, `PUT`,
+  `content-type`) returned 200 for `https://checksops.com` and 403 for `capacitor://localhost` and
+  `https://localhost`.
+- The owner ran steps 1 to 3 as `michael-admin` (SSO role
+  `AWSReservedSSO_AdministratorAccess_e5a8a8393214f964`) and step 3 printed `LIVE MATCHES AFTER`.
+- CloudTrail `PutBucketCors` on `checksops-production-privatefiles-806168576068` at
+  2026-12-06T10:51:11Z, request id `M9VHS0GGAAW49BNN`, no error code (event
+  `40b0caeb-2785-463c-89df-b7fb1cd03c56`), between the owner's `GetBucketCors` reads at 10:51:01Z
+  and 10:51:24Z.
+- Read-only check afterwards (`GetBucketCors` as `claude-code`): the live configuration equals
+  `ops/production-files-bucket-cors/after-app-origins.json` and no longer equals
+  `before-2026-11-15.json`. Preflights (`OPTIONS`, `content-type`) for `PUT` and `GET`: 200 with
+  `Access-Control-Allow-Origin` echoing `https://checksops.com`, `https://www.checksops.com`,
+  `capacitor://localhost` and `https://localhost`; an untrusted origin (`https://cors-probe.invalid`)
+  gets no `Access-Control-Allow-Origin`.
+- Remaining: step 5, a check photo uploaded from the production app (and once more on checksops.com).
+  Not verified when this was recorded.
