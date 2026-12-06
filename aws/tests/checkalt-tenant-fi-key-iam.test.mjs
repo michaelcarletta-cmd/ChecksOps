@@ -61,7 +61,7 @@ for (const [env, { role, other }] of Object.entries(ENVS)) {
   });
 }
 
-test('4 staging comes first; the runbook records nothing applied yet', () => {
+test('4 staging comes first; the runbook records both environments applied', () => {
   assert.ok(RUNBOOK.indexOf('## Staging (first)') < RUNBOOK.indexOf('## Production (a separate owner step'));
-  assert.match(RUNBOOK, /\*\*Status:\*\* not applied\./);
+  assert.match(RUNBOOK, /\*\*Status:\*\* applied in staging and production \(2026-12-06\)\./);
 });
