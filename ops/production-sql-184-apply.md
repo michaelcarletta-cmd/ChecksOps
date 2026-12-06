@@ -1,0 +1,98 @@
+# Production SQL 184 (delete any cash job)
+
+| key | file | what it does |
+|---|---|---|
+| `sql184` | `aws/workflows/sql/184_cash_job_delete.sql` (sha256 `aa2b282a367817e1921c24965194a0027cc9c3bc65c382d90393a6f81a8e4645`) | Refuses (`55000`) without the relations, columns, functions and roles it uses (`sql184_prerequisite_missing`), when the applying login does not reach the tables the function writes past RLS (`sql184_definer_cannot_reach`), and when a foreign key into the job's tables is one it does not handle (`sql184_unexpected_reference`). Then creates `public.aws_delete_cash_job(uuid)`. |
+
+**Why.** Owner 2026-12-06: "Users should be able to delete any cash jobs." and "new database change (SQL 184), plus
+the server change and a Delete button with a confirm step". Today's only delete (`/data/write`'s bare
+`DELETE FROM public.cash_jobs`) fails for any job with a payment, a line item, an attachment or a linked check: those
+reference the job with NO ACTION, and `checksops` holds no DELETE on `cash_job_payments`. The file was reviewed and
+merged in #2228 (`55af5a59`).
+
+**Order.** No predecessor. SQL 90's `aws_is_tenant_member(uuid)` is a prerequisite (applied in each environment); no
+earlier release file is replaced, so SQL 184 supersedes and refuses after nothing. `public.job_expenses` (SQL 173) is
+optional: production has none until SQL 173 is applied, and the function then reports 0 expenses. It can be applied at
+any time.
+
+**What it changes.**
+- `public.aws_delete_cash_job(_cash_job_id uuid) RETURNS jsonb` (plpgsql, VOLATILE, SECURITY DEFINER,
+  `search_path = public, pg_temp`). The caller (`auth.uid()`) must be a member of the job's tenant; any member may
+  delete any of the tenant's cash jobs. In one transaction it:
+  - unlinks the job's checks (`check_intake_items.cash_job_id` NULL; the check, its images, deposit and history stay),
+    one `check_audit_log` row `cash_job_unlinked` each;
+  - deletes the job's `cash_job_payments`, `cash_job_line_items` and `cash_job_attachments` rows;
+    `job_expenses` rows (when that table exists) go with the job by their `ON DELETE CASCADE`;
+  - writes one `audit_logs` row `cash_job_deleted` keeping the job row and every payment (amount, date, method,
+    reference, payee, stakeholder account);
+  - deletes the job and returns the counts and the attachments' and receipts' S3 keys for the API to remove.
+
+  Refusals: `not_authorized` (42501, no caller) and `cash_job_not_found` (P0002: no such job, or another tenant's, so
+  the answer never tells a non-member the job exists). Deleted payments leave the Tax & 1099 tab and the job totals.
+  `EXECUTE` for `checksops` and the owner; `PUBLIC`, `anon`, `authenticated` and `service_role` revoked.
+
+Not changed: no table, column, constraint, index, trigger, policy, RLS setting, grant or other function; no row written
+by the apply. `/data/write`'s bare delete, the API route that calls the function, the S3 clean-up and the website's
+Delete button with its confirm step are a later change; no API, Lambda or SPA change is part of this pin.
+
+**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
+wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
+the commit that added the file (`55af5a59`).
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql184` in
+`release-sql-specs.mjs`). Intended `df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a`
+(`releaseIntendedHash('sql184', file bytes)`):
+
+```
+release sql184 v1
+function public.aws_delete_cash_job(uuid): lang=plpgsql vol=v parallel=u secdef=true result=jsonb config=search_path=public, pg_temp prosrc=15d3944a76678de24e8012b23d9dbc6fa3ee18877b886ae262ff5a2a0b1718f7 acl=checksops EXECUTE;owner EXECUTE
+```
+
+**Expected pre-state (both environments).** The function absent:
+
+```
+release sql184 v1
+function public.aws_delete_cash_job(uuid): absent
+```
+
+That is `5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc` (`releaseStateHash('sql184', {})`), read back
+on PostgreSQL 16 by `aws/tests/release-sql184-executor.test.mjs`. Each pin records its own environment's read; neither
+value is written into a pin before a run reads it. Any other pre-state is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present`; `functions_owned_by_login` and `function_acl_replaceable` (the function absent, or owned by the
+login with only the grants the file keeps or revokes); `definer_can_write_relations` (`audit_logs`,
+`cash_job_attachments`, `cash_job_line_items`, `cash_job_payments`, `cash_jobs`, `check_audit_log`,
+`check_intake_items`: the login is a superuser or BYPASSRLS, or owns them without FORCE ROW LEVEL SECURITY; the file
+also checks `job_expenses` when it exists). The inspect's `counts.cash_jobs_unexpected_references` must be `0` (the
+file refuses otherwise).
+
+Post-conditions: the intended fingerprint; the function owned by the login; everything else in schema `public`
+unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 184 first (executor package refresh through the guarded staging
+   executor `deploy` mode, its own reviewed run; the package carries the file and the spec). Then `read-live` for
+   `sql184-cash-job-delete`. Expected `already_applied` false, `precondition_failures` `[]`,
+   `prerequisites_missing` `[]`, `counts.cash_jobs_unexpected_references` `0`, live `5703a0de…`. Otherwise stop.
+   Record `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved
+   `authorization`, `execute: true`, next free wave) in a reviewed change, `apply`, then `read-live` again.
+2. Production: with the owner's OK for that read, the read-only inspect on the runner
+   (`node scripts/deployment-guard/sql184-cash-job-delete-production-apply.mjs --inspect`; the one-shot's
+   `--phase inspect` refuses at its pin step while the pin is `execute: false`). Expected `precondition_failures` `[]`,
+   the count `0`, live `5703a0de…`; otherwise stop. Record `production_inspect`, copy `live_definition_sha256` into
+   `expected_live_definition_sha256`, record the staging runs in `staging_acceptance`, set an owner-approved
+   `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql184
+   --approval-scope sql184 … --phase apply` with the owner's words (authorization phrase `ADD_CASH_JOB_DELETE`).
+4. Record the apply and retire the pin (`execute: false`). Then the API route, S3 clean-up and website Delete button
+   with its confirm step.
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): a new numbered migration that drops the
+function (after the API stops calling it).
