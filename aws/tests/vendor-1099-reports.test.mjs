@@ -127,14 +127,17 @@ test('labels and CSV: "Vendor (ChecksOps)" type, the missing bank account shown 
 });
 
 test('Tax & 1099 screen: reads vendor sends for the year, behind the flag, and shows the missing account', async () => {
-  assert.match(taxSummary, /enabled: PAYMENT_FLAGS\.SHOW_VENDOR_PAYMENTS && !!tenant\?\.id,/);
+  // The legs are read whenever there is a tenant (partner payments always count, owner 2026-12-06);
+  // vendor payments still follow the flag.
+  assert.match(taxSummary, /enabled: !!tenant\?\.id,/);
+  assert.match(taxSummary, /\(\) => PAYMENT_FLAGS\.SHOW_VENDOR_PAYMENTS\n\s+\? vendorSendTaxPayments\(/);
   assert.match(taxSummary, /queryFn: \(\) => fetchOrganizationSendLegs\(supabase, tenant!\.id, \{/);
   assert.match(taxSummary, /vendorTenantIds: vendorPayees\.map\(\(v\) => v\.vendor_tenant_id\),/);
-  assert.match(taxSummary, /aggregateRecipientRows\(\{ payments: payments as any\[\], cashPayments: cashPayments as any\[\], payrollRuns, vendorPayments, year \}\)/);
-  assert.match(taxSummary, /\{r\.account_type === VENDOR_ORG_TYPE \? " · no bank account on file" : ""\}/);
+  assert.match(taxSummary, /aggregateRecipientRows\(\{ payments: payments as any\[\], cashPayments: cashPayments as any\[\], payrollRuns, vendorPayments, partnerPayments, year \}\)/);
+  assert.match(taxSummary, /\{WALLET_ORG_TYPES\.includes\(r\.account_type\) \? " · no bank account on file" : ""\}/);
   // The TIN status of a vendor row is this tenant's own tax profile for vendor:<id> ("No TIN on file").
   assert.match(taxSummary, /taxProfileTinStatusLabel\(profileByKey\[r\.id\], profilesQueryState\)/);
-  assert.match(taxSummary, /openEdit\(r\.id, r\.account_type !== VENDOR_ORG_TYPE && /);
+  assert.match(taxSummary, /openEdit\(r\.id, !WALLET_ORG_TYPES\.includes\(r\.account_type\) && /);
 
   // The reader: this tenant's accepted send legs in the year, legs to an organization only, and names.
   const calls = [];
