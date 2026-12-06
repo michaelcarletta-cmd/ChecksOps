@@ -271,7 +271,7 @@ test('the read degrades to no rows while SQL 144 or its API is not live', async 
   assert.deepEqual(calls[0], ['get_tenant_incoming_transfers', { _tenant_id: 't1' }]);
 });
 
-test('wiring: Revenue & Profit, Payment History, By Recipient, WalletOps and Funds Received read them; Tax & 1099 does not', () => {
+test('wiring: Revenue & Profit, Payment History, By Recipient, WalletOps and Funds Received read them; Tax & 1099 only its own vendor and partner sends', () => {
   const revenue = read('src/components/ledger/RevenueSummary.tsx');
   // The page reads everything, keeps what is dated inside the chosen period (`shown`), and adds it up
   // with revenueParts: partner payments are income, payments sent are an expense.
@@ -297,11 +297,14 @@ test('wiring: Revenue & Profit, Payment History, By Recipient, WalletOps and Fun
   assert.match(read('src/pages/WalletOps.tsx'), /kind: "incoming" as const,\n\s+credit: true,/);
   const page = read('src/pages/CheckCommandCenter.tsx');
   assert.match(page, /const received = \[\.\.\.\(fundsReceived as any\[\]\), \.\.\.incomingFundsReceivedRows\(incomingTransfers\)\];[\s\S]{0,400}return \[\.\.\.received, \.\.\.sharedReleased\]\.filter\(matchesSplitSearch\);/);
-  // Partner payments are income, never 1099 / tax payments. Sends are not added to Tax & 1099 either,
+  // Incoming partner payments are income, never 1099 / tax payments. Sends are not added to Tax & 1099,
   // except sends to a vendor payee (owner, 2026-11-13: "Include vendors in the 1099 reports"), which it
-  // reads through fetchOrganizationSendLegs / vendorSendTaxPayments only.
+  // reads through fetchOrganizationSendLegs / vendorSendTaxPayments only, and sends to a partner (owner,
+  // 2026-12-06: "Tax / 1099 I want partner payments to appear on it") through partnerSendTaxPayments.
+  // Incoming partner payments stay income: Tax & 1099 never reads them.
   const tax = read('src/components/ledger/TaxSummary.tsx');
   assert.doesNotMatch(tax, /get_tenant_incoming_transfers|useIncomingTransfers|useSentPaymentLegs|useSharedCheckSourceSends|payment_transfers|sendExpenseRows|sendLedgerRows|sendRecipientReportRows|incomingPayments/);
-  assert.match(tax, /^import \{ fetchOrganizationSendLegs, vendorSendTaxPayments \} from "@\/lib\/payments\/transferFinanceRows";$/m);
+  assert.match(tax, /^import \{ fetchOrganizationSendLegs, partnerSendTaxPayments, vendorSendTaxPayments \} from "@\/lib\/payments\/transferFinanceRows";$/m);
   assert.match(tax, /vendorPayments,/);
+  assert.match(tax, /partnerPayments,/);
 });
