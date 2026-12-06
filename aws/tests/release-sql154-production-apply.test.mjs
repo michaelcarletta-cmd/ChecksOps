@@ -316,12 +316,12 @@ test('order: predecessor SQL 102 (supersedes SQL 102 and SQL 98); four functions
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
   assert.match(validator, /table: 'check_billing_events',\n\s+trigger: 'aws_check_billing_event_starter_package',\n\s+functionName: 'aws_apply_starter_package_to_event'/);
   assert.match(validator, /table: 'tenants',\n\s+trigger: 'aws_tenant_starter_package_audit',\n\s+functionName: 'aws_tenant_starter_package_audit_row'/);
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 197;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 198;/);
   // (tenant-billing-handlers.mjs is counted as it stood before the tenant company type API field plan moved it on to SQL 175.)
   const movedOnTo175 = (m) => m === 'tenant-billing-handlers.mjs' && plan.members[m].sql_before === SQL175_FILE;
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL154_FILE || movedOnTo175(m)).sort(), ['tenant-billing-engine.mjs', 'tenant-billing-handlers.mjs']);
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL175_FILE), ['tenant-billing-handlers.mjs']);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/176_push_notification_outbox.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/180_push_notification_names.sql');
   assert.equal(plan.sql_prerequisites[SQL151_FILE], undefined);
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL151_FILE], undefined);
   // SQL 154's statements outside function bodies: two DO blocks, two ALTER TABLE, the REVOKEs and the two GRANTs.

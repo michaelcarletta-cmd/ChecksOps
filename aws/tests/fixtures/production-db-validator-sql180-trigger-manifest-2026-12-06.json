@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-db-validator-sql180-trigger",
+  "authorization": "Pending owner review (2026-12-06). Planning only: nothing is live or verified in production. The production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "SQL 180 (180_push_notification_names.sql) adds one public trigger: moov_invoices.aws_push_invoice_paid. Applied to staging 2026-12-05 (apply run 47526366357, wave 72, read-live run 47526625495 already_applied true) and production 2026-12-05 (SSM e3ec5056-58fd-49a7-b085-6534de0e63ac, recorded #2210); the production apply's pre-apply inspect read the trigger absent and its receipt's unrelated catalog counts recorded 197 public triggers. Owner 2026-12-06: \"Yes start fix\" (fix the validator before the Check Alt tenant FI key staging rebuild). Observed 2026-12-06: the guarded staging rebuild inspects run 47646249056 and 47647030330 (main bbbc3eae6) failed their public smoke on /db-readonly-validate 503 unhealthy (the second with /health and /db-health 200; the first ran while the staging database was stopped by its daily schedule, /db-health 503); production https://checksops.com/prep/db-readonly-validate also answered 503 unhealthy (/health and /db-health 200). The smoke withholds the response body, so the count the validator read was not observed; SQL 180's trigger is the public trigger both databases gained since the SQL 176 validator bytes (9ee50881, the named 197-set) went live. These bytes add SQL 180's trigger to the justified set and raise EXPECTED_PUBLIC_TRIGGERS to 198. REPLACE db-readonly-validate.mjs 9ee50881 -> 56e4c631: live_sha256 is the SQL 176 validator bytes production applied (previous_manifest, the applied record). sql_before is SQL 180, recorded verified live in production (sql_prerequisites) and in staging (ops/deployment-guard/staging-sql-live.json). Whether these bytes bring /db-readonly-validate to 200 is not verified: it must be observed after each apply. A read-only inspect must confirm the live member before any apply.",
+  "members": {
+    "db-readonly-validate.mjs": {
+      "live_sha256": "9ee508817c227d13600c5259e0018bbb0c1426e275aeee02e1a60bee81d32faa",
+      "accepted_sha256": "56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql176-trigger-applied-manifest-2026-12-03.json"
+    }
+  }
+}

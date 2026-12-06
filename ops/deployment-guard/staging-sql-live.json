@@ -163,6 +163,10 @@
     "aws/workflows/sql/179_checkalt_tenant_business_unit.sql": {
       "verified_live": true,
       "evidence": "Guarded staging SQL executor apply of sql179-checkalt-tenant-business-unit on 2026-12-04 (run 47427754483, job 145372632677, main 9ebbc87f6, wave 71, executor deploy run 47427223333; read-live run 47428402637 already_applied true): receipt before fafb5cb1…, after 9d094dc0… = the pin's intended_replacement_sha256; precondition_failures []. Recorded as staging_acceptance in ops/deployment-guard/sql179-checkalt-tenant-business-unit-production-apply.json."
+    },
+    "aws/workflows/sql/180_push_notification_names.sql": {
+      "verified_live": true,
+      "evidence": "Guarded staging SQL executor apply of sql180-push-notification-names on 2026-12-05 (run 47526366357, job 145693693946, main 94aaf0b89, wave 72, executor deploy run 47525993769; read-live run 47526625495 already_applied true): receipt before 9436ee7a…, after 99228e80… = the pin's intended_replacement_sha256; precondition_failures []. Recorded as staging_acceptance in ops/deployment-guard/sql180-push-notification-names-production-apply.json."
     }
   }
 }
