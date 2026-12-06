@@ -87,4 +87,22 @@ policy the API cannot read a tenant's key.
 After each environment, tell Claude: a read-only check re-reads the policy and CloudTrail `PutRolePolicy`, and a
 record PR adds the result here.
 
-**Status:** not applied.
+**Applied (2026-12-06), by the owner from the Ubuntu terminal as `michael-admin`.**
+
+- Staging: the staging block printed `BEFORE: policy absent`, `LIVE MATCHES AFTER`, and `allowed` for
+  `secretsmanager:CreateSecret`, `DescribeSecret`, `GetSecretValue` and `PutSecretValue`. CloudTrail `PutRolePolicy` on
+  `checksops-staging-ApiFunctionRole-7E7XRyLe3nyi`, 2026-12-06T10:49:33Z, event `6f5d45c9-70d5-4bca-8870-31483081f99d`,
+  no error. A read-only `GetRolePolicy` afterwards equalled `staging-after.json`; the role's other inline policies are
+  the 12 in `staging-before-2026-12-05.json`. `SimulatePrincipalPolicy`: the four actions `allowed` on
+  `checksops/staging/checkalt-tenant-fi-key/*`, `DeleteSecret` `implicitDeny`, all five `implicitDeny` on the production
+  path.
+- Production: the production block printed the same lines. CloudTrail `PutRolePolicy` on
+  `checksops-production-api-execution`, 2026-12-06T11:30:49Z, event `06068d5f-c9f1-4072-8df5-ec05cecfcbc9`, no error. A
+  read-only `GetRolePolicy` afterwards equalled `production-after.json`; the role's other inline policies are the 7 in
+  `production-before-2026-12-05.json`. `SimulatePrincipalPolicy`: the four actions `allowed` on
+  `checksops/production/checkalt-tenant-fi-key/*`, `DeleteSecret` `implicitDeny`, all five `implicitDeny` on the staging
+  path.
+
+No tenant secret exists yet and nothing reads one: the API change (#2218) is merged but not deployed.
+
+**Status:** applied in staging and production (2026-12-06).
