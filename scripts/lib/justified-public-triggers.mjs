@@ -243,10 +243,16 @@ export const POST_RESTORE_PUBLIC_TRIGGERS = Object.freeze([
     table: 'shared_check_messages',
     trigger: 'aws_push_shared_check_message',
     functionName: 'aws_push_on_shared_check_message',
+  }),  // SQL 180 (180_push_notification_names.sql), applied to staging 2026-12-05 (run 47526366357, wave 72) and production
+  // 2026-12-05 (SSM e3ec5056-58fd-49a7-b085-6534de0e63ac, #2210): an invoice that becomes paid queues a phone notification.
+  Object.freeze({
+    table: 'moov_invoices',
+    trigger: 'aws_push_invoice_paid',
+    functionName: 'aws_push_on_invoice_paid',
   }),
 ]);
 
-export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 197;
+export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 198;
 
 const unqualified = (value) => {
   const text = String(value || '');
