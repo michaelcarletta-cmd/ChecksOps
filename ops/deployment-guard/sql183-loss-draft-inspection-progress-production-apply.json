@@ -1,0 +1,64 @@
+{
+  "id": "sql183-loss-draft-inspection-progress-production-apply",
+  "migration": "sql183",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/183_loss_draft_inspection_progress.sql",
+  "migration_id": "183_loss_draft_inspection_progress",
+  "staging_pin_commit": "4be14216a3dd4734eea8e0d55c53150514dcddb0",
+  "source_sha256": "ddc92e23b767c67412da967302ef1e2073fe8a653fb983f2098d45697ad627c4",
+  "function_identities": [
+    "public.aws_loss_draft_return_to_mortgage_agent(uuid, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "d18e942fc9d44634a1f88f333ea7c7443fad7f1016485e185a167b6165b4e5de",
+  "authorization_phrase": "ADD_LOSS_DRAFT_INSPECTION_PROGRESS",
+  "predecessors": [],
+  "order_note": "No predecessor. Owner 2026-12-06, Monitored Claims: \"Inspection set (date), % work complete\", \"The tenant well enter the % complete\" and \"It should go back to the same agent who handled the original request.\" New objects: four nullable columns on public.loss_draft_tracking (inspection_date date, work_complete_pct smallint, work_complete_updated_at timestamptz, work_complete_updated_by uuid; no default, no foreign key), the CHECK loss_draft_tracking_work_complete_pct_range (0 to 100), column UPDATE on the four columns for checksops and authenticated (the roles SQL 50 and SQL 134 grant the table's column UPDATE to), and the SECURITY DEFINER function public.aws_loss_draft_return_to_mortgage_agent(uuid, text) (plpgsql, VOLATILE, search_path public, pg_temp, RETURNS jsonb; EXECUTE checksops and the owner; PUBLIC, anon, authenticated and service_role revoked). The function reopens the check's most recent completed Mortgage Desk request for the same agent (status in_progress, completed_at NULL, one work_notes line) and writes one mortgage_ops_request_audit row ('tenant_return_to_agent'); it refuses not_authorized, invalid_note, loss_draft_has_no_check, loss_draft_closed, no_completed_request, request_already_open and agent_not_active. Every existing row reads NULL in the new columns; no row is written at the apply. No other table, column, constraint, index, trigger, policy, RLS setting, grant or function change. The file refuses (55000) sql183_prerequisite_missing (a relation, column, function or role it uses), sql183_definer_cannot_reach (the applying login does not reach loss_draft_tracking, check_intake_items, mortgage_handling_requests, mortgage_ops_request_audit or mortgage_agent_accounts past RLS; the engine's definer_can_write_relations), sql183_unexpected_grants (checksops or authenticated without a table-level SELECT, with a table-level UPDATE, or without SQL 50's column UPDATE on monitoring_type; reported by the inspect beforehand as counts.loss_draft_tracking_unexpected_grant_roles, which must be 0), sql183_unexpected_column (a new column of another shape; the engine's added_columns_absent_or_intended) and sql183_unexpected_constraint. The applying login must own loss_draft_tracking (altered_relations_owned_by_login: ALTER TABLE needs the owner). Expected pre-state in both environments: every object absent (release sql183 v1: 63cb6547e6d4b4bca155e9031c5c9bfcf8f1dc45d5e5ac492638ed46fbef93db, releaseStateHash('sql183', {}), read back on PostgreSQL 16 by aws/tests/release-sql183-executor.test.mjs). No API, Lambda or SPA change is part of this pin: the API's allowlist, writer and route for the new columns and the function are a later change.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql183-loss-draft-inspection-progress-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql183-loss-draft-inspection-progress",
+    "one_shot_migration": "sql183",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-183-apply.md",
+    "tests": [
+      "aws/tests/release-sql183-executor.test.mjs",
+      "aws/tests/release-sql183-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql183-loss-draft-inspection-progress-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 183: sql183-loss-draft-inspection-progress-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql183-loss-draft-inspection-progress); production-sql-one-shot.mjs --migration sql183. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the function's attributes, body hash and EXECUTE ACL, the four columns' type, NOT NULL, default and column ACL, and the CHECK's definition. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 183 yet. Expected: prerequisites_missing [], predecessors {}, the function, the four columns and the constraint absent, counts.loss_draft_tracking_unexpected_grant_roles 0, already_applied false. Expected release-engine fingerprint of that pre-state under sql183: 63cb6547e6d4b4bca155e9031c5c9bfcf8f1dc45d5e5ac492638ed46fbef93db (releaseStateHash('sql183', {}), read back on PostgreSQL 16 by aws/tests/release-sql183-executor.test.mjs). If production already has every object exactly as the file creates it, the inspect reads the intended fingerprint d18e942fc9d44634a1f88f333ea7c7443fad7f1016485e185a167b6165b4e5de with already_applied true: record that and retire the pin without an apply, in its own reviewed change. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state is not that one, prerequisites_missing is not [], the count is not 0 or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "d18e942fc9d44634a1f88f333ea7c7443fad7f1016485e185a167b6165b4e5de",
+    "note": "public.loss_draft_tracking has inspection_date date, work_complete_pct smallint, work_complete_updated_at timestamptz and work_complete_updated_by uuid (nullable, no default, column UPDATE for authenticated and checksops) and CHECK loss_draft_tracking_work_complete_pct_range (work_complete_pct 0 to 100); public.aws_loss_draft_return_to_mortgage_agent(uuid, text) exists as the file defines it (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, pg_temp, RETURNS jsonb), EXECUTE checksops and the owner. No other table, column, constraint, index, trigger, function, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql183', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): d18e942fc9d44634a1f88f333ea7c7443fad7f1016485e185a167b6165b4e5de."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 183 (choice sql183-loss-draft-inspection-progress) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql183-loss-draft-inspection-progress-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

@@ -4327,6 +4327,30 @@ export const AUTHORIZED_SQL182_CLAIM_SETTLEMENTS_SUPPLEMENT_EXPECTED = Object.fr
   function_identities: Object.freeze([]),
 });
 
+// Loss draft inspection and progress staging pin: SQL 183 (owner 2026-12-06: Monitored Claims "Inspection set (date), %
+// work complete", "The tenant well enter the % complete", "It should go back to the same agent who handled the original
+// request."). public.loss_draft_tracking gains inspection_date, work_complete_pct (CHECK 0..100),
+// work_complete_updated_at and work_complete_updated_by, with column UPDATE for checksops and authenticated; new
+// SECURITY DEFINER public.aws_loss_draft_return_to_mortgage_agent(uuid, text), EXECUTE checksops only. No predecessor.
+// Pending until a reviewed pin change records a staging read-live (ops/production-sql-183-apply.md).
+export const AUTHORIZED_SQL183_LOSS_DRAFT_INSPECTION_PROGRESS = Object.freeze({
+  key: 'sql183',
+  filename: 'aws/workflows/sql/183_loss_draft_inspection_progress.sql',
+  migration_id: '183_loss_draft_inspection_progress',
+  // The commit that last authored the file bytes.
+  commit: '4be14216a3dd4734eea8e0d55c53150514dcddb0',
+  source_sha256: 'ddc92e23b767c67412da967302ef1e2073fe8a653fb983f2098d45697ad627c4',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql183', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'd18e942fc9d44634a1f88f333ea7c7443fad7f1016485e185a167b6165b4e5de',
+  // The one function the file creates.
+  function_identities: Object.freeze([
+    'public.aws_loss_draft_return_to_mortgage_agent(uuid, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4417,6 +4441,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql180: AUTHORIZED_SQL180_PUSH_NOTIFICATION_NAMES,
   sql181: AUTHORIZED_SQL181_PUSH_OUTSTANDING_REMINDERS,
   sql182: AUTHORIZED_SQL182_CLAIM_SETTLEMENTS_SUPPLEMENT_EXPECTED,
+  sql183: AUTHORIZED_SQL183_LOSS_DRAFT_INSPECTION_PROGRESS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4433,7 +4458,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
