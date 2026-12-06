@@ -76,7 +76,9 @@ import {
   Phone,
   Mail,
   MapPin,
+  Check,
 } from "lucide-react";
+import { choiceButtonClass } from "@/lib/ui/choiceButton";
 import { formatDistanceToNow, format } from "date-fns";
 import { SendCheckTrackingLinkButton } from "@/components/homeowner-ledger/SendCheckTrackingLinkButton";
 import { VoidStampedCheckImage } from "@/components/mortgage-ops/VoidStampedCheckImage";
@@ -1486,10 +1488,13 @@ export function MortgageOpsRequestDetail({ requestId, open, onOpenChange, onActi
                         <Button
                           key={type}
                           size="sm"
-                          variant={currentMonitoring === type ? "default" : "outline"}
+                          variant="outline"
+                          className={choiceButtonClass(currentMonitoring === type)}
+                          aria-pressed={currentMonitoring === type}
                           disabled={currentMonitoring === type || settingMonitoring}
                           onClick={() => setMonitoringTarget(type)}
                         >
+                          {currentMonitoring === type && <Check className="h-3.5 w-3.5" />}
                           {MORTGAGE_DESK_MONITORING_LABEL[type]}
                         </Button>
                       ))}
