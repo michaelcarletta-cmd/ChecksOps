@@ -11958,6 +11958,110 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.loss_draft_tracking"
     ]
   },
+  // SQL 184 (owner 2026-12-06: "Users should be able to delete any cash jobs." and "new database change (SQL 184), plus
+  // the server change and a Delete button with a confirm step"): one new SECURITY DEFINER function,
+  // public.aws_delete_cash_job(uuid) (plpgsql, VOLATILE, search_path public, pg_temp, RETURNS jsonb): a member of the
+  // job's tenant deletes the cash job; its checks are kept and unlinked (check_intake_items.cash_job_id NULL, one
+  // check_audit_log row each), its payments, line items and attachments are deleted, one audit_logs row keeps the job and
+  // every payment, job_expenses (SQL 173, when present) cascade. EXECUTE checksops and the owner (PUBLIC, anon,
+  // authenticated and service_role revoked, as SQL 183). No table, column, constraint, index, trigger, policy or grant
+  // changes. Prerequisites: the file's own sql184_prerequisite_missing list (job_expenses is optional in the file, so it
+  // is neither a prerequisite nor a definer_writes relation here: production has no job_expenses until SQL 173 is
+  // applied; the file's own sql184_definer_cannot_reach check covers it when present). definer_writes: the seven
+  // relations the file's sql184_definer_cannot_reach check always names. The count cash_jobs_unexpected_references
+  // reports the file's sql184_unexpected_reference case in the inspect beforehand (reported, not a stop of its own; the
+  // file's refusal is the stop). No predecessor: SQL 90's aws_is_tenant_member is a prerequisite, and no earlier release
+  // file is replaced, so SQL 184 supersedes nothing. No altered relation: the file alters no table.
+  sql184: {
+    "key": "sql184",
+    "label": "SQL 184",
+    "choice": "sql184-cash-job-delete",
+    "production_pin_rel": "ops/deployment-guard/sql184-cash-job-delete-production-apply.json",
+    "script": "sql184-cash-job-delete-production-apply",
+    "prerequisites": [
+      "public.cash_jobs",
+      "public.cash_job_payments",
+      "public.cash_job_line_items",
+      "public.cash_job_attachments",
+      "public.check_intake_items",
+      "public.audit_logs",
+      "public.check_audit_log",
+      "public.aws_is_tenant_member(uuid)",
+      "auth.uid()",
+      "role checksops",
+      "column public.cash_jobs.id",
+      "column public.cash_jobs.tenant_id",
+      "column public.cash_jobs.job_name",
+      "column public.cash_jobs.customer_name",
+      "column public.cash_job_payments.id",
+      "column public.cash_job_payments.cash_job_id",
+      "column public.cash_job_payments.amount",
+      "column public.cash_job_payments.payment_date",
+      "column public.cash_job_payments.payment_method",
+      "column public.cash_job_payments.reference_number",
+      "column public.cash_job_payments.payee_name",
+      "column public.cash_job_payments.stakeholder_account_id",
+      "column public.cash_job_line_items.id",
+      "column public.cash_job_line_items.cash_job_id",
+      "column public.cash_job_attachments.id",
+      "column public.cash_job_attachments.cash_job_id",
+      "column public.cash_job_attachments.file_path",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.cash_job_id",
+      "column public.audit_logs.id",
+      "column public.audit_logs.user_id",
+      "column public.audit_logs.action",
+      "column public.audit_logs.record_type",
+      "column public.audit_logs.record_id",
+      "column public.audit_logs.old_values",
+      "column public.audit_logs.new_values",
+      "column public.audit_logs.metadata",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.tenant_id",
+      "column public.check_audit_log.actor_id",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_data"
+    ],
+    "predecessors": [],
+    "counts": {
+      "cash_jobs_unexpected_references": {
+        "requires": [
+          "public.cash_jobs",
+          "public.cash_job_payments",
+          "public.cash_job_line_items",
+          "public.cash_job_attachments",
+          "public.check_intake_items"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_constraint c WHERE c.contype = 'f' AND c.confrelid IN ('public.cash_jobs'::pg_catalog.regclass, 'public.cash_job_payments'::pg_catalog.regclass, 'public.cash_job_line_items'::pg_catalog.regclass, 'public.cash_job_attachments'::pg_catalog.regclass) AND NOT (c.confrelid = 'public.cash_jobs'::pg_catalog.regclass AND (c.conrelid IN ('public.cash_job_payments'::pg_catalog.regclass, 'public.cash_job_line_items'::pg_catalog.regclass, 'public.cash_job_attachments'::pg_catalog.regclass, 'public.check_intake_items'::pg_catalog.regclass) OR (c.conrelid = pg_catalog.to_regclass('public.job_expenses') AND c.confdeltype = 'c')) AND c.conkey = ARRAY[(SELECT a.attnum FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'cash_job_id' AND NOT a.attisdropped)]::smallint[])"
+      }
+    },
+    "functions": [
+      {
+        "identity": "public.aws_delete_cash_job(uuid)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.audit_logs",
+      "public.cash_job_attachments",
+      "public.cash_job_line_items",
+      "public.cash_job_payments",
+      "public.cash_jobs",
+      "public.check_audit_log",
+      "public.check_intake_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

@@ -148,7 +148,7 @@ test('pin: the release pin shape, pending, in step with the staging pin, the one
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql173-job-expenses-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql173-production-apply"\]/);
-  assert.match(rows, /sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183\)/);
+  assert.match(rows, /sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql173-executor.test.mjs', 'aws/tests/release-sql173-production-apply.test.mjs', 'aws/tests/sql173-job-expenses-pg.test.mjs']) {
@@ -179,9 +179,13 @@ test('order: no predecessor; one new table with one tenant SELECT policy and two
   for (const absent of ['views', 'table_privileges', 'column_acl', 'dropped_functions', 'acl_functions', 'indexes', 'added_columns', 'altered_columns', 'constraints', 'triggers', 'dropped_triggers', 'altered_relations', 'dropped_policies']) {
     assert.equal(spec[absent], undefined, absent);
   }
-  // No other release migration names the table or the functions.
+  // No other release migration names the table or the functions. SQL 184 (delete a cash job) only reads job_expenses'
+  // foreign key in its reported count cash_jobs_unexpected_references (the file's sql184_unexpected_reference check
+  // accepts job_expenses -> cash_jobs ON DELETE CASCADE); the rest of its spec must not name it either.
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
-    const other = JSON.stringify(RELEASE_SQL_SPECS[key]);
+    const { counts, ...rest } = RELEASE_SQL_SPECS[key];
+    const other = JSON.stringify(key === 'sql184' ? rest : RELEASE_SQL_SPECS[key]);
+    if (key === 'sql184') assert.deepEqual(Object.keys(counts), ['cash_jobs_unexpected_references']);
     for (const name of ['job_expenses', 'aws_job_expense_add', 'aws_job_expense_delete']) assert.ok(!other.includes(name), `${key} ${name}`);
   }
   assert.match(COMMITTED.order_note, /^No predecessor\. SQL 173 creates one table and two functions and replaces nothing/);
@@ -223,7 +227,7 @@ test('order: no predecessor; one new table with one tenant SELECT policy and two
   assert.match(runbook, /\*\*Status:\*\* tooling built; staging and production pins pending \(`execute: false`\)\. Nothing applied or read\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql173` \|/);
-  assert.match(oneShot, /`sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`\) \|/);
+  assert.match(oneShot, /`sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql173-job-expenses-production-apply\.mjs --inspect/);
 });
 
