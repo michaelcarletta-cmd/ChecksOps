@@ -282,10 +282,12 @@ test('order: no predecessor, supersedes nothing; SQL 183\'s four columns, CHECK 
     assert.ok(COMMITTED.order_note.includes(value), value);
   }
   // The Monitored Claims API plan (2026-12-07, planning only) holds write-allowlist.mjs, write-check-workflow.mjs and
-  // workflow-rpc.mjs on SQL 185. Its production apply is recorded (this pin's applied record) but is not a sql_prerequisites
-  // entry yet, so the production overlay refuses those three until a reviewed change records it.
+  // workflow-rpc.mjs on SQL 185. Its production apply (this pin's applied record) is recorded verified_live in the plan's
+  // sql_prerequisites by the SQL 185 prerequisite record change, which releases the hold on those three.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL185_FILE], undefined);
+  assert.equal(plan.sql_prerequisites[SQL185_FILE].verified_live, true);
+  assert.ok(plan.sql_prerequisites[SQL185_FILE].evidence.includes(COMMITTED.applied.apply_ssm_command_id));
+  assert.ok(plan.sql_prerequisites[SQL185_FILE].evidence.includes(COMMITTED.applied.post_apply_inspect_ssm_command_id));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL185_FILE).sort(), ['workflow-rpc.mjs', 'write-allowlist.mjs', 'write-check-workflow.mjs']);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS']) {

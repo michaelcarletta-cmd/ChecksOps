@@ -4994,7 +4994,7 @@ test('Mortgage Desk return: ADD mortgage-desk-return.mjs held on SQL 122 (record
     plan.sql_prerequisites[SQL166_FILE] = { verified_live: true, evidence: 'test' };
     // (Held on SQL 167 since the Claim Ledger relink plan, 2026-11-14, not yet recorded live: stated live the same way.)
     plan.sql_prerequisites[SQL167_FILE] = { verified_live: true, evidence: 'test' };
-    // (And on SQL 185 since the Monitored Claims API plan, 2026-12-07, which has no sql_prerequisites entry yet: stated live too.)
+    // (And on SQL 185 since the Monitored Claims API plan, 2026-12-07, recorded live since its prerequisite record: stated live too.)
     plan.sql_prerequisites[MONITORED_CLAIMS_SQL185] = { verified_live: true, evidence: 'test' };
     return plan;
   };
@@ -13040,11 +13040,19 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
   // Order unchanged: no ADD, the same local imports.
   // (Order read before the fee plan agreement API plan, 2026-12-07, planning only, which added a row later.)
   assert.deepEqual(PLAN_PRE_FEE_PLAN.order, PLAN_PRE_MONITORED_CLAIMS.order);
-  // SQL 185 is live in staging (apply run 47733993178); production's record (#2238) is not a sql_prerequisites entry yet.
+  // SQL 185 is live in staging (apply run 47733993178) and in production (record #2238), recorded verified_live true in
+  // sql_prerequisites by the SQL 185 prerequisite record change (2026-12-07), which releases the hold.
   const staging185 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[MONITORED_CLAIMS_SQL185];
   assert.equal(staging185.verified_live, true);
   assert.match(staging185.evidence, /\(run 47733993178, /);
-  assert.equal(PLAN.sql_prerequisites[MONITORED_CLAIMS_SQL185], undefined);
+  assert.equal(PLAN.sql_prerequisites[MONITORED_CLAIMS_SQL185].verified_live, true);
+  assert.match(PLAN.sql_prerequisites[MONITORED_CLAIMS_SQL185].evidence, /SSM d7f3484a-ecf6-4a94-92a8-2ea7ff7fa76e/);
+  const sql185Pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql185-loss-draft-inspection-progress-grants-production-apply.json'), 'utf8'));
+  assert.equal(sql185Pin.execute, false);
+  assert.equal(sql185Pin.applied.result, 'applied');
+  assert.equal(sql185Pin.applied.apply_ssm_command_id, 'd7f3484a-ecf6-4a94-92a8-2ea7ff7fa76e');
+  assert.equal(sql185Pin.applied.receipt.after_hash, sql185Pin.intended_replacement_sha256);
+  assert.equal(sql185Pin.applied.post_apply_inspect.already_applied, true);
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   for (const name of MEMBERS) {
     const { live_sha256: live, accepted_sha256: accepted } = manifest.members[name];
@@ -13056,17 +13064,18 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       name,
     );
-    // The production apply is refused until a reviewed change records SQL 185 in sql_prerequisites, before any write.
-    const held = applyDeps(name, { plan: structuredClone(PLAN) });
+    // The production apply is refused, before any write, where SQL 185 is not recorded live (as before its record change).
+    const notLive = structuredClone(PLAN);
+    delete notLive.sql_prerequisites[MONITORED_CLAIMS_SQL185];
+    const held = applyDeps(name, { plan: notLive });
     await assert.rejects(
       run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), held.deps),
       (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === MONITORED_CLAIMS_SQL185,
       name,
     );
     assert.equal(held.calls.receipt, undefined, name);
-    // Recorded (replayed here), the apply is ready: a receipt for this one member, no write in the test.
+    // Recorded (as committed), the apply is ready: a receipt for this one member, no write in the test.
     const recorded = structuredClone(PLAN);
-    recorded.sql_prerequisites[MONITORED_CLAIMS_SQL185] = { verified_live: true, evidence: 'test' };
     const { deps, calls } = applyDeps(name, { plan: recorded });
     const result = await run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: recorded });
     assert.equal(result.mutation, false, name);
