@@ -48,6 +48,7 @@ export const PROVIDER_FUNCTIONS = [
   fn('moov-document-finalize', 'moov', OP_CLASS.IDENTITY_KYC, 'sandbox_parity', 'Verifies the stored document and sends it to Moov files (multipart).'),
   fn('moov-document-view', 'moov', OP_CLASS.READ_STATUS, 'sandbox_parity', 'Short-lived presigned GET for a stored compliance document.'),
   fn('moov-readiness', 'moov', OP_CLASS.READ_STATUS, 'sandbox_parity', 'Live GET /accounts/{id} + capabilities + banks + fee-plans. Sandbox credentials only.'),
+  fn('moov-fee-plan-agreement', 'moov', OP_CLASS.CONFIG_ADMIN, 'sandbox_parity', 'Platform owner only, per tenant. action status (read-only: fee plans available to the tenant account and its agreements) or create (POST /accounts/{id}/fee-plan-agreements for plan_id with terms_acknowledged, then fee_plan_code / fee_plan_status and an audit row). No money moves.'),
   fn('moov-selftest', 'moov', OP_CLASS.CONFIG_ADMIN, 'sandbox_parity', 'Calls Moov with sandbox platform credentials.'),
   fn('moov-sync', 'moov', OP_CLASS.IDENTITY_KYC, 'sandbox_parity', 'Pulls Moov state and writes sandbox payment_provider_accounts.'),
   fn('moov-wallet-sync', 'moov', OP_CLASS.MONEY_MOVEMENT, 'sandbox_parity', 'syncWallet port: provisions/refreshes payment_wallets + ledger.'),
