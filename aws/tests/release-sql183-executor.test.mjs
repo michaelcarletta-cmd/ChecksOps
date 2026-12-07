@@ -166,10 +166,12 @@ test('pin: SQL 183 staging-authorized from its read-live, code-derived, selectab
   for (const name of ['inspection_date', 'work_complete_', 'aws_loss_draft_return_to_mortgage_agent', CONSTRAINT]) {
     assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => key !== KEY && JSON.stringify(RELEASE_SQL_SPECS[key]).includes(name)), [], name);
   }
-  // Under aws/ and supabase/migrations only SQL 183 names the function and the new columns.
+  // Under aws/ and supabase/migrations only SQL 183 and SQL 185 name the function and the new columns: SQL 185 is SQL
+  // 183's change for production's loss_draft_tracking grants (owner 2026-12-07, "Option 1"), the same objects.
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   assert.deepEqual(sqlFiles.filter((f) => f !== pin.filename
-    && /\b(aws_loss_draft_return_to_mortgage_agent|work_complete_pct|work_complete_updated_at|work_complete_updated_by)\b/.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))), []);
+    && /\b(aws_loss_draft_return_to_mortgage_agent|work_complete_pct|work_complete_updated_at|work_complete_updated_by)\b/.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))),
+  ['aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql']);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
