@@ -34,7 +34,7 @@ Not changed: no other table, column, constraint, index, trigger, policy, RLS set
 by the apply. The API's allowlist, writer and route for the new columns and the function are a later change; no API,
 Lambda or SPA change is part of this pin.
 
-**Status:** staging pin execute-authorized (wave 75); not applied anywhere. The production pin is pending.
+**Status:** retired, never applied to production. Applied in staging (wave 75, 2026-12-06, apply run 47704001466). The production pin stays `execute: false` with `authorization` `pending` and is not to be execute-authorized; SQL 185 (`ops/production-sql-185-apply.md`) made the same change in production (2026-12-07).
 
 **Staging read-live (2026-12-06).** Run 47701295399 (main `ddf7ce204`, after executor inspect run 47700689226 and executor
 deploy run 47700965505 (executor CodeSha256 `p07pE99s…` -> `2htMs1xf…`, RevisionId `339fc207…`)), under the owner's words
@@ -46,6 +46,33 @@ equal to the derived pre-state; intended `d18e942f…`. Recorded in the staging 
 staging apply is a separate run after this pin is merged and the executor is redeployed carrying it. The production pin
 stays pending. The staging pin's `commit` and the production pin's `staging_pin_commit` name the commit that added the
 file (`4be14216`).
+
+**Staging apply (2026-12-06).** After the staging pin change (#2232, merged to main as `e1713b73` on the owner's "Merge 2232
+when green") and an executor refresh carrying it (inspect run 47703346995, deploy run 47703683847), apply run 47704001466
+applied SQL 183 in staging (wave 75); read-live run 47704393893 then read the intended `d18e942f…` (`already_applied` true).
+SQL 185 later replaced the function in staging (wave 76, apply run 47733993178); the columns, the CHECK and their grants
+are SQL 183's there.
+
+**Production inspect (2026-12-06), not applied.** Read-only `--inspect`
+(`node scripts/deployment-guard/sql183-loss-draft-inspection-progress-production-apply.mjs --inspect`) through SSM
+`2c498ddb-ba28-4a8c-bc7d-3359939501ed` (AWS-RunShellScript, Success, 23:51:02Z to 23:51:08Z) on `i-0c35557c4e5385406`
+(under the owner's words "Run it"; stopped again at 23:51:22Z with no command in progress), main `e1713b73` (tarball sha256
+`4a01ee7f4b3ec1db78463ed694d5c0577bbfa6e452986d170eee0c94960d21e4`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT`
+matched, staged by `sql53-temporary-transfer.yml` run 47717283057): `ok` true, `read_only` true, `source_ok` true, live
+`63cb6547e6d4b4bca155e9031c5c9bfcf8f1dc45d5e5ac492638ed46fbef93db` (every object absent, the expected pre-state),
+`prerequisites_missing` `[]`, predecessors `{}`, `definer_writes` ok for all 5, `already_applied` false,
+`precondition_failures` `[]`, but `loss_draft_tracking_unexpected_grant_roles` **2**: production's grants on
+`public.loss_draft_tracking` are not the shape this file checks for (`checksops` holds a table-level SELECT, INSERT, DELETE
+and UPDATE, `authenticated` no table-level privilege; read-only Mortgage Desk access inspect SSM
+`ada6cbd9-340b-4303-8d2b-7ecc6d95e927`), so the apply would refuse with `sql183_unexpected_grants`. Narrowing those grants would
+take away the table-level UPDATE the API uses, so on the owner's "Option 1" (2026-12-07) SQL 185, the same objects with a
+grant check that accepts production's grants, was taken through the guarded path and applied to production on 2026-12-07
+(`b3b4079b…` -> `70cfeaac…`; `ops/production-sql-185-apply.md`).
+
+**Retired.** The inspect is recorded in the production pin's `production_inspect`; no pre-state is recorded
+(`expected_live_definition_sha256` null), `authorization` stays `pending` and `execute` false. The pin is not to be
+execute-authorized: with SQL 185's objects in production, SQL 183's inspect no longer reads its absent pre-state or its
+intended fingerprint (the function's audit payload differs), so any apply stops. The migration file is unchanged.
 
 ## Fingerprint
 

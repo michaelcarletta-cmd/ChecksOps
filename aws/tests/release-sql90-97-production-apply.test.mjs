@@ -859,6 +859,20 @@ test('committed pins are pending (none execute-authorized; SQL 90, SQL 91, SQL 9
         assert.deepEqual(pin.production_inspect.precondition_failures, [], key);
         assert.match(pin.production_inspect.note, /^Verified live: /, key);
         assert.match(pin.production_inspect.note, / Earlier: Pending: /, key);
+      } else if (key === 'sql183') {
+        // SQL 183 is retired, never applied to production: the read-only production inspect of 2026-12-06 (SSM 2c498ddb,
+        // main e1713b73) read the absent pre-state with loss_draft_tracking_unexpected_grant_roles 2, so the file would
+        // refuse; on the owner's "Option 1" SQL 185 was applied instead (2026-12-07). The pin never becomes execute true.
+        assert.equal(pin.production_inspect.status, 'recorded', key);
+        assert.equal(pin.production_inspect.date, '2026-12-06', key);
+        assert.equal(pin.production_inspect.ssm_command_id, '2c498ddb-ba28-4a8c-bc7d-3359939501ed', key);
+        assert.equal(pin.production_inspect.source_commit, 'e1713b73c7178187dedc19f6427e06a99fd1ed97', key);
+        // Production's pre-state was the staging read-live's (every object absent, releaseStateHash('sql183', {})).
+        assert.equal(pin.production_inspect.live_definition_sha256, staging.expected_live_definition_sha256, key);
+        assert.deepEqual(pin.production_inspect.precondition_failures, [], key);
+        assert.match(pin.production_inspect.note, /^Retired, never applied to production\. /, key);
+        assert.match(pin.production_inspect.note, /counts\.loss_draft_tracking_unexpected_grant_roles 2/, key);
+        assert.ok(COMMITTED.sql185.applied.result === 'applied', key);
       } else {
         assert.equal(pin.production_inspect.status, 'pending', key);
       }

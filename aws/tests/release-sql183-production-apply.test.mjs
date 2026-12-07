@@ -7,8 +7,10 @@
  * completed Mortgage Desk request back to the same agent. release-sql90-97-production-apply.test.mjs runs every release
  * key (SQL 183 included) through the shared refusals; this file covers SQL 183's own:
  *
- *   - the pin has the release pin shape, is pending (execute false, no pre-state, no approval) and is in step with the
- *     staging pin, the one-shot, the bypass inventory and the test lists;
+ *   - the pin has the release pin shape, is retired without a production apply (execute false, no pre-state, no
+ *     approval; the read-only production inspect of 2026-12-06, SSM 2c498ddb, read the absent pre-state with
+ *     loss_draft_tracking_unexpected_grant_roles 2, and SQL 185 was applied to production instead) and is in step with
+ *     the staging pin, the one-shot, the bypass inventory and the test lists;
  *   - no predecessor, supersedes nothing; four columns and a CHECK on loss_draft_tracking, one function; no overlay plan
  *     entry; the runbook, one-shot doc and README name it;
  *   - the pending pin refuses before connecting; an approved, accepted copy evaluates for the manifest built from it,
@@ -93,7 +95,7 @@ const approved = (extra = {}) => Object.freeze({
   ...extra,
 });
 
-test('pin: the release pin shape, pending, in step with the staging pin, the one-shot, the inventory and the test lists', () => {
+test('pin: the release pin shape, retired unapplied (production inspect recorded, SQL 185 applied instead), in step with the staging pin, the one-shot, the inventory and the test lists', () => {
   const pin = COMMITTED;
   const staging = STAGING[KEY];
   const shape = new Set(keyPaths(SQL96_PIN).filter((k) => !/^(applied|production_evidence)(\.|$)/.test(k)));
@@ -105,11 +107,24 @@ test('pin: the release pin shape, pending, in step with the staging pin, the one
   assert.equal(pin.authorization, 'pending');
   assert.equal(pin.expected_live_definition_sha256, null);
   assert.equal(pin.applied, undefined);
-  assert.equal(pin.production_inspect.status, 'pending');
-  assert.equal(pin.production_inspect.live_definition_sha256, null);
-  for (const text of ['prerequisites_missing', 'predecessors {}', 'loss_draft_tracking_unexpected_grant_roles 0', 'already_applied false', 'already_applied true', 'precondition_failures', DERIVED_PRE, COMMITTED.intended_replacement_sha256]) {
+  // Retired, never applied to production: the read-only production inspect of 2026-12-06 is recorded; its count of 2
+  // roles without SQL 50's grant shape means the file would refuse, so no pre-state is recorded and SQL 185 (the same
+  // objects, accepting production's grants) was applied to production instead on 2026-12-07.
+  assert.equal(pin.production_inspect.status, 'recorded');
+  assert.equal(pin.production_inspect.date, '2026-12-06');
+  assert.equal(pin.production_inspect.ssm_command_id, '2c498ddb-ba28-4a8c-bc7d-3359939501ed');
+  assert.equal(pin.production_inspect.source_commit, 'e1713b73c7178187dedc19f6427e06a99fd1ed97');
+  assert.equal(pin.production_inspect.live_definition_sha256, DERIVED_PRE);
+  assert.equal(pin.production_inspect.apply_preconditions_met, false);
+  assert.deepEqual(pin.production_inspect.precondition_failures, []);
+  assert.match(pin.production_inspect.note, /^Retired, never applied to production\. /);
+  for (const text of ['counts.loss_draft_tracking_unexpected_grant_roles 2', 'sql183_unexpected_grants', 'transfer.yml run 47717283057', '"Run it"', '"Option 1"',
+    'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', 'apply run 47704001466', 'is not to be execute-authorized', DERIVED_PRE]) {
     assert.ok(pin.production_inspect.note.includes(text), text);
   }
+  const sql185 = readJson('ops/deployment-guard/sql185-loss-draft-inspection-progress-grants-production-apply.json');
+  assert.equal(sql185.applied.result, 'applied');
+  assert.equal(sql185.applied.date, '2026-12-07');
   assert.deepEqual([pin.staging_acceptance.ok, pin.staging_acceptance.reference], [false, null]);
   assert.match(pin.staging_acceptance.basis, /read-live and the staging apply of SQL 183/);
   assert.equal(pin.filename, SQL183_FILE);
@@ -199,7 +214,9 @@ test('order: no predecessor, supersedes nothing; four columns and a CHECK on los
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_LOSS_DRAFT_INSPECTION_PROGRESS']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 75\); not applied anywhere\. The production pin is pending\./);
+  assert.ok(runbook.includes("**Status:** retired, never applied to production. Applied in staging (wave 75, 2026-12-06, apply run 47704001466). The production pin stays `execute: false` with `authorization` `pending` and is not to be execute-authorized; SQL 185 (`ops/production-sql-185-apply.md`) made the same change in production (2026-12-07)."));
+  assert.match(runbook, /\*\*Production inspect \(2026-12-06\), not applied\.\*\* /);
+  assert.match(runbook, /\*\*Retired\.\*\* /);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql183` \|/);
   assert.match(oneShot, /`sql181`, `sql182`, `sql183`, `sql184`, `sql185`\) \|/);

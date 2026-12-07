@@ -5,7 +5,7 @@
  * same agent who handled the original request." release-sql90-97-executor.test.mjs runs what every release key shares
  * (SQL 183 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 75) from staging read-live run 47701295399, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
+ *   - the pin: staging-authorized (wave 75) from staging read-live run 47701295399, code-derived, selectable, packed, in step with the production pin (retired, never applied to production; SQL 185 applied there instead); the pinned commit
  *     authored the bytes; no predecessor, supersedes nothing; nothing names it;
  *   - the spec: four nullable columns on loss_draft_tracking with column UPDATE for authenticated and checksops, the
  *     CHECK, one SECURITY DEFINER function (EXECUTE checksops and the owner), the five relations it must reach past RLS
@@ -122,7 +122,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 183 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; nothing names it', () => {
+test('pin: SQL 183 staging-authorized from its read-live, code-derived, selectable, packed, in step with the retired, unapplied production pin; no predecessor, supersedes nothing; nothing names it', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -186,7 +186,9 @@ test('pin: SQL 183 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.execute, false);
   assert.equal(prod.authorization, 'pending');
   assert.equal(prod.expected_live_definition_sha256, null);
-  assert.equal(prod.production_inspect.status, 'pending');
+  // Retired, never applied to production (read-only production inspect SSM 2c498ddb recorded; SQL 185 applied instead).
+  assert.equal(prod.production_inspect.status, 'recorded');
+  assert.equal(prod.production_inspect.live_definition_sha256, ABSENT);
   assert.equal(prod.staging_acceptance.ok, false);
   assert.ok(prod.production_inspect.note.includes(ABSENT));
   assert.ok(prod.order_note.includes(ABSENT));
