@@ -1,0 +1,51 @@
+{
+  "workstream_id": "production-checkalt-tenant-fi-key-api-applied",
+  "authorization": "Record only (2026-12-07): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Check Alt per-tenant FI key API (#2218) applied to production 2026-12-07, one guarded overlay run per member in plan order, all from main 30350f06855974a8d50622574fb70bc373f6fd77, each on the owner's exact phrase. Staging: the guarded full-package staging rebuild run 47657803869 (2026-12-06, main fe114463, checksops-staging-api) put these bytes live on staging; fe114463 and 30350f068 hold the same bytes for every member below, and staging inspect runs 47910347713-47911493090 (2026-12-07) read them live. providers/checkalt-tenant-fi-key.mjs ADD (absent) -> 490dc71e: owner \"DEPLOY providers/checkalt-tenant-fi-key.mjs TO PRODUCTION\"; production preflight inspect run 47910348798 READY (live ABSENT, RevisionId 26314b76-8e92-4f78-a4ce-8d583592e3d6); production apply run 47914895439 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, before CodeSha256 V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8= RevisionId 26314b76-8e92-4f78-a4ce-8d583592e3d6, after CodeSha256 qTx2ZhELEi759rqlKS3/fWdbPzd8v5GcgcOLLjZIlM0= RevisionId 30a73437-712b-476f-8d8f-cd7394b8c723; VERIFIED by the apply run's verify step; production re-inspect run 47915168300 ALREADY_ACCEPTED (490dc71e live, /health and /db-health 200). providers/production/checkalt-register.mjs REPLACE fd36a714 -> d407f88f: owner \"DEPLOY providers/production/checkalt-register.mjs TO PRODUCTION\"; production preflight inspect run 47915735220 READY (live fd36a714, RevisionId 30a73437-712b-476f-8d8f-cd7394b8c723); production apply run 47915867131 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, expected live fd36a714, before CodeSha256 qTx2ZhELEi759rqlKS3/fWdbPzd8v5GcgcOLLjZIlM0= RevisionId 30a73437-712b-476f-8d8f-cd7394b8c723, after CodeSha256 EfVSfU+HgLrIxRKF/wJGIYoKPDxhiyPRexDW38tcxfI= RevisionId 507c38e2-1206-4776-98cf-3920c09d981a; VERIFIED by the apply run's verify step; production re-inspect run 47916053986 ALREADY_ACCEPTED (d407f88f live, /health and /db-health 200). providers/parity/checkalt-functions.mjs REPLACE 47ff9c32 -> c54a58c9: owner \"DEPLOY providers/parity/checkalt-functions.mjs TO PRODUCTION\"; production preflight inspect run 47916285641 READY (live 47ff9c32, RevisionId 507c38e2-1206-4776-98cf-3920c09d981a); production apply run 47916422731 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, expected live 47ff9c32, before CodeSha256 EfVSfU+HgLrIxRKF/wJGIYoKPDxhiyPRexDW38tcxfI= RevisionId 507c38e2-1206-4776-98cf-3920c09d981a, after CodeSha256 WlpA2FrZFTTMvHuwbGePeYshu40ZNRIo0Hy0c2MxhMU= RevisionId 66041a3b-40e0-40e4-b408-06436423c636; VERIFIED by the apply run's verify step; production re-inspect run 47916654519 ALREADY_ACCEPTED (c54a58c9 live, /health and /db-health 200). providers/production/checkalt-poll.mjs REPLACE 70f72522 -> c7819080: owner \"DEPLOY providers/production/checkalt-poll.mjs TO PRODUCTION\"; production preflight inspect run 47917300479 READY (live 70f72522, RevisionId f2409334-f541-484b-8cb6-0d8557894e26); production apply run 47917481129 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, expected live 70f72522, before CodeSha256 I2oOquO3M6WbYeXo4ag04qEm7az4vmTSh/yL8+Xr8+Y= RevisionId f2409334-f541-484b-8cb6-0d8557894e26, after CodeSha256 EuO+Swi6pCFvcXZcaxYDUbBtzld0o5gX5kzJgeQypY8= RevisionId 40e91dd3-861a-495b-a67b-1e93e6a14d20; VERIFIED by the apply run's verify step; production re-inspect run 47917704007 ALREADY_ACCEPTED (c7819080 live, /health and /db-health 200). providers/production/checkalt-status-reconcile.mjs REPLACE a7842b7b -> 15167f3d: owner \"DEPLOY providers/production/checkalt-status-reconcile.mjs TO PRODUCTION\"; production preflight inspect run 47917890953 READY (live a7842b7b, RevisionId 40e91dd3-861a-495b-a67b-1e93e6a14d20); production apply run 47918089134 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, expected live a7842b7b, before CodeSha256 EuO+Swi6pCFvcXZcaxYDUbBtzld0o5gX5kzJgeQypY8= RevisionId 40e91dd3-861a-495b-a67b-1e93e6a14d20, after CodeSha256 AmY0eKxusnYzp7PjuaEmgMOq9KJdvAwbu7n07s5fr84= RevisionId 5de002a9-c1ec-49ae-ad89-39ef9911d951; VERIFIED by the apply run's verify step; production re-inspect run 47918274386 ALREADY_ACCEPTED (15167f3d live, /health and /db-health 200). providers/production/checkalt-submit.mjs REPLACE 397cd037 -> 419520a7: owner \"DEPLOY providers/production/checkalt-submit.mjs TO PRODUCTION\"; production preflight inspect run 47918464380 READY (live 397cd037, RevisionId 5de002a9-c1ec-49ae-ad89-39ef9911d951); production apply run 47918600610 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, expected live 397cd037, before CodeSha256 AmY0eKxusnYzp7PjuaEmgMOq9KJdvAwbu7n07s5fr84= RevisionId 5de002a9-c1ec-49ae-ad89-39ef9911d951, after CodeSha256 CP4RKN/6VJ87ItruhDkg/vG6ZAfuCd27Edt3JYlt+m4= RevisionId 8f009ecc-5fc1-4bb1-bdad-439b36898b49; VERIFIED by the apply run's verify step; production re-inspect run 47918791476 ALREADY_ACCEPTED (419520a7 live, /health and /db-health 200). providers/production/checkalt-approve.mjs REPLACE f8805b18 -> 9899923a: owner \"DEPLOY providers/production/checkalt-approve.mjs TO PRODUCTION\"; production preflight inspect run 47919032828 READY (live f8805b18, RevisionId 8f009ecc-5fc1-4bb1-bdad-439b36898b49); production apply run 47919228934 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, expected live f8805b18, before CodeSha256 CP4RKN/6VJ87ItruhDkg/vG6ZAfuCd27Edt3JYlt+m4= RevisionId 8f009ecc-5fc1-4bb1-bdad-439b36898b49, after CodeSha256 b6c3kYJVRs6Myuc7HAOtWiv8fdG4sN9agkDNEIOowtc= RevisionId 1c91e95c-6a5d-447f-9c3e-fbc6dbc84608; VERIFIED by the apply run's verify step; production re-inspect run 47919465729 ALREADY_ACCEPTED (9899923a live, /health and /db-health 200). The production chain that day ran CodeSha256 V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8= (RevisionId 26314b76-8e92-4f78-a4ce-8d583592e3d6) -> j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= (RevisionId dc36f906-a03c-48da-8735-7c11759a65a6) over ten member runs. index.mjs is untouched by this record. Not verified by this record: an end-to-end request through each changed route. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "providers/checkalt-tenant-fi-key.mjs": {
+      "live_sha256": "490dc71ee99371f12d17f5389136886be8ccdca4aca0291d3d27df8847c524ec",
+      "accepted_sha256": "490dc71ee99371f12d17f5389136886be8ccdca4aca0291d3d27df8847c524ec",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    },
+    "providers/production/checkalt-register.mjs": {
+      "live_sha256": "d407f88f16d93770742caeecdef60023cdd79ace1bdd3d9949b8ce0cc95e9365",
+      "accepted_sha256": "d407f88f16d93770742caeecdef60023cdd79ace1bdd3d9949b8ce0cc95e9365",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    },
+    "providers/parity/checkalt-functions.mjs": {
+      "live_sha256": "c54a58c921426f06dd5b8eee4e84ed2bfedf79eca2bedf5385abeb04be111fde",
+      "accepted_sha256": "c54a58c921426f06dd5b8eee4e84ed2bfedf79eca2bedf5385abeb04be111fde",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    },
+    "providers/production/checkalt-poll.mjs": {
+      "live_sha256": "c7819080a7f4ca3d41701073f6836822c7482e98ff0cd28f930b86b8e4805dde",
+      "accepted_sha256": "c7819080a7f4ca3d41701073f6836822c7482e98ff0cd28f930b86b8e4805dde",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    },
+    "providers/production/checkalt-status-reconcile.mjs": {
+      "live_sha256": "15167f3dd8b0b654eff31a84309280774af8041e0ad302fad22b30aca884f297",
+      "accepted_sha256": "15167f3dd8b0b654eff31a84309280774af8041e0ad302fad22b30aca884f297",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    },
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "419520a725d52eaf376ee90d1d0dabc2e9df21fdb25f4f1f1d3556e1127bde58",
+      "accepted_sha256": "419520a725d52eaf376ee90d1d0dabc2e9df21fdb25f4f1f1d3556e1127bde58",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    },
+    "providers/production/checkalt-approve.mjs": {
+      "live_sha256": "9899923a7a7e41c4a2d8091b0424c42a1263bd36b0d398ea4577f1a26af0e21d",
+      "accepted_sha256": "9899923a7a7e41c4a2d8091b0424c42a1263bd36b0d398ea4577f1a26af0e21d",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    }
+  }
+}
