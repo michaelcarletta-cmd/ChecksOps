@@ -35,7 +35,7 @@ columns and the function are a later change; no API, Lambda or SPA change is par
 In staging, where SQL 183 is applied (wave 75), the columns, the CHECK and the grants are held: the apply replaces only
 the function (payload source `'sql185'`) and rewrites the comments.
 
-**Status:** applied in staging (wave 76, 2026-12-07, apply run 47733993178); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 185 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `5b9a734a-f122-47d4-aeda-814da6455e72`, 2026-12-07) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 76, 2026-12-07, apply run 47733993178); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 185 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `5b9a734a-f122-47d4-aeda-814da6455e72`, 2026-12-07) by the owner-reviewed pin change; applied to production (2026-12-07); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-07).** Run 47731238929 (main `ce27ac2a`, after executor inspect run 47730556802 and executor
 deploy run 47730909174 (executor CodeSha256 `Q0140Yqq…` -> `UTRpdz7B…`, RevisionId `635390bf…`)), under the owner's words
@@ -77,6 +77,37 @@ fingerprint from the same file bytes. Recorded in the production pin with the st
 acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`).
 The owner merges the pin change; the apply runs only after that merge is on main and staged, under the owner's words for
 that run (phrase `ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS`). Nothing has been written in production.
+
+**Production apply (2026-12-07).** After the pin change (#2237, approved in the owner's words "Open the SQL 185 production pin PR"
+and merged to main as `9644accee` on the owner's "Merge 2237"), transfer run 47737874074 (`sql53-temporary-transfer.yml`; jobs
+package 146362063841, contracts 146362185334 and upload 146362254018, all success) staged main `9644accee` (the merge of #2237; tarball sha256
+`e9f793bcab2834e205f0c04c3110422dd9d522ad336353a12548f8150c1acb3d`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "Run the SQL 185 production apply, ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS" (passed verbatim as the
+approval statement, `--approval-scope sql185`, workstream `prod-sql185-loss-draft-inspection-progress-grants-20261207`).
+
+Runner: found stopped with no command in progress and started at 02:47:58Z (root volume 28% used, 16G, 4.4G used) for the one-shot inspect and
+the apply, then stopped; started again for the separate post-apply inspect and stopped at 02:54:49Z; started once more at 02:55:28Z by an
+operator retry of a tool call that had timed out (no command was sent while it was up) and stopped at 02:55:44Z. It is stopped.
+
+One-shot `--phase inspect` (SSM `c8ecc59d-915e-41ad-8a42-55e088522c2a`, Success, response code 0, 02:48:20Z to 02:48:32Z, run
+`e51ce4ac-f292-4a7e-a1f1-bfc29f6edc0e`): steps pin, source, inspect and contracts ok, live `b3b4079b…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`, `loss_draft_tracking_checksops_missing_grants` 0); nothing written. One-shot
+`--phase apply` (SSM `d7f3484a-ecf6-4a94-92a8-2ea7ff7fa76e`, AWS-RunShellScript, 2026-12-07T02:49:38.486Z to 02:49:51.486Z, Success, response code 0, run
+`6019afd4-ba51-4c98-8131-ad1039090667`, one_use_id `sql185-prod-0150ec53-b192-4dfb-994b-22137ccad550`): all 11 steps ok; its inspect step read live
+`b3b4079b…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; receipt `b3b4079b…` → `70cfeaac00b5121203c271b538347f6dfda3fd75987017d53cedebc95198679f` (intended), result
+`applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, the four columns, the CHECK and the function intended (EXECUTE
+`checksops` and the owner). A separate read-only `--inspect` afterwards (SSM `640af954-2156-4c75-930f-ffb701c86a11`, Success, response code 0,
+02:54:38Z to 02:54:42Z): `read_only` true, `source_ok` true, `pin_execute` true, `already_applied` true, `precondition_failures` `[]`, live
+`70cfeaac…` equal to the intended hash.
+
+The apply command printed a filtered view of the one-shot's output (top-level `ok` true, `code` null, `errors` `[]`; `details.steps`, `source`,
+`pre_apply_inspect`, `applied`, `post_apply_inspect` and `contract_results`), which came back whole from SSM. `details.manifest_sha256`,
+`manifest_deleted`, `receipt_file` and `not_observed_by_this_run` were not printed, and the command's exit trap removed the output file, so they
+are not recorded. The pin's `applied` is `details.applied` with `source_staged_by`, the three SSM command ids, `steps` and `migration_source_sha256`
+added from the same output. `execute` is false again. Not verified: no `loss_draft_tracking` row was read after the apply; the owner had not
+reported a production acceptance when this was recorded. No API or SPA change is part of this pin. SQL 183's production pin is not applied and
+is not changed by this record.
 
 ## Fingerprint
 

@@ -6,7 +6,7 @@
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 185 included); this file covers what is
  * new:
  *
- *   - the pin: staging-authorized (wave 76) from staging read-live run 47731238929, code-derived, selectable, packed, in step with the execute-authorized production pin (production's own pre-state); the pinned commit
+ *   - the pin: staging-authorized (wave 76) from staging read-live run 47731238929, code-derived, selectable, packed, in step with the production pin (applied 2026-12-07 from production's own pre-state, retired); the pinned commit
  *     authored the bytes; no predecessor (production does not have SQL 183), supersedes nothing; only SQL 183 shares
  *     its objects;
  *   - the spec: SQL 183's objects (four nullable columns on loss_draft_tracking with column UPDATE for authenticated and
@@ -129,7 +129,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 185 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); no predecessor, supersedes nothing; only SQL 183 shares its objects', () => {
+test('pin: SQL 185 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor, supersedes nothing; only SQL 183 shares its objects', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -197,8 +197,10 @@ test('pin: SQL 185 staging-authorized from its read-live, code-derived, selectab
   // production's own (read-only inspect SSM 5b9a734a): every object absent. Unlike SQL 182 it is not the staging pin's
   // pre-state: staging had SQL 183's objects (STAGING_PRE), production has none of them (ABSENT); both end on the
   // intended fingerprint, and production's transition is the absent-state apply below.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-07 /);
+  // Then applied 2026-12-07 ("Run the SQL 185 production apply, ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-07; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, ABSENT);
   assert.notEqual(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
