@@ -6,7 +6,7 @@
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 185 included); this file covers what is
  * new:
  *
- *   - the pin: staging-authorized (wave 76) from staging read-live run 47731238929, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
+ *   - the pin: staging-authorized (wave 76) from staging read-live run 47731238929, code-derived, selectable, packed, in step with the execute-authorized production pin (production's own pre-state); the pinned commit
  *     authored the bytes; no predecessor (production does not have SQL 183), supersedes nothing; only SQL 183 shares
  *     its objects;
  *   - the spec: SQL 183's objects (four nullable columns on loss_draft_tracking with column UPDATE for authenticated and
@@ -129,7 +129,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 185 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; only SQL 183 shares its objects', () => {
+test('pin: SQL 185 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); no predecessor, supersedes nothing; only SQL 183 shares its objects', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -193,11 +193,20 @@ test('pin: SQL 185 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(prod.function_identities, [FUNCTION]);
   assert.deepEqual(prod.predecessors, []);
   assert.equal(prod.authorization_phrase, 'ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS');
-  assert.equal(prod.execute, false);
-  assert.equal(prod.authorization, 'pending');
-  assert.equal(prod.expected_live_definition_sha256, null);
-  assert.equal(prod.production_inspect.status, 'pending');
-  assert.equal(prod.staging_acceptance.ok, false);
+  // Production pin execute-authorized (owner-approved pin change of 2026-12-07) on the staging apply. Its pre-state is
+  // production's own (read-only inspect SSM 5b9a734a): every object absent. Unlike SQL 182 it is not the staging pin's
+  // pre-state: staging had SQL 183's objects (STAGING_PRE), production has none of them (ABSENT); both end on the
+  // intended fingerprint, and production's transition is the absent-state apply below.
+  assert.equal(prod.execute, true);
+  assert.match(prod.authorization, /^Owner approved 2026-12-07 /);
+  assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
+  assert.equal(prod.expected_live_definition_sha256, ABSENT);
+  assert.notEqual(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
+  assert.equal(pin.expected_live_definition_sha256, STAGING_PRE);
+  assert.notEqual(prod.expected_live_definition_sha256, pin.intended_replacement_sha256);
+  assert.equal(prod.production_inspect.status, 'recorded');
+  assert.equal(prod.staging_acceptance.ok, true);
+  assert.equal(prod.staging_acceptance.reference, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47733993178');
   assert.ok(prod.production_inspect.note.includes(ABSENT));
   assert.ok(prod.order_note.includes(ABSENT));
   assert.ok(prod.order_note.includes(STAGING_PRE));
