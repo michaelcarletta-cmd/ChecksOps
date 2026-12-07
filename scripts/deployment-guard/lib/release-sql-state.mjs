@@ -1,5 +1,5 @@
 /**
- * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178, SQL 179, SQL 180, SQL 181, SQL 182, SQL 183, SQL 184, SQL 185, SQL 186), shared by the staging
+ * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178, SQL 179, SQL 180, SQL 181, SQL 182, SQL 183, SQL 184, SQL 185, SQL 186, SQL 187), shared by the staging
  * guarded executor (aws/write-path/guarded-sql-executor/index.mjs) and the production tools
  * (release-sql-production-apply.mjs): the catalog state reader, the code-derived
  * fingerprints, the pre- and post-conditions, the predecessor rules and the unrelated-catalog
@@ -17,6 +17,8 @@
  *   table      (created by the file) absent, or RLS / FORCE, every column (type, NOT NULL,
  *              default, column ACL), constraint, index, policy name, trigger name and the
  *              non-owner table ACL
+ *              and, for a spec table that states `identity` (SQL 187), each identity column's
+ *              kind and sequence (that sequence is left out of the unrelated snapshot)
  *   column     (added to an existing table) absent, or type, NOT NULL, default, column ACL
  *   constraint / trigger on an existing table: absent, or the collapsed definition
  *   privileges the pinned grantees' pinned table privileges (SQL 97, SQL 100)
@@ -273,6 +275,13 @@ FROM pg_catalog.pg_constraint con WHERE con.conrelid = pg_catalog.to_regclass($1
   indexes: `SELECT c.relname AS name, pg_catalog.pg_get_indexdef(i.indexrelid) AS def
 FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class c ON c.oid = i.indexrelid
 WHERE i.indrelid = pg_catalog.to_regclass($1) ORDER BY 1`,
+  // Identity columns of a table (SQL 187: GENERATED ALWAYS AS IDENTITY): the column, its kind ('a' ALWAYS, 'd' BY
+  // DEFAULT) and the sequence PostgreSQL created for it, schema-qualified. Read only for a spec table that states
+  // `identity`.
+  identity: `SELECT a.attname AS name, a.attidentity::text AS identity, pg_catalog.pg_get_serial_sequence($1, a.attname::text) AS sequence
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = pg_catalog.to_regclass($1) AND a.attnum > 0 AND NOT a.attisdropped AND a.attidentity <> ''
+ORDER BY a.attnum`,
   triggers: `SELECT t.tgname AS name, t.tgenabled::text AS enabled, pg_catalog.pg_get_triggerdef(t.oid) AS def
 FROM pg_catalog.pg_trigger t WHERE t.tgrelid = pg_catalog.to_regclass($1) AND NOT t.tgisinternal ORDER BY 1`,
   policies: `SELECT pol.polname AS name,
@@ -368,7 +377,11 @@ async function readTable(q, name, login, spec) {
   const indexes = (await q(RELEASE_READS.indexes, [name])).map((i) => ({ name: i.name, def: collapse(i.def) }));
   const policies = (await q(RELEASE_READS.policies, [name])).map((p) => p.name).sort();
   const triggers = (await q(RELEASE_READS.triggers, [name])).map((t) => t.name).sort();
-  return { exists: true, owner_is_login: rel.owner_is_login, kind: rel.kind, rls: rel.rls, forced: rel.forced, columns, constraints, indexes, policies, triggers, acl: rel.acl };
+  // tables[].identity (SQL 187): the table's identity columns, read only when the spec states them.
+  const identity = (spec?.tables || []).find((t) => t.name === name)?.identity
+    ? { identity: (await q(RELEASE_READS.identity, [name])).map((i) => ({ name: i.name, identity: i.identity, sequence: i.sequence })) }
+    : {};
+  return { exists: true, owner_is_login: rel.owner_is_login, kind: rel.kind, rls: rel.rls, forced: rel.forced, columns, ...identity, constraints, indexes, policies, triggers, acl: rel.acl };
 }
 
 /** One aggregate COUNT(*) in its own savepoint; null (with a reason code) when unreadable. */
@@ -516,6 +529,8 @@ function tableLines(name, t) {
   return [
     `table ${name}: kind=${t.kind} rls=${t.rls === true} forced=${t.forced === true}`,
     ...(t.columns || []).map((c) => `table ${name} column ${c.name}: ${columnText(c)}`),
+    // Only for a spec table that states `identity` (SQL 187); no other table's text has these lines.
+    ...(t.identity || []).map((i) => `table ${name} identity ${i.name}: kind=${i.identity} sequence=${i.sequence}`),
     ...(t.constraints || []).map((c) => `table ${name} constraint ${c.name}: ${hashOrDash(c.def)} validated=${c.validated === true}`),
     ...(t.indexes || []).map((i) => `table ${name} index ${i.name}: ${hashOrDash(i.def)}`),
     `table ${name} policies: ${list(t.policies)}`,
@@ -650,6 +665,7 @@ export function releaseIntendedState(key, text) {
       rls: t.rls === true,
       forced: t.forced === true,
       columns: t.columns.map(([name, type, notnull, def, acl = []]) => ({ name, type, notnull, default: collapse(def), acl: [...acl].sort() })),
+      ...(t.identity ? { identity: t.identity.map(([name, identity, sequence]) => ({ name, identity, sequence })) } : {}),
       constraints: [...t.constraints].map(([name, def]) => ({ name, def: collapse(def), validated: true })).sort((a, b) => (a.name < b.name ? -1 : 1)),
       indexes: [...t.indexes].map(([name, def]) => ({ name, def: collapse(def) })).sort((a, b) => (a.name < b.name ? -1 : 1)),
       policies: (spec.policies || []).filter((p) => p.table === t.name).map((p) => p.name).sort(),
@@ -1097,6 +1113,9 @@ export function releaseUnrelatedScope(key) {
     // check_billing_events unique index it adds only when none covers the pair); its own
     // tables' indexes are skipped with them.
     skip_indexes: [...(spec.indexes || []).map((i) => `public.${i.name}`), ...(spec.added_indexes || [])],
+    // The sequence of an identity column of a table the migration creates (tables[].identity, SQL 187): a relation of
+    // schema public that is not the table itself or one of its indexes.
+    skip_sequences: (spec.tables || []).flatMap((t) => (t.identity || []).map(([, , sequence]) => sequence)),
   };
 }
 
@@ -1185,7 +1204,7 @@ FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('public', 'auth') ORDER BY 1`
 export async function readReleaseUnrelatedSnapshot(client, key) {
   const scope = releaseUnrelatedScope(key);
   const params = {
-    relations: [scope.skip_relations, scope.acl_relations, scope.skip_indexes, scope.skip_views],
+    relations: [scope.skip_relations, scope.acl_relations, [...scope.skip_indexes, ...scope.skip_sequences], scope.skip_views],
     columns: [scope.skip_relations, scope.skip_columns],
     constraints: [scope.skip_relations, scope.skip_constraints, scope.skip_not_null_columns],
     policies: [scope.skip_relations, scope.skip_policies],

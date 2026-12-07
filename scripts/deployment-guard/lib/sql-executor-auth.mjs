@@ -4439,6 +4439,47 @@ export const AUTHORIZED_SQL186_SECOND_LOSS_DRAFT = Object.freeze({
   ]),
 });
 
+// Partner API connections staging pin: SQL 187 (owner 2026-12-07: "I want a user to be able to upload a check in Claim
+// Titan so that is captures everything as it would if it was uploaded in ChecksOps. I want the Check to also show in
+// ChecksOps if uploaded through Claim Titan"; "go with the API upload and start building phase 1"; "For right now the
+// platform tenant can create the API keys"; "keep the caps and start the SQL 187 tooling PR"). The database half of the
+// partner API: four tables (partner_api_connections, partner_api_check_links, partner_api_events,
+// partner_api_rate_windows; RLS on, no policy, no grant), sixteen functions (four internal, twelve EXECUTE checksops)
+// and one AFTER UPDATE trigger on check_intake_items that queues the partner's events. No predecessor; supersedes
+// nothing. Pending until a reviewed pin change records a staging read-live (ops/production-sql-187-apply.md).
+export const AUTHORIZED_SQL187_PARTNER_API_CONNECTIONS = Object.freeze({
+  key: 'sql187',
+  filename: 'aws/workflows/sql/187_partner_api_connections.sql',
+  migration_id: '187_partner_api_connections',
+  // The commit that last authored the file bytes.
+  commit: '333a66e9b3def29ad94b2d0b63ff8fdddf210109',
+  source_sha256: '222429c44a50c1cbc9e758c39bfaf444dbd2f0bdbddee2c3d95e4c131ea9c6dd',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql187', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '501a8a7b86ad37d951dd54f2bc7b876cdb8c21b46f42cfd6b2fe4160fcf29fc0',
+  // The sixteen functions the file creates, in file order.
+  function_identities: Object.freeze([
+    'public.aws_partner_api_check_snapshot(uuid, uuid)',
+    'public.aws_partner_api_enqueue(uuid, text, text, jsonb)',
+    'public.aws_partner_api_caller_connection(uuid)',
+    'public.aws_partner_api_authenticate(text, text)',
+    'public.aws_partner_api_create_connection(uuid, uuid, text, text, text, text, text)',
+    'public.aws_partner_api_set_webhook(uuid, text)',
+    'public.aws_partner_api_revoke_connection(uuid)',
+    'public.aws_partner_api_list_connections(uuid)',
+    'public.aws_partner_api_find_request(uuid, text)',
+    'public.aws_partner_api_link_check(uuid, uuid, text, text, text, text)',
+    'public.aws_partner_api_get_check(uuid, uuid)',
+    'public.aws_partner_api_list_checks(uuid, text, integer)',
+    'public.aws_partner_api_list_events(uuid, bigint, integer)',
+    'public.aws_partner_api_on_check_change()',
+    'public.aws_partner_api_events_claim(integer)',
+    'public.aws_partner_api_event_finish(uuid, boolean, integer, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4533,6 +4574,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql184: AUTHORIZED_SQL184_CASH_JOB_DELETE,
   sql185: AUTHORIZED_SQL185_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS,
   sql186: AUTHORIZED_SQL186_SECOND_LOSS_DRAFT,
+  sql187: AUTHORIZED_SQL187_PARTNER_API_CONNECTIONS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4549,7 +4591,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

@@ -281,7 +281,7 @@ test('reviewed file and spec: the prerequisite block, two columns, two CHECKs an
     skip_columns: COLUMNS.map((c) => `${TABLE}.${c}`),
     skip_constraints: Object.keys(CONSTRAINTS).map((name) => `${TABLE}.${name}`),
     skip_not_null_columns: COLUMNS.map((c) => `${TABLE}.${c}`),
-    skip_policies: [], skip_functions: [FN], skip_triggers: [], skip_views: [], skip_indexes: [],
+    skip_policies: [], skip_functions: [FN], skip_triggers: [], skip_views: [], skip_indexes: [], skip_sequences: [],
   });
   // Another column type, a NOT NULL column, another CHECK, another body, ACL or attribute is another state.
   const column = `${TABLE}.bus_unit_id`;
