@@ -35,7 +35,7 @@ Not changed: no table, column, constraint, index, trigger, policy, RLS setting, 
 by the apply. `/data/write`'s bare delete, the API route that calls the function, the S3 clean-up and the website's
 Delete button with its confirm step are a later change; no API, Lambda or SPA change is part of this pin.
 
-**Status:** applied in staging (wave 77, 2026-12-07, apply run 47835261974); not applied in production. The production pin is pending.
+**Status:** applied in staging (wave 77, 2026-12-07, apply run 47835261974); staging acceptance: the staging apply under the owner's run approval ("Proceed with SQL 184 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `417867fa-6798-4afc-9042-c29dbe93a249`, 2026-12-07) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-07).** Run 47830492389 (main `328e3d77`, after executor inspect run 47829074332; executor deploy
 run 47829654891 refused with `STALE_PACKAGE` because the live executor already carried main's package and runtime, so
@@ -53,6 +53,22 @@ production pin's `staging_pin_commit` name the commit that added the file (`55af
 before `5703a0de…`, after `df0c41cc…` (the pin's intended). Read-live run 47835956261 then read the intended `df0c41cc…`
 (`already_applied` true, `precondition_failures` `[]`, the function `intended`). This is the production pin's staging
 acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-07).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql184-cash-job-delete-production-apply.mjs --inspect`) through SSM
+`417867fa-6798-4afc-9042-c29dbe93a249` (AWS-RunShellScript, 16:23:24Z-16:23:28Z) on `i-0c35557c4e5385406` (under the owner's
+words "Proceed with the SQL 184 record PR and production inspect" and "Wait for the timeout"; the runner was started from
+stopped at 16:22Z once the AWS-managed commands queued at its previous start had timed out, and stopped again at about
+16:23:55Z), main `a0ce6be5` (tarball sha256 `8d620a9bb64900158bf93fd63b0567a393dc9a5270c4774206ee8efd18ebcb28`, checked by
+`sha256sum -c` on the runner, `SOURCE_COMMIT` matched, staged by `sql53-temporary-transfer.yml` run 47858958457): `ok` true,
+`read_only` true, `source_ok` true, connected as `checksops_admin`: live
+`5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc` (the function absent, `function_acl` `[]`: the derived
+pre-state, the same one staging read before its apply), predecessors `{}`, `definer_writes` ok for all 7,
+`cash_jobs_unexpected_references` 0, `prerequisites_missing` `[]`, `already_applied` false, `precondition_failures` `[]`,
+`apply_preconditions_met` false (no pre-state recorded yet). Recorded in the production pin with the staging apply (run
+47835261974) as its staging acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in
+the pin's `authorization`). The owner merges the pin change; the apply runs only after that merge is on main and staged,
+under the owner's words for that run (phrase `ADD_CASH_JOB_DELETE`). Nothing has been written in production.
 
 ## Fingerprint
 
