@@ -6,7 +6,7 @@
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 185 included); this file covers what is
  * new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
+ *   - the pin: staging-authorized (wave 76) from staging read-live run 47731238929, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
  *     authored the bytes; no predecessor (production does not have SQL 183), supersedes nothing; only SQL 183 shares
  *     its objects;
  *   - the spec: SQL 183's objects (four nullable columns on loss_draft_tracking with column UPDATE for authenticated and
@@ -15,8 +15,9 @@
  *     the unrelated snapshot; the absent, staging (SQL 183 in place) and intended states derived;
  *   - on PostgreSQL 16: the absent state read back as derived (count 0); production's grant shape accepted; a checksops
  *     without UPDATE on monitoring_type counted and refused; FORCE ROW LEVEL SECURITY and another column shape refused;
- *     a pending pin and drift cannot apply; one apply through the executor reaches the intended fingerprint, then is
- *     refused as in place; after SQL 183 the staging pre-state read back as derived and one apply replaces the function.
+ *     the committed pin (on the staging pre-state), a pending pin and drift cannot apply; one apply through the executor reaches the intended fingerprint, then is
+ *     refused as in place; after SQL 183 the staging pre-state read back as derived, the committed pin executable on it,
+ *     and one apply replaces the function.
  * The behavior is aws/tests/sql185-loss-draft-inspection-progress-grants-pg.test.mjs.
  */
 import assert from 'node:assert/strict';
@@ -128,7 +129,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 185 pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; only SQL 183 shares its objects', () => {
+test('pin: SQL 185 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; only SQL 183 shares its objects', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -139,11 +140,14 @@ test('pin: SQL 185 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql185-loss-draft-inspection-progress-grants');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending: no read-live recorded yet.
+  // Staging apply authorized (owner approved 2026-12-07) from staging read-live run 47731238929: already_applied false,
+  // precondition_failures [], predecessors {}. It read the derived staging pre-state (SQL 183's objects in place).
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-07: staging apply (wave 76) from staging read-live run 47731238929');
+  assert.equal(pin.expected_live_definition_sha256, STAGING_PRE);
+  assert.equal(pin.expected_live_definition_sha256, '01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c');
+  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-185-apply.md'), 'utf8'), /read-live \(2026-12-07\)\.\*\* Run 47731238929/);
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(ABSENT, pin.intended_replacement_sha256);
   // SQL 183's function differs only in the payload source, so its state is neither the absent nor the intended one.
@@ -387,7 +391,8 @@ test('PostgreSQL 16: SQL 185 through the executor: the absent state as derived, 
     await admin.query(`GRANT UPDATE (monitoring_type) ON TABLE ${TABLE} TO checksops, authenticated`);
     assert.equal((await inspect()).release_sql_inspect.counts?.[COUNT], 0);
 
-    // The committed pin is pending: it cannot apply (and neither can a pended copy with the pre-state).
+    // The committed pin is authorized on staging's pre-state (wave 76), not on this one: it cannot apply here (and
+    // neither can a pending copy with this pre-state).
     assert.equal((await handlerFor(executorConnect(connectAs, []))(releaseEvent({ expected_live_definition_sha256: ABSENT }))).ok, false);
     const pendingCopy = pendingPin({ ...PINS[KEY], expected_live_definition_sha256: ABSENT });
     assert.equal((await handlerFor(executorConnect(connectAs, []), { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy, expected_live_definition_sha256: ABSENT }))).ok, false);
@@ -463,6 +468,9 @@ test('PostgreSQL 16: SQL 185 through the executor after SQL 183 (staging): the s
     assert.deepEqual(r.precondition_failures, [], JSON.stringify(r.release_sql_inspect));
     assert.equal(r.release_sql_inspect.counts?.[COUNT], 0);
     assert.deepEqual(await present(), { fn: true, columns: 4, checks: 1 });
+    // The committed staging pin is authorized on exactly this pre-state (wave 76, read-live run 47731238929).
+    assert.equal(r.pin_executable, true);
+    assert.equal(r.apply_preconditions_met, true);
     const columnsSql = `SELECT a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod) AS type, a.attacl::text AS acl FROM pg_catalog.pg_attribute a
       WHERE a.attrelid = '${TABLE}'::regclass AND NOT a.attisdropped AND a.attnum > 0 ORDER BY a.attnum`;
     const columns = (await admin.query(columnsSql)).rows;

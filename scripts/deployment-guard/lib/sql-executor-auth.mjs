@@ -4382,7 +4382,8 @@ export const AUTHORIZED_SQL184_CASH_JOB_DELETE = Object.freeze({
 // (inspection date, the tenant's % work complete, return a completed Mortgage Desk request to the same agent) for
 // production's public.loss_draft_tracking grants (SSM ada6cbd9-340b-4303-8d2b-7ecc6d95e927): SQL 183's objects, with
 // sql185_unexpected_grants requiring only that checksops reads the table and updates monitoring_type. No predecessor.
-// Pending until a reviewed pin change records a staging read-live (ops/production-sql-185-apply.md).
+// Staging apply authorized (wave 76) from staging read-live run 47731238929: SQL 183's objects in place, equal to the
+// derived staging pre-state; the apply replaces only the function (ops/production-sql-185-apply.md).
 export const AUTHORIZED_SQL185_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS = Object.freeze({
   key: 'sql185',
   filename: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
@@ -4390,9 +4391,12 @@ export const AUTHORIZED_SQL185_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS = Object.fr
   // The commit that last authored the file bytes.
   commit: '63b908f2c90a0573c155a48f4d8f0675b245a9bc',
   source_sha256: 'c1dc34aae03f2472eaaf4b53d56ccf85f288a6c68e0c3008821344ffdadada56',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-07: staging apply (wave 76) from staging read-live run 47731238929',
+  execute: true,
+  // Staging read-live run 47731238929 (main ce27ac2a, executor deploy run 47730909174): already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, counts loss_draft_tracking_checksops_missing_grants 0.
+  // Equal to the derived staging pre-state (SQL 183's objects, applied in wave 75, read under sql185).
+  expected_live_definition_sha256: '01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c',
   // Code-derived: releaseIntendedHash('sql185', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '70cfeaac00b5121203c271b538347f6dfda3fd75987017d53cedebc95198679f',
   // The one function the file creates (SQL 183's).

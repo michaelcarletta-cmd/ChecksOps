@@ -399,6 +399,12 @@ export const STAGING_WAVE1 = Object.freeze({
   // precondition_failures [], prerequisites_missing [], predecessors {}, the four columns, the constraint and the function
   // absent, loss_draft_tracking_unexpected_grant_roles 0. Equal to the derived pre-state.
   sql183: Object.freeze({ wave: 75, approved: '2026-12-06', run: '47701295399', live: '63cb6547e6d4b4bca155e9031c5c9bfcf8f1dc45d5e5ac492638ed46fbef93db' }),
+  // Wave 76 (owner approved 2026-12-07, "Proceed with the SQL 185 staging steps"): SQL 185, SQL 183's change for
+  // production's loss_draft_tracking grants. Read at main ce27ac2a with the executor current (inspect run 47730556802,
+  // deploy run 47730909174, CodeSha256 Q0140Yqq... -> UTRpdz7B...): already_applied false, precondition_failures [],
+  // prerequisites_missing [], predecessors {}, SQL 183's columns, constraint and function in place (wave 75),
+  // loss_draft_tracking_checksops_missing_grants 0. Equal to the derived staging pre-state.
+  sql185: Object.freeze({ wave: 76, approved: '2026-12-07', run: '47731238929', live: '01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -410,7 +416,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-75 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-76 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */
