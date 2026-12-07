@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-moov-fee-plan-agreement-api-applied",
+  "authorization": "Record only (2026-12-07): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Moov fee plan agreement API (#2247) applied to production 2026-12-07, one guarded overlay run per member in plan order, all from main e475e0f843b48984e3825e840fcc61e8e6a22a25, each on the owner's exact phrase. Staging (checksops-staging-api): handlers.mjs apply run 47874547520 (main 030da84f); fee-plan-agreement.mjs ADD apply run 47874323520 (main 030da84f), then REPLACE apply run 47890135082 (main bf16da8c) to the accepted bytes; staging inspect run 47933473483 (main e475e0f8) read the main bytes live. The planning manifest also names providers/catalog.mjs, which is recorded in production-fee-plan-catalog-reconciliation-applied-manifest-2026-12-07.json, the manifest its plan row names. providers/onboarding/fee-plan-agreement.mjs ADD (absent) -> a5bcf851: owner \"DEPLOY providers/onboarding/fee-plan-agreement.mjs TO PRODUCTION\"; production preflight inspect run 47936106203 READY (live ABSENT, RevisionId dc36f906-a03c-48da-8735-7c11759a65a6); production apply run 47936229855 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47890135082, before CodeSha256 j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= RevisionId dc36f906-a03c-48da-8735-7c11759a65a6, after CodeSha256 YOm/dl8rAtLwbVM4pjknX7gn+VH/Dwjyx8HA85dXHdA= RevisionId f6e3e21f-647b-4055-abd0-f8f7184640ba; VERIFIED by the apply run's verify step; production re-inspect run 47936437333 ALREADY_ACCEPTED (a5bcf851 live, /health and /db-health 200). providers/onboarding/handlers.mjs REPLACE 4a291d45 -> a06bec7e: owner \"DEPLOY providers/onboarding/handlers.mjs TO PRODUCTION\"; production preflight inspect run 47936564140 READY (live 4a291d45, RevisionId f6e3e21f-647b-4055-abd0-f8f7184640ba); production apply run 47936731557 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47874547520, expected live 4a291d45, before CodeSha256 YOm/dl8rAtLwbVM4pjknX7gn+VH/Dwjyx8HA85dXHdA= RevisionId f6e3e21f-647b-4055-abd0-f8f7184640ba, after CodeSha256 nzHjMMjYuBO6atJOiK/4fWa8cjg4xknlbNmBPFSMF7s= RevisionId 3fe53054-9199-4c48-ab01-9a3aa100e085; VERIFIED by the apply run's verify step; production re-inspect run 47936899502 ALREADY_ACCEPTED (a06bec7e live, /health and /db-health 200). The production chain that evening ran CodeSha256 j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= (RevisionId dc36f906-a03c-48da-8735-7c11759a65a6) -> h0mU4maosMp5j+aloUYPc6pVV1wDVL3oI6SBRHlNntc= (RevisionId 0088457a-fe03-499f-a5b6-33fabf0921bc) over six member runs. index.mjs is untouched by this record. Not verified by this record: an end-to-end request through each changed route. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "providers/onboarding/fee-plan-agreement.mjs": {
+      "live_sha256": "a5bcf851bebcaf9a5055db9d2df80dc30822c8985cc40c47d4a466d1226748b8",
+      "accepted_sha256": "a5bcf851bebcaf9a5055db9d2df80dc30822c8985cc40c47d4a466d1226748b8",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json"
+    },
+    "providers/onboarding/handlers.mjs": {
+      "live_sha256": "a06bec7e5c95177506320fe805984d2f59a364cbc7d94f942a49f0b8fa5bf377",
+      "accepted_sha256": "a06bec7e5c95177506320fe805984d2f59a364cbc7d94f942a49f0b8fa5bf377",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json"
+    }
+  }
+}

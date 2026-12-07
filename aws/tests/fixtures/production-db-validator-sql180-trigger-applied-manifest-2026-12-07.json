@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-db-validator-sql180-trigger-applied",
+  "authorization": "Record only (2026-12-07): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "DB validator, SQL 180 trigger count (198) applied to production 2026-12-07, one guarded overlay run per member in plan order, all from main e475e0f843b48984e3825e840fcc61e8e6a22a25, each on the owner's exact phrase. Staging: the guarded full-package staging rebuild run 47657803869 (2026-12-06, main fe114463) put these bytes live on staging. Before this apply, production /db-readonly-validate returned 503 unhealthy (197 expected triggers, 198 live after SQL 180); after it, https://checksops.com/prep/db-readonly-validate returned 200 status ok. Staging reports 503 since SQL 187 added a 199th trigger there; that is outside this record. db-readonly-validate.mjs REPLACE 9ee50881 -> 56e4c631: owner \"DEPLOY db-readonly-validate.mjs TO PRODUCTION\"; production preflight inspect run 47937533475 READY (live 9ee50881, RevisionId 03601fa5-5d97-4c19-8029-14ddb02408c7); production apply run 47937712610 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47657803869, expected live 9ee50881, before CodeSha256 YF7Bv+d2zD/+icmVkqTov4Z833o++Rgl0NSn7/JLQsk= RevisionId 03601fa5-5d97-4c19-8029-14ddb02408c7, after CodeSha256 CsTGZ0e8jGdq9KD+DF4ZKRmb6y9JixCtPyjNvSWvqHg= RevisionId 1a15ae11-0354-4e12-a040-90f863f7c328; VERIFIED by the apply run's verify step; production re-inspect run 47937883365 ALREADY_ACCEPTED (56e4c631 live, /health and /db-health 200). The production chain that evening ran CodeSha256 j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= (RevisionId dc36f906-a03c-48da-8735-7c11759a65a6) -> h0mU4maosMp5j+aloUYPc6pVV1wDVL3oI6SBRHlNntc= (RevisionId 0088457a-fe03-499f-a5b6-33fabf0921bc) over six member runs. index.mjs is untouched by this record. Not verified by this record: an end-to-end request through each changed route. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "db-readonly-validate.mjs": {
+      "live_sha256": "56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4",
+      "accepted_sha256": "56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql180-trigger-manifest-2026-12-06.json"
+    }
+  }
+}

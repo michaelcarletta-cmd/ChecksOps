@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-fee-plan-catalog-reconciliation-applied",
+  "authorization": "Record only (2026-12-07): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Fee plan catalog reconciliation (#2252) applied to production 2026-12-07, one guarded overlay run per member in plan order, all from main e475e0f843b48984e3825e840fcc61e8e6a22a25, each on the owner's exact phrase. Staging (checksops-staging-api): catalog.mjs apply run 47874765343 (main 030da84f); staging inspect run 47933645048 (main e475e0f8) read the main bytes live. providers/catalog.mjs REPLACE 6509bb4c -> ec2e05f8: owner \"DEPLOY providers/catalog.mjs TO PRODUCTION\"; production preflight inspect run 47937070369 READY (live 6509bb4c, RevisionId 3fe53054-9199-4c48-ab01-9a3aa100e085); production apply run 47937236085 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47874765343, expected live 6509bb4c, before CodeSha256 nzHjMMjYuBO6atJOiK/4fWa8cjg4xknlbNmBPFSMF7s= RevisionId 3fe53054-9199-4c48-ab01-9a3aa100e085, after CodeSha256 YF7Bv+d2zD/+icmVkqTov4Z833o++Rgl0NSn7/JLQsk= RevisionId 03601fa5-5d97-4c19-8029-14ddb02408c7; VERIFIED by the apply run's verify step; production re-inspect run 47937406375 ALREADY_ACCEPTED (ec2e05f8 live, /health and /db-health 200). The production chain that evening ran CodeSha256 j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= (RevisionId dc36f906-a03c-48da-8735-7c11759a65a6) -> h0mU4maosMp5j+aloUYPc6pVV1wDVL3oI6SBRHlNntc= (RevisionId 0088457a-fe03-499f-a5b6-33fabf0921bc) over six member runs. index.mjs is untouched by this record. Not verified by this record: an end-to-end request through each changed route. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "providers/catalog.mjs": {
+      "live_sha256": "ec2e05f8d290f867c0af469184cc813ada5b2cfa3354061d197b54c03b86af41",
+      "accepted_sha256": "ec2e05f8d290f867c0af469184cc813ada5b2cfa3354061d197b54c03b86af41",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-fee-plan-catalog-reconciliation-manifest-2026-12-07.json"
+    }
+  }
+}
