@@ -35,9 +35,18 @@ columns and the function are a later change; no API, Lambda or SPA change is par
 In staging, where SQL 183 is applied (wave 75), the columns, the CHECK and the grants are held: the apply replaces only
 the function (payload source `'sql185'`) and rewrites the comments.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`63b908f2`).
+**Status:** staging pin execute-authorized (wave 76); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-07).** Run 47731238929 (main `ce27ac2a`, after executor inspect run 47730556802 and executor
+deploy run 47730909174 (executor CodeSha256 `Q0140Yqq…` -> `UTRpdz7B…`, RevisionId `635390bf…`)), under the owner's words
+"Proceed with the SQL 185 staging steps": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing`
+`[]`, predecessors `{}`, SQL 183's four `loss_draft_tracking` columns, constraint and function in place (wave 75),
+`loss_draft_tracking_checksops_missing_grants` 0. Live `01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c`,
+equal to the derived staging pre-state; intended `70cfeaac…`. Recorded in the staging pin (`expected_live_definition_sha256`,
+`execute: true`, wave 76) under the same words (recorded with wave 76 in `aws/tests/helpers/staging-sql-wave1.mjs`). The
+staging apply is a separate run after this pin is merged and the executor is redeployed carrying it; it replaces only the
+function (payload source) and the comments. The production pin stays pending. The staging pin's `commit` and the
+production pin's `staging_pin_commit` name the commit that added the file (`63b908f2`).
 
 ## Fingerprint
 
