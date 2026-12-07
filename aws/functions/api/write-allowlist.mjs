@@ -307,12 +307,15 @@ export const WRITE_ALLOWLIST = {
       'follow_up_date',
       'last_contact_at',
       'updated_at',
+      // SQL 183 / SQL 185: inspection date and % work complete (the writer stamps work_complete_updated_by/_at).
+      'inspection_date',
+      'work_complete_pct',
     ]),
     identityColumn: 'created_by',
     requiredForWrite: { insert: ['check_intake_item_id', 'mortgage_servicer'] },
     filterColumns: new Set(['id', 'check_intake_item_id']),
     resource: 'check',
-    clientIgnored: new Set(['id', 'claim_id', 'created_at', 'total_escrowed', 'holdback_amount', 'draw_amount_released', 'draw_amount_requested']),
+    clientIgnored: new Set(['id', 'claim_id', 'created_at', 'total_escrowed', 'holdback_amount', 'draw_amount_released', 'draw_amount_requested', 'work_complete_updated_at', 'work_complete_updated_by']),
     frontend: {
       file: 'MortgageContactCard / NewLossDraftDialog / useLossDraft',
       op: 'insert/update',

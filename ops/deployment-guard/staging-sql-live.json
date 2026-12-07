@@ -167,6 +167,10 @@
     "aws/workflows/sql/180_push_notification_names.sql": {
       "verified_live": true,
       "evidence": "Guarded staging SQL executor apply of sql180-push-notification-names on 2026-12-05 (run 47526366357, job 145693693946, main 94aaf0b89, wave 72, executor deploy run 47525993769; read-live run 47526625495 already_applied true): receipt before 9436ee7a…, after 99228e80… = the pin's intended_replacement_sha256; precondition_failures []. Recorded as staging_acceptance in ops/deployment-guard/sql180-push-notification-names-production-apply.json."
+    },
+    "aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql": {
+      "verified_live": true,
+      "evidence": "Guarded staging SQL executor apply of sql185-loss-draft-inspection-progress-grants on 2026-12-07 (run 47733993178, job 146349642536, main 7225c34d, wave 76, executor deploy run 47733571758, staging pin PR #2236; pre-apply read-live run 47731238929, read-live run 47734344982 already_applied true; recorded in the production pin's staging_acceptance, #2237): receipt before 01831225…, after 70cfeaac… = the pin's intended_replacement_sha256; precondition_failures [], prerequisites_missing []."
     }
   }
 }

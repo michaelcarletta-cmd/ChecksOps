@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatIssueDateDisplay } from "@/lib/issueDate";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -267,6 +268,8 @@ export function LossDraftDetailPanel({
         {isMonitored ? (
           <div className="text-xs text-muted-foreground">
             Draw #{draft.draw_stage} · Holdback {fmtMoney(draft.holdback_amount)}
+            {draft.inspection_date && <> · Inspection {formatIssueDateDisplay(draft.inspection_date)}</>}
+            {draft.work_complete_pct != null && <> · {draft.work_complete_pct}% complete</>}
           </div>
         ) : (
           <div className="text-xs text-muted-foreground">
@@ -342,6 +345,7 @@ export function LossDraftDetailPanel({
                 checkIntakeItemId={draft.check_intake_item_id}
                 tenantId={tenantId}
                 claimId={draft.claim_id}
+                lossDraftId={draft.id}
                 defaultMortgageCompany={
                   isUnknownServicer(draft.mortgage_servicer) ? "" : draft.mortgage_servicer
                 }

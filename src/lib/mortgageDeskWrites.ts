@@ -258,3 +258,39 @@ export async function setMortgageDeskMonitoring(
   if (error) return { data: null, error };
   return { data: (data as MortgageDeskSetMonitoringResult) ?? null, error: null };
 }
+
+/**
+ * Monitored Claims (owner 2026-12-05, SQL 185): the tenant sends the loss draft's completed Desk request
+ * back to the agent who completed it. aws_loss_draft_return_to_mortgage_agent checks membership on the
+ * server, reopens the request with the same agent and audits it. AWS only.
+ */
+export const LOSS_DRAFT_RETURN_TO_AGENT_RPC = "loss_draft_return_to_mortgage_agent";
+export const LOSS_DRAFT_RETURN_NOTE_MAX = 2000;
+
+export type LossDraftReturnToAgentResult = {
+  ok?: boolean;
+  changed?: boolean;
+  request_id?: string;
+  status?: string;
+  assigned_employee_id?: string | null;
+};
+
+export async function returnLossDraftToMortgageAgent(
+  client: Pick<MortgageDeskWriteClient, "rpc">,
+  usesAwsBackend: boolean,
+  params: { lossDraftId: string; note?: string | null },
+): Promise<{ data: LossDraftReturnToAgentResult | null; error: { message?: string; code?: string } | null }> {
+  if (!usesAwsBackend) {
+    return { data: null, error: { message: "Sending back to the agent is available on AWS only" } };
+  }
+  const note = String(params.note ?? "").trim();
+  if (note.length > LOSS_DRAFT_RETURN_NOTE_MAX) {
+    return { data: null, error: { message: `The note can be at most ${LOSS_DRAFT_RETURN_NOTE_MAX} characters.`, code: "invalid_field" } };
+  }
+  const { data, error } = await client.rpc(LOSS_DRAFT_RETURN_TO_AGENT_RPC, {
+    p_loss_draft_id: params.lossDraftId,
+    p_note: note,
+  });
+  if (error) return { data: null, error };
+  return { data: (data as LossDraftReturnToAgentResult) ?? null, error: null };
+}

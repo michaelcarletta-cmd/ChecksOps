@@ -349,7 +349,40 @@ const tenantFiKeyBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt tenant FI key API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const tenantFiKeyRowPre = (row) => {
+// Monitored Claims API (2026-12-07, owner 2026-12-05; SQL 185; planning only): REPLACE write-allowlist.mjs, workflow-rpc.mjs and
+// write-check-workflow.mjs from their applied bytes, each moved to the SQL 185 hold. monitoredClaimsBefore is a member's bytes
+// before that plan; monitoredClaimsRowPre reads a row as it stood before it (the head of the chain: every later read-back
+// starts from it).
+const MONITORED_CLAIMS_API_MANIFEST = 'aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json';
+const MONITORED_CLAIMS_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MONITORED_CLAIMS_API_MANIFEST), 'utf8'));
+const MONITORED_CLAIMS_PREVIOUS_HOLD = Object.freeze({
+  'write-allowlist.mjs': 'aws/workflows/sql/93_tenant_company_info.sql',
+  'write-check-workflow.mjs': 'aws/workflows/sql/89_check_intake_items_column_update.sql',
+  'workflow-rpc.mjs': 'aws/workflows/sql/167_claim_ledger_relink_check.sql',
+});
+const monitoredClaimsBefore = (name, onMain) => {
+  const entry = MONITORED_CLAIMS_API.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Monitored Claims API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const monitoredClaimsRowPre = (row) => {
+  if (!row || row.manifest !== MONITORED_CLAIMS_API_MANIFEST) return row;
+  const found = Object.entries(MONITORED_CLAIMS_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a Monitored Claims API row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return {
+    operation: previous.operation,
+    accepted_sha256: previous.accepted_sha256,
+    expected_live_sha256: previous.live_sha256,
+    sql_before: MONITORED_CLAIMS_PREVIOUS_HOLD[name],
+    manifest: entry.previous_manifest,
+  };
+};
+const tenantFiKeyRowPre = (row0) => {
+  // (The Monitored Claims API plan, which came later, is read back first.)
+  const row = monitoredClaimsRowPre(row0);
   if (!row || row.manifest !== TENANT_FI_KEY_API_MANIFEST) return row;
   const found = Object.entries(TENANT_FI_KEY_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a Check Alt tenant FI key API row names its manifest entry');
@@ -3712,12 +3745,13 @@ test('desk set monitoring API (2026-11-14, SQL 166): its two REPLACEs went throu
   assert.equal(manifest.deploy_authorized, false);
   for (const [name, entry] of Object.entries(manifest.members)) {
     // Main's bytes accepted; each starts from the bytes its applied record put live, never main's.
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    // (Main's bytes as they stood before the Monitored Claims API plan, 2026-12-07, moved workflow-rpc.mjs on.)
+    assert.equal(monitoredClaimsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
     assert.equal(entry.operation, 'replace', name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     // Applied 2026-11-14: the row expects main's bytes and names the applied record; read before the applies, it is the
     // planning row (the bytes it recorded live expected, the planning manifest named).
-    const row = overlay.members[name];
+    const row = monitoredClaimsRowPre(overlay.members[name]);
     assert.deepEqual([row.operation, row.accepted_sha256, row.expected_live_sha256, row.manifest], ['replace', entry.accepted_sha256, entry.accepted_sha256, DESK_RELINK_APPLIED_MANIFEST], name);
     const planningRow = deskRecordPre(row);
     assert.deepEqual([planningRow.operation, planningRow.accepted_sha256, planningRow.expected_live_sha256, planningRow.manifest], ['replace', entry.accepted_sha256, entry.live_sha256, DESK_MONITORING_MANIFEST], name);
@@ -3926,4 +3960,30 @@ test('Check Alt tenant FI key API (2026-12-05, planning only): its eight API fil
     else assert.deepEqual(fifteenth.members[name], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 }, name);
   }
   assert.deepEqual(Object.keys(fifteenth.members).filter((name) => !TENANT_FI_KEY_API.members[name]), ['db-readonly-validate.mjs']);
+});
+
+test('Monitored Claims API (2026-12-07, SQL 185): its three REPLACEs go through the production overlay plan from their applied bytes, planning only', () => {
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
+  const REPLACES = ['write-allowlist.mjs', 'write-check-workflow.mjs', 'workflow-rpc.mjs'];
+  assert.deepEqual(Object.keys(MONITORED_CLAIMS_API.members), REPLACES);
+  assert.equal(MONITORED_CLAIMS_API.deploy_authorized, false);
+  for (const [name, entry] of Object.entries(MONITORED_CLAIMS_API.members)) {
+    // Main's bytes accepted; each starts from the bytes its applied record put live, never main's.
+    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    assert.equal(monitoredClaimsBefore(name, entry.accepted_sha256), entry.live_sha256, name);
+    assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
+    const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [entry.live_sha256, entry.live_sha256], `${name}: the previous manifest is an applied record`);
+    const row = overlay.members[name];
+    assert.deepEqual(row, {
+      operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256,
+      sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: MONITORED_CLAIMS_API_MANIFEST,
+    }, name);
+    // Read back, the row is the applied one on its previous hold.
+    assert.deepEqual(monitoredClaimsRowPre(row), {
+      operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256,
+      sql_before: MONITORED_CLAIMS_PREVIOUS_HOLD[name], manifest: entry.previous_manifest,
+    }, name);
+  }
 });

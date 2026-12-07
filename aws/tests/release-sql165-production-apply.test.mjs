@@ -233,7 +233,8 @@ test('order: predecessor SQL 141 (read only); the lookup with its ACL, payroll_r
     assert.ok(plan.sql_prerequisites[SQL165_FILE].evidence.includes(text), text);
   }
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL165_FILE).sort(), ['providers/production/moov-send.mjs']);
-  assert.equal(plan.members['workflow-rpc.mjs'].sql_before, 'aws/workflows/sql/167_claim_ledger_relink_check.sql');
+  // (The Monitored Claims API plan, 2026-12-07, planning only, moved workflow-rpc.mjs on again, to SQL 185.)
+  assert.equal(plan.members['workflow-rpc.mjs'].sql_before, 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql');
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ENABLE_VENDOR_PAYEE_LOOKUP_AND_PAYROLL_VENDOR']) {
     assert.ok(runbook.includes(value), value);
