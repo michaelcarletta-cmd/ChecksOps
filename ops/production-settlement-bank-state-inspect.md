@@ -33,7 +33,11 @@ they clocked the resend", then "Yes" to building this read.
   - a `payment_event_log` row `bank_account.micro_deposit.initiated`.
 - The repository holds no tenant id for Property Pros. With `--target property-pros` the run
   matches `public.tenants` on `name` or `legal_business_name`, lower-cased with everything but
-  a-z and 0-9 removed, against `propertypros` (a bind parameter).
+  a-z and 0-9 removed, against `propertyprosconsulting` (a bind parameter).
+  - The first key, `propertypros`, matched no organization and no payee in production (SSM
+    `94c4b12c-3d61-47d4-b87c-f8133a194761`, main `a0ce6be5`, 2026-12-07: `tenants_matched` 0,
+    `payees` `[]`): the match is on the whole name. The owner then gave the name "Property Pros
+    Consulting" (2026-12-07), and the key is that name's.
   - The id stays inside the run, as the bind parameter of the tenant sections. The report gives
     only `name_match.tenants_matched`.
   - The tenant sections run only when exactly one organization matches; otherwise each says

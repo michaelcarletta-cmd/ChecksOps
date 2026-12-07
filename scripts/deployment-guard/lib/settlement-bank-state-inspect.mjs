@@ -64,7 +64,7 @@ export const TARGET_TENANT_ID = '4f172140-f57a-4744-8050-95f4f07b13b4';
  */
 export const TARGETS = Object.freeze({
   'condition-one': Object.freeze({ tenant_id: TARGET_TENANT_ID }),
-  'property-pros': Object.freeze({ name_key: 'propertypros' }),
+  'property-pros': Object.freeze({ name_key: 'propertyprosconsulting' }),
 });
 export const DEFAULT_TARGET = 'condition-one';
 export const EVENT_INTERVAL = '30 days';

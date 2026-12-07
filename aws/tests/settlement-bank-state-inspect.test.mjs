@@ -104,9 +104,9 @@ test('the tool is inventoried as SAFE, is not a one-shot apply entry and has no 
 test('the target is Condition One, the same tenant the identity one-shot names', () => {
   assert.equal(TARGET_TENANT_ID, C1C_TENANT);
   assert.equal(DEFAULT_TARGET, 'condition-one');
-  assert.deepEqual(TARGETS, { 'condition-one': { tenant_id: C1C_TENANT }, 'property-pros': { name_key: 'propertypros' } });
+  assert.deepEqual(TARGETS, { 'condition-one': { tenant_id: C1C_TENANT }, 'property-pros': { name_key: 'propertyprosconsulting' } });
   assert.match(Q.resolve, /\$1/);
-  assert.doesNotMatch(Q.resolve, /propertypros|Property/i, 'the name key is a bind parameter');
+  assert.doesNotMatch(Q.resolve, /propertypros|Property|Consulting/i, 'the name key is a bind parameter');
 });
 
 test('every statement is a fixed read-only constant and returns only the allowed columns', () => {
@@ -279,12 +279,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO checksops
 `;
 const T = TARGET_TENANT_ID;
 const PP = ID(80);
-const PP_NAME = 'Property Pros';
+const PP_NAME = 'Property Pros Consulting';
 const ROWS = `
 INSERT INTO public.tenants VALUES ('${T}', 'Condition One', NULL), ('${OTHER}', 'Other Org', NULL), ('${PP}', '${PP_NAME}', 'PP Holdings LLC');
 INSERT INTO public.external_payment_recipients (id, tenant_id, display_name, email, environment, recipient_type, onboarding_status,
   provider_account_id, recipient_tenant_id, created_at, bank_linked_at, token_used_at, updated_at) VALUES
-  ('${ID(90)}', '${OTHER}', 'property pros ', 'pp@example.test', 'production', 'vendor', 'bank_linked', 'moov-acct-payee', NULL,
+  ('${ID(90)}', '${OTHER}', 'property pros consulting ', 'pp@example.test', 'production', 'vendor', 'bank_linked', 'moov-acct-payee', NULL,
    '2026-12-01T09:00:00Z', '2026-12-02T09:30:00Z', '2026-12-02T09:00:00Z', '2026-12-05T14:10:00Z'),
   ('${ID(91)}', '${OTHER}', 'Someone Else', 'x@example.test', 'production', 'vendor', 'invited', NULL, NULL, now(), NULL, NULL, now());
 INSERT INTO public.payment_provider_accounts (id, tenant_id, provider, environment, provider_account_id, display_name, onboarding_status,
@@ -432,7 +432,7 @@ test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and 
     assert.equal(ppReport.derived.micro_deposit_initiate_production, 'would_call_moov');
 
     // Two organizations of that name: the tenant sections do not run; the count says why.
-    await su.query(`INSERT INTO public.tenants VALUES ('${ID(81)}', 'Acme', 'PROPERTY-PROS')`);
+    await su.query(`INSERT INTO public.tenants VALUES ('${ID(81)}', 'Acme', 'PROPERTY-PROS CONSULTING')`);
     statements.length = 0;
     const two = await quiet(() => main(['--inspect', '--target', 'property-pros'], {}, { root: ROOT, connect }));
     assert.equal(two.code, 0, two.text);
