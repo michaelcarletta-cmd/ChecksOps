@@ -24,6 +24,20 @@
  * financial_stepup_log rows of the last 14 days; its stakeholder_accounts by status (the legacy
  * card's rows).
  *
+ * Owner 2026-12-07 (Property Pros): "Property pros still saying they didn't receive micro deposit. Can you
+ * confirm they clocked the resend", then "Yes" to building this read. The API writes no log line for
+ * moov-micro-deposit-initiate, so its only record is in the database: a payment_method_verifications row,
+ * the bank's verification_status 'pending_micro_deposit' and a payment_event_log
+ * 'bank_account.micro_deposit.initiated' row. TARGETS adds Property Pros, matched by name: there is
+ * no fixed id for it in the repository. The 'resolve' statement matches public.tenants on name or
+ * legal_business_name (lower-cased, everything but a-z and 0-9 removed) and the tenant sections run
+ * only when exactly one organization matches; the id it returns stays inside the run, and the report
+ * gives only the count. The 'payees' statement reads payee rows (external_payment_recipients) whose
+ * display name matches the same key, in case Property Pros is a payee of another organization: a
+ * payee's bank verification (moov-recipient-bank-verify) leaves no initiate row in the database, so
+ * that section shows the payee's state, not the click. Condition One (the default target) is read as
+ * before; resolve and payees do not run for it.
+ *
  * One transaction: BEGIN READ ONLY, search_path pg_catalog, statement and lock timeouts,
  * TimeZone UTC, then the fixed SELECTs in Q, then ROLLBACK. There is no SQL argument.
  *
@@ -44,6 +58,15 @@ export const INSPECT_ID = 'settlement-bank-state-inspect';
 export const CONFIG_REL = 'ops/deployment-guard/settlement-bank-state-inspect.json';
 /** Condition One (aws/identity/oneshot/onboard.mjs C1C_TENANT). Used as a bind parameter only; never printed. */
 export const TARGET_TENANT_ID = '4f172140-f57a-4744-8050-95f4f07b13b4';
+/**
+ * The organizations this inspect may read: a fixed tenant id, or a name key matched in the run
+ * (lower-cased, a-z0-9 only). Nothing else can be passed; the CLI takes only these keys.
+ */
+export const TARGETS = Object.freeze({
+  'condition-one': Object.freeze({ tenant_id: TARGET_TENANT_ID }),
+  'property-pros': Object.freeze({ name_key: 'propertypros' }),
+});
+export const DEFAULT_TARGET = 'condition-one';
 export const EVENT_INTERVAL = '30 days';
 export const STEPUP_INTERVAL = '14 days';
 
@@ -120,6 +143,20 @@ export const Q = Object.freeze({
   ${TXT('k.verification_status')} AS verification_status, count(*)::int AS accounts
   FROM public.stakeholder_accounts k WHERE k.tenant_id = $1::uuid
   GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
+  resolve: `SELECT t.id::text AS tenant_ref FROM public.tenants t
+  WHERE pg_catalog.regexp_replace(pg_catalog.lower(COALESCE(t.name, '')), '[^a-z0-9]', '', 'g') = $1
+     OR pg_catalog.regexp_replace(pg_catalog.lower(COALESCE(t.legal_business_name, '')), '[^a-z0-9]', '', 'g') = $1
+  ORDER BY t.id LIMIT 5`,
+  payees: `SELECT ${TXT('r.environment')} AS environment, ${TXT('r.recipient_type')} AS recipient_type,
+  ${TXT('r.onboarding_status')} AS onboarding_status,
+  (r.provider_account_id IS NOT NULL) AS has_provider_account, (r.recipient_tenant_id IS NOT NULL) AS has_recipient_tenant,
+  ${TXT(`SELECT m.verification_status FROM public.payment_provider_methods m WHERE m.external_recipient_id = r.id
+    ORDER BY m.created_at DESC NULLS LAST, m.id DESC LIMIT 1`)} AS bank_verification_status,
+  ${MINUTE('r.created_at')} AS created_minute, ${MINUTE('r.bank_linked_at')} AS bank_linked_minute,
+  ${MINUTE('r.token_used_at')} AS token_used_minute, ${MINUTE('r.updated_at')} AS updated_minute
+  FROM public.external_payment_recipients r
+  WHERE pg_catalog.regexp_replace(pg_catalog.lower(COALESCE(r.display_name, '')), '[^a-z0-9]', '', 'g') = $1
+  ORDER BY r.created_at NULLS LAST, r.id`,
   rollback: 'ROLLBACK',
 });
 
@@ -139,8 +176,19 @@ const T = Object.freeze({
   financial_stepup_log: ['id', 'tenant_id', 'action_key', 'factor_type', 'succeeded', 'created_at'],
   stakeholder_accounts: ['tenant_id', 'account_type', 'is_active', 'is_primary', 'verification_status'],
 });
-export const INSPECT_TABLES = Object.freeze(Object.keys(T));
+const NAME_T = Object.freeze({
+  tenants: ['id', 'name', 'legal_business_name'],
+  external_payment_recipients: ['id', 'display_name', 'environment', 'recipient_type', 'onboarding_status', 'provider_account_id',
+    'recipient_tenant_id', 'created_at', 'bank_linked_at', 'token_used_at', 'updated_at'],
+  payment_provider_methods: ['id', 'external_recipient_id', 'verification_status', 'created_at'],
+});
+export const INSPECT_TABLES = Object.freeze([...new Set([...Object.keys(T), ...Object.keys(NAME_T)])]);
 const pick = (...tables) => Object.fromEntries(tables.map((t) => [t, T[t]]));
+/** The columns the name-target statements read (Property Pros); they never run for Condition One. */
+export const NAME_STATEMENT_REQUIRES = Object.freeze({
+  resolve: { tenants: NAME_T.tenants },
+  payees: { external_payment_recipients: NAME_T.external_payment_recipients, payment_provider_methods: NAME_T.payment_provider_methods },
+});
 /** The columns each data statement reads; a statement runs only when all of them exist. */
 export const STATEMENT_REQUIRES = Object.freeze({
   tenant: pick('tenants'),
@@ -206,7 +254,27 @@ export function buildReport(r) {
     session_user: session.session_user,
     server_major_version: Math.floor(Number(session.server_version_num || 0) / 10000),
     question: "does ChecksOps hold a payment_provider_methods row for the organization's own Moov bank in production, and did a micro-deposit verification ever open?",
-    target: 'TARGET_TENANT_ID (fixed in the tool; the runbook names the organization)',
+    target: r.target && r.target !== DEFAULT_TARGET
+      ? `${r.target} (matched by organization name in the run; the runbook names the organization)`
+      : 'TARGET_TENANT_ID (fixed in the tool; the runbook names the organization)',
+    ...(r.name_target ? {
+      name_match: {
+        tenants_matched: r.resolve === undefined ? null : int(r.resolve.length),
+        tenants_reason: r.resolve === undefined ? (r.skipped?.resolve || 'not_read') : undefined,
+        payees: section(r, 'payees', (x) => ({
+          environment: label(x.environment),
+          recipient_type: label(x.recipient_type),
+          onboarding_status: label(x.onboarding_status),
+          has_provider_account: x.has_provider_account === true,
+          has_recipient_tenant: x.has_recipient_tenant === true,
+          bank_verification_status: label(x.bank_verification_status),
+          created_minute: minute(x.created_minute),
+          bank_linked_minute: minute(x.bank_linked_minute),
+          token_used_minute: minute(x.token_used_minute),
+          updated_minute: minute(x.updated_minute),
+        })),
+      },
+    } : {}),
     timestamps: 'UTC, truncated to the minute',
     windows: { events: EVENT_INTERVAL, step_ups: STEPUP_INTERVAL },
     row_security: r.rowSecurity === undefined
@@ -281,7 +349,9 @@ export function loadInspectConfig(root) {
  * in Q only. A data statement runs only when every table and column it reads exists. Returns
  * the structured result; never throws.
  */
-export async function inspectSettlementBankState({ connect }) {
+export async function inspectSettlementBankState({ connect, target = DEFAULT_TARGET }) {
+  const spec = Object.hasOwn(TARGETS, target) ? TARGETS[target] : null;
+  if (!spec) return fail(CODES.INVALID_MANIFEST, 'settlement bank state inspect refused: unknown target', { read_only: true });
   const names = new Map(Object.entries(Q).map(([k, v]) => [v, k]));
   let client = null;
   let stage = null;
@@ -302,11 +372,24 @@ export async function inspectSettlementBankState({ connect }) {
     r.columns = await rows(Q.columns, [[...INSPECT_TABLES]]);
     r.rowSecurity = await rows(Q.rowSecurity, [[...INSPECT_TABLES]]);
     const have = new Set(r.columns.map((c) => `${c.table_name}.${c.column_name}`));
-    const missing = (key) => Object.entries(STATEMENT_REQUIRES[key]).flatMap(([t, cols]) => cols.filter((c) => !have.has(`${t}.${c}`)).map((c) => `${t}.${c}`));
+    const missing = (requires) => Object.entries(requires).flatMap(([t, cols]) => cols.filter((c) => !have.has(`${t}.${c}`)).map((c) => `${t}.${c}`));
+    r.target = target;
+    let tenantId = spec.tenant_id || null;
+    if (spec.name_key) {
+      r.name_target = true;
+      for (const key of Object.keys(NAME_STATEMENT_REQUIRES)) {
+        const gone = missing(NAME_STATEMENT_REQUIRES[key]);
+        if (gone.length) { r.skipped[key] = `columns_missing:${gone.join(',')}`; continue; }
+        r[key] = await rows(Q[key], [spec.name_key]);
+      }
+      // The id stays here, as the bind parameter of the tenant sections; the report gives only the count.
+      tenantId = r.resolve?.length === 1 ? r.resolve[0].tenant_ref : null;
+    }
     for (const key of Object.keys(STATEMENT_REQUIRES)) {
-      const gone = missing(key);
+      if (!tenantId) { r.skipped[key] = r.resolve === undefined ? 'name_not_resolved' : `name_matches_${r.resolve.length}`; continue; }
+      const gone = missing(STATEMENT_REQUIRES[key]);
       if (gone.length) { r.skipped[key] = `columns_missing:${gone.join(',')}`; continue; }
-      r[key] = await rows(Q[key], [TARGET_TENANT_ID]);
+      r[key] = await rows(Q[key], [tenantId]);
     }
     return ok(buildReport(r));
   } catch (error) {
