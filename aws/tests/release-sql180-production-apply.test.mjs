@@ -239,7 +239,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-05
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql180-push-notification-names-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql180-production-apply"\]/);
-  assert.match(rows, /sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186\)/);
+  assert.match(rows, /sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql180-executor.test.mjs', 'aws/tests/release-sql180-production-apply.test.mjs', 'aws/tests/sql180-push-notification-names-pg.test.mjs']) {
@@ -304,7 +304,7 @@ test('order: predecessor SQL 176, whose five push trigger functions are replaced
   assert.match(runbook, /\*\*The apply output was not returned whole\.\*\* /);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql180` \|/);
-  assert.match(oneShot, /`sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`\) \|/);
+  assert.match(oneShot, /`sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql180-push-notification-names-production-apply\.mjs --inspect/);
 });
 

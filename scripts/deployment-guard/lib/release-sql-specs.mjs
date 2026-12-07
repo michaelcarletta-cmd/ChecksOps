@@ -26,6 +26,9 @@
  *                      revokes = ACL lines the file removes (default: PUBLIC EXECUTE)
  *   tables             created by the file: columns [name, type, not null, default, column ACL],
  *                      constraints and indexes [name, definition], non-owner table ACL
+ *   tables[].identity  identity columns of a table the file creates (SQL 187): [column, kind ('a' GENERATED
+ *                      ALWAYS, 'd' BY DEFAULT), sequence]; fingerprinted with the table, and the sequence
+ *                      is left out of the unrelated snapshot
  *   added_columns      added to an existing table; column_acl: column grants on an existing column
  *   altered_columns    existing columns whose NOT NULL the file changes (SQL 165): type, default,
  *                      from_notnull (before the file) and notnull (after); fingerprinted by type,
@@ -12355,6 +12358,788 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.loss_draft_audit_log",
       "public.loss_draft_tracking",
       "public.mortgage_handling_requests"
+    ]
+  },
+  // SQL 187 (owner 2026-12-07: "I want a user to be able to upload a check in Claim Titan so that is captures everything
+  // as it would if it was uploaded in ChecksOps. I want the Check to also show in ChecksOps if uploaded through Claim
+  // Titan"; "go with the API upload and start building phase 1"; "For right now the platform tenant can create the API
+  // keys"; tooling: "keep the caps and start the SQL 187 tooling PR"): the database half of the partner API. Four new
+  // tables (partner_api_connections, partner_api_check_links, partner_api_events, partner_api_rate_windows: RLS on, no
+  // policy, no grant to anyone but the owner, default privileges included, as SQL 118, SQL 158, SQL 171 and SQL 176),
+  // their constraints and indexes as the catalog prints them; sixteen functions, every one with PUBLIC, anon,
+  // authenticated and service_role revoked: the invoker helper aws_partner_api_check_snapshot, the SECURITY DEFINER
+  // aws_partner_api_enqueue and aws_partner_api_caller_connection and the SECURITY DEFINER trigger function, EXECUTE for
+  // the owner only, and twelve SECURITY DEFINER functions with EXECUTE for checksops and the owner (authenticate; the
+  // platform owner's create_connection, set_webhook, revoke_connection, list_connections; the acting user's
+  // find_request, link_check, get_check, list_checks, list_events; the sender's events_claim and event_finish); and one
+  // AFTER UPDATE trigger on check_intake_items (aws_partner_api_check_change, WHEN status or ocr_status changes), its
+  // definition as pg_get_triggerdef prints it. aws_partner_api_events_claim returns TABLE(...) and
+  // aws_partner_api_caller_connection returns the row type of the file's own first table, both stated as
+  // pg_get_function_result renders them under search_path pg_catalog (SQL 117).
+  // tables[].identity (new with this spec): partner_api_events.sequence is GENERATED ALWAYS AS IDENTITY, the first
+  // identity column a release file creates. The entry states the column, its kind ('a' ALWAYS) and the sequence
+  // PostgreSQL creates for it; the engine fingerprints the three with the table and skips that sequence, and nothing
+  // else, in the unrelated snapshot (it is a relation of schema public the file creates).
+  // No predecessor, supersedes nothing. Prerequisites: the file's own sql187_prerequisite_missing list. definer_writes:
+  // the existing relations the DEFINER functions reach past RLS as their owner (row_security off): tenants,
+  // tenant_users and check_intake_items (read only; the four tables written are the file's own, which the login owns).
+  // altered_relations: check_intake_items (DROP TRIGGER and CREATE TRIGGER need its owner). No policy, column, grant or
+  // row change on any existing table.
+  sql187: {
+    "key": "sql187",
+    "label": "SQL 187",
+    "choice": "sql187-partner-api-connections",
+    "production_pin_rel": "ops/deployment-guard/sql187-partner-api-connections-production-apply.json",
+    "script": "sql187-partner-api-connections-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.check_intake_items",
+      "public.aws_is_platform_owner_user(uuid)",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "column public.tenants.id",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.check_stage",
+      "column public.check_intake_items.ocr_status",
+      "column public.check_intake_items.carrier_name",
+      "column public.check_intake_items.check_number",
+      "column public.check_intake_items.amount",
+      "column public.check_intake_items.issue_date",
+      "column public.check_intake_items.payee_line",
+      "column public.check_intake_items.is_multi_payee",
+      "column public.check_intake_items.detected_claim_number",
+      "column public.check_intake_items.deposited_at",
+      "column public.check_intake_items.created_at",
+      "column public.check_intake_items.updated_at"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_partner_api_check_snapshot(uuid, uuid)",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_enqueue(uuid, text, text, jsonb)",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_caller_connection(uuid)",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ],
+        "result": "public.partner_api_connections"
+      },
+      {
+        "identity": "public.aws_partner_api_authenticate(text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_create_connection(uuid, uuid, text, text, text, text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_set_webhook(uuid, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_revoke_connection(uuid)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_list_connections(uuid)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_find_request(uuid, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_link_check(uuid, uuid, text, text, text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_get_check(uuid, uuid)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_list_checks(uuid, text, integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_list_events(uuid, bigint, integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_on_check_change()",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_partner_api_events_claim(integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ],
+        "result": "TABLE(event_id uuid, sequence bigint, connection_id uuid, event_type text, payload jsonb, created_at timestamp with time zone, webhook_url text, webhook_secret_version integer, attempt integer)"
+      },
+      {
+        "identity": "public.aws_partner_api_event_finish(uuid, boolean, integer, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.partner_api_connections",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "tenant_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "partner",
+            "text",
+            true,
+            null
+          ],
+          [
+            "label",
+            "text",
+            true,
+            null
+          ],
+          [
+            "acting_user_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "key_id",
+            "text",
+            true,
+            null
+          ],
+          [
+            "key_hash",
+            "text",
+            true,
+            null
+          ],
+          [
+            "webhook_url",
+            "text",
+            false,
+            null
+          ],
+          [
+            "webhook_secret_version",
+            "integer",
+            true,
+            "1"
+          ],
+          [
+            "rate_limit_per_minute",
+            "integer",
+            true,
+            "120"
+          ],
+          [
+            "status",
+            "text",
+            true,
+            "'active'::text"
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()"
+          ],
+          [
+            "created_by",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "revoked_at",
+            "timestamp with time zone",
+            false,
+            null
+          ],
+          [
+            "revoked_by",
+            "uuid",
+            false,
+            null
+          ],
+          [
+            "last_used_at",
+            "timestamp with time zone",
+            false,
+            null
+          ]
+        ],
+        "constraints": [
+          [
+            "partner_api_connections_key_hash",
+            "CHECK ((key_hash ~ '^[0-9a-f]{64}$'::text))"
+          ],
+          [
+            "partner_api_connections_key_id",
+            "CHECK ((key_id ~ '^[A-Za-z0-9]{16,40}$'::text))"
+          ],
+          [
+            "partner_api_connections_key_id_key",
+            "UNIQUE (key_id)"
+          ],
+          [
+            "partner_api_connections_label_len",
+            "CHECK (((length(label) >= 1) AND (length(label) <= 120)))"
+          ],
+          [
+            "partner_api_connections_partner",
+            "CHECK ((partner ~ '^[a-z][a-z0-9_]{1,39}$'::text))"
+          ],
+          [
+            "partner_api_connections_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "partner_api_connections_rate_limit",
+            "CHECK (((rate_limit_per_minute >= 1) AND (rate_limit_per_minute <= 6000)))"
+          ],
+          [
+            "partner_api_connections_secret_version",
+            "CHECK ((webhook_secret_version >= 1))"
+          ],
+          [
+            "partner_api_connections_status",
+            "CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))"
+          ],
+          [
+            "partner_api_connections_tenant_id_fkey",
+            "FOREIGN KEY (tenant_id) REFERENCES public.tenants(id)"
+          ],
+          [
+            "partner_api_connections_webhook_url",
+            "CHECK (((webhook_url IS NULL) OR ((webhook_url ~ '^https://[^[:space:]]+$'::text) AND (length(webhook_url) <= 2000))))"
+          ]
+        ],
+        "indexes": [
+          [
+            "partner_api_connections_key_id_key",
+            "CREATE UNIQUE INDEX partner_api_connections_key_id_key ON public.partner_api_connections USING btree (key_id)"
+          ],
+          [
+            "partner_api_connections_pkey",
+            "CREATE UNIQUE INDEX partner_api_connections_pkey ON public.partner_api_connections USING btree (id)"
+          ],
+          [
+            "partner_api_connections_tenant_idx",
+            "CREATE INDEX partner_api_connections_tenant_idx ON public.partner_api_connections USING btree (tenant_id, created_at)"
+          ]
+        ],
+        "acl": []
+      },
+      {
+        "name": "public.partner_api_check_links",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "connection_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "tenant_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "check_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "external_claim_id",
+            "text",
+            true,
+            null
+          ],
+          [
+            "external_reference",
+            "text",
+            false,
+            null
+          ],
+          [
+            "idempotency_key",
+            "text",
+            true,
+            null
+          ],
+          [
+            "request_hash",
+            "text",
+            true,
+            null
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()"
+          ]
+        ],
+        "constraints": [
+          [
+            "partner_api_check_links_check_id_fkey",
+            "FOREIGN KEY (check_id) REFERENCES public.check_intake_items(id) ON DELETE CASCADE"
+          ],
+          [
+            "partner_api_check_links_check_key",
+            "UNIQUE (connection_id, check_id)"
+          ],
+          [
+            "partner_api_check_links_claim_len",
+            "CHECK (((length(external_claim_id) >= 1) AND (length(external_claim_id) <= 200)))"
+          ],
+          [
+            "partner_api_check_links_connection_id_fkey",
+            "FOREIGN KEY (connection_id) REFERENCES public.partner_api_connections(id)"
+          ],
+          [
+            "partner_api_check_links_idempotency_key",
+            "UNIQUE (connection_id, idempotency_key)"
+          ],
+          [
+            "partner_api_check_links_idempotency_len",
+            "CHECK (((length(idempotency_key) >= 1) AND (length(idempotency_key) <= 200)))"
+          ],
+          [
+            "partner_api_check_links_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "partner_api_check_links_reference_len",
+            "CHECK (((external_reference IS NULL) OR ((length(external_reference) >= 1) AND (length(external_reference) <= 200))))"
+          ],
+          [
+            "partner_api_check_links_request_hash",
+            "CHECK ((request_hash ~ '^[0-9a-f]{64}$'::text))"
+          ]
+        ],
+        "indexes": [
+          [
+            "partner_api_check_links_check_idx",
+            "CREATE INDEX partner_api_check_links_check_idx ON public.partner_api_check_links USING btree (check_id)"
+          ],
+          [
+            "partner_api_check_links_check_key",
+            "CREATE UNIQUE INDEX partner_api_check_links_check_key ON public.partner_api_check_links USING btree (connection_id, check_id)"
+          ],
+          [
+            "partner_api_check_links_claim_idx",
+            "CREATE INDEX partner_api_check_links_claim_idx ON public.partner_api_check_links USING btree (connection_id, external_claim_id, created_at)"
+          ],
+          [
+            "partner_api_check_links_idempotency_key",
+            "CREATE UNIQUE INDEX partner_api_check_links_idempotency_key ON public.partner_api_check_links USING btree (connection_id, idempotency_key)"
+          ],
+          [
+            "partner_api_check_links_pkey",
+            "CREATE UNIQUE INDEX partner_api_check_links_pkey ON public.partner_api_check_links USING btree (id)"
+          ]
+        ],
+        "acl": []
+      },
+      {
+        "name": "public.partner_api_events",
+        "rls": true,
+        "forced": false,
+        "identity": [
+          [
+            "sequence",
+            "a",
+            "public.partner_api_events_sequence_seq"
+          ]
+        ],
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()"
+          ],
+          [
+            "sequence",
+            "bigint",
+            true,
+            null
+          ],
+          [
+            "connection_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "tenant_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "check_id",
+            "uuid",
+            false,
+            null
+          ],
+          [
+            "event_type",
+            "text",
+            true,
+            null
+          ],
+          [
+            "dedupe_key",
+            "text",
+            true,
+            null
+          ],
+          [
+            "payload",
+            "jsonb",
+            true,
+            null
+          ],
+          [
+            "status",
+            "text",
+            true,
+            "'pending'::text"
+          ],
+          [
+            "attempts",
+            "integer",
+            true,
+            "0"
+          ],
+          [
+            "next_attempt_at",
+            "timestamp with time zone",
+            true,
+            "now()"
+          ],
+          [
+            "claimed_at",
+            "timestamp with time zone",
+            false,
+            null
+          ],
+          [
+            "last_status_code",
+            "integer",
+            false,
+            null
+          ],
+          [
+            "last_error",
+            "text",
+            false,
+            null
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()"
+          ],
+          [
+            "delivered_at",
+            "timestamp with time zone",
+            false,
+            null
+          ],
+          [
+            "finished_at",
+            "timestamp with time zone",
+            false,
+            null
+          ]
+        ],
+        "constraints": [
+          [
+            "partner_api_events_connection_id_fkey",
+            "FOREIGN KEY (connection_id) REFERENCES public.partner_api_connections(id)"
+          ],
+          [
+            "partner_api_events_dedupe_key",
+            "UNIQUE (connection_id, dedupe_key)"
+          ],
+          [
+            "partner_api_events_dedupe_len",
+            "CHECK (((length(dedupe_key) >= 1) AND (length(dedupe_key) <= 200)))"
+          ],
+          [
+            "partner_api_events_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "partner_api_events_sequence_key",
+            "UNIQUE (sequence)"
+          ],
+          [
+            "partner_api_events_status",
+            "CHECK ((status = ANY (ARRAY['pending'::text, 'sending'::text, 'delivered'::text, 'failed'::text, 'no_endpoint'::text])))"
+          ],
+          [
+            "partner_api_events_type",
+            "CHECK ((event_type ~ '^[a-z_]{1,40}\\.[a-z_]{1,40}$'::text))"
+          ]
+        ],
+        "indexes": [
+          [
+            "partner_api_events_connection_idx",
+            "CREATE INDEX partner_api_events_connection_idx ON public.partner_api_events USING btree (connection_id, sequence)"
+          ],
+          [
+            "partner_api_events_dedupe_key",
+            "CREATE UNIQUE INDEX partner_api_events_dedupe_key ON public.partner_api_events USING btree (connection_id, dedupe_key)"
+          ],
+          [
+            "partner_api_events_due_idx",
+            "CREATE INDEX partner_api_events_due_idx ON public.partner_api_events USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['pending'::text, 'sending'::text]))"
+          ],
+          [
+            "partner_api_events_pkey",
+            "CREATE UNIQUE INDEX partner_api_events_pkey ON public.partner_api_events USING btree (id)"
+          ],
+          [
+            "partner_api_events_sequence_key",
+            "CREATE UNIQUE INDEX partner_api_events_sequence_key ON public.partner_api_events USING btree (sequence)"
+          ]
+        ],
+        "acl": []
+      },
+      {
+        "name": "public.partner_api_rate_windows",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          [
+            "connection_id",
+            "uuid",
+            true,
+            null
+          ],
+          [
+            "window_start",
+            "timestamp with time zone",
+            true,
+            null
+          ],
+          [
+            "requests",
+            "integer",
+            true,
+            "0"
+          ]
+        ],
+        "constraints": [
+          [
+            "partner_api_rate_windows_connection_id_fkey",
+            "FOREIGN KEY (connection_id) REFERENCES public.partner_api_connections(id)"
+          ],
+          [
+            "partner_api_rate_windows_pkey",
+            "PRIMARY KEY (connection_id, window_start)"
+          ]
+        ],
+        "indexes": [
+          [
+            "partner_api_rate_windows_pkey",
+            "CREATE UNIQUE INDEX partner_api_rate_windows_pkey ON public.partner_api_rate_windows USING btree (connection_id, window_start)"
+          ]
+        ],
+        "acl": []
+      }
+    ],
+    "triggers": [
+      {
+        "table": "public.check_intake_items",
+        "name": "aws_partner_api_check_change",
+        "def": "CREATE TRIGGER aws_partner_api_check_change AFTER UPDATE ON public.check_intake_items FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.ocr_status IS DISTINCT FROM new.ocr_status))) EXECUTE FUNCTION public.aws_partner_api_on_check_change()"
+      }
+    ],
+    "definer_writes": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.check_intake_items"
+    ],
+    "altered_relations": [
+      "public.check_intake_items"
     ]
   },
   sql76: {
