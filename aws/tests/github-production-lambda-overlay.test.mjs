@@ -32,6 +32,43 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Fee plan agreement API (2026-12-07, planning only, intended for the guarded full-package rebuild): ADD
+// providers/onboarding/fee-plan-agreement.mjs and REPLACE providers/onboarding/handlers.mjs and providers/catalog.mjs from
+// main's bytes as their rows recorded them; no hold moves; its own test is at the end. feePlanMain is a member's bytes before
+// that plan (its live_sha256 for a REPLACE, else main's). feePlanPre restates the plan as it stood before it: the ADD row
+// absent and each REPLACE row back on its previous record's manifest (accepted the bytes this plan starts from, expected live
+// from that record; sql_before unchanged). It is the newest layer: monitoredClaimsMain and monitoredClaimsPre below undo it
+// first, so tests of earlier work read their rows and bytes through it as before.
+const FEE_PLAN_API_REL = 'aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json';
+const FEE_PLAN_API = JSON.parse(fs.readFileSync(path.join(ROOT, FEE_PLAN_API_REL), 'utf8'));
+const feePlanMain = (member) => (FEE_PLAN_API.members[member]?.operation === 'replace' ? FEE_PLAN_API.members[member].live_sha256 : sha(`aws/functions/api/${member}`));
+const feePlanPre = (plan) => {
+  plan.order = plan.order.filter((name) => FEE_PLAN_API.members[name]?.operation !== 'add');
+  for (const [name, entry] of Object.entries(FEE_PLAN_API.members)) {
+    if (entry.operation === 'add') {
+      delete plan.members[name];
+      continue;
+    }
+    if (plan.members[name]?.manifest !== FEE_PLAN_API_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    plan.members[name] = {
+      operation: previous.operation,
+      accepted_sha256: previous.accepted_sha256,
+      expected_live_sha256: previous.live_sha256,
+      sql_before: plan.members[name].sql_before,
+      manifest: entry.previous_manifest,
+    };
+  }
+  return plan;
+};
+const PLAN_PRE_FEE_PLAN = feePlanPre(structuredClone(PLAN));
+// (Replayed with main's bytes, as other replays are: the guard accepts only main's bytes, so the REPLACE rows accept them.)
+const withFeePlanMainBytes = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(FEE_PLAN_API.members)) if (entry.operation === 'replace' && plan.members[name]) plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
+  return plan;
+};
+const PLAN_PRE_FEE_PLAN_REPLAY = withFeePlanMainBytes(PLAN_PRE_FEE_PLAN);
 // Monitored Claims API (2026-12-07, owner 2026-12-05; SQL 185; planning only): REPLACE write-allowlist.mjs, workflow-rpc.mjs
 // and write-check-workflow.mjs from their applied bytes, each moved to the SQL 185 hold; its own test is at the end.
 // monitoredClaimsMain is a member's bytes before that plan (its live_sha256 for a member it moved on, else main's).
@@ -47,12 +84,14 @@ const MONITORED_CLAIMS_PREVIOUS_HOLD = Object.freeze({
   'write-check-workflow.mjs': 'aws/workflows/sql/89_check_intake_items_column_update.sql',
   'workflow-rpc.mjs': 'aws/workflows/sql/167_claim_ledger_relink_check.sql',
 });
-const monitoredClaimsMain = (member) => (MONITORED_CLAIMS_API.members[member] ? MONITORED_CLAIMS_API.members[member].live_sha256 : sha(`aws/functions/api/${member}`));
+// (The fee plan agreement API plan, which came later, is undone first: feePlanMain, feePlanPre.)
+const monitoredClaimsMain = (member) => (MONITORED_CLAIMS_API.members[member] ? MONITORED_CLAIMS_API.members[member].live_sha256 : feePlanMain(member));
 const monitoredClaimsSha = (rel) => {
   const member = String(rel).replace(/^aws\/functions\/api\//, '');
   return rel.startsWith('aws/functions/api/') && MONITORED_CLAIMS_API.members[member] ? monitoredClaimsMain(member) : sha(rel);
 };
 const monitoredClaimsPre = (plan) => {
+  feePlanPre(plan);
   for (const [name, entry] of Object.entries(MONITORED_CLAIMS_API.members)) {
     const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
     plan.members[name] = {
@@ -4472,8 +4511,11 @@ test('Onboarding reconciliation: four live onboarding members replaced the bytes
       await assert.rejects(run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: onMain }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
       // (Since the SQL 177 bank numbers API plan, 2026-12-04, planning only, those applied bytes are its starting point: READY,
       // and main's bytes ALREADY_ACCEPTED.)
-      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: moved.accepted_sha256 }) })).state, SQL177_API.members[name] ? 'READY' : 'ALREADY_ACCEPTED', name);
-      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
+      // (Replayed on the plan as it stood before the fee plan agreement API plan, 2026-12-07, planning only, which moved
+      // handlers.mjs on again from the SQL 177 plan's bytes; main's bytes accepted, as other replays are.)
+      const today = FEE_PLAN_API.members[name] ? PLAN_PRE_FEE_PLAN_REPLAY : PLAN;
+      assert.equal((await run(inspect(name), { root: ROOT, plan: today, inspectLive: liveFor(name, { sha256: moved.accepted_sha256, plan: today }) })).state, SQL177_API.members[name] ? 'READY' : 'ALREADY_ACCEPTED', name);
+      assert.equal((await run(inspect(name), { root: ROOT, plan: today, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: today }) })).state, 'ALREADY_ACCEPTED', name);
     } else {
       const done = await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: onMain }) });
       assert.equal(done.state, 'ALREADY_ACCEPTED', name);
@@ -12472,11 +12514,14 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): ADD providers/onboar
   assert.deepEqual(PLAN.members[REVEAL], { operation: 'add', accepted_sha256: sha(`aws/functions/api/${REVEAL}`), expected_live_sha256: null, sql_before: null, manifest: SQL177_API_REL });
   const importers = PLAN.order.filter((name) => localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(REVEAL));
   assert.deepEqual(importers, [HANDLERS]);
-  assert.equal(PLAN.order.indexOf(REVEAL) + 1, PLAN.order.indexOf(HANDLERS));
+  // (Read before the fee plan agreement API plan, 2026-12-07, planning only, whose ADD sits between them now, also before
+  // handlers.mjs, which imports it.)
+  assert.equal(PLAN_PRE_FEE_PLAN.order.indexOf(REVEAL) + 1, PLAN_PRE_FEE_PLAN.order.indexOf(HANDLERS));
   // (PLAN_PRE_CHECKALT_BU: the plan as it stood before the Check Alt business unit API plan, 2026-12-04, planning only, which
   // came later and moved providers/catalog.mjs on again from the bytes set here.)
   assert.deepEqual(PLAN_PRE_CHECKALT_BU.order.filter((name) => name !== REVEAL), PLAN_PRE_SQL177.order);
-  assert.ok(WORKFLOW.includes(`          - providers/onboarding/webhook-status.mjs\n          - ${REVEAL}\n          - ${HANDLERS}\n`));
+  // (The fee plan agreement ADD, 2026-12-07, sits between them now, also before handlers.mjs, which imports it.)
+  assert.ok(WORKFLOW.includes(`          - providers/onboarding/webhook-status.mjs\n          - ${REVEAL}\n          - providers/onboarding/fee-plan-agreement.mjs\n          - ${HANDLERS}\n`));
   // auth-financial-totp.mjs keeps its own copy of the action key: no import of the ADD, static or dynamic.
   assert.ok(!localImports(fs.readFileSync(path.join(API, 'auth-financial-totp.mjs'), 'utf8'), 'auth-financial-totp.mjs').includes(REVEAL));
   // The REPLACEs: each from the bytes its row recorded (accepted and, by the twelfth production rebuild, live), to main's.
@@ -12552,7 +12597,9 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): ADD providers/onboar
   await assert.rejects(run(inspect(REVEAL), { root: ROOT, inspectLive: liveFor(REVEAL, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
   // (providers/catalog.mjs is read and replayed as it stood before the Check Alt business unit API plan, with main's bytes
   // accepted as other replays are.)
-  const todayFor = (name) => (CHECKALT_BU_API.members[name] ? PLAN_PRE_CHECKALT_BU_REPLAY : PLAN);
+  // (handlers.mjs likewise, as it stood before the fee plan agreement API plan, 2026-12-07, planning only, which REPLACEs
+  // the bytes set here in turn.)
+  const todayFor = (name) => (CHECKALT_BU_API.members[name] ? PLAN_PRE_CHECKALT_BU_REPLAY : (FEE_PLAN_API.members[name] ? PLAN_PRE_FEE_PLAN_REPLAY : PLAN));
   for (const name of REPLACES) {
     const today = todayFor(name);
     const ready = await run(inspect(name), { root: ROOT, plan: today, inspectLive: liveFor(name, { sha256: manifest.members[name].live_sha256, plan: today }) });
@@ -12566,16 +12613,16 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): ADD providers/onboar
   // passes the gates from its recorded bytes with no mutation and one receipt. Every REPLACE likewise.
   const live = (name) => manifest.members[name].live_sha256;
   const applyRun = (name, plan, extra = {}, liveOpts = {}) => run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live(name), ...extra }), { ...applyDeps(name, { sha256: live(name), plan, ...liveOpts }).deps, plan });
-  await assert.rejects(applyRun(HANDLERS, structuredClone(PLAN), {}, { pending: [REVEAL] }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
-  const pending = structuredClone(PLAN);
+  await assert.rejects(applyRun(HANDLERS, structuredClone(todayFor(HANDLERS)), {}, { pending: [REVEAL] }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  const pending = structuredClone(todayFor(HANDLERS));
   pending.sql_prerequisites[SQL177_FILE] = { verified_live: false, evidence: null };
-  const absent = structuredClone(PLAN);
+  const absent = structuredClone(todayFor(HANDLERS));
   delete absent.sql_prerequisites[SQL177_FILE];
   for (const plan of [pending, absent]) {
     await assert.rejects(applyRun(HANDLERS, plan), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === SQL177_FILE);
   }
   for (const approval of ['', 'start the SQL 177 API step', `DEPLOY ${HANDLERS} TO STAGING`, 'DEPLOY FULL API PACKAGE TO PRODUCTION', `${approvalPhrase(HANDLERS)} `.toLowerCase()]) {
-    await assert.rejects(applyRun(HANDLERS, structuredClone(PLAN), { CHECKSOPS_PRODUCTION_APPROVAL: approval }), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED, approval);
+    await assert.rejects(applyRun(HANDLERS, structuredClone(todayFor(HANDLERS)), { CHECKSOPS_PRODUCTION_APPROVAL: approval }), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED, approval);
   }
   const { deps: addDeps, calls: addCalls } = applyDeps(REVEAL);
   assert.equal((await run(applyEnv(REVEAL), addDeps)).mutation, false);
@@ -12737,6 +12784,11 @@ test('Check Alt tenant FI key API (2026-12-05, planning only): ADD providers/che
   const CATALOG = 'providers/catalog.mjs';
   const REPLACES = [REGISTER, PARITY, POLL, RECONCILE, SUBMIT, APPROVE, CATALOG];
   const manifest = TENANT_FI_KEY_API;
+  // (The fee plan agreement API plan, 2026-12-07, planning only, came later and REPLACEs providers/catalog.mjs from the bytes
+  // set here: REPLACE rows are read as they stood before it (NOW) and replayed with main's bytes accepted (NOW_REPLAY), and
+  // feePlanMain stands for main's bytes of the REPLACEs.)
+  const NOW = PLAN_PRE_FEE_PLAN;
+  const NOW_REPLAY = PLAN_PRE_FEE_PLAN_REPLAY;
   assert.equal(manifest.workstream_id, 'production-checkalt-tenant-fi-key-api');
   assert.equal(manifest.deploy_authorized, false);
   assert.match(manifest.authorization, /^Pending owner review \(2026-12-05\)\. Planning only/);
@@ -12757,16 +12809,17 @@ test('Check Alt tenant FI key API (2026-12-05, planning only): ADD providers/che
   const importers = PLAN.order.filter((name) => localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD));
   assert.deepEqual(importers, [REGISTER, PARITY, POLL, RECONCILE, SUBMIT, APPROVE]);
   assert.equal(PLAN.order.indexOf(ADD) + 1, PLAN.order.indexOf(REGISTER));
-  assert.deepEqual(PLAN.order.filter((name) => name !== ADD), PLAN_PRE_TENANT_FI_KEY.order);
+  // (Order read before the fee plan agreement API plan, 2026-12-07, planning only, which added a row of its own later.)
+  assert.deepEqual(PLAN_PRE_FEE_PLAN.order.filter((name) => name !== ADD), PLAN_PRE_TENANT_FI_KEY.order);
   assert.ok(WORKFLOW.includes(`          - providers/checkalt-business-unit.mjs\n          - ${ADD}\n          - ${REGISTER}\n`));
   // The REPLACEs: each from the bytes its row recorded (accepted), to main's; each keeps its sql_before.
   for (const name of REPLACES) {
     const entry = manifest.members[name];
     const before = PLAN_PRE_TENANT_FI_KEY.members[name];
-    assert.deepEqual(entry, { live_sha256: before.accepted_sha256, accepted_sha256: sha(`aws/functions/api/${name}`), operation: 'replace', previous_manifest: before.manifest }, name);
+    assert.deepEqual(entry, { live_sha256: before.accepted_sha256, accepted_sha256: feePlanMain(name), operation: 'replace', previous_manifest: before.manifest }, name);
     assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name].accepted_sha256, entry.live_sha256, name);
     assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
-    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: before.sql_before, manifest: TENANT_FI_KEY_API_REL }, name);
+    assert.deepEqual(NOW.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: before.sql_before, manifest: TENANT_FI_KEY_API_REL }, name);
     const evidence = `${name} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`;
     assert.ok(manifest.notes.includes(evidence), evidence);
     assert.ok(PLAN.notes.includes(evidence), evidence);
@@ -12814,18 +12867,18 @@ test('Check Alt tenant FI key API (2026-12-05, planning only): ADD providers/che
   assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: sha(`aws/functions/api/${ADD}`) }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
   for (const name of REPLACES) {
-    const ready = await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: manifest.members[name].live_sha256 }) });
+    const ready = await run(inspect(name), { root: ROOT, plan: NOW_REPLAY, inspectLive: liveFor(name, { sha256: manifest.members[name].live_sha256, plan: NOW_REPLAY }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
-    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
-    await assert.rejects(run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
+    assert.equal((await run(inspect(name), { root: ROOT, plan: NOW_REPLAY, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: NOW_REPLAY }) })).state, 'ALREADY_ACCEPTED', name);
+    await assert.rejects(run(inspect(name), { root: ROOT, plan: NOW_REPLAY, inspectLive: liveFor(name, { sha256: 'c'.repeat(64), plan: NOW_REPLAY }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
   }
   // Apply (dry): each importer is refused while the ADD is not live (its import would not link) and without the exact
   // approval phrase; with the ADD live each REPLACE passes the gates from its recorded bytes with no mutation and one
   // receipt, and so does the ADD.
   const live = (name) => manifest.members[name].live_sha256;
   const applyRun = (name, extra = {}, liveOpts = {}) => {
-    const plan = structuredClone(PLAN);
+    const plan = structuredClone(NOW_REPLAY);
     return run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live(name), ...extra }), { ...applyDeps(name, { sha256: live(name), plan, ...liveOpts }).deps, plan });
   };
   for (const name of importers) {
@@ -12838,7 +12891,7 @@ test('Check Alt tenant FI key API (2026-12-05, planning only): ADD providers/che
   assert.equal((await run(applyEnv(ADD), addDeps)).mutation, false);
   assert.deepEqual(addCalls.receipt.owned_member_ops, { replace: [], add: [ADD] });
   for (const name of REPLACES) {
-    const plan = structuredClone(PLAN);
+    const plan = structuredClone(NOW_REPLAY);
     const { deps, calls } = applyDeps(name, { sha256: live(name), plan });
     const result = await run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live(name) }), { ...deps, plan });
     assert.equal(result.mutation, false, name);
@@ -12947,7 +13000,8 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
   // Order unchanged: no ADD, the same local imports.
-  assert.deepEqual(PLAN.order, PLAN_PRE_MONITORED_CLAIMS.order);
+  // (Order read before the fee plan agreement API plan, 2026-12-07, planning only, which added a row later.)
+  assert.deepEqual(PLAN_PRE_FEE_PLAN.order, PLAN_PRE_MONITORED_CLAIMS.order);
   // SQL 185 is live in staging (apply run 47733993178); production's record (#2238) is not a sql_prerequisites entry yet.
   const staging185 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[MONITORED_CLAIMS_SQL185];
   assert.equal(staging185.verified_live, true);
@@ -12977,6 +13031,114 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
     recorded.sql_prerequisites[MONITORED_CLAIMS_SQL185] = { verified_live: true, evidence: 'test' };
     const { deps, calls } = applyDeps(name, { plan: recorded });
     const result = await run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: recorded });
+    assert.equal(result.mutation, false, name);
+    assert.deepEqual(calls.receipt.owned_member_ops, { replace: [name], add: [] }, name);
+  }
+});
+
+test('Fee plan agreement API (2026-12-07, planning only): ADD providers/onboarding/fee-plan-agreement.mjs, REPLACE providers/onboarding/handlers.mjs and providers/catalog.mjs from main\'s recorded bytes; no SQL, no hold changes; intended for the full-package rebuild', async () => {
+  const ADD = 'providers/onboarding/fee-plan-agreement.mjs';
+  const HANDLERS = 'providers/onboarding/handlers.mjs';
+  const CATALOG = 'providers/catalog.mjs';
+  const REPLACES = [HANDLERS, CATALOG];
+  const manifest = FEE_PLAN_API;
+  assert.equal(manifest.workstream_id, 'production-moov-fee-plan-agreement-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-07\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.deepEqual(Object.keys(manifest.members), [ADD, ...REPLACES]);
+  for (const text of ['"I need to create endpoint to create fee plan agreement for tenants.', 'moov-fee-plan-agreement', 'platform owner only',
+    'AWS_MOOV_ONBOARDING_PRODUCTION_ENABLED', 'action status (default) is read-only', 'terms_acknowledged true', 'fee_plan_agreement_exists',
+    'onboarding.fee_plan_agreement_created', 'No money moves', 'No SQL and no new hold', 'Not verified by this manifest', 'full-package API rebuild', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION|DEPLOY FULL API PACKAGE/);
+  // The ADD: main's bytes, absent live; its local imports are all planned or live members; before handlers.mjs, its only importer.
+  const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD);
+  assert.deepEqual(addImports, ['providers/onboarding/context.mjs', 'providers/parity/caller.mjs', 'providers/parity/moov-client.mjs']);
+  assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: sha(`aws/functions/api/${ADD}`), operation: 'add', required_imports: addImports });
+  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: sha(`aws/functions/api/${ADD}`), expected_live_sha256: null, sql_before: null, manifest: FEE_PLAN_API_REL });
+  const importers = PLAN.order.filter((name) => localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD));
+  assert.deepEqual(importers, [HANDLERS]);
+  assert.equal(PLAN.order.indexOf(ADD) + 1, PLAN.order.indexOf(HANDLERS));
+  assert.deepEqual(PLAN.order.filter((name) => name !== ADD), PLAN_PRE_FEE_PLAN.order);
+  assert.ok(WORKFLOW.includes(`          - providers/onboarding/checkalt-reveal.mjs\n          - ${ADD}\n          - ${HANDLERS}\n`));
+  // The REPLACEs: each from the bytes its row recorded (accepted), to main's; each keeps its sql_before.
+  for (const name of REPLACES) {
+    const entry = manifest.members[name];
+    const before = PLAN_PRE_FEE_PLAN.members[name];
+    assert.deepEqual(entry, { live_sha256: before.accepted_sha256, accepted_sha256: sha(`aws/functions/api/${name}`), operation: 'replace', previous_manifest: before.manifest }, name);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name].accepted_sha256, entry.live_sha256, name);
+    assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
+    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: before.sql_before, manifest: FEE_PLAN_API_REL }, name);
+    const evidence = `${name} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`;
+    assert.ok(manifest.notes.includes(evidence), evidence);
+    assert.ok(PLAN.notes.includes(evidence), evidence);
+  }
+  assert.ok(manifest.notes.includes(`ADD ${ADD} ${sha(`aws/functions/api/${ADD}`).slice(0, 8)} (local imports:`));
+  // The read-back restores each row as its previous record left it: the SQL 177 plan for handlers.mjs, the tenant FI key
+  // plan for catalog.mjs.
+  assert.deepEqual(
+    Object.fromEntries(REPLACES.map((name) => [name, manifest.members[name].previous_manifest])),
+    { [HANDLERS]: SQL177_API_REL, [CATALOG]: TENANT_FI_KEY_API_REL },
+  );
+  assert.equal(manifest.members[HANDLERS].live_sha256, SQL177_API.members[HANDLERS].accepted_sha256);
+  assert.equal(manifest.members[CATALOG].live_sha256, TENANT_FI_KEY_API.members[CATALOG].accepted_sha256);
+  // No SQL: no row's hold moves and no prerequisite is added. handlers.mjs stays held on SQL 177, which is recorded live.
+  assert.deepEqual(Object.keys(PLAN.sql_prerequisites), Object.keys(PLAN_PRE_FEE_PLAN.sql_prerequisites));
+  assert.equal(PLAN.members[HANDLERS].sql_before, SQL177_FILE);
+  assert.equal(PLAN.sql_prerequisites[SQL177_FILE].verified_live, true);
+  for (const name of [ADD, CATALOG]) assert.equal(PLAN.members[name].sql_before, null, name);
+  // What the bytes do: handlers.mjs registers the handler under the catalogued name; the ADD is platform owner only, posts
+  // the agreement, and writes only the fee plan columns and the audit row.
+  const handlersSource = fs.readFileSync(path.join(API, HANDLERS), 'utf8');
+  assert.ok(handlersSource.includes('[FEE_PLAN_AGREEMENT_FUNCTION]: feePlanAgreementHandler,'));
+  assert.ok(fs.readFileSync(path.join(API, CATALOG), 'utf8').includes("fn('moov-fee-plan-agreement', 'moov', OP_CLASS.CONFIG_ADMIN,"));
+  const addSource = fs.readFileSync(path.join(API, ADD), 'utf8');
+  assert.ok(addSource.includes("export const FEE_PLAN_AGREEMENT_FUNCTION = 'moov-fee-plan-agreement';"));
+  assert.ok(addSource.includes('if (ctx.platformOwner !== true) {'));
+  assert.ok(addSource.includes('`/accounts/${accountId}/fee-plan-agreements`'));
+  assert.ok(addSource.includes("SET fee_plan_code = $2, fee_plan_status = 'assigned', last_synced_at = now()"));
+  assert.doesNotMatch(addSource, /console\.|DELETE /);
+  assert.ok(PLAN.notes.includes('Fee plan agreement API (2026-12-07, planning only, intended for the guarded full-package API rebuild'));
+  assert.ok(PLAN.notes.includes(`Manifest ${FEE_PLAN_API_REL}. No owner approval exists for any overlay or rebuild run of these members. Nothing deployed.`));
+  for (const name of [ADD, ...REPLACES]) {
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
+  }
+  assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
+  // Inspect: the ADD READY while absent and ALREADY_ACCEPTED at main's bytes; each REPLACE READY on its recorded bytes,
+  // ALREADY_ACCEPTED on main's (as after a verified full-package rebuild), anything else a reconciliation stop.
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: sha(`aws/functions/api/${ADD}`) }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  for (const name of REPLACES) {
+    const ready = await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: manifest.members[name].live_sha256 }) });
+    assert.equal(ready.state, 'READY', name);
+    assert.equal(ready.mutation, false, name);
+    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
+    await assert.rejects(run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
+  }
+  // Apply (dry): handlers.mjs is refused while the ADD is not live (its import would not link) and without the exact
+  // approval phrase; with the ADD live each REPLACE passes the gates from its recorded bytes with no mutation and one
+  // receipt, and so does the ADD.
+  const live = (name) => manifest.members[name].live_sha256;
+  const applyRun = (name, extra = {}, liveOpts = {}) => {
+    const plan = structuredClone(PLAN);
+    return run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live(name), ...extra }), { ...applyDeps(name, { sha256: live(name), plan, ...liveOpts }).deps, plan });
+  };
+  await assert.rejects(applyRun(HANDLERS, {}, { pending: [ADD] }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  for (const approval of ['', `DEPLOY ${HANDLERS} TO STAGING`, 'DEPLOY FULL API PACKAGE TO PRODUCTION', `${approvalPhrase(HANDLERS)} `.toLowerCase()]) {
+    await assert.rejects(applyRun(HANDLERS, { CHECKSOPS_PRODUCTION_APPROVAL: approval }), (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED, approval);
+  }
+  const { deps: addDeps, calls: addCalls } = applyDeps(ADD);
+  assert.equal((await run(applyEnv(ADD), addDeps)).mutation, false);
+  assert.deepEqual(addCalls.receipt.owned_member_ops, { replace: [], add: [ADD] });
+  for (const name of REPLACES) {
+    const plan = structuredClone(PLAN);
+    const { deps, calls } = applyDeps(name, { sha256: live(name), plan });
+    const result = await run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live(name) }), { ...deps, plan });
     assert.equal(result.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, { replace: [name], add: [] }, name);
   }

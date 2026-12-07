@@ -255,7 +255,11 @@ test('order: predecessor SQL 91 (routing_last_four), supersedes nothing; two col
   assert.equal(plan.sql_prerequisites[SQL177_FILE].verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL177_FILE].evidence.includes(`SSM ${COMMITTED.applied.apply_ssm_command_id}`));
   assert.deepEqual(Object.keys(plan.members).filter((name) => plan.members[name].sql_before === SQL177_FILE), ['providers/onboarding/handlers.mjs']);
-  assert.equal(plan.members['providers/onboarding/handlers.mjs'].manifest, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json');
+  // (The fee plan agreement API plan, 2026-12-07, planning only, has since moved the row on from the SQL 177 API bytes; it
+  // keeps the SQL 177 hold and its manifest chains back to the SQL 177 API one.)
+  const handlersRow = plan.members['providers/onboarding/handlers.mjs'];
+  assert.equal(handlersRow.manifest, 'aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json');
+  assert.equal(readJson(handlersRow.manifest).members['providers/onboarding/handlers.mjs'].previous_manifest, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json');
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'STORE_BANK_NUMBER_CIPHERTEXT']) {
     assert.ok(runbook.includes(value), value);

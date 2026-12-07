@@ -34,6 +34,7 @@ import {
   resolveOnboardingEnvironment,
 } from './context.mjs';
 import { createUploadUrl, finalizeDocument, viewUrl } from './documents.mjs';
+import { FEE_PLAN_AGREEMENT_FUNCTION, feePlanAgreementHandler } from './fee-plan-agreement.mjs';
 import { loadSessionFundStepUp, loginSessionBinding, WALLET_FUND_TOTP_ACTION } from '../production/moov-fund-authz.mjs';
 import { onboardingDeployment } from './flags.mjs';
 import { ensureMoovAccount, syncOnboardingToMoov } from './moov-sync.mjs';
@@ -1125,6 +1126,9 @@ export const ONBOARDING_HANDLERS = {
       return ok({ readiness: result, liveProviderCalled: true });
     },
   },
+
+  // Platform owner only: a tenant's fee plan agreement (fee-plan-agreement.mjs).
+  [FEE_PLAN_AGREEMENT_FUNCTION]: feePlanAgreementHandler,
 };
 
 export const ONBOARDING_FUNCTION_NAMES = Object.freeze(Object.keys(ONBOARDING_HANDLERS));

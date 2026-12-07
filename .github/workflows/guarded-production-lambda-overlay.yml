@@ -108,6 +108,7 @@ on:
           - providers/onboarding/moov-sync.mjs
           - providers/onboarding/webhook-status.mjs
           - providers/onboarding/checkalt-reveal.mjs
+          - providers/onboarding/fee-plan-agreement.mjs
           - providers/onboarding/handlers.mjs
           - providers/catalog.mjs
           - providers/webhook-apply.mjs
