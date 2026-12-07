@@ -1,0 +1,79 @@
+{
+  "id": "sql187-partner-api-connections-production-apply",
+  "migration": "sql187",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/187_partner_api_connections.sql",
+  "migration_id": "187_partner_api_connections",
+  "staging_pin_commit": "333a66e9b3def29ad94b2d0b63ff8fdddf210109",
+  "source_sha256": "222429c44a50c1cbc9e758c39bfaf444dbd2f0bdbddee2c3d95e4c131ea9c6dd",
+  "function_identities": [
+    "public.aws_partner_api_check_snapshot(uuid, uuid)",
+    "public.aws_partner_api_enqueue(uuid, text, text, jsonb)",
+    "public.aws_partner_api_caller_connection(uuid)",
+    "public.aws_partner_api_authenticate(text, text)",
+    "public.aws_partner_api_create_connection(uuid, uuid, text, text, text, text, text)",
+    "public.aws_partner_api_set_webhook(uuid, text)",
+    "public.aws_partner_api_revoke_connection(uuid)",
+    "public.aws_partner_api_list_connections(uuid)",
+    "public.aws_partner_api_find_request(uuid, text)",
+    "public.aws_partner_api_link_check(uuid, uuid, text, text, text, text)",
+    "public.aws_partner_api_get_check(uuid, uuid)",
+    "public.aws_partner_api_list_checks(uuid, text, integer)",
+    "public.aws_partner_api_list_events(uuid, bigint, integer)",
+    "public.aws_partner_api_on_check_change()",
+    "public.aws_partner_api_events_claim(integer)",
+    "public.aws_partner_api_event_finish(uuid, boolean, integer, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "501a8a7b86ad37d951dd54f2bc7b876cdb8c21b46f42cfd6b2fe4160fcf29fc0",
+  "authorization_phrase": "ADD_PARTNER_API_CONNECTIONS",
+  "predecessors": [],
+  "order_note": "No predecessor; SQL 187 replaces, supersedes and refuses after nothing, and nothing names it. Owner 2026-12-07: \"ClaimTitan is interested in integrating with ChecksOps\", \"I want a user to be able to upload a check in Claim Titan so that is captures everything as it would if it was uploaded in ChecksOps. I want the Check to also show in ChecksOps if uploaded through Claim Titan\", \"go with the API upload and start building phase 1\", \"For right now the platform tenant can create the API keys\", then \"I approve merging PR 2254 once CI is green\" (the file, merged in #2254, 333a66e9) and \"keep the caps and start the SQL 187 tooling PR\". New objects: four tables, each RLS on, no policy and no grant to anyone but the owner, whatever the default privileges give (the file's revoke block, as SQL 118, SQL 158, SQL 171 and SQL 176): public.partner_api_connections (one row per company and API key: partner, label, acting user, key id, the SHA-256 of the key's secret, webhook address, signing secret version, requests per minute, active or revoked; the secret itself is never stored), public.partner_api_check_links (the checks a connection filed, with the partner's claim id and reference and the request's idempotency key and hash; removed with its check), public.partner_api_events (one row per event and connection, numbered by the identity column sequence, with its payload and delivery state; unique per connection and dedupe key) and public.partner_api_rate_windows (requests per connection and minute); sixteen functions, PUBLIC, anon, authenticated and service_role revoked on every one: aws_partner_api_check_snapshot (invoker helper), aws_partner_api_enqueue, aws_partner_api_caller_connection and the trigger function aws_partner_api_on_check_change (SECURITY DEFINER), EXECUTE for the owner only; and twelve SECURITY DEFINER functions with EXECUTE for checksops and the owner: aws_partner_api_authenticate (invalid_key, connection_suspended, rate_limited), the platform owner's aws_partner_api_create_connection (at most 10 active connections per company; default 120 requests per minute per key), aws_partner_api_set_webhook, aws_partner_api_revoke_connection and aws_partner_api_list_connections (anyone else reads 42501 not_authorized), the acting user's aws_partner_api_find_request, aws_partner_api_link_check, aws_partner_api_get_check, aws_partner_api_list_checks and aws_partner_api_list_events, and the sender's aws_partner_api_events_claim and aws_partner_api_event_finish; one AFTER UPDATE trigger on public.check_intake_items, aws_partner_api_check_change, fired only when status or ocr_status changes, which queues check.read, check.read_failed and check.status_changed for the connections that filed the check, reports any error as a WARNING (sql187_partner_event_failed) and never fails the change it watches. Nothing is reachable or sent by the file: the API routes and the webhook sender are later, separate Lambda steps. The file refuses (55000) sql187_prerequisite_missing (auth.uid(), gen_random_uuid(), role checksops, SQL 90's aws_is_platform_owner_user(uuid), tenants, tenant_users and the check_intake_items columns it reads) and sql187_unexpected_table (one of its four tables present with other columns; the engine's created_tables_absent_or_intended). The applying login must own check_intake_items (altered_relations_owned_by_login: DROP TRIGGER IF EXISTS needs the owner) and reach tenants, tenant_users and check_intake_items as the definer functions' owner past RLS (definer_can_write_relations). partner_api_events.sequence is GENERATED ALWAYS AS IDENTITY, the first identity column a release file creates: the engine fingerprints the column's kind and its sequence public.partner_api_events_sequence_seq with the table (spec tables[].identity) and leaves that one sequence out of the unrelated snapshot. Expected pre-state in both environments: everything SQL 187 creates absent (release sql187 v1: 2148616af3371d6cea67bcfe0597cc26d768c0d62d1238e370624c809284256d, releaseStateHash('sql187', {}), read back on PostgreSQL 16 by aws/tests/release-sql187-executor.test.mjs). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql187-partner-api-connections-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql187-partner-api-connections",
+    "one_shot_migration": "sql187",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-187-apply.md",
+    "tests": [
+      "aws/tests/release-sql187-executor.test.mjs",
+      "aws/tests/release-sql187-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql187-partner-api-connections-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 187: sql187-partner-api-connections-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql187-partner-api-connections); production-sql-one-shot.mjs --migration sql187. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the sixteen functions' attributes, body hashes and EXECUTE ACLs, the four tables (RLS, columns, the identity column and its sequence, constraints, indexes, no policy, no grant) and the trigger definition. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 187 yet. Expected: prerequisites_missing [], predecessors {}, the sixteen functions, the four tables and the trigger absent, check_intake_items owned by checksops_admin, tenants, tenant_users and check_intake_items reachable by the definer (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql187: 2148616af3371d6cea67bcfe0597cc26d768c0d62d1238e370624c809284256d (everything absent, releaseStateHash('sql187', {}), read back on PostgreSQL 16 by aws/tests/release-sql187-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (any of the objects present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "501a8a7b86ad37d951dd54f2bc7b876cdb8c21b46f42cfd6b2fe4160fcf29fc0",
+    "note": "public.partner_api_connections, public.partner_api_check_links, public.partner_api_events and public.partner_api_rate_windows (each RLS on, not forced, no policy, no trigger, no grant but the owner's; columns, CHECKs, primary and unique keys, foreign keys and indexes as the spec states them; partner_api_events.sequence GENERATED ALWAYS AS IDENTITY on public.partner_api_events_sequence_seq); aws_partner_api_check_snapshot(uuid, uuid) (sql, STABLE, search_path public, returns jsonb), aws_partner_api_enqueue(uuid, text, text, jsonb) (returns void), aws_partner_api_caller_connection(uuid) (STABLE, returns public.partner_api_connections) and aws_partner_api_on_check_change() (returns trigger), plpgsql, SECURITY DEFINER, search_path public, row_security off, EXECUTE the owner only; the twelve API functions (plpgsql, SECURITY DEFINER, search_path public, row_security off; jsonb, except aws_partner_api_events_claim(integer), which returns TABLE(event_id uuid, sequence bigint, connection_id uuid, event_type text, payload jsonb, created_at timestamp with time zone, webhook_url text, webhook_secret_version integer, attempt integer), and aws_partner_api_event_finish(uuid, boolean, integer, text), which returns text), EXECUTE checksops and the owner; the AFTER UPDATE ... FOR EACH ROW trigger aws_partner_api_check_change on public.check_intake_items (WHEN status or ocr_status changes). No other function, table, column, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql187', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 501a8a7b86ad37d951dd54f2bc7b876cdb8c21b46f42cfd6b2fe4160fcf29fc0."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 187 (choice sql187-partner-api-connections) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql187-partner-api-connections-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
