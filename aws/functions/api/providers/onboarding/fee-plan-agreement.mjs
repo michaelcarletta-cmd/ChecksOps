@@ -19,11 +19,13 @@
  * - create is safe to repeat: an existing agreement for the same plan is returned (and the
  *   stored plan repaired) without a second POST. An agreement for a different plan is
  *   refused; replacing an agreement is not supported.
- * - The plan must be one the provider lists for this account; a plan id from the request is
- *   never posted unchecked.
+ * - The plan must be one the provider lists; a plan id from the request is never posted
+ *   unchecked. Plans belong to the platform's own provider account (that is where they are
+ *   created), so they are listed there; the tenant's account is asked too, and what it
+ *   lists is added. Agreements are always the tenant account's.
  */
 import { fail, jsonResult } from '../parity/caller.mjs';
-import { moovFetch, scopes } from '../parity/moov-client.mjs';
+import { facilitatorAccountId, moovFetch, scopes } from '../parity/moov-client.mjs';
 import { isUuid } from './context.mjs';
 
 export const FEE_PLAN_AGREEMENT_FUNCTION = 'moov-fee-plan-agreement';
@@ -75,10 +77,20 @@ export const publicFeePlanAgreement = (agreement) => ({
 /** The value kept in payment_provider_accounts.fee_plan_code: the plan's name, else its id. */
 export const feePlanCodeOf = (item) => text(item?.planCode) ?? text(item?.code) ?? text(item?.name) ?? text(item?.planID);
 
+const listPlans = async (id, fetchImpl) => listOf(await moovFetch(`/accounts/${id}/fee-plans`, {
+  scopes: scopes.accountRead(id), fetchImpl,
+}), 'feePlans');
+
 async function loadProviderState(accountId, fetchImpl) {
-  const plans = listOf(await moovFetch(`/accounts/${accountId}/fee-plans`, {
-    scopes: scopes.accountRead(accountId), fetchImpl,
-  }), 'feePlans');
+  const platformId = await facilitatorAccountId(accountId, fetchImpl);
+  const plans = await listPlans(platformId, fetchImpl);
+  if (idOf(platformId) !== idOf(accountId)) {
+    // Best effort: a tenant account that cannot list plans does not hide the platform's.
+    const seen = new Set(plans.map((p) => idOf(p?.planID)));
+    for (const plan of await listPlans(accountId, fetchImpl).catch(() => [])) {
+      if (!seen.has(idOf(plan?.planID))) plans.push(plan);
+    }
+  }
   const agreements = listOf(await moovFetch(`/accounts/${accountId}/fee-plan-agreements`, {
     scopes: scopes.accountRead(accountId), fetchImpl,
   }), 'feePlanAgreements');
