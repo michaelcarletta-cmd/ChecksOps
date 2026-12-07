@@ -374,6 +374,12 @@ const OVERLAY_RECORDS = [
   'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json',
   'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json',
   'aws/tests/fixtures/production-endorsement-request-subject-api-applied-manifest-2026-12-07.json',
+  // Second production record (2026-12-07): six members from main e475e0f8, read back the same way.
+  'aws/tests/fixtures/production-moov-fee-plan-agreement-api-applied-manifest-2026-12-07.json',
+  'aws/tests/fixtures/production-fee-plan-catalog-reconciliation-applied-manifest-2026-12-07.json',
+  'aws/tests/fixtures/production-db-validator-sql180-trigger-applied-manifest-2026-12-07.json',
+  'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json',
+  'aws/tests/fixtures/production-claim-timeline-subject-api-applied-manifest-2026-12-07.json',
 ].map((rel) => [rel, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'))]);
 const overlayRecordRowPre = (row) => {
   const record = row && OVERLAY_RECORDS.find(([rel]) => rel === row.manifest)?.[1];
@@ -4057,7 +4063,8 @@ test('Monitored Claims API (2026-12-07, SQL 185): its three REPLACEs go through 
     // name the applied record; write-check-workflow.mjs keeps its planning row.
     const committed = overlay.members[name];
     const APPLIED = 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json';
-    if (name === 'write-check-workflow.mjs') assert.equal(committed.manifest, MONITORED_CLAIMS_API_MANIFEST, name);
+    // (write-check-workflow.mjs was applied later the same day, production run 47938130129: its row names the second record.)
+    if (name === 'write-check-workflow.mjs') assert.deepEqual([committed.expected_live_sha256, committed.manifest], [entry.accepted_sha256, 'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json'], name);
     else {
       assert.deepEqual([committed.expected_live_sha256, committed.manifest], [entry.accepted_sha256, APPLIED], name);
       const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, APPLIED), 'utf8'));
