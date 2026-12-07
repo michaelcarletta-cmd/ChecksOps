@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-endorsement-request-subject-api-applied",
+  "authorization": "Record only (2026-12-07): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Endorsement request subject (#2250) applied to production 2026-12-07, one guarded overlay run per member in plan order, all from main 30350f06855974a8d50622574fb70bc373f6fd77, each on the owner's exact phrase. Staging (checksops-staging-api, main 668fb116): inspect run 47896646737 (2fbb0bcc), apply run 47896938322, re-inspect run 47897386478 (b273219a). An earlier production apply run 47899089508 (main 668fb116) was refused before any write with DEPLOYMENT_COLLISION (earlier plan members pending); the members recorded above were applied first. check-endorsement.mjs REPLACE 2fbb0bcc -> b273219a: owner \"DEPLOY check-endorsement.mjs TO PRODUCTION\"; production preflight inspect run 47920271230 READY (live 2fbb0bcc, RevisionId bbbe39e6-e2b5-4cfe-bea6-0b27ec938cc2); production apply run 47920460086 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47896938322, expected live 2fbb0bcc, before CodeSha256 MiA+NWWjjqTQ2MPjd8AWQ6JC58vq6hBTBQKwMP7lyWg= RevisionId bbbe39e6-e2b5-4cfe-bea6-0b27ec938cc2, after CodeSha256 j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= RevisionId dc36f906-a03c-48da-8735-7c11759a65a6; VERIFIED by the apply run's verify step; production re-inspect run 47920654314 ALREADY_ACCEPTED (b273219a live, /health and /db-health 200). The production chain that day ran CodeSha256 V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8= (RevisionId 26314b76-8e92-4f78-a4ce-8d583592e3d6) -> j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= (RevisionId dc36f906-a03c-48da-8735-7c11759a65a6) over ten member runs. index.mjs is untouched by this record. Not verified by this record: an end-to-end request through each changed route. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "check-endorsement.mjs": {
+      "live_sha256": "b273219a4e044c45fc7a4d21afb8f323666de553e6bf678c82af51c27c479736",
+      "accepted_sha256": "b273219a4e044c45fc7a4d21afb8f323666de553e6bf678c82af51c27c479736",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-endorsement-request-subject-api-manifest-2026-12-07.json"
+    }
+  }
+}
