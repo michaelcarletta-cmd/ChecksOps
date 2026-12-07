@@ -156,6 +156,7 @@ export const EXECUTOR_PACK_MEMBERS = Object.freeze([
   ['aws/workflows/sql/182_claim_settlements_supplement_expected.sql', 'sql/182_claim_settlements_supplement_expected.sql'],
   ['aws/workflows/sql/183_loss_draft_inspection_progress.sql', 'sql/183_loss_draft_inspection_progress.sql'],
   ['aws/workflows/sql/184_cash_job_delete.sql', 'sql/184_cash_job_delete.sql'],
+  ['aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', 'sql/185_loss_draft_inspection_progress_grants.sql'],
   ['aws/functions/api/rds-global-bundle.pem', 'rds-global-bundle.pem'],
   ['scripts/deployment-guard/lib/sql-apply.mjs', 'lib/sql-apply.mjs'],
   ['scripts/deployment-guard/lib/sql-executor-auth.mjs', 'lib/sql-executor-auth.mjs'],

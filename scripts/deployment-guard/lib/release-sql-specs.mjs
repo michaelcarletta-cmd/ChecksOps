@@ -12062,6 +12062,157 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 185 (owner 2026-12-07, "Option 1"): SQL 183's Monitored Claims change (owner 2026-12-06) for production's
+  // public.loss_draft_tracking grants. The read-only production inspect of SQL 183 (SSM
+  // 2c498ddb-ba28-4a8c-bc7d-3359939501ed) counted loss_draft_tracking_unexpected_grant_roles = 2 and the Mortgage Desk
+  // access inspect (SSM ada6cbd9-340b-4303-8d2b-7ecc6d95e927) shows why: checksops holds a table-level SELECT, INSERT,
+  // DELETE and UPDATE, authenticated no table-level privilege, both only SQL 134's column UPDATE. SQL 185 is SQL 183's
+  // file with one check relaxed (sql185_unexpected_grants: only checksops must read the table and update
+  // monitoring_type, by its own or an inherited grant), sql185_* tokens, SQL 185 comments and payload source 'sql185'.
+  // The objects are SQL 183's (the same columns, CHECK, column UPDATE grants, function, attributes and EXECUTE ACL), so
+  // this spec is SQL 183's with the count loss_draft_tracking_checksops_missing_grants (the file's
+  // sql185_unexpected_grants case, reported, not a stop of its own). In staging, where SQL 183 is applied, the columns,
+  // the constraint and the grants are held and the file replaces SQL 183's function (payload source 'sql185'). No
+  // predecessor: production does not have SQL 183, and SQL 185 must not require it; SQL 185 supersedes nothing (SQL 183's
+  // production pin is retired unapplied by a record PR). altered_relations: ALTER TABLE needs the table's owner.
+  sql185: {
+    "key": "sql185",
+    "label": "SQL 185",
+    "choice": "sql185-loss-draft-inspection-progress-grants",
+    "production_pin_rel": "ops/deployment-guard/sql185-loss-draft-inspection-progress-grants-production-apply.json",
+    "script": "sql185-loss-draft-inspection-progress-grants-production-apply",
+    "prerequisites": [
+      "public.loss_draft_tracking",
+      "public.check_intake_items",
+      "public.claims",
+      "public.mortgage_handling_requests",
+      "public.mortgage_ops_request_audit",
+      "public.mortgage_agent_accounts",
+      "public.aws_is_tenant_member(uuid)",
+      "public.has_role(uuid, public.app_role)",
+      "auth.uid()",
+      "role checksops",
+      "role authenticated",
+      "column public.loss_draft_tracking.id",
+      "column public.loss_draft_tracking.check_intake_item_id",
+      "column public.loss_draft_tracking.claim_id",
+      "column public.loss_draft_tracking.escrow_status",
+      "column public.loss_draft_tracking.monitoring_type",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.claims.id",
+      "column public.claims.org_id",
+      "column public.mortgage_handling_requests.id",
+      "column public.mortgage_handling_requests.tenant_id",
+      "column public.mortgage_handling_requests.check_intake_item_id",
+      "column public.mortgage_handling_requests.status",
+      "column public.mortgage_handling_requests.assigned_employee_id",
+      "column public.mortgage_handling_requests.endorsement_order",
+      "column public.mortgage_handling_requests.accepted_at",
+      "column public.mortgage_handling_requests.completed_at",
+      "column public.mortgage_handling_requests.work_notes",
+      "column public.mortgage_handling_requests.updated_at",
+      "column public.mortgage_ops_request_audit.mortgage_request_id",
+      "column public.mortgage_ops_request_audit.actor_id",
+      "column public.mortgage_ops_request_audit.action",
+      "column public.mortgage_ops_request_audit.previous_agent_id",
+      "column public.mortgage_ops_request_audit.reason",
+      "column public.mortgage_ops_request_audit.from_status",
+      "column public.mortgage_ops_request_audit.to_status",
+      "column public.mortgage_ops_request_audit.accepted_at_preserved",
+      "column public.mortgage_ops_request_audit.payload",
+      "column public.mortgage_agent_accounts.application_user_id",
+      "column public.mortgage_agent_accounts.status"
+    ],
+    "predecessors": [],
+    "counts": {
+      "loss_draft_tracking_checksops_missing_grants": {
+        "requires": [
+          "public.loss_draft_tracking",
+          "column public.loss_draft_tracking.monitoring_type"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_roles r WHERE r.rolname = 'checksops' AND NOT (pg_catalog.has_table_privilege(r.oid, 'public.loss_draft_tracking'::pg_catalog.regclass, 'SELECT') AND pg_catalog.has_column_privilege(r.oid, 'public.loss_draft_tracking'::pg_catalog.regclass, 'monitoring_type', 'UPDATE'))"
+      }
+    },
+    "functions": [
+      {
+        "identity": "public.aws_loss_draft_return_to_mortgage_agent(uuid, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "added_columns": [
+      {
+        "table": "public.loss_draft_tracking",
+        "column": "inspection_date",
+        "type": "date",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.loss_draft_tracking",
+        "column": "work_complete_pct",
+        "type": "smallint",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.loss_draft_tracking",
+        "column": "work_complete_updated_at",
+        "type": "timestamp with time zone",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.loss_draft_tracking",
+        "column": "work_complete_updated_by",
+        "type": "uuid",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      }
+    ],
+    "constraints": [
+      {
+        "table": "public.loss_draft_tracking",
+        "name": "loss_draft_tracking_work_complete_pct_range",
+        "def": "CHECK (((work_complete_pct >= 0) AND (work_complete_pct <= 100)))"
+      }
+    ],
+    "definer_writes": [
+      "public.check_intake_items",
+      "public.loss_draft_tracking",
+      "public.mortgage_agent_accounts",
+      "public.mortgage_handling_requests",
+      "public.mortgage_ops_request_audit"
+    ],
+    "altered_relations": [
+      "public.loss_draft_tracking"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

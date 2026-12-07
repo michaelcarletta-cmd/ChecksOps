@@ -163,8 +163,10 @@ test('pin: SQL 183 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
     || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
+  // Only SQL 185 names them: SQL 183's change for production's loss_draft_tracking grants (owner 2026-12-07, "Option
+  // 1"), the same objects, no predecessor, supersedes nothing.
   for (const name of ['inspection_date', 'work_complete_', 'aws_loss_draft_return_to_mortgage_agent', CONSTRAINT]) {
-    assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => key !== KEY && JSON.stringify(RELEASE_SQL_SPECS[key]).includes(name)), [], name);
+    assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => key !== KEY && JSON.stringify(RELEASE_SQL_SPECS[key]).includes(name)), ['sql185'], name);
   }
   // Under aws/ and supabase/migrations only SQL 183 and SQL 185 name the function and the new columns: SQL 185 is SQL
   // 183's change for production's loss_draft_tracking grants (owner 2026-12-07, "Option 1"), the same objects.
