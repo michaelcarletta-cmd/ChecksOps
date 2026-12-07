@@ -363,7 +363,21 @@ const feePlanBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the fee plan agreement API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const feePlanRowPre = (row) => {
+// Fee plan catalog reconciliation (2026-12-07, planning only): providers/catalog.mjs's overlay row names its own manifest and
+// expects production's live bytes; main's bytes do not move. feeCatalogReconRowPre reads the row as the fee plan agreement
+// API plan recorded it; feePlanRowPre applies it first.
+const FEE_CATALOG_RECON_MANIFEST = 'aws/tests/fixtures/production-fee-plan-catalog-reconciliation-manifest-2026-12-07.json';
+const FEE_CATALOG_RECON = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FEE_CATALOG_RECON_MANIFEST), 'utf8'));
+const feeCatalogReconRowPre = (row) => {
+  if (!row || row.manifest !== FEE_CATALOG_RECON_MANIFEST) return row;
+  const found = Object.entries(FEE_CATALOG_RECON.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a fee plan catalog reconciliation row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
+const feePlanRowPre = (row0) => {
+  const row = feeCatalogReconRowPre(row0);
   if (!row || row.manifest !== FEE_PLAN_API_MANIFEST) return row;
   const found = Object.entries(FEE_PLAN_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a fee plan agreement API row names its manifest entry');
@@ -4050,7 +4064,7 @@ test('Fee plan agreement API (2026-12-07, planning only): its three API files wa
       assert.equal(feePlanBefore(name, entry.accepted_sha256), entry.live_sha256, name);
     } else assert.equal(entry.live_sha256, null, name);
     // The overlay rows name this manifest; read back, each is its previous record's row with its hold unchanged.
-    assert.equal(overlay.members[name].manifest, FEE_PLAN_API_MANIFEST, name);
+    assert.equal(feeCatalogReconRowPre(overlay.members[name]).manifest, FEE_PLAN_API_MANIFEST, name);
     const before = feePlanRowPre(overlay.members[name]);
     if (entry.operation === 'add') assert.equal(before, undefined, name);
     else {
