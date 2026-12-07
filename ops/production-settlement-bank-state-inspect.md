@@ -20,6 +20,31 @@ It is inspect-only. It has no pin, no `execute`, no apply, no `--input`, no rece
 one-shot entry. The configuration in `ops/deployment-guard/settlement-bank-state-inspect.json`
 names the same production RDS and `checksops_admin` secret as the Mortgage Desk access inspect.
 
+## Property Pros (`--target property-pros`)
+
+Owner 2026-12-07: "Property pros still saying they didn't receive micro deposit. Can you confirm
+they clocked the resend", then "Yes" to building this read.
+
+- The API writes no log line when `moov-micro-deposit-initiate` succeeds, and a 5-day search of
+  the production API log group found no micro-deposit line. A resend leaves its record only in
+  the database:
+  - a `payment_method_verifications` row (`method` `micro_deposit`, `status` `pending`);
+  - the bank row's `verification_status` `pending_micro_deposit`;
+  - a `payment_event_log` row `bank_account.micro_deposit.initiated`.
+- The repository holds no tenant id for Property Pros. With `--target property-pros` the run
+  matches `public.tenants` on `name` or `legal_business_name`, lower-cased with everything but
+  a-z and 0-9 removed, against `propertypros` (a bind parameter).
+  - The id stays inside the run, as the bind parameter of the tenant sections. The report gives
+    only `name_match.tenants_matched`.
+  - The tenant sections run only when exactly one organization matches; otherwise each says
+    `name_matches_<n>`.
+- If Property Pros is a payee of another organization instead, `name_match.payees` lists the
+  payee rows of that name: environment, type, onboarding status, presence booleans, the bank
+  row's verification status and minute timestamps. A payee's micro-deposit
+  (`moov-recipient-bank-verify`) leaves no initiate row in the database, so this section shows
+  the payee's state, not the click.
+- Without `--target`, the run is the Condition One read, unchanged.
+
 ## Why these rows
 
 How the website and the API read the bank (main at the time of this change):
@@ -110,7 +135,7 @@ This runs only after the change is merged to main and the owner approves the run
    cd src
    test "$(cat SOURCE_COMMIT)" = "$SHA"
    AWS_ENDPOINT_URL_SECRETS_MANAGER=https://vpce-01649ea2cdb21a689-tp7fo1qj.secretsmanager.us-east-1.vpce.amazonaws.com \
-     node scripts/deployment-guard/settlement-bank-state-inspect.mjs --inspect
+     node scripts/deployment-guard/settlement-bank-state-inspect.mjs --inspect   # Property Pros: --inspect --target property-pros
    cd / && rm -rf "$WORK"
    ```
 
@@ -135,6 +160,17 @@ This runs only after the change is merged to main and the owner approves the run
   account row.
 - **`verifications`:** shows whether any verification ever opened and how many attempts it used.
 - **`events` and `step_ups`:** show when bank actions and step-ups happened, by minute.
+
+**Property Pros:**
+
+- **`name_match.tenants_matched` 0:** no organization of that name; read `name_match.payees`.
+  Several: stop and report; the name key needs narrowing in a reviewed change.
+- **A `verifications` row `pending` with a recent `created_minute`, and an `events` row
+  `bank_account.micro_deposit.initiated` at the same minute:** the resend reached Moov at that
+  time. Several such rows are several clicks.
+- **No new row in the window:** the resend never reached Moov. `derived` and `methods` show
+  whether the handler stopped before it (`bank_account_not_found`, `not_ready_for_verification`),
+  and `step_ups` whether the bank step-up was passed.
 
 ## Staging
 

@@ -16,6 +16,10 @@
  *   - on PostgreSQL 16, as a non-superuser checksops_admin: only the target tenant's rows are
  *     read, nothing changes, and the output has no uuid, name, bank name, digits, error text or
  *     payload value.
+ * Owner 2026-12-07 (Property Pros: "Can you confirm they clocked the resend", then "Yes"): the
+ * --target property-pros option matches the organization by name in the run (exactly one, or the
+ * tenant sections do not run), reports only the match count, and lists payees of that name; the
+ * Condition One run is unchanged and sends neither name statement.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,8 +29,10 @@ import { fileURLToPath } from 'node:url';
 
 import { main } from '../../scripts/deployment-guard/settlement-bank-state-inspect.mjs';
 import {
+  DEFAULT_TARGET,
   INSPECT_STATEMENTS,
   Q,
+  TARGETS,
   TARGET_TENANT_ID,
   buildReport,
   initiateCandidate,
@@ -50,7 +56,7 @@ const RETURNED = new Set(['current_user', 'session_user', 'transaction_read_only
   'provider_status', 'connected_minute', 'disconnected_minute', 'method', 'status', 'attempts', 'max_attempts', 'failure_reason',
   'has_payment_method', 'payment_method_found', 'method_seq', 'bank_matches', 'initiated_minute', 'verified_minute', 'updated_minute',
   'event_type', 'previous_status', 'new_status', 'action_key', 'factor_type', 'succeeded', 'account_type', 'is_active', 'is_primary',
-  'accounts']);
+  'accounts', 'tenant_ref', 'recipient_type', 'has_recipient_tenant', 'bank_verification_status', 'bank_linked_minute', 'token_used_minute']);
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const quiet = async (fn) => {
   const out = process.stdout.write;
@@ -97,6 +103,10 @@ test('the tool is inventoried as SAFE, is not a one-shot apply entry and has no 
 
 test('the target is Condition One, the same tenant the identity one-shot names', () => {
   assert.equal(TARGET_TENANT_ID, C1C_TENANT);
+  assert.equal(DEFAULT_TARGET, 'condition-one');
+  assert.deepEqual(TARGETS, { 'condition-one': { tenant_id: C1C_TENANT }, 'property-pros': { name_key: 'propertypros' } });
+  assert.match(Q.resolve, /\$1/);
+  assert.doesNotMatch(Q.resolve, /propertypros|Property/i, 'the name key is a bind parameter');
 });
 
 test('every statement is a fixed read-only constant and returns only the allowed columns', () => {
@@ -112,7 +122,11 @@ test('every statement is a fixed read-only constant and returns only the allowed
       assert.ok(RETURNED.has(alias), `${alias} in ${sql}`);
     }
     // Names, digits and provider ids are never selected as values.
-    assert.doesNotMatch(sql, /\b(holder_name|bank_name|last_four|routing_last_four|display_name|nickname|chk_aba|chk_acct|custname)\b/, sql);
+    // The payee name is read only inside the name-key predicate, never selected.
+    const unnamed = sql === Q.payees ? sql.replace("pg_catalog.lower(COALESCE(r.display_name, ''))", '') : sql;
+    assert.doesNotMatch(unnamed, /\b(holder_name|bank_name|last_four|routing_last_four|display_name|nickname|chk_aba|chk_acct|custname)\b/, sql);
+    // Only resolve returns an id (tenant_ref): it stays inside the run, and the report prints only a count.
+    if (sql !== Q.resolve) assert.doesNotMatch(sql, /\btenant_ref\b/, sql);
     assert.doesNotMatch(sql, /\b[a-z]\.(provider_account_id|provider_bank_account_id|external_recipient_id|payment_method_id|user_id|tenant_id|id)(\s+AS\s|\)::text, ''\) AS\s)/, sql);
   }
 });
@@ -142,7 +156,8 @@ test('the derived answers follow the Transfer to bank list and the micro-deposit
 test('the CLI accepts exactly --inspect and refuses everything else before a secret or connection', async () => {
   for (const argv of [[], ['--apply'], ['--inspect', '--apply'], ['--inspect', '--input', 'x.json'], ['--inspect', '--password', 'x'],
     ['--inspect', '--sql', 'SELECT 1'], ['--inspect', '--tenant', '00000000-0000-4000-8000-000000000001'], ['--inspect=1'], ['inspect'],
-    ['--inspect', '--inspect']]) {
+    ['--inspect', '--inspect'], ['--inspect', '--target'], ['--inspect', '--target', 'other-org'], ['--target', 'property-pros', '--inspect'],
+    ['--inspect', '--target', 'property-pros', '--apply'], ['--inspect', '--target=property-pros'], ['--inspect', '--target', '__proto__']]) {
     let touched = false;
     const deps = {
       root: ROOT,
@@ -239,7 +254,10 @@ const MOOV_ACCT = 'moov-acct-SECRET-7f3a';
 const MOOV_BANK = 'moov-bank-SECRET-91bc';
 const SETUP = `
 CREATE ROLE checksops_admin LOGIN NOSUPERUSER;
-CREATE TABLE public.tenants (id uuid PRIMARY KEY, name text);
+CREATE TABLE public.tenants (id uuid PRIMARY KEY, name text, legal_business_name text);
+CREATE TABLE public.external_payment_recipients (id uuid PRIMARY KEY, tenant_id uuid, display_name text, email text, environment text,
+  recipient_type text, onboarding_status text, provider_account_id text, recipient_tenant_id uuid, created_at timestamptz NOT NULL DEFAULT now(),
+  bank_linked_at timestamptz, token_used_at timestamptz, updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.payment_provider_accounts (id uuid PRIMARY KEY, tenant_id uuid, provider text, environment text, provider_account_id text,
   display_name text, onboarding_status text, verification_status text, disabled boolean, restricted boolean, last_webhook_event_type text,
   last_synced_at timestamptz, provider_metadata jsonb, created_at timestamptz NOT NULL DEFAULT now());
@@ -260,8 +278,15 @@ CREATE TABLE public.stakeholder_accounts (id uuid PRIMARY KEY, tenant_id uuid, n
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO checksops_admin;
 `;
 const T = TARGET_TENANT_ID;
+const PP = ID(80);
+const PP_NAME = 'Property Pros';
 const ROWS = `
-INSERT INTO public.tenants VALUES ('${T}', 'Condition One'), ('${OTHER}', 'Other Org');
+INSERT INTO public.tenants VALUES ('${T}', 'Condition One', NULL), ('${OTHER}', 'Other Org', NULL), ('${PP}', '${PP_NAME}', 'PP Holdings LLC');
+INSERT INTO public.external_payment_recipients (id, tenant_id, display_name, email, environment, recipient_type, onboarding_status,
+  provider_account_id, recipient_tenant_id, created_at, bank_linked_at, token_used_at, updated_at) VALUES
+  ('${ID(90)}', '${OTHER}', 'property pros ', 'pp@example.test', 'production', 'vendor', 'bank_linked', 'moov-acct-payee', NULL,
+   '2026-12-01T09:00:00Z', '2026-12-02T09:30:00Z', '2026-12-02T09:00:00Z', '2026-12-05T14:10:00Z'),
+  ('${ID(91)}', '${OTHER}', 'Someone Else', 'x@example.test', 'production', 'vendor', 'invited', NULL, NULL, now(), NULL, NULL, now());
 INSERT INTO public.payment_provider_accounts (id, tenant_id, provider, environment, provider_account_id, display_name, onboarding_status,
   verification_status, disabled, restricted, last_webhook_event_type, last_synced_at, provider_metadata, created_at) VALUES
   ('${ID(10)}', '${T}', 'moov', 'production', '${MOOV_ACCT}', '${SECRET_NAME}', 'active', 'verified', false, false, 'bankAccount.updated',
@@ -275,7 +300,11 @@ INSERT INTO public.payment_provider_methods (id, tenant_id, provider, environmen
   ('${ID(21)}', '${T}', 'moov', 'sandbox', 'moov-acct-sandbox', '${MOOV_BANK}', NULL, '${SECRET_BANK}', '9876', '0021',
    '${SECRET_NAME}', 'connected', 'verified', true, true, true, '{"source":"manual_entry","status":"verified"}', '2026-10-01T10:00:00Z'),
   ('${ID(22)}', '${OTHER}', 'moov', 'production', 'moov-acct-other', 'moov-bank-other', NULL, 'x', '1111', '0021', 'x',
-   'connected', 'verified', true, true, true, NULL, now());
+   'connected', 'verified', true, true, true, NULL, now()),
+  ('${ID(23)}', '${PP}', 'moov', 'production', 'moov-acct-pp', 'moov-bank-pp', NULL, '${SECRET_BANK}', '5555', '0021', '${PP_NAME}',
+   'connected', 'pending_micro_deposit', true, true, true, '{"source":"manual_entry"}', '2026-12-01T10:00:00Z'),
+  ('${ID(24)}', '${OTHER}', 'moov', 'production', 'moov-acct-payee', 'moov-bank-payee', '${ID(90)}', 'x', '2222', '0021', 'x',
+   'connected', 'pending', false, false, true, NULL, '2026-12-02T09:30:00Z');
 INSERT INTO public.payment_method_verifications (id, tenant_id, payment_method_id, provider, environment, provider_account_id,
   provider_bank_account_id, method, status, attempts, max_attempts, failure_reason, initiated_by, created_at) VALUES
   ('${ID(40)}', '${T}', '${ID(21)}', 'moov', 'sandbox', 'moov-acct-sandbox', '${MOOV_BANK}', 'micro_deposit', 'verified', 1, 3, NULL,
@@ -283,11 +312,14 @@ INSERT INTO public.payment_method_verifications (id, tenant_id, payment_method_i
   ('${ID(41)}', '${T}', '${ID(99)}', 'moov', 'production', '${MOOV_ACCT}', 'gone', 'micro_deposit', 'max_attempts_exceeded', 3, 3,
    'Moov said 422 for ${SECRET_NAME}', '${USER}', '2026-11-20T11:00:00Z'),
   ('${ID(42)}', '${OTHER}', '${ID(22)}', 'moov', 'production', 'moov-acct-other', 'moov-bank-other', 'micro_deposit', 'pending', 0, 3, NULL,
-   '${USER}', now());
+   '${USER}', now()),
+  ('${ID(43)}', '${PP}', '${ID(23)}', 'moov', 'production', 'moov-acct-pp', 'moov-bank-pp', 'micro_deposit', 'pending', 0, 3, NULL,
+   '${USER}', '2026-12-05T16:20:00Z');
 INSERT INTO public.payment_event_log (id, tenant_id, provider, environment, event_type, previous_status, new_status, provider_metadata, created_at) VALUES
   ('${ID(50)}', '${T}', 'moov', 'production', 'bank_account.connected', NULL, 'new', '{"last_four":"4321"}', now() - interval '2 days'),
   ('${ID(51)}', '${T}', 'moov', 'production', 'bank_account.connected', NULL, 'new', NULL, now() - interval '40 days'),
-  ('${ID(52)}', '${OTHER}', 'moov', 'production', 'transfer.created', NULL, 'pending', NULL, now());
+  ('${ID(52)}', '${OTHER}', 'moov', 'production', 'transfer.created', NULL, 'pending', NULL, now()),
+  ('${ID(53)}', '${PP}', 'moov', 'production', 'bank_account.micro_deposit.initiated', NULL, 'pending', NULL, now() - interval '1 day');
 INSERT INTO public.financial_stepup_log (id, user_id, tenant_id, action_key, factor_type, succeeded, metadata, created_at) VALUES
   ('${ID(60)}', '${USER}', '${T}', 'bank_change', 'totp', true, '{"ip":"10.0.0.1"}', now() - interval '1 hour'),
   ('${ID(61)}', '${USER}', '${OTHER}', 'bank_change', 'totp', false, '{}', now());
@@ -299,7 +331,7 @@ const SNAPSHOT = `SELECT pg_catalog.md5(pg_catalog.string_agg(x, ',' ORDER BY x)
   SELECT t::text AS x FROM public.tenants t UNION ALL SELECT t::text FROM public.payment_provider_accounts t
   UNION ALL SELECT t::text FROM public.payment_provider_methods t UNION ALL SELECT t::text FROM public.payment_method_verifications t
   UNION ALL SELECT t::text FROM public.payment_event_log t UNION ALL SELECT t::text FROM public.financial_stepup_log t
-  UNION ALL SELECT t::text FROM public.stakeholder_accounts t) s`;
+  UNION ALL SELECT t::text FROM public.stakeholder_accounts t UNION ALL SELECT t::text FROM public.external_payment_recipients t) s`;
 
 test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and leaks no id, name or digits', {
   timeout: 180000, skip: pgSkipReason() || false,
@@ -338,7 +370,9 @@ test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and 
     assert.equal(code, 0, text);
     assert.deepEqual((await su.query(SNAPSHOT)).rows[0], before, 'nothing changed');
     for (const sql of statements) assert.ok(INSPECT_STATEMENTS.includes(sql), sql);
-    assert.equal(statements.length, INSPECT_STATEMENTS.length, 'every statement ran once');
+    // Condition One sends every statement once except the two name statements.
+    assert.equal(statements.length, INSPECT_STATEMENTS.length - 2, 'every statement ran once');
+    assert.ok(!statements.includes(Q.resolve) && !statements.includes(Q.payees), 'no name statement for Condition One');
     assert.equal(statements[0], 'BEGIN READ ONLY');
     assert.equal(statements.at(-1), 'ROLLBACK');
     for (const leak of [SECRET_NAME, 'Jane', SECRET_BANK, 'Condition One', MOOV_ACCT, MOOV_BANK, 'moov-acct', 'moov-bank', '4321', '9876',
@@ -371,6 +405,44 @@ test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and 
     assert.deepEqual(report.stakeholder_accounts.rows, [
       { account_type: 'operating', is_active: true, is_primary: true, verification_status: 'unverified', accounts: 1 },
     ]);
+    assert.equal(report.name_match, undefined);
+
+    // Property Pros, matched by name: exactly one organization, its own rows only, and payees of that name.
+    statements.length = 0;
+    const pp = await quiet(() => main(['--inspect', '--target', 'property-pros'], {}, { root: ROOT, connect }));
+    assert.equal(pp.code, 0, pp.text);
+    assert.deepEqual((await su.query(SNAPSHOT)).rows[0], before, 'nothing changed');
+    assert.equal(statements.length, INSPECT_STATEMENTS.length, 'every statement ran once');
+    for (const leak of [PP_NAME, 'Property', 'PP Holdings', 'property pros', 'pp@example', SECRET_BANK, 'moov-acct', 'moov-bank', '5555', '2222', 'Someone Else']) {
+      assert.ok(!pp.text.includes(leak), `leaked ${leak}`);
+    }
+    assert.doesNotMatch(pp.text, UUID_RE);
+    const ppReport = JSON.parse(pp.text).details;
+    assert.match(ppReport.target, /^property-pros \(matched by organization name/);
+    assert.equal(ppReport.tenant_found, true);
+    assert.equal(ppReport.name_match.tenants_matched, 1);
+    assert.deepEqual(ppReport.name_match.payees.rows, [{
+      environment: 'production', recipient_type: 'vendor', onboarding_status: 'bank_linked', has_provider_account: true, has_recipient_tenant: false,
+      bank_verification_status: 'pending', created_minute: '2026-12-01T09:00Z', bank_linked_minute: '2026-12-02T09:30Z',
+      token_used_minute: '2026-12-02T09:00Z', updated_minute: '2026-12-05T14:10Z',
+    }]);
+    assert.deepEqual(ppReport.methods.rows.map((m) => [m.environment, m.is_recipient_bank, m.verification_status]), [['production', false, 'pending_micro_deposit']]);
+    assert.deepEqual(ppReport.verifications.rows.map((v) => [v.status, v.attempts, v.created_minute, v.method_seq]), [['pending', 0, '2026-12-05T16:20Z', 1]]);
+    assert.deepEqual(ppReport.events.rows.map((e) => e.event_type), ['bank_account.micro_deposit.initiated']);
+    assert.equal(ppReport.derived.micro_deposit_initiate_production, 'would_call_moov');
+
+    // Two organizations of that name: the tenant sections do not run; the count says why.
+    await su.query(`INSERT INTO public.tenants VALUES ('${ID(81)}', 'Acme', 'PROPERTY-PROS')`);
+    statements.length = 0;
+    const two = await quiet(() => main(['--inspect', '--target', 'property-pros'], {}, { root: ROOT, connect }));
+    assert.equal(two.code, 0, two.text);
+    const twoReport = JSON.parse(two.text).details;
+    assert.equal(twoReport.name_match.tenants_matched, 2);
+    assert.deepEqual(twoReport.methods, { read: false, reason: 'name_matches_2' });
+    assert.deepEqual(twoReport.verifications, { read: false, reason: 'name_matches_2' });
+    assert.equal(twoReport.tenant_found, null);
+    for (const key of ['tenant', 'accounts', 'methods', 'verifications', 'events', 'stepUps', 'stakeholders']) assert.ok(!statements.includes(Q[key]), key);
+    assert.doesNotMatch(two.text, UUID_RE);
   } finally {
     await su.end().catch(() => {});
     server.stop();

@@ -6,8 +6,11 @@
  * and bank step-ups, and its legacy stakeholder_accounts by status (runbook
  * ops/production-settlement-bank-state-inspect.md).
  *
- *   --inspect    the only accepted argument: BEGIN READ ONLY ... ROLLBACK of fixed SELECTs
- *                scoped to that one tenant. No ids, names, bank names, account or routing
+ *   --inspect    BEGIN READ ONLY ... ROLLBACK of fixed SELECTs scoped to one tenant
+ *                (Condition One by default).
+ *   --target K   optional, after --inspect: one of the organizations in TARGETS
+ *                (condition-one, property-pros). Property Pros is matched by name in the run;
+ *                the tenant sections run only when exactly one organization matches. No ids, names, bank names, account or routing
  *                digits, amounts, error text or payload values; no writes.
  *
  * There is no apply, no --input and no SQL argument: any other argument is refused before a
@@ -20,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { printResult } from './lib/cli.mjs';
 import { CODES, fail } from './lib/errors.mjs';
-import { inspectSettlementBankState, loadInspectConfig, safeErrorCode } from './lib/settlement-bank-state-inspect.mjs';
+import { DEFAULT_TARGET, TARGETS, inspectSettlementBankState, loadInspectConfig, safeErrorCode } from './lib/settlement-bank-state-inspect.mjs';
 import { resolveLedgerDatabaseUrl } from './lib/ledger-production-apply.mjs';
 import { repoRootFrom } from './lib/paths.mjs';
 import { createProductionDatabaseConnect } from './lib/sql53-production-apply.mjs';
@@ -40,8 +43,10 @@ export async function main(argv = process.argv.slice(2), env = process.env, deps
 }
 
 async function runInspect(argv, env, deps) {
-  if (argv.length !== 1 || argv[0] !== '--inspect') {
-    return printResult(fail(CODES.INVALID_MANIFEST, 'settlement bank state inspect accepts exactly one argument: --inspect (read-only; there is no apply, input, credential or SQL argument)', {
+  const plain = argv.length === 1 && argv[0] === '--inspect';
+  const targeted = argv.length === 3 && argv[0] === '--inspect' && argv[1] === '--target' && Object.hasOwn(TARGETS, argv[2]);
+  if (!plain && !targeted) {
+    return printResult(fail(CODES.INVALID_MANIFEST, `settlement bank state inspect accepts exactly one argument: --inspect, optionally followed by --target <${Object.keys(TARGETS).join('|')}> (read-only; there is no apply, input, credential or SQL argument)`, {
       argument_count: argv.length,
     }));
   }
@@ -62,7 +67,7 @@ async function runInspect(argv, env, deps) {
     if (!url.ok) return printResult({ ok: false, code: url.code, message: url.message, details: {} });
     connect = createProductionDatabaseConnect(url.details.url, { root });
   }
-  return printResult(await inspectSettlementBankState({ connect }));
+  return printResult(await inspectSettlementBankState({ connect, target: targeted ? argv[2] : DEFAULT_TARGET }));
 }
 
 const isDirect = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
