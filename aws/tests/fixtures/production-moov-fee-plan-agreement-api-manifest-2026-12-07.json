@@ -1,0 +1,31 @@
+{
+  "workstream_id": "production-moov-fee-plan-agreement-api",
+  "authorization": "Pending owner review (2026-12-07). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Fee plan agreement API (owner 2026-12-07: \"I need to create endpoint to create fee plan agreement for tenants. this should be visible to platform tenant and set up for each tenant\"). New function moov-fee-plan-agreement, platform owner only (public.is_platform_owner()), one tenant per call (tenant_id required), in the onboarding handler set: staging runs it against the payment provider sandbox; production only while AWS_MOOV_ONBOARDING_PRODUCTION_ENABLED is true, otherwise production_execution_blocked. action status (default) is read-only: GET /accounts/{id}/fee-plans and GET /accounts/{id}/fee-plan-agreements for the tenant's payment account; nothing is written. action create needs plan_id and terms_acknowledged true, checks the plan is one the provider lists for that account, POSTs /accounts/{id}/fee-plan-agreements once with an idempotency key, then sets payment_provider_accounts.fee_plan_code and fee_plan_status 'assigned' and writes the payment_event_log row onboarding.fee_plan_agreement_created. An existing agreement for the same plan is returned without a second POST; one for another plan is refused (fee_plan_agreement_exists). No money moves. ADD providers/onboarding/fee-plan-agreement.mjs 2b11cae0 (local imports: providers/parity/caller.mjs, providers/parity/moov-client.mjs, providers/onboarding/context.mjs, all live); providers/onboarding/handlers.mjs REPLACE 4a291d45 -> a06bec7e (imports the ADD and registers the handler); providers/catalog.mjs REPLACE f9a2dd81 -> ec2e05f8 (describes the new function). No SQL and no new hold: the writes use the SQL 91 onboarding policies and the SQL 105 grants; handlers.mjs stays held on SQL 177 (recorded live). Each REPLACE starts from the bytes its row recorded, which are themselves planned and not yet recorded live. Not verified by this manifest: the provider's response fields for fee plans and agreements were not read from a live call. Intended for the guarded full-package API rebuild. Planning only.",
+  "members": {
+    "providers/onboarding/fee-plan-agreement.mjs": {
+      "live_sha256": null,
+      "accepted_sha256": "2b11cae0bb70d25b479d1ea37b97da40acd8bcc578f257e12b7e69fd1d00d9d4",
+      "operation": "add",
+      "required_imports": [
+        "providers/onboarding/context.mjs",
+        "providers/parity/caller.mjs",
+        "providers/parity/moov-client.mjs"
+      ]
+    },
+    "providers/onboarding/handlers.mjs": {
+      "live_sha256": "4a291d458da248a86e2a281cfae8c0c27626bc660f831ba7cd78062bbd2e6865",
+      "accepted_sha256": "a06bec7e5c95177506320fe805984d2f59a364cbc7d94f942a49f0b8fa5bf377",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json"
+    },
+    "providers/catalog.mjs": {
+      "live_sha256": "f9a2dd81db0ca6e9be2a99d6406d9a1b1fa1922ce4064ad5b795fb616129fd06",
+      "accepted_sha256": "ec2e05f8d290f867c0af469184cc813ada5b2cfa3354061d197b54c03b86af41",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json"
+    }
+  }
+}
