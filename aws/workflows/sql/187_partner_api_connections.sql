@@ -13,11 +13,14 @@
 --
 -- How a partner call will work (the API routes are a later, separate Lambda step; nothing in this file is reachable
 -- until then):
---   - a member of the company creates a connection in ChecksOps and is shown an API key once. Only the key's public id
---     and the SHA-256 of its secret are stored here;
+--   - the platform owner creates a connection for a company in ChecksOps and is shown an API key once (owner
+--     2026-12-07: "For right now the platform tenant can create the API keys"). Only the key's public id and the
+--     SHA-256 of its secret are stored here;
 --   - every partner call presents the key. The API authenticates it (3a) and then does its work as the connection's
---     acting user, the member who created it, so every existing row level security policy, audit column and API rule
---     applies unchanged. A connection whose acting user is no longer a member of the company stops working;
+--     acting user, a member of the company the platform owner names when creating it, so every existing row level
+--     security policy, audit column and API rule applies unchanged (the platform owner is never a tenant member, SQL
+--     90, so cannot be the acting user). A connection whose acting user is no longer a member of the company stops
+--     working;
 --   - a check the partner files is an ordinary check_intake_items row of the company (it shows in ChecksOps like any
 --     other) plus one link row here carrying the partner's own claim id and reference;
 --   - when a linked check is read (OCR) or changes status, one event row is queued in the same transaction. A separate
@@ -49,15 +52,17 @@
 --         revoked one and a wrong secret all read invalid_key; an acting user who left the company reads
 --         connection_suspended; more requests in the minute than the connection allows reads rate_limited with
 --         retry_after_seconds.
---   4) Four functions for a member of the company (auth.uid()), EXECUTE for checksops and the owner. Owner policy
---      (SQL 90): every member of the company has the same rights.
---      a) aws_partner_api_create_connection(_tenant_id, _partner, _label, _key_id, _key_hash, _webhook_url): the caller
---         becomes the acting user. At most 10 active connections per company.
+--   4) Four functions for the platform owner (auth.uid() is SQL 90's aws_is_platform_owner_user), EXECUTE for
+--      checksops and the owner. Anyone else, a member of the company included, reads 42501 not_authorized.
+--      a) aws_partner_api_create_connection(_tenant_id, _acting_user_id, _partner, _label, _key_id, _key_hash,
+--         _webhook_url): for an existing company (else P0002 tenant_not_found) and an acting user who is a member of
+--         it (else 22023 invalid_acting_user). At most 10 active connections per company.
 --      b) aws_partner_api_set_webhook(_connection_id, _webhook_url): an https address, or NULL for none.
 --      c) aws_partner_api_revoke_connection(_connection_id): the key stops working at once; queued events are closed
 --         by the sender as no_endpoint.
---      d) aws_partner_api_list_connections(_tenant_id): never the key hash.
---      A connection of another company, or an unknown id, reads P0002 connection_not_found.
+--      d) aws_partner_api_list_connections(_tenant_id): one company's connections, or every company's when
+--         _tenant_id is NULL; never the key hash.
+--      An unknown connection id reads P0002 connection_not_found.
 --   5) Five functions for a partner call, made as the acting user, EXECUTE for checksops and the owner:
 --      a) aws_partner_api_find_request(_connection_id, _idempotency_key): the check an earlier request with this key
 --         filed, with that request's hash, so a repeated request returns the same check and a different request under
@@ -92,7 +97,7 @@
 -- for a deleted check (its link goes with it).
 --
 -- Refuses to run (55000 sql187_prerequisite_missing) without auth.uid(), gen_random_uuid(), the checksops role,
--- SQL 90's aws_is_tenant_member(uuid) and the tables and columns it reads; and (55000 sql187_unexpected_table) when one
+-- SQL 90's aws_is_platform_owner_user(uuid) and the tables and columns it reads; and (55000 sql187_unexpected_table) when one
 -- of its four tables already exists with other columns than this file creates.
 --
 -- Transactions: like main's other aws/workflows/sql files this has no BEGIN/COMMIT; the guarded SQL executor runs it
@@ -112,8 +117,8 @@ BEGIN
   IF to_regprocedure('gen_random_uuid()') IS NULL THEN
     v_missing := array_append(v_missing, 'gen_random_uuid()');
   END IF;
-  IF to_regprocedure('public.aws_is_tenant_member(uuid)') IS NULL THEN
-    v_missing := array_append(v_missing, 'public.aws_is_tenant_member(uuid)');
+  IF to_regprocedure('public.aws_is_platform_owner_user(uuid)') IS NULL THEN
+    v_missing := array_append(v_missing, 'public.aws_is_platform_owner_user(uuid)');
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles x WHERE x.rolname = 'checksops') THEN
     v_missing := array_append(v_missing, 'role checksops');
@@ -455,9 +460,9 @@ GRANT EXECUTE ON FUNCTION public.aws_partner_api_authenticate(text, text) TO che
 COMMENT ON FUNCTION public.aws_partner_api_authenticate(text, text) IS
   'SQL 187: authenticates a partner API key (its id and the SHA-256 of its secret) and counts the request against the connection''s per-minute limit. Answers invalid_key, connection_suspended or rate_limited without saying more. checksops only.';
 
--- 4a) A member of the company creates a connection and becomes its acting user.
+-- 4a) The platform owner creates a connection for a company and names the member it acts as.
 CREATE OR REPLACE FUNCTION public.aws_partner_api_create_connection(
-  _tenant_id uuid, _partner text, _label text, _key_id text, _key_hash text, _webhook_url text
+  _tenant_id uuid, _acting_user_id uuid, _partner text, _label text, _key_id text, _key_hash text, _webhook_url text
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -472,7 +477,7 @@ DECLARE
   v_url text := NULLIF(trim(COALESCE(_webhook_url, '')), '');
   v_id uuid;
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.aws_is_tenant_member(_tenant_id) THEN
+  IF auth.uid() IS NULL OR NOT public.aws_is_platform_owner_user(auth.uid()) THEN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
   END IF;
   IF v_partner !~ '^[a-z][a-z0-9_]{1,39}$' THEN
@@ -489,26 +494,34 @@ BEGIN
   END IF;
   -- One company's creates are serialized so the limit holds under concurrent calls.
   PERFORM 1 FROM public.tenants t WHERE t.id = _tenant_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tenant_not_found' USING ERRCODE = 'P0002';
+  END IF;
+  IF _acting_user_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.tenant_users tu WHERE tu.tenant_id = _tenant_id AND tu.user_id = _acting_user_id
+  ) THEN
+    RAISE EXCEPTION 'invalid_acting_user' USING ERRCODE = '22023';
+  END IF;
   IF (SELECT count(*) FROM public.partner_api_connections c WHERE c.tenant_id = _tenant_id AND c.status = 'active') >= 10 THEN
     RAISE EXCEPTION 'too_many_connections' USING ERRCODE = '22023';
   END IF;
 
   INSERT INTO public.partner_api_connections (tenant_id, partner, label, acting_user_id, key_id, key_hash, webhook_url, created_by)
-  VALUES (_tenant_id, v_partner, v_label, auth.uid(), _key_id, _key_hash, v_url, auth.uid())
+  VALUES (_tenant_id, v_partner, v_label, _acting_user_id, _key_id, _key_hash, v_url, auth.uid())
   RETURNING id INTO v_id;
 
   RETURN jsonb_build_object(
     'ok', true, 'connection_id', v_id, 'tenant_id', _tenant_id, 'partner', v_partner, 'label', v_label,
-    'key_id', _key_id, 'webhook_url', v_url, 'webhook_secret_version', 1, 'acting_user_id', auth.uid()
+    'key_id', _key_id, 'webhook_url', v_url, 'webhook_secret_version', 1, 'acting_user_id', _acting_user_id
   );
 END
 $$;
-REVOKE ALL ON FUNCTION public.aws_partner_api_create_connection(uuid, text, text, text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.aws_partner_api_create_connection(uuid, text, text, text, text, text) TO checksops;
-COMMENT ON FUNCTION public.aws_partner_api_create_connection(uuid, text, text, text, text, text) IS
-  'SQL 187: a member of the company creates a partner API connection (key id and SHA-256 of the secret the API generated) and becomes its acting user. At most 10 active per company. checksops only.';
+REVOKE ALL ON FUNCTION public.aws_partner_api_create_connection(uuid, uuid, text, text, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.aws_partner_api_create_connection(uuid, uuid, text, text, text, text, text) TO checksops;
+COMMENT ON FUNCTION public.aws_partner_api_create_connection(uuid, uuid, text, text, text, text, text) IS
+  'SQL 187: the platform owner creates a partner API connection for a company (key id and SHA-256 of the secret the API generated) and names the member of that company it acts as. At most 10 active per company. checksops only.';
 
--- 4b) The webhook address of a connection.
+-- 4b) The platform owner sets the webhook address of a connection.
 CREATE OR REPLACE FUNCTION public.aws_partner_api_set_webhook(_connection_id uuid, _webhook_url text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -521,11 +534,11 @@ DECLARE
   v_url text := NULLIF(trim(COALESCE(_webhook_url, '')), '');
   v_conn public.partner_api_connections;
 BEGIN
-  IF auth.uid() IS NULL THEN
+  IF auth.uid() IS NULL OR NOT public.aws_is_platform_owner_user(auth.uid()) THEN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
   END IF;
   SELECT c.* INTO v_conn FROM public.partner_api_connections c WHERE c.id = _connection_id FOR UPDATE;
-  IF NOT FOUND OR NOT public.aws_is_tenant_member(v_conn.tenant_id) THEN
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'connection_not_found' USING ERRCODE = 'P0002';
   END IF;
   IF v_conn.status <> 'active' THEN
@@ -544,9 +557,9 @@ $$;
 REVOKE ALL ON FUNCTION public.aws_partner_api_set_webhook(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.aws_partner_api_set_webhook(uuid, text) TO checksops;
 COMMENT ON FUNCTION public.aws_partner_api_set_webhook(uuid, text) IS
-  'SQL 187: a member of the company sets (https) or clears the webhook address of a partner API connection. checksops only.';
+  'SQL 187: the platform owner sets (https) or clears the webhook address of a partner API connection. checksops only.';
 
--- 4c) Revoke: the key stops working at once.
+-- 4c) The platform owner revokes a connection: the key stops working at once.
 CREATE OR REPLACE FUNCTION public.aws_partner_api_revoke_connection(_connection_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -558,11 +571,11 @@ AS $$
 DECLARE
   v_conn public.partner_api_connections;
 BEGIN
-  IF auth.uid() IS NULL THEN
+  IF auth.uid() IS NULL OR NOT public.aws_is_platform_owner_user(auth.uid()) THEN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
   END IF;
   SELECT c.* INTO v_conn FROM public.partner_api_connections c WHERE c.id = _connection_id FOR UPDATE;
-  IF NOT FOUND OR NOT public.aws_is_tenant_member(v_conn.tenant_id) THEN
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'connection_not_found' USING ERRCODE = 'P0002';
   END IF;
   IF v_conn.status = 'revoked' THEN
@@ -577,9 +590,9 @@ $$;
 REVOKE ALL ON FUNCTION public.aws_partner_api_revoke_connection(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.aws_partner_api_revoke_connection(uuid) TO checksops;
 COMMENT ON FUNCTION public.aws_partner_api_revoke_connection(uuid) IS
-  'SQL 187: a member of the company revokes a partner API connection; its key stops authenticating and nothing more is queued or delivered for it. checksops only.';
+  'SQL 187: the platform owner revokes a partner API connection; its key stops authenticating and nothing more is queued or delivered for it. checksops only.';
 
--- 4d) The company's connections, never the key hash.
+-- 4d) One company's connections, or every company's; never the key hash.
 CREATE OR REPLACE FUNCTION public.aws_partner_api_list_connections(_tenant_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -589,26 +602,26 @@ SET search_path = public
 SET row_security = off
 AS $$
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.aws_is_tenant_member(_tenant_id) THEN
+  IF auth.uid() IS NULL OR NOT public.aws_is_platform_owner_user(auth.uid()) THEN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
   END IF;
   RETURN COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
-             'connection_id', c.id, 'partner', c.partner, 'label', c.label, 'key_id', c.key_id,
+             'connection_id', c.id, 'tenant_id', c.tenant_id, 'partner', c.partner, 'label', c.label, 'key_id', c.key_id,
              'webhook_url', c.webhook_url, 'webhook_secret_version', c.webhook_secret_version,
              'rate_limit_per_minute', c.rate_limit_per_minute, 'status', c.status,
              'acting_user_id', c.acting_user_id, 'created_at', c.created_at, 'created_by', c.created_by,
              'revoked_at', c.revoked_at, 'revoked_by', c.revoked_by, 'last_used_at', c.last_used_at
            ) ORDER BY c.created_at, c.id)
       FROM public.partner_api_connections c
-     WHERE c.tenant_id = _tenant_id
+     WHERE _tenant_id IS NULL OR c.tenant_id = _tenant_id
   ), '[]'::jsonb);
 END
 $$;
 REVOKE ALL ON FUNCTION public.aws_partner_api_list_connections(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.aws_partner_api_list_connections(uuid) TO checksops;
 COMMENT ON FUNCTION public.aws_partner_api_list_connections(uuid) IS
-  'SQL 187: a member of the company lists its partner API connections (never the key hash). checksops only.';
+  'SQL 187: the platform owner lists the partner API connections of one company, or of every company when _tenant_id is NULL (never the key hash). checksops only.';
 
 -- 5a) The check an earlier request with this idempotency key filed.
 CREATE OR REPLACE FUNCTION public.aws_partner_api_find_request(_connection_id uuid, _idempotency_key text)

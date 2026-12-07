@@ -1,7 +1,7 @@
 /**
  * SQL 187 (aws/workflows/sql/187_partner_api_connections.sql) on PostgreSQL 16, run as the non-superuser owner
  * checksops_admin (production's admin login) on the release fixture (helpers/release-sql-pg.mjs) with the
- * check_intake_items columns the file reads, SQL 90's aws_is_tenant_member sliced from its file, and default privileges
+ * check_intake_items columns the file reads, SQL 90's aws_is_platform_owner_user sliced from its file, and default privileges
  * that would grant new tables and functions to the API roles. Calls are made as checksops (the API login), for an application user
  * where the API would set one.
  *
@@ -11,8 +11,10 @@
  *
  *   - the file: four tables with row level security, no policy and no grant despite the default privileges; each
  *     function's owner, DEFINER, search_path and EXECUTE; the trigger; run again, nothing changes;
- *   - a member creates a connection and becomes its acting user; no user, another company's member, bad input and the
- *     authenticated role are refused; at most 10 active per company; the list never carries the key hash;
+ *   - the platform owner (owner 2026-12-07: "For right now the platform tenant can create the API keys") creates a
+ *     connection for a company and names the member it acts as; no user, a member of the company, an unknown company,
+ *     an acting user who is not a member, bad input and the authenticated role are refused; at most 10 active per
+ *     company; the list never carries the key hash;
  *   - a key authenticates with its id and hash; an unknown key and a wrong hash read invalid_key, a full minute reads
  *     rate_limited, an acting user who left the company reads connection_suspended;
  *   - the acting user links a check of the company (check.created queued) and reads it back by id, by partner claim id
@@ -22,8 +24,8 @@
  *     check.read_failed; other changes and unlinked checks queue nothing; a failing queue never fails the change;
  *   - the sender: no webhook address closes events as no_endpoint; with one, claim, a failed attempt (retried after a
  *     minute), a second attempt delivered; the 8th failure is final;
- *   - revoke: another company's member reads connection_not_found; revoked, the key no longer authenticates, partner
- *     calls are not_authorized and nothing more is queued;
+ *   - revoke: only the platform owner; revoked, the key no longer authenticates, partner calls are not_authorized and
+ *     nothing more is queued;
  *   - the file refuses (55000) a missing prerequisite and a table of its name with other columns, changing nothing.
  *
  * Run: node --test aws/tests/sql187-partner-api-connections-pg.test.mjs (needs PostgreSQL 16; as root the PG helpers
@@ -35,7 +37,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { CHECK_A, MEMBER_A, MEMBER_B, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
+import { CHECK_A, MEMBER_A, MEMBER_B, PLATFORM_OWNER, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEXT = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql/187_partner_api_connections.sql'), 'utf8');
@@ -54,7 +56,7 @@ const INTERNAL_FNS = Object.freeze([
 /** Functions the API login may run. */
 const API_FNS = Object.freeze([
   'public.aws_partner_api_authenticate(text, text)',
-  'public.aws_partner_api_create_connection(uuid, text, text, text, text, text)',
+  'public.aws_partner_api_create_connection(uuid, uuid, text, text, text, text, text)',
   'public.aws_partner_api_set_webhook(uuid, text)',
   'public.aws_partner_api_revoke_connection(uuid)',
   'public.aws_partner_api_list_connections(uuid)',
@@ -84,7 +86,7 @@ const slice = (text, start, end) => {
   return text.slice(from, to + end.length);
 };
 
-/** The columns the file reads that the fixture's check_intake_items lacks, SQL 90's member check and two more checks. */
+/** The columns the file reads that the fixture's check_intake_items lacks, SQL 90's platform owner check and two more checks. */
 const EXTRA = `
 ALTER TABLE public.check_intake_items
   ADD COLUMN IF NOT EXISTS check_stage text NOT NULL DEFAULT 'review',
@@ -97,7 +99,7 @@ ALTER TABLE public.check_intake_items
   ADD COLUMN IF NOT EXISTS detected_claim_number text,
   ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now(),
   ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
-${slice(SQL90, 'CREATE OR REPLACE FUNCTION public.aws_is_tenant_member(_tenant_id uuid)', '$$;')}
+${slice(SQL90, 'CREATE OR REPLACE FUNCTION public.aws_is_platform_owner_user(_user_id uuid)', '$$;')}
 UPDATE public.check_intake_items SET status = 'uploaded', carrier_name = 'State Farm Fire Claims', check_number = '113790075',
   amount = 9183.51 WHERE id = '${CHECK_A}';
 INSERT INTO public.check_intake_items (id, tenant_id, status) VALUES
@@ -185,8 +187,8 @@ const call = async (cx, user, expr, params = [], opts = {}) => {
   const r = await asApi(cx, user, `SELECT ${expr} AS r`, params, opts);
   return { ...r, result: r.rows?.[0]?.r ?? null };
 };
-const create = (cx, user, tenant, { partner = 'claimtitan', label = 'ClaimTitan', keyId = KEY_ID, keyHash = KEY_HASH, url = null } = {}, opts = {}) =>
-  call(cx, user, 'public.aws_partner_api_create_connection($1::uuid, $2, $3, $4, $5, $6)', [tenant, partner, label, keyId, keyHash, url], opts);
+const create = (cx, user, tenant, { acting = MEMBER_A, partner = 'claimtitan', label = 'ClaimTitan', keyId = KEY_ID, keyHash = KEY_HASH, url = null } = {}, opts = {}) =>
+  call(cx, user, 'public.aws_partner_api_create_connection($1::uuid, $2::uuid, $3, $4, $5, $6, $7)', [tenant, acting, partner, label, keyId, keyHash, url], opts);
 const authenticate = (cx, keyId, keyHash) => call(cx, null, 'public.aws_partner_api_authenticate($1, $2)', [keyId, keyHash]);
 const link = (cx, user, conn, check, { claim = '41116', reference = 'Check #113790075', key = 'req-1', hash = REQUEST_HASH } = {}) =>
   call(cx, user, 'public.aws_partner_api_link_check($1::uuid, $2::uuid, $3, $4, $5, $6)', [conn, check, claim, reference, key, hash]);
@@ -241,21 +243,29 @@ test('PostgreSQL 16: SQL 187 gives a company a partner API connection: a key tha
   assert.equal(await runFile(connectAs), null);
   assert.equal(await state(admin), before);
 
-  // Create: refused for no user, another company's member, bad input and the authenticated role.
+  // Create: only the platform owner; refused for no user, a member of the company, an unknown company, an acting user
+  // who is not a member of it, bad input and the authenticated role.
   assert.equal((await create(connectAs, null, TENANT_A)).error?.code, '42501');
+  assert.equal((await create(connectAs, MEMBER_A, TENANT_A)).error?.code, '42501');
   assert.equal((await create(connectAs, MEMBER_B, TENANT_A)).error?.code, '42501');
-  assert.match((await create(connectAs, MEMBER_A, TENANT_A, { partner: 'Claim Titan!' })).error?.message || '', /invalid_partner/);
-  assert.match((await create(connectAs, MEMBER_A, TENANT_A, { label: '  ' })).error?.message || '', /invalid_label/);
-  assert.match((await create(connectAs, MEMBER_A, TENANT_A, { keyId: 'short' })).error?.message || '', /invalid_key/);
-  assert.match((await create(connectAs, MEMBER_A, TENANT_A, { keyHash: 'not-a-hash' })).error?.message || '', /invalid_key/);
-  assert.match((await create(connectAs, MEMBER_A, TENANT_A, { url: 'http://partner.example.invalid/hook' })).error?.message || '', /invalid_webhook_url/);
-  const asAuthenticated = await create(connectAs, MEMBER_A, TENANT_A, {}, { role: 'authenticated' });
+  const noTenant = await create(connectAs, PLATFORM_OWNER, UNKNOWN);
+  assert.equal(noTenant.error?.code, 'P0002');
+  assert.match(noTenant.error.message, /tenant_not_found/);
+  for (const acting of [MEMBER_B, PLATFORM_OWNER, null]) {
+    assert.match((await create(connectAs, PLATFORM_OWNER, TENANT_A, { acting })).error?.message || '', /invalid_acting_user/);
+  }
+  assert.match((await create(connectAs, PLATFORM_OWNER, TENANT_A, { partner: 'Claim Titan!' })).error?.message || '', /invalid_partner/);
+  assert.match((await create(connectAs, PLATFORM_OWNER, TENANT_A, { label: '  ' })).error?.message || '', /invalid_label/);
+  assert.match((await create(connectAs, PLATFORM_OWNER, TENANT_A, { keyId: 'short' })).error?.message || '', /invalid_key/);
+  assert.match((await create(connectAs, PLATFORM_OWNER, TENANT_A, { keyHash: 'not-a-hash' })).error?.message || '', /invalid_key/);
+  assert.match((await create(connectAs, PLATFORM_OWNER, TENANT_A, { url: 'http://partner.example.invalid/hook' })).error?.message || '', /invalid_webhook_url/);
+  const asAuthenticated = await create(connectAs, PLATFORM_OWNER, TENANT_A, {}, { role: 'authenticated' });
   assert.equal(asAuthenticated.error?.code, '42501');
   assert.match(asAuthenticated.error.message, /permission denied for function/);
   assert.equal((await admin.query('SELECT count(*)::int AS n FROM public.partner_api_connections')).rows[0].n, 0);
 
-  // A member creates the connection and is its acting user.
-  const created = await create(connectAs, MEMBER_A, TENANT_A);
+  // The platform owner creates the connection; the member it names is its acting user.
+  const created = await create(connectAs, PLATFORM_OWNER, TENANT_A);
   assert.equal(created.error, null, created.error?.message);
   const CONN = created.result.connection_id;
   assert.deepEqual({ ...created.result, connection_id: null }, {
@@ -263,13 +273,19 @@ test('PostgreSQL 16: SQL 187 gives a company a partner API connection: a key tha
     webhook_url: null, webhook_secret_version: 1, acting_user_id: MEMBER_A,
   });
   // The same key id cannot be used twice.
-  assert.equal((await create(connectAs, MEMBER_A, TENANT_A)).error?.code, '23505');
+  assert.equal((await create(connectAs, PLATFORM_OWNER, TENANT_A)).error?.code, '23505');
+  assert.deepEqual((await admin.query('SELECT acting_user_id::text, created_by::text FROM public.partner_api_connections WHERE id = $1', [CONN])).rows[0],
+    { acting_user_id: MEMBER_A, created_by: PLATFORM_OWNER });
 
-  // The list never carries the key hash; another company's member cannot read it.
-  const listed = await call(connectAs, MEMBER_A, 'public.aws_partner_api_list_connections($1::uuid)', [TENANT_A]);
+  // The list never carries the key hash; a member of the company cannot read it.
+  const listed = await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_list_connections($1::uuid)', [TENANT_A]);
   assert.equal(listed.result.length, 1);
   assert.equal(listed.result[0].connection_id, CONN);
   assert.equal(listed.result[0].status, 'active');
+  assert.equal(listed.result[0].tenant_id, TENANT_A);
+  assert.deepEqual((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_list_connections($1::uuid)', [TENANT_B])).result, []);
+  assert.equal((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_list_connections($1::uuid)', [null])).result.length, 1);
+  assert.equal((await call(connectAs, MEMBER_A, 'public.aws_partner_api_list_connections($1::uuid)', [TENANT_A])).error?.code, '42501');
   assert.equal(JSON.stringify(listed.result).includes(KEY_HASH), false);
   assert.equal('key_hash' in listed.result[0], false);
   assert.equal((await call(connectAs, MEMBER_B, 'public.aws_partner_api_list_connections($1::uuid)', [TENANT_A])).error?.code, '42501');
@@ -382,11 +398,11 @@ test('PostgreSQL 16: SQL 187 gives a company a partner API connection: a key tha
   assert.equal(none.rows.length, 0);
   assert.deepEqual([...new Set((await events(admin)).map((e) => e.status))], ['no_endpoint']);
 
-  // A webhook address: only a member of the company, only https.
-  assert.equal((await call(connectAs, MEMBER_B, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, HOOK])).error?.code, 'P0002');
-  assert.equal((await call(connectAs, MEMBER_A, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [UNKNOWN, HOOK])).error?.code, 'P0002');
-  assert.match((await call(connectAs, MEMBER_A, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, 'ftp://x'])).error?.message || '', /invalid_webhook_url/);
-  assert.deepEqual((await call(connectAs, MEMBER_A, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, HOOK])).result,
+  // A webhook address: only the platform owner, only https.
+  assert.equal((await call(connectAs, MEMBER_A, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, HOOK])).error?.code, '42501');
+  assert.equal((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [UNKNOWN, HOOK])).error?.code, 'P0002');
+  assert.match((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, 'ftp://x'])).error?.message || '', /invalid_webhook_url/);
+  assert.deepEqual((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, HOOK])).result,
     { ok: true, connection_id: CONN, webhook_url: HOOK, changed: true });
   assert.equal((await authenticate(connectAs, KEY_ID, KEY_HASH)).result.webhook_configured, true);
 
@@ -438,34 +454,35 @@ test('PostgreSQL 16: SQL 187 gives a company a partner API connection: a key tha
 
   // At most 10 active connections per company.
   for (let i = 2; i <= 10; i += 1) {
-    const more = await create(connectAs, MEMBER_A, TENANT_A, { keyId: `ck187A00000000${String(i).padStart(2, '0')}`, label: `Key ${i}` });
+    const more = await create(connectAs, PLATFORM_OWNER, TENANT_A, { keyId: `ck187A00000000${String(i).padStart(2, '0')}`, label: `Key ${i}` });
     assert.equal(more.error, null, more.error?.message);
   }
-  assert.match((await create(connectAs, MEMBER_A, TENANT_A, { keyId: 'ck187A0000000011' })).error?.message || '', /too_many_connections/);
-  // Another company is not affected, and its member cannot touch this company's connection.
-  const other = await create(connectAs, MEMBER_B, TENANT_B, { keyId: 'ck187B0000000001' });
+  assert.match((await create(connectAs, PLATFORM_OWNER, TENANT_A, { keyId: 'ck187A0000000011' })).error?.message || '', /too_many_connections/);
+  // Another company is not affected, and its connection cannot file this company's check.
+  const other = await create(connectAs, PLATFORM_OWNER, TENANT_B, { acting: MEMBER_B, keyId: 'ck187B0000000001' });
   assert.equal(other.error, null, other.error?.message);
   assert.equal((await link(connectAs, MEMBER_B, other.result.connection_id, CHECK_A, { key: 'b-1' })).error?.code, 'P0002');
 
   // Revoke.
-  assert.equal((await call(connectAs, MEMBER_B, 'public.aws_partner_api_revoke_connection($1::uuid)', [CONN])).error?.code, 'P0002');
+  assert.equal((await call(connectAs, MEMBER_A, 'public.aws_partner_api_revoke_connection($1::uuid)', [CONN])).error?.code, '42501');
   assert.equal((await call(connectAs, null, 'public.aws_partner_api_revoke_connection($1::uuid)', [CONN])).error?.code, '42501');
+  assert.equal((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_revoke_connection($1::uuid)', [UNKNOWN])).error?.code, 'P0002');
   await asOwner(connectAs, `UPDATE public.check_intake_items SET status = 'deposited' WHERE id = $1`, [CHECK_A]);
   const beforeRevoke = (await events(admin)).length;
-  assert.deepEqual((await call(connectAs, MEMBER_A, 'public.aws_partner_api_revoke_connection($1::uuid)', [CONN])).result, { ok: true, connection_id: CONN, changed: true });
-  assert.deepEqual((await call(connectAs, MEMBER_A, 'public.aws_partner_api_revoke_connection($1::uuid)', [CONN])).result, { ok: true, connection_id: CONN, changed: false });
+  assert.deepEqual((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_revoke_connection($1::uuid)', [CONN])).result, { ok: true, connection_id: CONN, changed: true });
+  assert.deepEqual((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_revoke_connection($1::uuid)', [CONN])).result, { ok: true, connection_id: CONN, changed: false });
   const revoked = (await admin.query('SELECT status, revoked_by::text, revoked_at IS NOT NULL AS stamped FROM public.partner_api_connections WHERE id = $1', [CONN])).rows[0];
-  assert.deepEqual(revoked, { status: 'revoked', revoked_by: MEMBER_A, stamped: true });
+  assert.deepEqual(revoked, { status: 'revoked', revoked_by: PLATFORM_OWNER, stamped: true });
   assert.deepEqual((await authenticate(connectAs, KEY_ID, KEY_HASH)).result, { ok: false, error: 'invalid_key' });
   assert.equal((await call(connectAs, MEMBER_A, 'public.aws_partner_api_get_check($1::uuid, $2::uuid)', [CONN, CHECK_A])).error?.code, '42501');
-  assert.match((await call(connectAs, MEMBER_A, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, null])).error?.message || '', /connection_revoked/);
+  assert.match((await call(connectAs, PLATFORM_OWNER, 'public.aws_partner_api_set_webhook($1::uuid, $2)', [CONN, null])).error?.message || '', /connection_revoked/);
   // The event queued before the revoke has nowhere to go; nothing more is queued.
   assert.equal((await asApi(connectAs, null, 'SELECT * FROM public.aws_partner_api_events_claim(50)')).rows.length, 0);
   assert.equal((await events(admin)).at(-1).status, 'no_endpoint');
   await asOwner(connectAs, `UPDATE public.check_intake_items SET status = 'needs_review' WHERE id = $1`, [CHECK_A]);
   assert.equal((await events(admin)).length, beforeRevoke);
   // A revoked connection frees a place.
-  assert.equal((await create(connectAs, MEMBER_A, TENANT_A, { keyId: 'ck187A0000000011' })).error, null);
+  assert.equal((await create(connectAs, PLATFORM_OWNER, TENANT_A, { keyId: 'ck187A0000000011' })).error, null);
 
   // Deleting a check removes its link; the events stay.
   await admin.query('DELETE FROM public.check_intake_items WHERE id = $1', [CHECK_A]);
@@ -485,15 +502,15 @@ test('PostgreSQL 16: SQL 187 refuses (55000) a missing prerequisite and a table 
     (SELECT count(*)::int FROM pg_catalog.pg_proc p WHERE p.proname LIKE 'aws\\_partner\\_api\\_%') AS functions,
     (SELECT count(*)::int FROM pg_catalog.pg_trigger t WHERE t.tgname LIKE 'aws\\_partner\\_api\\_%') AS triggers`)).rows[0];
 
-  // No aws_is_tenant_member, and a column the snapshot reads is gone.
-  await admin.query('DROP FUNCTION public.aws_is_tenant_member(uuid)');
+  // No aws_is_platform_owner_user, and a column the snapshot reads is gone.
+  await admin.query('DROP FUNCTION public.aws_is_platform_owner_user(uuid)');
   await admin.query('ALTER TABLE public.check_intake_items DROP COLUMN detected_claim_number');
   let error = await runFile(connectAs);
   assert.equal(error?.code, '55000');
-  assert.equal(error.message, 'sql187_prerequisite_missing: public.aws_is_tenant_member(uuid), check_intake_items.detected_claim_number');
+  assert.equal(error.message, 'sql187_prerequisite_missing: public.aws_is_platform_owner_user(uuid), check_intake_items.detected_claim_number');
   assert.deepEqual(await created(), { relations: 0, functions: 0, triggers: 0 });
-  await admin.query(slice(SQL90, 'CREATE OR REPLACE FUNCTION public.aws_is_tenant_member(_tenant_id uuid)', '$$;'));
-  await admin.query('ALTER FUNCTION public.aws_is_tenant_member(uuid) OWNER TO checksops_admin');
+  await admin.query(slice(SQL90, 'CREATE OR REPLACE FUNCTION public.aws_is_platform_owner_user(_user_id uuid)', '$$;'));
+  await admin.query('ALTER FUNCTION public.aws_is_platform_owner_user(uuid) OWNER TO checksops_admin');
   await admin.query('ALTER TABLE public.check_intake_items ADD COLUMN detected_claim_number text');
 
   // A table of the file's name with other columns.
