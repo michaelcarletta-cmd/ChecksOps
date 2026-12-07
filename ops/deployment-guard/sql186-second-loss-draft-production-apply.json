@@ -1,0 +1,67 @@
+{
+  "id": "sql186-second-loss-draft-production-apply",
+  "migration": "sql186",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/186_second_loss_draft.sql",
+  "migration_id": "186_second_loss_draft",
+  "staging_pin_commit": "2b9c1b45c8518a5f1594d9b013b825adb3635de9",
+  "source_sha256": "ac0508c0801da10aedf482bd93270b82b0b41a35abb83457cb035841289c1c91",
+  "function_identities": [
+    "public.aws_add_second_loss_draft(uuid, text, text)",
+    "public.aws_mortgage_desk_set_monitoring(uuid, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "29e941b90b25c22afca657702ca158d748587f6b6f88930edf8f797113138f48",
+  "authorization_phrase": "ADD_SECOND_LOSS_DRAFT",
+  "predecessors": [
+    "sql166"
+  ],
+  "order_note": "Predecessor and supersedes SQL 166 (applied in production 2026-11-14, pin retired). Owner 2026-12-07: \"Users need to be able to add another mortgage to be handled by the mortgage agent. I uploaded a check for Rossi and checked off that there are two mortgage companies, but only one is showing up for the mortgage agent to contact. There needs to be an additional area for monitored or not monitored button to be clicked and to add the mortgage information so the mortgage agent can see it and contact that mortgage department\", then \"Start the SQL 186 setup PR\" (merged in #2243, 2b9c1b45) and \"Start the SQL 186 tooling PR\". Three objects: (1) public.idx_loss_draft_check_id redefined in place, same name: UNIQUE (check_intake_item_id, COALESCE(endorsement_order, 1)) WHERE check_intake_item_id IS NOT NULL, replacing the Supabase definition (20260309012836, one loss draft per check); a check keeps at most one loss draft for its 1st mortgage company and gains one for its 2nd. (2) The new SECURITY DEFINER public.aws_add_second_loss_draft(uuid, text, text) (plpgsql, VOLATILE, search_path public, pg_temp, RETURNS jsonb; EXECUTE checksops and the owner; PUBLIC, anon, authenticated and service_role revoked): a member of the check's tenant (aws_is_tenant_member) adds the 2nd loss draft (endorsement_order 2, predecessor the 1st, monitored, nothing escrowed), marks the 1st order 1 and writes one loss_draft_audit_log and one check_audit_log row; refusals not_authorized (42501), loss_draft_not_found (P0002, also another tenant's), invalid_mortgage_servicer / invalid_loan_number / second_loss_draft_invalid (22023), second_loss_draft_exists (23505). (3) SQL 166's public.aws_mortgage_desk_set_monitoring(uuid, text) replaced with the same attributes and ACL and one change in its body: the loss draft of the request's own endorsement order, so the agent's Monitored / Not Monitored on the 2nd mortgage company's request changes that company's loss draft. No table, column, constraint, trigger, policy, RLS setting or grant change beyond those; no row is written at the apply (the index is rebuilt). The file refuses (55000) sql186_prerequisite_missing, sql186_definer_cannot_reach (loss_draft_tracking, check_intake_items, loss_draft_audit_log, check_audit_log, mortgage_handling_requests, check_messages past RLS; the engine's definer_can_write_relations), sql186_unexpected_index (the index is neither definition; the engine's replaced_indexes_replaceable) and sql186_other_per_check_unique (counts.other_per_check_unique_indexes, which must be 0). Expected pre-state in both environments: SQL 166's function as SQL 166 left it, the new function absent, the index at the Supabase definition (release sql186 v1: 083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd, derived from SQL 166's bytes and the spec by aws/tests/release-sql186-executor.test.mjs and read back there on PostgreSQL 16). No API, Lambda or SPA change is part of this pin: the API route that calls aws_add_second_loss_draft, the check screen's 2nd mortgage company area, the check screens listing both and the upload form saving the 2nd name are later changes.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql186-second-loss-draft-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql186-second-loss-draft",
+    "one_shot_migration": "sql186",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-186-apply.md",
+    "tests": [
+      "aws/tests/release-sql186-executor.test.mjs",
+      "aws/tests/release-sql186-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql186-second-loss-draft-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 186: sql186-second-loss-draft-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql186-second-loss-draft); production-sql-one-shot.mjs --migration sql186. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): both functions' attributes, body hashes and EXECUTE ACLs and the index definition. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 186 yet. Expected: prerequisites_missing [], predecessors {\"sql166\": true}, the new function absent, SQL 166's function as SQL 166 left it, index_definitions supabase_20260309012836, counts.other_per_check_unique_indexes 0, already_applied false. Expected release-engine fingerprint of that pre-state under sql186: 083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd (derived from SQL 166's bytes and the spec, read back on PostgreSQL 16 by aws/tests/release-sql186-executor.test.mjs). If production already has every object exactly as the file leaves it, the inspect reads the intended fingerprint 29e941b90b25c22afca657702ca158d748587f6b6f88930edf8f797113138f48 with already_applied true: record that and retire the pin without an apply, in its own reviewed change. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state is not that one, prerequisites_missing is not [], the count is not 0 or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "29e941b90b25c22afca657702ca158d748587f6b6f88930edf8f797113138f48",
+    "note": "public.idx_loss_draft_check_id is UNIQUE (check_intake_item_id, COALESCE(endorsement_order, 1)) WHERE check_intake_item_id IS NOT NULL; public.aws_add_second_loss_draft(uuid, text, text) exists as the file defines it and public.aws_mortgage_desk_set_monitoring(uuid, text) carries the file's body (both plpgsql, VOLATILE, SECURITY DEFINER, search_path public, pg_temp, RETURNS jsonb), EXECUTE checksops and the owner. No table, column, constraint, trigger, other function, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql186', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 29e941b90b25c22afca657702ca158d748587f6b6f88930edf8f797113138f48."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 186 (choice sql186-second-loss-draft) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql186-second-loss-draft-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
