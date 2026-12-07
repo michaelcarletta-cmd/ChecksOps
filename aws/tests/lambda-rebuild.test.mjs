@@ -1050,6 +1050,15 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
     // (And the endorsement email engagement plan, 2026-11-23, planning only: the email status applied bytes it moves on
     // from stand for main's, and the row is read as it stood before that plan.)
     // (Applied 2026-11-23, production run 45290080896: its applied record is read back to the plan it applied.)
+    // (And the endorsement request subject plan, 2026-12-07, planning only: the engagement applied bytes it moves on
+    // from stand for main's, and the row is read as it stood before that plan.)
+    if (copyNoticeRow?.manifest === 'aws/tests/fixtures/production-endorsement-request-subject-api-manifest-2026-12-07.json') {
+      assert.equal(copyNoticeRow.accepted_sha256, mainBytes, name);
+      const subject = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, copyNoticeRow.manifest), 'utf8')).members[name];
+      assert.equal(subject.live_sha256, copyNoticeRow.expected_live_sha256, name);
+      copyNoticeRow = { ...copyNoticeRow, accepted_sha256: subject.live_sha256, expected_live_sha256: subject.live_sha256, manifest: subject.previous_manifest };
+      mainBytes = subject.live_sha256;
+    }
     if (copyNoticeRow?.manifest === 'aws/tests/fixtures/production-endorsement-email-engagement-api-applied-manifest-2026-11-23.json') {
       const appliedEngagement = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, copyNoticeRow.manifest), 'utf8')).members[name];
       assert.deepEqual([appliedEngagement.live_sha256, appliedEngagement.accepted_sha256], [copyNoticeRow.accepted_sha256, copyNoticeRow.expected_live_sha256], name);
