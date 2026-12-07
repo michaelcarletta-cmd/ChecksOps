@@ -35,7 +35,7 @@ columns and the function are a later change; no API, Lambda or SPA change is par
 In staging, where SQL 183 is applied (wave 75), the columns, the CHECK and the grants are held: the apply replaces only
 the function (payload source `'sql185'`) and rewrites the comments.
 
-**Status:** staging pin execute-authorized (wave 76); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 76, 2026-12-07, apply run 47733993178); staging acceptance: the staging apply under the owner's run approval ("Proceed with the SQL 185 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `5b9a734a-f122-47d4-aeda-814da6455e72`, 2026-12-07) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-07).** Run 47731238929 (main `ce27ac2a`, after executor inspect run 47730556802 and executor
 deploy run 47730909174 (executor CodeSha256 `Q0140Yqq…` -> `UTRpdz7B…`, RevisionId `635390bf…`)), under the owner's words
@@ -47,6 +47,36 @@ equal to the derived staging pre-state; intended `70cfeaac…`. Recorded in the 
 staging apply is a separate run after this pin is merged and the executor is redeployed carrying it; it replaces only the
 function (payload source) and the comments. The production pin stays pending. The staging pin's `commit` and the
 production pin's `staging_pin_commit` name the commit that added the file (`63b908f2`).
+
+**Staging executor refreshed and staging apply (2026-12-07).** The staging pin for SQL 185 (wave 76, PR #2236) merged as
+`7225c34d`. Executor inspect run 47733260668, then deploy run 47733571758 updated the staging guarded SQL executor
+(CodeSha256 `UTRpdz7B…` -> `qK5WLl7AbqjS3Icq3lDo9HUHrH+GvExKO1bnX7/Eiqo=`, RevisionId `aaacb7a1-8256-44ec-b24b-f4984984005a`).
+Apply run 47733993178 (job 146349642536, main `7225c34d`) under the owner's words "Proceed with the SQL 185 staging steps":
+`result` applied, `before_hash` `01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c` (equal to the pinned
+expected), `after_hash` `70cfeaac00b5121203c271b538347f6dfda3fd75987017d53cedebc95198679f` (the intended hash). Read-live
+run 47734344982: `already_applied` true, live `70cfeaac…`, `precondition_failures` `[]`, `prerequisites_missing` `[]`,
+`loss_draft_tracking_checksops_missing_grants` 0. Staging already had SQL 183's columns, CHECK and column grants, so this
+apply replaced only the function (payload source) and the comments. There is no separate staging record PR for SQL 185:
+these staging runs are recorded here and in the production pin's `staging_acceptance` by the production pin PR.
+
+**Production inspect (2026-12-07).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql185-loss-draft-inspection-progress-grants-production-apply.mjs --inspect`) through SSM
+`5b9a734a-f122-47d4-aeda-814da6455e72` (AWS-RunShellScript) on `i-0c35557c4e5385406` (under the owner's words "Run the SQL 185
+production inspect"; runner started from stopped with no command in progress at 02:20:56Z and stopped again at 02:21:33Z),
+main `7225c34d` (tarball sha256 `13667a4b6e19f55d7f88e626b2178c634266b4ca57209bb2b3ca0a0a1d3dc0f9`, checked by `sha256sum -c`
+on the runner, `SOURCE_COMMIT` matched, staged by `sql53-temporary-transfer.yml` run 47734820043): `ok` true, `read_only`
+true, `source_ok` true, `current_user` `checksops_admin`, `predecessors_applied` true: live
+`b3b4079b9e271165d7e5332104e9db5d54d83936ba67a9cdd5e79fb152885f0e` (the four columns, the CHECK and the function absent,
+`function_acl` `[]`: the derived production pre-state), predecessors `{}`, `definer_writes` ok for all 5,
+`loss_draft_tracking_checksops_missing_grants` 0, `prerequisites_missing` `[]`, `successors_applied` `[]`, `already_applied`
+false, `precondition_failures` `[]`, `apply_preconditions_met` false (no pre-state recorded yet). Production's pre-state is
+not staging's (staging had SQL 183's objects, `01831225…`), so the staging apply did not take production's transition; that
+transition (every object absent -> `70cfeaac…`) is covered on PostgreSQL 16 by `aws/tests/release-sql185-executor.test.mjs`
+and `aws/tests/sql185-loss-draft-inspection-progress-grants-pg.test.mjs`, and both environments end on the same intended
+fingerprint from the same file bytes. Recorded in the production pin with the staging apply (run 47733993178) as its staging
+acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in the pin's `authorization`).
+The owner merges the pin change; the apply runs only after that merge is on main and staged, under the owner's words for
+that run (phrase `ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS`). Nothing has been written in production.
 
 ## Fingerprint
 
