@@ -1,0 +1,15 @@
+{
+  "workstream_id": "claim-timeline-subject-api",
+  "authorization": "Pending owner review (2026-12-07). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Claim timeline subject (owner 2026-12-07: \"Each of these emails will be specific for each tenant, correct? The claim timeline subject should say something like \\\" Freedom Adjustment has shared your Claim Check Timeline for your claim with State Farm\\\" this should be specific to the tenant name, their client name, and the insurance company\"). homeowner.mjs runHomeownerLedgerSend sent \"Your claim timeline\" (pre-claim: \"Send us your insurance check\"). It now reads the tenant's name and the claim's insurance company (claims.insurance_company, else the claim's latest carrier_name on this tenant's checks) under a savepoint and sends claimTimelineSubject: \"<tenant> has shared your Claim Check Timeline for your claim with <insurer> - <client>\" (pre-claim: \"<tenant> - Send us your insurance check - <client>\"); a failed read rolls back to the savepoint and keeps a plain subject. The body, the link, the token rules and every other route are unchanged. The Mortgage Desk tracking link (mortgage-desk-esign.mjs) is unchanged. No SQL. No release-lock change. The read-only production overlay inspect must confirm the live bytes before any apply.",
+  "members": {
+    "homeowner.mjs": {
+      "live_sha256": "d7117e18fb42efb0ab6cf2b1847b2d57f22878927ceda5155d4165dcd1f442a2",
+      "accepted_sha256": "bb61b81780ff61032a89a0dc83d28e86b06da1ce0ddad824ef3f1dddcf32e544",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-homeowner-portal-signing-applied-manifest-2026-10-29.json"
+    }
+  }
+}

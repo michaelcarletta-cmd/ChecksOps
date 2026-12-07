@@ -32,6 +32,23 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Claim timeline subject (2026-12-07, planning only): homeowner.mjs REPLACE from the portal signing applied bytes; its own
+// test is at the end. It is the newest layer for homeowner.mjs: timelineSubjectMain is a member's bytes before that plan
+// (its live_sha256, else main's), and PLAN_HISTORY restates the plan as it stood before it (the row back on its previous
+// record), for the tests of earlier homeowner.mjs work. feePlanMain below reads through it.
+const TIMELINE_SUBJECT_REL = 'aws/tests/fixtures/production-claim-timeline-subject-api-manifest-2026-12-07.json';
+const TIMELINE_SUBJECT = JSON.parse(fs.readFileSync(path.join(ROOT, TIMELINE_SUBJECT_REL), 'utf8'));
+const timelineSubjectMain = (member) => TIMELINE_SUBJECT.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const timelineSubjectPre = (plan) => {
+  for (const [name, entry] of Object.entries(TIMELINE_SUBJECT.members)) {
+    if (plan.members[name]?.manifest !== TIMELINE_SUBJECT_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  return plan;
+};
+const PLAN_HISTORY = timelineSubjectPre(structuredClone(PLAN));
 // Fee plan agreement API (2026-12-07, planning only, intended for the guarded full-package rebuild): ADD
 // providers/onboarding/fee-plan-agreement.mjs and REPLACE providers/onboarding/handlers.mjs and providers/catalog.mjs from
 // main's bytes as their rows recorded them; no hold moves; its own test is at the end. feePlanMain is a member's bytes before
@@ -41,7 +58,7 @@ const API = path.join(ROOT, 'aws/functions/api');
 // first, so tests of earlier work read their rows and bytes through it as before.
 const FEE_PLAN_API_REL = 'aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json';
 const FEE_PLAN_API = JSON.parse(fs.readFileSync(path.join(ROOT, FEE_PLAN_API_REL), 'utf8'));
-const feePlanMain = (member) => (FEE_PLAN_API.members[member]?.operation === 'replace' ? FEE_PLAN_API.members[member].live_sha256 : sha(`aws/functions/api/${member}`));
+const feePlanMain = (member) => (FEE_PLAN_API.members[member]?.operation === 'replace' ? FEE_PLAN_API.members[member].live_sha256 : timelineSubjectMain(member));
 const feePlanPre = (plan) => {
   plan.order = plan.order.filter((name) => FEE_PLAN_API.members[name]?.operation !== 'add');
   for (const [name, entry] of Object.entries(FEE_PLAN_API.members)) {
@@ -1947,7 +1964,7 @@ test('the SQL 85 hold on mortgage-agent-compensation.mjs does not block homeowne
   // order (after this member, which is applied and whose SQL 85 is live), so the replay puts it back
   // before the mortgage member, where it stood when the SQL 85 hold was live.
   const PRE_HOMEOWNER = 'ea5224291c57ab367f511c75bc6e639fb9faeb04fe7139e27460c51ae3ea72b1';
-  assert.equal(PLAN.members['homeowner.mjs'].manifest, PORTAL_SIGNING_APPLIED_REL);
+  assert.equal(PLAN_HISTORY.members['homeowner.mjs'].manifest, PORTAL_SIGNING_APPLIED_REL);
   preApply.members['homeowner.mjs'].expected_live_sha256 = PRE_HOMEOWNER;
   preApply.order = preApply.order.filter((name) => name !== 'homeowner.mjs');
   preApply.order.splice(preApply.order.indexOf(MORTGAGE), 0, 'homeowner.mjs');
@@ -3212,7 +3229,7 @@ test('homeowner pre-claim upload: homeowner.mjs REPLACEs the live c51ea27a bytes
   // portal signing applied record names the row, and the planning manifest keeps the chain.
   const UPLOAD_STATUS_REL = 'aws/tests/fixtures/production-homeowner-upload-status-manifest-2026-10-29.json';
   const UPLOAD_STATUS_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, HOMEOWNER_UPLOAD_STATUS_APPLIED_REL), 'utf8')).members[MEMBER].accepted_sha256;
-  const row = PLAN.members[MEMBER];
+  const row = PLAN_HISTORY.members[MEMBER];
   assert.equal(row.operation, 'replace');
   assert.equal(row.manifest, PORTAL_SIGNING_APPLIED_REL);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, PORTAL_SIGNING_APPLIED_REL), 'utf8')).members[MEMBER].previous_manifest, PORTAL_SIGNING_REL);
@@ -3220,13 +3237,17 @@ test('homeowner pre-claim upload: homeowner.mjs REPLACEs the live c51ea27a bytes
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, PORTAL_SIGNING_REL), 'utf8')).members[MEMBER].live_sha256, UPLOAD_STATUS_APPLIED);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, UPLOAD_STATUS_REL), 'utf8')).members[MEMBER].previous_manifest, MANIFEST_REL);
   assert.equal(row.sql_before, SQL127_FILE);
-  assert.equal(row.accepted_sha256, sha(`aws/functions/api/${MEMBER}`));
+  assert.equal(row.accepted_sha256, timelineSubjectMain(MEMBER));
   assert.equal(row.expected_live_sha256, row.accepted_sha256);
   assert.notEqual(row.accepted_sha256, UPLOAD_STATUS_APPLIED);
   assert.notEqual(row.accepted_sha256, PRECLAIM);
   assert.notEqual(row.accepted_sha256, LIVE);
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const done = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: row.accepted_sha256 }) });
+  // (The claim timeline subject plan, 2026-12-07, planning only, moved the row on from those bytes: they are its expected
+  // live pre-state, READY to be replaced, and main's bytes are accepted.)
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: row.accepted_sha256 }) });
+  assert.equal(ready.state, PLAN.members[MEMBER].manifest === TIMELINE_SUBJECT_REL ? 'READY' : 'ALREADY_ACCEPTED');
+  const done = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: PLAN.members[MEMBER].accepted_sha256 }) });
   assert.equal(done.state, 'ALREADY_ACCEPTED');
   assert.equal(done.mutation, false);
   // Neither the upload status bytes, the pre-claim bytes nor the release bytes before them are an
@@ -4102,15 +4123,16 @@ test('Homeowner upload status: workflow-transitions.mjs and homeowner.mjs REPLAC
     assert.equal(readJson(previousRel).members[member].accepted_sha256, live, member);
     // Applied 2026-10-29: the row records main's bytes live and names the homeowner upload status
     // applied manifest; the planning manifest keeps the pre-apply state.
-    const row = PLAN.members[member];
+    // (Read through the claim timeline subject layer: PLAN_HISTORY, timelineSubjectMain.)
+    const row = PLAN_HISTORY.members[member];
     if (MOVED_ON[member]) {
       // The portal signing REPLACE started from the applied bytes (its planning manifest chains to the
       // applied manifest) and is applied: the row records main's bytes live and names its record.
-      assert.notEqual(sha(`aws/functions/api/${member}`), accepted, member);
+      assert.notEqual(timelineSubjectMain(member), accepted, member);
       assert.deepEqual(row, {
         operation: 'replace',
-        accepted_sha256: sha(`aws/functions/api/${member}`),
-        expected_live_sha256: sha(`aws/functions/api/${member}`),
+        accepted_sha256: timelineSubjectMain(member),
+        expected_live_sha256: timelineSubjectMain(member),
         sql_before: SQL127_FILE,
         manifest: PORTAL_SIGNING_APPLIED_REL,
       }, member);
@@ -5687,11 +5709,11 @@ test('Homeowner upload status 2026-10-29: workflow-transitions.mjs then homeowne
   const movedOn = new Set(['homeowner.mjs']);
   for (const member of MEMBERS) {
     const accepted = movedOn.has(member) ? applied.members[member].accepted_sha256 : sha(`aws/functions/api/${member}`);
-    const row = PLAN.members[member];
+    const row = PLAN_HISTORY.members[member];
     assert.deepEqual(applied.members[member], { live_sha256: accepted, accepted_sha256: accepted, operation: 'replace', previous_manifest: PLANNING_REL }, member);
     if (movedOn.has(member)) {
-      assert.equal(row.expected_live_sha256, sha(`aws/functions/api/${member}`), member);
-      assert.equal(row.accepted_sha256, sha(`aws/functions/api/${member}`), member);
+      assert.equal(row.expected_live_sha256, timelineSubjectMain(member), member);
+      assert.equal(row.accepted_sha256, timelineSubjectMain(member), member);
       assert.notEqual(row.accepted_sha256, accepted, member);
       assert.equal(row.manifest, PORTAL_SIGNING_APPLIED_REL, member);
     } else {
@@ -5709,7 +5731,7 @@ test('Homeowner upload status 2026-10-29: workflow-transitions.mjs then homeowne
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member };
     // The applied bytes are accepted live; homeowner.mjs (moved on, and applied again) is inspected at its
     // current accepted live bytes (the portal signing), and its upload status bytes are stale too.
-    const done = await run(inspect, { root: ROOT, inspectLive: movedOn.has(member) ? liveFor(member) : liveFor(member, { sha256: accepted }) });
+    const done = await run(inspect, { root: ROOT, inspectLive: movedOn.has(member) ? liveFor(member, { sha256: PLAN.members[member].accepted_sha256 }) : liveFor(member, { sha256: accepted }) });
     assert.equal(done.state, 'ALREADY_ACCEPTED', member);
     assert.equal(done.mutation, false, member);
     for (const other of movedOn.has(member) ? [planned.live_sha256, accepted] : [planned.live_sha256]) {
@@ -5932,7 +5954,7 @@ test('Homeowner portal signing: four REPLACEs held on SQL 127 (now recorded live
       live_sha256: live, accepted_sha256: accepted, operation: 'replace', ...(PREVIOUS[member] ? { previous_manifest: PREVIOUS[member] } : {}),
     }, member);
     if (PREVIOUS[member]) assert.equal(readJson(PREVIOUS[member]).members[member].accepted_sha256, live, member);
-    assert.deepEqual(PLAN.members[member], deskLibMoved
+    assert.deepEqual(PLAN_HISTORY.members[member], deskLibMoved
       ? { operation: 'replace', accepted_sha256: sha(`aws/functions/api/${member}`), expected_live_sha256: deskLibRowLive(member), sql_before: SQL156_FILE, manifest: SHARED_LIBRARY_APPLIED_REL }
       : { operation: 'replace', accepted_sha256: accepted, expected_live_sha256: accepted, sql_before: SQL127_FILE, manifest: PORTAL_SIGNING_APPLIED_REL }, member);
     if (deskLibMoved) assert.equal(deskLibMoved.previous_manifest, PORTAL_SIGNING_APPLIED_REL, member);
@@ -6008,8 +6030,8 @@ test('Homeowner portal signing record: homeowner-signing-integration.mjs, storag
     const accepted = deskLibApplied(member);
     assert.deepEqual(record.members[member], { live_sha256: accepted, accepted_sha256: accepted, operation: 'replace', previous_manifest: PORTAL_SIGNING_REL }, member);
     // (storage.mjs: applied again 2026-11-12, production run 43141692961: main's bytes expected live, that record named.)
-    assert.equal(PLAN.members[member].expected_live_sha256, deskLibRowLive(member), member);
-    assert.equal(PLAN.members[member].manifest, SHARED_LIBRARY.members[member] ? SHARED_LIBRARY_APPLIED_REL : PORTAL_SIGNING_APPLIED_REL, member);
+    assert.equal(PLAN_HISTORY.members[member].expected_live_sha256, deskLibRowLive(member), member);
+    assert.equal(PLAN_HISTORY.members[member].manifest, SHARED_LIBRARY.members[member] ? SHARED_LIBRARY_APPLIED_REL : PORTAL_SIGNING_APPLIED_REL, member);
     // The planning manifest keeps the pre-apply state.
     const planned = planning.members[member];
     assert.equal(planned.accepted_sha256, accepted, member);
@@ -13142,4 +13164,36 @@ test('Fee plan agreement API (2026-12-07, planning only): ADD providers/onboardi
     assert.equal(result.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, { replace: [name], add: [] }, name);
   }
+});
+
+test('Claim timeline subject (owner 2026-12-07, planning only): homeowner.mjs REPLACEs the portal signing applied bytes; no new import, no hold moves', async () => {
+  const MEMBER = 'homeowner.mjs';
+  const entry = TIMELINE_SUBJECT.members[MEMBER];
+  assert.equal(TIMELINE_SUBJECT.workstream_id, 'claim-timeline-subject-api');
+  assert.equal(TIMELINE_SUBJECT.deploy_authorized, false);
+  assert.match(TIMELINE_SUBJECT.authorization, /^Pending owner review \(2026-12-07\)\. Planning only/);
+  for (const text of ['Freedom Adjustment has shared your Claim Check Timeline for your claim with State Farm', 'claimTimelineSubject',
+    'savepoint', 'Mortgage Desk tracking link (mortgage-desk-esign.mjs) is unchanged', 'No SQL', 'No release-lock change']) {
+    assert.ok(TIMELINE_SUBJECT.notes.includes(text), text);
+  }
+  assert.deepEqual(Object.keys(TIMELINE_SUBJECT.members), [MEMBER]);
+  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: sha(`aws/functions/api/${MEMBER}`), operation: 'replace', previous_manifest: PORTAL_SIGNING_APPLIED_REL });
+  // It starts from the bytes the portal signing applied (production run 40979800002), which its row expected live.
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, PORTAL_SIGNING_APPLIED_REL), 'utf8')).members[MEMBER].accepted_sha256, entry.live_sha256);
+  assert.notEqual(entry.accepted_sha256, entry.live_sha256);
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: SQL127_FILE, manifest: TIMELINE_SUBJECT_REL });
+  assert.equal(PLAN.sql_prerequisites[SQL127_FILE]?.verified_live, true);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.ok(PLAN.notes.includes(`homeowner.mjs REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  assert.ok(PLAN.notes.includes(`Manifest ${TIMELINE_SUBJECT_REL}. Nothing deployed.`));
+  // Inspect: the applied bytes are READY to be replaced, main's bytes are accepted, anything else is a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(
+    run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: 'f'.repeat(64) }) }),
+    (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+  );
+  // No new module: main's imports are the ones the applied bytes already had.
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).filter((name) => !fs.existsSync(path.join(API, name))), []);
 });
