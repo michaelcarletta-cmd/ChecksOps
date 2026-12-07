@@ -35,7 +35,7 @@ Not changed: no table, column, constraint, index, trigger, policy, RLS setting, 
 by the apply. `/data/write`'s bare delete, the API route that calls the function, the S3 clean-up and the website's
 Delete button with its confirm step are a later change; no API, Lambda or SPA change is part of this pin.
 
-**Status:** staging pin execute-authorized (wave 77); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 77, 2026-12-07, apply run 47835261974); not applied in production. The production pin is pending.
 
 **Staging read-live (2026-12-07).** Run 47830492389 (main `328e3d77`, after executor inspect run 47829074332; executor deploy
 run 47829654891 refused with `STALE_PACKAGE` because the live executor already carried main's package and runtime, so
@@ -46,6 +46,13 @@ Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`,
 with wave 77 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged
 and the executor is redeployed carrying it. The production pin stays pending. The staging pin's `commit` and the
 production pin's `staging_pin_commit` name the commit that added the file (`55af5a59`).
+
+**Staging apply (2026-12-07).** After the staging pin change (#2241, merged to main as `0585f69b` on the owner's "Merge
+2241") and an executor refresh carrying it (inspect run 47834037761; deploy run 47834618593, executor CodeSha256
+`qK5WLl7A…` -> `SNGPgQ0e…`, RevisionId `a9cd48e2…`), apply run 47835261974 applied SQL 184 in staging (wave 77): receipt
+before `5703a0de…`, after `df0c41cc…` (the pin's intended). Read-live run 47835956261 then read the intended `df0c41cc…`
+(`already_applied` true, `precondition_failures` `[]`, the function `intended`). This is the production pin's staging
+acceptance; production's pre-state is read by the production inspect.
 
 ## Fingerprint
 
