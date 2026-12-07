@@ -935,6 +935,35 @@ export const handleHomeownerLedgerSignLink = async (event) => {
   };
 };
 
+/**
+ * The claim timeline invite subject (owner 2026-12-07: "Freedom Adjustment has shared your Claim Check Timeline for your
+ * claim with State Farm", specific to the tenant name, their client name and the insurance company). The pre-claim
+ * upload link names the tenant and the client too. Missing values fall back to plain words.
+ */
+export const claimTimelineSubject = ({ tenantName, carrier, clientName, preClaim = false } = {}) => {
+  const clean = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const tenant = clean(tenantName) || 'ChecksOps';
+  const client = clean(clientName);
+  const insurer = clean(carrier) && !/^unknown$/i.test(clean(carrier)) ? clean(carrier) : '';
+  const base = preClaim
+    ? `${tenant} - Send us your insurance check`
+    : `${tenant} has shared your Claim Check Timeline for your claim${insurer ? ` with ${insurer}` : ''}`;
+  return client ? `${base} - ${client}` : base;
+};
+
+/** The tenant's name and the claim's insurance company (the claim's, else its latest check's carrier) for the subject. */
+export const CLAIM_TIMELINE_SUBJECT_SQL = `SELECT t.name AS tenant_name,
+  (SELECT COALESCE(
+     NULLIF(trim(c.insurance_company), ''),
+     (SELECT NULLIF(trim(ci.carrier_name), '') FROM public.check_intake_items ci
+      WHERE ci.claim_id = c.id AND ci.tenant_id = t.id AND NULLIF(trim(ci.carrier_name), '') IS NOT NULL
+      ORDER BY ci.created_at DESC LIMIT 1))
+   FROM public.claims c WHERE c.id = $2::uuid) AS carrier
+FROM public.tenants t
+WHERE t.id = $1::uuid`;
+/** The pre-claim upload link has no claim: only the tenant's name. */
+export const PRE_CLAIM_SUBJECT_SQL = `SELECT t.name AS tenant_name, NULL::text AS carrier FROM public.tenants t WHERE t.id = $1::uuid`;
+
 export const runHomeownerLedgerSend = async ({
   client, mapping, body, spoof, send,
 }) => {
@@ -1061,10 +1090,28 @@ export const runHomeownerLedgerSend = async ({
       is_pre_claim: body.is_pre_claim === true,
       branding,
     });
+    // Best effort under a savepoint: a failed read leaves the plain subject and never fails the send.
+    let facts = {};
+    try {
+      await client.query('SAVEPOINT claim_timeline_subject');
+      facts = (claimId
+        ? await client.query(CLAIM_TIMELINE_SUBJECT_SQL, [tenantId, claimId])
+        : await client.query(PRE_CLAIM_SUBJECT_SQL, [tenantId])).rows[0] || {};
+      await client.query('RELEASE SAVEPOINT claim_timeline_subject');
+    } catch {
+      facts = {};
+      try { await client.query('ROLLBACK TO SAVEPOINT claim_timeline_subject'); } catch { /* not in a transaction */ }
+    }
+    const subject = claimTimelineSubject({
+      tenantName: facts.tenant_name,
+      carrier: facts.carrier,
+      clientName: homeownerName,
+      preClaim: body.is_pre_claim === true,
+    });
     const mailer = send || sendViaSesOrSink;
     await mailer({
       to: homeownerEmail,
-      subject: rendered.subject,
+      subject,
       html: rendered.html,
       text: rendered.text,
       from: branding.from,
