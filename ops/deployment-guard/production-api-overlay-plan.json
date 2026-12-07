@@ -249,6 +249,10 @@
     "aws/workflows/sql/180_push_notification_names.sql": {
       "verified_live": true,
       "evidence": "2026-12-05 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM e3ec5056-58fd-49a7-b085-6534de0e63ac, run 0ad783c7-381e-47f3-84bf-90a084db9c66, workstream prod-sql180-push-notification-names-20261205, main 9108287ee, one_use_id sql180-prod-4127d33e-f895-40df-a652-07124cfc8bf0, on the owner's \"Run the SQL 180 production apply, NAME_PUSH_NOTIFICATIONS\"): receipt before 9436ee7a…, after 99228e80… = the pin's intended, result applied; post-apply inspect already_applied true (SSM 569c5a0d-de52-4a96-92e3-7a684f0ed706; ops/production-sql-180-apply.md, ops/deployment-guard/sql180-push-notification-names-production-apply.json, record #2210, merged as 0e08d8ac1). Its predecessor SQL 176 is recorded live above. It adds the public trigger moov_invoices.aws_push_invoice_paid (absent in the pre-apply inspect; the receipt's unrelated catalog counts recorded 197 public triggers), which releases db-readonly-validate.mjs (sql_before SQL 180)."
+    },
+    "aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql": {
+      "verified_live": true,
+      "evidence": "2026-12-07 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM d7f3484a-ecf6-4a94-92a8-2ea7ff7fa76e, run 6019afd4-ba51-4c98-8131-ad1039090667, workstream prod-sql185-loss-draft-inspection-progress-grants-20261207, main 9644accee, one_use_id sql185-prod-0150ec53-b192-4dfb-994b-22137ccad550, on the owner's \"Run the SQL 185 production apply, ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS\"): receipt before b3b4079b…, after 70cfeaac… = the pin's intended, result applied; post-apply inspect already_applied true (SSM 640af954-2156-4c75-930f-ffb701c86a11; ops/production-sql-185-apply.md, ops/deployment-guard/sql185-loss-draft-inspection-progress-grants-production-apply.json, record #2238, merged as 48502bd32). It has no predecessor. It releases write-allowlist.mjs, write-check-workflow.mjs and workflow-rpc.mjs (sql_before SQL 185)."
     }
   },
   "order": [
