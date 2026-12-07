@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { choiceButtonClass } from "@/lib/ui/choiceButton";
 import { format } from "date-fns";
 import { MortgageContactCard } from "../MortgageContactCard";
+import { InspectionProgressCard } from "./InspectionProgressCard";
 import type { LossDraftRecord } from "@/hooks/queries/useLossDraft";
 import { useQueryClient } from "@tanstack/react-query";
 import { refreshCheckQueues } from "@/lib/checkQueueRefresh";
@@ -321,6 +322,16 @@ export function LossDraftActionsTab({ lossDraftId, draft, onChanged, onClosed }:
           lossDraftId={lossDraftId}
           servicerName={draft.mortgage_servicer}
         />
+
+        {(isMonitored || draft.inspection_date || draft.work_complete_pct != null) && (
+          <InspectionProgressCard
+            lossDraftId={lossDraftId}
+            draft={draft}
+            canSetProgress={canMoveChecks}
+            disabled={!isOpen}
+            onChanged={onChanged}
+          />
+        )}
 
         {draft.check_intake_item_id && (
           <EndorsedCheckUpload

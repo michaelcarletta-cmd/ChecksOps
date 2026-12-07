@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,8 +10,15 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
-import { Headset, Loader2 } from "lucide-react";
+import { Headset, Loader2, Undo2 } from "lucide-react";
 import { useMortgageDeskReturnAlert } from "@/hooks/useMortgageDeskReturnAlert";
+import { isAwsStaging } from "@/lib/awsStaging";
+import { queryKeys } from "@/lib/queryKeys";
+import {
+  LOSS_DRAFT_RETURN_NOTE_MAX,
+  returnLossDraftToMortgageAgent,
+  type MortgageDeskWriteClient,
+} from "@/lib/mortgageDeskWrites";
 
 type RpcCall = (name: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
 // link_second_mortgagee (SQL 148) is AWS-only, so it is not in the generated Supabase function types.
@@ -27,6 +34,8 @@ interface Props {
   claimId?: string | null;
   defaultMortgageCompany?: string | null;
   defaultLoanNumber?: string | null;
+  /** The loss draft this check belongs to: enables "Send back to agent" once the Desk completed it (SQL 185). */
+  lossDraftId?: string | null;
   className?: string;
 }
 
@@ -41,8 +50,13 @@ export function SendToMortgageDeskButton({
   claimId,
   defaultMortgageCompany,
   defaultLoanNumber,
+  lossDraftId,
   className,
 }: Props) {
+  const qc = useQueryClient();
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnNote, setReturnNote] = useState("");
+  const [returning, setReturning] = useState(false);
   const [open, setOpen] = useState(false);
   const [isSecond, setIsSecond] = useState(false);
   const [company, setCompany] = useState(defaultMortgageCompany ?? "");
@@ -125,6 +139,31 @@ export function SendToMortgageDeskButton({
   const hasTwo = activeRequests.length >= 2;
   const isOpen = request && openStatuses.includes(request.status);
   const isCompleted = request?.status === "completed";
+  const canReturnToAgent = isCompleted && !!lossDraftId && isAwsStaging();
+
+  async function sendBackToAgent() {
+    if (!lossDraftId || returning) return;
+    setReturning(true);
+    try {
+      const { error } = await returnLossDraftToMortgageAgent(
+        supabase as unknown as MortgageDeskWriteClient,
+        isAwsStaging(),
+        { lossDraftId, note: returnNote },
+      );
+      if (error) {
+        toast({ title: "Not sent back", description: error.message || "The request could not be reopened.", variant: "destructive" });
+        return;
+      }
+      toast({ title: "Sent back to the agent", description: "The same Mortgage Desk agent has the request again." });
+      setReturnOpen(false);
+      setReturnNote("");
+      qc.invalidateQueries({ queryKey: ["mortgage-desk-requests", checkIntakeItemId] });
+      qc.invalidateQueries({ queryKey: queryKeys.lossDraft.detail(lossDraftId) });
+      refetch();
+    } finally {
+      setReturning(false);
+    }
+  }
 
   async function submit() {
     if (!company.trim()) {
@@ -314,9 +353,58 @@ export function SendToMortgageDeskButton({
         <Headset className="h-3 w-3" />
         {isCompleted ? "Send to Mortgage Desk again" : "Send to Mortgage Desk"}
       </Button>
+      {canReturnToAgent && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs gap-1"
+          onClick={() => setReturnOpen(true)}
+          title="Reopen the completed request with the same agent"
+        >
+          <Undo2 className="h-3 w-3" />
+          Send back to agent
+        </Button>
+      )}
       {renderDialog()}
+      {canReturnToAgent && renderReturnDialog()}
     </>
   );
+
+  function renderReturnDialog() {
+    return (
+      <Dialog open={returnOpen} onOpenChange={(next) => { if (!returning) setReturnOpen(next); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Send back to the same agent</DialogTitle>
+            <DialogDescription>
+              Reopens the completed Mortgage Desk request
+              {request?.mortgage_company ? ` for ${request.mortgage_company}` : ""} with the agent who completed it.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="return-note">What still needs to be done</Label>
+            <Textarea
+              id="return-note"
+              value={returnNote}
+              maxLength={LOSS_DRAFT_RETURN_NOTE_MAX}
+              onChange={(e) => setReturnNote(e.target.value)}
+              placeholder="Optional note for the agent"
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setReturnOpen(false)} disabled={returning}>
+              Cancel
+            </Button>
+            <Button onClick={sendBackToAgent} disabled={returning}>
+              {returning && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
+              Send back
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   function renderDialog() {
     return (

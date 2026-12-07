@@ -24,6 +24,12 @@ export interface LossDraftRecord {
   check_received_date: string | null;
   check_received_back_date: string | null;
   monitoring_type: string;
+  /** SQL 185: the date the lender inspection is set for (Monitored Claims). */
+  inspection_date?: string | null;
+  /** SQL 185: % of the work complete, 0..100, entered by a member of the tenant. */
+  work_complete_pct?: number | null;
+  work_complete_updated_at?: string | null;
+  work_complete_updated_by?: string | null;
   tracking_number_sent: string | null;
   notes: string | null;
   check_intake_item_id: string | null;

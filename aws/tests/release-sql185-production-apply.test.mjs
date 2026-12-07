@@ -281,10 +281,12 @@ test('order: no predecessor, supersedes nothing; SQL 183\'s four columns, CHECK 
     'No API, Lambda or SPA change is part of this pin', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(value), value);
   }
-  // Nothing in the overlay plan waits on SQL 185.
+  // The Monitored Claims API plan (2026-12-07, planning only) holds write-allowlist.mjs, write-check-workflow.mjs and
+  // workflow-rpc.mjs on SQL 185. Its production apply is recorded (this pin's applied record) but is not a sql_prerequisites
+  // entry yet, so the production overlay refuses those three until a reviewed change records it.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL185_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /185_loss_draft_inspection_progress_grants/);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL185_FILE).sort(), ['workflow-rpc.mjs', 'write-allowlist.mjs', 'write-check-workflow.mjs']);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS']) {
     assert.ok(runbook.includes(value), value);

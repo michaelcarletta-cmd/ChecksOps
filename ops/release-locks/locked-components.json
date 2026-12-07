@@ -558,8 +558,8 @@
       "production_active": false,
       "environment": "unknown",
       "source": {
-        "git_sha": "d5418ab63cb9af8024c746c4393c0f801f15fd1d",
-        "tree_hash": "58188b9ae0118ba169817dcee4e58869eee880e9aca2f095380af0c240fd249a",
+        "git_sha": "ab4c8ac3418672fdae9f01ad76cac1538d374417",
+        "tree_hash": "b1dcd898304aef1df4c2bb34575617cd16b738b699aaa905bbac97a322b7d152",
         "merged": true,
         "merged_pr": null
       },
@@ -605,7 +605,7 @@
         "#350",
         "#310"
       ],
-      "notes": "Fail-closed metadata reconciliation only. The protected database/RLS tree advanced on merged main through reviewed Manager/CheckAlt and Claim Ledger changes, including PR #543. Classification remains UNVERIFIED. This records source drift only; it does not apply, reapply, rollback, or modify any database SQL, RLS policy, write allowlist behavior, or production database state."
+      "notes": "Fail-closed metadata reconciliation only. The protected database/RLS tree advanced on merged main through reviewed Manager/CheckAlt and Claim Ledger changes, including PR #543. Classification remains UNVERIFIED. This records source drift only; it does not apply, reapply, rollback, or modify any database SQL, RLS policy, write allowlist behavior, or production database state. The Monitored Claims API (2026-12-07, SQL 183/185 columns) retargets source.git_sha and tree_hash for write-allowlist.mjs only (loss_draft_tracking takes inspection_date and work_complete_pct; work_complete_updated_at and work_complete_updated_by are client-ignored and stamped by the API); nothing else in this entry changes."
     },
     "provider-secrets": {
       "id": "provider-secrets",

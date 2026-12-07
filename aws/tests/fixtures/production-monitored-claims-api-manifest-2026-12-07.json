@@ -1,0 +1,27 @@
+{
+  "workstream_id": "monitored-claims-api",
+  "authorization": "Pending owner review (2026-12-07). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Monitored Claims API (SQL 183 columns, SQL 185 grants and function; owner 2026-12-05: inspection date, % complete entered by the tenant, and return to the same Mortgage Desk agent). write-allowlist.mjs: loss_draft_tracking takes inspection_date and work_complete_pct; work_complete_updated_at and work_complete_updated_by are client-ignored. write-check-workflow.mjs: the loss_draft_tracking update checks inspection_date as a date and work_complete_pct as a whole number 0 to 100 (null clears it), refuses % complete from anyone who is not a member of the loss draft's tenant (not_authorized), and stamps work_complete_updated_by and work_complete_updated_at server-side. workflow-rpc.mjs: new safe write RPC loss_draft_return_to_mortgage_agent {p_loss_draft_id, p_note} (SAFE_WRITE_RPC_CLASSIFICATION safe_now) calling SQL 185's aws_loss_draft_return_to_mortgage_agent(uuid, text) as the signed-in user; its refusals become 4xx (not_authorized 403, invalid_note 400, loss_draft_has_no_check, loss_draft_closed, request_already_open, no_completed_request and agent_not_active 409) and a missing function 503. Three REPLACEs from their applied bytes, each held on SQL 185 (applied in production 2026-12-07, record #2238; it has no sql_prerequisites entry yet, so the production overlay refuses these rows until a reviewed change records it), each with its own guarded overlay run (staging, then production), in plan order. REPLACE write-allowlist.mjs 8c2a6886 -> 8065973d; workflow-rpc.mjs 72eed9c7 -> 0c3a9ed6; write-check-workflow.mjs e11a5a0e -> 4e1f0ac2. No member is added; no import changes. index.mjs is untouched. Planning only.",
+  "members": {
+    "write-allowlist.mjs": {
+      "live_sha256": "8c2a688652feec4bb97eb7032a0f5d3b6a1661a4d8e99c73f255ed6161a80e21",
+      "accepted_sha256": "8065973ded0c04da7663b468ed18440c791991d1fcd2a4bb706855fb241c362b",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-mortgage-desk-send-allowlist-applied-manifest-2026-11-10.json"
+    },
+    "write-check-workflow.mjs": {
+      "live_sha256": "e11a5a0ec86b43f67c320e8ec6ec09d4ca7e9c0392e2529b8a39d8574bc4ff78",
+      "accepted_sha256": "4e1f0ac2f89256e438104ee11bed1864505e9124d67831aba9eb0165e0904052",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-mortgage-desk-send-allowlist-applied-manifest-2026-11-10.json"
+    },
+    "workflow-rpc.mjs": {
+      "live_sha256": "72eed9c7108f77874b11c549ff39e2fc0205d54271eb1cfcd68f076e103ccb77",
+      "accepted_sha256": "0c3a9ed667e0f4de852f220a20e287d36b259c6d4f3926824aa48cdbed8fc9e1",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-desk-monitoring-relink-api-applied-manifest-2026-11-14.json"
+    }
+  }
+}

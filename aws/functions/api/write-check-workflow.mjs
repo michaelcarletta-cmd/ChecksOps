@@ -1159,12 +1159,33 @@ const executeLossDraft = async ({ client, mapping, op, values, filters }) => {
     }
     out.escrow_status = status;
   }
-  for (const column of ['check_sent_date', 'check_received_date', 'check_received_back_date', 'follow_up_date']) {
+  for (const column of ['check_sent_date', 'check_received_date', 'check_received_back_date', 'follow_up_date', 'inspection_date']) {
     if (column in values) {
       if (values[column] === null || values[column] === '') out[column] = null;
       else if (!DATE_RE.test(String(values[column]))) return { error: 'invalid_field', field: column };
       else out[column] = String(values[column]);
     }
+  }
+  // % work complete (SQL 183 / SQL 185): a whole number 0..100, or null to clear it. Whoever sets it is stamped
+  // server-side (work_complete_updated_by, work_complete_updated_at); the client cannot write the stamps.
+  if ('work_complete_pct' in values) {
+    const raw = values.work_complete_pct;
+    if (raw === null || raw === '') out.work_complete_pct = null;
+    else {
+      const pct = typeof raw === 'number' ? raw : (/^\d{1,3}$/.test(String(raw).trim()) ? Number(String(raw).trim()) : NaN);
+      if (!Number.isInteger(pct) || pct < 0 || pct > 100) return { error: 'invalid_field', field: 'work_complete_pct' };
+      out.work_complete_pct = pct;
+    }
+    // Entered by the tenant (owner 2026-12-05): a Mortgage Desk agent or another tenant who can see the row does not set it.
+    const member = (await client.query(
+      `SELECT 1 FROM public.tenant_users
+       WHERE user_id = $1::uuid AND tenant_id = $2::uuid
+       LIMIT 1`,
+      [mapping.application_user_id, looked.draft.tenant_id],
+    )).rows[0];
+    if (!member) return { error: 'not_authorized', field: 'work_complete_pct', message: 'Only a member of this company can set % complete' };
+    out.work_complete_updated_by = mapping.application_user_id;
+    out.work_complete_updated_at = new Date().toISOString();
   }
   if ('last_contact_at' in values) {
     if (values.last_contact_at === null || values.last_contact_at === '') out.last_contact_at = null;
@@ -1182,6 +1203,10 @@ const executeLossDraft = async ({ client, mapping, op, values, filters }) => {
     check_received_date: 'date',
     check_received_back_date: 'date',
     follow_up_date: 'date',
+    inspection_date: 'date',
+    work_complete_pct: 'smallint',
+    work_complete_updated_by: 'uuid',
+    work_complete_updated_at: 'timestamptz',
     last_contact_at: 'timestamptz',
   });
   built.params.push(looked.draft.id);

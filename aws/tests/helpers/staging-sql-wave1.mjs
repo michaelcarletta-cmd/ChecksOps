@@ -404,7 +404,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // deploy run 47730909174, CodeSha256 Q0140Yqq... -> UTRpdz7B...): already_applied false, precondition_failures [],
   // prerequisites_missing [], predecessors {}, SQL 183's columns, constraint and function in place (wave 75),
   // loss_draft_tracking_checksops_missing_grants 0. Equal to the derived staging pre-state.
-  sql185: Object.freeze({ wave: 76, approved: '2026-12-07', run: '47731238929', live: '01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c' }),
+  // Applied by run 47733993178 (main 7225c34d; receipt before 01831225..., after 70cfeaac... = intended; the production pin's
+  // staging_acceptance).
+  sql185: Object.freeze({ wave: 76, approved: '2026-12-07', run: '47731238929', live: '01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c', apply_run: '47733993178' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 

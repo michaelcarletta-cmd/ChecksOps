@@ -170,6 +170,10 @@ export const SAFE_WRITE_RPC_CLASSIFICATION = {
   // SQL 148: Send to Mortgage Desk, 2nd mortgagee. aws_link_second_mortgagee (SECURITY DEFINER, member
   // check) marks the 1st request 1 of 2 and the 2nd 2 of 2; no money, no provider.
   link_second_mortgagee: 'safe_now',
+  // SQL 185 (owner 2026-12-05, Monitored Claims): the tenant sends a completed Mortgage Desk request back to
+  // the same agent. aws_loss_draft_return_to_mortgage_agent (SECURITY DEFINER, member check) reopens it and
+  // audits the return; no money, no provider.
+  loss_draft_return_to_mortgage_agent: 'safe_now',
   // SQL 141 / SQL 165 (owner 2026-11-13, vendor payments): a member adds or removes a vendor payee by
   // Partner Code (aws_vendor_payee_add / aws_vendor_payee_remove, SECURITY DEFINER, member check, write
   // only tenant_vendor_payees) and lists its live payees (aws_vendor_payees_for_tenant, read only). No
@@ -216,6 +220,7 @@ export const SAFE_WRITE_RPCS = new Set([
   'apply_referral_code',
   SAVE_CLAIM_SETTLEMENT_BREAKDOWN,
   'link_second_mortgagee',
+  'loss_draft_return_to_mortgage_agent',
   'vendor_payee_add',
   'vendor_payee_remove',
   'vendor_payees_list',
@@ -1982,6 +1987,55 @@ const executeLinkSecondMortgagee = async ({ client, args }) => {
   return { data: result };
 };
 
+export const LOSS_DRAFT_RETURN_TO_AGENT_SQL = 'SELECT public.aws_loss_draft_return_to_mortgage_agent($1::uuid, $2::text) AS result';
+
+/** SQL 185's refusals, by token; anything else is rethrown (withIdentity answers it). */
+export const LOSS_DRAFT_RETURN_TO_AGENT_REFUSALS = Object.freeze({
+  not_authorized: { error: 'not_authorized', statusCode: 403, message: 'Only a member of this loss draft\'s company can send it back to the agent.' },
+  invalid_note: { error: 'invalid_field', field: 'p_note', statusCode: 400, message: 'The note can be at most 2000 characters.' },
+  loss_draft_has_no_check: { error: 'loss_draft_has_no_check', statusCode: 409, message: 'This loss draft has no linked check, so there is no Mortgage Desk request to return.' },
+  loss_draft_closed: { error: 'loss_draft_closed', statusCode: 409, message: 'The loss draft is closed (endorsing or final release complete).' },
+  request_already_open: { error: 'request_already_open', statusCode: 409, message: 'A Mortgage Desk request for this check is already open.' },
+  no_completed_request: { error: 'no_completed_request', statusCode: 409, message: 'There is no completed Mortgage Desk request to send back.' },
+  agent_not_active: { error: 'agent_not_active', statusCode: 409, message: 'The agent who completed this request is no longer active. Send it to the Mortgage Desk instead.' },
+});
+
+export const mapLossDraftReturnToAgentError = (error) => {
+  const message = String(error?.message || '');
+  for (const [token, refusal] of Object.entries(LOSS_DRAFT_RETURN_TO_AGENT_REFUSALS)) {
+    if (new RegExp(`^${token}\\b`).test(message)) return { ...refusal };
+  }
+  if (error?.code === '42883') {
+    // SQL 185 is not applied in this environment yet: nothing was changed.
+    return { error: 'return_to_agent_unavailable', statusCode: 503, message: 'Sending back to the agent is not available yet.' };
+  }
+  throw error;
+};
+
+/**
+ * Monitored Claims (owner 2026-12-05, SQL 185): the tenant sends the loss draft's completed Mortgage Desk
+ * request back to the agent who completed it. The function checks, as the verified sign-in, that the caller is
+ * a member of the loss draft's tenant, reopens the request with the same agent and audits it; tenants hold no
+ * UPDATE on mortgage_handling_requests, so the DEFINER is the only writer. A refusal aborts the transaction and
+ * the write wrapper rolls back every non-2xx result.
+ */
+const executeLossDraftReturnToAgent = async ({ client, args }) => {
+  const lossDraftId = arg(args, 'p_loss_draft_id', '_loss_draft_id', 'loss_draft_id');
+  if (!isUuid(lossDraftId)) return { error: 'invalid_uuid', field: 'p_loss_draft_id' };
+  const rawNote = arg(args, 'p_note', '_note', 'note');
+  if (rawNote != null && typeof rawNote !== 'string') return { error: 'invalid_field', field: 'p_note' };
+  const note = String(rawNote ?? '').trim();
+  if (note.length > 2000) return { ...LOSS_DRAFT_RETURN_TO_AGENT_REFUSALS.invalid_note };
+  let result;
+  try {
+    result = (await client.query(LOSS_DRAFT_RETURN_TO_AGENT_SQL, [String(lossDraftId), note])).rows?.[0]?.result;
+  } catch (error) {
+    return mapLossDraftReturnToAgentError(error);
+  }
+  if (!result || typeof result !== 'object') return { error: 'return_to_agent_failed' };
+  return { data: result };
+};
+
 export const VENDOR_PAYEE_ADD_SQL = 'SELECT public.aws_vendor_payee_add($1::uuid, $2::text) AS result';
 export const VENDOR_PAYEE_REMOVE_SQL = 'SELECT public.aws_vendor_payee_remove($1::uuid, $2::uuid) AS result';
 export const VENDOR_PAYEES_LIST_SQL = 'SELECT public.aws_vendor_payees_for_tenant($1::uuid) AS result';
@@ -2090,6 +2144,8 @@ export const executeSafeWriteRpc = async ({ client, mapping, name, args }) => {
       return executeApplyReferralCode({ client, args });
     case 'link_second_mortgagee':
       return executeLinkSecondMortgagee({ client, args });
+    case 'loss_draft_return_to_mortgage_agent':
+      return executeLossDraftReturnToAgent({ client, args });
     case 'vendor_payee_add':
       return executeVendorPayeeAdd({ client, args });
     case 'vendor_payee_remove':
