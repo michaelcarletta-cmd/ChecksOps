@@ -203,7 +203,7 @@ test('order: no predecessor, supersedes nothing; four tables, sixteen functions 
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_PARTNER_API_CONNECTIONS', 'tables[].identity']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* tooling built; staging and production pins pending \(`execute: false`\)\. Nothing applied or read\./);
+  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 79\); not applied anywhere\. The production pin is pending\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql187` \|/);
   assert.match(oneShot, /`sql185`, `sql186`, `sql187`\) \|/);

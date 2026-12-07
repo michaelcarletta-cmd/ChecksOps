@@ -56,9 +56,19 @@ in the file is reachable or sent until the later, separate steps: the API routes
 read checks and events) and the webhook sender (a Lambda on a schedule). No API, Lambda or SPA change is part of this
 pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that last authored the file (`333a66e9`).
+**Status:** staging pin execute-authorized (wave 79); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-07).** Run 47914382588 (main `30350f06`, after executor inspect run 47909442228 and executor
+deploy run 47910060128 at main `c21feb4a`, which added `sql/187_partner_api_connections.sql` and superseded the three
+release libraries, no collision), under the owner's words "start the staging executor deploy for SQL 187 once it merges"
+and "I approve the staging read-live for SQL 187": `already_applied` false, `precondition_failures` `[]`,
+`prerequisites_missing` `[]`, predecessors `{}`, all sixteen functions absent, every `definer_writes` relation ok.
+Live `2148616af3371d6cea67bcfe0597cc26d768c0d62d1238e370624c809284256d`, equal to the derived absent state; intended `501a8a7b…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 79) under the owner's "open the
+staging pin PR for SQL 187" (recorded with wave 79 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a
+separate run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending. The
+staging pin's `commit` and the production pin's `staging_pin_commit` name the commit that last authored the file
+(`333a66e9`).
 
 ## Engine change in this tooling
 

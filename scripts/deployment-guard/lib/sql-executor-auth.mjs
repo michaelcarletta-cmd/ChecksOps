@@ -4446,7 +4446,8 @@ export const AUTHORIZED_SQL186_SECOND_LOSS_DRAFT = Object.freeze({
 // partner API: four tables (partner_api_connections, partner_api_check_links, partner_api_events,
 // partner_api_rate_windows; RLS on, no policy, no grant), sixteen functions (four internal, twelve EXECUTE checksops)
 // and one AFTER UPDATE trigger on check_intake_items that queues the partner's events. No predecessor; supersedes
-// nothing. Pending until a reviewed pin change records a staging read-live (ops/production-sql-187-apply.md).
+// nothing. Staging apply authorized (wave 79) from staging read-live run 47914382588: every object absent, equal to the
+// derived absent state (ops/production-sql-187-apply.md).
 export const AUTHORIZED_SQL187_PARTNER_API_CONNECTIONS = Object.freeze({
   key: 'sql187',
   filename: 'aws/workflows/sql/187_partner_api_connections.sql',
@@ -4454,9 +4455,12 @@ export const AUTHORIZED_SQL187_PARTNER_API_CONNECTIONS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '333a66e9b3def29ad94b2d0b63ff8fdddf210109',
   source_sha256: '222429c44a50c1cbc9e758c39bfaf444dbd2f0bdbddee2c3d95e4c131ea9c6dd',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-07: staging apply (wave 79) from staging read-live run 47914382588',
+  execute: true,
+  // Staging read-live run 47914382588 (main 30350f06, executor deploy run 47910060128 after inspect run 47909442228):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors {}, all sixteen functions
+  // absent, every definer_writes relation ok. Equal to the derived absent state, releaseStateHash('sql187', {}).
+  expected_live_definition_sha256: '2148616af3371d6cea67bcfe0597cc26d768c0d62d1238e370624c809284256d',
   // Code-derived: releaseIntendedHash('sql187', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '501a8a7b86ad37d951dd54f2bc7b876cdb8c21b46f42cfd6b2fe4160fcf29fc0',
   // The sixteen functions the file creates, in file order.
