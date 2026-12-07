@@ -368,7 +368,26 @@ const feePlanBefore = (name, onMain) => {
 // API plan recorded it; feePlanRowPre applies it first.
 const FEE_CATALOG_RECON_MANIFEST = 'aws/tests/fixtures/production-fee-plan-catalog-reconciliation-manifest-2026-12-07.json';
 const FEE_CATALOG_RECON = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FEE_CATALOG_RECON_MANIFEST), 'utf8'));
-const feeCatalogReconRowPre = (row) => {
+// Production overlay record (2026-12-07): the applied REPLACE rows expect main's bytes and name their applied manifest.
+// overlayRecordRowPre reads such a row as planned (previous manifest's live bytes and name); it is the head of the chain.
+const OVERLAY_RECORDS = [
+  'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json',
+  'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json',
+  'aws/tests/fixtures/production-endorsement-request-subject-api-applied-manifest-2026-12-07.json',
+].map((rel) => [rel, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'))]);
+const overlayRecordRowPre = (row) => {
+  const record = row && OVERLAY_RECORDS.find(([rel]) => rel === row.manifest)?.[1];
+  if (!record) return row;
+  const found = Object.entries(record.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an applied overlay row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, `${name}: the record applied the planned bytes`);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const feeCatalogReconRowPre = (row0) => {
+  // (The production overlay record, which came later, is read back first.)
+  const row = overlayRecordRowPre(row0);
   if (!row || row.manifest !== FEE_CATALOG_RECON_MANIFEST) return row;
   const found = Object.entries(FEE_CATALOG_RECON.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a fee plan catalog reconciliation row names its manifest entry');
@@ -1057,7 +1076,8 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
     // (And the endorsement copy notice plan, 2026-11-18, planning only: the contractor payee applied bytes it moves on
     // from stand for main's, and the row is read as it stood before that plan.)
     // (Applied 2026-11-18, production run 44386297099: its applied record is read back to the plan it applied.)
-    let copyNoticeRow = overlay.members[name];
+    // (Applied 2026-12-07, production run 47920460086, recorded by the overlay record: read back to the subject plan first.)
+    let copyNoticeRow = overlayRecordRowPre(overlay.members[name]);
     // (And the endorsement email status plan, 2026-11-19, planning only: the copy notice applied bytes it moves on from
     // stand for main's, and the row is read as it stood before that plan.)
     // (Applied 2026-11-19, production run 44589744829: its applied record is read back to the plan it applied.)
@@ -4033,7 +4053,19 @@ test('Monitored Claims API (2026-12-07, SQL 185): its three REPLACEs go through 
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
     assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [entry.live_sha256, entry.live_sha256], `${name}: the previous manifest is an applied record`);
-    const row = overlay.members[name];
+    // The production record (2026-12-07) applied write-allowlist.mjs and workflow-rpc.mjs: their rows expect main's bytes and
+    // name the applied record; write-check-workflow.mjs keeps its planning row.
+    const committed = overlay.members[name];
+    const APPLIED = 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json';
+    if (name === 'write-check-workflow.mjs') assert.equal(committed.manifest, MONITORED_CLAIMS_API_MANIFEST, name);
+    else {
+      assert.deepEqual([committed.expected_live_sha256, committed.manifest], [entry.accepted_sha256, APPLIED], name);
+      const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, APPLIED), 'utf8'));
+      assert.equal(applied.deploy_authorized, false);
+      assert.deepEqual(applied.members[name], { live_sha256: entry.accepted_sha256, accepted_sha256: entry.accepted_sha256, operation: 'replace', previous_manifest: MONITORED_CLAIMS_API_MANIFEST }, name);
+    }
+    // Read as planned, before the overlay record.
+    const row = overlayRecordRowPre(committed);
     assert.deepEqual(row, {
       operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256,
       sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: MONITORED_CLAIMS_API_MANIFEST,

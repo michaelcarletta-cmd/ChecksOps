@@ -256,7 +256,9 @@ test('order: no predecessor; one new SECURITY DEFINER function with its ACL, not
   // now, and the row names that plan's manifest, which chains back to the desk monitoring and relink applied record.)
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL167_FILE), []);
   assert.equal(plan.members['workflow-rpc.mjs'].sql_before, 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql');
-  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json');
+  // (Applied 2026-12-07, production run 47919842756: the row names the Monitored Claims applied record, which chains to that plan.)
+  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json');
+  assert.equal(readJson('aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json');
   assert.equal(readJson('aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-desk-monitoring-relink-api-applied-manifest-2026-11-14.json');
   assert.equal(readJson('aws/tests/fixtures/production-desk-monitoring-relink-api-applied-manifest-2026-11-14.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-desk-set-monitoring-api-manifest-2026-11-14.json');
   if (COMMITTED.applied == null) assert.deepEqual(plan.sql_prerequisites[SQL167_FILE], { verified_live: false, evidence: null });

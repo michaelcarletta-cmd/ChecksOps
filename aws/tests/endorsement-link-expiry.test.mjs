@@ -241,6 +241,12 @@ test('overlay plan: the link expiry manifest stays as planned; production got it
   // (Applied 2026-11-23, production run 45290080896: the applied record is read back to the plan it applied.)
   // (And the endorsement request subject plan of 2026-12-07, planning only, moved it on from the engagement applied
   // bytes: read as it stood before that plan, those applied bytes standing for main's.)
+  // (Read before the 2026-12-07 production record, production run 47920460086, which named the applied record.)
+  if (row.manifest === 'aws/tests/fixtures/production-endorsement-request-subject-api-applied-manifest-2026-12-07.json') {
+    const applied = JSON.parse(read(row.manifest)).members[name];
+    assert.deepEqual([applied.live_sha256, row.expected_live_sha256], [row.accepted_sha256, row.accepted_sha256]);
+    row = { ...row, expected_live_sha256: JSON.parse(read(applied.previous_manifest)).members[name].live_sha256, manifest: applied.previous_manifest };
+  }
   if (row.manifest === 'aws/tests/fixtures/production-endorsement-request-subject-api-manifest-2026-12-07.json') {
     const subject = JSON.parse(read(row.manifest)).members[name];
     assert.deepEqual([subject.accepted_sha256, row.accepted_sha256, row.expected_live_sha256], [onMain, onMain, subject.live_sha256]);

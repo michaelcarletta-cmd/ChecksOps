@@ -336,8 +336,13 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const TENANT_FI_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json';
       const tenantFiKey = readJson(TENANT_FI_KEY_MANIFEST).members[member];
       assert.deepEqual([tenantFiKey.live_sha256, tenantFiKey.previous_manifest], [bu.accepted_sha256, BU_MANIFEST], member);
-      assert.equal(plan.members[member].expected_live_sha256, bu.accepted_sha256, `${member} expects the business unit bytes live`);
-      assert.equal(plan.members[member].manifest, TENANT_FI_KEY_MANIFEST, member);
+      // (Applied 2026-12-07 by the guarded overlay, production run 47915867131: the row now expects the tenant FI key bytes and
+      // names the applied record, which chains back to the tenant FI key plan.)
+      const TENANT_FI_KEY_APPLIED = 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json';
+      const applied = readJson(TENANT_FI_KEY_APPLIED).members[member];
+      assert.deepEqual([applied.live_sha256, applied.accepted_sha256, applied.previous_manifest], [tenantFiKey.accepted_sha256, tenantFiKey.accepted_sha256, TENANT_FI_KEY_MANIFEST], member);
+      assert.equal(plan.members[member].expected_live_sha256, tenantFiKey.accepted_sha256, `${member} expects the applied tenant FI key bytes live`);
+      assert.equal(plan.members[member].manifest, TENANT_FI_KEY_APPLIED, member);
     } else {
       assert.notEqual(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} pends the lockout REPLACE`);
     }

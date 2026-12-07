@@ -266,8 +266,12 @@ test('order: no predecessor, supersedes nothing; two columns and two CHECKs on c
   // (The Check Alt tenant FI key API plan, 2026-12-05, planning only, has since moved the row on from the business unit
   // bytes; it keeps the SQL 179 hold and its manifest chains back to the business unit one.)
   const registerRow = plan.members['providers/production/checkalt-register.mjs'];
-  assert.equal(registerRow.manifest, 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json');
-  assert.equal(readJson(registerRow.manifest).members['providers/production/checkalt-register.mjs'].previous_manifest, 'aws/tests/fixtures/production-checkalt-business-unit-api-manifest-2026-12-04.json');
+  // (Applied 2026-12-07 by the guarded overlay, production run 47915867131: the row names the applied record, which chains
+  // back to the tenant FI key plan.)
+  assert.equal(registerRow.manifest, 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json');
+  const fiKeyPlanned = readJson(registerRow.manifest).members['providers/production/checkalt-register.mjs'].previous_manifest;
+  assert.equal(fiKeyPlanned, 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json');
+  assert.equal(readJson(fiKeyPlanned).members['providers/production/checkalt-register.mjs'].previous_manifest, 'aws/tests/fixtures/production-checkalt-business-unit-api-manifest-2026-12-04.json');
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'SET_CHECKALT_BUSINESS_UNIT']) {
     assert.ok(runbook.includes(value), value);

@@ -63,7 +63,19 @@ const ENGAGEMENT_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-email-
 // The endorsement request subject plan (2026-12-07, planning only) moved the row on from the engagement applied bytes;
 // subjectPre reads the row as it stood before that plan (those applied bytes stand for main's).
 const SUBJECT_REL = 'aws/tests/fixtures/production-endorsement-request-subject-api-manifest-2026-12-07.json';
-const subjectPre = (plan) => {
+// (Read before the 2026-12-07 production record, production run 47920460086: the row then named the subject plan and
+// expected the engagement applied bytes.) subjectRecordPre puts it back before subjectPre reads it.
+const SUBJECT_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-request-subject-api-applied-manifest-2026-12-07.json';
+const subjectRecordPre = (plan) => {
+  const row = plan.members[HANDLER];
+  if (row?.manifest !== SUBJECT_APPLIED_REL) return plan;
+  const applied = JSON.parse(read(SUBJECT_APPLIED_REL)).members[HANDLER];
+  assert.deepEqual([applied.previous_manifest, applied.live_sha256, row.expected_live_sha256], [SUBJECT_REL, row.accepted_sha256, row.accepted_sha256]);
+  plan.members[HANDLER] = { ...row, expected_live_sha256: JSON.parse(read(SUBJECT_REL)).members[HANDLER].live_sha256, manifest: SUBJECT_REL };
+  return plan;
+};
+const subjectPre = (plan0) => {
+  const plan = subjectRecordPre(plan0);
   const row = plan.members[HANDLER];
   if (row?.manifest !== SUBJECT_REL) return plan;
   const entry = JSON.parse(read(SUBJECT_REL)).members[HANDLER];
