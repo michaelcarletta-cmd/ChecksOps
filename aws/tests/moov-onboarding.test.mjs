@@ -2669,7 +2669,7 @@ test('moov-fee-plan-agreement status: read-only view of the available plans and 
     assert.deepEqual(r.agreements, [{ agreement_id: 'agr_1', plan_id: PLAN_ID, name: 'ChecksOps Standard', description: null, status: 'active', accepted_on: '2026-12-07T00:00:00Z' }]);
     const moovCalls = fetch.calls.filter((c) => !c.url.endsWith('/oauth2/token'));
     assert.deepEqual(moovCalls.map((c) => `${c.method} ${new URL(c.url).pathname}`), [
-      `GET /accounts/${MOOV_ACCOUNT}/fee-plans`, `GET /accounts/${MOOV_ACCOUNT}/fee-plan-agreements`,
+      `GET /accounts/${PLATFORM_ID}/fee-plans`, `GET /accounts/${MOOV_ACCOUNT}/fee-plans`, `GET /accounts/${MOOV_ACCOUNT}/fee-plan-agreements`,
     ]);
     assert.equal(db.state.writes.length, 0, 'status writes nothing');
     assert.ok(!db.state.gucs.some((g) => String(g[0]).includes('request.moov_onboarding')), 'status never takes the onboarding writer flag');
@@ -2683,6 +2683,39 @@ test('moov-fee-plan-agreement status: read-only view of the available plans and 
 
     const bad = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action: 'delete' }, USERS.platformOwner, { db: makeDb(), fetch: moovFetch(feePlanRoutes()) });
     assert.equal(bad.error, 'unsupported_action');
+  });
+});
+
+test('moov-fee-plan-agreement: plans are the platform account\'s; a tenant account that lists none, or cannot list, still gets them', async () => {
+  await withEnv(BASE_ENV, async () => {
+    for (const tenantList of [{ body: [] }, { status: 403, body: { error: 'forbidden' } }]) {
+      resetMoovTokenCache();
+      const db = makeDb();
+      const fetch = moovFetch([
+        { match: /\/fee-plan-agreements$/, method: 'POST', body: AGREEMENT },
+        { match: /\/fee-plan-agreements$/, method: 'GET', body: [] },
+        { match: new RegExp(`/accounts/${PLATFORM_ID}/fee-plans$`), method: 'GET', body: [FEE_PLAN] },
+        { match: new RegExp(`/accounts/${MOOV_ACCOUNT}/fee-plans$`), method: 'GET', ...tenantList },
+      ]);
+      const status = await run('moov-fee-plan-agreement', { tenant_id: TENANT }, USERS.platformOwner, { db, fetch });
+      assert.equal(status.ok, true);
+      assert.deepEqual(status.plans.map((p) => p.plan_id), [PLAN_ID]);
+      const created = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action: 'create', plan_id: PLAN_ID, terms_acknowledged: true }, USERS.platformOwner, { db, fetch });
+      assert.equal(created.ok, true);
+      assert.equal(created.created, true);
+      const posts = feePlanPosts(fetch);
+      assert.equal(posts.length, 1);
+      assert.equal(new URL(posts[0].url).pathname, `/accounts/${MOOV_ACCOUNT}/fee-plan-agreements`, 'the agreement is the tenant account\'s');
+    }
+    // A plan both accounts list appears once; one only the tenant account lists is added.
+    resetMoovTokenCache();
+    const fetch = moovFetch([
+      { match: /\/fee-plan-agreements$/, method: 'GET', body: [] },
+      { match: new RegExp(`/accounts/${PLATFORM_ID}/fee-plans$`), method: 'GET', body: [FEE_PLAN] },
+      { match: new RegExp(`/accounts/${MOOV_ACCOUNT}/fee-plans$`), method: 'GET', body: [FEE_PLAN, { planID: OTHER_PLAN_ID, name: 'Other' }] },
+    ]);
+    const both = await run('moov-fee-plan-agreement', { tenant_id: TENANT }, USERS.platformOwner, { db: makeDb(), fetch });
+    assert.deepEqual(both.plans.map((p) => p.plan_id), [PLAN_ID, OTHER_PLAN_ID]);
   });
 });
 
