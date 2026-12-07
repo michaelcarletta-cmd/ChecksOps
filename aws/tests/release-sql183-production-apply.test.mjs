@@ -146,7 +146,7 @@ test('pin: the release pin shape, pending, in step with the staging pin, the one
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql183-loss-draft-inspection-progress-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql183-production-apply"\]/);
-  assert.match(rows, /sql181, sql182, sql183, sql184\)/);
+  assert.match(rows, /sql181, sql182, sql183, sql184, sql185\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql183-executor.test.mjs', 'aws/tests/release-sql183-production-apply.test.mjs', 'aws/tests/sql183-loss-draft-inspection-progress-pg.test.mjs']) {
@@ -178,8 +178,9 @@ test('order: no predecessor, supersedes nothing; four columns and a CHECK on los
     const [tbl, col] = bare.split('.');
     assert.ok(name.startsWith('column ') ? text.includes(`('${tbl}', '${col}')`) : text.includes(`'${name}'`), name);
   }
-  // No other release migration names the new objects.
-  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
+  // No other release migration names the new objects, except SQL 185: SQL 183's change for production's
+  // loss_draft_tracking grants (owner 2026-12-07, "Option 1"), the same objects.
+  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY && k !== 'sql185')) {
     const other = JSON.stringify(RELEASE_SQL_SPECS[key]);
     for (const name of ['work_complete_', 'inspection_date', 'aws_loss_draft_return_to_mortgage_agent']) assert.ok(!other.includes(name), `${key} ${name}`);
   }
@@ -201,7 +202,7 @@ test('order: no predecessor, supersedes nothing; four columns and a CHECK on los
   assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 75\); not applied anywhere\. The production pin is pending\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql183` \|/);
-  assert.match(oneShot, /`sql181`, `sql182`, `sql183`, `sql184`\) \|/);
+  assert.match(oneShot, /`sql181`, `sql182`, `sql183`, `sql184`, `sql185`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql183-loss-draft-inspection-progress-production-apply\.mjs --inspect/);
 });
 
