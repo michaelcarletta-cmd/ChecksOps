@@ -4,7 +4,7 @@
  * another mortgage to be handled by the mortgage agent. ..." (the Rossi check). release-sql90-97-executor.test.mjs runs
  * what every release key shares (SQL 186 included); this file covers what is new:
  *
- *   - the pin: pending (execute false, no pre-state), code-derived, selectable, packed, in step with the pending
+ *   - the pin: staging-authorized (wave 78) from staging read-live run 47860135138, code-derived, selectable, packed, in step with the pending
  *     production pin; the pinned commit authored the bytes; predecessor and supersedes SQL 166 (as SQL 150 for SQL 147),
  *     no superseded_intended_sha256 (SQL 166 has no object SQL 186 does not replace); the expected pre-state (SQL 166's
  *     function as SQL 166 left it, the new function absent, the Supabase index) derived from SQL 166's bytes;
@@ -60,7 +60,7 @@ import { EXECUTOR_PACK_MEMBERS } from '../../scripts/deployment-guard/sql-execut
 import { MIGRATIONS } from '../../scripts/deployment-guard/github-staging-sql-executor.mjs';
 import { READ_LIVE_EXPECTED_SENTINEL } from '../../scripts/deployment-guard/lib/sql-executor-read-live.mjs';
 import { importGuardedSqlExecutor } from './helpers/import-guarded-sql-executor.mjs';
-import { pendingPin } from './helpers/staging-sql-wave1.mjs';
+import { assertStagingPinState, pendingPin } from './helpers/staging-sql-wave1.mjs';
 import { pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
 import { deskMonitoringSchema } from './helpers/sql166-desk-monitoring-schema.mjs';
 import { DRAFT_NULL } from './helpers/sql134-loss-draft-schema.mjs';
@@ -188,7 +188,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 186 pending, code-derived, selectable, packed, in step with the pending production pin; predecessor and supersedes SQL 166; the derived pre-state', () => {
+test('pin: SQL 186 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor and supersedes SQL 166; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -199,10 +199,13 @@ test('pin: SQL 186 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql186-second-loss-draft');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending: nothing read or authorized yet.
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  // Staging apply authorized (owner approved 2026-12-07) from staging read-live run 47860135138: already_applied false,
+  // precondition_failures [], predecessors {"sql166": true}. It read the derived pre-state.
+  assertStagingPinState(assert, KEY, pin);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-07: staging apply (wave 78) from staging read-live run 47860135138');
+  assert.equal(pin.expected_live_definition_sha256, PRE);
+  assert.equal(pin.expected_live_definition_sha256, '083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd');
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.ok(RELEASE_STAGING_SQL_KEYS.includes(KEY));
   // The expected pre-state: SQL 166's function (derived from SQL 166's bytes), the new function absent and the Supabase
@@ -228,7 +231,8 @@ test('pin: SQL 186 pending, code-derived, selectable, packed, in step with the p
   for (const value of [PRE, pin.intended_replacement_sha256, pin.source_sha256]) assert.ok(runbook.includes(value), value);
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.match(runbook, /\*\*Status:\*\* tooling built; staging and production pins pending \(`execute: false`\)\. Nothing applied or read\./);
+  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 78\); not applied anywhere\. The production pin is pending\./);
+  assert.match(runbook, /\*\*Staging read-live \(2026-12-07\)\.\*\* Run 47860135138/);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);

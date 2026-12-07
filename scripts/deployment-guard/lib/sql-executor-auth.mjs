@@ -4414,8 +4414,8 @@ export const AUTHORIZED_SQL185_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS = Object.fr
 // company gets its own loss draft: idx_loss_draft_check_id redefined on (check, endorsement order), the new SECURITY
 // DEFINER public.aws_add_second_loss_draft(uuid, text, text) for tenant members, and SQL 166's
 // public.aws_mortgage_desk_set_monitoring(uuid, text) acting on the request's own mortgage company's loss draft.
-// Predecessor and supersedes SQL 166. Pending until a reviewed pin change records a staging read-live
-// (ops/production-sql-186-apply.md).
+// Predecessor and supersedes SQL 166. Staging apply authorized (wave 78) from staging read-live run 47860135138: SQL 166's
+// function, the new function absent and the Supabase index, equal to the derived pre-state (ops/production-sql-186-apply.md).
 export const AUTHORIZED_SQL186_SECOND_LOSS_DRAFT = Object.freeze({
   key: 'sql186',
   filename: 'aws/workflows/sql/186_second_loss_draft.sql',
@@ -4423,9 +4423,13 @@ export const AUTHORIZED_SQL186_SECOND_LOSS_DRAFT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '2b9c1b45c8518a5f1594d9b013b825adb3635de9',
   source_sha256: 'ac0508c0801da10aedf482bd93270b82b0b41a35abb83457cb035841289c1c91',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-07: staging apply (wave 78) from staging read-live run 47860135138',
+  execute: true,
+  // Staging read-live run 47860135138 (main a0ce6be5, executor deploy run 47854217614 after inspect run 47853520551):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors {"sql166": true},
+  // index_definitions supabase_20260309012836, other_per_check_unique_indexes 0, every definer_writes relation ok.
+  // Equal to the derived pre-state, releaseStateHash('sql186', releaseReplacedPreState('sql186') with SQL 166's function).
+  expected_live_definition_sha256: '083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd',
   // Code-derived: releaseIntendedHash('sql186', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '29e941b90b25c22afca657702ca158d748587f6b6f88930edf8f797113138f48',
   // The new function and SQL 166's, which the file replaces.
