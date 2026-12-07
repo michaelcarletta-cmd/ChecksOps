@@ -60,7 +60,20 @@ const EMAIL_STATUS_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-emai
 const ENGAGEMENT_REL = 'aws/tests/fixtures/production-endorsement-email-engagement-api-manifest-2026-11-23.json';
 const ENGAGEMENT_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-email-engagement-api-applied-manifest-2026-11-23.json';
 // engagementRecordPre reads the row as it stood before the email engagement apply (production run 45290080896).
-const engagementRecordPre = (plan) => {
+// The endorsement request subject plan (2026-12-07, planning only) moved the row on from the engagement applied bytes;
+// subjectPre reads the row as it stood before that plan (those applied bytes stand for main's).
+const SUBJECT_REL = 'aws/tests/fixtures/production-endorsement-request-subject-api-manifest-2026-12-07.json';
+const subjectPre = (plan) => {
+  const row = plan.members[HANDLER];
+  if (row?.manifest !== SUBJECT_REL) return plan;
+  const entry = JSON.parse(read(SUBJECT_REL)).members[HANDLER];
+  assert.equal(entry.previous_manifest, ENGAGEMENT_APPLIED_REL);
+  assert.equal(row.expected_live_sha256, entry.live_sha256);
+  plan.members[HANDLER] = { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  return plan;
+};
+const engagementRecordPre = (plan0) => {
+  const plan = subjectPre(plan0);
   const row = plan.members[HANDLER];
   if (row?.manifest !== ENGAGEMENT_APPLIED_REL) return plan;
   const applied = JSON.parse(read(ENGAGEMENT_APPLIED_REL)).members[HANDLER];
