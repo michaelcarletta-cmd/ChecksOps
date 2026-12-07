@@ -407,6 +407,11 @@ export const STAGING_WAVE1 = Object.freeze({
   // Applied by run 47733993178 (main 7225c34d; receipt before 01831225..., after 70cfeaac... = intended; the production pin's
   // staging_acceptance).
   sql185: Object.freeze({ wave: 76, approved: '2026-12-07', run: '47731238929', live: '01831225443d908ff4f894941976df80d437e060a1fa2b29d865d4864d848a5c', apply_run: '47733993178' }),
+  // Wave 77 (owner approved 2026-12-07, "Proceed with SQL 184 staging steps"): SQL 184, delete any cash job. Read at main
+  // 328e3d77 with the executor current (inspect run 47829074332; deploy run 47829654891 refused STALE_PACKAGE, the live
+  // executor already carrying main's package and runtime, nothing deployed): already_applied false, precondition_failures [],
+  // the function absent. Equal to the derived pre-state.
+  sql184: Object.freeze({ wave: 77, approved: '2026-12-07', run: '47830492389', live: '5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -418,7 +423,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-76 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-77 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */

@@ -35,9 +35,17 @@ Not changed: no table, column, constraint, index, trigger, policy, RLS setting, 
 by the apply. `/data/write`'s bare delete, the API route that calls the function, the S3 clean-up and the website's
 Delete button with its confirm step are a later change; no API, Lambda or SPA change is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`55af5a59`).
+**Status:** staging pin execute-authorized (wave 77); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-07).** Run 47830492389 (main `328e3d77`, after executor inspect run 47829074332; executor deploy
+run 47829654891 refused with `STALE_PACKAGE` because the live executor already carried main's package and runtime, so
+nothing was deployed), under the owner's words "Proceed with SQL 184 staging steps": `already_applied` false,
+`precondition_failures` `[]`, `prerequisites_missing` `[]`, predecessors `{}`, the function absent, every
+`definer_writes` relation ok, `cash_jobs_unexpected_references` 0. Live `5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc`, equal to the derived pre-state; intended `df0c41cc…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 77) under the same words (recorded
+with wave 77 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged
+and the executor is redeployed carrying it. The production pin stays pending. The staging pin's `commit` and the
+production pin's `staging_pin_commit` name the commit that added the file (`55af5a59`).
 
 ## Fingerprint
 

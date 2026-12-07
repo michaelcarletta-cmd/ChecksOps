@@ -4359,7 +4359,8 @@ export const AUTHORIZED_SQL183_LOSS_DRAFT_INSPECTION_PROGRESS = Object.freeze({
 // database change (SQL 184), plus the server change and a Delete button with a confirm step"). New SECURITY DEFINER
 // public.aws_delete_cash_job(uuid), EXECUTE checksops only: a member of the job's tenant deletes the job, its checks kept
 // and unlinked, its payments, line items and attachments deleted and kept in one audit_logs row. No table changes. No
-// predecessor. Pending until a reviewed pin change records a staging read-live (ops/production-sql-184-apply.md).
+// predecessor. Staging apply authorized (wave 77) from staging read-live run 47830492389: the function absent, equal to
+// the derived pre-state (ops/production-sql-184-apply.md).
 export const AUTHORIZED_SQL184_CASH_JOB_DELETE = Object.freeze({
   key: 'sql184',
   filename: 'aws/workflows/sql/184_cash_job_delete.sql',
@@ -4367,9 +4368,12 @@ export const AUTHORIZED_SQL184_CASH_JOB_DELETE = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '55af5a5921bea3706e75cfaf289bfbbd5b5740ba',
   source_sha256: 'aa2b282a367817e1921c24965194a0027cc9c3bc65c382d90393a6f81a8e4645',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-07: staging apply (wave 77) from staging read-live run 47830492389',
+  execute: true,
+  // Staging read-live run 47830492389 (main 328e3d77, executor current: inspect run 47829074332; deploy run 47829654891
+  // refused STALE_PACKAGE, nothing to deploy): already_applied false, precondition_failures [], the function absent.
+  // Equal to the derived pre-state, releaseStateHash('sql184', {}).
+  expected_live_definition_sha256: '5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc',
   // Code-derived: releaseIntendedHash('sql184', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a',
   // The one function the file creates.

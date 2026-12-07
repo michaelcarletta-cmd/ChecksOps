@@ -5,7 +5,7 @@
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 184 included); this file covers what is
  * new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
+ *   - the pin: staging-authorized (wave 77) from staging read-live run 47830492389, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
  *     authored the bytes; no predecessor, supersedes nothing; nothing names it;
  *   - the spec: one SECURITY DEFINER function (EXECUTE checksops and the owner), no table change, the seven relations it
  *     must reach past RLS and the reported count of foreign keys the file does not handle; pre- and post-conditions;
@@ -110,7 +110,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 184 pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; nothing names it', () => {
+test('pin: SQL 184 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor, supersedes nothing; nothing names it', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -121,11 +121,14 @@ test('pin: SQL 184 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql184-cash-job-delete');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending until a reviewed pin change records a staging read-live.
+  // Staging apply authorized (owner approved 2026-12-07) from staging read-live run 47830492389: already_applied false,
+  // precondition_failures [], predecessors {}. It read the derived pre-state (the function absent).
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-07: staging apply (wave 77) from staging read-live run 47830492389');
+  assert.equal(pin.expected_live_definition_sha256, ABSENT);
+  assert.equal(pin.expected_live_definition_sha256, '5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc');
+  assert.match(fs.readFileSync(path.join(ROOT, 'ops/production-sql-184-apply.md'), 'utf8'), /read-live \(2026-12-07\)\.\*\* Run 47830492389/);
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(ABSENT, pin.intended_replacement_sha256);
   assert.ok(RELEASE_STAGING_SQL_KEYS.includes(KEY));
@@ -352,8 +355,11 @@ test('PostgreSQL 16: SQL 184 through the executor: the absent state as derived, 
     await admin.query('DROP TABLE public.sql184_other');
     assert.equal((await inspect()).release_sql_inspect.counts?.[COUNT], 0);
 
-    // The committed pin is pending: it cannot apply (and neither can a pended copy with the pre-state).
-    assert.equal((await handlerFor(connect)(releaseEvent({ expected_live_definition_sha256: ABSENT }))).ok, false);
+    // The committed staging pin is authorized on exactly this pre-state (wave 77, read-live run 47830492389).
+    const committed = await inspect();
+    assert.equal(committed.pin_executable, true);
+    assert.equal(committed.apply_preconditions_met, true);
+    // A pending pin cannot apply: a pending copy of the committed pin (the committed pin is staging-authorized, wave 77).
     const pendingCopy = pendingPin({ ...PINS[KEY], expected_live_definition_sha256: ABSENT });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy, expected_live_definition_sha256: ABSENT }))).ok, false);
     // A function of another shape under the same name: another pre-state; drift refuses the recorded one.
