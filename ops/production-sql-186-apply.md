@@ -42,9 +42,18 @@ apply (the index is rebuilt). The API route that calls the new function, the che
 the check screens listing both and the upload form saving the 2nd name are later changes; no API, Lambda or SPA change
 is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`2b9c1b45`).
+**Status:** staging pin execute-authorized (wave 78); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-07).** Run 47860135138 (main `a0ce6be5`, after executor inspect run 47853520551 and executor
+deploy run 47854217614, which added `sql/186_second_loss_draft.sql` and superseded the three release libraries, no
+collision), under the owner's words "SQL 186 staging executor deploy" and "Run the SQL 186 staging read-live":
+`already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, predecessors `{"sql166": true}`,
+`index_definitions` `supabase_20260309012836`, `other_per_check_unique_indexes` 0, every `definer_writes` relation ok.
+Live `083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd`, equal to the derived pre-state; intended `29e941b9…`.
+Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`, wave 78) under the owner's "Open the pin
+PR" (recorded with wave 78 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this
+pin is merged and the executor is redeployed carrying it. The production pin stays pending. The staging pin's `commit`
+and the production pin's `staging_pin_commit` name the commit that added the file (`2b9c1b45`).
 
 ## Fingerprint
 
