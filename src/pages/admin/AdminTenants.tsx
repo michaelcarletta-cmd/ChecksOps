@@ -41,6 +41,7 @@ import { ComplianceSettings } from "@/components/settings/ComplianceSettings";
 import { AdminReferralDashboard, REFERRAL_OVERVIEW_QUERY_KEY, fetchReferralOverview } from "@/components/settings/AdminReferralDashboard";
 import { PlatformAnnouncementsManager } from "@/components/admin/PlatformAnnouncementsManager";
 import { MortgageAgentsPanel } from "@/components/admin/MortgageAgentsPanel";
+import { TenantFeePlanAgreementCard } from "@/components/admin/TenantFeePlanAgreementCard";
 import { MortgageDeskOversightPanel } from "@/components/admin/MortgageDeskOversightPanel";
 import { TenantProBadgeManagement } from "@/components/settings/TenantProBadgeManagement";
 
@@ -407,6 +408,7 @@ function TenantDetail({ tenant, onBack, onUpdated }: { tenant: Tenant; onBack: (
           </TabsContent>
           <TabsContent value="integrations" className="mt-6 space-y-6">
             <TenantMoovIdentityCard tenantId={tenant.id} tenantName={tenant.name} />
+            <TenantFeePlanAgreementCard key={`fee-plan-${tenant.id}`} tenantId={tenant.id} tenantName={tenant.name} />
             <CheckAltTenantAccountCard key={tenant.id} tenantId={tenant.id} tenantName={tenant.name} />
           </TabsContent>
           <TabsContent value="billing" className="mt-6 space-y-6">
