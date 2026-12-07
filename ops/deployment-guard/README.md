@@ -144,6 +144,7 @@ node scripts/deployment-guard/sql182-claim-settlements-supplement-expected-produ
 node scripts/deployment-guard/sql183-loss-draft-inspection-progress-production-apply.mjs --inspect   # loss_draft_tracking inspection_date and work_complete_* columns; aws_loss_draft_return_to_mortgage_agent (same agent)
 node scripts/deployment-guard/sql184-cash-job-delete-production-apply.mjs --inspect   # aws_delete_cash_job (a tenant member deletes any cash job; checks kept, unlinked)
 node scripts/deployment-guard/sql185-loss-draft-inspection-progress-grants-production-apply.mjs --inspect   # SQL 183's inspection date, % complete and return-to-agent, for production's loss_draft_tracking grants
+node scripts/deployment-guard/sql186-second-loss-draft-production-apply.mjs --inspect   # a check's 2nd mortgage company gets its own loss draft (index on check and order, aws_add_second_loss_draft, SQL 166's set_monitoring per mortgage company)
 # Production SQL 71, 77-89 and 90-102 on the runner, one invocation (ops/production-sql-one-shot.md)
 node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql80 --phase inspect ...
 node scripts/deployment-guard/verify-live.mjs --input path/to/live.json

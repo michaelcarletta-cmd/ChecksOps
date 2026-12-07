@@ -399,8 +399,9 @@ test('engine: an index redefined in place is accepted only at a replaced definit
   for (const key of ['sql98', 'sql147']) assert.throws(() => releaseReplacedPreState(key), /covers only new functions and indexes redefined in place/, key);
 
   // Specs without replaces: SQL 98's index entry keeps added_indexes_absent_or_intended, and no report gains
-  // index_definitions.
-  for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
+  // index_definitions. SQL 186 is the second spec to redefine an index in place (idx_loss_draft_check_id); its own
+  // tests cover it (release-sql186-executor.test.mjs).
+  for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY && k !== 'sql186')) {
     assert.ok(!(RELEASE_SQL_SPECS[key].indexes || []).some((i) => i.replaces), key);
     assert.equal(Object.hasOwn(releaseSqlReport(key, {}, null), 'index_definitions'), false, key);
   }

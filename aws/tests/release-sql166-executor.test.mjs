@@ -7,7 +7,7 @@
  *
  *   - the pin: staging-authorized (wave 58) from staging read-live run 43623201872 (applied in staging by run 43627727453), code-derived,
  *     selectable, packed, in step with the production pin (applied 2026-11-14 from production's own pre-state, retired); the pinned commit
- *     authored the bytes; no predecessor, supersedes nothing; nothing names it;
+ *     authored the bytes; no predecessor, supersedes nothing; only SQL 186 names it (predecessor, supersedes, replaces the function);
  *   - the file and spec: one new SECURITY DEFINER function behind SQL 122's aws_mortgage_desk_working_request (in
  *     progress only), refused without a loss draft or on a closed one, three writes (the monitoring type, the audit row,
  *     one check message); the prerequisite block, the REVOKEs and GRANT EXECUTE TO checksops, nothing else; pre- and
@@ -151,14 +151,15 @@ test('pin: SQL 166 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual([...pin.function_identities], spec.functions.map((fn) => fn.identity));
   assert.deepEqual(spec.predecessors, []);
   for (const absent of ['supersedes', 'runs_before', 'refuse_after', 'production_only']) assert.equal(spec[absent], undefined, absent);
-  // Nothing supersedes, refuses after or depends on SQL 166, and no other release migration touches its function.
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
-    || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
+  // Only SQL 186 (the second loss draft) supersedes and depends on SQL 166: it replaces aws_mortgage_desk_set_monitoring
+  // to match one loss draft per mortgagee. Nothing refuses after SQL 166, and no other release migration touches its function.
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)), ['sql186']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql186']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)), []);
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
-    for (const identity of IDENTITIES) assert.ok(!touched.includes(identity), `${key} ${identity}`);
+    for (const identity of IDENTITIES) assert.equal(touched.includes(identity), key === 'sql186', `${key} ${identity}`);
   }
   const prod = productionPin();
   assert.equal(prod.migration, KEY);

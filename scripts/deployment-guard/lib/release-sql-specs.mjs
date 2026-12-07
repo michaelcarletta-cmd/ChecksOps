@@ -12213,6 +12213,150 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.loss_draft_tracking"
     ]
   },
+  // SQL 186 (owner 2026-12-07: "Users need to be able to add another mortgage to be handled by the mortgage agent. I
+  // uploaded a check for Rossi and checked off that there are two mortgage companies, but only one is showing up for the
+  // mortgage agent to contact. ..."; setup: "Start the SQL 186 setup PR"; tooling: "Start the SQL 186 tooling PR"): a
+  // check's 2nd mortgage company gets its own loss draft. Three objects:
+  //   - public.idx_loss_draft_check_id redefined in place, same name (as SQL 148 for the Mortgage Desk's
+  //     mortgage_handling_requests_one_open_per_check): UNIQUE (check_intake_item_id, COALESCE(endorsement_order, 1))
+  //     WHERE check_intake_item_id IS NOT NULL, replacing the Supabase definition (20260309012836, one loss draft per
+  //     check). The index must be live as one of the two; absent or any other definition refuses (the file refuses
+  //     another with sql186_unexpected_index). extra_preconditions no_other_per_check_unique_index with this table's
+  //     count (the file's sql186_other_per_check_unique);
+  //   - the new SECURITY DEFINER public.aws_add_second_loss_draft(uuid, text, text) (EXECUTE checksops and the owner);
+  //   - SQL 166's public.aws_mortgage_desk_set_monitoring(uuid, text), CREATE OR REPLACE with the same attributes and
+  //     ACL and SQL 166's body with one change (the loss draft of the request's own endorsement order). Predecessor and
+  //     supersedes SQL 166 (as SQL 150 for SQL 147): both databases carry SQL 166 (applied in staging, wave 58, and in
+  //     production 2026-11-14), so the expected pre-state is SQL 166's function as SQL 166 left it, the new function
+  //     absent and the index at the Supabase definition; no superseded_intended_sha256 (SQL 166 has no other object).
+  // definer_writes: the six relations the file's sql186_definer_cannot_reach check names. No table, column, policy,
+  // grant or trigger change.
+  sql186: {
+    "key": "sql186",
+    "label": "SQL 186",
+    "choice": "sql186-second-loss-draft",
+    "production_pin_rel": "ops/deployment-guard/sql186-second-loss-draft-production-apply.json",
+    "script": "sql186-second-loss-draft-production-apply",
+    "prerequisites": [
+      "public.loss_draft_tracking",
+      "public.check_intake_items",
+      "public.loss_draft_audit_log",
+      "public.check_audit_log",
+      "public.mortgage_handling_requests",
+      "public.check_messages",
+      "public.aws_is_tenant_member(uuid)",
+      "public.aws_mortgage_desk_working_request(uuid, text[])",
+      "public.aws_mortgage_desk_set_monitoring(uuid, text)",
+      "auth.uid()",
+      "role checksops",
+      "column public.loss_draft_tracking.id",
+      "column public.loss_draft_tracking.claim_id",
+      "column public.loss_draft_tracking.check_intake_item_id",
+      "column public.loss_draft_tracking.mortgage_servicer",
+      "column public.loss_draft_tracking.loan_number",
+      "column public.loss_draft_tracking.escrow_status",
+      "column public.loss_draft_tracking.monitoring_type",
+      "column public.loss_draft_tracking.total_escrowed",
+      "column public.loss_draft_tracking.draw_amount_requested",
+      "column public.loss_draft_tracking.draw_amount_released",
+      "column public.loss_draft_tracking.holdback_amount",
+      "column public.loss_draft_tracking.draw_stage",
+      "column public.loss_draft_tracking.created_by",
+      "column public.loss_draft_tracking.updated_at",
+      "column public.loss_draft_tracking.endorsement_order",
+      "column public.loss_draft_tracking.predecessor_loss_draft_id",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.loss_draft_audit_log.loss_draft_id",
+      "column public.loss_draft_audit_log.action",
+      "column public.loss_draft_audit_log.actor_id",
+      "column public.loss_draft_audit_log.amount",
+      "column public.loss_draft_audit_log.notes",
+      "column public.loss_draft_audit_log.old_values",
+      "column public.loss_draft_audit_log.new_values",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.tenant_id",
+      "column public.check_audit_log.actor_id",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_data",
+      "column public.mortgage_handling_requests.id",
+      "column public.mortgage_handling_requests.check_intake_item_id",
+      "column public.mortgage_handling_requests.endorsement_order",
+      "column public.check_messages.id",
+      "column public.check_messages.check_id",
+      "column public.check_messages.sender_id",
+      "column public.check_messages.body",
+      "column public.check_messages.is_deleted",
+      "column public.check_messages.created_at"
+    ],
+    "predecessors": [
+      "sql166"
+    ],
+    "supersedes": [
+      "sql166"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_add_second_loss_draft(uuid, text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_mortgage_desk_set_monitoring(uuid, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "indexes": [
+      {
+        "table": "public.loss_draft_tracking",
+        "name": "idx_loss_draft_check_id",
+        "def": "CREATE UNIQUE INDEX idx_loss_draft_check_id ON public.loss_draft_tracking USING btree (check_intake_item_id, COALESCE(endorsement_order, 1)) WHERE (check_intake_item_id IS NOT NULL)",
+        "replaces": [
+          {
+            "label": "supabase_20260309012836",
+            "def": "CREATE UNIQUE INDEX idx_loss_draft_check_id ON public.loss_draft_tracking USING btree (check_intake_item_id) WHERE (check_intake_item_id IS NOT NULL)"
+          }
+        ]
+      }
+    ],
+    "extra_preconditions": [
+      "no_other_per_check_unique_index"
+    ],
+    "counts": {
+      "other_per_check_unique_indexes": {
+        "requires": [
+          "public.loss_draft_tracking"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class c ON c.oid = i.indexrelid WHERE i.indrelid = pg_catalog.to_regclass('public.loss_draft_tracking') AND i.indisunique AND i.indisvalid AND i.indnkeyatts = 1 AND i.indexprs IS NULL AND i.indkey[0] = (SELECT a.attnum FROM pg_catalog.pg_attribute a WHERE a.attrelid = i.indrelid AND a.attname = 'check_intake_item_id' AND NOT a.attisdropped) AND c.relname <> 'idx_loss_draft_check_id'"
+      }
+    },
+    "definer_writes": [
+      "public.check_audit_log",
+      "public.check_intake_items",
+      "public.check_messages",
+      "public.loss_draft_audit_log",
+      "public.loss_draft_tracking",
+      "public.mortgage_handling_requests"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

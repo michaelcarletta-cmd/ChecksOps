@@ -209,7 +209,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-11-14
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql166-mortgage-desk-set-monitoring-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql166-production-apply"\]/);
-  assert.match(rows, /sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185\)/);
+  assert.match(rows, /sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql166-executor.test.mjs', 'aws/tests/release-sql166-production-apply.test.mjs', 'aws/tests/sql166-mortgage-desk-set-monitoring-pg.test.mjs']) {
@@ -232,9 +232,10 @@ test('order: no predecessor; one new SECURITY DEFINER function with its ACL, not
   }
   assert.deepEqual(spec.definer_writes, ['public.check_messages', 'public.loss_draft_audit_log', 'public.loss_draft_tracking', 'public.mortgage_handling_requests']);
   for (const absent of ['tables', 'views', 'policies', 'table_privileges', 'column_acl', 'dropped_functions', 'acl_functions', 'indexes', 'added_columns', 'constraints', 'triggers', 'altered_relations', 'altered_columns']) assert.equal(spec[absent], undefined, absent);
-  // No other release migration defines or touches this function.
+  // No other release migration defines or touches this function, except SQL 186 (the second loss draft), which supersedes
+  // SQL 166 and replaces it.
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
-    for (const fn of IDENTITIES) assert.ok(!JSON.stringify(RELEASE_SQL_SPECS[key]).includes(fn.replace(/\(.*$/, '(')), `${key} ${fn}`);
+    for (const fn of IDENTITIES) assert.equal(JSON.stringify(RELEASE_SQL_SPECS[key]).includes(fn.replace(/\(.*$/, '(')), key === 'sql186', `${key} ${fn}`);
   }
   assert.match(COMMITTED.order_note, /^No predecessor\. SQL 166 adds one SECURITY DEFINER function and replaces nothing/);
   for (const text of ['"Mortgage agent needs to be able to change the claim from monitor to not monitored', 'loss_draft_closed', 'escrow_or_draws_recorded',
@@ -267,7 +268,7 @@ test('order: no predecessor; one new SECURITY DEFINER function with its ACL, not
   assert.match(runbook, /\*\*Production inspect \(2026-11-14\)\.\*\* Read-only `--inspect` through SSM `6b4e6de5-3548-4477-927c-bcbda4a11391`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql166` \|/);
-  assert.match(oneShot, /`sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`\) \|/);
+  assert.match(oneShot, /`sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql166-mortgage-desk-set-monitoring-production-apply\.mjs --inspect/);
 });
 
