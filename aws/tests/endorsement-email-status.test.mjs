@@ -336,6 +336,28 @@ test('only the page load records an open: signing and declining do not', () => {
   assert.ok(handler.indexOf('isResendWebhookEvent(event)') < handler.indexOf('PUBLIC_ENDORSEMENT_ACTIONS.has'));
 });
 
+// The endorsement request subject plan (2026-12-07, planning only) moved check-endorsement.mjs on from the engagement
+// applied bytes. beforeSubjectPlan reads the overlay plan's row as it stood before that plan and gives the bytes it moved
+// on from (which stand for main's in the older plan tests below); the committed plan still resolves main's bytes.
+const SUBJECT_REL = 'aws/tests/fixtures/production-endorsement-request-subject-api-manifest-2026-12-07.json';
+const beforeSubjectPlan = async () => {
+  const { createHash } = await import('node:crypto');
+  const path = await import('node:path');
+  const root = path.resolve(new URL('../..', import.meta.url).pathname);
+  const read = (rel) => fs.readFileSync(path.join(root, rel));
+  const name = 'check-endorsement.mjs';
+  const plan = JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json'));
+  let onMain = createHash('sha256').update(read(`aws/functions/api/${name}`)).digest('hex');
+  const row = plan.members[name];
+  if (row.manifest === SUBJECT_REL) {
+    const entry = JSON.parse(read(SUBJECT_REL)).members[name];
+    assert.deepEqual([entry.accepted_sha256, row.accepted_sha256, row.expected_live_sha256], [onMain, onMain, entry.live_sha256]);
+    onMain = entry.live_sha256;
+    plan.members[name] = { ...row, accepted_sha256: onMain, expected_live_sha256: onMain, manifest: entry.previous_manifest };
+  }
+  return { plan, onMain };
+};
+
 test('overlay plan (2026-11-19, planning only): check-endorsement.mjs moves on from the copy notice applied bytes', async () => {
   const { createHash } = await import('node:crypto');
   const path = await import('node:path');
@@ -346,7 +368,8 @@ test('overlay plan (2026-11-19, planning only): check-endorsement.mjs moves on f
   const name = 'check-endorsement.mjs';
   const rel = 'aws/tests/fixtures/production-endorsement-email-status-api-manifest-2026-11-19.json';
   const appliedRel = 'aws/tests/fixtures/production-endorsement-copy-notice-api-applied-manifest-2026-11-18.json';
-  const currentPlan = JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json'));
+  const committedPlan = JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json'));
+  const { plan: currentPlan, onMain: mainBytes } = await beforeSubjectPlan();
   const plan = structuredClone(currentPlan);
   const manifest = JSON.parse(read(rel));
   // The engagement plan (2026-11-23, planning only) has since moved check-endorsement.mjs on: the bytes this plan
@@ -354,8 +377,8 @@ test('overlay plan (2026-11-19, planning only): check-endorsement.mjs moves on f
   const LATER_REL = 'aws/tests/fixtures/production-endorsement-email-engagement-api-manifest-2026-11-23.json';
   const later = JSON.parse(read(LATER_REL)).members[name];
   const onMain = later.live_sha256;
-  assert.notEqual(sha(read(`aws/functions/api/${name}`)), onMain);
-  assert.equal(later.accepted_sha256, sha(read(`aws/functions/api/${name}`)));
+  assert.notEqual(mainBytes, onMain);
+  assert.equal(later.accepted_sha256, mainBytes);
   // (Applied 2026-11-23, production run 45290080896: the row expects the engagement bytes and names the applied
   // record, which chains to the engagement plan.)
   const LATER_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-email-engagement-api-applied-manifest-2026-11-23.json';
@@ -376,7 +399,7 @@ test('overlay plan (2026-11-19, planning only): check-endorsement.mjs moves on f
   const beforeApply = { ...plan.members[name], expected_live_sha256: manifest.members[name].live_sha256, manifest: record.members[name].previous_manifest };
   assert.deepEqual(beforeApply, { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied.accepted_sha256, sql_before: null, manifest: rel });
   // (resolvePlannedMember checks main's bytes, so it reads the committed plan.)
-  assert.equal(resolvePlannedMember(name, { root, plan: currentPlan }).ok, true);
+  assert.equal(resolvePlannedMember(name, { root, plan: committedPlan }).ok, true);
   assert.ok(plan.notes.includes(`Manifest ${rel}. Nothing deployed.`));
   assert.equal(record.workstream_id, 'endorsement-email-status-api-applied');
   assert.equal(record.deploy_authorized, false);
@@ -445,9 +468,9 @@ test('overlay plan (2026-11-23, planning only): check-endorsement.mjs moves on f
   const name = 'check-endorsement.mjs';
   const rel = 'aws/tests/fixtures/production-endorsement-email-engagement-api-manifest-2026-11-23.json';
   const appliedRel = 'aws/tests/fixtures/production-endorsement-email-status-api-applied-manifest-2026-11-19.json';
-  const plan = JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json'));
+  const committedPlan = JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json'));
+  const { plan, onMain } = await beforeSubjectPlan();
   const manifest = JSON.parse(read(rel));
-  const onMain = sha(read(`aws/functions/api/${name}`));
   const applied = JSON.parse(read(appliedRel)).members[name];
   assert.equal(manifest.workstream_id, 'endorsement-email-engagement-api');
   assert.equal(manifest.deploy_authorized, false);
@@ -464,7 +487,7 @@ test('overlay plan (2026-11-23, planning only): check-endorsement.mjs moves on f
   const record = JSON.parse(read(engagementAppliedRel));
   const beforeApply = { ...plan.members[name], expected_live_sha256: manifest.members[name].live_sha256, manifest: record.members[name].previous_manifest };
   assert.deepEqual(beforeApply, { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied.accepted_sha256, sql_before: null, manifest: rel });
-  assert.equal(resolvePlannedMember(name, { root, plan }).ok, true);
+  assert.equal(resolvePlannedMember(name, { root, plan: committedPlan }).ok, true);
   assert.ok(plan.notes.includes(`check-endorsement.mjs REPLACE ${applied.accepted_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
   assert.ok(plan.notes.includes(`Manifest ${rel}. Nothing deployed.`));
   assert.equal(record.workstream_id, 'endorsement-email-engagement-api-applied');
@@ -482,4 +505,32 @@ test('overlay plan (2026-11-23, planning only): check-endorsement.mjs moves on f
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(plan.notes.includes(`Recorded in ${engagementAppliedRel}. The row expects the applied bytes and names the endorsement email engagement applied record.`));
+});
+
+test('overlay plan (2026-12-07, planning only): check-endorsement.mjs moves on from the endorsement email engagement applied bytes', async () => {
+  const { createHash } = await import('node:crypto');
+  const path = await import('node:path');
+  const { resolvePlannedMember } = await import('../../scripts/deployment-guard/github-production-lambda-overlay.mjs');
+  const root = path.resolve(new URL('../..', import.meta.url).pathname);
+  const read = (rel) => fs.readFileSync(path.join(root, rel));
+  const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+  const name = 'check-endorsement.mjs';
+  const appliedRel = 'aws/tests/fixtures/production-endorsement-email-engagement-api-applied-manifest-2026-11-23.json';
+  const plan = JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json'));
+  const manifest = JSON.parse(read(SUBJECT_REL));
+  const onMain = sha(read(`aws/functions/api/${name}`));
+  const applied = JSON.parse(read(appliedRel)).members[name];
+  assert.equal(manifest.workstream_id, 'endorsement-request-subject-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-07\)\. Planning only/);
+  for (const text of ['Some people are saying this looks like a scam', 'Freedom Adjustment received a Check from State Farm for your Claim - Your Signature is Required',
+    'endorsementRequestSubject', 'No SQL', 'No release-lock change', 'read-only production overlay inspect must confirm']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.deepEqual(manifest.members, { [name]: { live_sha256: applied.accepted_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: appliedRel } });
+  assert.notEqual(onMain, applied.accepted_sha256);
+  assert.deepEqual(plan.members[name], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied.accepted_sha256, sql_before: null, manifest: SUBJECT_REL });
+  assert.equal(resolvePlannedMember(name, { root, plan }).ok, true);
+  assert.ok(plan.notes.includes(`check-endorsement.mjs REPLACE ${applied.accepted_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(plan.notes.includes(`Manifest ${SUBJECT_REL}. Nothing deployed.`));
 });
