@@ -411,7 +411,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // 328e3d77 with the executor current (inspect run 47829074332; deploy run 47829654891 refused STALE_PACKAGE, the live
   // executor already carrying main's package and runtime, nothing deployed): already_applied false, precondition_failures [],
   // the function absent. Equal to the derived pre-state.
-  sql184: Object.freeze({ wave: 77, approved: '2026-12-07', run: '47830492389', live: '5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc' }),
+  // Applied by run 47835261974 (main 0585f69b, executor deploy run 47834618593; receipt before 5703a0de..., after
+  // df0c41cc... = intended; read-live run 47835956261 already_applied true).
+  sql184: Object.freeze({ wave: 77, approved: '2026-12-07', run: '47830492389', live: '5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc', apply_run: '47835261974' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
