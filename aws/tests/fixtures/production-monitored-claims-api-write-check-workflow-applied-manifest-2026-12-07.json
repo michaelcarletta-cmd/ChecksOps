@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-monitored-claims-api-write-check-workflow-applied",
+  "authorization": "Record only (2026-12-07): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Monitored Claims API, write-check-workflow.mjs (#2240, SQL 185) applied to production 2026-12-07, one guarded overlay run per member in plan order, all from main e475e0f843b48984e3825e840fcc61e8e6a22a25, each on the owner's exact phrase. Staging (checksops-staging-api, main 30350f06): write-check-workflow.mjs apply run 47914245534. The other two members of that plan were recorded by production-monitored-claims-api-applied-manifest-2026-12-07.json (#2258), which this record does not change. write-check-workflow.mjs REPLACE e11a5a0e -> 4e1f0ac2: owner \"DEPLOY write-check-workflow.mjs TO PRODUCTION\"; production preflight inspect run 47938004738 READY (live e11a5a0e, RevisionId 1a15ae11-0354-4e12-a040-90f863f7c328); production apply run 47938130129 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47914245534, expected live e11a5a0e, before CodeSha256 CsTGZ0e8jGdq9KD+DF4ZKRmb6y9JixCtPyjNvSWvqHg= RevisionId 1a15ae11-0354-4e12-a040-90f863f7c328, after CodeSha256 uxmfcunKJ2A7NKKacdBY7am6yIrF2AVHYd56If46Ca4= RevisionId 2263b72b-bfe6-408c-aabb-882a91783d96; VERIFIED by the apply run's verify step; production re-inspect run 47938300562 ALREADY_ACCEPTED (4e1f0ac2 live, /health and /db-health 200). The production chain that evening ran CodeSha256 j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= (RevisionId dc36f906-a03c-48da-8735-7c11759a65a6) -> h0mU4maosMp5j+aloUYPc6pVV1wDVL3oI6SBRHlNntc= (RevisionId 0088457a-fe03-499f-a5b6-33fabf0921bc) over six member runs. index.mjs is untouched by this record. Not verified by this record: an end-to-end request through each changed route. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "write-check-workflow.mjs": {
+      "live_sha256": "4e1f0ac2f89256e438104ee11bed1864505e9124d67831aba9eb0165e0904052",
+      "accepted_sha256": "4e1f0ac2f89256e438104ee11bed1864505e9124d67831aba9eb0165e0904052",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json"
+    }
+  }
+}

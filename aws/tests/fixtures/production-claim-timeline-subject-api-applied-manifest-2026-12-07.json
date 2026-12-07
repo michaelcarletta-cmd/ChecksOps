@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-claim-timeline-subject-api-applied",
+  "authorization": "Record only (2026-12-07): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Claim timeline subject (#2251) applied to production 2026-12-07, one guarded overlay run per member in plan order, all from main e475e0f843b48984e3825e840fcc61e8e6a22a25, each on the owner's exact phrase. Staging (checksops-staging-api, main 668fb116): homeowner.mjs apply run 47897173716. An earlier production apply run 47921562678 (main 1e1f018e) was refused before any write with DEPLOYMENT_COLLISION (earlier plan members pending); the members above were applied first. homeowner.mjs REPLACE d7117e18 -> bb61b817: owner \"DEPLOY homeowner.mjs TO PRODUCTION\"; production preflight inspect run 47938470812 READY (live d7117e18, RevisionId 2263b72b-bfe6-408c-aabb-882a91783d96); production apply run 47938635497 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47897173716, expected live d7117e18, before CodeSha256 uxmfcunKJ2A7NKKacdBY7am6yIrF2AVHYd56If46Ca4= RevisionId 2263b72b-bfe6-408c-aabb-882a91783d96, after CodeSha256 h0mU4maosMp5j+aloUYPc6pVV1wDVL3oI6SBRHlNntc= RevisionId 0088457a-fe03-499f-a5b6-33fabf0921bc; VERIFIED by the apply run's verify step; production re-inspect run 47938802705 ALREADY_ACCEPTED (bb61b817 live, /health and /db-health 200). The production chain that evening ran CodeSha256 j3Y3lfXJZkfOPXn1mQR2zyIqobyJjkF8zfIk5tvblZk= (RevisionId dc36f906-a03c-48da-8735-7c11759a65a6) -> h0mU4maosMp5j+aloUYPc6pVV1wDVL3oI6SBRHlNntc= (RevisionId 0088457a-fe03-499f-a5b6-33fabf0921bc) over six member runs. index.mjs is untouched by this record. Not verified by this record: an end-to-end request through each changed route. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "homeowner.mjs": {
+      "live_sha256": "bb61b81780ff61032a89a0dc83d28e86b06da1ce0ddad824ef3f1dddcf32e544",
+      "accepted_sha256": "bb61b81780ff61032a89a0dc83d28e86b06da1ce0ddad824ef3f1dddcf32e544",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-claim-timeline-subject-api-manifest-2026-12-07.json"
+    }
+  }
+}
