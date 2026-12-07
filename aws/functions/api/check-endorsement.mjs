@@ -1032,6 +1032,21 @@ export const formatEmailAmount = (amount) => {
   return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
+/**
+ * The signature request's subject (owner 2026-12-07: "Endorsement Required - Check # - Client Name" looked like a scam to
+ * some recipients; say who received what from whom: "Freedom Adjustment received a Check from State Farm for your Claim -
+ * Your Signature is Required"). Tenant name, carrier, then the payee's name. The old global company_branding subject
+ * (one row for every tenant, defaulting to the old "Endorsement Required" wording) is no longer used for it.
+ */
+export const endorsementRequestSubject = ({ companyName, carrier, payeeName } = {}) => {
+  const clean = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const company = clean(companyName) || 'ChecksOps';
+  const from = clean(carrier) && !/^unknown$/i.test(clean(carrier)) ? clean(carrier) : 'your insurance company';
+  const payee = clean(payeeName);
+  const base = `${company} received a Check from ${from} for your Claim - Your Signature is Required`;
+  return payee ? `${base} - ${payee}` : base;
+};
+
 const sendEndorsementEmail = async ({ endorsement, check, email, url, branding, send, fetchImpl }) => {
   const useResend = !send && endorsementResendEnabled();
   const mailer = send || (useResend ? sendViaResend : sendViaSesOrSink);
@@ -1043,13 +1058,12 @@ const sendEndorsementEmail = async ({ endorsement, check, email, url, branding, 
     endorseUrl: url,
     companyName: branding.company_name || 'ChecksOps',
     branding,
-    subject: branding.endorsement_email_subject || undefined,
   });
-  const subjectBase = branding.endorsement_email_subject
-    || `Endorsement Required — Check #${check.check_number || 'N/A'}`;
-  const subject = subjectBase.includes(endorsement.payee_name)
-    ? subjectBase
-    : `${subjectBase} — ${endorsement.payee_name}`;
+  const subject = endorsementRequestSubject({
+    companyName: branding.company_name,
+    carrier: check.carrier_name,
+    payeeName: endorsement.payee_name,
+  });
   // The request (with its signing link) goes to the payee alone; anyone copied gets a notice without the
   // link (sendEndorsementCopyNotice).
   const result = await mailer({

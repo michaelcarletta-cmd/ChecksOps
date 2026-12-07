@@ -349,6 +349,35 @@ const tenantFiKeyBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt tenant FI key API plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Fee plan agreement API (2026-12-07, planning only, intended for the full-package rebuild): ADD
+// providers/onboarding/fee-plan-agreement.mjs and REPLACE providers/onboarding/handlers.mjs and providers/catalog.mjs from
+// main's bytes as their rows recorded them; no hold moves. No rebuild section lists the new bytes. feePlanBefore is a file's
+// bytes before that plan (its live_sha256 for a REPLACE, else main's), applied to main's bytes before every older read
+// (tenantFiKeyBefore(name, feePlanBefore(name, ...))); feePlanRowPre reads a row as it stood before it (its previous record's
+// row) and is the newest read-back, so monitoredClaimsRowPre, and through it every older one, applies it first.
+const FEE_PLAN_API_MANIFEST = 'aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json';
+const FEE_PLAN_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FEE_PLAN_API_MANIFEST), 'utf8'));
+const feePlanBefore = (name, onMain) => {
+  const entry = FEE_PLAN_API.members[name];
+  if (!entry || entry.operation !== 'replace') return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the fee plan agreement API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const feePlanRowPre = (row) => {
+  if (!row || row.manifest !== FEE_PLAN_API_MANIFEST) return row;
+  const found = Object.entries(FEE_PLAN_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a fee plan agreement API row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return {
+    operation: previous.operation,
+    accepted_sha256: previous.accepted_sha256,
+    expected_live_sha256: previous.live_sha256,
+    sql_before: row.sql_before,
+    manifest: entry.previous_manifest,
+  };
+};
 // Monitored Claims API (2026-12-07, owner 2026-12-05; SQL 185; planning only): REPLACE write-allowlist.mjs, workflow-rpc.mjs and
 // write-check-workflow.mjs from their applied bytes, each moved to the SQL 185 hold. monitoredClaimsBefore is a member's bytes
 // before that plan; monitoredClaimsRowPre reads a row as it stood before it (the head of the chain: every later read-back
@@ -366,7 +395,9 @@ const monitoredClaimsBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Monitored Claims API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const monitoredClaimsRowPre = (row) => {
+const monitoredClaimsRowPre = (row0) => {
+  // (The fee plan agreement API plan, which came later, is read back first.)
+  const row = feePlanRowPre(row0);
   if (!row || row.manifest !== MONITORED_CLAIMS_API_MANIFEST) return row;
   const found = Object.entries(MONITORED_CLAIMS_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a Monitored Claims API row names its manifest entry');
@@ -576,7 +607,7 @@ const seventhSectionBytes = (apiRoot, name) => {
   // (Read through the app push registration plan first: the ACH router bytes it moves on from stand for main's.)
   // (And through the SQL 177 bank numbers API plan, which came later: its pre-state bytes stand for main's.)
   // (And through the Check Alt business unit API plan, newer still: checkaltBuBefore.)
-  const onMain = beforePushRegister(name, sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))));
+  const onMain = beforePushRegister(name, sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))))));
   if (!CHANGED_SINCE_SEVENTH_SECTION.has(name)) return onMain;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CHANGED_SINCE_SEVENTH_SECTION.get(name)), 'utf8')).members[name];
   assert.equal(planned.accepted_sha256, onMain, `${name}: main's bytes are the later plan's accepted bytes`);
@@ -1008,7 +1039,7 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
     // (And the SQL 177 bank numbers API plan, 2026-12-04, planning only: the bytes it moves on from stand for main's; the row
     // read-backs below apply sql177RowPre first.)
     // (And the Check Alt business unit API plan, 2026-12-04, planning only, newer still: checkaltBuBefore.)
-    let mainBytes = sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))));
+    let mainBytes = sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))));
     // (And the endorsement copy notice plan, 2026-11-18, planning only: the contractor payee applied bytes it moves on
     // from stand for main's, and the row is read as it stood before that plan.)
     // (Applied 2026-11-18, production run 44386297099: its applied record is read back to the plan it applied.)
@@ -1019,6 +1050,15 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
     // (And the endorsement email engagement plan, 2026-11-23, planning only: the email status applied bytes it moves on
     // from stand for main's, and the row is read as it stood before that plan.)
     // (Applied 2026-11-23, production run 45290080896: its applied record is read back to the plan it applied.)
+    // (And the endorsement request subject plan, 2026-12-07, planning only: the engagement applied bytes it moves on
+    // from stand for main's, and the row is read as it stood before that plan.)
+    if (copyNoticeRow?.manifest === 'aws/tests/fixtures/production-endorsement-request-subject-api-manifest-2026-12-07.json') {
+      assert.equal(copyNoticeRow.accepted_sha256, mainBytes, name);
+      const subject = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, copyNoticeRow.manifest), 'utf8')).members[name];
+      assert.equal(subject.live_sha256, copyNoticeRow.expected_live_sha256, name);
+      copyNoticeRow = { ...copyNoticeRow, accepted_sha256: subject.live_sha256, expected_live_sha256: subject.live_sha256, manifest: subject.previous_manifest };
+      mainBytes = subject.live_sha256;
+    }
     if (copyNoticeRow?.manifest === 'aws/tests/fixtures/production-endorsement-email-engagement-api-applied-manifest-2026-11-23.json') {
       const appliedEngagement = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, copyNoticeRow.manifest), 'utf8')).members[name];
       assert.deepEqual([appliedEngagement.live_sha256, appliedEngagement.accepted_sha256], [copyNoticeRow.accepted_sha256, copyNoticeRow.expected_live_sha256], name);
@@ -2308,7 +2348,7 @@ test('the staging history keeps the thirteenth section (inspect 47378869567, app
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
     // (providers/catalog.mjs: the Check Alt business unit API plan, 2026-12-04, planning only, has since moved main on.)
-    assert.equal(checkaltBuBefore(name, tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), accepted, name);
+    assert.equal(checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     assert.equal(SQL177_API.members[name].accepted_sha256, accepted, name);
     assert.equal(SQL177_API.members[name].live_sha256, live, name);
@@ -2413,7 +2453,7 @@ test('the staging history keeps the fourteenth section (inspect 47448529898, app
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
     // (The Check Alt tenant FI key API plan, 2026-12-05, planning only, has since moved main on from these bytes.)
-    assert.equal(tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
+    assert.equal(tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     assert.equal(CHECKALT_BU_API.members[name].accepted_sha256, accepted, name);
     assert.equal(CHECKALT_BU_API.members[name].live_sha256, live, name);
@@ -2507,7 +2547,9 @@ test('the staging plan section accepts inspect run 47650663042: the Check Alt te
   };
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    // (providers/catalog.mjs: the fee plan agreement API plan, 2026-12-07, planning only, has since moved main on from the
+    // bytes this inspect accepted, so a rebuild from main needs a fresh inspect before any apply.)
+    assert.equal(feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     if (TENANT_FI_KEY_API.members[name]) {
       assert.equal(TENANT_FI_KEY_API.members[name].accepted_sha256, accepted, name);
@@ -3224,7 +3266,7 @@ test('the production history keeps the thirteenth section (inspect 47383818208, 
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   for (const [name, entry] of Object.entries(section.members)) {
     // (providers/catalog.mjs: the Check Alt business unit API plan, 2026-12-04, planning only, has since moved main on.)
-    assert.equal(checkaltBuBefore(name, tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), entry.accepted_sha256, name);
+    assert.equal(checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))), entry.accepted_sha256, name);
     assert.equal(SQL177_API.members[name].live_sha256, entry.live_sha256, name);
   }
   for (const [name, bytes] of Object.entries(section.added)) assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), bytes, name);
@@ -3310,7 +3352,7 @@ test('the production plan section accepts inspect run 47455233898 and records ap
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   for (const [name, entry] of Object.entries(section.members)) {
     // (The Check Alt tenant FI key API plan, 2026-12-05, planning only, has since moved main on from these bytes.)
-    assert.equal(tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
+    assert.equal(tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), entry.accepted_sha256, name);
     assert.equal(CHECKALT_BU_API.members[name].accepted_sha256, entry.accepted_sha256, name);
     assert.equal(CHECKALT_BU_API.members[name].live_sha256, entry.live_sha256, name);
   }
@@ -3822,7 +3864,7 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): its six API files wa
   for (const [name, entry] of Object.entries(SQL177_API.members)) {
     // Main's bytes are the accepted bytes (read through the Check Alt business unit API plan, which came later and moved
     // providers/catalog.mjs on again); each REPLACE starts from the bytes its overlay row recorded, never main's.
-    assert.equal(checkaltBuBefore(name, tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), entry.accepted_sha256, name);
+    assert.equal(checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))), entry.accepted_sha256, name);
     if (entry.operation === 'replace') {
       assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
       assert.equal(sql177Before(name, entry.accepted_sha256), entry.live_sha256, name);
@@ -3861,7 +3903,7 @@ test('Check Alt business unit API (SQL 179, 2026-12-04, planning only): its four
   for (const [name, entry] of Object.entries(CHECKALT_BU_API.members)) {
     // Main's bytes are the accepted bytes (read through the Check Alt tenant FI key API plan, 2026-12-05, which came later and
     // moved the three REPLACEs on again); each REPLACE starts from the bytes its overlay row recorded, never main's.
-    assert.equal(tenantFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
+    assert.equal(tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), entry.accepted_sha256, name);
     if (entry.operation === 'replace') {
       assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
       assert.equal(checkaltBuBefore(name, entry.accepted_sha256), entry.live_sha256, name);
@@ -3920,14 +3962,16 @@ test('Check Alt tenant FI key API (2026-12-05, planning only): its eight API fil
   assert.ok(TENANT_FI_KEY_API.notes.includes('full-package API rebuild'));
   assert.ok(TENANT_FI_KEY_API.notes.includes('CheckAltTenantFiKeySecrets'));
   for (const [name, entry] of Object.entries(TENANT_FI_KEY_API.members)) {
-    // Main's bytes are the accepted bytes; each REPLACE starts from the bytes its overlay row recorded, never main's.
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    // Main's bytes are the accepted bytes (read through the fee plan agreement API plan, 2026-12-07, planning only, which
+    // came later and moved providers/catalog.mjs on again); each REPLACE starts from the bytes its overlay row recorded.
+    assert.equal(feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
     if (entry.operation === 'replace') {
       assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
       assert.equal(tenantFiKeyBefore(name, entry.accepted_sha256), entry.live_sha256, name);
     } else assert.equal(entry.live_sha256, null, name);
-    // The overlay rows name this manifest; read back, each is its previous record's row with its hold unchanged.
-    assert.equal(overlay.members[name].manifest, TENANT_FI_KEY_API_MANIFEST, name);
+    // The overlay rows name this manifest (providers/catalog.mjs read back through the fee plan agreement API plan); read
+    // back, each is its previous record's row with its hold unchanged.
+    assert.equal(feePlanRowPre(overlay.members[name]).manifest, TENANT_FI_KEY_API_MANIFEST, name);
     const before = tenantFiKeyRowPre(overlay.members[name]);
     if (entry.operation === 'add') assert.equal(before, undefined, name);
     else {
@@ -3986,4 +4030,48 @@ test('Monitored Claims API (2026-12-07, SQL 185): its three REPLACEs go through 
       sql_before: MONITORED_CLAIMS_PREVIOUS_HOLD[name], manifest: entry.previous_manifest,
     }, name);
   }
+});
+
+test('Fee plan agreement API (2026-12-07, planning only): its three API files wait for the full-package rebuild; no section lists the new bytes, and each REPLACE starts from the bytes its row recorded', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
+  const ADD = 'providers/onboarding/fee-plan-agreement.mjs';
+  const HANDLERS = 'providers/onboarding/handlers.mjs';
+  const CATALOG = 'providers/catalog.mjs';
+  assert.deepEqual(Object.keys(FEE_PLAN_API.members), [ADD, HANDLERS, CATALOG]);
+  assert.equal(FEE_PLAN_API.deploy_authorized, false);
+  assert.ok(FEE_PLAN_API.notes.includes('full-package API rebuild'));
+  for (const [name, entry] of Object.entries(FEE_PLAN_API.members)) {
+    // Main's bytes are the accepted bytes; each REPLACE starts from the bytes its overlay row recorded, never main's.
+    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    if (entry.operation === 'replace') {
+      assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
+      assert.equal(feePlanBefore(name, entry.accepted_sha256), entry.live_sha256, name);
+    } else assert.equal(entry.live_sha256, null, name);
+    // The overlay rows name this manifest; read back, each is its previous record's row with its hold unchanged.
+    assert.equal(overlay.members[name].manifest, FEE_PLAN_API_MANIFEST, name);
+    const before = feePlanRowPre(overlay.members[name]);
+    if (entry.operation === 'add') assert.equal(before, undefined, name);
+    else {
+      assert.deepEqual([before.accepted_sha256, before.manifest], [entry.live_sha256, entry.previous_manifest], name);
+      assert.equal(before.sql_before, overlay.members[name].sql_before, name);
+    }
+  }
+  // handlers.mjs starts from the SQL 177 plan's bytes and catalog.mjs from the tenant FI key plan's.
+  assert.equal(FEE_PLAN_API.members[HANDLERS].live_sha256, SQL177_API.members[HANDLERS].accepted_sha256);
+  assert.equal(FEE_PLAN_API.members[CATALOG].live_sha256, TENANT_FI_KEY_API.members[CATALOG].accepted_sha256);
+  // No section, current or past, applied or accepted, lists the new bytes: nothing is built from them or live.
+  for (const environment of ['staging', 'production']) {
+    for (const section of [...raw.environments[environment].history, raw.environments[environment]]) {
+      for (const [name, entry] of Object.entries(FEE_PLAN_API.members)) {
+        assert.notEqual(section.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${environment} ${name}`);
+        assert.equal(section.added?.[name], undefined, `${environment} ${name}`);
+      }
+    }
+  }
+  // The staging section accepted from inspect 47650663042 (not applied) still lists catalog.mjs at the bytes this plan
+  // starts from: a rebuild from main needs a fresh inspect.
+  assert.equal(raw.environments.staging.status, 'accepted');
+  assert.equal(raw.environments.staging.members[CATALOG].accepted_sha256, FEE_PLAN_API.members[CATALOG].live_sha256);
 });

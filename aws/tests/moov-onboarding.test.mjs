@@ -2618,3 +2618,154 @@ test('SQL 177: /auth/mfa/step-up binds platform.checkalt_bank_reveal to one exis
   const unbound = await resolveFinancialStepUpBinding({ client: client(true), mapping: {}, claims: { sub: 'sub-platform' }, body, spoof: [] });
   assert.deepEqual([unbound.ok, unbound.statusCode, unbound.error], [false, 401, 'login_session_unbound']);
 });
+
+// ------------------------------------------------------------------ fee plan agreement
+
+const PLAN_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const OTHER_PLAN_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const FEE_PLAN = { planID: PLAN_ID, name: 'ChecksOps Standard', description: 'Standard pricing', cardAcquiringModel: 'flat-rate', createdAt: '2026-01-01T00:00:00Z' };
+const AGREEMENT = { agreementID: 'agr_1', planID: PLAN_ID, name: 'ChecksOps Standard', status: 'active', acceptedOn: '2026-12-07T00:00:00Z' };
+const feePlanRoutes = ({ plans = [FEE_PLAN], agreements = [], post = { body: AGREEMENT } } = {}) => [
+  { match: /\/fee-plan-agreements$/, method: 'POST', ...post },
+  { match: /\/fee-plan-agreements$/, method: 'GET', body: agreements },
+  { match: /\/fee-plans$/, method: 'GET', body: plans },
+];
+const feePlanPosts = (fetch) => fetch.calls.filter((c) => c.method === 'POST' && /\/fee-plan-agreements$/.test(c.url));
+
+test('moov-fee-plan-agreement is a catalogued onboarding function', () => {
+  assert.ok(ONBOARDING_FUNCTION_NAMES.includes('moov-fee-plan-agreement'));
+  assert.equal(FUNCTION_BY_NAME['moov-fee-plan-agreement']?.provider, 'moov');
+});
+
+test('moov-fee-plan-agreement: platform owner only; members, partners and global admins are refused before any provider call', async () => {
+  await withEnv(BASE_ENV, async () => {
+    for (const action of ['status', 'create']) {
+      for (const [who, error] of [['owner', 'platform_owner_required'], ['viewer', 'platform_owner_required'], ['partner', 'cross_tenant_denied'], ['globalAdmin', 'cross_tenant_denied']]) {
+        resetMoovTokenCache();
+        const db = makeDb();
+        const fetch = moovFetch(feePlanRoutes());
+        const r = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action, plan_id: PLAN_ID, terms_acknowledged: true }, USERS[who], { db, fetch });
+        assert.equal(r.statusCode, 403, `${who} ${action}`);
+        assert.equal(r.error, error, `${who} ${action}`);
+        assert.equal(fetch.calls.length, 0, `${who} ${action}: no provider call`);
+        assert.equal(db.state.writes.length, 0, `${who} ${action}: nothing written`);
+      }
+    }
+    const r = await run('moov-fee-plan-agreement', { action: 'status' }, USERS.platformOwner, { db: makeDb() });
+    assert.equal(r.error, 'tenant_id_required');
+  });
+});
+
+test('moov-fee-plan-agreement status: read-only view of the available plans and the tenant agreements', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const fetch = moovFetch(feePlanRoutes({ agreements: [AGREEMENT] }));
+    const r = await run('moov-fee-plan-agreement', { tenant_id: TENANT }, USERS.platformOwner, { db, fetch });
+    assert.equal(r.ok, true);
+    assert.equal(r.account_ready, true);
+    assert.equal(r.liveProviderCalled, true);
+    assert.deepEqual(r.plans, [{ plan_id: PLAN_ID, name: 'ChecksOps Standard', description: 'Standard pricing', created_at: '2026-01-01T00:00:00Z', cardAcquiringModel: 'flat-rate' }]);
+    assert.deepEqual(r.agreements, [{ agreement_id: 'agr_1', plan_id: PLAN_ID, name: 'ChecksOps Standard', description: null, status: 'active', accepted_on: '2026-12-07T00:00:00Z' }]);
+    const moovCalls = fetch.calls.filter((c) => !c.url.endsWith('/oauth2/token'));
+    assert.deepEqual(moovCalls.map((c) => `${c.method} ${new URL(c.url).pathname}`), [
+      `GET /accounts/${MOOV_ACCOUNT}/fee-plans`, `GET /accounts/${MOOV_ACCOUNT}/fee-plan-agreements`,
+    ]);
+    assert.equal(db.state.writes.length, 0, 'status writes nothing');
+    assert.ok(!db.state.gucs.some((g) => String(g[0]).includes('request.moov_onboarding')), 'status never takes the onboarding writer flag');
+
+    // No payment account yet: answered without a provider call.
+    const empty = moovFetch(feePlanRoutes());
+    const none = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action: 'status' }, USERS.platformOwner, { db: makeDb({ account: false }), fetch: empty });
+    assert.equal(none.ok, true);
+    assert.equal(none.account_ready, false);
+    assert.equal(empty.calls.length, 0);
+
+    const bad = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action: 'delete' }, USERS.platformOwner, { db: makeDb(), fetch: moovFetch(feePlanRoutes()) });
+    assert.equal(bad.error, 'unsupported_action');
+  });
+});
+
+test('moov-fee-plan-agreement create: checks the plan, posts once, records the plan and an audit row', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const fetch = moovFetch(feePlanRoutes());
+    const r = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action: 'create', plan_id: PLAN_ID.toUpperCase(), terms_acknowledged: true }, USERS.platformOwner, { db, fetch });
+    assert.equal(r.ok, true);
+    assert.equal(r.created, true);
+    assert.equal(r.agreement.agreement_id, 'agr_1');
+    assert.equal(r.agreement.plan_id, PLAN_ID);
+    const posts = feePlanPosts(fetch);
+    assert.equal(posts.length, 1);
+    assert.equal(new URL(posts[0].url).pathname, `/accounts/${MOOV_ACCOUNT}/fee-plan-agreements`);
+    assert.deepEqual(JSON.parse(posts[0].body), { planID: PLAN_ID });
+    assert.match(posts[0].headers['X-Idempotency-Key'], /^[0-9a-f-]{36}$/);
+    const update = db.state.accountUpdates.find((u) => u.sql.includes("fee_plan_status = 'assigned'"));
+    assert.deepEqual(update.params, ['acct-row-1', 'ChecksOps Standard', 'sandbox']);
+    assert.equal(db.state.events.length, 1);
+    assert.equal(db.state.events[0].params[2], 'onboarding.fee_plan_agreement_created');
+    const meta = JSON.parse(db.state.events[0].params[3]);
+    assert.equal(meta.by, USERS.platformOwner.app);
+    assert.equal(meta.platform_owner, true);
+    assert.equal(meta.terms_acknowledged, true);
+    assert.equal(meta.plan_id, PLAN_ID);
+    assert.equal(meta.agreement_id, 'agr_1');
+    assert.ok(db.state.gucs.some((g) => String(g[0]).includes('request.moov_onboarding')), 'create takes the onboarding writer flag');
+  });
+});
+
+test('moov-fee-plan-agreement create: refusals never post, and a repeat returns the existing agreement', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const attempt = async (body, routes, dbOpts) => {
+      resetMoovTokenCache();
+      const db = makeDb(dbOpts);
+      const fetch = moovFetch(feePlanRoutes(routes));
+      const r = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action: 'create', plan_id: PLAN_ID, terms_acknowledged: true, ...body }, USERS.platformOwner, { db, fetch });
+      return { r, db, fetch };
+    };
+    for (const [label, body, routes, dbOpts, error, status] of [
+      ['no plan id', { plan_id: undefined }, {}, {}, 'invalid_uuid', 400],
+      ['plan id not a uuid', { plan_id: 'standard' }, {}, {}, 'invalid_uuid', 400],
+      ['terms not acknowledged', { terms_acknowledged: 'true' }, {}, {}, 'terms_acknowledgement_required', 400],
+      ['no payment account', {}, {}, { account: false }, 'payment_account_required', 409],
+      ['plan not offered to this account', { plan_id: OTHER_PLAN_ID }, {}, {}, 'fee_plan_not_available', 400],
+      ['agreement for another plan', { plan_id: OTHER_PLAN_ID }, { plans: [FEE_PLAN, { planID: OTHER_PLAN_ID, name: 'Other' }], agreements: [AGREEMENT] }, {}, 'fee_plan_agreement_exists', 409],
+    ]) {
+      const { r, db, fetch } = await attempt(body, routes, dbOpts);
+      assert.equal(r.error, error, label);
+      assert.equal(r.statusCode, status, label);
+      assert.equal(feePlanPosts(fetch).length, 0, `${label}: no POST`);
+      assert.equal(db.state.accountUpdates.length, 0, `${label}: plan not recorded`);
+      assert.equal(db.state.events.length, 0, `${label}: no audit row`);
+    }
+
+    // Same plan already agreed: returned, stored plan repaired, no second POST, no second audit row.
+    const { r, db, fetch } = await attempt({}, { agreements: [AGREEMENT] });
+    assert.equal(r.ok, true);
+    assert.equal(r.created, false);
+    assert.equal(r.already_exists, true);
+    assert.equal(r.agreement.agreement_id, 'agr_1');
+    assert.equal(feePlanPosts(fetch).length, 0);
+    assert.equal(db.state.accountUpdates.length, 1);
+    assert.equal(db.state.events.length, 0);
+
+    // The provider refuses the POST: a stable code, nothing recorded.
+    const refused = await attempt({}, { post: { status: 422, body: { error: 'nope' } } });
+    assert.equal(refused.r.ok, false);
+    assert.equal(refused.r.statusCode, 422);
+    assert.equal(refused.db.state.accountUpdates.length, 0);
+    assert.equal(refused.db.state.events.length, 0);
+  });
+});
+
+test('moov-fee-plan-agreement production: hard-blocked unless onboarding is enabled for production', async () => {
+  await withEnv({ ...BASE_ENV, AWS_PROVIDER_SANDBOX_EXECUTION_ENABLED: 'false', AWS_PROVIDER_EXECUTION_ENABLED: 'true', AWS_MOOV_ENABLED: 'true' }, async () => {
+    const db = makeDb({ tenantEnv: 'production' });
+    const fetch = moovFetch(feePlanRoutes());
+    const r = await run('moov-fee-plan-agreement', { tenant_id: TENANT, action: 'create', plan_id: PLAN_ID, terms_acknowledged: true }, USERS.platformOwner, { db, fetch });
+    assert.equal(r.error, 'production_execution_blocked');
+    assert.equal(fetch.calls.length, 0);
+    assert.equal(db.state.writes.length, 0);
+  });
+});
