@@ -35,7 +35,7 @@ Not changed: no table, column, constraint, index, trigger, policy, RLS setting, 
 by the apply. `/data/write`'s bare delete, the API route that calls the function, the S3 clean-up and the website's
 Delete button with its confirm step are a later change; no API, Lambda or SPA change is part of this pin.
 
-**Status:** applied in staging (wave 77, 2026-12-07, apply run 47835261974); staging acceptance: the staging apply under the owner's run approval ("Proceed with SQL 184 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `417867fa-6798-4afc-9042-c29dbe93a249`, 2026-12-07) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 77, 2026-12-07, apply run 47835261974); staging acceptance: the staging apply under the owner's run approval ("Proceed with SQL 184 staging steps"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `417867fa-6798-4afc-9042-c29dbe93a249`, 2026-12-07) by the owner-reviewed pin change; applied to production (2026-12-07); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-07).** Run 47830492389 (main `328e3d77`, after executor inspect run 47829074332; executor deploy
 run 47829654891 refused with `STALE_PACKAGE` because the live executor already carried main's package and runtime, so
@@ -69,6 +69,26 @@ pre-state, the same one staging read before its apply), predecessors `{}`, `defi
 47835261974) as its staging acceptance and `execute: true` by the owner-reviewed pin change (the owner's words are quoted in
 the pin's `authorization`). The owner merges the pin change; the apply runs only after that merge is on main and staged,
 under the owner's words for that run (phrase `ADD_CASH_JOB_DELETE`). Nothing has been written in production.
+
+**Production apply (2026-12-07).** After the pin change (#2248, merged to main on 2026-12-07), transfer run 47946417798
+(`sql53-temporary-transfer.yml`) staged main `c43bb0ab` (the merge of #2259; tarball sha256
+`89190c2113ffef04da7d6a56f7a062ba92f86f9e6405b47dfe36813e320069db`, checked by `sha256sum -c` on the runner before each command; `SOURCE_COMMIT`
+matched). The owner's words for the run: "ADD_CASH_JOB_DELETE" (passed verbatim as the approval statement, `--approval-scope sql184`,
+workstream `prod-sql184-cash-job-delete-20261207`). Runner: found stopped, started for the two commands with no command in progress, then stopped.
+
+One-shot `--phase inspect` (SSM `11fe430c-37ec-4280-aafc-e8842a8f5919`, Success, response code 0, 23:41:36Z to 23:41:53Z, run
+`3dcdb8ab-c9da-478b-9b12-942776f50287`): steps pin, source, inspect and contracts ok, live `5703a0de…` (`live_matches_expected` true, `already_applied`
+false, `apply_preconditions_met` true, `precondition_failures` `[]`, `cash_jobs_unexpected_references` 0); nothing written. One-shot `--phase apply`
+(SSM `d65875a4-73e9-403c-9a96-f69035effa50`, AWS-RunShellScript, 2026-12-07T23:42:08Z to 23:42:21Z, Success, response code 0, run
+`8a981aca-6a6e-40d1-9977-2309c1008a98`, one_use_id `sql184-prod-6fc086f3-dd20-4156-bb23-1ebca2648c3d`): all 11 steps ok; its inspect step read live
+`5703a0de…`; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok; receipt `5703a0de…` →
+`df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a` (intended), result `applied`; post-apply inspect `already_applied` true,
+`precondition_failures` `[]`, the function intended (EXECUTE `checksops` and the owner); the unrelated catalog counts show 198 triggers, as before.
+
+The one-shot's output came back whole from SSM. The pin's `applied` is `details.applied` unchanged, with `source_staged_by`, the two SSM command ids,
+`steps`, `manifest_sha256` and `migration_source_sha256` added from the same output. `execute` is false again. Not verified: no cash job was
+deleted after the apply, and nothing calls the function yet; the owner had not reported a production acceptance when this was recorded. Next: the
+API route, the S3 clean-up and the website Delete button with its confirm step.
 
 ## Fingerprint
 
