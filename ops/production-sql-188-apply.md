@@ -32,7 +32,7 @@ Not changed: no table, column, constraint, index, trigger, policy, RLS setting, 
 keeps no INSERT on `loss_draft_documents`); no row written by the apply. The API route that calls the function and the
 website's Docs tab switch to it are later changes; no API, Lambda or SPA change is part of this pin.
 
-**Status:** staging pin execute-authorized (wave 80); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 80, 2026-12-08, apply run 48148194716); staging acceptance: the staging apply under the owner's run approval ("Yes" to "Run the staging apply of SQL 188 at main dfc22d679?"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `17e22f62-f0e0-4aaa-9154-b37eb206c80d`, 2026-12-08) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-08).** Run 48139192593 (main `baa29a31`, after executor inspect run 48137017878, which read
 the live executor `tGsR1LhOCndJs//UrdKGYeOfwX0UHA6wskBc9dXm1J0=` without main's package, and executor deploy run
@@ -45,6 +45,32 @@ function absent, every `definer_writes` relation ok. Live
 SQL 188 (recorded with wave 80 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after
 this pin is merged and the executor is redeployed carrying it. The production pin stays pending. The staging pin's
 `commit` and the production pin's `staging_pin_commit` name the commit that added the file (`fc4445f9`).
+
+**Staging apply (2026-12-08).** After the staging pin change (#2278, merged to main as `dfc22d67`, "Merge 2278 when
+green"), executor inspect run 48145814945 read the live executor `lLpq4GjC…` without the new pin and deploy run 48146595091
+deployed main `dfc22d67` (CodeSha256 `VDRsgptJXNHcvxx4/4yokv62WBIZ3+/Z6VpbCdZpOpU=`), under the owner's "Yes" to the
+inspect, deploy and fresh read-live at `dfc22d679`. Read-live run 48147428498 read the pre-state again (`d1fb8533…`,
+`already_applied` false, `precondition_failures` `[]`, `pin_executable` true, `apply_preconditions_met` true). Apply run
+48148194716 applied SQL 188 in staging (wave 80): receipt before `d1fb8533…`, after `87194910…` (the pin's intended).
+Under the owner's "Yes" to "Run the staging apply of SQL 188 at main dfc22d679?". Read-live run 48148962838 (main
+`dfc22d67`) then read the intended `871949105b12…` (`already_applied` true, `precondition_failures` `[]`). This is the
+production pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-08).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql188-loss-draft-add-document-production-apply.mjs --inspect`) through SSM
+`17e22f62-f0e0-4aaa-9154-b37eb206c80d` (AWS-RunShellScript, 20:14:07Z-20:14:12Z) on `i-0c35557c4e5385406` (under the owner's
+"Yes" to "Run the read-only production inspect for SQL 188?"; the runner was started from stopped for it and was stopped
+again at 20:14:18Z), main `dfc22d67` (tarball sha256
+`2b3644b176ca0abc59b0b9eea7e28530ec6efbf051a664f1a6fec3e79b541d87`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 48150913272): `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, predecessors `{}`, `precondition_failures` `[]`,
+`counts.loss_draft_documents_unexpected_required_columns` `0`; the function absent, every `definer_writes` relation ok.
+Live `d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990`, the derived absent state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Yes" to opening the
+production pin PR for SQL 188. The apply is a separate run after that change is merged, with the owner's words for that
+run (authorization phrase `ADD_LOSS_DRAFT_DOCUMENT`).
 
 ## Fingerprint
 
