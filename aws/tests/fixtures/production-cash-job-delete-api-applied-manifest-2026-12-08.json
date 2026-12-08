@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-cash-job-delete-api-applied",
+  "authorization": "Record only (2026-12-08): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Cash job delete API (#2269, SQL 184) applied to production 2026-12-08, one guarded overlay run, from main cdae4f30e7c28e31814c8a1701b315a1cd96d744, on the owner's exact phrase. Staging (checksops-staging-api, main cdae4f30e, owner \"Yes run the staging overlay\"): workflow.mjs inspect run 48069201570 (2d7f101b, RevisionId cae7b423-f0b9-492c-9bce-3c26a71296a0), apply run 48069386027 (errors []), re-inspect run 48069620613 (333baf22, CodeSha256 7uTb6ll3grqmR3tXUuqhvy42UXBHKm0nQVKszw6JZsY=; /health, /db-health and /db-readonly-validate 200). Hold: SQL 169, recorded live in production and in staging (run 43923431127); SQL 184 is applied in staging (wave 77, run 47835261974) and production (#2260). workflow.mjs REPLACE 2d7f101b -> 333baf22: owner \"DEPLOY workflow.mjs TO PRODUCTION\"; production preflight inspect run 48071307601 READY (live 2d7f101b, CodeSha256 GlIwY3+wJ4Bp5cu7Tza4478rbnbs4p8gmvlWkJeEUgs=, RevisionId c6f4116e-272e-442c-bc55-33eed852784d); production apply run 48071675816 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48069386027, expected live 2d7f101b, before CodeSha256 GlIwY3+wJ4Bp5cu7Tza4478rbnbs4p8gmvlWkJeEUgs= RevisionId c6f4116e-272e-442c-bc55-33eed852784d, after CodeSha256 +2Kbskj8mgQGAUCb8GLiIzDjBixZlgaqIqEdxzS/AAQ= RevisionId 7d305b03-e486-49a1-868d-f28623f2bebc; errors []; VERIFIED by the apply run's verify step; production re-inspect run 48071921795 ALREADY_ACCEPTED (333baf22 live, /health and /db-health 200). index.mjs is untouched by this record. Not verified by this record: an end-to-end delete through DELETE /workflow/cash-jobs/:id in either environment, and the website change that uses it (not deployed). The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains the member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "workflow.mjs": {
+      "live_sha256": "333baf224173f779960240545ff545855e2c4cc00a84c274d1523831ecb9d070",
+      "accepted_sha256": "333baf224173f779960240545ff545855e2c4cc00a84c274d1523831ecb9d070",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-cash-job-delete-api-manifest-2026-12-08.json"
+    }
+  }
+}
