@@ -15,6 +15,7 @@ import { ArrowLeft, Plus, DollarSign, Home, Phone, Mail, Pencil, Trash2, Receipt
 import { format } from "date-fns";
 import { CashJobForm } from "./CashJobForm";
 import { CashJobCheckUpload } from "./CashJobCheckUpload";
+import { DeleteCashJobButton } from "./DeleteCashJobButton";
 import { formatIssueDateDisplay } from "@/lib/issueDate";
 import { formatPhoneForDisplay } from "@/lib/utils";
 import { isAwsStaging } from "@/lib/awsStaging";
@@ -158,10 +159,13 @@ export function CashJobDetail({ jobId, onBack }: Props) {
             Back
           </Button>
         </div>
-        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setShowEditForm(true)}>
-          <Pencil className="h-3.5 w-3.5 mr-1" />
-          Edit
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setShowEditForm(true)}>
+            <Pencil className="h-3.5 w-3.5 mr-1" />
+            Edit
+          </Button>
+          <DeleteCashJobButton job={job} onDeleted={onBack} />
+        </div>
       </div>
 
       {/* Job overview */}
