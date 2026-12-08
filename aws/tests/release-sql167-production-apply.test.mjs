@@ -257,7 +257,10 @@ test('order: no predecessor; one new SECURITY DEFINER function with its ACL, not
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL167_FILE), []);
   assert.equal(plan.members['workflow-rpc.mjs'].sql_before, 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql');
   // (Applied 2026-12-07, production run 47919842756: the row names the Monitored Claims applied record, which chains to that plan.)
-  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json');
+  // (The second loss draft API plan, 2026-12-08, planning only, moved the row on from the Monitored Claims applied bytes; its
+  // manifest chains back to that applied record. The hold stays SQL 185.)
+  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json');
+  assert.equal(readJson('aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json');
   assert.equal(readJson('aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json');
   assert.equal(readJson('aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-desk-monitoring-relink-api-applied-manifest-2026-11-14.json');
   assert.equal(readJson('aws/tests/fixtures/production-desk-monitoring-relink-api-applied-manifest-2026-11-14.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-desk-set-monitoring-api-manifest-2026-11-14.json');
