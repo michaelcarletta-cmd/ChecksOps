@@ -31,6 +31,7 @@ import { ReuploadCheckImageButton } from "@/components/checks/ReuploadCheckImage
 import { ShareCheckDialog } from "@/components/check-review/ShareCheckDialog";
 import { CheckMessageThread } from "@/components/check-messages/CheckMessageThread";
 import { SendToMortgageDeskButton } from "./SendToMortgageDeskButton";
+import { AddSecondMortgageCompanyCard } from "./detail/AddSecondMortgageCompanyCard";
 import { MortgageDeskShippingCard } from "./MortgageDeskShippingCard";
 import { MortgageDeskReturnedBanner } from "./MortgageDeskReturnedBanner";
 import { MortgageDeskReturnedWork } from "./MortgageDeskReturnedWork";
@@ -197,11 +198,31 @@ export function LossDraftDetailPanel({
           const d = draft as any;
           const order: number | null = d.endorsement_order ?? null;
           const predId: string | null = d.predecessor_loss_draft_id ?? null;
-          if (!order) return null;
           const predecessor = predId ? (related as any[]).find((r) => r.id === predId) : null;
-          const successor = order === 1
+          const successor = !predId && (order == null || order === 1)
             ? (related as any[]).find((r) => r.predecessor_loss_draft_id === lossDraftId)
             : null;
+          // SQL 186: a 1st loss draft with a check and no 2nd yet can add the check's 2nd mortgage company.
+          const addSecond = !predId && (order == null || order === 1) && !successor && draft.check_intake_item_id ? (
+            <AddSecondMortgageCompanyCard
+              lossDraftId={lossDraftId}
+              firstMortgageServicer={isUnknownServicer(draft.mortgage_servicer) ? null : draft.mortgage_servicer}
+              onAdded={() => handleChanged()}
+            />
+          ) : null;
+          const openOther = (other: { id: string; mortgage_servicer: string | null } | null | undefined) =>
+            other && onSelectId ? (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-[11px]"
+                onClick={() => onSelectId(other.id)}
+              >
+                Open {other.mortgage_servicer || "the other mortgage company"}'s loss draft
+              </Button>
+            ) : null;
+          if (!order) return addSecond;
 
           if (order === 2 && predecessor) {
             const returned = !!predecessor.check_received_back_date;
@@ -215,6 +236,7 @@ export function LossDraftDetailPanel({
                     ? `${predecessor.mortgage_servicer} returned the endorsed check. This is the 2nd mortgagee — send now.`
                     : `Do not send yet. ${predecessor.mortgage_servicer} must endorse and return the check first.`}
                 </div>
+                {openOther(predecessor)}
               </div>
             );
           }
@@ -230,6 +252,8 @@ export function LossDraftDetailPanel({
                       : `After ${draft.mortgage_servicer} endorses and returns the check, send to ${successor.mortgage_servicer}.`
                     : "2nd mortgagee not yet configured."}
                 </div>
+                {openOther(successor)}
+                {addSecond}
               </div>
             );
           }
