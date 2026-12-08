@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { publicWorkflowRequest } from "@/lib/publicWorkflowApi";
+import { fetchReadWithRetry, publicErrorMessage } from "@/lib/publicFetchRetry";
 import { displayCase } from "@/lib/displayCase";
 import { SIGNATURE_FONT_FAMILY } from "@/lib/signatureFont";
 
@@ -62,7 +63,7 @@ export default function Endorse() {
 
   const fetchData = async () => {
     try {
-      const resp = await fetch(fnUrl, {
+      const resp = await fetchReadWithRetry(fnUrl, {
         method: "POST",
         headers: fnHeaders,
         body: JSON.stringify({ action: "get_endorsement_data", token }),
@@ -71,7 +72,7 @@ export default function Endorse() {
       if (!resp.ok) throw new Error(json.error || "Failed to load endorsement");
       setData(json);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to load");
+      setError(publicErrorMessage(e, "Failed to load"));
     } finally {
       setLoading(false);
     }
@@ -241,7 +242,7 @@ export default function Endorse() {
         setData((prev) => prev ? { ...prev, status: "rejected" } : prev);
       }
     } catch (e: unknown) {
-      setMessage({ text: `Error: ${e instanceof Error ? e.message : "Unknown error"}`, type: "error" });
+      setMessage({ text: `Error: ${publicErrorMessage(e, "Unknown error")}`, type: "error" });
     } finally {
       setSubmitting(false);
     }

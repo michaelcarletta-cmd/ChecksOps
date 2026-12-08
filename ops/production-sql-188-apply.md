@@ -32,9 +32,73 @@ Not changed: no table, column, constraint, index, trigger, policy, RLS setting, 
 keeps no INSERT on `loss_draft_documents`); no row written by the apply. The API route that calls the function and the
 website's Docs tab switch to it are later changes; no API, Lambda or SPA change is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`fc4445f9`).
+**Status:** applied in staging (wave 80, 2026-12-08, apply run 48148194716); staging acceptance: the staging apply under the owner's run approval ("Yes" to "Run the staging apply of SQL 188 at main dfc22d679?"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `17e22f62-f0e0-4aaa-9154-b37eb206c80d`, 2026-12-08) by the owner-reviewed pin change; applied to production (2026-12-08); the production pin is retired (`execute: false`).
+
+**Staging read-live (2026-12-08).** Run 48139192593 (main `baa29a31`, after executor inspect run 48137017878, which read
+the live executor `tGsR1LhOCndJs//UrdKGYeOfwX0UHA6wskBc9dXm1J0=` without main's package, and executor deploy run
+48138382444, which left it at `lLpq4GjCgf5ErCCCw1Gk413bHcz484yY+4hAy0IBNLs=`), under the owner's "Yes" to the inspect and
+the deploy and "Run the staging read-live when it finishes": `already_applied` false, `precondition_failures` `[]`, the
+function absent, every `definer_writes` relation ok. Live
+`d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990`, equal to the derived absent state; intended
+`871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 80) under the owner's "Yes" to opening the staging pin PR for
+SQL 188 (recorded with wave 80 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after
+this pin is merged and the executor is redeployed carrying it. The production pin stays pending. The staging pin's
+`commit` and the production pin's `staging_pin_commit` name the commit that added the file (`fc4445f9`).
+
+**Staging apply (2026-12-08).** After the staging pin change (#2278, merged to main as `dfc22d67`, "Merge 2278 when
+green"), executor inspect run 48145814945 read the live executor `lLpq4GjC…` without the new pin and deploy run 48146595091
+deployed main `dfc22d67` (CodeSha256 `VDRsgptJXNHcvxx4/4yokv62WBIZ3+/Z6VpbCdZpOpU=`), under the owner's "Yes" to the
+inspect, deploy and fresh read-live at `dfc22d679`. Read-live run 48147428498 read the pre-state again (`d1fb8533…`,
+`already_applied` false, `precondition_failures` `[]`, `pin_executable` true, `apply_preconditions_met` true). Apply run
+48148194716 applied SQL 188 in staging (wave 80): receipt before `d1fb8533…`, after `87194910…` (the pin's intended).
+Under the owner's "Yes" to "Run the staging apply of SQL 188 at main dfc22d679?". Read-live run 48148962838 (main
+`dfc22d67`) then read the intended `871949105b12…` (`already_applied` true, `precondition_failures` `[]`). This is the
+production pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-08).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql188-loss-draft-add-document-production-apply.mjs --inspect`) through SSM
+`17e22f62-f0e0-4aaa-9154-b37eb206c80d` (AWS-RunShellScript, 20:14:07Z-20:14:12Z) on `i-0c35557c4e5385406` (under the owner's
+"Yes" to "Run the read-only production inspect for SQL 188?"; the runner was started from stopped for it and was stopped
+again at 20:14:18Z), main `dfc22d67` (tarball sha256
+`2b3644b176ca0abc59b0b9eea7e28530ec6efbf051a664f1a6fec3e79b541d87`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 48150913272): `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, predecessors `{}`, `precondition_failures` `[]`,
+`counts.loss_draft_documents_unexpected_required_columns` `0`; the function absent, every `definer_writes` relation ok.
+Live `d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990`, the derived absent state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Yes" to opening the
+production pin PR for SQL 188. The apply is a separate run after that change is merged, with the owner's words for that
+run (authorization phrase `ADD_LOSS_DRAFT_DOCUMENT`).
+
+**Production apply (2026-12-08).** After the pin change (#2279, merged to main as `1ae3f92d` on the owner's "Merge 2279
+with CodeQL red once migration guards pass"), transfer run 48157108173 (`sql53-temporary-transfer.yml`) staged main
+`1ae3f92d` (tarball sha256 `30bfaa08b00b5b1ab9cb5569e86603f94c98807aaea4cfc8d109f37240167dcc`, checked by `sha256sum -c`
+on the runner before each command; `SOURCE_COMMIT` matched). The owner's words for the run: "Run the SQL 188 production
+apply" (passed verbatim as the approval statement, `--approval-scope sql188`, workstream
+`prod-sql188-loss-draft-add-document-20261208`). Runner: found stopped with no ChecksOps command in progress (two
+AWS-managed Inspector commands were queued for it), started at about 20:48Z for the commands, then stopped (confirmed
+20:50:33Z).
+
+One-shot `--phase inspect` (SSM `35725ed0-fb2a-4177-8529-76c283121aa4`, Success, 20:49:07Z to 20:49:19Z, run
+`11fe749f-473e-49b8-9635-4323df3e7a34`): steps pin, source, inspect and contracts ok, live `d1fb8533…`
+(`live_matches_expected` true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`);
+nothing written. One-shot `--phase apply` (SSM `66baebb0-05dc-418e-876e-74933e274354`, AWS-RunShellScript,
+2026-12-08T20:49:26Z to 20:49:39Z, Success, run `7092b477-5a3b-463f-aaf2-e30de76da908`, one_use_id
+`sql188-prod-87a8fd47-6832-4950-af65-d0a719ac831a`): all 11 steps ok; its inspect step read live `d1fb8533…`; contracts
+claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok; receipt `d1fb8533…` →
+`871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `aws_add_loss_draft_document(uuid, text, text)` intended with
+EXECUTE `checksops` and the owner, `counts.loss_draft_documents_unexpected_required_columns` `0`.
+
+SSM returned the apply command's whole output (22783 characters, under the 24000-character limit; sha256
+`57e8be8282c461efc2176ac1a06670db0471fa779e1981bbfefaba7d50a63693`); the command also kept a copy through `tee` on the
+runner. The pin's `applied` is `details.applied` unchanged, with `source_staged_by`, the two SSM command ids, `steps`,
+`manifest_sha256`, `migration_source_sha256` and an `operator_note` added. `execute` is false again. Not verified: no
+document row was written through the function after the apply; the owner had not reported a production acceptance when
+this was recorded. "Add document" on the loss draft Docs tab still fails until the API route and the Docs tab change that
+call the function ship, each its own guarded step.
 
 ## Fingerprint
 

@@ -4489,8 +4489,8 @@ export const AUTHORIZED_SQL187_PARTNER_API_CONNECTIONS = Object.freeze({
 // add operation not allowed listed", then "Start PR 1" and "Yes start the tooling PR"). New SECURITY DEFINER
 // public.aws_add_loss_draft_document(uuid, text, text), EXECUTE checksops only: a member of the loss draft's check
 // tenant, or a mortgage agent on an open or assigned request for the check, adds one document with one
-// loss_draft_audit_log row. No table changes. No predecessor. Pending until a reviewed pin change records a staging
-// read-live (ops/production-sql-188-apply.md).
+// loss_draft_audit_log row. No table changes. No predecessor. Staging apply authorized (wave 80) from staging read-live
+// run 48139192593: the function absent, equal to the derived absent state (ops/production-sql-188-apply.md).
 export const AUTHORIZED_SQL188_LOSS_DRAFT_ADD_DOCUMENT = Object.freeze({
   key: 'sql188',
   filename: 'aws/workflows/sql/188_loss_draft_add_document.sql',
@@ -4498,9 +4498,12 @@ export const AUTHORIZED_SQL188_LOSS_DRAFT_ADD_DOCUMENT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'fc4445f92ac41eb771bd991828ef1b7d4a189b39',
   source_sha256: 'c0c2766bfc2a2647c26dbbf7e1cbe0012e9a9d656111526950f209f59d3073c3',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-08: staging apply (wave 80) from staging read-live run 48139192593',
+  execute: true,
+  // Staging read-live run 48139192593 (main baa29a31, executor deploy run 48138382444 after inspect run 48137017878):
+  // already_applied false, precondition_failures [], the function absent, every definer_writes relation ok. Equal to
+  // the derived absent state, releaseStateHash('sql188', {}).
+  expected_live_definition_sha256: 'd1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990',
   // Code-derived: releaseIntendedHash('sql188', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826',
   // The one function the file creates.
