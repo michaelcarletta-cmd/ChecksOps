@@ -380,7 +380,21 @@ const secondLossDraftBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the second loss draft API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const secondLossDraftRowPre = (row) => {
+// Production record (2026-12-08): workflow-rpc.mjs applied by production run 47979777499; its row now expects the applied bytes
+// and names its applied record. secondLossDraftRecordRowPre reads that row as planned (the planning manifest, expecting its
+// live bytes); secondLossDraftRowPre applies it first.
+const SECOND_LOSS_DRAFT_APPLIED_MANIFEST = 'aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json';
+const SECOND_LOSS_DRAFT_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SECOND_LOSS_DRAFT_APPLIED_MANIFEST), 'utf8'));
+const secondLossDraftRecordRowPre = (row) => {
+  if (!row || row.manifest !== SECOND_LOSS_DRAFT_APPLIED_MANIFEST) return row;
+  const found = Object.entries(SECOND_LOSS_DRAFT_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'the second loss draft applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const secondLossDraftRowPre = (row0) => {
+  const row = secondLossDraftRecordRowPre(row0);
   if (!row || row.manifest !== SECOND_LOSS_DRAFT_API_MANIFEST) return row;
   const found = Object.entries(SECOND_LOSS_DRAFT_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a second loss draft API row names its manifest entry');
@@ -4190,7 +4204,14 @@ test('Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.m
   assert.equal(secondLossDraftBefore(NAME, onMain), entry.live_sha256);
   assert.equal(entry.previous_manifest, MONITORED_APPLIED);
   assert.equal(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MONITORED_APPLIED), 'utf8')).members[NAME].accepted_sha256, entry.live_sha256);
-  const committed = overlay.members[NAME];
+  // Production record (2026-12-08, run 47979777499): the row now expects the applied bytes (main's) and names its applied record;
+  // read before that record, it is the planning row.
+  assert.deepEqual(overlay.members[NAME], {
+    operation: 'replace', accepted_sha256: onMain, expected_live_sha256: onMain,
+    sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: SECOND_LOSS_DRAFT_APPLIED_MANIFEST,
+  });
+  assert.deepEqual(SECOND_LOSS_DRAFT_APPLIED.members[NAME], { live_sha256: onMain, accepted_sha256: onMain, operation: 'replace', previous_manifest: SECOND_LOSS_DRAFT_API_MANIFEST });
+  const committed = secondLossDraftRecordRowPre(overlay.members[NAME]);
   assert.deepEqual(committed, {
     operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256,
     sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: SECOND_LOSS_DRAFT_API_MANIFEST,
