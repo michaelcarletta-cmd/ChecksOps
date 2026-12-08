@@ -56,7 +56,7 @@ in the file is reachable or sent until the later, separate steps: the API routes
 read checks and events) and the webhook sender (a Lambda on a schedule). No API, Lambda or SPA change is part of this
 pin.
 
-**Status:** applied in staging (wave 79, 2026-12-07, apply run 47923346574); staging acceptance: the staging apply under the owner's run approval ("Run the fresh staging read-live and then the staging apply for SQL 187"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d670653f-558e-4208-86d3-3090bf125f9c`, 2026-12-08) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 79, 2026-12-07, apply run 47923346574); staging acceptance: the staging apply under the owner's run approval ("Run the fresh staging read-live and then the staging apply for SQL 187"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d670653f-558e-4208-86d3-3090bf125f9c`, 2026-12-08) by the owner-reviewed pin change; applied to production (2026-12-08); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-07).** Run 47914382588 (main `30350f06`, after executor inspect run 47909442228 and executor
 deploy run 47910060128 at main `c21feb4a`, which added `sql/187_partner_api_connections.sql` and superseded the three
@@ -96,6 +96,35 @@ Recorded in the production pin (`production_inspect`, `expected_live_definition_
 owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Open the production pin
 PR for SQL 187". The apply is a separate run after that change is merged, with the owner's words for that run
 (authorization phrase `ADD_PARTNER_API_CONNECTIONS`).
+
+**Production apply (2026-12-08).** After the pin change (#2267, merged to main as `9376da67` on the owner's "Merge 2267
+when green"), transfer run 48093209686 (`sql53-temporary-transfer.yml`) staged main `9376da67` (tarball sha256
+`bc283fdba463d06514fed4aa695b3d3342992503b3d64d1f6e78f9c27b27da27`, checked by `sha256sum -c` on the runner before each
+command; `SOURCE_COMMIT` matched). The owner's words for the run: "Run the SQL 187 production apply" (passed verbatim as
+the approval statement, `--approval-scope sql187`, workstream `prod-sql187-partner-api-connections-20261208`). Runner:
+found stopped with no command in progress, started at 15:26:09Z for the commands, then stopped (confirmed 15:29:01Z).
+
+One-shot `--phase inspect` (SSM `8f142fb4-893c-437b-a72a-220d9cecf4b8`, Success, 15:26:40Z to 15:26:51Z, run
+`de0ba532-dbbf-42c8-8f37-d492c88b787f`): steps pin, source, inspect and contracts ok, live `2148616a…`
+(`live_matches_expected` true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`);
+nothing written. One-shot `--phase apply` (SSM `5c3d07ea-0973-4057-b751-5dba1dbea099`, AWS-RunShellScript,
+2026-12-08T15:27:14Z to 15:27:27Z, Success, run `c19da6d2-92d9-4aa5-946f-8c40c0b0bcb8`, one_use_id
+`sql187-prod-8a874ebe-2193-4b9b-8bf0-408a5f74d1c3`): all 11 steps ok; its inspect step read live `2148616a…`; contracts
+claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok; receipt `2148616a…` →
+`501a8a7b86ad37d951dd54f2bc7b876cdb8c21b46f42cfd6b2fe4160fcf29fc0` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, the four tables intended (RLS on, no policy), the sixteen
+functions intended (EXECUTE `checksops` and the owner on twelve, the owner only on four), the trigger intended.
+
+SSM returned the apply command's output truncated at 24000 characters. The apply command piped the one-shot's output
+through `tee` to a file on the runner (52232 bytes, sha256
+`429dd302a306676a4bf0c535393b08d070af78632866a5fa5253bf27e7933ec2`); the rest of that file was read back by SSM
+`93660872-b95d-44fa-9854-23731710a6e7`, `77f24050-811b-412a-9c05-6d047338b389` and
+`8dc2c5a1-b49c-49b8-a1af-6f4f4131d49b` (stat, sha256sum, tail and head only), and the joined output matches that size
+and sha256. The pin's `applied` is `details.applied` unchanged, with `source_staged_by`, the two SSM command ids,
+`steps`, `manifest_sha256`, `migration_source_sha256` and an `operator_note` added. `execute` is false again. Not
+verified: no row of the four tables was read or written after the apply, and nothing calls the new functions yet; the
+owner had not reported a production acceptance when this was recorded. Next: the API routes and the webhook sender,
+each its own guarded Lambda step.
 
 ## Engine change in this tooling
 

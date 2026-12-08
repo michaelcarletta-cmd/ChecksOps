@@ -7,8 +7,8 @@
  * caps and start the SQL 187 tooling PR". release-sql90-97-executor.test.mjs runs what every release key shares (SQL 187
  * included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 79) from staging read-live run 47914382588, code-derived, selectable, packed, in step with the pending
- *     production pin; the pinned commit authored the bytes; no predecessor, supersedes nothing; nothing names it;
+ *   - the pin: staging-authorized (wave 79) from staging read-live run 47914382588, code-derived, selectable, packed, in step with the
+ *     production pin (applied 2026-12-08 from the same pre-state, retired); the pinned commit authored the bytes; no predecessor, supersedes nothing; nothing names it;
  *   - the file and spec: four tables (RLS on, no policy, no grant; SQL 118's revoke block for the four), sixteen
  *     functions with their attributes and ACLs (EXECUTE checksops on twelve), one AFTER UPDATE trigger on
  *     check_intake_items; no other release migration or SQL file names them; the absent and intended states derived;
@@ -184,7 +184,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); no predecessor; nothing names it', () => {
+test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor; nothing names it', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -210,7 +210,7 @@ test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectab
   for (const value of [ABSENT, pin.intended_replacement_sha256, pin.source_sha256]) assert.ok(runbook.includes(value), value);
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, {})}\n\`\`\``));
-  assert.ok(runbook.includes("**Status:** applied in staging (wave 79, 2026-12-07, apply run 47923346574); staging acceptance: the staging apply under the owner's run approval (\"Run the fresh staging read-live and then the staging apply for SQL 187\"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d670653f-558e-4208-86d3-3090bf125f9c`, 2026-12-08) by the owner-reviewed pin change; not applied in production."));
+  assert.ok(runbook.includes("**Status:** applied in staging (wave 79, 2026-12-07, apply run 47923346574); staging acceptance: the staging apply under the owner's run approval (\"Run the fresh staging read-live and then the staging apply for SQL 187\"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d670653f-558e-4208-86d3-3090bf125f9c`, 2026-12-08) by the owner-reviewed pin change; applied to production (2026-12-08); the production pin is retired (`execute: false`)."));
   assert.match(runbook, /\*\*Staging apply \(2026-12-07\)\.\*\* /);
   assert.match(runbook, /\*\*Staging read-live \(2026-12-07\)\.\*\* Run 47914382588/);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
@@ -249,8 +249,10 @@ test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(prod.predecessors, []);
   // Production pin execute-authorized (owner-approved pin change of 2026-12-08) on the staging apply. Its pre-state is
   // production's own (read-only inspect SSM d670653f): everything SQL 187 creates absent, the same as the staging pin's.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-08 /);
+  // Then applied 2026-12-08 ("Run the SQL 187 production apply") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-08; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.authorization_phrase, 'ADD_PARTNER_API_CONNECTIONS');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, ABSENT);
@@ -259,7 +261,6 @@ test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.production_inspect.status, 'recorded');
   assert.equal(prod.staging_acceptance.ok, true);
   assert.equal(prod.staging_acceptance.reference, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47923346574');
-  assert.equal(prod.applied, undefined);
   assert.ok(prod.production_inspect.note.includes(ABSENT));
   assert.ok(prod.order_note.includes(ABSENT));
   assert.ok(prod.intended_post_state.note.includes(pin.intended_replacement_sha256));
