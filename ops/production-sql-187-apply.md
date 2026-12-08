@@ -56,7 +56,7 @@ in the file is reachable or sent until the later, separate steps: the API routes
 read checks and events) and the webhook sender (a Lambda on a schedule). No API, Lambda or SPA change is part of this
 pin.
 
-**Status:** staging pin execute-authorized (wave 79); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 79, 2026-12-07, apply run 47923346574); staging acceptance: the staging apply under the owner's run approval ("Run the fresh staging read-live and then the staging apply for SQL 187"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `d670653f-558e-4208-86d3-3090bf125f9c`, 2026-12-08) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-07).** Run 47914382588 (main `30350f06`, after executor inspect run 47909442228 and executor
 deploy run 47910060128 at main `c21feb4a`, which added `sql/187_partner_api_connections.sql` and superseded the three
@@ -69,6 +69,33 @@ staging pin PR for SQL 187" (recorded with wave 79 in `aws/tests/helpers/staging
 separate run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending. The
 staging pin's `commit` and the production pin's `staging_pin_commit` name the commit that last authored the file
 (`333a66e9`).
+
+**Staging apply (2026-12-07).** After the staging pin change (#2257, merged to main as `1e1f018e`, "Merge 2257"), executor
+inspect run 47921333798 read one superseded member (`lib/sql-executor-auth.mjs`, no collision) and deploy run 47921913874
+deployed main `1e1f018e` (CodeSha256 `tGsR1LhO…`, RevisionId `5854f6b8…`; "run the staging executor redeploy for SQL
+187"). Read-live run 47922715303 read the pre-state again (`2148616a…`, `already_applied` false,
+`precondition_failures` `[]`). Apply run 47923346574 applied SQL 187 in staging (wave 79): receipt before `2148616a…`,
+after `501a8a7b…` (the pin's intended); the identity sequence was not read as a change outside the migration. Under the
+owner's words "Run the fresh staging read-live and then the staging apply for SQL 187". Read-live run 47981916955 (2026-12-08, main
+`db17f96e`, "Run the post-apply staging read-live for SQL 187") then read the intended `501a8a7b…` (`already_applied`
+true, `precondition_failures` `[]`). This is the production pin's staging acceptance; production's pre-state is read by
+the production inspect.
+
+**Production inspect (2026-12-08).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql187-partner-api-connections-production-apply.mjs --inspect`) through SSM
+`d670653f-558e-4208-86d3-3090bf125f9c` (AWS-RunShellScript, 03:58:22Z-03:58:27Z) on `i-0c35557c4e5385406` (under the owner's
+words "Run the read-only production inspect for SQL 187"; the runner was started from stopped for it at 03:57:46Z and
+was stopped again at 03:58:57Z), main `41834d33` (tarball sha256
+`bec26a16809f47a7e2393ff30e2d9beed065ecad87a9e572a1361b311aa9b47c`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 47982588575): `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, predecessors `{}`, `precondition_failures` `[]`; the sixteen functions, the four tables
+and the trigger absent, every `definer_writes` relation ok. Live
+`2148616af3371d6cea67bcfe0597cc26d768c0d62d1238e370624c809284256d`, the derived absent state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Open the production pin
+PR for SQL 187". The apply is a separate run after that change is merged, with the owner's words for that run
+(authorization phrase `ADD_PARTNER_API_CONNECTIONS`).
 
 ## Engine change in this tooling
 
