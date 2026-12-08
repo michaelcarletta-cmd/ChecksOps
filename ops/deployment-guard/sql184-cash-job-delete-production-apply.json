@@ -1,8 +1,8 @@
 {
   "id": "sql184-cash-job-delete-production-apply",
   "migration": "sql184",
-  "authorization": "Owner approved 2026-12-07 (the owner's words: \"Users should be able to delete any cash jobs.\" of 2026-12-06, and of 2026-12-07 \"Proceed with SQL 184 staging steps\", \"Merge 2241\", \"Proceed with the SQL 184 record PR and production inspect\", \"Wait for the timeout\" and, approving this pin change, \"Open SQL 184 pin PR\", none of them the run-time words for a production apply run; the change itself is reviewed and merged by the owner): production apply of SQL 184 after the staging apply below (production 5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc -> df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a); execute true takes effect only when the owner reviews and merges this change. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-07; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 184 production pin change in the words recorded before (\"Users should be able to delete any cash jobs.\" of 2026-12-06, and of 2026-12-07 \"Proceed with SQL 184 staging steps\", \"Merge 2241\", \"Proceed with the SQL 184 record PR and production inspect\", \"Wait for the timeout\" and \"Open SQL 184 pin PR\") on the staging apply run 47835261974 (5703a0de -> df0c41cc), and the one apply run recorded in applied (workstream prod-sql184-cash-job-delete-20261207, from main c43bb0ab, the merge of #2259) in the owner's message \"ADD_CASH_JOB_DELETE\", which was passed to it verbatim as the approval statement. That approval covered that one run only.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -60,5 +60,330 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47835261974",
     "basis": "Guarded staging SQL executor apply of sql184-cash-job-delete, run 47835261974 (2026-12-07, main 0585f69b, wave 77, staging pin PR #2241 merged on the owner's \"Merge 2241\"), under the owner's words \"Proceed with SQL 184 staging steps\", on the executor redeployed by deploy run 47834618593 (after executor inspect run 47834037761; CodeSha256 qK5WLl7A... -> SNGPgQ0e...), from the staging pre-state read by read-live run 47830492389 (5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc; main 328e3d77 after executor inspect run 47829074332; deploy run 47829654891 refused STALE_PACKAGE, nothing deployed): receipt result applied, before 5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc, after df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a == intended. Read-live run 47835956261 then reported already_applied true, precondition_failures [], the function intended, live df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a. Staging's pre-state is production's (the function absent, 5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql184-executor.test.mjs (through the executor) and aws/tests/sql184-cash-job-delete-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-07",
+    "result": "applied",
+    "source_commit": "c43bb0ab89a1f60e205654d696103daea44050e9",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-c43bb0ab89a1f60e205654d696103daea44050e9.tar.gz",
+      "sha256": "89190c2113ffef04da7d6a56f7a062ba92f86f9e6405b47dfe36813e320069db"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql184-cash-job-delete-20261207",
+    "one_use_id": "sql184-prod-6fc086f3-dd20-4156-bb23-1ebca2648c3d",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "ADD_CASH_JOB_DELETE",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql184; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "cash_jobs_unexpected_references": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_delete_cash_job(uuid)",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_delete_cash_job(uuid)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "audit_logs",
+            "ok": true
+          },
+          {
+            "name": "cash_job_attachments",
+            "ok": true
+          },
+          {
+            "name": "cash_job_line_items",
+            "ok": true
+          },
+          {
+            "name": "cash_job_payments",
+            "ok": true
+          },
+          {
+            "name": "cash_jobs",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "cash_jobs_unexpected_references": 0
+        }
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at c43bb0ab89a1f60e205654d696103daea44050e9 (production-sql-one-shot 8a981aca-6a6e-40d1-9977-2309c1008a98, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at c43bb0ab89a1f60e205654d696103daea44050e9 (production-sql-one-shot 8a981aca-6a6e-40d1-9977-2309c1008a98, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at c43bb0ab89a1f60e205654d696103daea44050e9 (production-sql-one-shot 8a981aca-6a6e-40d1-9977-2309c1008a98, node --test)"
+      }
+    },
+    "one_shot_run_id": "8a981aca-6a6e-40d1-9977-2309c1008a98",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql184_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect. Recorded from the one-shot's JSON output (22288 bytes), which came back from SSM whole; details.applied is copied unchanged (canonical sha256 d14e086522724e69ce8d53094824d0cbdb286f35997b987f7702e4a856780335 on the SSM output and on this record), with source_staged_by, the two SSM command ids, steps, manifest_sha256 and migration_source_sha256 added from the same output, as details.not_observed_by_this_run asks. Pre-apply inspect: one-shot --phase inspect SSM 11fe430c-37ec-4280-aafc-e8842a8f5919 (AWS-RunShellScript, Success, response code 0, 2026-12-07T23:41:36Z to 23:41:53Z, run 3dcdb8ab-c9da-478b-9b12-942776f50287, approval statement the owner's same words, steps pin, source, inspect and contracts ok, nothing written) read live 5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc (live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures [], counts.cash_jobs_unexpected_references 0); the apply command (SSM d65875a4-73e9-403c-9a96-f69035effa50, Success, response code 0, 2026-12-07T23:42:08Z to 23:42:21Z) was sent only after that result was read. Source staged by transfer run 47946417798 (main c43bb0ab89a1f60e205654d696103daea44050e9, the merge of #2259; TARBALL_SHA256 89190c2113ffef04da7d6a56f7a062ba92f86f9e6405b47dfe36813e320069db; the tarball passed sha256sum -c on the runner before each command and SOURCE_COMMIT matched). Runner: found stopped; started for the inspect and the apply with no command in progress; stopped afterwards (no command in progress). The trigger count after the apply is 198, as before. Production acceptance: not reported by the owner when this was recorded. Not verified: no cash job was deleted after the apply; the API route, the S3 clean-up and the website Delete button are a later change, and nothing calls the function yet.",
+    "receipt": {
+      "migration": "sql184",
+      "workstream": "prod-sql184-cash-job-delete-20261207",
+      "commit": "c43bb0ab89a1f60e205654d696103daea44050e9",
+      "sql_file": "aws/workflows/sql/184_cash_job_delete.sql",
+      "before_hash": "5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc",
+      "after_hash": "df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a",
+      "release_sql_inspect": {
+        "live_definition_sha256": "df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_delete_cash_job(uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_delete_cash_job(uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "audit_logs",
+            "ok": true
+          },
+          {
+            "name": "cash_job_attachments",
+            "ok": true
+          },
+          {
+            "name": "cash_job_line_items",
+            "ok": true
+          },
+          {
+            "name": "cash_job_payments",
+            "ok": true
+          },
+          {
+            "name": "cash_jobs",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "cash_jobs_unexpected_references": 0
+        }
+      },
+      "unrelated_catalog_sha256": "a0d606c7ff3530b2abe8ea0bf2545cd7d4be8b95425a3587d56d819395979af4",
+      "unrelated_catalog_counts": {
+        "relations": 917,
+        "columns": 3639,
+        "constraints": 2324,
+        "policies": 482,
+        "functions": 1422,
+        "indexes": 673,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 198,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47835261974",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "cash_jobs_unexpected_references": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "df0c41ccd31503d8f8e120eb59b3ec9f08dcb4a10e91082ef1b9714f45b3ba6a",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_delete_cash_job(uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_delete_cash_job(uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "audit_logs",
+            "ok": true
+          },
+          {
+            "name": "cash_job_attachments",
+            "ok": true
+          },
+          {
+            "name": "cash_job_line_items",
+            "ok": true
+          },
+          {
+            "name": "cash_job_payments",
+            "ok": true
+          },
+          {
+            "name": "cash_jobs",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "cash_jobs_unexpected_references": 0
+        }
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 47946417798 (staged main c43bb0ab89a1f60e205654d696103daea44050e9; TARBALL_SHA256 89190c2113ffef04da7d6a56f7a062ba92f86f9e6405b47dfe36813e320069db, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "aa2b282a367817e1921c24965194a0027cc9c3bc65c382d90393a6f81a8e4645",
+    "migration_source_sha256_note": "The one-shot source step checked the pinned migration file in the tarball against source_sha256 (step source ok; migration_matches_pin true).",
+    "inspect_ssm_command_id": "11fe430c-37ec-4280-aafc-e8842a8f5919",
+    "apply_ssm_command_id": "d65875a4-73e9-403c-9a96-f69035effa50",
+    "manifest_sha256": "15a97bf095ff1bf6ee61adb5fc96e485bf654753f76dd10c2559b32ee00801ad",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ]
+  },
+  "production_evidence": {
+    "2026-12-07 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql184-cash-job-delete-20261207, main c43bb0ab (tarball 89190c21…, transfer run 47946417798, migration source aa2b282a… == pin), owner-approved run (approval statement \"ADD_CASH_JOB_DELETE\"), pre-apply --phase inspect SSM 11fe430c-37ec-4280-aafc-e8842a8f5919 (live 5703a0de…, live_matches_expected true, precondition_failures []), apply SSM d65875a4-73e9-403c-9a96-f69035effa50 (Success, 23:42:08Z to 23:42:21Z), run_id 8a981aca-6a6e-40d1-9977-2309c1008a98, one_use_id sql184-prod-6fc086f3-dd20-4156-bb23-1ebca2648c3d: all 11 steps ok; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok (see applied.contract_results); 5703a0de… -> df0c41cc…, result applied; post-apply inspect already_applied true, precondition_failures [], public.aws_delete_cash_job(uuid) intended with EXECUTE checksops and the owner, counts.cash_jobs_unexpected_references 0. The output came back from SSM whole. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
