@@ -434,7 +434,10 @@ export const STAGING_WAVE1 = Object.freeze({
   // read-live when it finishes", and "Yes" to "Open the staging pin PR for SQL 188"): SQL 188, loss draft add document.
   // Read at main baa29a31 after executor inspect run 48137017878 and deploy run 48138382444: already_applied false,
   // precondition_failures [], the function absent. Equal to the derived absent state.
-  sql188: Object.freeze({ wave: 80, approved: '2026-12-08', run: '48139192593', live: 'd1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990' }),
+  // Applied by run 48148194716 (pin commit fc4445f9, executor deploy run 48146595091 at main dfc22d67; read-live run 48147428498
+  // before it read d1fb8533..., already_applied false; receipt before d1fb8533..., after 87194910... = intended; read-live run
+  // 48148962838 already_applied true).
+  sql188: Object.freeze({ wave: 80, approved: '2026-12-08', run: '48139192593', live: 'd1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990', apply_run: '48148194716' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
