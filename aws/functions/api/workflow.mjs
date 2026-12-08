@@ -18,7 +18,7 @@ import {
   loadCheckEndorsements,
   loadCheckPayees,
 } from './providers/production/checkalt-eligibility.mjs';
-import { isCheckScopedPathFor, normalizePath, s3KeyFor } from './storage-paths.mjs';
+import { isCheckScopedPathFor, normalizePath, pathCandidates, s3KeyFor } from './storage-paths.mjs';
 import { setMoneyWriteFlag } from './money-write-flag.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -1464,6 +1464,114 @@ export const handleDeleteCheck = async (event, deps = {}) => {
   }
 };
 
+export const DELETE_CASH_JOB_SQL = 'SELECT public.aws_delete_cash_job($1::uuid) AS result';
+
+/** SQL 184's refusals, by SQLSTATE; anything else is rethrown (withIdentityWrite answers it). */
+export const DELETE_CASH_JOB_REFUSALS = Object.freeze({
+  '42501': { error: 'not_authorized', statusCode: 403, message: 'Sign in again to delete this cash job.' },
+  P0002: { error: 'cash_job_not_found', statusCode: 404, message: 'The cash job was not found. It may already be deleted.' },
+});
+
+export const mapDeleteCashJobError = (error) => {
+  const refusal = DELETE_CASH_JOB_REFUSALS[error?.code];
+  if (refusal) return { ...refusal };
+  if (error?.code === '42883') {
+    // SQL 184 is not applied in this environment: nothing was changed.
+    return { error: 'delete_cash_job_unavailable', statusCode: 503, message: 'Deleting a cash job is not available yet.' };
+  }
+  throw error;
+};
+
+/** A claim-files object another row still names (another job's attachment, a check or claim file) is kept. */
+export const CLAIM_FILE_STILL_REFERENCED_SQL = `SELECT 1 FROM public.cash_job_attachments WHERE file_path = ANY($1::text[])
+UNION ALL SELECT 1 FROM public.check_files WHERE file_path = ANY($1::text[])
+UNION ALL SELECT 1 FROM public.claim_files WHERE file_path = ANY($1::text[])
+LIMIT 1`;
+
+/**
+ * Delete a cash job, any cash job of the caller's tenant (owner 2026-12-06, SQL 184). In one transaction, as the
+ * verified sign-in, aws_delete_cash_job checks membership (the tenant comes from the job row), unlinks the job's checks
+ * (kept, with their images and history), deletes its payments, line items and attachments, lets job_expenses cascade,
+ * writes the audit rows and deletes the job. A refusal writes nothing. After the commit, and only then, the
+ * attachments' claim-files objects that no other row names are deleted from S3; a clean-up failure is reported and
+ * logged, never undoes the delete. Expense receipts (job_expenses.receipt_path) name no bucket, so their objects are
+ * kept and their paths returned.
+ */
+export const handleDeleteCashJob = async (event, deps = {}) => {
+  const gate = requireWorkflowEnabled(event, deps);
+  if (gate.blocked) {
+    return withIdentity(event, async () => gate.blocked, deps);
+  }
+  let plannedStorageKeys = [];
+
+  const result = await withIdentityWrite(event, async ({ client, mapping, claims, body, spoof }) => {
+    if (body.sql || body.query || body.rawSql) {
+      return denied(spoof, { error: 'generic_sql_denied' });
+    }
+    const cashJobId = body.cash_job_id || body.cashJobId || body.p_cash_job_id || body.id;
+    if (!isUuid(cashJobId)) return denied(spoof, { error: 'invalid_uuid', field: 'cash_job_id', statusCode: 400 });
+    let deleted;
+    try {
+      deleted = (await client.query(DELETE_CASH_JOB_SQL, [String(cashJobId)])).rows?.[0]?.result;
+    } catch (error) {
+      return denied(spoof, mapDeleteCashJobError(error));
+    }
+    if (!deleted || typeof deleted !== 'object' || deleted.ok !== true) {
+      return denied(spoof, { error: 'delete_cash_job_failed', statusCode: 500 });
+    }
+    const keys = new Set();
+    let keptReferenced = 0;
+    for (const value of Array.isArray(deleted.attachment_keys) ? deleted.attachment_keys : []) {
+      const key = s3KeyFor('claim-files', value);
+      if (!key) continue;
+      const stillNamed = (await client.query(CLAIM_FILE_STILL_REFERENCED_SQL, [pathCandidates('claim-files', value)])).rows.length > 0;
+      if (stillNamed) {
+        keptReferenced += 1;
+        continue;
+      }
+      keys.add(key);
+    }
+    plannedStorageKeys = [...keys];
+    return okResult({
+      mapping,
+      claims,
+      spoof,
+      data: deleted,
+      extra: {
+        storageCleanup: {
+          ok: true,
+          deleted: 0,
+          skipped: plannedStorageKeys.length === 0,
+          planned: plannedStorageKeys.length,
+          kept_still_referenced: keptReferenced,
+          expense_receipts_kept: Array.isArray(deleted.expense_receipt_paths) ? deleted.expense_receipt_paths.length : 0,
+        },
+      },
+    });
+  }, deps);
+
+  // After the DB commit, delete the planned objects. Never delete S3 objects unless the job delete committed.
+  if (!result?.ok || deps.disableS3Cleanup === true || !plannedStorageKeys.length) return result;
+  try {
+    const cleaned = await deleteKeys(deps, plannedStorageKeys);
+    result.storageCleanup = cleaned.ok
+      ? { ...result.storageCleanup, deleted: cleaned.deleted || 0, skipped: false }
+      : { ...result.storageCleanup, ok: false, error: cleaned.error || 'storage_delete_failed', deleted: cleaned.deleted || 0, errors: (cleaned.errors || []).slice(0, 10) };
+  } catch (error) {
+    result.storageCleanup = { ...result.storageCleanup, ok: false, error: 'storage_delete_failed', message: String(error?.message || error).slice(0, 240) };
+  }
+  if (result.storageCleanup.ok === false) {
+    console.error(JSON.stringify({
+      service: 'checksops-api',
+      event: 'cash_job_delete_storage_cleanup_failed',
+      cashJobId: result?.data?.cash_job_id || null,
+      error: result.storageCleanup.error,
+      plannedCount: plannedStorageKeys.length,
+    }));
+  }
+  return result;
+};
+
 const looksGeneratedBack = (p) =>
   !!p && (
     /_endorsed(?:_\d+)?\.[^.]+$/i.test(String(p)) ||
@@ -1578,6 +1686,8 @@ export const matchWorkflowRoute = (method, path) => {
   if (method === 'POST' && transition) return { kind: 'transition', checkId: decodeURIComponent(transition[1]) };
   const remove = path.match(/^\/workflow\/checks\/([^/]+)$/);
   if (method === 'DELETE' && remove) return { kind: 'delete', checkId: decodeURIComponent(remove[1]) };
+  const removeCashJob = path.match(/^\/workflow\/cash-jobs\/([^/]+)$/);
+  if (method === 'DELETE' && removeCashJob) return { kind: 'delete-cash-job', cashJobId: decodeURIComponent(removeCashJob[1]) };
   return null;
 };
 
@@ -1597,6 +1707,11 @@ export const handleWorkflowRequest = async (event, path, method, deps = {}) => {
     const body = parseBody(event);
     event = { ...event, body: JSON.stringify({ ...body, check_id: body.check_id || match.checkId }) };
     return handleDeleteCheck(event, deps);
+  }
+  if (match.kind === 'delete-cash-job') {
+    const body = parseBody(event);
+    event = { ...event, body: JSON.stringify({ ...body, cash_job_id: match.cashJobId }) };
+    return handleDeleteCashJob(event, deps);
   }
   return null;
 };
