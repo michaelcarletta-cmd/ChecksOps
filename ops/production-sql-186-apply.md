@@ -42,7 +42,7 @@ apply (the index is rebuilt). The API route that calls the new function, the che
 the check screens listing both and the upload form saving the 2nd name are later changes; no API, Lambda or SPA change
 is part of this pin.
 
-**Status:** applied in staging (wave 78, 2026-12-08, apply run 47957183511); staging acceptance: the staging apply under the owner's run approval ("open the SQL 184 record PR, and run the SQL 186 staging steps and the read-only production check"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `bb97f4be-ab96-418e-8b41-140262fa9b2c`, 2026-12-08) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 78, 2026-12-08, apply run 47957183511); staging acceptance: the staging apply under the owner's run approval ("open the SQL 184 record PR, and run the SQL 186 staging steps and the read-only production check"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `bb97f4be-ab96-418e-8b41-140262fa9b2c`, 2026-12-08) by the owner-reviewed pin change; applied to production (2026-12-08); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-07).** Run 47860135138 (main `a0ce6be5`, after executor inspect run 47853520551 and executor
 deploy run 47854217614, which added `sql/186_second_loss_draft.sql` and superseded the three release libraries, no
@@ -79,6 +79,33 @@ pre-state and staging's. Recorded in the production pin (`production_inspect`, `
 `staging_acceptance`, owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with
 "open the SQL 186 production pin PR". The apply is a separate run after that change is merged, with the owner's words
 for that run (authorization phrase `ADD_SECOND_LOSS_DRAFT`).
+
+**Production apply (2026-12-08).** After the pin change (#2261, merged to main as `41003da7` on the owner's "Merge 2261
+after the main merge is green"), transfer run 47965032909 (`sql53-temporary-transfer.yml`) staged main `41003da7` (tarball
+sha256 `eaf0eeceb850de45565d89259a731f19b66fca734eeef94f21bd0dae2c969c75`, checked by `sha256sum -c` on the runner before each
+command; `SOURCE_COMMIT` matched). The owner's words for the run: "ADD_SECOND_LOSS_DRAFT" (passed verbatim as the approval
+statement, `--approval-scope sql186`, workstream `prod-sql186-second-loss-draft-20261208`). Runner: found stopped, started for
+the commands with no other command pending, then stopped.
+
+One-shot `--phase inspect` (SSM `89fb99a5-cf4b-41c2-a3c9-a16a9471e4ca`, Success, 01:45:51Z to 01:46:03Z, run
+`f228acb3-2cc1-4648-88fc-47e15bf3cfd4`): steps pin, source, inspect and contracts ok, live `083a1ff7…` (`live_matches_expected`
+true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`, `other_per_check_unique_indexes` 0);
+nothing written. One-shot `--phase apply` (SSM `0b8a6b39-e2cb-498c-a67d-44ba4e7891c6`, AWS-RunShellScript, 2026-12-08T01:46:17Z
+to 01:46:30Z, Success, run `5338c731-6172-4009-b8b5-01ac54b8c4f2`, one_use_id `sql186-prod-6df95580-59be-41b3-8dc4-60e7b95aa433`):
+all 11 steps ok; its inspect step read live `083a1ff7…`; contracts claim-ledger (4/4), tenant-isolation (6/6) and
+financial-write-protections (43/43) ok; receipt `083a1ff7…` →
+`29e941b90b25c22afca657702ca158d748587f6b6f88930edf8f797113138f48` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, both functions intended (EXECUTE `checksops` and the owner),
+`idx_loss_draft_check_id` intended; the unrelated catalog counts show 198 triggers, as before.
+
+SSM returned the apply command's output truncated at 24000 characters; the rest of the one-shot's output file on the runner
+(26312 bytes, sha256 `8f22bfba3aeb97f929b7157b3f9907fd512da2557d01b3b3d9dcb3bf7aeec728`) was read back by SSM
+`924ca057-ce76-427b-bf30-a6ad0ddc8979`, and the joined output matches that size and sha256. The pin's `applied` is
+`details.applied` unchanged, with `source_staged_by`, the two SSM command ids, `steps`, `manifest_sha256` and
+`migration_source_sha256` added from the same output. `execute` is false again. Not verified: no `loss_draft_tracking` row
+was read after the apply, and nothing calls the new function yet; the owner had not reported a production acceptance when
+this was recorded. Next: the API route, the check screen's 2nd mortgage company area, the check screens listing both and
+the upload form saving the 2nd name.
 
 ## Fingerprint
 
