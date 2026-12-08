@@ -6,8 +6,8 @@
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 188 included); this file covers what is
  * new:
  *
- *   - the pin: staging-authorized (wave 80) from staging read-live run 48139192593, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); the pinned commit
- *     authored the bytes; no predecessor, supersedes nothing; nothing names it;
+ *   - the pin: staging-authorized (wave 80) from staging read-live run 48139192593, code-derived, selectable, packed, in step with the
+ *     production pin (applied 2026-12-08 from the same pre-state, retired); the pinned commit authored the bytes; no predecessor, supersedes nothing; nothing names it;
  *   - the spec: one SECURITY DEFINER function (EXECUTE checksops and the owner), no table change, the six relations it
  *     must reach past RLS and the reported count of required columns the file does not fill; pre- and post-conditions;
  *     the unrelated snapshot; the absent and intended states derived;
@@ -111,7 +111,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 188 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); no predecessor, supersedes nothing; nothing names it', () => {
+test('pin: SQL 188 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor, supersedes nothing; nothing names it', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -166,8 +166,10 @@ test('pin: SQL 188 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.authorization_phrase, 'ADD_LOSS_DRAFT_DOCUMENT');
   // Production pin execute-authorized (owner-approved pin change of 2026-12-08) on the staging apply. Its pre-state is
   // production's own (read-only inspect SSM 17e22f62): the function absent, the same as the staging pin's.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-08 /);
+  // Then applied 2026-12-08 ("Run the SQL 188 production apply") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-08; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, ABSENT);
   assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);

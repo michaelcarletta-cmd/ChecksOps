@@ -1,8 +1,8 @@
 {
   "id": "sql188-loss-draft-add-document-production-apply",
   "migration": "sql188",
-  "authorization": "Owner approved 2026-12-08 (the owner's words: \"Start PR 1\" and \"Yes start the tooling PR\", \"Merge 2276\", \"Yes\" to the read-only staging executor inspect for SQL 188, \"Yes\" to the staging executor deploy at baa29a311, \"Run the staging read-live when it finishes\", \"Yes\" to opening the staging pin PR for SQL 188, \"Merge 2278 when green\", \"Yes\" to the staging executor inspect, deploy and fresh read-live at dfc22d679, \"Yes\" to the staging apply of SQL 188 at dfc22d679, \"Yes\" to the read-only production inspect for SQL 188 and, approving this pin change, \"Yes\" to opening the production pin PR for SQL 188, none of them the run-time words for a production apply run; the change itself is reviewed and merged by the owner): production apply of SQL 188 after the staging apply below (production d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990 -> 871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826); execute true takes effect only when the owner reviews and merges this change. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-08; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 188 production pin change in the words recorded before (\"Start PR 1\" and \"Yes start the tooling PR\", \"Merge 2276\", \"Yes\" to the read-only staging executor inspect for SQL 188, \"Yes\" to the staging executor deploy at baa29a311, \"Run the staging read-live when it finishes\", \"Yes\" to opening the staging pin PR for SQL 188, \"Merge 2278 when green\", \"Yes\" to the staging executor inspect, deploy and fresh read-live at dfc22d679, \"Yes\" to the staging apply of SQL 188 at dfc22d679, \"Yes\" to the read-only production inspect for SQL 188 and \"Yes\" to opening the production pin PR for SQL 188; the change merged as #2279 on \"Merge 2279 with CodeQL red once migration guards pass\") on the staging apply run 48148194716 (d1fb8533 -> 87194910), and the one apply run recorded in applied (workstream prod-sql188-loss-draft-add-document-20261208, from main 1ae3f92d, the merge of #2279) in the owner's message \"Run the SQL 188 production apply\", which was passed to it verbatim as the approval statement. That approval covered that one run only. The record-and-retire change was opened on the owner's \"Yes\" to \"Open the record PR for the SQL 188 production apply?\".",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -60,5 +60,319 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48148194716",
     "basis": "Guarded staging SQL executor apply of sql188-loss-draft-add-document, run 48148194716 (2026-12-08, main dfc22d67, wave 80, staging pin PR #2278 merged to main as dfc22d67), under the owner's \"Yes\" to \"Run the staging apply of SQL 188 at main dfc22d679?\", on the executor deployed by run 48146595091 after executor inspect run 48145814945 (CodeSha256 VDRsgptJXNHcvxx4/4yokv62WBIZ3+/Z6VpbCdZpOpU=; the owner's \"Yes\" to the inspect, deploy and fresh read-live at dfc22d679), from the staging pre-state read by read-live run 48147428498 (d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990, already_applied false, precondition_failures [], pin_executable true, apply_preconditions_met true) and earlier by read-live run 48139192593: receipt result applied, before d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990, after 871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826 == intended. Read-live run 48148962838 (2026-12-08, main dfc22d67) then reported already_applied true, precondition_failures [], live 871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826. Staging's pre-state is production's (the function absent; d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990 in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql188-executor.test.mjs (through the executor) and aws/tests/sql188-loss-draft-add-document-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-08",
+    "result": "applied",
+    "source_commit": "1ae3f92d5c06878500cae399a01ee45528c1d1bb",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-1ae3f92d5c06878500cae399a01ee45528c1d1bb.tar.gz",
+      "sha256": "30bfaa08b00b5b1ab9cb5569e86603f94c98807aaea4cfc8d109f37240167dcc"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql188-loss-draft-add-document-20261208",
+    "one_use_id": "sql188-prod-87a8fd47-6832-4950-af65-d0a719ac831a",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Run the SQL 188 production apply",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql188; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "loss_draft_documents_unexpected_required_columns": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_add_loss_draft_document(uuid, text, text)",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_add_loss_draft_document(uuid, text, text)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_audit_log",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_documents",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_tracking",
+            "ok": true
+          },
+          {
+            "name": "mortgage_handling_requests",
+            "ok": true
+          },
+          {
+            "name": "user_roles",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "loss_draft_documents_unexpected_required_columns": 0
+        }
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1ae3f92d5c06878500cae399a01ee45528c1d1bb (production-sql-one-shot 7092b477-5a3b-463f-aaf2-e30de76da908, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1ae3f92d5c06878500cae399a01ee45528c1d1bb (production-sql-one-shot 7092b477-5a3b-463f-aaf2-e30de76da908, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1ae3f92d5c06878500cae399a01ee45528c1d1bb (production-sql-one-shot 7092b477-5a3b-463f-aaf2-e30de76da908, node --test)"
+      }
+    },
+    "one_shot_run_id": "7092b477-5a3b-463f-aaf2-e30de76da908",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql188_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql188",
+      "workstream": "prod-sql188-loss-draft-add-document-20261208",
+      "commit": "1ae3f92d5c06878500cae399a01ee45528c1d1bb",
+      "sql_file": "aws/workflows/sql/188_loss_draft_add_document.sql",
+      "before_hash": "d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990",
+      "after_hash": "871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826",
+      "release_sql_inspect": {
+        "live_definition_sha256": "871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_add_loss_draft_document(uuid, text, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_add_loss_draft_document(uuid, text, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_audit_log",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_documents",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_tracking",
+            "ok": true
+          },
+          {
+            "name": "mortgage_handling_requests",
+            "ok": true
+          },
+          {
+            "name": "user_roles",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "loss_draft_documents_unexpected_required_columns": 0
+        }
+      },
+      "unrelated_catalog_sha256": "f05af2a496464354f293fd55eec2c6d02bed14be2204d1f19e25020da6f14a37",
+      "unrelated_catalog_counts": {
+        "relations": 936,
+        "columns": 3684,
+        "constraints": 2387,
+        "policies": 482,
+        "functions": 1440,
+        "indexes": 687,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 199,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48148194716",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "loss_draft_documents_unexpected_required_columns": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_add_loss_draft_document(uuid, text, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_add_loss_draft_document(uuid, text, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_audit_log",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_documents",
+            "ok": true
+          },
+          {
+            "name": "loss_draft_tracking",
+            "ok": true
+          },
+          {
+            "name": "mortgage_handling_requests",
+            "ok": true
+          },
+          {
+            "name": "user_roles",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "loss_draft_documents_unexpected_required_columns": 0
+        }
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 48157108173 (staged main 1ae3f92d5c06878500cae399a01ee45528c1d1bb; TARBALL_SHA256 30bfaa08b00b5b1ab9cb5569e86603f94c98807aaea4cfc8d109f37240167dcc, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "c0c2766bfc2a2647c26dbbf7e1cbe0012e9a9d656111526950f209f59d3073c3",
+    "migration_source_sha256_note": "The one-shot source step checked the pinned migration file in the tarball against source_sha256 (step source ok; migration_matches_pin true).",
+    "inspect_ssm_command_id": "35725ed0-fb2a-4177-8529-76c283121aa4",
+    "apply_ssm_command_id": "66baebb0-05dc-418e-876e-74933e274354",
+    "manifest_sha256": "2c030893feb9e9e80d1a008234878ed870b1ae6e866ebcd5c01b43ae695040ec",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (canonical sha256 891400c75b4ac194f5b961894cdba5c74ac764c7745a22ed795222a4cd121816 on the run's output and on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the two SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Recorded from the apply command's SSM output (22783 characters, under the 24000-character limit, so not truncated; sha256 57e8be8282c461efc2176ac1a06670db0471fa779e1981bbfefaba7d50a63693); the command also piped the one-shot's output through tee to /var/tmp/sql188-oneshot-apply.out on the runner. Pre-apply inspect: one-shot --phase inspect SSM 35725ed0-fb2a-4177-8529-76c283121aa4 (AWS-RunShellScript, Success, 2026-12-08T20:49:07Z to 20:49:19Z, run 11fe749f-473e-49b8-9635-4323df3e7a34, approval statement the owner's same words, steps pin, source, inspect and contracts ok, nothing written) read live d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990 (live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures []); the apply command (SSM 66baebb0-05dc-418e-876e-74933e274354, Success, 2026-12-08T20:49:26Z to 20:49:39Z) was sent by the same script only after that result was read and checked. Source staged by transfer run 48157108173 (main 1ae3f92d5c06878500cae399a01ee45528c1d1bb, the merge of #2279; TARBALL_SHA256 30bfaa08b00b5b1ab9cb5569e86603f94c98807aaea4cfc8d109f37240167dcc; the tarball passed sha256sum -c on the runner before each command and SOURCE_COMMIT matched). Runner: found stopped with no ChecksOps command in progress (two AWS-managed Inspector commands were queued for it, AWS-ConfigureAWSPackage and the Inspector plugin; neither is ours); started about 20:48Z for the inspect and the apply; stopped afterwards (confirmed stopped 20:50:33Z). Production acceptance: not reported by the owner when this was recorded. Not verified: no loss_draft_documents row was written through aws_add_loss_draft_document after the apply; the API route and the Docs tab change that call it are later changes, so \"Add document\" still fails until they ship."
+  },
+  "production_evidence": {
+    "2026-12-08 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql188-loss-draft-add-document-20261208, main 1ae3f92d (tarball 30bfaa08…, transfer run 48157108173, migration source c0c2766b… == pin), owner-approved run (approval statement \"Run the SQL 188 production apply\"), pre-apply --phase inspect SSM 35725ed0-fb2a-4177-8529-76c283121aa4 (live d1fb8533…, live_matches_expected true, precondition_failures []), apply SSM 66baebb0-05dc-418e-876e-74933e274354 (Success, 20:49:26Z to 20:49:39Z), run_id 7092b477-5a3b-463f-aaf2-e30de76da908, one_use_id sql188-prod-87a8fd47-6832-4950-af65-d0a719ac831a: all 11 steps ok; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok (see applied.contract_results); d1fb8533… -> 87194910…, result applied; post-apply inspect already_applied true, precondition_failures [], the function aws_add_loss_draft_document(uuid, text, text) intended (EXECUTE checksops and the owner). The SSM output was not truncated (22783 characters). The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
