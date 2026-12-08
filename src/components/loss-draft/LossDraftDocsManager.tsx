@@ -31,6 +31,15 @@ import {
   FilePlus,
 } from "lucide-react";
 import { format } from "date-fns";
+import { isAwsStaging } from "@/lib/awsStaging";
+import {
+  addLossDraftDocument,
+  fileNameFromPath,
+  isTemplateFilePath,
+  lossDraftDocBucket,
+  lossDraftDocUpdateValues,
+  type LossDraftDocumentRpcClient,
+} from "@/lib/lossDraftDocuments";
 
 export interface LossDraftDocRow {
   id: string;
@@ -143,6 +152,7 @@ export function LossDraftDocsManager({
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
 
   const supabase = supabaseClient;
+  const aws = isAwsStaging();
 
   const openTemplateFor = (preset: Preset, docId?: string) => {
     setTemplateForm({
@@ -169,19 +179,32 @@ export function LossDraftDocsManager({
       return;
     }
 
+    const documentType = preset.document_type === "custom" ? `custom_${Date.now()}` : preset.document_type;
     setBusy(true);
     try {
-      const { data: inserted, error } = await supabase
-        .from("loss_draft_documents")
-        .insert({
-          loss_draft_id: lossDraftId,
-          document_type: preset.document_type === "custom" ? `custom_${Date.now()}` : preset.document_type,
-          document_label: label,
-          is_required: false,
-        })
-        .select("id")
-        .single();
-      if (error) throw error;
+      let insertedId: string | undefined;
+      if (aws) {
+        // SQL 188: the server checks the caller and writes the row and its audit entry.
+        const { data, error } = await addLossDraftDocument(
+          supabase as unknown as LossDraftDocumentRpcClient,
+          { lossDraftId, documentType, documentLabel: label },
+        );
+        if (error) throw new Error(error.message || "Nothing was saved.");
+        insertedId = data?.id;
+      } else {
+        const { data: inserted, error } = await supabase
+          .from("loss_draft_documents")
+          .insert({
+            loss_draft_id: lossDraftId,
+            document_type: documentType,
+            document_label: label,
+            is_required: false,
+          })
+          .select("id")
+          .single();
+        if (error) throw error;
+        insertedId = inserted?.id;
+      }
 
       toast({ title: "Document added" });
       setAddOpen(false);
@@ -191,7 +214,7 @@ export function LossDraftDocsManager({
 
       if (preset.template) {
         // Immediately open the fill-in dialog for ChecksOps templates
-        openTemplateFor(preset, inserted?.id);
+        openTemplateFor(preset, insertedId);
       }
     } catch (e: any) {
       toast({ title: "Failed to add", description: e.message, variant: "destructive" });
@@ -229,36 +252,40 @@ export function LossDraftDocsManager({
       });
       if (error) throw error;
       if (!data?.ok || !data?.path) throw new Error(data?.error || "Failed to generate document");
+      // The generator answers signedUrl (signed_url on older builds) and no file name.
+      const signedUrl: string | undefined = data.signedUrl ?? data.signed_url;
+      const fileName: string = data.file_name || fileNameFromPath(data.path);
 
       // Attach to the doc row
       if (docId) {
-        await supabase
+        const { error: updErr } = await supabase
           .from("loss_draft_documents")
-          .update({
+          .update(lossDraftDocUpdateValues({
             file_path: data.path,
-            file_name: data.file_name,
+            file_name: fileName,
             is_template_generated: true,
             is_submitted: true,
             submitted_at: new Date().toISOString(),
             submitted_by: actorId,
-          })
+          }, aws))
           .eq("id", docId);
+        if (updErr) throw updErr;
       }
 
       toast({ title: "Template generated", description: docId ? "Place signature fields, then send to the homeowner." : "Downloading…" });
       setTemplateOpen(null);
       onChanged();
 
-      if (!docId && data.signed_url) {
+      if (!docId && signedUrl) {
         // Blank/download-only flow — just open the PDF
-        window.open(data.signed_url, "_blank", "noopener,noreferrer");
-      } else if (onSendForSignature && data.signed_url && docId) {
+        window.open(signedUrl, "_blank", "noopener,noreferrer");
+      } else if (onSendForSignature && signedUrl && docId) {
         onSendForSignature({
           docId,
           path: data.path,
-          fileName: data.file_name,
+          fileName,
           documentLabel: data.document_label || preset.label,
-          signedUrl: data.signed_url,
+          signedUrl,
         });
       }
     } catch (e: any) {
@@ -281,13 +308,13 @@ export function LossDraftDocsManager({
 
       const { error: updErr } = await supabase
         .from("loss_draft_documents")
-        .update({
+        .update(lossDraftDocUpdateValues({
           file_path: path,
           file_name: file.name,
           is_submitted: true,
           submitted_at: new Date().toISOString(),
           submitted_by: actorId,
-        })
+        }, aws))
         .eq("id", docId);
       if (updErr) throw updErr;
 
@@ -304,7 +331,7 @@ export function LossDraftDocsManager({
     if (!confirm(`Remove "${doc.document_label}" from this loss draft?`)) return;
     try {
       if (doc.file_path) {
-        await supabase.storage.from("loss-draft-documents").remove([doc.file_path]);
+        await supabase.storage.from(lossDraftDocBucket(doc)).remove([doc.file_path]);
       }
       const { error } = await supabase
         .from("loss_draft_documents")
@@ -322,11 +349,10 @@ export function LossDraftDocsManager({
     if (!doc.file_path) return;
     if (!confirm(`Remove the attached file from "${doc.document_label}"? The document row will stay so you can upload a new one.`)) return;
     try {
-      const bucket = doc.is_template_generated ? "claim-files" : "loss-draft-documents";
-      await supabase.storage.from(bucket).remove([doc.file_path]);
+      await supabase.storage.from(lossDraftDocBucket(doc)).remove([doc.file_path]);
       const { error } = await supabase
         .from("loss_draft_documents")
-        .update({
+        .update(lossDraftDocUpdateValues({
           file_path: null,
           file_name: null,
           file_id: null,
@@ -334,7 +360,7 @@ export function LossDraftDocsManager({
           submitted_at: null,
           is_template_generated: false,
           signature_request_id: null,
-        })
+        }, aws))
         .eq("id", doc.id);
       if (error) throw error;
       toast({ title: "Attachment removed" });
@@ -368,7 +394,7 @@ export function LossDraftDocsManager({
   const handleDownload = async (doc: LossDraftDocRow) => {
     if (!doc.file_path) return;
     // Templates live in claim-files; user uploads live in loss-draft-documents
-    const bucket = doc.is_template_generated ? "claim-files" : "loss-draft-documents";
+    const bucket = lossDraftDocBucket(doc);
     try {
       const { data, error } = await supabase.storage
         .from(bucket)
@@ -382,7 +408,7 @@ export function LossDraftDocsManager({
 
   const handleSendExisting = async (doc: LossDraftDocRow) => {
     if (!doc.file_path || !onSendForSignature) return;
-    const bucket = doc.is_template_generated ? "claim-files" : "loss-draft-documents";
+    const bucket = lossDraftDocBucket(doc);
     try {
       const { data, error } = await supabase.storage
         .from(bucket)
@@ -471,7 +497,7 @@ export function LossDraftDocsManager({
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium truncate">{d.document_label}</div>
                   <div className="flex flex-wrap gap-1 mt-0.5 items-center">
-                    {d.is_template_generated && (
+                    {(d.is_template_generated || isTemplateFilePath(d.file_path)) && (
                       <Badge variant="secondary" className="text-[9px]">
                         <FileText className="h-2.5 w-2.5 mr-0.5" /> ChecksOps template
                       </Badge>
