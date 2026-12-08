@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-loss-draft-add-document-api-applied",
+  "authorization": "Record only (2026-12-08): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Loss draft Add document API (#2285, SQL 188) applied to production 2026-12-08, one guarded overlay run, from main 4cdbd6e5457f727296a8b097b390dfeb18cdf5b3, on the owner's exact phrase. Staging (checksops-staging-api, main 4cdbd6e54): workflow-rpc.mjs inspect run 48181751336 (7c4c1cb0), apply run 48181954444, re-inspect run 48182102827 (4c0b69c0; /health, /db-health and /db-readonly-validate 200). A first dispatch of that staging apply was answered HTTP 500 by GitHub and created no run; the identical dispatch was sent once more and became run 48181954444. Hold: SQL 185, recorded live in production by #2256 and in staging (run 47733993178); SQL 188 is applied in staging and production (record #2284). workflow-rpc.mjs REPLACE 7c4c1cb0 -> 4c0b69c0: owner \"DEPLOY workflow-rpc.mjs TO PRODUCTION\"; production preflight inspect run 48188765746 READY (live 7c4c1cb0, RevisionId aeeb8105-af05-4b09-9cc3-f536a4831bf9); production apply run 48188914228 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48181954444, expected live 7c4c1cb0, before CodeSha256 6RySibRFS6SylWkQ9fleEtxSxUB6bHLI27ymzuSw0/o= RevisionId aeeb8105-af05-4b09-9cc3-f536a4831bf9, after CodeSha256 gsrenGQE1DwjJ4NZ7WuVmaV7EZihINC3+qiWPY2KMfk= RevisionId 6f41ffa7-f1e0-4223-8cd7-545974976d38; VERIFIED by the apply run's verify step (/health and /db-health 200); production re-inspect run 48189619596 ALREADY_ACCEPTED (4c0b69c0 live, /health and /db-health 200). index.mjs is untouched by this record. Not verified by this record: an end-to-end request through loss_draft_add_document, and the website change that uses it (#2287; uploaded to staging by run 48187014163, not deployed to production). The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains the member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "workflow-rpc.mjs": {
+      "live_sha256": "4c0b69c09fd1688b221c9cd8ce722d1c7dbeade90cc1174d0e2e418d579aa09d",
+      "accepted_sha256": "4c0b69c09fd1688b221c9cd8ce722d1c7dbeade90cc1174d0e2e418d579aa09d",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json"
+    }
+  }
+}
