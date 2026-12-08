@@ -427,8 +427,8 @@ export const STAGING_WAVE1 = Object.freeze({
   // 30350f06 after executor inspect run 47909442228 and deploy run 47910060128: already_applied false,
   // precondition_failures [], prerequisites_missing [], all sixteen functions absent. Equal to the derived absent state.
   // Applied by run 47923346574 (pin commit 333a66e9b, executor deploy run 47921913874; read-live run 47922715303 before it
-  // read 2148616a..., already_applied false; receipt before 2148616a..., after 501a8a7b... = intended; no post-apply
-  // read-live run). Recorded with the SQL 187 validator plan (2026-12-08), which needs SQL 187's staging record.
+  // read 2148616a..., already_applied false; receipt before 2148616a..., after 501a8a7b... = intended; read-live run
+  // 47981916955 already_applied true). Recorded with the SQL 187 validator plan (2026-12-08), which needs SQL 187's staging record.
   sql187: Object.freeze({ wave: 79, approved: '2026-12-07', run: '47914382588', live: '2148616af3371d6cea67bcfe0597cc26d768c0d62d1238e370624c809284256d', apply_run: '47923346574' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
