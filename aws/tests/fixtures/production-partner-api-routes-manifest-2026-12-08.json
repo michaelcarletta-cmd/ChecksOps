@@ -1,0 +1,31 @@
+{
+  "workstream_id": "partner-api-routes",
+  "authorization": "Pending owner review (2026-12-08). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Partner API routes (2026-12-08, planning only; SQL 187; owner 2026-12-08: \"Yes start\"): another system (first: ClaimTitan) files checks into ChecksOps with an API key. ADD partner-api.mjs (routes under /partner/v1, reached at /prep/partner/v1: POST checks, POST checks/{id}/submit, GET checks/{id}, GET checks, GET events; the key is Authorization: Bearer cops_<key id>_<secret>, and a request without a well-formed key is answered 401 before any database connection; SQL 187's public.aws_partner_api_authenticate(key id, sha256 of the secret) runs in its own committed transaction and answers invalid_key 401, connection_suspended 403 or rate_limited 429 with retry_after_seconds; every later statement runs as the connection's acting company member; POST checks inserts the same check_intake_items row a ChecksOps upload does, asks authorizeStorageWritePath for each image path, writes the check_audit_log row, links the check with aws_partner_api_link_check (the Idempotency-Key and a sha256 of the request) in one transaction, and returns presigned S3 PUT addresses signed with the content type and size, so no image passes through the function; submit refuses 409 images_missing until the images are in S3 and then reads the check through ocr.mjs's handleCheckOcrIntake as the acting member, time-boxed; the reads call aws_partner_api_get_check, aws_partner_api_list_checks and aws_partner_api_list_events; 42501 answers 403, 22023 400, P0002 404, 23505 409, a missing function 503, anything else 500 without details; the key and its secret are never logged), held on SQL 187, then REPLACE app-services.mjs b235327f -> 46163e32 (handleAppServiceRequest hands every /partner/v1 path to it before any Class A name is read). The router's pre-state is the app push registration router applied 2026-11-20 (production apply run 44748599628, recorded in aws/tests/fixtures/production-push-register-device-applied-manifest-2026-11-20.json). A read-only production inspect of app-services.mjs must confirm the live bytes first; any other bytes stop as SOURCE_RECONCILIATION_REQUIRED. SQL 187 (aws/workflows/sql/187_partner_api_connections.sql) is applied in staging and in production (2026-12-08, record #2272); this plan does not record it in sql_prerequisites, so the ADD stays held, as db-readonly-validate.mjs is. No connection exists yet, so every call answers 401 until the platform tenant creates one. No connection management route, no webhook sender and no screen are in this plan. ocr.mjs is imported lazily and is not changed (it is never overlaid). index.mjs is untouched. Nothing deployed.",
+  "members": {
+    "partner-api.mjs": {
+      "live_sha256": null,
+      "accepted_sha256": "689f3f13af9a386fd75d821619aca8b0b1f59338b38da2f4b37cfb79b7193919",
+      "operation": "add",
+      "required_imports": [
+        "cognito.mjs",
+        "db-health.mjs",
+        "ocr.mjs",
+        "secrets.mjs",
+        "storage-paths.mjs",
+        "storage-write-auth.mjs",
+        "workflow-flags.mjs",
+        "workflow-transitions.mjs",
+        "write-allowlist.mjs"
+      ]
+    },
+    "app-services.mjs": {
+      "live_sha256": "b235327f9fe3afa8e201c61fad21c584e539d210970cf90c40ad8edad2f5a527",
+      "accepted_sha256": "46163e321ceebd28202973ebafff46bae9ecebfe252ed2b67d2ca0973879dd71",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-push-register-device-applied-manifest-2026-11-20.json"
+    }
+  }
+}

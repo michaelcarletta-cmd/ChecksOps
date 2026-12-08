@@ -680,6 +680,24 @@ const pushRegisterPre = (row, name) => {
   assert.deepEqual([row.accepted_sha256, row.expected_live_sha256], [entry.accepted_sha256, entry.live_sha256], name);
   return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
 };
+// Partner API routes (2026-12-08, planning only; SQL 187): app-services.mjs REPLACEs the applied app push registration router
+// bytes (b235327f) to hand /partner/v1 paths to partner-api.mjs (a new ADD row, held on SQL 187); no rebuild section lists the
+// new bytes. partnerApiBefore is a router file's bytes before that plan (the manifest's live bytes when main's are its accepted
+// bytes); partnerApiRowPre reads such a row as it stood before that plan (the app push registration applied row).
+const PARTNER_API_MANIFEST = 'aws/tests/fixtures/production-partner-api-routes-manifest-2026-12-08.json';
+const PARTNER_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PARTNER_API_MANIFEST), 'utf8'));
+const partnerApiBefore = (name, onMain) => {
+  const entry = PARTNER_API.members[name];
+  if (!entry || entry.operation !== 'replace') return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the partner API routes plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const partnerApiRowPre = (row, name) => {
+  if (!row || row.manifest !== PARTNER_API_MANIFEST) return row;
+  const entry = PARTNER_API.members[name];
+  assert.deepEqual([row.accepted_sha256, row.expected_live_sha256], [entry.accepted_sha256, entry.live_sha256], name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
 /** Members changed since the seventh sections -> the manifest whose REPLACE moved them on from the section's bytes. */
 const CHANGED_SINCE_SEVENTH_SECTION = new Map([
   ['providers/production/moov-wallet-withdraw.mjs', SETTLEMENT_API_MANIFEST],
@@ -704,7 +722,8 @@ const seventhSectionBytes = (apiRoot, name) => {
   // (Read through the app push registration plan first: the ACH router bytes it moves on from stand for main's.)
   // (And through the SQL 177 bank numbers API plan, which came later: its pre-state bytes stand for main's.)
   // (And through the Check Alt business unit API plan, newer still: checkaltBuBefore.)
-  const onMain = beforePushRegister(name, sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))))));
+  // (And through the partner API routes plan, 2026-12-08, the newest: partnerApiBefore.)
+  const onMain = beforePushRegister(name, sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, partnerApiBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))))));
   if (!CHANGED_SINCE_SEVENTH_SECTION.has(name)) return onMain;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CHANGED_SINCE_SEVENTH_SECTION.get(name)), 'utf8')).members[name];
   assert.equal(planned.accepted_sha256, onMain, `${name}: main's bytes are the later plan's accepted bytes`);
@@ -1221,6 +1240,13 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
     if (overlay.members[name]?.manifest === NO_ADDITIONAL_MANIFEST) {
       assert.equal(overlay.members[name].accepted_sha256, mainBytes, name);
       mainBytes = noAdditionalPre(overlay.members[name]).accepted_sha256;
+    }
+    // (And the partner API routes plan, 2026-12-08, planning only: the applied app push registration router bytes it starts
+    // from stand for main's, and the row is read as it stood before that plan, on that applied record.)
+    if (row && row.manifest === PARTNER_API_MANIFEST) {
+      assert.equal(row.accepted_sha256, mainBytes, name);
+      row = partnerApiRowPre(row, name);
+      mainBytes = row.accepted_sha256;
     }
     // (And the app push registration plan, 2026-11-19, combined with the ACH router and applied 2026-11-20, recorded: the applied
     // record's row is read as the planning row it chains to, the applied ACH router bytes it moved on from stand for main's, and

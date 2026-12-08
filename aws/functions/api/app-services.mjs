@@ -108,6 +108,7 @@ import {
   handleTenantLibraryDocumentCreate,
 } from './tenant-library.mjs';
 import { handleSignatureLibraryDocumentCopy } from './signature-library-source.mjs';
+import { handlePartnerApiRequest, isPartnerApiPath } from './partner-api.mjs';
 import { handlePlatformAnnouncements } from './platform-announcements.mjs';
 
 export const CLASS_A_FUNCTIONS = new Set([
@@ -233,6 +234,8 @@ const notYet = (name, spoof, note) => ({
 });
 
 export const handleAppServiceRequest = async (event, path, method) => {
+  // Partner API (/partner/v1/*): API-key calls from another system, never a signed-in person (partner-api.mjs).
+  if (isPartnerApiPath(path)) return handlePartnerApiRequest(event, path, method);
   const name = functionNameFromPath(path);
   if (!name || !CLASS_A_FUNCTIONS.has(name)) return null;
 
