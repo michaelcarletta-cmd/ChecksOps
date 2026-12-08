@@ -32,9 +32,19 @@ Not changed: no table, column, constraint, index, trigger, policy, RLS setting, 
 keeps no INSERT on `loss_draft_documents`); no row written by the apply. The API route that calls the function and the
 website's Docs tab switch to it are later changes; no API, Lambda or SPA change is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`fc4445f9`).
+**Status:** staging pin execute-authorized (wave 80); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-08).** Run 48139192593 (main `baa29a31`, after executor inspect run 48137017878, which read
+the live executor `tGsR1LhOCndJs//UrdKGYeOfwX0UHA6wskBc9dXm1J0=` without main's package, and executor deploy run
+48138382444, which left it at `lLpq4GjCgf5ErCCCw1Gk413bHcz484yY+4hAy0IBNLs=`), under the owner's "Yes" to the inspect and
+the deploy and "Run the staging read-live when it finishes": `already_applied` false, `precondition_failures` `[]`, the
+function absent, every `definer_writes` relation ok. Live
+`d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990`, equal to the derived absent state; intended
+`871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 80) under the owner's "Yes" to opening the staging pin PR for
+SQL 188 (recorded with wave 80 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after
+this pin is merged and the executor is redeployed carrying it. The production pin stays pending. The staging pin's
+`commit` and the production pin's `staging_pin_commit` name the commit that added the file (`fc4445f9`).
 
 ## Fingerprint
 
