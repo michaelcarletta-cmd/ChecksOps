@@ -42,7 +42,7 @@ apply (the index is rebuilt). The API route that calls the new function, the che
 the check screens listing both and the upload form saving the 2nd name are later changes; no API, Lambda or SPA change
 is part of this pin.
 
-**Status:** staging pin execute-authorized (wave 78); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 78, 2026-12-08, apply run 47957183511); staging acceptance: the staging apply under the owner's run approval ("open the SQL 184 record PR, and run the SQL 186 staging steps and the read-only production check"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `bb97f4be-ab96-418e-8b41-140262fa9b2c`, 2026-12-08) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-07).** Run 47860135138 (main `a0ce6be5`, after executor inspect run 47853520551 and executor
 deploy run 47854217614, which added `sql/186_second_loss_draft.sql` and superseded the three release libraries, no
@@ -54,6 +54,31 @@ Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`,
 PR" (recorded with wave 78 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this
 pin is merged and the executor is redeployed carrying it. The production pin stays pending. The staging pin's `commit`
 and the production pin's `staging_pin_commit` name the commit that added the file (`2b9c1b45`).
+
+**Staging apply (2026-12-08).** After the staging pin change (#2246, merged to main as `44f0f459`), executor inspect run
+47956162102 read the executor current at main `c43bb0ab` (CodeSha256 `tGsR1LhO…`, RevisionId `5854f6b8…`; no deploy
+needed). Read-live run 47956725152 read the pre-state again (`083a1ff7…`, `already_applied` false,
+`precondition_failures` `[]`; an earlier dispatch, run 47956623717, stopped at its input check without
+`approved_commit`, nothing ran). Apply run 47957183511 applied SQL 186 in staging (wave 78): receipt before `083a1ff7…`,
+after `29e941b9…` (the pin's intended). Read-live run 47957653446 then read the intended `29e941b9…` (`already_applied`
+true, `precondition_failures` `[]`). Under the owner's words "open the SQL 184 record PR, and run the SQL 186 staging
+steps and the read-only production check". This is the production pin's staging acceptance; production's pre-state is
+read by the production inspect.
+
+**Production inspect (2026-12-08).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql186-second-loss-draft-production-apply.mjs --inspect`) through SSM
+`bb97f4be-ab96-418e-8b41-140262fa9b2c` (AWS-RunShellScript, 00:56:14Z-00:56:19Z) on `i-0c35557c4e5385406` (under the same
+words; the runner was started from stopped for it and stopped again afterwards), main `c43bb0ab` (tarball sha256
+`89190c2113ffef04da7d6a56f7a062ba92f86f9e6405b47dfe36813e320069db`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 47946417798): `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `prerequisites_missing` `[]`, predecessors
+`{"sql166": true}`, `precondition_failures` `[]`; the new function absent, SQL 166's function `different` (as SQL 166
+left it), `idx_loss_draft_check_id` at `supabase_20260309012836`, every `definer_writes` relation ok,
+`other_per_check_unique_indexes` 0. Live `083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd`, the derived
+pre-state and staging's. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`,
+`staging_acceptance`, owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with
+"open the SQL 186 production pin PR". The apply is a separate run after that change is merged, with the owner's words
+for that run (authorization phrase `ADD_SECOND_LOSS_DRAFT`).
 
 ## Fingerprint
 

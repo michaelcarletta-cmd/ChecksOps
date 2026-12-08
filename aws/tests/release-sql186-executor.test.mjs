@@ -4,8 +4,8 @@
  * another mortgage to be handled by the mortgage agent. ..." (the Rossi check). release-sql90-97-executor.test.mjs runs
  * what every release key shares (SQL 186 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 78) from staging read-live run 47860135138, code-derived, selectable, packed, in step with the pending
- *     production pin; the pinned commit authored the bytes; predecessor and supersedes SQL 166 (as SQL 150 for SQL 147),
+ *   - the pin: staging-authorized (wave 78) from staging read-live run 47860135138, code-derived, selectable, packed, in step with the
+ *     execute-authorized production pin (the same pre-state); the pinned commit authored the bytes; predecessor and supersedes SQL 166 (as SQL 150 for SQL 147),
  *     no superseded_intended_sha256 (SQL 166 has no object SQL 186 does not replace); the expected pre-state (SQL 166's
  *     function as SQL 166 left it, the new function absent, the Supabase index) derived from SQL 166's bytes;
  *   - the file and spec: the new DEFINER aws_add_second_loss_draft, SQL 166's aws_mortgage_desk_set_monitoring with the
@@ -188,7 +188,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 186 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor and supersedes SQL 166; the derived pre-state', () => {
+test('pin: SQL 186 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); predecessor and supersedes SQL 166; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -231,7 +231,8 @@ test('pin: SQL 186 staging-authorized from its read-live, code-derived, selectab
   for (const value of [PRE, pin.intended_replacement_sha256, pin.source_sha256]) assert.ok(runbook.includes(value), value);
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 78\); not applied anywhere\. The production pin is pending\./);
+  assert.ok(runbook.includes("**Status:** applied in staging (wave 78, 2026-12-08, apply run 47957183511); staging acceptance: the staging apply under the owner's run approval (\"open the SQL 184 record PR, and run the SQL 186 staging steps and the read-only production check\"); production pin execute-authorized on production's own pre-state (read-only inspect SSM `bb97f4be-ab96-418e-8b41-140262fa9b2c`, 2026-12-08) by the owner-reviewed pin change; not applied in production."));
+  assert.match(runbook, /\*\*Staging apply \(2026-12-08\)\.\*\* /);
   assert.match(runbook, /\*\*Staging read-live \(2026-12-07\)\.\*\* Run 47860135138/);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
@@ -265,10 +266,18 @@ test('pin: SQL 186 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.source_sha256, pin.source_sha256);
   assert.deepEqual(prod.function_identities, [...IDENTITIES]);
   assert.deepEqual(prod.predecessors, ['sql166']);
-  assert.equal(prod.execute, false);
-  assert.equal(prod.authorization, 'pending');
-  assert.equal(prod.expected_live_definition_sha256, null);
-  assert.equal(prod.production_inspect.status, 'pending');
+  // Production pin execute-authorized (owner-approved pin change of 2026-12-08) on the staging apply. Its pre-state is
+  // production's own (read-only inspect SSM bb97f4be): SQL 166's function, the new function absent, the Supabase index,
+  // the same as the staging pin's pre-state.
+  assert.equal(prod.execute, true);
+  assert.match(prod.authorization, /^Owner approved 2026-12-08 /);
+  assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
+  assert.equal(prod.expected_live_definition_sha256, PRE);
+  assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
+  assert.notEqual(prod.expected_live_definition_sha256, pin.intended_replacement_sha256);
+  assert.equal(prod.production_inspect.status, 'recorded');
+  assert.equal(prod.staging_acceptance.ok, true);
+  assert.equal(prod.staging_acceptance.reference, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47957183511');
   assert.ok(prod.production_inspect.note.includes(PRE));
   assert.ok(prod.order_note.includes(PRE));
   assert.ok(prod.intended_post_state.note.includes(pin.intended_replacement_sha256));

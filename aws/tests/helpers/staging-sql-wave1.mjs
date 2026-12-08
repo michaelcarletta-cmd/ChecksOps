@@ -418,7 +418,10 @@ export const STAGING_WAVE1 = Object.freeze({
   // pin PR"): SQL 186, a 2nd loss draft per check. Read at main a0ce6be5 after executor inspect run 47853520551 and deploy
   // run 47854217614: already_applied false, precondition_failures [], predecessors {"sql166": true}, the Supabase index,
   // other_per_check_unique_indexes 0. Equal to the derived pre-state.
-  sql186: Object.freeze({ wave: 78, approved: '2026-12-07', run: '47860135138', live: '083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd' }),
+  // Applied by run 47957183511 (main c43bb0ab, executor current per inspect run 47956162102, no deploy; read-live run
+  // 47956725152 before it read 083a1ff7...; receipt before 083a1ff7..., after 29e941b9... = intended; read-live run
+  // 47957653446 already_applied true).
+  sql186: Object.freeze({ wave: 78, approved: '2026-12-07', run: '47860135138', live: '083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd', apply_run: '47957183511' }),
   // Wave 79 (owner approved 2026-12-07: "start the staging executor deploy for SQL 187 once it merges", "I approve the
   // staging read-live for SQL 187", "open the staging pin PR for SQL 187"): SQL 187, partner API connections. Read at main
   // 30350f06 after executor inspect run 47909442228 and deploy run 47910060128: already_applied false,
