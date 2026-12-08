@@ -178,6 +178,11 @@ export const SAFE_WRITE_RPC_CLASSIFICATION = {
   // company's loss draft to the check's 1st. aws_add_second_loss_draft (SECURITY DEFINER, member check, tenant
   // from the 1st loss draft's check) writes loss_draft_tracking and the audit logs only; no money, no provider.
   loss_draft_add_second: 'safe_now',
+  // SQL 188 (owner 2026-12-08, the loss draft Docs tab's Add document): a member of the loss draft's check tenant,
+  // or a mortgage agent on an open or assigned request for the check, adds one not-required document.
+  // aws_add_loss_draft_document (SECURITY DEFINER) writes loss_draft_documents and one loss_draft_audit_log row
+  // only; no money, no provider.
+  loss_draft_add_document: 'safe_now',
   // SQL 141 / SQL 165 (owner 2026-11-13, vendor payments): a member adds or removes a vendor payee by
   // Partner Code (aws_vendor_payee_add / aws_vendor_payee_remove, SECURITY DEFINER, member check, write
   // only tenant_vendor_payees) and lists its live payees (aws_vendor_payees_for_tenant, read only). No
@@ -226,6 +231,7 @@ export const SAFE_WRITE_RPCS = new Set([
   'link_second_mortgagee',
   'loss_draft_return_to_mortgage_agent',
   'loss_draft_add_second',
+  'loss_draft_add_document',
   'vendor_payee_add',
   'vendor_payee_remove',
   'vendor_payees_list',
@@ -2100,6 +2106,59 @@ const executeLossDraftAddSecond = async ({ client, args }) => {
   return { data: result };
 };
 
+export const LOSS_DRAFT_ADD_DOCUMENT_SQL = 'SELECT public.aws_add_loss_draft_document($1::uuid, $2::text, $3::text) AS result';
+export const LOSS_DRAFT_ADD_DOCUMENT_TYPE_MAX = 100;
+export const LOSS_DRAFT_ADD_DOCUMENT_LABEL_MAX = 200;
+
+/** SQL 188's refusals, by token; anything else is rethrown (withIdentity answers it). */
+export const LOSS_DRAFT_ADD_DOCUMENT_REFUSALS = Object.freeze({
+  not_authorized: { error: 'not_authorized', statusCode: 403, message: 'Sign in again to add a document.' },
+  loss_draft_not_found: { error: 'loss_draft_not_found', statusCode: 404, message: 'The loss draft was not found.' },
+  invalid_document_type: { error: 'invalid_field', field: 'p_document_type', statusCode: 400, message: 'The document type must be 1 to 100 characters.' },
+  invalid_document_label: { error: 'invalid_field', field: 'p_document_label', statusCode: 400, message: 'Enter the document name (at most 200 characters).' },
+});
+
+export const mapLossDraftAddDocumentError = (error) => {
+  const message = String(error?.message || '');
+  for (const [token, refusal] of Object.entries(LOSS_DRAFT_ADD_DOCUMENT_REFUSALS)) {
+    if (new RegExp(`^${token}\\b`).test(message)) return { ...refusal };
+  }
+  if (error?.code === '42883') {
+    // SQL 188 is not applied in this environment yet: nothing was changed.
+    return { error: 'add_loss_draft_document_unavailable', statusCode: 503, message: 'Adding a document is not available yet.' };
+  }
+  throw error;
+};
+
+/**
+ * The loss draft Docs tab's Add document (owner 2026-12-08, SQL 188). The function checks, as the verified sign-in,
+ * that the caller is a member of the tenant that owns the loss draft's check, or a mortgage agent on an open or
+ * assigned request for the check, inserts one not-required, not-submitted document with the type and label, and
+ * audits it. It answers a draft the caller may not reach as loss_draft_not_found. File, notes and submission are
+ * set afterwards through the loss_draft_documents update path. A refusal aborts the transaction and the write
+ * wrapper rolls back every non-2xx result.
+ */
+const executeLossDraftAddDocument = async ({ client, args }) => {
+  const lossDraftId = arg(args, 'p_loss_draft_id', '_loss_draft_id', 'loss_draft_id');
+  if (!isUuid(lossDraftId)) return { error: 'invalid_uuid', field: 'p_loss_draft_id' };
+  const rawType = arg(args, 'p_document_type', '_document_type', 'document_type');
+  if (typeof rawType !== 'string') return { ...LOSS_DRAFT_ADD_DOCUMENT_REFUSALS.invalid_document_type };
+  const documentType = rawType.trim();
+  if (!documentType || documentType.length > LOSS_DRAFT_ADD_DOCUMENT_TYPE_MAX) return { ...LOSS_DRAFT_ADD_DOCUMENT_REFUSALS.invalid_document_type };
+  const rawLabel = arg(args, 'p_document_label', '_document_label', 'document_label');
+  if (typeof rawLabel !== 'string') return { ...LOSS_DRAFT_ADD_DOCUMENT_REFUSALS.invalid_document_label };
+  const documentLabel = rawLabel.trim();
+  if (!documentLabel || documentLabel.length > LOSS_DRAFT_ADD_DOCUMENT_LABEL_MAX) return { ...LOSS_DRAFT_ADD_DOCUMENT_REFUSALS.invalid_document_label };
+  let result;
+  try {
+    result = (await client.query(LOSS_DRAFT_ADD_DOCUMENT_SQL, [String(lossDraftId), documentType, documentLabel])).rows?.[0]?.result;
+  } catch (error) {
+    return mapLossDraftAddDocumentError(error);
+  }
+  if (!result || typeof result !== 'object') return { error: 'add_loss_draft_document_failed' };
+  return { data: result };
+};
+
 export const VENDOR_PAYEE_ADD_SQL = 'SELECT public.aws_vendor_payee_add($1::uuid, $2::text) AS result';
 export const VENDOR_PAYEE_REMOVE_SQL = 'SELECT public.aws_vendor_payee_remove($1::uuid, $2::uuid) AS result';
 export const VENDOR_PAYEES_LIST_SQL = 'SELECT public.aws_vendor_payees_for_tenant($1::uuid) AS result';
@@ -2212,6 +2271,8 @@ export const executeSafeWriteRpc = async ({ client, mapping, name, args }) => {
       return executeLossDraftReturnToAgent({ client, args });
     case 'loss_draft_add_second':
       return executeLossDraftAddSecond({ client, args });
+    case 'loss_draft_add_document':
+      return executeLossDraftAddDocument({ client, args });
     case 'vendor_payee_add':
       return executeVendorPayeeAdd({ client, args });
     case 'vendor_payee_remove':

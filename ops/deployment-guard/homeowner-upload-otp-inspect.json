@@ -1,0 +1,15 @@
+{
+  "id": "homeowner-upload-otp-inspect",
+  "read_only": true,
+  "apply": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "tool": "scripts/deployment-guard/homeowner-upload-otp-inspect.mjs",
+  "runbook": "ops/production-homeowner-upload-otp-inspect.md",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "note": "Inspect-only configuration (no pin, no execute, no apply). Same production RDS and checksops_admin secret as ops/deployment-guard/mortgage-desk-access-production-inspect.json. The tool takes one window (--from and --to, UTC instants at most 48 hours apart, bound as parameters), runs one BEGIN READ ONLY ... ROLLBACK of fixed SELECTs over the homeowner upload code challenges, upload sessions, check uploads and intro requests created in it, and prints counts, booleans, labels, minute timestamps and emails masked in SQL only: no full email, name, phone, id, token, hash, code, file path or note.",
+  "production_inspect": null
+}

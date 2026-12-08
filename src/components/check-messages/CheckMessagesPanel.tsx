@@ -13,6 +13,8 @@ import { CheckMessageThread } from "./CheckMessageThread";
 import { resolveMessageThreadTitle } from "@/lib/messageThreadTitle";
 import { displayCase, displayCaseOrNull } from "@/lib/displayCase";
 import { closeThreadParams, MESSAGE_THREAD_PARAM, openThreadParams } from "@/lib/messageThreadRoute";
+import { scopeMessageRowsToTenant, type MessageListShare } from "@/lib/messageListScope";
+import { useTenantFilter } from "@/hooks/useTenantFilter";
 
 interface UnreadRow {
   check_id: string;
@@ -28,6 +30,7 @@ interface CheckSummary {
   status: string | null;
   payee_line: string | null;
   case_id: string | null;
+  tenant_id: string | null;
   claims: { claim_number: string | null; policyholder_name: string | null } | null;
   check_payees: { payee_name: string | null; payee_type: string | null }[] | null;
 }
@@ -60,6 +63,8 @@ interface CheckMessagesPanelProps {
 
 export function CheckMessagesPanel({ onOpenCheck }: CheckMessagesPanelProps = {}) {
   const [search, setSearch] = useState("");
+  // The list is scoped to the company being viewed, like every other list (see messageListScope).
+  const { tenantId } = useTenantFilter();
   // The open conversation lives in the URL (?thread=<check id>): it fills the screen, and Back (the
   // button, the browser's, Android's) returns to all messages.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -139,12 +144,27 @@ export function CheckMessagesPanel({ onOpenCheck }: CheckMessagesPanelProps = {}
       if (checkIds.length === 0) return [] as CheckSummary[];
       const { data, error } = await supabase
         .from("check_intake_items")
-        .select("id, check_number, carrier_name, amount, status, payee_line, case_id, claims(claim_number, policyholder_name), check_payees(payee_name, payee_type)")
+        .select("id, tenant_id, check_number, carrier_name, amount, status, payee_line, case_id, claims(claim_number, policyholder_name), check_payees(payee_name, payee_type)")
         .in("id", checkIds);
       if (error) throw error;
       return (data ?? []) as unknown as CheckSummary[];
     },
     enabled: checkIds.length > 0,
+  });
+
+  // Shares of the listed checks: a partner's shared check belongs in the list for its partner thread.
+  const { data: shares = [], isLoading: sharesLoading } = useQuery({
+    queryKey: ["check-messages-shares", checkIds.sort().join(",")],
+    queryFn: async () => {
+      if (checkIds.length === 0) return [] as MessageListShare[];
+      const { data, error } = await supabase
+        .from("shared_checks")
+        .select("check_id, source_tenant_id, target_tenant_id, revoked_at")
+        .in("check_id", checkIds);
+      if (error) throw error;
+      return (data ?? []) as MessageListShare[];
+    },
+    enabled: checkIds.length > 0 && Boolean(tenantId),
   });
 
   const caseIds = Array.from(
@@ -171,7 +191,13 @@ export function CheckMessagesPanel({ onOpenCheck }: CheckMessagesPanelProps = {}
 
   const rows = useMemo(() => {
     const checkMap = new Map(checks.map((c) => [c.id, c]));
-    return mergedRows
+    return scopeMessageRowsToTenant({
+      rows: mergedRows,
+      tenantId,
+      checkTenantIds: new Map(checks.map((c) => [c.id, c.tenant_id])),
+      partnerLastMessageAt: new Map(sharedRows.map((s) => [s.check_id, s.last_message_at])),
+      shares,
+    })
       .map((u) => ({ ...u, check: checkMap.get(u.check_id) }))
       .filter((r) => r.check)
       .filter((r) => {
@@ -199,9 +225,9 @@ export function CheckMessagesPanel({ onOpenCheck }: CheckMessagesPanelProps = {}
         const bt = b.last_message_at ? new Date(b.last_message_at).getTime() : 0;
         return bt - at;
       });
-  }, [mergedRows, checks, caseNames, search]);
+  }, [mergedRows, checks, caseNames, search, tenantId, sharedRows, shares]);
 
-  const isLoading = unreadLoading || sharedLoading || checksLoading;
+  const isLoading = unreadLoading || sharedLoading || checksLoading || sharesLoading;
   const selected = selectedId ? rows.find((r) => r.check_id === selectedId) : undefined;
 
   // While a conversation fills the screen: Escape goes back, and the page behind does not scroll.
