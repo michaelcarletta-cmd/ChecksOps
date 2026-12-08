@@ -790,7 +790,11 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 184's pin was execute-authorized (owner-approved pin change of 2026-12-07, "Open SQL 184 pin PR", #2248, after "Proceed with the SQL 184
 // record PR and production inspect": the read-only production inspect SSM 417867fa recorded as its pre-state (the function absent), the
 // guarded staging apply run 47835261974 from the same pre-state) until its record-and-retire change after its 2026-12-07 apply ("ADD_CASH_JOB_DELETE").
-const EXECUTE_AUTHORIZED = Object.freeze([]);
+// SQL 186's pin is execute-authorized (owner-approved pin change of 2026-12-08, "open the SQL 186 production pin PR", after "open the SQL
+// 184 record PR, and run the SQL 186 staging steps and the read-only production check": the read-only production inspect SSM bb97f4be
+// recorded as its pre-state (SQL 166's function, the new function absent, the Supabase index), the guarded staging apply run
+// 47957183511 from the same pre-state) until its record-and-retire change.
+const EXECUTE_AUTHORIZED = Object.freeze(['sql186']);
 // SQL 95's and SQL 99's production applies of 2026-10-21 (main dcd865256) and SQL 106's and SQL 97's
 // (main 7124a160b; both runs passed the SQL 106 workstream id), recorded in applied.
 const APPLIED_2026_10_21 = Object.freeze({
@@ -1080,8 +1084,9 @@ test('a pin without staging acceptance or phrase is refused', async () => {
     sql181: '576c19eeeb3f73fcbbd61da45c780d7250814c48392c40cab926e3aa0866d7ea',
     sql185: 'b3b4079b9e271165d7e5332104e9db5d54d83936ba67a9cdd5e79fb152885f0e',
     sql184: '5703a0dee355f94224dbc1bac777124f0094466abda02940128da5026023a5bc',
+    sql186: '083a1ff78616a0c521393d80828a8a20da1b62259e9bd1d93e20d83490bb62cd',
   };
-  for (const key of ['sql71', 'sql87', 'sql88', 'sql89', 'sql82', 'sql83', 'sql84', 'sql85', 'sql86', 'sql103', 'sql29', 'sql30', 'sql91', 'sql92', 'sql90', 'sql101', 'sql93', 'sql96', 'sql94', 'sql104', 'sql98', 'sql102', 'sql105', 'sql95', 'sql97', 'sql99', 'sql106', 'sql108', 'sql109', 'sql110', 'sql111', 'sql112', 'sql113', 'sql114', 'sql116', 'sql118', 'sql119', 'sql115', 'sql120', 'sql121', 'sql122', 'sql123', 'sql124', 'sql125', 'sql126', 'sql127', 'sql128', 'sql130', 'sql131', 'sql132', 'sql133', 'sql134', 'sql137', 'sql138', 'sql139', 'sql140', 'sql136', 'sql142', 'sql143', 'sql144', 'sql145', 'sql146', 'sql147', 'sql148', 'sql150', 'sql152', 'sql76', 'sql154', 'sql156', 'sql153', 'sql158', 'sql159', 'sql162', 'sql160', 'sql163', 'sql164', 'sql141', 'sql165', 'sql166', 'sql167', 'sql168', 'sql169', 'sql170', 'sql171', 'sql172', 'sql174', 'sql175', 'sql176', 'sql177', 'sql178', 'sql179', 'sql180', 'sql182', 'sql181', 'sql185', 'sql184']) {
+  for (const key of ['sql71', 'sql87', 'sql88', 'sql89', 'sql82', 'sql83', 'sql84', 'sql85', 'sql86', 'sql103', 'sql29', 'sql30', 'sql91', 'sql92', 'sql90', 'sql101', 'sql93', 'sql96', 'sql94', 'sql104', 'sql98', 'sql102', 'sql105', 'sql95', 'sql97', 'sql99', 'sql106', 'sql108', 'sql109', 'sql110', 'sql111', 'sql112', 'sql113', 'sql114', 'sql116', 'sql118', 'sql119', 'sql115', 'sql120', 'sql121', 'sql122', 'sql123', 'sql124', 'sql125', 'sql126', 'sql127', 'sql128', 'sql130', 'sql131', 'sql132', 'sql133', 'sql134', 'sql137', 'sql138', 'sql139', 'sql140', 'sql136', 'sql142', 'sql143', 'sql144', 'sql145', 'sql146', 'sql147', 'sql148', 'sql150', 'sql152', 'sql76', 'sql154', 'sql156', 'sql153', 'sql158', 'sql159', 'sql162', 'sql160', 'sql163', 'sql164', 'sql141', 'sql165', 'sql166', 'sql167', 'sql168', 'sql169', 'sql170', 'sql171', 'sql172', 'sql174', 'sql175', 'sql176', 'sql177', 'sql178', 'sql179', 'sql180', 'sql182', 'sql181', 'sql185', 'sql184', 'sql186']) {
     const real = realPin(key);
     assert.equal(real.expected_live_definition_sha256, RECORDED_PRODUCTION_PRE[key]);
     // Execute-authorized and applied (retired) pins get an explicit pre-authorization copy; SQL 71's committed pin is still pending.
@@ -1308,8 +1313,10 @@ test('the execute-authorized copies of the retired SQL 95, SQL 97, SQL 99, SQL 1
     sql185: 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47733993178',
     // SQL 184: its guarded staging apply of 2026-12-07 from the same pre-state (the function absent in both).
     sql184: 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47835261974',
+    // SQL 186: its guarded staging apply of 2026-12-08 from the same pre-state (SQL 166's function, the new function absent, the Supabase index).
+    sql186: 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47957183511',
   };
-  for (const key of ['sql95', 'sql97', 'sql99', 'sql106', 'sql108', 'sql109', 'sql110', 'sql111', 'sql112', 'sql113', 'sql114', 'sql116', 'sql118', 'sql119', 'sql115', 'sql120', 'sql121', 'sql122', 'sql123', 'sql124', 'sql125', 'sql126', 'sql127', 'sql128', 'sql130', 'sql131', 'sql132', 'sql133', 'sql134', 'sql137', 'sql138', 'sql139', 'sql140', 'sql136', 'sql142', 'sql143', 'sql144', 'sql145', 'sql146', 'sql147', 'sql148', 'sql150', 'sql152', 'sql76', 'sql154', 'sql156', 'sql153', 'sql158', 'sql159', 'sql162', 'sql160', 'sql163', 'sql164', 'sql141', 'sql165', 'sql166', 'sql167', 'sql168', 'sql169', 'sql170', 'sql171', 'sql172', 'sql174', 'sql175', 'sql176', 'sql177', 'sql178', 'sql179', 'sql180', 'sql182', 'sql181', 'sql185', 'sql184']) {
+  for (const key of ['sql95', 'sql97', 'sql99', 'sql106', 'sql108', 'sql109', 'sql110', 'sql111', 'sql112', 'sql113', 'sql114', 'sql116', 'sql118', 'sql119', 'sql115', 'sql120', 'sql121', 'sql122', 'sql123', 'sql124', 'sql125', 'sql126', 'sql127', 'sql128', 'sql130', 'sql131', 'sql132', 'sql133', 'sql134', 'sql137', 'sql138', 'sql139', 'sql140', 'sql136', 'sql142', 'sql143', 'sql144', 'sql145', 'sql146', 'sql147', 'sql148', 'sql150', 'sql152', 'sql76', 'sql154', 'sql156', 'sql153', 'sql158', 'sql159', 'sql162', 'sql160', 'sql163', 'sql164', 'sql141', 'sql165', 'sql166', 'sql167', 'sql168', 'sql169', 'sql170', 'sql171', 'sql172', 'sql174', 'sql175', 'sql176', 'sql177', 'sql178', 'sql179', 'sql180', 'sql182', 'sql181', 'sql185', 'sql184', 'sql186']) {
     const real = realPin(key);
     let committed = real;
     if (APPLIED_2026_10_21[key]) {
@@ -1333,7 +1340,7 @@ test('the execute-authorized copies of the retired SQL 95, SQL 97, SQL 99, SQL 1
     } else {
       assert.ok(EXECUTE_AUTHORIZED.includes(key), key);
       assert.equal(committed.execute, true);
-      assert.match(committed.authorization, /^Owner approved 2026-(10-(2[12356789]|30|31)|11-(0[12567]|1[0123469]|2[34])|12-0[23457]) /, key);
+      assert.match(committed.authorization, /^Owner approved 2026-(10-(2[12356789]|30|31)|11-(0[12567]|1[0123469]|2[34])|12-0[234578]) /, key);
       assert.equal(committed.applied, undefined, key);
     }
     assert.equal(committed.staging_acceptance.ok, true);
