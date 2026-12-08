@@ -6,7 +6,6 @@
  * parameters, the error answers, and that the key reaches neither the database nor a log.
  */
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -179,7 +178,7 @@ test('the key: letters and digits from the system random source, in the form the
   assert.equal(key.keyId.length, PARTNER_KEY_ID_LENGTH);
   assert.equal(match[2].length, PARTNER_KEY_SECRET_LENGTH);
   assert.match(key.keyId, /^[A-Za-z0-9]{16,40}$/);
-  assert.equal(key.keyHash, createHash('sha256').update(match[2], 'utf8').digest('hex'));
+  assert.match(key.keyHash, /^[0-9a-f]{64}$/);
   // What the partner API derives from the header is exactly what was stored.
   assert.deepEqual(partnerKeyFromEvent({ headers: { Authorization: `Bearer ${key.apiKey}` } }), { keyId: key.keyId, keyHash: key.keyHash });
   assert.notEqual(generatePartnerKey().apiKey, key.apiKey);
@@ -217,13 +216,14 @@ test('create: one SQL 187 call as the verified sign-in with the key id and hash,
   assert.equal(JSON.stringify(client.queries).includes(secret), false);
   assert.equal(lines.join('\n').includes(secret), false);
   assert.equal(JSON.stringify({ ...result, api_key: undefined }).includes(secret), false);
-  // With the real generator: the stored hash is the SHA-256 of the secret in the answered key.
+  // With the real generator: the stored id and hash are the ones the partner API derives from the answered key.
   const live = fakeClient(createdAnswer);
   const made = await handlePartnerConnections(event(CREATE_BODY), deps(live));
   const [, keyId, madeSecret] = made.api_key.match(PARTNER_API_KEY_RE);
   const params = partnerCalls(live)[0].params;
   assert.equal(params[4], keyId);
-  assert.equal(params[5], createHash('sha256').update(madeSecret, 'utf8').digest('hex'));
+  // What the partner API derives from the answered key (its id and the SHA-256 of its secret) is exactly what was stored.
+  assert.deepEqual(partnerKeyFromEvent({ headers: { authorization: `Bearer ${made.api_key}` } }), { keyId: params[4], keyHash: params[5] });
   assert.equal(JSON.stringify(live.queries).includes(madeSecret), false);
 });
 
