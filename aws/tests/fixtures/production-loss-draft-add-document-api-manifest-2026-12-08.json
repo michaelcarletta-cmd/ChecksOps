@@ -1,0 +1,15 @@
+{
+  "workstream_id": "loss-draft-add-document-api",
+  "authorization": "Pending owner review (2026-12-08). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Loss draft Add document API (SQL 188; owner 2026-12-08, the loss draft Docs tab's Add document answered operation_not_allowlisted). workflow-rpc.mjs: new safe write RPC loss_draft_add_document {p_loss_draft_id, p_document_type, p_document_label} (SAFE_WRITE_RPC_CLASSIFICATION safe_now) calling SQL 188's aws_add_loss_draft_document(uuid, text, text) as the signed-in user; its refusals become 4xx (not_authorized 403, loss_draft_not_found 404, invalid_document_type and invalid_document_label 400) and a missing function 503 with nothing written. One REPLACE from the second loss draft API bytes production run 47979777499 applied (recorded in production-second-loss-draft-api-applied-manifest-2026-12-08.json). No hold moves: SQL 188 is applied in staging (run 48148194716) and in production (2026-12-08, record #2284), and the route answers 503 wherever it is absent. REPLACE workflow-rpc.mjs 7c4c1cb0 -> 4c0b69c0. No member is added; no import changes. documents.mjs is not part of this plan. No SQL. No release-lock change. Planning only.",
+  "members": {
+    "workflow-rpc.mjs": {
+      "live_sha256": "7c4c1cb0910b029b24912937c7bf450fddd60ddfed58b99db2a526f0d482e779",
+      "accepted_sha256": "4c0b69c09fd1688b221c9cd8ce722d1c7dbeade90cc1174d0e2e418d579aa09d",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json"
+    }
+  }
+}
