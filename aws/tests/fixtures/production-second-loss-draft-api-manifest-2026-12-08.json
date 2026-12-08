@@ -1,0 +1,15 @@
+{
+  "workstream_id": "second-loss-draft-api",
+  "authorization": "Pending owner review (2026-12-08). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Second loss draft API (SQL 186; owner 2026-12-07: \"Users need to be able to add another mortgage to be handled by the mortgage agent\"). workflow-rpc.mjs: new safe write RPC loss_draft_add_second {p_first_loss_draft_id, p_mortgage_servicer, p_loan_number} (SAFE_WRITE_RPC_CLASSIFICATION safe_now) calling SQL 186's aws_add_second_loss_draft(uuid, text, text) as the signed-in user; its refusals become 4xx (not_authorized 403, loss_draft_not_found 404, invalid_mortgage_servicer and invalid_loan_number 400, second_loss_draft_invalid and second_loss_draft_exists 409; a unique violation on idx_loss_draft_check_id also reads second_loss_draft_exists) and a missing function 503 with nothing written. One REPLACE from the Monitored Claims bytes production run 47919842756 applied (recorded in production-monitored-claims-api-applied-manifest-2026-12-07.json). No hold moves: SQL 186 is applied in staging (run 47957183511) and in production (2026-12-08, record #2262), and the route answers 503 wherever it is absent. REPLACE workflow-rpc.mjs 0c3a9ed6 -> 7c4c1cb0. No member is added; no import changes. No SQL. No release-lock change. Planning only.",
+  "members": {
+    "workflow-rpc.mjs": {
+      "live_sha256": "0c3a9ed667e0f4de852f220a20e287d36b259c6d4f3926824aa48cdbed8fc9e1",
+      "accepted_sha256": "7c4c1cb0910b029b24912937c7bf450fddd60ddfed58b99db2a526f0d482e779",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json"
+    }
+  }
+}
