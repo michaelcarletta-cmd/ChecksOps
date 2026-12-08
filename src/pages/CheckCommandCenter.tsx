@@ -81,6 +81,7 @@ import {
 } from "@/lib/checkImageInvariants";
 import { AdminDeleteCheckButton } from "@/components/checks/AdminDeleteCheckButton";
 import { ReuploadCheckImageButton } from "@/components/checks/ReuploadCheckImageButton";
+import { MORTGAGE_COMPANY_PAYEE_TYPE, mortgageCompanyNamesToSave } from "@/lib/mortgageCompaniesOnCheck";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
 import { EndorsementOverride } from "@/lib/endorsementLayout";
 import { LossDraftDetailPanel } from "@/components/loss-draft/LossDraftDetailPanel";
@@ -2795,6 +2796,11 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
       toast({ title: "Front image required", variant: "destructive" });
       return;
     }
+    const mortgageCompanies = mortgageCompanyNamesToSave(mortgagee1, showSecondMortgagee ? mortgagee2 : "");
+    if (mortgageCompanies.error) {
+      toast({ title: "Mortgage company name too long", description: mortgageCompanies.error, variant: "destructive" });
+      return;
+    }
     setUploading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -2885,6 +2891,22 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
 
       if (!check?.id) throw new Error("Insert failed");
 
+      // Mortgage companies typed on the form (owner 2026-12-07): saved as the check's mortgage_company payees, in
+      // order, before OCR reads the check (OCR skips a name the check already has). Routing the check to Loss Draft
+      // creates its loss draft from them; the loss draft screen offers the 2nd. A failed save does not undo the upload.
+      let mortgageCompanyWarning: string | null = null;
+      for (const name of mortgageCompanies.names) {
+        const { error: payeeErr } = await supabase.from("check_payees").insert({
+          check_id: check.id,
+          payee_name: name,
+          payee_type: MORTGAGE_COMPANY_PAYEE_TYPE,
+        });
+        if (payeeErr) {
+          mortgageCompanyWarning = `${name} was not saved on the check (${payeeErr.message}). Add it on the check's payees.`;
+          break;
+        }
+      }
+
       // AWS create is image-less by design. After the front image is stored,
       // invoke the same check-ocr-intake path as production. Do not call
       // CheckAlt or Moov from upload.
@@ -2917,6 +2939,9 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
         });
       } else {
         toast({ title: "Check uploaded", description: "Reading the check details now." });
+      }
+      if (mortgageCompanyWarning) {
+        toast({ title: "Mortgage company not saved", description: mortgageCompanyWarning, variant: "destructive" });
       }
       onSuccess();
     } catch (e: unknown) {
@@ -3013,8 +3038,9 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
           </Button>
         )}
         <p className="text-[11px] text-muted-foreground">
-          Each mortgagee gets its own Loss Draft entry with its own
-          monitored / not-monitored workflow.
+          Saved on the check. When the check goes to Loss Draft, the 1st
+          gets its loss draft; add the 2nd there (it is filled in), with its
+          own monitored / not-monitored choice.
         </p>
       </div>
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { formatIssueDateDisplay } from "@/lib/issueDate";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,11 @@ import { ShareCheckDialog } from "@/components/check-review/ShareCheckDialog";
 import { CheckMessageThread } from "@/components/check-messages/CheckMessageThread";
 import { SendToMortgageDeskButton } from "./SendToMortgageDeskButton";
 import { AddSecondMortgageCompanyCard } from "./detail/AddSecondMortgageCompanyCard";
+import {
+  MORTGAGE_COMPANY_PAYEE_TYPE,
+  suggestedSecondMortgageCompany,
+  type CheckPayeeRow,
+} from "@/lib/mortgageCompaniesOnCheck";
 import { MortgageDeskShippingCard } from "./MortgageDeskShippingCard";
 import { MortgageDeskReturnedBanner } from "./MortgageDeskReturnedBanner";
 import { MortgageDeskReturnedWork } from "./MortgageDeskReturnedWork";
@@ -79,6 +85,21 @@ export function LossDraftDetailPanel({
   const { data: docs = [] } = useLossDraftDocs(lossDraftId);
   const { data: audit = [] } = useLossDraftAudit(lossDraftId);
   const { data: related = [] } = useRelatedLossDrafts(lossDraftId);
+  // The check's mortgage companies (the upload form saves them as mortgage_company payees): the one this loss draft
+  // does not carry is offered as the 2nd mortgage company (SQL 186).
+  const { data: checkMortgageCompanies = [] } = useQuery({
+    queryKey: ["check-mortgage-company-payees", draft?.check_intake_item_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("check_payees")
+        .select("payee_name, payee_type, created_at")
+        .eq("check_id", draft!.check_intake_item_id as string)
+        .eq("payee_type", MORTGAGE_COMPANY_PAYEE_TYPE);
+      if (error) throw error;
+      return (data ?? []) as CheckPayeeRow[];
+    },
+    enabled: !!draft?.check_intake_item_id,
+  });
   const invalidateAll = useInvalidateLossDraft(lossDraftId);
 
   const [editingLender, setEditingLender] = useState(false);
@@ -207,6 +228,7 @@ export function LossDraftDetailPanel({
             <AddSecondMortgageCompanyCard
               lossDraftId={lossDraftId}
               firstMortgageServicer={isUnknownServicer(draft.mortgage_servicer) ? null : draft.mortgage_servicer}
+              suggestedMortgageServicer={suggestedSecondMortgageCompany(checkMortgageCompanies, draft.mortgage_servicer)}
               onAdded={() => handleChanged()}
             />
           ) : null;

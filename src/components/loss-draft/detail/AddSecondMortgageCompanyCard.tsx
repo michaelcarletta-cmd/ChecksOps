@@ -34,10 +34,13 @@ import {
 export function AddSecondMortgageCompanyCard({
   lossDraftId,
   firstMortgageServicer,
+  suggestedMortgageServicer,
   onAdded,
 }: {
   lossDraftId: string;
   firstMortgageServicer: string | null;
+  /** The check's other mortgage company (saved by the upload form as a mortgage_company payee), filled in on open. */
+  suggestedMortgageServicer?: string | null;
   /** Called with the 2nd loss draft's id once it is saved. */
   onAdded: (secondLossDraftId: string | null) => void;
 }) {
@@ -121,10 +124,13 @@ export function AddSecondMortgageCompanyCard({
         variant="outline"
         size="sm"
         className="mt-2 h-7 text-xs"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (!servicer.trim() && suggestedMortgageServicer) setServicer(suggestedMortgageServicer);
+          setOpen(true);
+        }}
       >
         <Plus className="h-3 w-3 mr-1" />
-        Add 2nd mortgage company
+        {suggestedMortgageServicer ? `Add 2nd mortgage company: ${suggestedMortgageServicer}` : "Add 2nd mortgage company"}
       </Button>
     );
   }
