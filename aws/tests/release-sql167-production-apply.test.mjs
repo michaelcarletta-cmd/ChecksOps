@@ -259,8 +259,10 @@ test('order: no predecessor; one new SECURITY DEFINER function with its ACL, not
   // (Applied 2026-12-07, production run 47919842756: the row names the Monitored Claims applied record, which chains to that plan.)
   // (The second loss draft API plan, 2026-12-08, planning only, moved the row on from the Monitored Claims applied bytes; its
   // manifest chains back to that applied record. The hold stays SQL 185. Applied 2026-12-08, production run 47979777499: the row
-  // names the second loss draft applied record, which chains to that plan.)
-  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json');
+  // names the second loss draft applied record, which chains to that plan. The loss draft Add document API plan, 2026-12-08,
+  // planning only, moved the row on from those applied bytes; its manifest chains back to that applied record.)
+  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json');
+  assert.equal(readJson('aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json');
   assert.equal(readJson('aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json');
   assert.equal(readJson('aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json');
   assert.equal(readJson('aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-monitored-claims-api-manifest-2026-12-07.json');

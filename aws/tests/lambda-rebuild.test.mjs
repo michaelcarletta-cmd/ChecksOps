@@ -374,7 +374,28 @@ const FEE_CATALOG_RECON = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FEE_CA
 // newest read-back, so overlayRecordRowPre, and through it every older one, applies it first.
 const SECOND_LOSS_DRAFT_API_MANIFEST = 'aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json';
 const SECOND_LOSS_DRAFT_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SECOND_LOSS_DRAFT_API_MANIFEST), 'utf8'));
-const secondLossDraftBefore = (name, onMain) => {
+// Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow-rpc.mjs REPLACE from the second loss draft API
+// applied bytes; no hold moves; no rebuild section lists the new bytes. lossDraftAddDocumentBefore is a file's bytes before that
+// plan (its live_sha256, else main's) and secondLossDraftBefore applies it first; lossDraftAddDocumentRowPre reads a row as it
+// stood before it (back on the second loss draft applied record) and is the newest read-back, so secondLossDraftRecordRowPre,
+// and through it every older one, applies it first.
+const LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST = 'aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json';
+const LOSS_DRAFT_ADD_DOCUMENT_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST), 'utf8'));
+const lossDraftAddDocumentBefore = (name, onMain) => {
+  const entry = LOSS_DRAFT_ADD_DOCUMENT_API.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the loss draft Add document API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const lossDraftAddDocumentRowPre = (row) => {
+  if (!row || row.manifest !== LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST) return row;
+  const found = Object.entries(LOSS_DRAFT_ADD_DOCUMENT_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a loss draft Add document API row names its manifest entry');
+  const [, entry] = found;
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
+const secondLossDraftBefore = (name, onMain0) => {
+  const onMain = lossDraftAddDocumentBefore(name, onMain0);
   const entry = SECOND_LOSS_DRAFT_API.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the second loss draft API plan's accepted bytes`);
@@ -385,7 +406,8 @@ const secondLossDraftBefore = (name, onMain) => {
 // live bytes); secondLossDraftRowPre applies it first.
 const SECOND_LOSS_DRAFT_APPLIED_MANIFEST = 'aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json';
 const SECOND_LOSS_DRAFT_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SECOND_LOSS_DRAFT_APPLIED_MANIFEST), 'utf8'));
-const secondLossDraftRecordRowPre = (row) => {
+const secondLossDraftRecordRowPre = (row0) => {
+  const row = lossDraftAddDocumentRowPre(row0);
   if (!row || row.manifest !== SECOND_LOSS_DRAFT_APPLIED_MANIFEST) return row;
   const found = Object.entries(SECOND_LOSS_DRAFT_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'the second loss draft applied row names its applied record entry');
@@ -4225,14 +4247,17 @@ test('Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.m
   assert.deepEqual(Object.keys(SECOND_LOSS_DRAFT_API.members), [NAME]);
   assert.equal(SECOND_LOSS_DRAFT_API.deploy_authorized, false);
   const entry = SECOND_LOSS_DRAFT_API.members[NAME];
-  const onMain = sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME)));
+  // (Main's bytes as they stood before the loss draft Add document API plan, 2026-12-08, which moved workflow-rpc.mjs on.)
+  const mainNow = sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME)));
+  const onMain = lossDraftAddDocumentBefore(NAME, mainNow);
+  assert.notEqual(onMain, mainNow);
   assert.equal(entry.accepted_sha256, onMain);
-  assert.equal(secondLossDraftBefore(NAME, onMain), entry.live_sha256);
+  assert.equal(secondLossDraftBefore(NAME, mainNow), entry.live_sha256);
   assert.equal(entry.previous_manifest, MONITORED_APPLIED);
   assert.equal(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MONITORED_APPLIED), 'utf8')).members[NAME].accepted_sha256, entry.live_sha256);
   // Production record (2026-12-08, run 47979777499): the row now expects the applied bytes (main's) and names its applied record;
-  // read before that record, it is the planning row.
-  assert.deepEqual(overlay.members[NAME], {
+  // read before that record, it is the planning row. (Read before the loss draft Add document API plan, 2026-12-08.)
+  assert.deepEqual(lossDraftAddDocumentRowPre(overlay.members[NAME]), {
     operation: 'replace', accepted_sha256: onMain, expected_live_sha256: onMain,
     sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: SECOND_LOSS_DRAFT_APPLIED_MANIFEST,
   });
@@ -4243,6 +4268,38 @@ test('Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.m
     sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: SECOND_LOSS_DRAFT_API_MANIFEST,
   });
   assert.deepEqual(secondLossDraftRowPre(committed), { ...committed, accepted_sha256: entry.live_sha256, manifest: MONITORED_APPLIED });
+  // No rebuild section, applied or in history, in either environment lists workflow-rpc.mjs: it goes through the overlay.
+  for (const environment of ['staging', 'production']) {
+    const sections = [...(raw.environments[environment].history || []), raw.environments[environment]];
+    for (const [index, section] of sections.entries()) {
+      for (const key of ['members', 'added', 'removed']) assert.equal(section[key]?.[NAME], undefined, `${environment} ${index} ${key}`);
+    }
+  }
+});
+
+test('Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow-rpc.mjs goes through the production overlay plan from the second loss draft API applied bytes; no section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const NAME = 'workflow-rpc.mjs';
+  assert.deepEqual(Object.keys(LOSS_DRAFT_ADD_DOCUMENT_API.members), [NAME]);
+  assert.equal(LOSS_DRAFT_ADD_DOCUMENT_API.deploy_authorized, false);
+  const entry = LOSS_DRAFT_ADD_DOCUMENT_API.members[NAME];
+  const onMain = sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME)));
+  assert.equal(entry.accepted_sha256, onMain);
+  assert.equal(lossDraftAddDocumentBefore(NAME, onMain), entry.live_sha256);
+  // It starts from the bytes the second loss draft API apply put live (production run 47979777499).
+  assert.equal(entry.previous_manifest, SECOND_LOSS_DRAFT_APPLIED_MANIFEST);
+  assert.deepEqual([SECOND_LOSS_DRAFT_APPLIED.members[NAME].live_sha256, SECOND_LOSS_DRAFT_APPLIED.members[NAME].accepted_sha256], [entry.live_sha256, entry.live_sha256]);
+  // The row: main's bytes accepted, the applied bytes expected live, the SQL 185 hold unchanged; read before this plan, the
+  // applied row.
+  assert.deepEqual(overlay.members[NAME], {
+    operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256,
+    sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST,
+  });
+  assert.deepEqual(lossDraftAddDocumentRowPre(overlay.members[NAME]), {
+    operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256,
+    sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: SECOND_LOSS_DRAFT_APPLIED_MANIFEST,
+  });
   // No rebuild section, applied or in history, in either environment lists workflow-rpc.mjs: it goes through the overlay.
   for (const environment of ['staging', 'production']) {
     const sections = [...(raw.environments[environment].history || []), raw.environments[environment]];
