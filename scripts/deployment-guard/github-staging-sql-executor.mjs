@@ -191,6 +191,7 @@ export const MIGRATIONS = Object.freeze({
   'sql185-loss-draft-inspection-progress-grants': RELEASE_2026_10_17_PENDING_SQL_PINS.sql185,
   'sql186-second-loss-draft': RELEASE_2026_10_17_PENDING_SQL_PINS.sql186,
   'sql187-partner-api-connections': RELEASE_2026_10_17_PENDING_SQL_PINS.sql187,
+  'sql188-loss-draft-add-document': RELEASE_2026_10_17_PENDING_SQL_PINS.sql188,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;
