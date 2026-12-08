@@ -294,3 +294,49 @@ export async function returnLossDraftToMortgageAgent(
   if (error) return { data: null, error };
   return { data: (data as LossDraftReturnToAgentResult) ?? null, error: null };
 }
+
+/**
+ * A check made out to two mortgage companies (owner 2026-12-07, SQL 186): the tenant adds the 2nd mortgage
+ * company's loss draft to the check's 1st. aws_add_second_loss_draft checks membership on the server, takes
+ * the tenant and check from the 1st loss draft, marks it 1 of 2 and inserts the 2nd as 2 of 2 (monitored,
+ * pending send). AWS only.
+ */
+export const LOSS_DRAFT_ADD_SECOND_RPC = "loss_draft_add_second";
+export const LOSS_DRAFT_SERVICER_MAX = 200;
+export const LOSS_DRAFT_LOAN_NUMBER_MAX = 80;
+
+export type LossDraftAddSecondResult = {
+  ok?: boolean;
+  first_loss_draft_id?: string;
+  second_loss_draft_id?: string;
+  check_intake_item_id?: string;
+  claim_id?: string | null;
+  mortgage_servicer?: string;
+  loan_number?: string | null;
+  first_order_set?: boolean;
+};
+
+export async function addSecondLossDraft(
+  client: Pick<MortgageDeskWriteClient, "rpc">,
+  usesAwsBackend: boolean,
+  params: { firstLossDraftId: string; mortgageServicer: string; loanNumber?: string | null },
+): Promise<{ data: LossDraftAddSecondResult | null; error: { message?: string; code?: string } | null }> {
+  if (!usesAwsBackend) {
+    return { data: null, error: { message: "Adding a 2nd mortgage company here is available on AWS only" } };
+  }
+  const servicer = String(params.mortgageServicer ?? "").trim();
+  if (!servicer || servicer.length > LOSS_DRAFT_SERVICER_MAX) {
+    return { data: null, error: { message: `Enter the 2nd mortgage company's name (at most ${LOSS_DRAFT_SERVICER_MAX} characters).`, code: "invalid_field" } };
+  }
+  const loan = String(params.loanNumber ?? "").trim();
+  if (loan.length > LOSS_DRAFT_LOAN_NUMBER_MAX) {
+    return { data: null, error: { message: `The loan number can be at most ${LOSS_DRAFT_LOAN_NUMBER_MAX} characters.`, code: "invalid_field" } };
+  }
+  const { data, error } = await client.rpc(LOSS_DRAFT_ADD_SECOND_RPC, {
+    p_first_loss_draft_id: params.firstLossDraftId,
+    p_mortgage_servicer: servicer,
+    p_loan_number: loan,
+  });
+  if (error) return { data: null, error };
+  return { data: (data as LossDraftAddSecondResult) ?? null, error: null };
+}

@@ -32,6 +32,27 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.mjs REPLACE from the Monitored Claims applied
+// bytes (production run 47919842756); no hold moves; its own test is at the end. It is the newest layer: secondLossDraftMain
+// is a member's bytes before that plan (its live_sha256, else main's), and secondLossDraftPre restates the plan as it stood
+// before it (the row back on its applied record, accepting and expecting those bytes). overlayRecordPre applies it first,
+// so tests of earlier work read the row and its bytes through it as before (PLAN_PRE_SECOND_LOSS_DRAFT).
+const SECOND_LOSS_DRAFT_REL = 'aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json';
+const SECOND_LOSS_DRAFT = JSON.parse(fs.readFileSync(path.join(ROOT, SECOND_LOSS_DRAFT_REL), 'utf8'));
+const secondLossDraftMain = (member) => SECOND_LOSS_DRAFT.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const SECOND_LOSS_DRAFT_NOTE = ' Second loss draft API (SQL 186, owner 2026-12-07';
+const secondLossDraftPre = (plan) => {
+  for (const [name, entry] of Object.entries(SECOND_LOSS_DRAFT.members)) {
+    if (plan.members[name]?.manifest !== SECOND_LOSS_DRAFT_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(SECOND_LOSS_DRAFT_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_SECOND_LOSS_DRAFT = secondLossDraftPre(structuredClone(PLAN));
 // Production record (2026-12-07): ten members applied by guarded overlay runs from main 30350f06 (the tenant FI key ADD
 // and six Check Alt REPLACEs, two Monitored Claims REPLACEs, check-endorsement.mjs); its own test is at the end. Each REPLACE
 // row now expects the applied bytes and names its applied record; the ADD keeps its planning row. It is the newest layer:
@@ -54,6 +75,7 @@ const OVERLAY_RECORD_RELS = Object.freeze([
 const OVERLAY_RECORDS = OVERLAY_RECORD_RELS.map((rel) => [rel, JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'))]);
 const OVERLAY_RECORD_NOTE = ' Production record (2026-12-07): ten members applied by guarded overlay runs';
 const overlayRecordPre = (plan) => {
+  secondLossDraftPre(plan);
   for (const [rel, record] of OVERLAY_RECORDS) {
     for (const [name, entry] of Object.entries(record.members)) {
       if (plan.members[name]?.manifest !== rel) continue;
@@ -13066,7 +13088,8 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
   assert.match(fs.readFileSync(path.join(API, 'workflow-rpc.mjs'), 'utf8'), /'SELECT public\.aws_loss_draft_return_to_mortgage_agent\(\$1::uuid, \$2::text\) AS result'/);
   for (const name of MEMBERS) {
     const entry = manifest.members[name];
-    const accepted = sha(`aws/functions/api/${name}`);
+    // (Main's bytes as they stood before the second loss draft API plan, 2026-12-08, which moved workflow-rpc.mjs on.)
+    const accepted = secondLossDraftMain(name);
     // Each starts from the bytes its applied record put live (main's before this plan), never main's.
     const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
     assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [entry.live_sha256, entry.live_sha256], `${name}: the previous manifest is an applied record`);
@@ -13092,9 +13115,10 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
   assert.equal(applied.deploy_authorized, false);
   assert.deepEqual(Object.keys(applied.members), ['write-allowlist.mjs', 'workflow-rpc.mjs']);
   for (const name of Object.keys(applied.members)) {
-    const main = sha(`aws/functions/api/${name}`);
+    const main = secondLossDraftMain(name);
     assert.deepEqual(applied.members[name], { live_sha256: main, accepted_sha256: main, operation: 'replace', previous_manifest: MONITORED_CLAIMS_API_REL }, name);
-    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: main, expected_live_sha256: main, sql_before: MONITORED_CLAIMS_SQL185, manifest: APPLIED_REL }, name);
+    // (Read before the second loss draft API plan, 2026-12-08, which moved workflow-rpc.mjs on from these bytes.)
+    assert.deepEqual(PLAN_PRE_SECOND_LOSS_DRAFT.members[name], { operation: 'replace', accepted_sha256: main, expected_live_sha256: main, sql_before: MONITORED_CLAIMS_SQL185, manifest: APPLIED_REL }, name);
   }
   // (write-check-workflow.mjs was applied later the same day, production run 47938130129: its row names the second record.)
   assert.equal(PLAN.members['write-check-workflow.mjs'].manifest, 'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json');
@@ -13116,20 +13140,28 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   for (const name of MEMBERS) {
     const { live_sha256: live, accepted_sha256: accepted } = manifest.members[name];
+    // The second loss draft API plan (2026-12-08, planning only) moved workflow-rpc.mjs on from its accepted bytes: the guard
+    // accepts only main's bytes, so its replays accept main's bytes (the rest of the row as it stood before the record).
+    const mainNow = sha(`aws/functions/api/${name}`);
+    const movedOn = mainNow !== accepted;
+    assert.equal(movedOn, PLAN.members[name].manifest === SECOND_LOSS_DRAFT_REL, name);
+    const PRE = structuredClone(PLAN_PRE_OVERLAY_RECORD);
+    if (movedOn) PRE.members[name].accepted_sha256 = mainNow;
     // Inspect: READY on the applied bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
     // Replayed against the plan as it stood before the overlay record (2026-12-07); committed, the applied rows expect main's bytes.
-    const pre = { root: ROOT, plan: PLAN_PRE_OVERLAY_RECORD };
-    assert.equal((await run(inspect(name), { ...pre, inspectLive: liveFor(name, { sha256: live, plan: PLAN_PRE_OVERLAY_RECORD }) })).state, 'READY', name);
-    assert.equal((await run(inspect(name), { ...pre, inspectLive: liveFor(name, { sha256: accepted, plan: PLAN_PRE_OVERLAY_RECORD }) })).state, 'ALREADY_ACCEPTED', name);
-    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: accepted }) })).state, 'ALREADY_ACCEPTED', name);
+    const pre = { root: ROOT, plan: PRE };
+    assert.equal((await run(inspect(name), { ...pre, inspectLive: liveFor(name, { sha256: live, plan: PRE }) })).state, 'READY', name);
+    assert.equal((await run(inspect(name), { ...pre, inspectLive: liveFor(name, { sha256: mainNow, plan: PRE }) })).state, 'ALREADY_ACCEPTED', name);
+    // Committed: the applied bytes are accepted, or (moved on) the expected live pre-state of the newer plan, READY.
+    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: accepted }) })).state, movedOn ? 'READY' : 'ALREADY_ACCEPTED', name);
     await assert.rejects(
-      run(inspect(name), { ...pre, inspectLive: liveFor(name, { sha256: 'c'.repeat(64), plan: PLAN_PRE_OVERLAY_RECORD }) }),
+      run(inspect(name), { ...pre, inspectLive: liveFor(name, { sha256: 'c'.repeat(64), plan: PRE }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       name,
     );
     // The production apply is refused, before any write, where SQL 185 is not recorded live (as before its record change).
     // (Pre-record plan: the apply replayed as it stood before the overlay record, 2026-12-07.)
-    const notLive = structuredClone(PLAN_PRE_OVERLAY_RECORD);
+    const notLive = structuredClone(PRE);
     delete notLive.sql_prerequisites[MONITORED_CLAIMS_SQL185];
     const held = applyDeps(name, { plan: notLive });
     await assert.rejects(
@@ -13140,7 +13172,7 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
     assert.equal(held.calls.receipt, undefined, name);
     // Recorded (as committed), the apply is ready: a receipt for this one member, no write in the test.
     // (Pre-record plan, as above.)
-    const recorded = structuredClone(PLAN_PRE_OVERLAY_RECORD);
+    const recorded = structuredClone(PRE);
     const { deps, calls } = applyDeps(name, { plan: recorded });
     const result = await run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: recorded });
     assert.equal(result.mutation, false, name);
@@ -13399,4 +13431,52 @@ test('Production record (2026-12-07, second set): six members applied from main 
   assert.ok(PLAN.notes.includes(' Production record (2026-12-07, second set): six members'));
   assert.ok(PLAN.notes.indexOf(OVERLAY_RECORD_NOTE) < PLAN.notes.indexOf('Production record (2026-12-07, second set)'));
   assert.ok(!PLAN_PRE_OVERLAY_RECORD.notes.includes('second set'));
+});
+
+test('Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.mjs REPLACEs the Monitored Claims applied bytes; no new import, no hold moves', async () => {
+  const MEMBER = 'workflow-rpc.mjs';
+  const MONITORED_APPLIED_REL = 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json';
+  const entry = SECOND_LOSS_DRAFT.members[MEMBER];
+  assert.equal(SECOND_LOSS_DRAFT.workstream_id, 'second-loss-draft-api');
+  assert.equal(SECOND_LOSS_DRAFT.deploy_authorized, false);
+  assert.equal(SECOND_LOSS_DRAFT.live_lambda, FUNCTION_NAME);
+  assert.match(SECOND_LOSS_DRAFT.authorization, /^Pending owner review \(2026-12-08\)\. Planning only/);
+  for (const text of ['loss_draft_add_second', 'aws_add_second_loss_draft(uuid, text, text)', 'not_authorized 403', 'loss_draft_not_found 404',
+    'second_loss_draft_exists 409', 'missing function 503', 'production run 47919842756', 'record #2262', 'No hold moves', 'No SQL',
+    'No release-lock change', 'Planning only']) {
+    assert.ok(SECOND_LOSS_DRAFT.notes.includes(text), text);
+  }
+  assert.doesNotMatch(SECOND_LOSS_DRAFT.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(SECOND_LOSS_DRAFT.members), [MEMBER]);
+  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: sha(`aws/functions/api/${MEMBER}`), operation: 'replace', previous_manifest: MONITORED_APPLIED_REL });
+  // It starts from the bytes the Monitored Claims apply put live (production run 47919842756), which its row expected live.
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, MONITORED_APPLIED_REL), 'utf8')).members[MEMBER];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
+  assert.notEqual(entry.accepted_sha256, entry.live_sha256);
+  assert.match(SECOND_LOSS_DRAFT.notes, new RegExp(`REPLACE workflow-rpc\\.mjs ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  // What the bytes do: the RPC and its SQL 186 call.
+  assert.match(fs.readFileSync(path.join(API, MEMBER), 'utf8'), /'SELECT public\.aws_add_second_loss_draft\(\$1::uuid, \$2::text, \$3::text\) AS result'/);
+  // The row: main's bytes accepted, the applied bytes expected live, the SQL 185 hold unchanged (recorded live).
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: MONITORED_CLAIMS_SQL185, manifest: SECOND_LOSS_DRAFT_REL });
+  assert.equal(PLAN.sql_prerequisites[MONITORED_CLAIMS_SQL185]?.verified_live, true);
+  // Read back: the applied row, as the Monitored Claims record left it; nothing else in the plan moves.
+  assert.deepEqual(PLAN_PRE_SECOND_LOSS_DRAFT.members[MEMBER], { ...PLAN.members[MEMBER], accepted_sha256: entry.live_sha256, manifest: MONITORED_APPLIED_REL });
+  const others = structuredClone(PLAN_PRE_SECOND_LOSS_DRAFT);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_SECOND_LOSS_DRAFT.order, PLAN.order);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.ok(PLAN.notes.includes(`workflow-rpc.mjs REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${SECOND_LOSS_DRAFT_REL}. Nothing deployed.`));
+  // Inspect: the applied bytes are READY to be replaced, main's bytes are accepted, anything else is a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(
+    run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: 'f'.repeat(64) }) }),
+    (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+  );
+  // No new module: main's imports are the ones the applied bytes already had.
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).filter((name) => !fs.existsSync(path.join(API, name))), []);
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });

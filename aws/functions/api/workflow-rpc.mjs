@@ -174,6 +174,10 @@ export const SAFE_WRITE_RPC_CLASSIFICATION = {
   // the same agent. aws_loss_draft_return_to_mortgage_agent (SECURITY DEFINER, member check) reopens it and
   // audits the return; no money, no provider.
   loss_draft_return_to_mortgage_agent: 'safe_now',
+  // SQL 186 (owner 2026-12-07, a check made out to two mortgage companies): the tenant adds the 2nd mortgage
+  // company's loss draft to the check's 1st. aws_add_second_loss_draft (SECURITY DEFINER, member check, tenant
+  // from the 1st loss draft's check) writes loss_draft_tracking and the audit logs only; no money, no provider.
+  loss_draft_add_second: 'safe_now',
   // SQL 141 / SQL 165 (owner 2026-11-13, vendor payments): a member adds or removes a vendor payee by
   // Partner Code (aws_vendor_payee_add / aws_vendor_payee_remove, SECURITY DEFINER, member check, write
   // only tenant_vendor_payees) and lists its live payees (aws_vendor_payees_for_tenant, read only). No
@@ -221,6 +225,7 @@ export const SAFE_WRITE_RPCS = new Set([
   SAVE_CLAIM_SETTLEMENT_BREAKDOWN,
   'link_second_mortgagee',
   'loss_draft_return_to_mortgage_agent',
+  'loss_draft_add_second',
   'vendor_payee_add',
   'vendor_payee_remove',
   'vendor_payees_list',
@@ -2036,6 +2041,65 @@ const executeLossDraftReturnToAgent = async ({ client, args }) => {
   return { data: result };
 };
 
+export const LOSS_DRAFT_ADD_SECOND_SQL = 'SELECT public.aws_add_second_loss_draft($1::uuid, $2::text, $3::text) AS result';
+export const LOSS_DRAFT_ADD_SECOND_SERVICER_MAX = 200;
+export const LOSS_DRAFT_ADD_SECOND_LOAN_MAX = 80;
+
+/** SQL 186's refusals, by token; anything else is rethrown (withIdentity answers it). */
+export const LOSS_DRAFT_ADD_SECOND_REFUSALS = Object.freeze({
+  not_authorized: { error: 'not_authorized', statusCode: 403, message: 'Sign in again to add a 2nd mortgage company.' },
+  loss_draft_not_found: { error: 'loss_draft_not_found', statusCode: 404, message: 'The loss draft was not found.' },
+  invalid_mortgage_servicer: { error: 'invalid_field', field: 'p_mortgage_servicer', statusCode: 400, message: 'Enter the 2nd mortgage company\'s name (at most 200 characters).' },
+  invalid_loan_number: { error: 'invalid_field', field: 'p_loan_number', statusCode: 400, message: 'The loan number can be at most 80 characters.' },
+  second_loss_draft_invalid: { error: 'second_loss_draft_invalid', statusCode: 409, message: 'This loss draft is already the 2nd mortgage company. Add the 2nd mortgage company from the 1st loss draft.' },
+  second_loss_draft_exists: { error: 'second_loss_draft_exists', statusCode: 409, message: 'This check already has a 2nd mortgage company.' },
+});
+
+export const mapLossDraftAddSecondError = (error) => {
+  const message = String(error?.message || '');
+  for (const [token, refusal] of Object.entries(LOSS_DRAFT_ADD_SECOND_REFUSALS)) {
+    if (new RegExp(`^${token}\\b`).test(message)) return { ...refusal };
+  }
+  if (error?.code === '23505' && error?.constraint === 'idx_loss_draft_check_id') {
+    // Two calls for the same check raced: the index refused the later insert, so nothing was added by it.
+    return { ...LOSS_DRAFT_ADD_SECOND_REFUSALS.second_loss_draft_exists };
+  }
+  if (error?.code === '42883') {
+    // SQL 186 is not applied in this environment yet: nothing was changed.
+    return { error: 'add_second_loss_draft_unavailable', statusCode: 503, message: 'Adding a 2nd mortgage company is not available yet.' };
+  }
+  throw error;
+};
+
+/**
+ * A check made out to two mortgage companies (owner 2026-12-07, SQL 186): the tenant adds the 2nd mortgage
+ * company's loss draft to the check's 1st. The function checks, as the verified sign-in, that the caller is a
+ * member of the tenant that owns the 1st loss draft's check, marks the 1st endorsement order 1, inserts the 2nd
+ * (pending_send, monitored, endorsement order 2) and audits both. The tenant then picks Monitored / Not Monitored
+ * and the lender details of the 2nd through the paths every loss draft uses. A refusal aborts the transaction
+ * and the write wrapper rolls back every non-2xx result.
+ */
+const executeLossDraftAddSecond = async ({ client, args }) => {
+  const firstLossDraftId = arg(args, 'p_first_loss_draft_id', '_first_loss_draft_id', 'first_loss_draft_id', 'p_loss_draft_id');
+  if (!isUuid(firstLossDraftId)) return { error: 'invalid_uuid', field: 'p_first_loss_draft_id' };
+  const rawServicer = arg(args, 'p_mortgage_servicer', '_mortgage_servicer', 'mortgage_servicer');
+  if (typeof rawServicer !== 'string') return { ...LOSS_DRAFT_ADD_SECOND_REFUSALS.invalid_mortgage_servicer };
+  const servicer = rawServicer.trim();
+  if (!servicer || servicer.length > LOSS_DRAFT_ADD_SECOND_SERVICER_MAX) return { ...LOSS_DRAFT_ADD_SECOND_REFUSALS.invalid_mortgage_servicer };
+  const rawLoan = arg(args, 'p_loan_number', '_loan_number', 'loan_number');
+  if (rawLoan != null && typeof rawLoan !== 'string') return { ...LOSS_DRAFT_ADD_SECOND_REFUSALS.invalid_loan_number };
+  const loan = String(rawLoan ?? '').trim();
+  if (loan.length > LOSS_DRAFT_ADD_SECOND_LOAN_MAX) return { ...LOSS_DRAFT_ADD_SECOND_REFUSALS.invalid_loan_number };
+  let result;
+  try {
+    result = (await client.query(LOSS_DRAFT_ADD_SECOND_SQL, [String(firstLossDraftId), servicer, loan || null])).rows?.[0]?.result;
+  } catch (error) {
+    return mapLossDraftAddSecondError(error);
+  }
+  if (!result || typeof result !== 'object') return { error: 'add_second_loss_draft_failed' };
+  return { data: result };
+};
+
 export const VENDOR_PAYEE_ADD_SQL = 'SELECT public.aws_vendor_payee_add($1::uuid, $2::text) AS result';
 export const VENDOR_PAYEE_REMOVE_SQL = 'SELECT public.aws_vendor_payee_remove($1::uuid, $2::uuid) AS result';
 export const VENDOR_PAYEES_LIST_SQL = 'SELECT public.aws_vendor_payees_for_tenant($1::uuid) AS result';
@@ -2146,6 +2210,8 @@ export const executeSafeWriteRpc = async ({ client, mapping, name, args }) => {
       return executeLinkSecondMortgagee({ client, args });
     case 'loss_draft_return_to_mortgage_agent':
       return executeLossDraftReturnToAgent({ client, args });
+    case 'loss_draft_add_second':
+      return executeLossDraftAddSecond({ client, args });
     case 'vendor_payee_add':
       return executeVendorPayeeAdd({ client, args });
     case 'vendor_payee_remove':

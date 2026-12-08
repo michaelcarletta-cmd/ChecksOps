@@ -368,6 +368,25 @@ const feePlanBefore = (name, onMain) => {
 // API plan recorded it; feePlanRowPre applies it first.
 const FEE_CATALOG_RECON_MANIFEST = 'aws/tests/fixtures/production-fee-plan-catalog-reconciliation-manifest-2026-12-07.json';
 const FEE_CATALOG_RECON = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FEE_CATALOG_RECON_MANIFEST), 'utf8'));
+// Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.mjs REPLACE from the Monitored Claims applied bytes;
+// no hold moves; no rebuild section lists the new bytes. secondLossDraftBefore is a file's bytes before that plan (its
+// live_sha256, else main's); secondLossDraftRowPre reads a row as it stood before it (back on its applied record) and is the
+// newest read-back, so overlayRecordRowPre, and through it every older one, applies it first.
+const SECOND_LOSS_DRAFT_API_MANIFEST = 'aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json';
+const SECOND_LOSS_DRAFT_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SECOND_LOSS_DRAFT_API_MANIFEST), 'utf8'));
+const secondLossDraftBefore = (name, onMain) => {
+  const entry = SECOND_LOSS_DRAFT_API.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the second loss draft API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const secondLossDraftRowPre = (row) => {
+  if (!row || row.manifest !== SECOND_LOSS_DRAFT_API_MANIFEST) return row;
+  const found = Object.entries(SECOND_LOSS_DRAFT_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a second loss draft API row names its manifest entry');
+  const [, entry] = found;
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
 // Production overlay record (2026-12-07): the applied REPLACE rows expect main's bytes and name their applied manifest.
 // overlayRecordRowPre reads such a row as planned (previous manifest's live bytes and name); it is the head of the chain.
 const OVERLAY_RECORDS = [
@@ -381,7 +400,9 @@ const OVERLAY_RECORDS = [
   'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json',
   'aws/tests/fixtures/production-claim-timeline-subject-api-applied-manifest-2026-12-07.json',
 ].map((rel) => [rel, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'))]);
-const overlayRecordRowPre = (row) => {
+const overlayRecordRowPre = (row0) => {
+  // (The second loss draft API plan, which came later, is read back first.)
+  const row = secondLossDraftRowPre(row0);
   const record = row && OVERLAY_RECORDS.find(([rel]) => rel === row.manifest)?.[1];
   if (!record) return row;
   const found = Object.entries(record.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
@@ -3827,8 +3848,9 @@ test('desk set monitoring API (2026-11-14, SQL 166): its two REPLACEs went throu
   assert.equal(manifest.deploy_authorized, false);
   for (const [name, entry] of Object.entries(manifest.members)) {
     // Main's bytes accepted; each starts from the bytes its applied record put live, never main's.
-    // (Main's bytes as they stood before the Monitored Claims API plan, 2026-12-07, moved workflow-rpc.mjs on.)
-    assert.equal(monitoredClaimsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
+    // (Main's bytes as they stood before the Monitored Claims API plan, 2026-12-07, and the second loss draft API plan,
+    // 2026-12-08, moved workflow-rpc.mjs on.)
+    assert.equal(monitoredClaimsBefore(name, secondLossDraftBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), entry.accepted_sha256, name);
     assert.equal(entry.operation, 'replace', name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     // Applied 2026-11-14: the row expects main's bytes and names the applied record; read before the applies, it is the
@@ -4054,14 +4076,16 @@ test('Monitored Claims API (2026-12-07, SQL 185): its three REPLACEs go through 
   assert.equal(MONITORED_CLAIMS_API.deploy_authorized, false);
   for (const [name, entry] of Object.entries(MONITORED_CLAIMS_API.members)) {
     // Main's bytes accepted; each starts from the bytes its applied record put live, never main's.
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    // (Main's bytes as they stood before the second loss draft API plan, 2026-12-08, moved workflow-rpc.mjs on.)
+    assert.equal(secondLossDraftBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
     assert.equal(monitoredClaimsBefore(name, entry.accepted_sha256), entry.live_sha256, name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
     assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [entry.live_sha256, entry.live_sha256], `${name}: the previous manifest is an applied record`);
     // The production record (2026-12-07) applied write-allowlist.mjs and workflow-rpc.mjs: their rows expect main's bytes and
     // name the applied record; write-check-workflow.mjs keeps its planning row.
-    const committed = overlay.members[name];
+    // (Read before the second loss draft API plan, 2026-12-08, which moved workflow-rpc.mjs on from the applied bytes.)
+    const committed = secondLossDraftRowPre(overlay.members[name]);
     const APPLIED = 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json';
     // (write-check-workflow.mjs was applied later the same day, production run 47938130129: its row names the second record.)
     if (name === 'write-check-workflow.mjs') assert.deepEqual([committed.expected_live_sha256, committed.manifest], [entry.accepted_sha256, 'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json'], name);
@@ -4127,4 +4151,32 @@ test('Fee plan agreement API (2026-12-07, planning only): its three API files wa
   // starts from: a rebuild from main needs a fresh inspect.
   assert.equal(raw.environments.staging.status, 'accepted');
   assert.equal(raw.environments.staging.members[CATALOG].accepted_sha256, FEE_PLAN_API.members[CATALOG].live_sha256);
+});
+
+test('Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.mjs goes through the production overlay plan from the Monitored Claims applied bytes; no section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const NAME = 'workflow-rpc.mjs';
+  const MONITORED_APPLIED = 'aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json';
+  assert.deepEqual(Object.keys(SECOND_LOSS_DRAFT_API.members), [NAME]);
+  assert.equal(SECOND_LOSS_DRAFT_API.deploy_authorized, false);
+  const entry = SECOND_LOSS_DRAFT_API.members[NAME];
+  const onMain = sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME)));
+  assert.equal(entry.accepted_sha256, onMain);
+  assert.equal(secondLossDraftBefore(NAME, onMain), entry.live_sha256);
+  assert.equal(entry.previous_manifest, MONITORED_APPLIED);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MONITORED_APPLIED), 'utf8')).members[NAME].accepted_sha256, entry.live_sha256);
+  const committed = overlay.members[NAME];
+  assert.deepEqual(committed, {
+    operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256,
+    sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: SECOND_LOSS_DRAFT_API_MANIFEST,
+  });
+  assert.deepEqual(secondLossDraftRowPre(committed), { ...committed, accepted_sha256: entry.live_sha256, manifest: MONITORED_APPLIED });
+  // No rebuild section, applied or in history, in either environment lists workflow-rpc.mjs: it goes through the overlay.
+  for (const environment of ['staging', 'production']) {
+    const sections = [...(raw.environments[environment].history || []), raw.environments[environment]];
+    for (const [index, section] of sections.entries()) {
+      for (const key of ['members', 'added', 'removed']) assert.equal(section[key]?.[NAME], undefined, `${environment} ${index} ${key}`);
+    }
+  }
 });
