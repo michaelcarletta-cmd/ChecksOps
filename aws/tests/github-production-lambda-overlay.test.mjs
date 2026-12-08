@@ -41,6 +41,37 @@ const SECOND_LOSS_DRAFT_REL = 'aws/tests/fixtures/production-second-loss-draft-a
 const SECOND_LOSS_DRAFT = JSON.parse(fs.readFileSync(path.join(ROOT, SECOND_LOSS_DRAFT_REL), 'utf8'));
 const secondLossDraftMain = (member) => SECOND_LOSS_DRAFT.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const SECOND_LOSS_DRAFT_NOTE = ' Second loss draft API (SQL 186, owner 2026-12-07';
+// Cash job delete API (2026-12-08, SQL 184, planning only): workflow.mjs REPLACE from the Delete Check Check Alt applied
+// bytes (production run 44114061250); no hold moves (SQL 169); its own test is at the end. It is the newest layer:
+// cashJobDeleteMain is a member's bytes before that plan (its live_sha256, else main's), cashJobDeletePre restates the plan as
+// it stood before it (the row back on its applied record, accepting and expecting those bytes, and the notes without its
+// sentence), and cashJobDeleteMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the applied
+// ones. secondLossDraftRecordPre applies cashJobDeletePre first, so every older read-back goes through it.
+const CASH_JOB_DELETE_REL = 'aws/tests/fixtures/production-cash-job-delete-api-manifest-2026-12-08.json';
+const CASH_JOB_DELETE = JSON.parse(fs.readFileSync(path.join(ROOT, CASH_JOB_DELETE_REL), 'utf8'));
+const cashJobDeleteMain = (member) => CASH_JOB_DELETE.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const CASH_JOB_DELETE_NOTE = ' Cash job delete API (SQL 184, owner 2026-12-06';
+const cashJobDeletePre = (plan) => {
+  for (const [name, entry] of Object.entries(CASH_JOB_DELETE.members)) {
+    if (plan.members[name]?.manifest !== CASH_JOB_DELETE_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(CASH_JOB_DELETE_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_CASH_JOB_DELETE = cashJobDeletePre(structuredClone(PLAN));
+/** A replay of a plan before the cash job delete plan: main's bytes stand in for the applied ones it accepted. */
+const cashJobDeleteMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(CASH_JOB_DELETE.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Production record (2026-12-08): workflow-rpc.mjs applied by production run 47979777499 (VERIFIED, re-inspected
 // ALREADY_ACCEPTED); its row now expects the applied bytes and names its applied record; its own test is at the end. It is the
 // newest layer: secondLossDraftRecordPre restates the row as planned (the planning manifest, expecting its live bytes) and
@@ -49,6 +80,7 @@ const SECOND_LOSS_DRAFT_APPLIED_REL = 'aws/tests/fixtures/production-second-loss
 const SECOND_LOSS_DRAFT_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, SECOND_LOSS_DRAFT_APPLIED_REL), 'utf8'));
 const SECOND_LOSS_DRAFT_RECORD_NOTE = ' Production record (2026-12-08): workflow-rpc.mjs applied';
 const secondLossDraftRecordPre = (plan) => {
+  cashJobDeletePre(plan);
   for (const [name, entry] of Object.entries(SECOND_LOSS_DRAFT_APPLIED.members)) {
     if (plan.members[name]?.manifest !== SECOND_LOSS_DRAFT_APPLIED_REL) continue;
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -221,7 +253,8 @@ const withFeePlanMainBytes = (plan0) => {
   for (const [name, entry] of Object.entries(FEE_PLAN_API.members)) if (entry.operation === 'replace' && plan.members[name]) plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
   return plan;
 };
-const PLAN_PRE_FEE_PLAN_REPLAY = withFeePlanMainBytes(PLAN_PRE_FEE_PLAN);
+// (Main's workflow.mjs bytes stand in for the applied ones the cash job delete plan, 2026-12-08, moved on from.)
+const PLAN_PRE_FEE_PLAN_REPLAY = cashJobDeleteMainStandsIn(withFeePlanMainBytes(PLAN_PRE_FEE_PLAN));
 // Monitored Claims API (2026-12-07, owner 2026-12-05; SQL 185; planning only): REPLACE write-allowlist.mjs, workflow-rpc.mjs
 // and write-check-workflow.mjs from their applied bytes, each moved to the SQL 185 hold; its own test is at the end.
 // monitoredClaimsMain is a member's bytes before that plan (its live_sha256 for a member it moved on, else main's).
@@ -268,7 +301,7 @@ const withMonitoredClaimsMainBytes = (plan0) => {
 const PLAN_PRE_MONITORED_CLAIMS_REPLAY = (() => {
   const plan = structuredClone(PLAN_PRE_MONITORED_CLAIMS);
   for (const name of Object.keys(MONITORED_CLAIMS_API.members)) plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
-  return plan;
+  return cashJobDeleteMainStandsIn(plan);
 })();
 // Check Alt tenant FI key API (2026-12-05, planning only, intended for the guarded full-package rebuild): ADD
 // providers/checkalt-tenant-fi-key.mjs and REPLACE the five production Check Alt providers, providers/parity/checkalt-functions.mjs
@@ -304,7 +337,7 @@ const PLAN_PRE_TENANT_FI_KEY = tenantFiKeyPre(structuredClone(PLAN));
 const PLAN_PRE_TENANT_FI_KEY_REPLAY = (() => {
   const plan = structuredClone(PLAN_PRE_TENANT_FI_KEY);
   for (const [name, entry] of Object.entries(TENANT_FI_KEY_API.members)) if (entry.operation === 'replace') plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
-  return plan;
+  return cashJobDeleteMainStandsIn(plan);
 })();
 // Check Alt business unit API (SQL 179, 2026-12-04, planning only, intended for the guarded full-package rebuild): ADD
 // providers/checkalt-business-unit.mjs and REPLACE providers/production/checkalt-register.mjs,
@@ -346,7 +379,7 @@ const PLAN_PRE_CHECKALT_BU = checkaltBuPre(structuredClone(PLAN));
 const PLAN_PRE_CHECKALT_BU_REPLAY = (() => {
   const plan = structuredClone(PLAN_PRE_CHECKALT_BU);
   for (const [name, entry] of Object.entries(CHECKALT_BU_API.members)) if (entry.operation === 'replace') plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
-  return plan;
+  return cashJobDeleteMainStandsIn(plan);
 })();
 // SQL 177 bank numbers API (2026-12-04, planning only, intended for the guarded full-package rebuild): ADD
 // providers/onboarding/checkalt-reveal.mjs and REPLACE auth-financial-totp.mjs, data.mjs, secret-columns.mjs,
@@ -387,7 +420,7 @@ const PLAN_PRE_SQL177 = sql177Pre(structuredClone(PLAN));
 const PLAN_PRE_SQL177_REPLAY = (() => {
   const plan = structuredClone(PLAN_PRE_SQL177);
   for (const [name, entry] of Object.entries(SQL177_API.members)) if (entry.operation === 'replace') plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
-  return plan;
+  return cashJobDeleteMainStandsIn(plan);
 })();
 // Mortgage company editor (2026-11-04): write-allowlist.mjs and write-app-metadata.mjs REPLACEd the
 // 2026-10-25 stakeholder settings edit applied bytes (production runs 41903718714 and 41905275534; its
@@ -718,7 +751,8 @@ const DELETE_CHECKALT_NOT_TAKEN_REL = 'aws/tests/fixtures/production-delete-chec
 const assignedDepositAppliedBytes = () => {
   const applied = JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_ASSIGNED_DEPOSIT_APPLIED_REL), 'utf8')).members['workflow.mjs'].accepted_sha256;
   const planned = JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_CHECKALT_NOT_TAKEN_REL), 'utf8')).members['workflow.mjs'];
-  assert.equal(planned.accepted_sha256, sha('aws/functions/api/workflow.mjs'), 'main\'s workflow.mjs is the Check Alt plan\'s accepted bytes');
+  // The Check Alt plan's accepted bytes were main's until the cash job delete plan (2026-12-08) moved main on from them.
+  assert.equal(planned.accepted_sha256, checkAltNotTakenAppliedBytes());
   assert.equal(planned.live_sha256, applied);
   assert.match(applied, /^[0-9a-f]{64}$/);
   return applied;
@@ -727,7 +761,19 @@ const assignedDepositAppliedBytes = () => {
 // expects main's bytes and names the applied record, which chains to the planning manifest (it keeps the pre-apply state).
 // checkAltNotTakenRecordPre restates the plan as it stood before that apply.
 const DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL = 'aws/tests/fixtures/production-delete-check-checkalt-not-taken-api-applied-manifest-2026-11-17.json';
-const CHECKALT_NOT_TAKEN_ROW = () => ({ operation: 'replace', accepted_sha256: sha('aws/functions/api/workflow.mjs'), expected_live_sha256: sha('aws/functions/api/workflow.mjs'), sql_before: SQL169_FILE, manifest: DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL });
+/** workflow.mjs as the 2026-11-17 Check Alt record applied it (the record's own bytes; main's are the cash job delete plan's). */
+const checkAltNotTakenAppliedBytes = () => {
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL), 'utf8')).members['workflow.mjs'].accepted_sha256;
+  const planned = CASH_JOB_DELETE.members['workflow.mjs'];
+  assert.equal(planned.accepted_sha256, sha('aws/functions/api/workflow.mjs'), 'main\'s workflow.mjs is the cash job delete plan\'s accepted bytes');
+  assert.equal(planned.live_sha256, applied);
+  assert.match(applied, /^[0-9a-f]{64}$/);
+  return applied;
+};
+// The row as the Check Alt record left it (expecting and accepting the applied bytes); the cash job delete plan (2026-12-08)
+// moved it on to CASH_JOB_DELETE_PLANNING_ROW.
+const CHECKALT_NOT_TAKEN_ROW = () => ({ operation: 'replace', accepted_sha256: checkAltNotTakenAppliedBytes(), expected_live_sha256: checkAltNotTakenAppliedBytes(), sql_before: SQL169_FILE, manifest: DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL });
+const CASH_JOB_DELETE_PLANNING_ROW = () => ({ operation: 'replace', accepted_sha256: sha('aws/functions/api/workflow.mjs'), expected_live_sha256: checkAltNotTakenAppliedBytes(), sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_REL });
 const CHECKALT_NOT_TAKEN_PLANNING_ROW = () => ({ operation: 'replace', accepted_sha256: sha('aws/functions/api/workflow.mjs'), expected_live_sha256: assignedDepositAppliedBytes(), sql_before: SQL169_FILE, manifest: DELETE_CHECKALT_NOT_TAKEN_REL });
 const checkAltNotTakenRecordPre = (plan) => {
   plan.members['workflow.mjs'] = { ...plan.members['workflow.mjs'], expected_live_sha256: assignedDepositAppliedBytes(), manifest: DELETE_CHECKALT_NOT_TAKEN_REL };
@@ -1067,8 +1113,9 @@ const recorded2026_11Pre = (plan) => {
 };
 const SQL121_FILE = 'aws/workflows/sql/121_cash_jobs_production_grants.sql';
 const WORKFLOW_PRE_PLAN = (() => {
-  // (Read before the 2026-12-07 production record, which applied the later members these replays call pending.)
-  const plan = overlayRecordPre(structuredClone(PLAN));
+  // (Read before the 2026-12-07 production record, which applied the later members these replays call pending; main's
+  // workflow.mjs bytes stand in for the applied ones the cash job delete plan, 2026-12-08, moved on from.)
+  const plan = cashJobDeleteMainStandsIn(overlayRecordPre(structuredClone(PLAN)));
   plan.members['workflow.mjs'].expected_live_sha256 = WORKFLOW_PRE;
   plan.sql_prerequisites[SQL121_FILE] = { ...plan.sql_prerequisites[SQL121_FILE], verified_live: true, evidence: 'test' };
   return plan;
@@ -1085,8 +1132,9 @@ function applyDeps(member, liveOpts = {}) {
   if (Object.hasOwn(MOOV_WEBHOOK_PRE, member) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: moovWebhookPre(structuredClone(PLAN)) };
   if (Object.hasOwn(RECORD_2026_11_11, member) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: recorded2026_11Pre(record1111Pre(structuredClone(PLAN))) };
   if (Object.hasOwn(RECORDED_2026_11_PRE, member) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: recorded2026_11Pre(structuredClone(PLAN)) };
-  // (A member the 2026-12-07 production record applied: replayed as it stood before that record, so an apply still has work.)
-  if (OVERLAY_RECORDS.some(([rel, record]) => record.members[member] && PLAN.members[member]?.manifest === rel) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: structuredClone(PLAN_PRE_OVERLAY_RECORD) };
+  // (A member the 2026-12-07 production record applied: replayed as it stood before that record, so an apply still has work;
+  // main's workflow.mjs bytes stand in for the applied ones the cash job delete plan, 2026-12-08, moved on from.)
+  if (OVERLAY_RECORDS.some(([rel, record]) => record.members[member] && PLAN.members[member]?.manifest === rel) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: cashJobDeleteMainStandsIn(PLAN_PRE_OVERLAY_RECORD) };
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prod-overlay-'));
   fs.mkdirSync(path.join(root, 'ops/deployment-guard'), { recursive: true });
   fs.mkdirSync(path.join(root, 'aws/functions/api'), { recursive: true });
@@ -1699,7 +1747,7 @@ const PLAN_PRE_ACH = achPre(structuredClone(PLAN));
 const PLAN_PRE_ACH_REPLAY = (() => {
   const plan = structuredClone(PLAN_PRE_ACH);
   for (const [name, entry] of Object.entries(ACH.members)) if (entry.operation === 'replace') plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
-  return plan;
+  return cashJobDeleteMainStandsIn(plan);
 })();
 const WORKFLOW_PRE_ACH = ACH_ADDS.reduce((text, name) => text.replace(`          - ${name}\n`, ''), WORKFLOW);
 // (Read with the ACH authorization route plan, which came later, undone: achPre.)
@@ -4847,8 +4895,9 @@ test('Delete Check: workflow.mjs replaced the release 2026-10-17 bytes; producti
   // deposit-queue REPLACE (its own test below), applied 2026-11-17 and recorded.
   const row = PLAN.members[MEMBER];
   assert.equal(row.operation, 'replace');
-  // Since the Check Alt REPLACE was applied (2026-11-17) the row names that applied record.
-  assert.equal(row.manifest, DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL);
+  // Since the Check Alt REPLACE was applied (2026-11-17) the row named that applied record; the cash job delete plan
+  // (2026-12-08, planning only) moved it on to its own planning manifest.
+  assert.equal(row.manifest, CASH_JOB_DELETE_REL);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'aws/tests/fixtures/production-cash-jobs-check-link-manifest-2026-10-27.json'), 'utf8')).members[MEMBER].live_sha256, LIVE);
   assert.notEqual(row.expected_live_sha256, LIVE);
   assert.notEqual(row.accepted_sha256, LIVE);
@@ -4891,8 +4940,9 @@ test('Cash jobs: workflow.mjs replaced the applied Delete Check bytes with the c
   // to the deposit-queue REPLACE from the keep-charges applied bytes (applied 2026-11-17).
   // ... and on again to the refusal-message REPLACE (applied 2026-11-17), from the deposit-queue applied bytes, and to the
   // assigned-deposit REPLACE (applied 2026-11-17) from the refusal-message applied bytes, and then to the Check Alt
-  // REPLACE (applied 2026-11-17) from the assigned-deposit applied bytes.
-  assert.deepEqual(row, CHECKALT_NOT_TAKEN_ROW());
+  // REPLACE (applied 2026-11-17) from the assigned-deposit applied bytes, and then to the cash job delete REPLACE (2026-12-08,
+  // planning only) from the Check Alt applied bytes.
+  assert.deepEqual(row, CASH_JOB_DELETE_PLANNING_ROW());
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, HOMEOWNER_TIMELINE_LINK_REL), 'utf8')).members[MEMBER].previous_manifest, APPLIED_REL);
   // SQL 121 is applied in staging (run 40591140684) and recorded live in production from its applied pin
   // (one-shot run 0ba96971, SSM 6bfda4a6, #1321).
@@ -5921,7 +5971,7 @@ test('Homeowner timeline link: workflow.mjs REPLACE from the cash-jobs applied b
   // Applied 2026-10-29 (production run 40938518776): the row recorded the accepted bytes as live; it has since moved on to the
   // Delete Check keep-charges REPLACE, which started from those bytes (applied 2026-11-16; keepChargesRecordPre restates the
   // plan as it stood before that apply). The row then moved on to the deposit-queue REPLACE (applied 2026-11-17).
-  assert.deepEqual(PLAN.members[MEMBER], CHECKALT_NOT_TAKEN_ROW());
+  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_PLANNING_ROW());
   assert.equal(keepChargesRecordPre(structuredClone(PLAN)).members[MEMBER].expected_live_sha256, accepted);
   assert.match(PLAN.notes, /Homeowner timeline link \(2026-10-29\)/);
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
@@ -6008,7 +6058,7 @@ test('Homeowner timeline and endorsement email record: workflow.mjs then endorse
     assert.equal(before.members[member].expected_live_sha256, accepted, member);
     assert.equal(before.members[member].manifest, member === 'workflow.mjs' ? DELETE_KEEP_CHARGES_REL : TIMELINE_ENDORSEMENT_APPLIED_REL, member);
     // Since the deposit-queue REPLACE was applied (2026-11-17) workflow.mjs's row names that applied record.
-    assert.equal(PLAN.members[member].manifest, member === 'workflow.mjs' ? DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL : TIMELINE_ENDORSEMENT_APPLIED_REL, member);
+    assert.equal(PLAN.members[member].manifest, member === 'workflow.mjs' ? CASH_JOB_DELETE_REL : TIMELINE_ENDORSEMENT_APPLIED_REL, member);
     // The planning manifest keeps the pre-apply state.
     assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, previous), 'utf8')).members[member].accepted_sha256, accepted, member);
   }
@@ -11187,7 +11237,7 @@ test('Delete Check keeps charges (2026-11-16): workflow.mjs REPLACEs the homeown
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_KEEP_CHARGES_APPLIED_REL}. The row expects the applied bytes and names the delete check keep-charges applied record; its hold, SQL 169, is recorded live.`));
   // The row has moved on to the deposit-queue REPLACE (applied 2026-11-17): before that apply it expected the bytes this
   // record applied, as that REPLACE's starting point (depositQueueRecordPre); its planning manifest chains back to this record.
-  assert.deepEqual(PLAN.members[MEMBER], CHECKALT_NOT_TAKEN_ROW());
+  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_PLANNING_ROW());
   const depositPre = depositQueueRecordPre(structuredClone(PLAN));
   assert.equal(depositPre.members[MEMBER].expected_live_sha256, accepted);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_DEPOSIT_QUEUE_REL), 'utf8')).members[MEMBER].previous_manifest, DELETE_KEEP_CHARGES_APPLIED_REL);
@@ -11282,7 +11332,7 @@ test('Delete Check deposit queue (2026-11-17): workflow.mjs REPLACEs the keep-ch
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_DEPOSIT_QUEUE_APPLIED_REL}. The row expects the applied bytes and names the delete check deposit queue applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CHECKALT_NOT_TAKEN_ROW());
+  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_PLANNING_ROW());
   const preApply = depositQueueRecordPre(structuredClone(PLAN));
   assert.deepEqual(preApply.members[MEMBER], DEPOSIT_QUEUE_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check deposit queue (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
@@ -11363,7 +11413,7 @@ test('Delete Check refusal message (2026-11-17): workflow.mjs REPLACEs the depos
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_REACHED_MESSAGE_APPLIED_REL}. The row expects the applied bytes and names the delete check refusal message applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CHECKALT_NOT_TAKEN_ROW());
+  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_PLANNING_ROW());
   const preApply = reachedMessageRecordPre(structuredClone(PLAN));
   assert.deepEqual(preApply.members[MEMBER], REACHED_MESSAGE_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check refusal message (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
@@ -11440,7 +11490,7 @@ test('Delete Check assigned deposit record (2026-11-17): workflow.mjs REPLACEs t
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_ASSIGNED_DEPOSIT_APPLIED_REL}. The row expects the applied bytes and names the delete check assigned deposit applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CHECKALT_NOT_TAKEN_ROW());
+  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_PLANNING_ROW());
   const preApply = assignedDepositRecordPre(structuredClone(PLAN));
   assert.deepEqual(preApply.members[MEMBER], ASSIGNED_DEPOSIT_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check assigned deposit record (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
@@ -11489,7 +11539,9 @@ test('Delete Check assigned deposit record (2026-11-17): workflow.mjs REPLACEs t
 test('Delete Check Check Alt record not taken (2026-11-17): workflow.mjs REPLACEs the assigned-deposit applied bytes, hold unchanged (SQL 169, recorded live), no new import; production run 44114061250 applied it', async () => {
   const MEMBER = 'workflow.mjs';
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_CHECKALT_NOT_TAKEN_REL), 'utf8'));
-  const accepted = sha(`aws/functions/api/${MEMBER}`);
+  // The bytes this record applied; main has since moved on to the cash job delete plan's bytes (2026-12-08, planning only).
+  const accepted = checkAltNotTakenAppliedBytes();
+  assert.notEqual(accepted, sha(`aws/functions/api/${MEMBER}`));
   const live = assignedDepositAppliedBytes();
   assert.equal(manifest.workstream_id, 'delete-check-checkalt-not-taken-api');
   assert.equal(manifest.deploy_authorized, false);
@@ -11520,7 +11572,7 @@ test('Delete Check Check Alt record not taken (2026-11-17): workflow.mjs REPLACE
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL}. The row expects the applied bytes and names the delete check Check Alt not taken applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CHECKALT_NOT_TAKEN_ROW());
+  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_PLANNING_ROW());
   const preApply = checkAltNotTakenRecordPre(structuredClone(PLAN));
   assert.deepEqual(preApply.members[MEMBER], CHECKALT_NOT_TAKEN_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check Check Alt record not taken (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
@@ -11546,7 +11598,10 @@ test('Delete Check Check Alt record not taken (2026-11-17): workflow.mjs REPLACE
   const ready = await run(inspect, { root: ROOT, plan: preApply, inspectLive: liveFor(MEMBER, { sha256: live, plan: preApply }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: accepted }) })).state, 'ALREADY_ACCEPTED');
+  // The applied bytes are the cash job delete REPLACE's starting point (READY on the committed plan, 2026-12-08, planning
+  // only); main's bytes ALREADY_ACCEPTED.
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: accepted }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`) }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [live, reachedMessageAppliedBytes(), depositQueueAppliedBytes(), keepChargesAppliedBytes(), WORKFLOW_TIMELINE_APPLIED, 'b'.repeat(64)]) {
     await assert.rejects(
       run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
@@ -13658,9 +13713,10 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main db17f96
   assert.deepEqual(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD.members[MEMBER], { ...PLAN.members[MEMBER], expected_live_sha256: planned.live_sha256, manifest: SECOND_LOSS_DRAFT_REL });
   const others = structuredClone(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD);
   others.members[MEMBER] = PLAN.members[MEMBER];
-  assert.deepEqual(others.members, PLAN.members);
+  // (Read before the cash job delete plan, 2026-12-08, which moved workflow.mjs's row on.)
+  assert.deepEqual(others.members, PLAN_PRE_CASH_JOB_DELETE.members);
   assert.deepEqual(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD.order, PLAN.order);
-  assert.ok(PLAN.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-second-loss-draft-api-applied-manifest-2026-12-08.json).`));
+  assert.ok(PLAN_PRE_CASH_JOB_DELETE.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-second-loss-draft-api-applied-manifest-2026-12-08.json).`));
   assert.ok(PLAN.notes.includes('Production record (2026-12-08): workflow-rpc.mjs applied by guarded overlay run 47979777499'));
   // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
@@ -13671,4 +13727,69 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main db17f96
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
+});
+
+test('Cash job delete API (2026-12-08, SQL 184, planning only): workflow.mjs REPLACEs the Delete Check Check Alt applied bytes; no new import, no hold moves', async () => {
+  const MEMBER = 'workflow.mjs';
+  const entry = CASH_JOB_DELETE.members[MEMBER];
+  assert.equal(CASH_JOB_DELETE.workstream_id, 'cash-job-delete-api');
+  assert.equal(CASH_JOB_DELETE.deploy_authorized, false);
+  assert.equal(CASH_JOB_DELETE.live_lambda, FUNCTION_NAME);
+  assert.match(CASH_JOB_DELETE.authorization, /^Pending owner review \(2026-12-08\)\. Planning only/);
+  for (const text of ['DELETE /workflow/cash-jobs/:id', 'aws_delete_cash_job(uuid)', 'not_authorized 403', 'cash_job_not_found 404', 'a bad id 400',
+    'missing function 503', 'After the commit, and only then', 'never undoes the delete', 'production run 44114061250', 'record #2260',
+    'No hold moves', 'No SQL', 'Planning only']) {
+    assert.ok(CASH_JOB_DELETE.notes.includes(text), text);
+  }
+  assert.doesNotMatch(CASH_JOB_DELETE.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(CASH_JOB_DELETE.members), [MEMBER]);
+  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: sha(`aws/functions/api/${MEMBER}`), operation: 'replace', previous_manifest: DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL });
+  // It starts from the bytes the Delete Check Check Alt apply put live (production run 44114061250), which its row expected live.
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL), 'utf8')).members[MEMBER];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
+  assert.equal(entry.live_sha256, checkAltNotTakenAppliedBytes());
+  assert.notEqual(entry.accepted_sha256, entry.live_sha256);
+  assert.match(CASH_JOB_DELETE.notes, new RegExp(`REPLACE workflow\\.mjs ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  // What the bytes do: the route, the SQL 184 call, and the storage clean-up only after the commit.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.match(source, /'SELECT public\.aws_delete_cash_job\(\$1::uuid\) AS result'/);
+  assert.match(source, /export const handleDeleteCashJob = async \(event, deps = \{\}\) =>/);
+  assert.match(source, /kind: 'delete-cash-job'/);
+  // The row: main's bytes accepted, the applied bytes expected live, the SQL 169 hold unchanged (recorded live).
+  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_PLANNING_ROW());
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_REL });
+  assert.equal(PLAN.sql_prerequisites[SQL169_FILE]?.verified_live, true);
+  // Read back: the applied row, as the Check Alt record left it; nothing else in the plan moves.
+  assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE.members[MEMBER], CHECKALT_NOT_TAKEN_ROW());
+  const others = structuredClone(PLAN_PRE_CASH_JOB_DELETE);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.ok(PLAN.notes.includes(`workflow.mjs REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${CASH_JOB_DELETE_REL}. Nothing deployed.`));
+  assert.equal(PLAN_PRE_CASH_JOB_DELETE.notes + PLAN.notes.slice(PLAN_PRE_CASH_JOB_DELETE.notes.length), PLAN.notes);
+  // Inspect, committed: the applied bytes are READY to be replaced, main's bytes are accepted, anything else is a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [assignedDepositAppliedBytes(), 'e'.repeat(64)]) {
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+    );
+  }
+  // The apply still waits for SQL 169 (its hold): with it recorded not live, the apply is refused.
+  const held = structuredClone(PLAN);
+  held.sql_prerequisites[SQL169_FILE] = { ...PLAN.sql_prerequisites[SQL169_FILE], verified_live: false, evidence: null };
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), applyDeps(MEMBER, { plan: held }).deps),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === SQL169_FILE,
+  );
+  // No new module: every local import of main's bytes is already in the API directory.
+  assert.deepEqual(localImports(source, MEMBER).filter((name) => !fs.existsSync(path.join(API, name))), []);
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });

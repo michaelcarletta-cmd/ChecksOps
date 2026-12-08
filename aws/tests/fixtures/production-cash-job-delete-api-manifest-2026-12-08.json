@@ -1,0 +1,15 @@
+{
+  "workstream_id": "cash-job-delete-api",
+  "authorization": "Pending owner review (2026-12-08). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Cash job delete API (SQL 184; owner 2026-12-06: \"Users should be able to delete any cash jobs.\"). workflow.mjs: new route DELETE /workflow/cash-jobs/:id (handleDeleteCashJob) calling SQL 184's aws_delete_cash_job(uuid) as the signed-in user in one write transaction; its refusals become 4xx (not_authorized 403, cash_job_not_found 404, a bad id 400) and a missing function 503 with nothing written; anything else is rethrown and rolled back. After the commit, and only then, the attachments' claim-files objects that no other row (cash_job_attachments, check_files, claim_files) names are deleted from S3; a clean-up failure is reported and logged and never undoes the delete; expense receipt paths name no bucket and are kept. One REPLACE from the Delete Check Check Alt bytes production run 44114061250 applied (recorded in production-delete-check-checkalt-not-taken-api-applied-manifest-2026-11-17.json). No hold moves: the row keeps SQL 169; SQL 184 is applied in staging (wave 77, run 47835261974) and in production (2026-12-07, record #2260), and the route answers 503 wherever it is absent. REPLACE workflow.mjs 2d7f101b -> 333baf22. No member is added; no import changes (pathCandidates comes from storage-paths.mjs, which workflow.mjs already imports). No SQL. The same change's screen code (src/integrations/aws/client.ts) re-derives the delete-check-contract and identity-cognito lock tree hashes; no Lambda bytes are locked by it. Planning only.",
+  "members": {
+    "workflow.mjs": {
+      "live_sha256": "2d7f101b95335ce89a9114298d5ac229a5d28ba5009a3dabfba83d265487d9bc",
+      "accepted_sha256": "333baf224173f779960240545ff545855e2c4cc00a84c274d1523831ecb9d070",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-delete-check-checkalt-not-taken-api-applied-manifest-2026-11-17.json"
+    }
+  }
+}

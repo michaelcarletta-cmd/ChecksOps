@@ -1051,6 +1051,22 @@ export function createAwsStagingClient(options: AwsStagingClientOptions = {}) {
         }
         return { data: body.data ?? body, error: null };
       }
+      if (name === "delete_cash_job") {
+        // SQL 184: DELETE /workflow/cash-jobs/:id (aws/functions/api/workflow.mjs handleDeleteCashJob).
+        const cashJobId = String(args.p_cash_job_id ?? args.cash_job_id ?? "");
+        const { response, body } = await apiFetch(`/workflow/cash-jobs/${encodeURIComponent(cashJobId)}`, {
+          method: "DELETE",
+          body: JSON.stringify({}),
+        }, token);
+        if (response.status === 401) {
+          writeStored(null);
+          emit("SIGNED_OUT", null);
+        }
+        if (!response.ok) {
+          return { data: null, error: postgrestError(String(body.message || body.error || "rpc_failed"), String(body.error || "42501")) };
+        }
+        return { data: body.data ?? body, error: null };
+      }
       if (name === "get_or_create_notification_preferences") {
         const { response, body } = await apiFetch("/data/write", {
           method: "POST",
