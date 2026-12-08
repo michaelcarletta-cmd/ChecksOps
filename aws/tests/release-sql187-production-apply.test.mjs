@@ -9,8 +9,8 @@
  *   - the pin has the release pin shape, is pending (execute false, no pre-state, no approval) and is in step with the
  *     staging pin, the one-shot, the bypass inventory and the test lists;
  *   - no predecessor, supersedes nothing; four tables, sixteen functions and one trigger, one altered relation
- *     (check_intake_items, for the trigger), no column or constraint on an existing table; no overlay plan entry; the
- *     runbook, one-shot doc and README name it;
+ *     (check_intake_items, for the trigger), no column or constraint on an existing table; the overlay plan holds only
+ *     the DB validator on it (recorded live in staging, not in production); the runbook, one-shot doc and README name it;
  *   - the pending pin refuses before connecting; an approved, accepted copy evaluates for the manifest built from it,
  *     and refuses with execute false, another live hash, another staging reference or a wrong phrase; the CLI spends no
  *     receipt.
@@ -195,10 +195,18 @@ test('order: no predecessor, supersedes nothing; four tables, sixteen functions 
     'No API, Lambda or SPA change is part of this pin', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(value), value);
   }
-  // Nothing in the overlay plan waits on SQL 187.
+  // Only the DB validator waits on SQL 187 (2026-12-08, owner "Fix it"): its bytes justify the trigger on check_intake_items by
+  // name (199). SQL 187 is recorded live in staging (staging-sql-live.json, run 47923346574) and not in production, so the
+  // validator's production overlay is held until SQL 187's production record.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL187_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /187_partner_api_connections/);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL187_FILE), ['db-readonly-validate.mjs']);
+  const staging187 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL187_FILE];
+  assert.equal(staging187.verified_live, true);
+  assert.match(staging187.evidence, /run 47923346574/);
+  const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 199;/);
+  assert.match(validator, /table: 'check_intake_items',\n\s+trigger: 'aws_partner_api_check_change',\n\s+functionName: 'aws_partner_api_on_check_change'/);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_PARTNER_API_CONNECTIONS', 'tables[].identity']) {
     assert.ok(runbook.includes(value), value);

@@ -52,7 +52,7 @@ export const EXPECTED_ROW_COUNTS = {
 
 export const EXPECTED_DATABASE = 'checksops';
 export const EXPECTED_SKIPPED_AUTH_USERS_FKS = 47;
-export const EXPECTED_PUBLIC_TRIGGERS = 198;
+export const EXPECTED_PUBLIC_TRIGGERS = 199;
 
 export const SUPERSEDED_PUBLIC_TRIGGERS = Object.freeze([
   Object.freeze({
@@ -263,6 +263,14 @@ export const POST_RESTORE_PUBLIC_TRIGGERS = Object.freeze([
     table: 'moov_invoices',
     trigger: 'aws_push_invoice_paid',
     functionName: 'aws_push_on_invoice_paid',
+  }),
+  // SQL 187 (187_partner_api_connections.sql), applied to staging 2026-12-07 (run 47923346574, wave 79); production not
+  // yet applied, so the production overlay of this validator waits on SQL 187 (sql_before): a filed check whose status or
+  // OCR status changes queues an event for its partner API connection.
+  Object.freeze({
+    table: 'check_intake_items',
+    trigger: 'aws_partner_api_check_change',
+    functionName: 'aws_partner_api_on_check_change',
   }),
 ]);
 

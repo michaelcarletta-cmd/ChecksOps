@@ -284,15 +284,15 @@ test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one t
   }
   // The sender is a later step. Only the DB validator waited on SQL 176 (2026-12-03, owner "Yes step 1"): its bytes justify
   // the five triggers by name (197); SQL 176 is recorded live in production (#2160) and in staging (staging-sql-live.json).
-  // Since the SQL 180 validator plan (2026-12-06) the validator's row waits on SQL 180 instead (198), and nothing waits on SQL 176.
+  // Since the SQL 180 validator plan (2026-12-06) the validator's row waits on SQL 180 instead (198; on SQL 187 since the SQL 187 validator plan, 2026-12-08, 199), and nothing waits on SQL 176.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL176_FILE]?.verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL176_FILE].evidence.includes('d9476ad4-0f1e-4b83-afb0-b15ea99891b6'));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL176_FILE), []);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/180_push_notification_names.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/187_partner_api_connections.sql');
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL176_FILE].verified_live, true);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 198;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 199;/);
   for (const [table, name, fn] of [['check_endorsements', 'aws_push_endorsement_signed', 'aws_push_on_endorsement_signed'],
     ['signature_signers', 'aws_push_signer_signed', 'aws_push_on_signer_signed'], ['payment_transfers', 'aws_push_transfer_status', 'aws_push_on_transfer_status'],
     ['check_messages', 'aws_push_check_message', 'aws_push_on_check_message'], ['shared_check_messages', 'aws_push_shared_check_message', 'aws_push_on_shared_check_message']]) {
