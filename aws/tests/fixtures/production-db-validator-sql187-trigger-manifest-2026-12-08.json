@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-db-validator-sql187-trigger",
+  "authorization": "Pending owner review (2026-12-08). Planning only: nothing is live or verified in production. The production apply waits on SQL 187's production apply (sql_before) and then needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "SQL 187 (187_partner_api_connections.sql) adds one public trigger: check_intake_items.aws_partner_api_check_change. Applied to staging 2026-12-07 (apply run 47923346574, wave 79, pre-apply read-live run 47922715303 already_applied false; receipt after 501a8a7b… = the pin's intended); not applied to production (its production pin is execute false). Owner 2026-12-08: \"Fix it\" (the staging validator, which blocks the guarded staging overlay of workflow-rpc.mjs). Observed: staging overlay runs 47933473483, 47933645048, 47933777622, 47933955552 (2026-12-07 22:23-22:25 UTC) and 47973578564 (2026-12-08) failed their public smoke on /db-readonly-validate 503 unhealthy with /health and /db-health 200; the last green staging smoke before them was run 47913965167 (2026-12-07, before SQL 187's staging apply at 21:28 UTC). The smoke withholds the response body, so the count the validator read was not observed; SQL 187's trigger is the only public trigger added since the SQL 180 validator bytes (56e4c631, the named 198-set) went live (SQL 184, 185 and 186 add none). These bytes add SQL 187's trigger to the justified set and raise EXPECTED_PUBLIC_TRIGGERS to 199. REPLACE db-readonly-validate.mjs 56e4c631 -> a3e16399: live_sha256 is the SQL 180 validator bytes production applied (previous_manifest, the applied record); staging's live member is the same (inspect run 47933955552). sql_before is SQL 187, recorded verified live in staging (ops/deployment-guard/staging-sql-live.json) and not in production, so the production overlay stays held until SQL 187's production apply is recorded: these bytes would report 503 against production's 198 triggers. Whether these bytes bring /db-readonly-validate to 200 is not verified: it must be observed after each apply. A read-only inspect must confirm the live member before any apply.",
+  "members": {
+    "db-readonly-validate.mjs": {
+      "live_sha256": "56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4",
+      "accepted_sha256": "a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql180-trigger-applied-manifest-2026-12-07.json"
+    }
+  }
+}

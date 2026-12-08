@@ -128,7 +128,7 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   // DB validator SQL 120 triggers (2026-10-27): the two usage-event triggers SQL 120 added join the
   // justified public trigger set (182); deployed to staging by the guarded overlay, not a rebuild
   // section. SQL 121 and SQL 123 (#1338) raised it to 184; a REPLACE member of the production
-  // overlay plan (2026-10-28). SQL 143's trigger raised it to 185 (planned REPLACE, 2026-11-05); SQL 152's two triggers to 187 (planned REPLACE, 2026-11-11); SQL 154's two to 189 and SQL 155's to 190 (planned REPLACE, 2026-11-11); SQL 168's two to 192 (planned REPLACE, 2026-11-16); SQL 176's five to 197 (planned REPLACE, 2026-12-03); SQL 180's one to 198 (planned for the full-package rebuild, 2026-12-06).
+  // overlay plan (2026-10-28). SQL 143's trigger raised it to 185 (planned REPLACE, 2026-11-05); SQL 152's two triggers to 187 (planned REPLACE, 2026-11-11); SQL 154's two to 189 and SQL 155's to 190 (planned REPLACE, 2026-11-11); SQL 168's two to 192 (planned REPLACE, 2026-11-16); SQL 176's five to 197 (planned REPLACE, 2026-12-03); SQL 180's one to 198 (planned for the full-package rebuild, 2026-12-06); SQL 187's one to 199 (planned REPLACE, 2026-12-08, held on SQL 187).
   'db-readonly-validate.mjs': 'changed',
   // Check reconciliation tenant scope (2026-10-29, security audit finding 4): a non-owner keeps only
   // the stuck checks of its own tenants (get_stuck_checks returns no tenant_id); a REPLACE member of
@@ -387,6 +387,29 @@ const secondLossDraftRowPre = (row) => {
   const [, entry] = found;
   return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
 };
+// DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-validate.mjs REPLACE from the SQL 180 applied bytes
+// (the named 199-set), held on SQL 187 (recorded live in staging, not in production); no rebuild section lists the new bytes.
+// validatorSql187Before is a file's bytes before that plan (its live_sha256, else main's); validatorSql187RowPre reads the
+// row as it stood before it (back on the SQL 180 applied record, held on SQL 180) and is the newest read-back, so
+// overlayRecordRowPre applies it first.
+const VALIDATOR_SQL187_MANIFEST = 'aws/tests/fixtures/production-db-validator-sql187-trigger-manifest-2026-12-08.json';
+const VALIDATOR_SQL187 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDATOR_SQL187_MANIFEST), 'utf8'));
+const validatorSql187Before = (name, onMain) => {
+  const entry = VALIDATOR_SQL187.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 187 validator plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const validatorSql187RowPre = (row) => {
+  if (!row || row.manifest !== VALIDATOR_SQL187_MANIFEST) return row;
+  const found = Object.entries(VALIDATOR_SQL187.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a SQL 187 validator row names its manifest entry');
+  const [, entry] = found;
+  return {
+    ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256,
+    sql_before: 'aws/workflows/sql/180_push_notification_names.sql', manifest: entry.previous_manifest,
+  };
+};
 // Production overlay record (2026-12-07): the applied REPLACE rows expect main's bytes and name their applied manifest.
 // overlayRecordRowPre reads such a row as planned (previous manifest's live bytes and name); it is the head of the chain.
 const OVERLAY_RECORDS = [
@@ -401,8 +424,8 @@ const OVERLAY_RECORDS = [
   'aws/tests/fixtures/production-claim-timeline-subject-api-applied-manifest-2026-12-07.json',
 ].map((rel) => [rel, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'))]);
 const overlayRecordRowPre = (row0) => {
-  // (The second loss draft API plan, which came later, is read back first.)
-  const row = secondLossDraftRowPre(row0);
+  // (The second loss draft API and SQL 187 validator plans, which came later, are read back first.)
+  const row = secondLossDraftRowPre(validatorSql187RowPre(row0));
   const record = row && OVERLAY_RECORDS.find(([rel]) => rel === row.manifest)?.[1];
   if (!record) return row;
   const found = Object.entries(record.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
@@ -2610,7 +2633,8 @@ test('the staging plan section accepts inspect run 47650663042: the Check Alt te
     assert.equal(section.members[name].accepted_sha256, accepted, name);
     // (providers/catalog.mjs: the fee plan agreement API plan, 2026-12-07, planning only, has since moved main on from the
     // bytes this inspect accepted, so a rebuild from main needs a fresh inspect before any apply.)
-    assert.equal(feePlanBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
+    // (db-readonly-validate.mjs: the SQL 187 validator plan, 2026-12-08, has since moved main on from these bytes too.)
+    assert.equal(feePlanBefore(name, validatorSql187Before(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     if (TENANT_FI_KEY_API.members[name]) {
       assert.equal(TENANT_FI_KEY_API.members[name].accepted_sha256, accepted, name);
