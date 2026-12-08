@@ -1,0 +1,94 @@
+# Production SQL 188 (add a document to a loss draft)
+
+| key | file | what it does |
+|---|---|---|
+| `sql188` | `aws/workflows/sql/188_loss_draft_add_document.sql` (sha256 `c0c2766bfc2a2647c26dbbf7e1cbe0012e9a9d656111526950f209f59d3073c3`) | Refuses (`55000`) without the relations, columns, functions and roles it uses (`sql188_prerequisite_missing`), when the applying login does not reach the tables the function reads and writes past RLS (`sql188_definer_cannot_reach`), and when `loss_draft_documents` has a required column the function does not fill (`sql188_unexpected_required_column`). Then creates `public.aws_add_loss_draft_document(uuid, text, text)`. |
+
+**Why.** Owner 2026-12-08: "I need to be able to add documents in the loss draft. Right now, if I click the tab docs
+and hit add document, I receive an error when clicking any document saying fail to add operation not allowed listed",
+then "Start PR 1" and "Yes start the tooling PR". The Docs tab's Add document inserts into `loss_draft_documents`
+through `/data/write`, which allows that table only update and delete (`operation_not_allowlisted`), and `checksops`
+holds no INSERT on it (SQL 50, SQL 66). The file was reviewed and merged in #2275 (`fc4445f9`).
+
+**Order.** No predecessor. SQL 90's `aws_is_tenant_member(uuid)` is a prerequisite (applied in each environment); no
+earlier release file is replaced, so SQL 188 supersedes and refuses after nothing. It can be applied at any time.
+
+**What it changes.**
+- `public.aws_add_loss_draft_document(_loss_draft_id uuid, _document_type text, _document_label text) RETURNS jsonb`
+  (plpgsql, VOLATILE, SECURITY DEFINER, `search_path = public, pg_temp`). The caller (`auth.uid()`) may add when, as
+  the API decides for loss draft document update and delete today:
+  - the loss draft's check has a tenant and the caller is a member of it, or
+  - the caller holds `user_roles` `mortgage_agent` and a `mortgage_handling_requests` row on the check is open
+    (`requested`, `in_progress`) or assigned to the caller.
+
+  It inserts one `loss_draft_documents` row (`is_required` false, `is_submitted` false, no file yet; the website sets
+  the file through the existing update), writes one `loss_draft_audit_log` row `document_added`, and returns the new
+  row. Refusals: `not_authorized` (42501, no caller), `loss_draft_not_found` (P0002: no such loss draft, one with no
+  check, or one the caller may not write, so the answer never tells them it exists), `invalid_document_type` (1 to 100
+  characters) and `invalid_document_label` (1 to 200 characters) (22023). `EXECUTE` for `checksops` and the owner;
+  `PUBLIC`, `anon`, `authenticated` and `service_role` revoked.
+
+Not changed: no table, column, constraint, index, trigger, policy, RLS setting, grant or other function (`checksops`
+keeps no INSERT on `loss_draft_documents`); no row written by the apply. The API route that calls the function and the
+website's Docs tab switch to it are later changes; no API, Lambda or SPA change is part of this pin.
+
+**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
+wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
+the commit that added the file (`fc4445f9`).
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql188` in
+`release-sql-specs.mjs`). Intended `871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826`
+(`releaseIntendedHash('sql188', file bytes)`):
+
+```
+release sql188 v1
+function public.aws_add_loss_draft_document(uuid, text, text): lang=plpgsql vol=v parallel=u secdef=true result=jsonb config=search_path=public, pg_temp prosrc=0e53f501bd395de343bf6c1f8fafc58bdf2e274388fff976de8b111a9083c397 acl=checksops EXECUTE;owner EXECUTE
+```
+
+**Expected pre-state (both environments).** The function absent:
+
+```
+release sql188 v1
+function public.aws_add_loss_draft_document(uuid, text, text): absent
+```
+
+That is `d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990` (`releaseStateHash('sql188', {})`), read back
+on PostgreSQL 16 by `aws/tests/release-sql188-executor.test.mjs`. Each pin records its own environment's read; neither
+value is written into a pin before a run reads it. Any other pre-state is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present`; `functions_owned_by_login` and `function_acl_replaceable` (the function absent, or owned by the
+login with only the grants the file keeps or revokes); `definer_can_write_relations` (`check_intake_items`,
+`loss_draft_audit_log`, `loss_draft_documents`, `loss_draft_tracking`, `mortgage_handling_requests`, `user_roles`: the
+login is a superuser or BYPASSRLS, or owns them without FORCE ROW LEVEL SECURITY). The inspect's
+`counts.loss_draft_documents_unexpected_required_columns` must be `0` (the file refuses otherwise).
+
+Post-conditions: the intended fingerprint; the function owned by the login; everything else in schema `public`
+unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 188 first (executor package refresh through the guarded staging
+   executor `deploy` mode, its own reviewed run; the package carries the file and the spec). Then `read-live` for
+   `sql188-loss-draft-add-document`. Expected `already_applied` false, `precondition_failures` `[]`,
+   `prerequisites_missing` `[]`, `counts.loss_draft_documents_unexpected_required_columns` `0`, live `d1fb8533…`.
+   Otherwise stop. Record `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`,
+   owner-approved `authorization`, `execute: true`, next free wave) in a reviewed change, `apply`, then `read-live`
+   again.
+2. Production: with the owner's OK for that read, the read-only inspect on the runner
+   (`node scripts/deployment-guard/sql188-loss-draft-add-document-production-apply.mjs --inspect`; the one-shot's
+   `--phase inspect` refuses at its pin step while the pin is `execute: false`). Expected `precondition_failures` `[]`,
+   the count `0`, live `d1fb8533…`; otherwise stop. Record `production_inspect`, copy `live_definition_sha256` into
+   `expected_live_definition_sha256`, record the staging runs in `staging_acceptance`, set an owner-approved
+   `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql188
+   --approval-scope sql188 … --phase apply` with the owner's words (authorization phrase `ADD_LOSS_DRAFT_DOCUMENT`).
+4. Record the apply and retire the pin (`execute: false`). Then the API route and the website's Docs tab.
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): a new numbered migration that drops the
+function (after the API stops calling it).

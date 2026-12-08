@@ -233,7 +233,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-08
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql186-second-loss-draft-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql186-production-apply"\]/);
-  assert.match(rows, /sql184, sql185, sql186, sql187\)/);
+  assert.match(rows, /sql184, sql185, sql186, sql187, sql188\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql186-executor.test.mjs', 'aws/tests/release-sql186-production-apply.test.mjs', 'aws/tests/sql186-second-loss-draft-pg.test.mjs']) {
@@ -305,7 +305,7 @@ test('order: predecessor and supersedes SQL 166 (untouched); two functions and t
   assert.match(runbook, /\*\*Production inspect \(2026-12-08\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql186` \|/);
-  assert.match(oneShot, /`sql184`, `sql185`, `sql186`, `sql187`\) \|/);
+  assert.match(oneShot, /`sql184`, `sql185`, `sql186`, `sql187`, `sql188`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql186-second-loss-draft-production-apply\.mjs --inspect/);
 });
 

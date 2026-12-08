@@ -13142,6 +13142,91 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 188 (owner 2026-12-08: "I need to be able to add documents in the loss draft. Right now, if I click the tab docs
+  // and hit add document, I receive an error when clicking any document saying fail to add operation not allowed listed",
+  // then "Start PR 1"): one new SECURITY DEFINER function, public.aws_add_loss_draft_document(uuid, text, text) (plpgsql,
+  // VOLATILE, search_path public, pg_temp, RETURNS jsonb): a member of the loss draft's check tenant, or a mortgage agent
+  // on an open or assigned Mortgage Desk request for the check (the API's rule for loss draft document update and
+  // delete), adds one not-required document to the loss draft's Docs list with one loss_draft_audit_log row
+  // ('document_added'). EXECUTE checksops and the owner (PUBLIC, anon, authenticated and service_role revoked, as SQL
+  // 184). No table, column, constraint, index, trigger, policy or grant changes: checksops keeps no INSERT on
+  // loss_draft_documents. Prerequisites: the file's own sql188_prerequisite_missing list. definer_writes: the six
+  // relations the file's sql188_definer_cannot_reach check names. The count
+  // loss_draft_documents_unexpected_required_columns reports the file's sql188_unexpected_required_column case in the
+  // inspect beforehand (reported, not a stop of its own; the file's refusal is the stop). No predecessor: SQL 90's
+  // aws_is_tenant_member is a prerequisite, and no earlier release file is replaced, so SQL 188 supersedes nothing. No
+  // altered relation: the file alters no table.
+  sql188: {
+    "key": "sql188",
+    "label": "SQL 188",
+    "choice": "sql188-loss-draft-add-document",
+    "production_pin_rel": "ops/deployment-guard/sql188-loss-draft-add-document-production-apply.json",
+    "script": "sql188-loss-draft-add-document-production-apply",
+    "prerequisites": [
+      "public.loss_draft_documents",
+      "public.loss_draft_tracking",
+      "public.loss_draft_audit_log",
+      "public.check_intake_items",
+      "public.user_roles",
+      "public.mortgage_handling_requests",
+      "public.aws_is_tenant_member(uuid)",
+      "auth.uid()",
+      "role checksops",
+      "column public.loss_draft_documents.id",
+      "column public.loss_draft_documents.loss_draft_id",
+      "column public.loss_draft_documents.document_type",
+      "column public.loss_draft_documents.document_label",
+      "column public.loss_draft_documents.is_required",
+      "column public.loss_draft_documents.is_submitted",
+      "column public.loss_draft_tracking.id",
+      "column public.loss_draft_tracking.check_intake_item_id",
+      "column public.loss_draft_audit_log.loss_draft_id",
+      "column public.loss_draft_audit_log.action",
+      "column public.loss_draft_audit_log.actor_id",
+      "column public.loss_draft_audit_log.new_values",
+      "column public.loss_draft_audit_log.notes",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.user_roles.user_id",
+      "column public.user_roles.role",
+      "column public.mortgage_handling_requests.tenant_id",
+      "column public.mortgage_handling_requests.check_intake_item_id",
+      "column public.mortgage_handling_requests.status",
+      "column public.mortgage_handling_requests.assigned_employee_id"
+    ],
+    "predecessors": [],
+    "counts": {
+      "loss_draft_documents_unexpected_required_columns": {
+        "requires": [
+          "public.loss_draft_documents"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_attribute a WHERE a.attrelid = 'public.loss_draft_documents'::pg_catalog.regclass AND a.attnum > 0 AND NOT a.attisdropped AND a.attnotnull AND NOT a.atthasdef AND a.attidentity = '' AND a.attgenerated = '' AND a.attname NOT IN ('loss_draft_id', 'document_type', 'document_label', 'is_required', 'is_submitted')"
+      }
+    },
+    "functions": [
+      {
+        "identity": "public.aws_add_loss_draft_document(uuid, text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.check_intake_items",
+      "public.loss_draft_audit_log",
+      "public.loss_draft_documents",
+      "public.loss_draft_tracking",
+      "public.mortgage_handling_requests",
+      "public.user_roles"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

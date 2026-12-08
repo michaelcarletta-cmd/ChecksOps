@@ -1,0 +1,64 @@
+{
+  "id": "sql188-loss-draft-add-document-production-apply",
+  "migration": "sql188",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/188_loss_draft_add_document.sql",
+  "migration_id": "188_loss_draft_add_document",
+  "staging_pin_commit": "fc4445f92ac41eb771bd991828ef1b7d4a189b39",
+  "source_sha256": "c0c2766bfc2a2647c26dbbf7e1cbe0012e9a9d656111526950f209f59d3073c3",
+  "function_identities": [
+    "public.aws_add_loss_draft_document(uuid, text, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826",
+  "authorization_phrase": "ADD_LOSS_DRAFT_DOCUMENT",
+  "predecessors": [],
+  "order_note": "No predecessor. Owner 2026-12-08: \"I need to be able to add documents in the loss draft. Right now, if I click the tab docs and hit add document, I receive an error when clicking any document saying fail to add operation not allowed listed\", then \"Start PR 1\" and \"Yes start the tooling PR\". New object: the SECURITY DEFINER function public.aws_add_loss_draft_document(uuid, text, text) (plpgsql, VOLATILE, search_path public, pg_temp, RETURNS jsonb; EXECUTE checksops and the owner; PUBLIC, anon, authenticated and service_role revoked). A member of the loss draft's check tenant (aws_is_tenant_member), or a user with user_roles mortgage_agent and an open ('requested', 'in_progress') or assigned mortgage_handling_requests row on the loss draft's check (the API's rule for loss draft document update and delete), adds one loss_draft_documents row (is_required false, is_submitted false, no file) and one loss_draft_audit_log row 'document_added', and gets the new row back. It refuses not_authorized (42501), loss_draft_not_found (P0002, also for a loss draft the caller may not write and a loss draft with no check), invalid_document_type and invalid_document_label (22023). No table, column, constraint, index, trigger, policy, RLS setting or grant change (checksops keeps no INSERT on loss_draft_documents); no row is written at the apply. The file refuses (55000) sql188_prerequisite_missing (a relation, column, function or role it uses), sql188_definer_cannot_reach (the applying login does not reach loss_draft_documents, loss_draft_tracking, loss_draft_audit_log, check_intake_items, user_roles or mortgage_handling_requests past RLS; the engine's definer_can_write_relations for the six) and sql188_unexpected_required_column (a NOT NULL column of loss_draft_documents with no default the function does not fill; reported by the inspect beforehand as counts.loss_draft_documents_unexpected_required_columns, which must be 0). Expected pre-state in both environments: the function absent (release sql188 v1: d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990, releaseStateHash('sql188', {}), read back on PostgreSQL 16 by aws/tests/release-sql188-executor.test.mjs). No API, Lambda or SPA change is part of this pin: the API route that calls the function and the website's Docs tab switch to it are later changes.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql188-loss-draft-add-document-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql188-loss-draft-add-document",
+    "one_shot_migration": "sql188",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-188-apply.md",
+    "tests": [
+      "aws/tests/release-sql188-executor.test.mjs",
+      "aws/tests/release-sql188-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql188-loss-draft-add-document-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 188: sql188-loss-draft-add-document-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql188-loss-draft-add-document); production-sql-one-shot.mjs --migration sql188. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the function's attributes, body hash and EXECUTE ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 188 yet. Expected: prerequisites_missing [], predecessors {}, the function absent, counts.loss_draft_documents_unexpected_required_columns 0, already_applied false. Expected release-engine fingerprint of that pre-state under sql188: d1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990 (releaseStateHash('sql188', {}), read back on PostgreSQL 16 by aws/tests/release-sql188-executor.test.mjs). If production already has the function exactly as the file creates it, the inspect reads the intended fingerprint 871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826 with already_applied true: record that and retire the pin without an apply, in its own reviewed change. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state is not that one, prerequisites_missing is not [], the count is not 0 or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826",
+    "note": "public.aws_add_loss_draft_document(uuid, text, text) exists as the file defines it (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, pg_temp, RETURNS jsonb), EXECUTE checksops and the owner. No table, column, constraint, index, trigger, other function, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql188', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 871949105b12fa86924e5e6acad4dc6b243c246223c90a7d66d064c736a11826."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 188 (choice sql188-loss-draft-add-document) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql188-loss-draft-add-document-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
