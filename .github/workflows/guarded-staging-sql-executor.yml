@@ -132,6 +132,7 @@ on:
           - sql185-loss-draft-inspection-progress-grants
           - sql186-second-loss-draft
           - sql187-partner-api-connections
+          - sql188-loss-draft-add-document
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -320,6 +321,7 @@ jobs:
           node --test aws/tests/release-sql185-executor.test.mjs
           node --test aws/tests/release-sql186-executor.test.mjs
           node --test aws/tests/release-sql187-executor.test.mjs
+          node --test aws/tests/release-sql188-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs

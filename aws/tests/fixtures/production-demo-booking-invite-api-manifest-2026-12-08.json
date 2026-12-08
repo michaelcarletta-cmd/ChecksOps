@@ -1,0 +1,15 @@
+{
+  "workstream_id": "demo-booking-invite-api",
+  "authorization": "Pending owner review (2026-12-08). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Demo booking invite (owner 2026-12-08: \"When the demo request comes in from the website, instead of me manually sending this email you draft, I want it to auto-send when a request comes in\"; booking link: the owner's Microsoft Bookings ChecksOps Demo page). public-demo-request.mjs still sends the notice to support@checksops.com first, unchanged; after that notice is sent it sends the visitor, at the form's own validated email address, the fixed renderDemoBookingInvite email (subject \"Pick a time for your ChecksOps demo\", the visitor's first name escaped by the shared layout, a \"Choose a day and time\" button to DEMO_BOOKING_URL, replies to support@checksops.com). A failed or thrown invite never fails the request (invited: false); no invite is sent when the notice to support failed, for the honeypot, for a 400 or for a rate-limited request. New local import: email-layout.mjs (already in the live package). email-templates.mjs, app-services.mjs and index.mjs are untouched. No SQL. No IAM or Lambda configuration change. No release-lock change. The read-only production overlay inspect must confirm the live bytes before any apply.",
+  "members": {
+    "public-demo-request.mjs": {
+      "live_sha256": "5e0998742fe1fa258f2b835c6c4dc07e5809406560fa3f93116c71972aab469f",
+      "accepted_sha256": "335310f642b17453c365f8ffb826c20eeb1f50cf46ad90fe1198e18d1a806d8c",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-public-demo-request-applied-manifest-2026-11-05.json"
+    }
+  }
+}

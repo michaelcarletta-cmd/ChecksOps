@@ -1143,6 +1143,19 @@ const ENDORSEMENT_PAY_TO_ORDER_APPLIED_REL = 'aws/tests/fixtures/production-endo
 const PUBLIC_DEMO_REQUEST_APPLIED_REL = 'aws/tests/fixtures/production-public-demo-request-applied-manifest-2026-11-05.json';
 const EXTERNAL_DISBURSEMENT_ROUTER_REL = 'aws/tests/fixtures/production-external-disbursement-router-reconciled-manifest-2026-11-10.json';
 const DEMO_REQUEST_ROUTER_BYTES = JSON.parse(fs.readFileSync(path.join(ROOT, PUBLIC_DEMO_REQUEST_APPLIED_REL), 'utf8')).members['app-services.mjs'].accepted_sha256;
+// Demo booking invite (owner 2026-12-08, planning only): public-demo-request.mjs REPLACE from the bytes the public demo
+// request ADD put live (its applied record) to main's bytes, which email the visitor the owner's Bookings link.
+// demoBookingPre restates the row as it stood before it: the ADD on its planning manifest, replayed with main's bytes
+// (as catchUpAddPre does); DEMO_ADD_APPLIED_BYTES are the bytes production run 42104477391 put live.
+const DEMO_BOOKING_INVITE_REL = 'aws/tests/fixtures/production-demo-booking-invite-api-manifest-2026-12-08.json';
+const DEMO_ADD_APPLIED_BYTES = JSON.parse(fs.readFileSync(path.join(ROOT, PUBLIC_DEMO_REQUEST_APPLIED_REL), 'utf8')).members['public-demo-request.mjs'].accepted_sha256;
+const demoBookingPre = (plan) => {
+  plan.members['public-demo-request.mjs'] = {
+    operation: 'add', accepted_sha256: sha('aws/functions/api/public-demo-request.mjs'), expected_live_sha256: null, sql_before: null,
+    manifest: 'aws/tests/fixtures/production-public-demo-request-manifest-2026-11-05.json',
+  };
+  return plan;
+};
 // External disbursement record (#1729, owner 2026-11-10): ADD external-disbursement.mjs, then REPLACE app-services.mjs
 // 1cb62ccc -> 8b91a644, applied 2026-11-10 (production runs 42878793968 and 42879179121, VERIFIED): the router row
 // expects the applied bytes and names the applied record; the ADD row keeps its planning manifest. Replays of the plan
@@ -8368,7 +8381,12 @@ test('Public demo request (owner 2026-11-05): ADD public-demo-request.mjs, then 
   const ROUTER = 'app-services.mjs';
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, REL), 'utf8'));
   const walletFunding = JSON.parse(fs.readFileSync(path.join(ROOT, WALLET_FUNDING_REL), 'utf8')).members[ROUTER];
-  const acceptedAdd = sha(`aws/functions/api/${ADD}`);
+  // The ADD bytes as applied 2026-11-05; main has since moved on (the demo booking invite plan, 2026-12-08, planning
+  // only, REPLACEs them; its own test below). PLAN_PRE_DEMO is the plan as it stood before that plan.
+  const acceptedAdd = DEMO_ADD_APPLIED_BYTES;
+  const mainAdd = sha(`aws/functions/api/${ADD}`);
+  assert.notEqual(acceptedAdd, mainAdd);
+  const PLAN_PRE_DEMO = demoBookingPre(structuredClone(PLAN));
   // The router bytes as this manifest recorded them, applied 2026-11-05; main has since moved on (the external
   // disbursement record, 2026-11-09, REPLACEs the router from these applied bytes; its own test below).
   const acceptedRouter = manifest.members[ROUTER].accepted_sha256;
@@ -8434,9 +8452,10 @@ test('Public demo request (owner 2026-11-05): ADD public-demo-request.mjs, then 
   assert.deepEqual(externalDisbursementPre(structuredClone(PLAN_PRE_T2B)).members[ROUTER], { operation: 'replace', accepted_sha256: externalRouter, expected_live_sha256: acceptedRouter, sql_before: null, manifest: EXTERNAL_DISBURSEMENT_ROUTER_REL });
   // (Replays run on the committed plan's router row, which accepts main's bytes.)
   const beforeExternalDisbursement = externalDisbursementPre(structuredClone(PLAN));
-  const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD).sort();
+  // (Main's bytes add one local import, email-layout.mjs, for the booking invite.)
+  const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD).filter((dep) => dep !== 'email-layout.mjs').sort();
   assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: acceptedAdd, operation: 'add', required_imports: addImports });
-  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: null, manifest: REL });
+  assert.deepEqual(PLAN_PRE_DEMO.members[ADD], { operation: 'add', accepted_sha256: mainAdd, expected_live_sha256: null, sql_before: null, manifest: REL });
   for (const member of [ADD, ROUTER]) assert.equal(resolvePlannedMember(member, { root: ROOT, plan: PLAN }).ok, true, member);
   // The ADD comes before the router that imports it; index.mjs (never overlaid) is untouched.
   assert.ok(localImports(fs.readFileSync(path.join(API, ROUTER), 'utf8'), ROUTER).includes(ADD));
@@ -8447,12 +8466,13 @@ test('Public demo request (owner 2026-11-05): ADD public-demo-request.mjs, then 
   assert.ok(WORKFLOW.includes(`          - tax-profiles.mjs\n          - ${ADD}\n`));
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   // The ADD: READY while absent, ALREADY_ACCEPTED at the accepted bytes, a collision for anything else present.
-  const readyAdd = await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) });
+  // (Replayed on the plan as it stood before the demo booking invite plan, with main's bytes.)
+  const readyAdd = await run(inspect(ADD), { root: ROOT, plan: PLAN_PRE_DEMO, inspectLive: liveFor(ADD, { plan: PLAN_PRE_DEMO }) });
   assert.equal(readyAdd.state, 'READY');
   assert.equal(readyAdd.mutation, false);
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: acceptedAdd }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: PLAN_PRE_DEMO, inspectLive: liveFor(ADD, { sha256: mainAdd, plan: PLAN_PRE_DEMO }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
-    run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64) }) }),
+    run(inspect(ADD), { root: ROOT, plan: PLAN_PRE_DEMO, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64), plan: PLAN_PRE_DEMO }) }),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // The router row has moved on (the external disbursement record): before its apply, READY from these applied demo
@@ -8482,12 +8502,15 @@ test('Public demo request (owner 2026-11-05): ADD public-demo-request.mjs, then 
     (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED
       && error.details.expected_live_sha256 === PRE && error.details.actual_live_sha256 === acceptedRouter,
   );
-  // The ADD is live at the accepted bytes (inspect run 42849617748): nothing left to apply.
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: acceptedAdd }) })).state, 'ALREADY_ACCEPTED');
+  // The ADD is live at the accepted bytes (inspect run 42849617748): nothing left to apply. (Replayed on the plan as it
+  // stood before the demo booking invite plan, with main's bytes; the committed plan REPLACEs the applied bytes: READY.)
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: PLAN_PRE_DEMO, inspectLive: liveFor(ADD, { sha256: mainAdd, plan: PLAN_PRE_DEMO }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: acceptedAdd }) })).state, 'READY');
   // Apply replay (as production run 42104477391 did): the ADD applies into the live package while absent (the router's
   // own apply is covered by the external disbursement test).
-  const { deps: addDeps, calls } = applyDeps(ADD);
-  const added = await run(applyEnv(ADD), addDeps);
+  // (Replayed on the plan as it stood before the demo booking invite plan.)
+  const { deps: addDeps, calls } = applyDeps(ADD, { plan: PLAN_PRE_DEMO });
+  const added = await run(applyEnv(ADD, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: '' }), { ...addDeps, plan: PLAN_PRE_DEMO });
   assert.equal(added.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [], add: [ADD] });
   // The bytes: a fixed recipient, no identity, no database, the Class A name dispatched to the public handler.
@@ -14013,7 +14036,9 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   assert.ok(PLAN.notes.startsWith(PRE.notes));
   assert.ok(PLAN.notes.slice(PRE.notes.length).startsWith(PARTNER_API_NOTE));
   assert.ok(PLAN.notes.includes(`app-services.mjs REPLACE ${PUSH_APPLIED_ROUTER.accepted_sha256.slice(0, 8)} -> ${acceptedRouter.slice(0, 8)}`));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${PARTNER_API_REL}. Nothing deployed.`));
+  // (The demo booking invite plan, 2026-12-08, planning only, appends its own note after this one.)
+  assert.ok(PLAN.notes.includes(`Manifest ${PARTNER_API_REL}. Nothing deployed. Demo booking invite (owner 2026-12-08, planning only)`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${DEMO_BOOKING_INVITE_REL}. Nothing deployed.`));
   // Order and workflow: both ADDs before the router that imports them, listed together just before external-disbursement.mjs; no
   // other choice moved.
   for (const added of [ADD, CONNECTIONS]) assert.ok(PLAN.order.indexOf(added) < PLAN.order.indexOf(ROUTER), added);
@@ -14085,4 +14110,37 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   const router = await run(routerEnv, { ...routerDeps, plan: routerPlan });
   assert.equal(router.mutation, false);
   assert.deepEqual(routerCalls.receipt.owned_member_ops, { replace: [ROUTER], add: [] });
+});
+
+test('Demo booking invite (owner 2026-12-08, planning only): public-demo-request.mjs REPLACE from the applied ADD bytes', async () => {
+  const NAME = 'public-demo-request.mjs';
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, DEMO_BOOKING_INVITE_REL), 'utf8'));
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  assert.equal(manifest.workstream_id, 'demo-booking-invite-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-08\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  for (const text of ['I want it to auto-send when a request comes in', 'renderDemoBookingInvite', 'support@checksops.com', 'email-layout.mjs',
+    'email-templates.mjs, app-services.mjs and index.mjs are untouched', 'No SQL', 'No release-lock change', 'read-only production overlay inspect must confirm']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.deepEqual(manifest.members, { [NAME]: { live_sha256: DEMO_ADD_APPLIED_BYTES, accepted_sha256: onMain, operation: 'replace', previous_manifest: PUBLIC_DEMO_REQUEST_APPLIED_REL } });
+  assert.notEqual(onMain, DEMO_ADD_APPLIED_BYTES);
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: DEMO_ADD_APPLIED_BYTES, sql_before: null, manifest: DEMO_BOOKING_INVITE_REL });
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN }).ok, true);
+  assert.ok(PLAN.notes.includes(`public-demo-request.mjs REPLACE ${DEMO_ADD_APPLIED_BYTES.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.includes(`Manifest ${DEMO_BOOKING_INVITE_REL}. Nothing deployed.`));
+  // Its one new local import is already a member of the live package (no ADD needed before it).
+  assert.ok(localImports(fs.readFileSync(path.join(API, NAME), 'utf8'), NAME).includes('email-layout.mjs'));
+  assert.ok(fs.existsSync(path.join(API, 'email-layout.mjs')));
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  // READY from the applied ADD bytes, ALREADY_ACCEPTED at main's, a reconciliation stop for anything else.
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: DEMO_ADD_APPLIED_BYTES }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(
+    run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: 'c'.repeat(64) }) }),
+    (error) => [CODES.SOURCE_RECONCILIATION_REQUIRED, CODES.DEPLOYMENT_COLLISION].includes(error.code),
+  );
 });

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
+  DEMO_BOOKING_URL,
   DEMO_REQUEST_RECIPIENT,
   createDemoRequestRateLimiter,
   handlePublicDemoRequest,
@@ -44,7 +45,8 @@ test('anonymous request (no authorization header) sends to support@checksops.com
   assert.equal(result.statusCode, 200);
   assert.equal(result.success, true);
   assert.equal(result.sent, true);
-  assert.equal(calls.length, 1);
+  assert.equal(result.invited, true);
+  assert.equal(calls.length, 2);
   assert.equal(DEMO_REQUEST_RECIPIENT, 'support@checksops.com');
   assert.equal(calls[0].to, 'support@checksops.com');
   assert.equal(calls[0].replyTo, 'jane@firm.com');
@@ -63,9 +65,12 @@ test('the caller cannot choose the recipient or the template', async () => {
     to: 'victim@example.com',
     templateName: 'tenant-user-invite',
   }), { sendViaSesOrSink: mailer, rateLimit: allowAll });
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].to, 'support@checksops.com');
   assert.match(calls[0].subject, /^ChecksOps demo request/);
+  // The second email goes only to the form's own email field, with the fixed booking template.
+  assert.equal(calls[1].to, 'jane@firm.com');
+  assert.equal(calls[1].subject, 'Pick a time for your ChecksOps demo');
 });
 
 test('user input is HTML-escaped in the email body', async () => {
@@ -136,7 +141,7 @@ test('rate limit: 5 per IP per hour, then 429; another IP is unaffected; the win
   assert.equal(limited.error, 'rate_limited');
   const other = await handlePublicDemoRequest(event(validBody, { ip: '198.51.100.9' }), { sendViaSesOrSink: mailer, rateLimit });
   assert.equal(other.statusCode, 200);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 12);
   now += 60 * 60 * 1000;
   const later = await handlePublicDemoRequest(event(validBody), { sendViaSesOrSink: mailer, rateLimit });
   assert.equal(later.statusCode, 200);
@@ -179,4 +184,62 @@ test('index.mjs is untouched: the route ships as an overlay (app-services.mjs RE
 test('the module never reads identity or the database', () => {
   const source = readFileSync(new URL('../functions/api/public-demo-request.mjs', import.meta.url), 'utf8');
   assert.ok(!/withIdentity|resolveClaims|loadDatabaseCredentials|from 'pg'/.test(source));
+});
+
+test('the visitor gets the booking email: first name, the Bookings link, replies to support', async () => {
+  const { calls, mailer } = recordingMailer();
+  await handlePublicDemoRequest(event(validBody), { sendViaSesOrSink: mailer, rateLimit: allowAll });
+  const invite = calls[1];
+  assert.equal(invite.to, 'jane@firm.com');
+  assert.equal(invite.replyTo, 'support@checksops.com');
+  assert.equal(invite.subject, 'Pick a time for your ChecksOps demo');
+  assert.match(DEMO_BOOKING_URL, /^https:\/\/bookings\.cloud\.microsoft\//);
+  assert.ok(invite.text.includes(DEMO_BOOKING_URL));
+  assert.ok(invite.html.includes('Choose a day and time'));
+  assert.match(invite.text, /Hi Jane,/);
+  assert.ok(!invite.text.includes('Doe Adjusting'), 'only the first name is echoed back');
+});
+
+test('the visitor email escapes the name', async () => {
+  const { calls, mailer } = recordingMailer();
+  await handlePublicDemoRequest(event({ ...validBody, name: '<b>x</b> Doe' }), {
+    sendViaSesOrSink: mailer, rateLimit: allowAll,
+  });
+  assert.ok(!calls[1].html.includes('<b>x</b>'));
+  assert.ok(calls[1].html.includes('&lt;b&gt;'));
+});
+
+test('a failed booking email never fails the request: the lead already reached support', async () => {
+  const calls = [];
+  const mailer = async (args) => {
+    calls.push(args);
+    if (args.to === 'support@checksops.com') {
+      return { mode: 'ses', results: [{ delivery: 'ses', status: 'sent', messageId: 'm-1' }] };
+    }
+    return { mode: 'ses', results: [{ delivery: 'sink_fallback', status: 'failed', error: 'x' }] };
+  };
+  const result = await handlePublicDemoRequest(event(validBody), { sendViaSesOrSink: mailer, rateLimit: allowAll });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.sent, true);
+  assert.equal(result.invited, false);
+  assert.equal(calls.length, 2);
+
+  const throwing = async (args) => {
+    if (args.to === 'support@checksops.com') return { mode: 'ses', results: [{ delivery: 'ses', status: 'sent' }] };
+    throw new Error('ses down');
+  };
+  const thrown = await handlePublicDemoRequest(event(validBody), { sendViaSesOrSink: throwing, rateLimit: allowAll });
+  assert.equal(thrown.statusCode, 200);
+  assert.equal(thrown.invited, false);
+});
+
+test('no booking email when the notice to support failed', async () => {
+  const calls = [];
+  const mailer = async (args) => {
+    calls.push(args);
+    return { mode: 'ses', results: [{ delivery: 'sink_fallback', status: 'failed', error: 'x' }] };
+  };
+  const result = await handlePublicDemoRequest(event(validBody), { sendViaSesOrSink: mailer, rateLimit: allowAll });
+  assert.equal(result.statusCode, 502);
+  assert.equal(calls.length, 1);
 });

@@ -5,7 +5,9 @@
  * identity, so the marketing form was answered 401 and fell back to the visitor's mailto client.
  *
  * Guard rails for an unauthenticated mail route:
- *   - the recipient is fixed (support@checksops.com); the body cannot choose it;
+ *   - the notice goes to a fixed recipient (support@checksops.com); the body cannot choose it;
+ *   - the visitor's own address only ever receives the fixed demo-booking-invite template
+ *     (the owner's Microsoft Bookings link), after the notice to support was sent;
  *   - only the demo-request template is rendered, and every field is length-bounded;
  *   - a hidden honeypot field answers success without sending;
  *   - a per-IP and per-instance rate limit (in memory, per warm Lambda instance);
@@ -14,9 +16,13 @@
 import { parseBody, ignoredSpoof } from './data.mjs';
 import { sendViaSesOrSink } from './email.mjs';
 import { renderTransactionalTemplate } from './email-templates.mjs';
+import { renderChecksOpsEmail } from './email-layout.mjs';
 import { PLATFORM_PRIMARY_COLOR } from './email-branding.mjs';
 
 export const DEMO_REQUEST_RECIPIENT = 'support@checksops.com';
+
+// The owner's Microsoft Bookings page for the ChecksOps demo (owner 2026-12-08).
+export const DEMO_BOOKING_URL = 'https://bookings.cloud.microsoft/bookwithme/user/68192bd0d62f4c1d9ee1bb30640a8d55@Checksops.com/meetingtype/kWfmAZTW90eAr8UdAoZsYA2?anonymous';
 
 export const DEMO_REQUEST_LIMITS = Object.freeze({
   name: 120,
@@ -75,6 +81,30 @@ export const createDemoRequestRateLimiter = ({
 
 const defaultLimiter = createDemoRequestRateLimiter();
 
+// The email the visitor gets: the owner's Bookings link (owner 2026-12-08). Fixed wording; only the
+// first name comes from the form, and the shared layout escapes it.
+export const renderDemoBookingInvite = ({ name = '', bookingUrl = DEMO_BOOKING_URL } = {}) => {
+  const firstName = String(name || '').trim().split(/\s+/)[0] || '';
+  const subject = 'Pick a time for your ChecksOps demo';
+  const layout = renderChecksOpsEmail({
+    title: subject,
+    preview: 'Choose a day and time for your 30-minute ChecksOps demo.',
+    greeting: firstName ? `Hi ${firstName},` : 'Hi there,',
+    paragraphs: [
+      'Thanks for requesting a ChecksOps demo. Pick a day and time that works for you using the button below.',
+      'The demo is a 30-minute online meeting. You will get a calendar invite and meeting link as soon as you book.',
+      'We will walk through how ChecksOps handles insurance checks from arrival to deposit in your own bank account, endorsements and mortgage loss drafts, paying homeowners, contractors and payroll without paper checks, and bookkeeping that keeps every dollar tied to the claim.',
+      'If you would like us to focus on something specific, or none of the times work, just reply to this email.',
+      'Talk soon,',
+      'Mike Carletta, Founder, ChecksOps',
+    ],
+    ctaLabel: 'Choose a day and time',
+    ctaUrl: bookingUrl,
+    primaryColor: PLATFORM_PRIMARY_COLOR,
+  });
+  return { subject, ...layout };
+};
+
 export const validateDemoRequest = (body = {}) => {
   const fields = {
     name: cleanLine(body.name),
@@ -131,12 +161,32 @@ export const handlePublicDemoRequest = async (event, deps = {}) => {
   if (primary.status === 'failed') {
     return { ok: false, statusCode: 502, success: false, error: 'send_failed', spoofFieldsIgnored: spoof };
   }
+
+  // Then the visitor gets the booking link. Its failure never fails the request: the lead
+  // already reached support, so the owner can still reply by hand.
+  let invited = false;
+  try {
+    const invite = renderDemoBookingInvite({ name: fields.name });
+    const inviteSend = await mailer({
+      to: fields.email,
+      subject: invite.subject,
+      html: invite.html,
+      text: invite.text,
+      replyTo: DEMO_REQUEST_RECIPIENT,
+    });
+    const inviteResult = inviteSend.results?.[0] || {};
+    invited = inviteResult.delivery === 'ses' && inviteResult.status === 'sent';
+  } catch {
+    invited = false;
+  }
+
   return {
     ok: true,
     statusCode: 200,
     success: true,
     sent: primary.delivery === 'ses' && primary.status === 'sent',
     sunk: primary.delivery !== 'ses' || primary.status === 'sunk',
+    invited,
     spoofFieldsIgnored: spoof,
   };
 };
