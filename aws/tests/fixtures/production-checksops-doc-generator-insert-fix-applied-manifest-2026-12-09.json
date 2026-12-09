@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-checksops-doc-generator-insert-fix-applied",
+  "authorization": "Record only (2026-12-09): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "ChecksOps template generator insert fix (#2294) applied to production 2026-12-09, one guarded overlay run, from main 7d0700a49f23d5f1bd3c102c34ee65540ccd39ca, on the owner's exact phrase. Staging (checksops-staging-api): a first documents.mjs inspect run 48296674453 (main 8dee91175) read live 7cc8dd90 and then failed its public smoke on /db-health HTTP 503, because the staging database (checksops-staging) is stopped nightly by aws/staging/db-night-schedule.yaml (01:00-07:00 America/New_York) and the run fell at 06:58; the database started at 12:03 UTC and the inspect was run again: inspect run 48299096977 (main 7d0700a49, 7cc8dd90), apply run 48299252762, re-inspect run 48299521845 (b68afa62; /health, /db-health and /db-readonly-validate 200). No hold: documents.mjs has no SQL prerequisite. documents.mjs REPLACE 7cc8dd90 -> b68afa62: owner \"DEPLOY documents.mjs TO PRODUCTION\"; production preflight inspect run 48299863359 READY (live 7cc8dd90, RevisionId 6f41ffa7-f1e0-4223-8cd7-545974976d38). A first production apply run 48300817647 was refused by the guard before any write (PRODUCTION_APPROVAL_REQUIRED: the staging acceptance reference was given as text, not a run URL; live unchanged, 7cc8dd90, RevisionId 6f41ffa7-f1e0-4223-8cd7-545974976d38); on the owner's phrase given again, production apply run 48301141089 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48299252762, expected live 7cc8dd90, before CodeSha256 gsrenGQE1DwjJ4NZ7WuVmaV7EZihINC3+qiWPY2KMfk= RevisionId 6f41ffa7-f1e0-4223-8cd7-545974976d38, after CodeSha256 fD6bqkv2KmzK5Lf6h1J58zSF/1sDKje/XxFgdAQj/E4= RevisionId a17cc82e-41d0-460f-99c3-7fd1c818e780; replaced documents.mjs only, no member added; VERIFIED by the apply run's verify step (/health and /db-health 200); production re-inspect run 48304327066 ALREADY_ACCEPTED (b68afa62 live, /health and /db-health 200). index.mjs is untouched by this record. Not verified by this record: an end-to-end Generate ChecksOps document request in staging or production. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains the member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "documents.mjs": {
+      "live_sha256": "b68afa62cc866ecda234ccd3b8be4be967374ffa1ee2dcefac1ec2de04fd50ef",
+      "accepted_sha256": "b68afa62cc866ecda234ccd3b8be4be967374ffa1ee2dcefac1ec2de04fd50ef",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checksops-doc-generator-insert-fix-manifest-2026-12-09.json"
+    }
+  }
+}
