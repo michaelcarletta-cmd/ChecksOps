@@ -450,6 +450,16 @@ export default function CheckCommandCenter() {
   }, [listView]);
   const [classFilter, setClassFilter] = useState<string>("all");
   const [selectedCheck, setSelectedCheck] = useState<string | null>(null);
+  // A link to one check's file (?id=..., optionally with ?tab=...): a tapped push notification
+  // opens /{slug}/checks?id=<check id> (NativePushRegistration). Open that check's file, then drop
+  // the id from the address so going back or switching tabs behaves as usual.
+  const linkedCheckId = listView.selected;
+  const { patch: patchListView } = listView;
+  useEffect(() => {
+    if (!linkedCheckId) return;
+    setSelectedCheck(linkedCheckId);
+    patchListView({ selected: null }, { replace: true });
+  }, [linkedCheckId, patchListView]);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [reviewCheckId, setReviewCheckId] = useState<string | null>(null);
   // Opening a check on Review: the panel opens first; the queue's highlight follows a moment later
