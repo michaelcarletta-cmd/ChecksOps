@@ -1,5 +1,5 @@
 /**
- * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178, SQL 179, SQL 180, SQL 181, SQL 182, SQL 183, SQL 184, SQL 185, SQL 186, SQL 187, SQL 188, SQL 189), shared by the staging
+ * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178, SQL 179, SQL 180, SQL 181, SQL 182, SQL 183, SQL 184, SQL 185, SQL 186, SQL 187, SQL 188, SQL 189, SQL 190), shared by the staging
  * guarded executor (aws/write-path/guarded-sql-executor/index.mjs) and the production tools
  * (release-sql-production-apply.mjs): the catalog state reader, the code-derived
  * fingerprints, the pre- and post-conditions, the predecessor rules and the unrelated-catalog
@@ -1064,6 +1064,14 @@ export function releaseSharedPreconditionFailures(key, state, text, { environmen
     // (sql189_unexpected_function). Read-only catalog counts (never rows); each must be exactly 1, null fails closed.
     for (const name of ['check_messages_rls_enabled', 'check_messages_check_id_uuid', 'check_messages_select_policies_replaceable',
       'check_messages_no_other_select_policy', 'check_unread_counts_definer_table']) {
+      if (extra === name) checks.push([name, s.counts?.[name] === 1]);
+    }
+    // SQL 190: the live public.aws_can_access_check(uuid) is the plpgsql SECURITY DEFINER function of aws/rls 34 (sha256
+    // of its stored body), so the new function is that rule's ELSE branch and the rule answers the same afterwards; and
+    // a function named public.aws_can_access_check_non_partner(uuid) is absent or the file's own kind (sql, SECURITY
+    // DEFINER, returning boolean, owned by the login). The file raises sql190_unexpected_function otherwise. Read-only
+    // catalog counts (never rows); each must be exactly 1, null fails closed.
+    for (const name of ['check_access_rule_is_rls34', 'check_access_non_partner_absent_or_replaceable']) {
       if (extra === name) checks.push([name, s.counts?.[name] === 1]);
     }
   }

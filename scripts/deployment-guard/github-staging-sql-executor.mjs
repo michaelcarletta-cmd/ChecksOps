@@ -193,6 +193,7 @@ export const MIGRATIONS = Object.freeze({
   'sql187-partner-api-connections': RELEASE_2026_10_17_PENDING_SQL_PINS.sql187,
   'sql188-loss-draft-add-document': RELEASE_2026_10_17_PENDING_SQL_PINS.sql188,
   'sql189-internal-check-messages-owner-only': RELEASE_2026_10_17_PENDING_SQL_PINS.sql189,
+  'sql190-check-access-non-partner': RELEASE_2026_10_17_PENDING_SQL_PINS.sql190,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;

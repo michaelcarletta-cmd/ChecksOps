@@ -61,6 +61,39 @@ const LOSS_DRAFT_ADD_DOCUMENT_REL = 'aws/tests/fixtures/production-loss-draft-ad
 const LOSS_DRAFT_ADD_DOCUMENT = JSON.parse(fs.readFileSync(path.join(ROOT, LOSS_DRAFT_ADD_DOCUMENT_REL), 'utf8'));
 const lossDraftAddDocumentMain = (member) => LOSS_DRAFT_ADD_DOCUMENT.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const LOSS_DRAFT_ADD_DOCUMENT_NOTE = ' Loss draft Add document API (SQL 188, owner 2026-12-08';
+// ChecksOps template generator insert fix (2026-12-09, planning only): documents.mjs REPLACE from the bytes the read-only
+// production inspect run 48200971707 read live (7cc8dd90, the 2026-10-17 release lock-pin row's accepted bytes, put live by the
+// full-package rebuilds; the row expected 2f98678e); its own test is at the end. It is the newest layer: docGeneratorFixMain is
+// a member's bytes before that plan (its live_sha256, else main's), docGeneratorFixPre restates the plan as it stood before it
+// (the row back on the release lock-pin manifest, accepting those bytes and expecting that row's live bytes, and the notes
+// without its sentence), and docGeneratorFixMainStandsIn lets a replay of an older plan accept main's bytes where it accepted
+// the ones this plan moved on from. lossDraftAddDocumentRecordPre applies docGeneratorFixPre first, so every older read-back
+// goes through it.
+const DOC_GENERATOR_FIX_REL = 'aws/tests/fixtures/production-checksops-doc-generator-insert-fix-manifest-2026-12-09.json';
+const DOC_GENERATOR_FIX = JSON.parse(fs.readFileSync(path.join(ROOT, DOC_GENERATOR_FIX_REL), 'utf8'));
+const docGeneratorFixMain = (member) => DOC_GENERATOR_FIX.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const DOC_GENERATOR_FIX_NOTE = ' ChecksOps template generator insert fix (owner 2026-12-09';
+const docGeneratorFixPre = (plan) => {
+  for (const [name, entry] of Object.entries(DOC_GENERATOR_FIX.members)) {
+    if (plan.members[name]?.manifest !== DOC_GENERATOR_FIX_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(DOC_GENERATOR_FIX_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_DOC_GENERATOR_FIX = docGeneratorFixPre(structuredClone(PLAN));
+/** A replay of a plan before the template generator insert fix: main's bytes stand in for the ones it moved on from. */
+const docGeneratorFixMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(DOC_GENERATOR_FIX.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Production record (2026-12-08): workflow-rpc.mjs applied by production run 48188914228 (VERIFIED, re-inspected
 // ALREADY_ACCEPTED); its row now expects the applied bytes and names its applied record; its own test is at the end. It is the
 // newest layer: lossDraftAddDocumentRecordPre restates the row as planned (the planning manifest, expecting its live bytes)
@@ -69,6 +102,7 @@ const LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL = 'aws/tests/fixtures/production-loss-
 const LOSS_DRAFT_ADD_DOCUMENT_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL), 'utf8'));
 const LOSS_DRAFT_ADD_DOCUMENT_RECORD_NOTE = ' Production record (2026-12-08): workflow-rpc.mjs applied by guarded overlay run 48188914228';
 const lossDraftAddDocumentRecordPre = (plan) => {
+  docGeneratorFixPre(plan);
   for (const [name, entry] of Object.entries(LOSS_DRAFT_ADD_DOCUMENT_APPLIED.members)) {
     if (plan.members[name]?.manifest !== LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL) continue;
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -95,7 +129,7 @@ const lossDraftAddDocumentPre = (plan) => {
 const PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT = lossDraftAddDocumentPre(structuredClone(PLAN));
 /** A replay of a plan before the loss draft Add document plan: main's bytes stand in for the applied ones it accepted. */
 const lossDraftAddDocumentMainStandsIn = (plan0) => {
-  const plan = structuredClone(plan0);
+  const plan = docGeneratorFixMainStandsIn(plan0);
   for (const [name, entry] of Object.entries(LOSS_DRAFT_ADD_DOCUMENT.members)) {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
@@ -14297,11 +14331,14 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main 4cdbd6e
   // The row: the applied bytes accepted and expected live, the SQL 185 hold unchanged; read before the record, the planning row.
   assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: MONITORED_CLAIMS_SQL185, manifest: LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL });
   assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.members[MEMBER], { ...PLAN.members[MEMBER], expected_live_sha256: planned.live_sha256, manifest: LOSS_DRAFT_ADD_DOCUMENT_REL });
+  // (Read before the template generator insert fix, 2026-12-09, planning only, which moved documents.mjs on.)
   const others = structuredClone(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD);
   others.members[MEMBER] = PLAN.members[MEMBER];
-  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(others.members, PLAN_PRE_DOC_GENERATOR_FIX.members);
   assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.order, PLAN.order);
-  assert.ok(PLAN.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-add-document-api-applied-manifest-2026-12-08.json).`));
+  // (The template generator insert fix, 2026-12-09, planning only, appends its own note after this record's.)
+  assert.ok(PLAN.notes.includes(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-add-document-api-applied-manifest-2026-12-08.json).${DOC_GENERATOR_FIX_NOTE}`));
+  assert.ok(PLAN_PRE_DOC_GENERATOR_FIX.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-add-document-api-applied-manifest-2026-12-08.json).`));
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.notes.length).startsWith(LOSS_DRAFT_ADD_DOCUMENT_RECORD_NOTE));
   // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
@@ -14313,4 +14350,64 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main 4cdbd6e
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
+});
+
+test('ChecksOps template generator insert fix (2026-12-09, planning only): documents.mjs REPLACEs the bytes production runs (inspect 48200971707); no new import, no SQL', async () => {
+  const MEMBER = 'documents.mjs';
+  const entry = DOC_GENERATOR_FIX.members[MEMBER];
+  const LOCK_PIN_REL = 'aws/tests/fixtures/production-release-lock-pin-manifest-2026-10-17.json';
+  assert.equal(DOC_GENERATOR_FIX.workstream_id, 'checksops-doc-generator-insert-fix');
+  assert.equal(DOC_GENERATOR_FIX.deploy_authorized, false);
+  assert.equal(DOC_GENERATOR_FIX.live_lambda, FUNCTION_NAME);
+  assert.match(DOC_GENERATOR_FIX.authorization, /^Pending owner review \(2026-12-09\)\. Planning only/);
+  for (const text of ['handleGenerateChecksopsDoc', 'claim_id, doc_type, created_by', 'never wrote a row', 'loss_draft_add_document, SQL 188',
+    'inspect run 48200971707', 'ALREADY_ACCEPTED', 'not that row\'s expected 2f98678e', 'No member is added', 'No SQL', 'No release-lock change', 'Planning only']) {
+    assert.ok(DOC_GENERATOR_FIX.notes.includes(text), text);
+  }
+  assert.doesNotMatch(DOC_GENERATOR_FIX.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(DOC_GENERATOR_FIX.members), [MEMBER]);
+  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: sha(`aws/functions/api/${MEMBER}`), operation: 'replace', previous_manifest: LOCK_PIN_REL });
+  // It starts from the bytes the inspect read live: the release lock-pin row's accepted bytes, not the live bytes that row expected.
+  const pinned = JSON.parse(fs.readFileSync(path.join(ROOT, LOCK_PIN_REL), 'utf8')).members[MEMBER];
+  assert.equal(entry.live_sha256, pinned.accepted_sha256);
+  assert.equal(entry.live_sha256, '7cc8dd90241cffef3466117357cc47c8e3387e14869568a3411d4cad64bf795c');
+  assert.equal(pinned.live_sha256, '2f98678e4a019c604bc58821f01aa9cfc8de467ce46a0b04121c8fbdf1faba3f');
+  assert.equal(docGeneratorFixMain(MEMBER), entry.live_sha256);
+  assert.notEqual(entry.accepted_sha256, entry.live_sha256);
+  assert.match(DOC_GENERATOR_FIX.notes, new RegExp(`REPLACE documents\\.mjs ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  // What the bytes do: the generator writes no row.
+  assert.doesNotMatch(fs.readFileSync(path.join(API, MEMBER), 'utf8'), /INSERT INTO public\.loss_draft_documents/);
+  // The row: main's bytes accepted, the inspected live bytes expected, no hold.
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: DOC_GENERATOR_FIX_REL });
+  // Read back: the release lock-pin row as it stood; nothing else in the plan moves.
+  assert.deepEqual(PLAN_PRE_DOC_GENERATOR_FIX.members[MEMBER], { ...PLAN.members[MEMBER], accepted_sha256: pinned.accepted_sha256, expected_live_sha256: pinned.live_sha256, manifest: LOCK_PIN_REL });
+  const others = structuredClone(PLAN_PRE_DOC_GENERATOR_FIX);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_DOC_GENERATOR_FIX.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_DOC_GENERATOR_FIX.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_DOC_GENERATOR_FIX.do_not_overlay, PLAN.do_not_overlay);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_DOC_GENERATOR_FIX.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_DOC_GENERATOR_FIX.notes.length).startsWith(DOC_GENERATOR_FIX_NOTE));
+  assert.ok(PLAN.notes.endsWith('chains back to the 2026-10-17 release lock-pin manifest. No SQL.'));
+  // Inspect: the bytes production runs are READY to be replaced, main's bytes are accepted, and the stale expected bytes (or
+  // anything else) are a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [pinned.live_sha256, 'f'.repeat(64)]) {
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+      other,
+    );
+  }
+  // Replayed before this plan with main's bytes standing in, the row accepts them.
+  assert.equal(docGeneratorFixMainStandsIn(PLAN_PRE_DOC_GENERATOR_FIX).members[MEMBER].accepted_sha256, entry.accepted_sha256);
+  // No new module: main's imports all exist, and esign.mjs (requireSignatureRequestActor) is still imported.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.deepEqual(localImports(source, MEMBER).filter((name) => !fs.existsSync(path.join(API, name))), []);
+  assert.match(source, /import \{ requireSignatureRequestActor \} from '\.\/esign\.mjs';/);
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });
