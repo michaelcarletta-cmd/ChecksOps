@@ -8,7 +8,9 @@
  * push-register-device function. The website never runs any of this (no window.Capacitor).
  *
  * After sign-in: ask permission once, register the phone, send its token to the server, and open
- * the screen a tapped notification points to (only an in-app path such as /checks/123).
+ * the screen a tapped notification points to: an in-app path in data.link, or else the check file
+ * of the check the notification is about (data.check_id, sent by the server inside the payload's
+ * own "data" object; see aws/functions/api/apns.mjs buildApnsPayload).
  */
 import { isNativeApp } from "./nativeApp.ts";
 
@@ -56,9 +58,63 @@ export function safeNotificationLink(data: unknown): string | null {
   return path;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The check file a tapped notification opens: which check, and on which tab of the Checks page. */
+export interface NotificationCheckTarget {
+  checkId: string;
+  /** "outstanding" opens the check file on its claim ledger (the outstanding-funds reminder). */
+  tab: "outstanding" | "endorsements";
+}
+
+/**
+ * The check a notification is about. iOS hands the app the whole payload ({ aps, kind, outbox_id,
+ * data: { type, check_id, ... } }); Android hands the data fields themselves, so both shapes are read.
+ * Only a UUID check id is accepted. Notifications without a check (a signed document, a paid
+ * invoice) return null and just open the app.
+ */
+export function notificationCheckTarget(data: unknown): NotificationCheckTarget | null {
+  if (!data || typeof data !== "object") return null;
+  let inner: unknown = (data as { data?: unknown }).data;
+  if (typeof inner === "string") {
+    try { inner = JSON.parse(inner); } catch { inner = null; }
+  }
+  const source = (inner && typeof inner === "object" ? inner : data) as { check_id?: unknown; type?: unknown };
+  const checkId = typeof source.check_id === "string" ? source.check_id.trim() : "";
+  if (!UUID_RE.test(checkId)) return null;
+  return { checkId: checkId.toLowerCase(), tab: source.type === "claim_outstanding" ? "outstanding" : "endorsements" };
+}
+
+/** Top-level routes that are not a company's pages (src/App.tsx); the first path segment otherwise is the company slug. */
+const NON_TENANT_SEGMENTS = new Set([
+  "login", "signup", "account", "forgot-password", "reset-password", "auth", "sign", "endorse",
+  "payment-direction", "verify-account", "pay-setup", "unsubscribe", "pricing", "vs", "claim-check-tracking",
+  "about", "blog", "customers", "features", "security", "privacy-notice", "terms", "terms-of-service", "admin",
+  "find-a-pro", "pros", "h", "ledger", "start-claim", "mortgage-ops", "vendor-ops", "invoice", "wl",
+]);
+
+/** The company slug of a signed-in company page such as /acme/checks, or null (sign-in, public pages). */
+export function tenantSlugFromPath(pathname: string): string | null {
+  const parts = String(pathname || "").split("/");
+  const slug = parts[1] ?? "";
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(slug) || NON_TENANT_SEGMENTS.has(slug.toLowerCase())) return null;
+  if ((parts[2] ?? "") === "login") return null;
+  return slug;
+}
+
+/** /{slug}/checks?tab=...&id=... : the Checks page with that check's file open. */
+export function checkFilePath(slug: string, target: NotificationCheckTarget): string {
+  const params = new URLSearchParams();
+  if (target.tab !== "endorsements") params.set("tab", target.tab);
+  params.set("id", target.checkId);
+  return `/${slug}/checks?${params.toString()}`;
+}
+
 export interface StartNativePushOptions {
   registerDevice: (token: string, platform: PushPlatform) => Promise<unknown>;
   openLink: (path: string) => void;
+  /** Opens the check file of a tapped notification that has no link but names a check. */
+  openCheck?: (target: NotificationCheckTarget) => void;
   onError?: (error: unknown) => void;
   win?: unknown;
   enabled?: Set<PushPlatform>;
@@ -94,7 +150,12 @@ export async function startNativePush(options: StartNativePushOptions): Promise<
     plugin.addListener("pushNotificationActionPerformed", (payload) => {
       const notification = (payload as { notification?: { data?: unknown } } | null)?.notification;
       const path = safeNotificationLink(notification?.data);
-      if (path) options.openLink(path);
+      if (path) {
+        options.openLink(path);
+        return;
+      }
+      const target = notificationCheckTarget(notification?.data);
+      if (target) options.openCheck?.(target);
     }),
   ]);
   await plugin.register();
