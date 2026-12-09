@@ -801,10 +801,10 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 188's pin was execute-authorized (owner-approved pin change of 2026-12-08, "Yes" to opening the production pin PR for SQL 188, #2279,
 // after the read-only production inspect SSM 17e22f62 recorded as its pre-state (the function absent), the guarded staging apply run
 // 48148194716 from the same pre-state) until its record-and-retire change after its 2026-12-08 apply ("Run the SQL 188 production apply").
-// SQL 190's pin is execute-authorized (owner-approved pin change of 2026-12-09, "Open the SQL 190 production pin PR", after the read-only
-// production inspect SSM 6a26d2bb recorded as its pre-state (the function absent), the guarded staging apply run 48211686473 from the
-// same pre-state) until its record-and-retire change.
-const EXECUTE_AUTHORIZED = Object.freeze(['sql190']);
+// SQL 190's pin was execute-authorized (owner-approved pin change of 2026-12-09, "Open the SQL 190 production pin PR", #2296, after the
+// read-only production inspect SSM 6a26d2bb recorded as its pre-state (the function absent), the guarded staging apply run 48211686473
+// from the same pre-state) until its record-and-retire change after its 2026-12-09 apply ("Run the SQL 190 production apply").
+const EXECUTE_AUTHORIZED = Object.freeze([]);
 // SQL 95's and SQL 99's production applies of 2026-10-21 (main dcd865256) and SQL 106's and SQL 97's
 // (main 7124a160b; both runs passed the SQL 106 workstream id), recorded in applied.
 const APPLIED_2026_10_21 = Object.freeze({
@@ -924,6 +924,8 @@ const APPLIED_2026_10_21 = Object.freeze({
   sql185: Object.freeze({ ssm: 'd7f3484a-ecf6-4a94-92a8-2ea7ff7fa76e', run: '6019afd4-ba51-4c98-8131-ad1039090667', one_use_id: 'sql185-prod-0150ec53-b192-4dfb-994b-22137ccad550', workstream: 'prod-sql185-loss-draft-inspection-progress-grants-20261207', approval: 'Run the SQL 185 production apply, ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS' }),
   // SQL 187's production apply of 2026-12-08 (main 9376da673), on the owner's "Run the SQL 187 production apply".
   sql187: Object.freeze({ ssm: '5c3d07ea-0973-4057-b751-5dba1dbea099', run: 'c19da6d2-92d9-4aa5-946f-8c40c0b0bcb8', one_use_id: 'sql187-prod-8a874ebe-2193-4b9b-8bf0-408a5f74d1c3', workstream: 'prod-sql187-partner-api-connections-20261208', approval: 'Run the SQL 187 production apply' }),
+  // SQL 190's production apply of 2026-12-09 (main 8b30d8f78), on the owner's "Run the SQL 190 production apply".
+  sql190: Object.freeze({ ssm: '2fd113da-58f1-455e-a178-db755a0ff031', run: 'ef0d4d7c-f688-4170-85b9-983b80117fd4', one_use_id: 'sql190-prod-1b1f9234-33a6-48f4-80af-881ebba91170', workstream: 'prod-sql190-check-access-non-partner-20261209', approval: 'Run the SQL 190 production apply' }),
   // SQL 188's production apply of 2026-12-08 (main 1ae3f92d5), on the owner's "Run the SQL 188 production apply".
   sql188: Object.freeze({ ssm: '66baebb0-05dc-418e-876e-74933e274354', run: '7092b477-5a3b-463f-aaf2-e30de76da908', one_use_id: 'sql188-prod-87a8fd47-6832-4950-af65-d0a719ac831a', workstream: 'prod-sql188-loss-draft-add-document-20261208', approval: 'Run the SQL 188 production apply' }),
   // SQL 186's production apply of 2026-12-08 (main 41003da7a), on the owner's "ADD_SECOND_LOSS_DRAFT".
@@ -1348,7 +1350,7 @@ test('the execute-authorized copies of the retired SQL 95, SQL 97, SQL 99, SQL 1
       // Applied 2026-10-21 (SQL 110: 2026-10-22, SQL 111, SQL 112 and SQL 113: 2026-10-23, SQL 114: 2026-10-25, SQL 116: 2026-10-26, SQL 115, SQL 118, SQL 119, SQL 120 and SQL 121: 2026-10-27, SQL 122, SQL 123 and SQL 124: 2026-10-28, SQL 125, SQL 126 and SQL 127: 2026-10-29, SQL 128, SQL 130, SQL 131 and SQL 132: 2026-10-30, SQL 133 and SQL 134: 2026-10-31, SQL 137 and SQL 138: 2026-11-01, SQL 136, SQL 139 and SQL 140: 2026-11-02, SQL 142 and SQL 143: 2026-11-05, SQL 144, SQL 145 and SQL 146: 2026-11-07, SQL 147 and SQL 148: 2026-11-10, SQL 150, SQL 152, SQL 76, SQL 154 and SQL 156: 2026-11-11, SQL 153 and SQL 158: 2026-11-12) and retired: execute false, the one apply run recorded in applied.
       const run = APPLIED_2026_10_21[key];
       assert.equal(real.execute, false, key);
-      assert.match(real.authorization, /^Applied to production on 2026-(10-(2[12356789]|3[01])|11-(0[1257]|1[0123469]|2[34])|12-0[234578]); execute is false again/, key);
+      assert.match(real.authorization, /^Applied to production on 2026-(10-(2[12356789]|3[01])|11-(0[1257]|1[0123469]|2[34])|12-0[2345789]); execute is false again/, key);
       assert.ok(real.authorization.includes(`"${run.approval}"`), key);
       assert.equal(real.applied.owner_approval, run.approval, key);
       assert.equal(real.applied.result, 'applied', key);
