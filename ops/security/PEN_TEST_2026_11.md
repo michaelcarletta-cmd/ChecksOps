@@ -83,8 +83,15 @@ one before as well, with Resend click tracking off for that send. So the spam pl
 authentication failure; the cause was not established. SES sent nothing between 13:21 and 16:17 UTC
 (CloudWatch `AWS/SES` `Send`), which is why an earlier "no code arrived" was a code never requested.
 
+DMARC `p=reject`, 2026-12-09. The owner reported the messages checked since 2026-11-25 as passing
+("they ahve always said pass") and changed the one `_dmarc` record in Cloudflare DNS from
+`p=quarantine` to `p=reject` ("I changed it to p=reject"). The new record value was not seen by the
+operator and the public DNS was not readable from the operator's environment, so the change is as the
+owner reported it. Not verified after the change: that a sign-in code (SES), a Microsoft 365 message
+and an endorsement request (Resend) each still arrive at Gmail with `DMARC: PASS`, and that there is
+still a single `_dmarc` record.
+
 Open:
-- `p=reject` is the last DMARC step, after a period at `quarantine` with nothing legitimate junked.
 - Endorsement requests (Resend, `notify@checksops.com`) landing in Gmail spam.
 - The public DNS records were not readable from the operator's environment; the SPF and DMARC values
   above are as the owner reported and showed them.
