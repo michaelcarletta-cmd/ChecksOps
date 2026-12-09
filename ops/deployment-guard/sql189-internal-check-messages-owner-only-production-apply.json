@@ -1,0 +1,66 @@
+{
+  "id": "sql189-internal-check-messages-owner-only-production-apply",
+  "migration": "sql189",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/189_internal_check_messages_owner_only.sql",
+  "migration_id": "189_internal_check_messages_owner_only",
+  "staging_pin_commit": "dd659aaf9334343a6a429c5fa033b138b14344a7",
+  "source_sha256": "d38e57ecc251436660ef1e1f69977a29a22aa0f18cda725c1da119ff46c87b15",
+  "function_identities": [
+    "public.get_check_unread_counts()"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "24ffe1b03177bdfcda08a146f0b1394ebbc7ef94b7115a4f5cf9e7f0a0323c90",
+  "authorization_phrase": "INTERNAL_CHECK_MESSAGES_OWNER_ONLY",
+  "predecessors": [
+    "sql126"
+  ],
+  "order_note": "Predecessor and supersedes SQL 126 (applied to production 2026-10-29): SQL 189 replaces one of SQL 126's thirteen functions in place, public.get_check_unread_counts(), and the two SELECT policies of the check's internal thread (owner 2026-12-08, \"property pros consulting should [not] see any other tenants messages. right now they can see Freedom Adjustments. Fix ASAP\"). public.check_messages is a check's internal thread; its read rule, the read rule of public.check_message_reads and SQL 126's unread counts were public.aws_can_access_check(check_id), which is true for the check's company and for a company the check is shared with on an unrevoked share, so a partner read the owning company's internal messages on a shared check. Three read rules, one change each: public.aws_can_access_check becomes public.aws_can_access_check_non_partner (the same rule without the shared-check partner branch). (1) policy aws_select_check_messages on public.check_messages and (2) policy aws_select_check_message_reads on public.check_message_reads: DROP POLICY IF EXISTS and CREATE POLICY FOR SELECT TO authenticated USING (public.aws_can_access_check_non_partner(check_id)), each with its COMMENT ON POLICY (part of the fingerprint: render.policy_comments); (3) public.get_check_unread_counts(): CREATE OR REPLACE with SQL 126's attributes (sql, STABLE, SECURITY DEFINER, search_path = public, RETURNS TABLE(check_id uuid, unread_count bigint, last_message_at timestamptz)) and SQL 126's body with the one HAVING call changed; the file grants and revokes nothing, so the function keeps EXECUTE for checksops and the owner (the spec's revokes is empty: any other live grant refuses with function_acl_replaceable instead of being assumed revoked). Not changed: the write policies aws_write_check_messages and aws_write_check_message_reads (public.aws_can_write_check, the check's own company), public.aws_can_access_check, public.get_total_unread_check_messages(), public.shared_check_messages and public.shared_checks, every grant, table, column, constraint, index, trigger and RLS setting; no row is written or removed. The engine refuses SQL 189 (predecessors_applied) unless SQL 126 reads applied; after SQL 189, SQL 126 counts as applied only while its other twelve functions are as SQL 126 left them and get_check_unread_counts() is SQL 189's (staging pin superseded_intended_sha256.sql126 ae7d032916a8f1c5c65615da52ef092de801b662f1d54c0301906e3eeee75b86: SQL 126's intended state with the one replacement, releaseSupersededIntendedHash; SQL 126's own intended value 3aebf853a375d7a668acf62c8877a7b6a0d5f791b73121b591acd9046b0510b2 names SQL 126's text and stops matching by design). No refuse_after is added to SQL 126: re-running SQL 126 after SQL 189 puts back the partner's unread rows (not its reads: the policies stay) until SQL 189 is re-run. The file refuses (55000) sql189_prerequisite_missing (the two tables and the columns it reads, check_id uuid, row level security on both, public.aws_can_access_check_non_partner(uuid), public.get_check_unread_counts(), auth.uid(), role authenticated), sql189_unexpected_policy (a SELECT policy of its name that is not PERMISSIVE FOR SELECT TO authenticated, or another permissive SELECT or ALL policy on either table whose rule is not public.aws_can_write_check(check_id)) and sql189_unexpected_function (get_check_unread_counts() not SECURITY DEFINER or not returning its TABLE); the inspect reports each beforehand as a precondition (prerequisites_present, check_messages_rls_enabled, check_messages_check_id_uuid, check_messages_select_policies_replaceable, check_messages_no_other_select_policy, check_unread_counts_definer_table: read-only catalog counts, each 1). The applying login must own public.check_messages and public.check_message_reads (altered_relations_owned_by_login: DROP and CREATE POLICY need the owner) and the function (functions_owned_by_login). Expected pre-state in both environments, to be confirmed by each environment's own read: the two policies as aws/rls 12 created them (PERMISSIVE FOR SELECT TO authenticated USING (public.aws_can_access_check(check_id)), no comment) and get_check_unread_counts() as SQL 126 left it (release sql189 v1: 39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b, derived from SQL 126's bytes and read back on PostgreSQL 16 by aws/tests/release-sql189-executor.test.mjs). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql189-internal-check-messages-owner-only-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql189-internal-check-messages-owner-only",
+    "one_shot_migration": "sql189",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-189-apply.md",
+    "tests": [
+      "aws/tests/release-sql189-executor.test.mjs",
+      "aws/tests/release-sql189-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql189-internal-check-messages-owner-only-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 189: sql189-internal-check-messages-owner-only-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql189-internal-check-messages-owner-only); production-sql-one-shot.mjs --migration sql189. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the function's attributes, body hash and EXECUTE ACL and the two policies (command, roles, rule and comment). The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 189 yet. Expected: prerequisites_missing [], predecessors { sql126: true }, the two policies and the function present and different (the policies on public.aws_can_access_check(check_id) without a comment, the function with SQL 126's body), the five counts 1 (check_messages_rls_enabled, check_messages_check_id_uuid, check_messages_select_policies_replaceable, check_messages_no_other_select_policy, check_unread_counts_definer_table), public.check_messages and public.check_message_reads owned by checksops_admin, already_applied false. Expected release-engine fingerprint of that pre-state under sql189: 39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b (derived from SQL 126's bytes and aws/rls 12's policy rule, read back on PostgreSQL 16 by aws/tests/release-sql189-executor.test.mjs); production's own read decides, and no value is written here before a run reads it. Record the read-only inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state is not that one (another policy rule, a policy comment, another function body or grant), prerequisites_missing is not [], predecessors is not { sql126: true }, a count is not 1 or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "24ffe1b03177bdfcda08a146f0b1394ebbc7ef94b7115a4f5cf9e7f0a0323c90",
+    "note": "The policies aws_select_check_messages on public.check_messages and aws_select_check_message_reads on public.check_message_reads are PERMISSIVE FOR SELECT TO authenticated USING (public.aws_can_access_check_non_partner(check_id)), each with the file's comment; public.get_check_unread_counts() exists as the file defines it (sql, STABLE, SECURITY DEFINER, search_path = public, RETURNS TABLE(check_id uuid, unread_count bigint, last_message_at timestamp with time zone)), EXECUTE checksops and the owner. SQL 126's other twelve functions unchanged. No table, column, constraint, index, trigger, other function, other policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql189', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 24ffe1b03177bdfcda08a146f0b1394ebbc7ef94b7115a4f5cf9e7f0a0323c90."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 189 (choice sql189-internal-check-messages-owner-only) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql189-internal-check-messages-owner-only-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

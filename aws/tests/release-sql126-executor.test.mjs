@@ -171,14 +171,17 @@ test('pin: SQL 126 staging-authorized from its read-live, code-derived, selectab
   assert.equal(spec.runs_before, undefined);
   assert.equal(spec.supersedes, undefined);
   assert.equal(spec.refuse_after, undefined);
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
-    || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
-  // No other release migration creates, replaces or drops one of the thirteen.
+  // SQL 189 supersedes SQL 126 and depends on it (public.get_check_unread_counts() replaced in place,
+  // aws/tests/release-sql189-executor.test.mjs); nothing refuses after SQL 126.
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)), ['sql189']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql189']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)), []);
+  // No other release migration creates, replaces or drops one of the thirteen, except SQL 189 for the one function it
+  // replaces.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...other.functions.map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
-    assert.deepEqual(touched.filter((identity) => SQL126_IDENTITIES.includes(identity)), [], key);
+    assert.deepEqual(touched.filter((identity) => SQL126_IDENTITIES.includes(identity)), key === 'sql189' ? ['public.get_check_unread_counts()'] : [], key);
   }
   const prod = productionPin();
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
