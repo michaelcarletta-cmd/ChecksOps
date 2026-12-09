@@ -1,8 +1,8 @@
 {
   "id": "sql190-check-access-non-partner-production-apply",
   "migration": "sql190",
-  "authorization": "Owner approved 2026-12-09 (the owner's words: \"Start SQL 190 (a new migration PR that adds public.aws_can_access_check_non_partner(uuid); nothing applied\", \"Mark PR 2292 ready and merge it into main\", \"Push branch claude/sql190-tooling and open a draft PR for it\", \"Mark PR 2293 ready and merge it into main\", \"Run the staging executor deploy of main commit c98b80d (expected live code 54KWQ71rp14iXFZNlzs6W74gZC2fcywN3R5dVAOMTOs=), then the staging read-live for SQL 190\", \"Open the SQL 190 staging pin PR (branch claude/sql190-staging-pin, records live 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a, sets staging execute: true\", \"Mark PR 2295 ready and merge it into main when green\", \"Run the staging executor deploy of main commit 4d9b4e0 (expected live code SLvpKBBaOBKDc+tARmeXPto+HFI8P/d8mPaFEuXC3+8=), then the staging read-live for SQL 190, then the staging apply of SQL 190 if that read shows 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a with no precondition failures\", \"Run the staging read-live for SQL 190 again to confirm it now shows already applied\", \"Run the read-only production inspect for SQL 190\" and, approving this pin change, \"Open the SQL 190 production pin PR\", none of them the run-time words for a production apply run; the change itself is reviewed and merged by the owner): production apply of SQL 190 after the staging apply below (production 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a -> f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798); execute true takes effect only when the owner reviews and merges this change. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-09; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 190 production pin change in the words recorded before (\"Start SQL 190 (a new migration PR that adds public.aws_can_access_check_non_partner(uuid); nothing applied\", \"Mark PR 2292 ready and merge it into main\", \"Push branch claude/sql190-tooling and open a draft PR for it\", \"Mark PR 2293 ready and merge it into main\", \"Run the staging executor deploy of main commit c98b80d (expected live code 54KWQ71rp14iXFZNlzs6W74gZC2fcywN3R5dVAOMTOs=), then the staging read-live for SQL 190\", \"Open the SQL 190 staging pin PR (branch claude/sql190-staging-pin, records live 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a, sets staging execute: true\", \"Mark PR 2295 ready and merge it into main when green\", \"Run the staging executor deploy of main commit 4d9b4e0 (expected live code SLvpKBBaOBKDc+tARmeXPto+HFI8P/d8mPaFEuXC3+8=), then the staging read-live for SQL 190, then the staging apply of SQL 190 if that read shows 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a with no precondition failures\", \"Run the staging read-live for SQL 190 again to confirm it now shows already applied\", \"Run the read-only production inspect for SQL 190\" and \"Open the SQL 190 production pin PR\"; the change merged as #2296 on \"Mark PR 2296 ready and merge it into main when green\") on the staging apply run 48211686473 (9b4e0b87 -> f23842df), and the one apply run recorded in applied (workstream prod-sql190-check-access-non-partner-20261209, from main 8b30d8f7, the merge of #2296) in the owner's message \"Run the SQL 190 production apply\", which was passed to it verbatim as the approval statement. That approval covered that one run only. The record-and-retire change was opened on the owner's \"Open the SQL 190 production record PR\".",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -60,5 +60,266 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48211686473",
     "basis": "Guarded staging SQL executor apply of sql190-check-access-non-partner, run 48211686473 (2026-12-09, main 4d9b4e0a, wave 81, staging pin PR #2295 merged to main as 4d9b4e0a), under the owner's \"Run the staging executor deploy of main commit 4d9b4e0 (expected live code SLvpKBBaOBKDc+tARmeXPto+HFI8P/d8mPaFEuXC3+8=), then the staging read-live for SQL 190, then the staging apply of SQL 190 if that read shows 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a with no precondition failures\", on the executor deployed by run 48210618827 after executor inspect run 48209850670 (CodeSha256 SLvpKBBaOBKDc+tARmeXPto+HFI8P/d8mPaFEuXC3+8= before, 1rfA/3snTFnVGbOqbdCcxBizTRBKuNipGHq+6YR2gt8= after), from the staging pre-state read by read-live run 48211269787 (9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a, already_applied false, precondition_failures [], pin_executable true, apply_preconditions_met true) and earlier by read-live run 48207281539: receipt result applied, before 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a, after f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798 == intended. Read-live run 48212210005 (2026-12-09, main 4d9b4e0a) then reported already_applied true, precondition_failures [], live f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798. Staging's pre-state is production's (the function absent, the live check read rule aws/rls 34's; 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql190-executor.test.mjs (through the executor) and aws/tests/sql190-check-access-non-partner-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-09",
+    "result": "applied",
+    "source_commit": "8b30d8f78406af4a4a5bf98a023846582692cef1",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-8b30d8f78406af4a4a5bf98a023846582692cef1.tar.gz",
+      "sha256": "9201002a8d94ac11405ef97040053ae132cc7e6c0dbb86d2b72596cd407ef151"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql190-check-access-non-partner-20261209",
+    "one_use_id": "sql190-prod-1b1f9234-33a6-48f4-80af-881ebba91170",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Run the SQL 190 production apply",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql190; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "check_access_rule_is_rls34": 1,
+        "check_access_non_partner_absent_or_replaceable": 1
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_can_access_check_non_partner(uuid)",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_can_access_check_non_partner(uuid)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "check_access_rule_is_rls34": 1,
+          "check_access_non_partner_absent_or_replaceable": 1
+        }
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 8b30d8f78406af4a4a5bf98a023846582692cef1 (production-sql-one-shot ef0d4d7c-f688-4170-85b9-983b80117fd4, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 8b30d8f78406af4a4a5bf98a023846582692cef1 (production-sql-one-shot ef0d4d7c-f688-4170-85b9-983b80117fd4, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 8b30d8f78406af4a4a5bf98a023846582692cef1 (production-sql-one-shot ef0d4d7c-f688-4170-85b9-983b80117fd4, node --test)"
+      }
+    },
+    "one_shot_run_id": "ef0d4d7c-f688-4170-85b9-983b80117fd4",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql190_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql190",
+      "workstream": "prod-sql190-check-access-non-partner-20261209",
+      "commit": "8b30d8f78406af4a4a5bf98a023846582692cef1",
+      "sql_file": "aws/workflows/sql/190_check_access_non_partner.sql",
+      "before_hash": "9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a",
+      "after_hash": "f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798",
+      "release_sql_inspect": {
+        "live_definition_sha256": "f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_can_access_check_non_partner(uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_can_access_check_non_partner(uuid)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "check_access_rule_is_rls34": 1,
+          "check_access_non_partner_absent_or_replaceable": 1
+        }
+      },
+      "unrelated_catalog_sha256": "8e215e094b7698c31554251e61781fbd8e5060587cc995aae088f08c492bc01d",
+      "unrelated_catalog_counts": {
+        "relations": 936,
+        "columns": 3684,
+        "constraints": 2387,
+        "policies": 482,
+        "functions": 1441,
+        "indexes": 687,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 199,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48211686473",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "check_access_rule_is_rls34": 1,
+        "check_access_non_partner_absent_or_replaceable": 1
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_can_access_check_non_partner(uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_can_access_check_non_partner(uuid)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "check_access_rule_is_rls34": 1,
+          "check_access_non_partner_absent_or_replaceable": 1
+        }
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 48215473311 (staged main 8b30d8f78406af4a4a5bf98a023846582692cef1; TARBALL_SHA256 9201002a8d94ac11405ef97040053ae132cc7e6c0dbb86d2b72596cd407ef151, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "8140d23c8017eed04d5dc5e3c4ec9835c05b568e4d8debb0040f152f3dc7a415",
+    "migration_source_sha256_note": "The one-shot source step checked the pinned migration file in the tarball against source_sha256 (step source ok; migration_matches_pin true).",
+    "inspect_ssm_command_id": "0c595625-e7e0-495b-85a0-65e53f9b7a20",
+    "apply_ssm_command_id": "2fd113da-58f1-455e-a178-db755a0ff031",
+    "manifest_sha256": "1e5fd18e7656d7888dbcfd8423e5b0a8bb9f66de162288734643cbb022e57aaa",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 83696b315fc7fd1142036b3b53dff16fe60cd5d5e730c825da98d8ebcbf55838 of its compact JSON, key order as printed, computed on the run's SSM output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the two SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Recorded from the apply command's SSM output (20067 characters, under the 24000-character limit, so not truncated; sha256 3370ae6caa19d2bcd8d4f18d45cc632109ae24c5411ffa1df8b0abac2246aa0d). Pre-apply inspect: one-shot --phase inspect SSM 0c595625-e7e0-495b-85a0-65e53f9b7a20 (AWS-RunShellScript, Success, 2026-12-09T02:46:13Z to 02:46:26Z, run 484c0185-db10-4016-b09e-4a6f81325558, approval statement the owner's same words, steps pin, source, inspect and contracts ok, nothing written) read live 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a (live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures []); the apply command (SSM 2fd113da-58f1-455e-a178-db755a0ff031, Success, 2026-12-09T02:46:47Z to 02:47:00Z) was sent only after that result was read and checked. A separate read-only --inspect of the tool afterwards (SSM 9761717b-56bd-47b3-8f43-70e2ed46079a, Success, 02:47:05Z to 02:47:09Z) read live f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798, already_applied true, precondition_failures []. Source staged by transfer run 48215473311 (main 8b30d8f78406af4a4a5bf98a023846582692cef1, the merge of #2296; TARBALL_SHA256 9201002a8d94ac11405ef97040053ae132cc7e6c0dbb86d2b72596cd407ef151; the tarball passed sha256sum -c on the runner before each command and SOURCE_COMMIT matched). Runner: found stopped with no command pending or in progress; started 02:45:50Z for the inspect, the apply and the post-apply inspect; stopped afterwards (read as stopped at 02:47:30Z). Production acceptance: not reported by the owner when this was recorded. Not verified: no query was run through aws_can_access_check_non_partner or aws_can_access_check after the apply; that public.aws_can_access_check answers the same before and after rests on its body being aws/rls 34's (check_access_rule_is_rls34 1) and on the PostgreSQL 16 tests, not on a production read of rows. SQL 189, which uses the function, is not applied."
+  },
+  "production_evidence": {
+    "2026-12-09 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql190-check-access-non-partner-20261209, main 8b30d8f7 (tarball 9201002a…, transfer run 48215473311, migration source 8140d23c… == pin), owner-approved run (approval statement \"Run the SQL 190 production apply\"), pre-apply --phase inspect SSM 0c595625-e7e0-495b-85a0-65e53f9b7a20 (live 9b4e0b87…, live_matches_expected true, precondition_failures []), apply SSM 2fd113da-58f1-455e-a178-db755a0ff031 (Success, 02:46:47Z to 02:47:00Z), run_id ef0d4d7c-f688-4170-85b9-983b80117fd4, one_use_id sql190-prod-1b1f9234-33a6-48f4-80af-881ebba91170: all 11 steps ok; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok (see applied.contract_results); 9b4e0b87… -> f23842df…, result applied; post-apply inspect already_applied true, precondition_failures [], the function aws_can_access_check_non_partner(uuid) intended (EXECUTE authenticated, checksops and the owner); a separate read-only inspect afterwards (SSM 9761717b-56bd-47b3-8f43-70e2ed46079a) read the same. The SSM output was not truncated (20067 characters). The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
