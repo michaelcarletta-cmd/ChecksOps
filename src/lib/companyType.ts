@@ -31,6 +31,15 @@ export function outstandingShowDeductible(stored: string | null | undefined, com
   return normalizeCompanyType(companyType) !== "public_adjuster";
 }
 
+/**
+ * Whether staff see if the deductible has been collected (owner 2026-12-09: "Public adjusters do not need to
+ * track if the deductible has been paid that is for contractors" and "Public adjusters should not see it but
+ * should be able to add it to the ledger still"). The deductible amount itself stays editable, and the
+ * homeowner's own page is unchanged ("Homeowner should be able to see and track it").
+ */
+export const tracksDeductibleCollection = (companyType: unknown): boolean =>
+  normalizeCompanyType(companyType) !== "public_adjuster";
+
 /** Where the Outstanding tab keeps this user's own deductible choice in this browser. */
 export const outstandingDeductibleKey = (userId: string | null | undefined) =>
   `checksops.outstanding.showDeductible.${userId ?? "anonymous"}`;
