@@ -60,6 +60,13 @@ test('lambda-config is a registered deployment type and the component carries th
   assert.notEqual(changeSha256({ ...PLAN, set: { ...PLAN.set, NEW_KEY: { from: null, to: 'v2' } } }), hash);
 });
 
+const PARTNER_WEBHOOK_KEYS = ['AWS_PARTNER_WEBHOOK_ENVIRONMENT', 'AWS_PARTNER_WEBHOOK_SENDER_ENABLED'];
+const assertStagingPlansOnlyThePartnerWebhookKeys = () => {
+  const staging = loadConfigPlan(REPO_ROOT, 'staging');
+  assert.deepEqual(Object.keys(staging.set), PARTNER_WEBHOOK_KEYS);
+  assert.deepEqual(staging.unset, {});
+};
+
 test('the committed plan keeps the Moov onboarding flag applies (runs 39594167097, 39594352935) in history', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const expected = {
@@ -173,7 +180,7 @@ test('the committed plan keeps the dead credential-key removals (runs 3965802303
     assert.equal(row.inspect.live_revision_id, want.revision);
     assert.equal(row.inspect.live_variable_count, want.count);
     // The earlier changes stay in history, oldest first.
-    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441']);
+    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441']);
     assert.equal(row.applied.run_id, want.run);
     assert.equal(row.applied.main_commit, 'fdde89459b5fb3a6669427677141ce955eaa9aac');
     assert.equal(row.applied.state, 'VERIFIED');
@@ -249,9 +256,8 @@ test('the committed plan records the production onboarding keys config (run 4110
   // Both values are production KMS key ARNs, never a staging key.
   for (const arn of [documents, pii]) assert.match(arn, /^arn:aws:kms:us-east-1:806168576068:key\/[0-9a-f-]{36}$/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  const staging = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.deepEqual(staging.set, {});
-  assert.deepEqual(staging.unset, {});
+  // (Staging's section now plans the partner webhook sender keys, inspect 48411665091, and nothing of this change.)
+  assertStagingPlansOnlyThePartnerWebhookKeys();
 });
 
 test('the committed plan records production sends on (run 41953736410); production keeps it in history', () => {
@@ -283,9 +289,8 @@ test('the committed plan records production sends on (run 41953736410); producti
   const sendSource = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/production/moov-send.mjs'), 'utf8');
   assert.match(sendSource, /export const sendPostEnabled = \(\) => transferPostEnabled\(\) && flagTrue\('AWS_MOOV_SEND_POST_ENABLED'\);/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  const staging = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.deepEqual(staging.set, {});
-  assert.deepEqual(staging.unset, {});
+  // (Staging's section now plans the partner webhook sender keys, inspect 48411665091, and nothing of this change.)
+  assertStagingPlansOnlyThePartnerWebhookKeys();
 });
 
 test('the committed plan records the staging financial TOTP wrap key (run 40219217811); staging keeps it in history', () => {
@@ -720,13 +725,11 @@ test('the writer refuses a credential that changed since the plan, and its failu
   assert.equal(leaks(plainResult), false);
 });
 
-test('the committed plan records login MFA on in staging (run 42283026717) and starts the next change empty', () => {
+test('the committed plan records login MFA on in staging (run 42283026717); staging keeps it in history', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
-  const section = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.equal(section.status, 'applied');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
-  const row = raw.environments.staging;
+  // The partner webhook sender plan (inspect 48411665091) moved it into history[4] verbatim.
+  const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[4] };
+  assert.deepEqual(Object.keys(raw.environments.staging.history[4]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.equal(row.inspect.run_id, '42281613835');
   assert.equal(row.inspect.main_commit, '1965d9570aaa1ada0514aa74fcea1aa08a5767de');
@@ -770,14 +773,14 @@ test('the committed plan records login MFA on in production (run 42293184319); p
   assert.equal(row.applied.run_id, '42293184319');
   assert.equal(row.applied.main_commit, 'b83f21140881c5f0b7e79ecae58dc80cf7f85a09');
   assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO PRODUCTION');
-  assert.equal(row.applied.staging_acceptance, raw.environments.staging.applied.run_url);
+  assert.equal(row.applied.staging_acceptance, raw.environments.staging.history[4].applied.run_url);
   assert.equal(row.applied.state, 'VERIFIED');
   assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
   assert.equal(row.applied.revision_id_after, 'eb9f5362-3171-41d0-9343-e6074c1885e9');
   assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
   assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
   // The same switch staging turned on, and nothing else.
-  assert.deepEqual(row.applied.applied_change, raw.environments.staging.applied.applied_change);
+  assert.deepEqual(row.applied.applied_change, raw.environments.staging.history[4].applied.applied_change);
   // The recorded change hash is the one the run's receipt owned.
   assert.equal(changeSha256({ function_name: row.function_name, ...row.applied.applied_change }), row.applied.change_sha256);
 });
@@ -829,9 +832,8 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
-  const staging = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.deepEqual(staging.set, {});
-  assert.deepEqual(staging.unset, {});
+  // (Staging's section now plans the partner webhook sender keys, inspect 48411665091, and nothing of this change.)
+  assertStagingPlansOnlyThePartnerWebhookKeys();
 });
 
 test('the committed plan records the push sender on in production (run 47245047934)', () => {
@@ -901,7 +903,53 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.match(apns, /production: 'checksops\/production\/apns'/);
   // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
   for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  const staging = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.deepEqual(staging.set, {});
-  assert.deepEqual(staging.unset, {});
+  // (Staging's section now plans the partner webhook sender keys, inspect 48411665091, and nothing of this change.)
+  assertStagingPlansOnlyThePartnerWebhookKeys();
+});
+
+test('the committed plan accepts the partner webhook sender flags for staging (inspect 48411665091), planning only', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'staging');
+  const row = raw.environments.staging;
+  // Accepted from the inspect, not applied: the apply needs the owner's exact phrase.
+  assert.equal(section.status, 'accepted');
+  assert.equal(row.applied, undefined);
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.deepEqual(section.set, {
+    AWS_PARTNER_WEBHOOK_ENVIRONMENT: { from: null, to: 'staging' },
+    AWS_PARTNER_WEBHOOK_SENDER_ENABLED: { from: null, to: 'true' },
+  });
+  assert.deepEqual(section.unset, {});
+  assert.equal(row.history.length, 5);
+  assert.equal(row.inspect.run_id, '48411665091');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48411665091');
+  assert.equal(row.inspect.main_commit, '338e3d1ef7f1f4a1b3852f899cc39b937c0d9063');
+  assert.equal(row.inspect.live_revision_id, 'e541441d-2efe-4a01-930b-eeb96a3bcc02');
+  assert.equal(row.inspect.live_code_sha256, 'VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=');
+  assert.equal(row.inspect.live_configuration_sha256, '784750fbeaacddd60d2eb415a96be96871b279cf39f4ecb35b6df6808108fc03');
+  assert.equal(row.inspect.live_variable_count, 46);
+  for (const evidence of ['Build the webhook sender next', 'If that\'s next then yes', 'Start enable flag', '148688664587', 'PENDING_PLAN', '48383258836', '#2318', '#2319', '2901c9da-46b6-4f57-a0e2-bc5109503054', 'partner_webhook_sender_disabled', 'does not trace', 'APPLY API CONFIGURATION TO STAGING', 'Planning only until applied', 'Not verified by this record', 'Production is not touched', 'history[4]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The live package is the one the sixteenth staging rebuild's apply recorded.
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  assert.equal(rebuild.applied.run_id, '48383258836');
+  assert.equal(row.inspect.live_code_sha256, rebuild.applied.code_sha256_after);
+  assert.equal(row.inspect.live_revision_id, rebuild.applied.revision_id_after);
+  // The switches the sender reads: only the string "true" turns it on, and "staging" names the staging secret.
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/partner-webhook-sender.mjs'), 'utf8');
+  assert.match(source, /export const partnerWebhookSenderEnabled = \(\) => String\(process\.env\.AWS_PARTNER_WEBHOOK_SENDER_ENABLED \|\| ''\) === 'true';/);
+  assert.match(source, /export const partnerWebhookSecretId = \(\) => PARTNER_WEBHOOK_SECRET_IDS\[String\(process\.env\.AWS_PARTNER_WEBHOOK_ENVIRONMENT \|\| ''\)\] \|\| null;/);
+  // With neither key live the plan is READY; with both set it is ALREADY_ACCEPTED; another live value is a collision.
+  const ready = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: { KEEP: '1' } });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'staging', AWS_PARTNER_WEBHOOK_SENDER_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'production' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+  // Production's section does not list either key.
+  const production = loadConfigPlan(REPO_ROOT, 'production');
+  for (const key of PARTNER_WEBHOOK_KEYS) assert.equal(production.set[key], undefined, key);
 });
