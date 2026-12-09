@@ -76,6 +76,20 @@ Expected: `BEFORE: policy absent`, `LIVE MATCHES AFTER`, then `GetSecretValue al
 After it is applied, tell Claude: a read-only check re-reads the policy and CloudTrail `PutRolePolicy`, and a record PR
 adds the result here.
 
+**Applied (2026-12-09), by the owner from the Ubuntu terminal as `michael-admin`** (owner: "Policy applied").
+
+- CloudTrail `PutRolePolicy` on `checksops-staging-ApiFunctionRole-7E7XRyLe3nyi`, policy
+  `PartnerWebhookSigningSecretRead`, 2026-12-09T21:26:17Z, user `michael-admin`, event
+  `2901c9da-46b6-4f57-a0e2-bc5109503054`, no error. It is the only `PutRolePolicy` since 21:00Z.
+- Read-only check afterwards (2026-12-09): `GetRolePolicy` for `PartnerWebhookSigningSecretRead` equalled
+  `staging-after.json`; the role's other inline policies are the 13 in `staging-before-2026-12-09.json` (14 in all).
+- `SimulatePrincipalPolicy` on the role: `GetSecretValue` `allowed` on this secret; `PutSecretValue`, `DeleteSecret` and
+  `DescribeSecret` `implicitDeny` on it; all four `implicitDeny` on a production `partner-webhook-signing` secret.
+- The secret is unchanged: one version, `49e8f4c1-e63c-4751-9c12-9e7100f19c4b` (`AWSCURRENT`), and `LastAccessedDate`
+  empty, so nothing has read it yet.
+- Not verified by this record: the owner's terminal output was not pasted. The sender is still off: no schedule, no
+  enable flag.
+
 ## Production
 
 Not part of this step. Production gets its own secret, policy document and runbook section after the production
