@@ -65,3 +65,12 @@ test('4 the runbook keeps the step to the staging secret and its read grant', ()
     assert.ok(RUNBOOK.includes(evidence), evidence);
   }
 });
+
+test('5 the runbook records the staging policy as applied, with what the read-only check saw and what it did not', () => {
+  const applied = RUNBOOK.slice(RUNBOOK.indexOf('**Applied (2026-12-09)'), RUNBOOK.indexOf('## Production'));
+  for (const evidence of ['Policy applied', 'equalled\n  `staging-after.json`', '14 in all', '`GetSecretValue` `allowed`', before.secret.version_id, '`LastAccessedDate`\n  empty', '2901c9da-46b6-4f57-a0e2-bc5109503054', '2026-12-09T21:26:17Z', 'michael-admin', 'Not verified by this record', 'no schedule, no\n  enable flag']) {
+    assert.ok(applied.includes(evidence), evidence);
+  }
+  // The before file stays the before state.
+  assert.equal(before[`policy_${POLICY}`], 'absent');
+});
