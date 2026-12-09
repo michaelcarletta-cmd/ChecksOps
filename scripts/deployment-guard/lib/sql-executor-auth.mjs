@@ -4547,8 +4547,8 @@ export const AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY = Object.freez
 // public.aws_can_access_check_non_partner(uuid): the ELSE branch of the live public.aws_can_access_check (aws/rls 34),
 // word for word; EXECUTE checksops, authenticated and the owner. SQL 189 needs it (its staging read-live and production
 // inspect of 2026-12-09 reported it missing), so SQL 190 goes before SQL 189. No table, policy, grant or row change; no
-// predecessor, nothing superseded (release-sql-specs.mjs). Pending until a reviewed pin change records a staging
-// read-live (ops/production-sql-190-apply.md).
+// predecessor, nothing superseded (release-sql-specs.mjs). Staging apply authorized (wave 81) from staging read-live
+// run 48207281539: the function absent, equal to the derived absent state (ops/production-sql-190-apply.md).
 export const AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER = Object.freeze({
   key: 'sql190',
   filename: 'aws/workflows/sql/190_check_access_non_partner.sql',
@@ -4556,9 +4556,13 @@ export const AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'd9ca11d45a0814eb3cce3bcd3b85ef3fd5deb74a',
   source_sha256: '8140d23c8017eed04d5dc5e3c4ec9835c05b568e4d8debb0040f152f3dc7a415',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-09: staging apply (wave 81) from staging read-live run 48207281539',
+  execute: true,
+  // Staging read-live run 48207281539 (main c98b80da, executor deploy run 48206814286 after inspect run 48206073541):
+  // already_applied false, precondition_failures [], the function absent, both counts 1 (the live
+  // public.aws_can_access_check is aws/rls 34's), check_intake_items reachable. Equal to the derived absent state,
+  // releaseStateHash('sql190', {}).
+  expected_live_definition_sha256: '9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a',
   // Code-derived: releaseIntendedHash('sql190', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798',
   // The one function the file creates.
