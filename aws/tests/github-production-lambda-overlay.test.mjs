@@ -14548,7 +14548,7 @@ test('Remove bank account API (2026-12-09, planning only): handlers.mjs and cata
     assert.equal(applied.live_sha256, applied.accepted_sha256, name);
     assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
     assert.equal(bankRemoveMain(name), entry.live_sha256, name);
-    assert.match(BANK_REMOVE.notes, new RegExp(`${name.replace(/[./]/g, '\\$&')} ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
+    assert.ok(BANK_REMOVE.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
     // The row: main's bytes accepted, the applied bytes expected, the hold kept.
     const before = PLAN_PRE_BANK_REMOVE.members[name];
     assert.deepEqual(before, { ...PLAN.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: PREVIOUS[name] }, name);
