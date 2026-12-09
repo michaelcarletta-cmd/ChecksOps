@@ -127,6 +127,8 @@ test('the workflow starts by hand, from main, in the staging environment, and gi
   assert.equal(workflow.includes('id-token'), false);
   assert.equal(/aws-actions|role-to-assume/.test(workflow), false);
   for (const line of workflow.split('\n').filter((entry) => entry.includes('uses:'))) assert.match(line, /@[0-9a-f]{40}$/, line);
+  const install = workflow.indexOf('npm ci --prefix aws/functions/api');
+  assert.ok(install > 0 && install < workflow.indexOf('node --test aws/tests/partner-api-staging-smoke.test.mjs'), 'the API dependencies are installed before the unit test that loads them');
   const script = read('scripts/partner-api-staging-smoke.mjs');
   assert.equal(/console\.(log|error)\([^)]*\bkey\b/.test(script), false);
   assert.equal(script.includes('upload.url}'), false);
