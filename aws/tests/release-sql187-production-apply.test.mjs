@@ -284,9 +284,9 @@ test('order: no predecessor, supersedes nothing; four tables, sixteen functions 
   // validator's production overlay is held until SQL 187's production record.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL187_FILE], undefined);
-  // (The partner API routes plan, 2026-12-08, planning only, adds partner-api.mjs, which calls SQL 187's functions: held on it
-  // the same way. Recording SQL 187 in sql_prerequisites is its own change.)
-  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL187_FILE), ['db-readonly-validate.mjs', 'partner-api.mjs']);
+  // (The partner API routes plan, 2026-12-08, planning only, adds partner-api.mjs and partner-connections.mjs, which call SQL
+  // 187's functions: held on it the same way. Recording SQL 187 in sql_prerequisites is its own change.)
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL187_FILE), ['db-readonly-validate.mjs', 'partner-api.mjs', 'partner-connections.mjs']);
   const staging187 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL187_FILE];
   assert.equal(staging187.verified_live, true);
   assert.match(staging187.evidence, /run 47923346574/);
