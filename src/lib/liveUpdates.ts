@@ -72,6 +72,7 @@ export const SIGNALLING_FUNCTIONS: ReadonlySet<string> = new Set([
   "homeowner-ledger-upload",
   "homeowner-upload-check",
   "moov-bank-account-add",
+  "moov-bank-account-remove",
   "moov-disburse",
   "moov-invoice",
   "moov-micro-deposit-confirm",

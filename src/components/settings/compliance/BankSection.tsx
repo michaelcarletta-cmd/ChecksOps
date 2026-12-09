@@ -5,6 +5,8 @@ import { Landmark, Plus } from "lucide-react";
 import { MoovBankLink } from "@/components/payments/MoovBankLink";
 import { MicroDepositVerification } from "@/components/payments/MicroDepositVerification";
 import { bankVerificationState, type OnboardingBank } from "@/lib/payments/moovOnboarding";
+import { canRemoveBank } from "@/lib/payments/moovBankRemove";
+import { RemoveBankButton } from "@/components/settings/compliance/RemoveBankButton";
 
 interface Props {
   tenantId: string;
@@ -15,7 +17,10 @@ interface Props {
   onChanged: () => void | Promise<unknown>;
 }
 
-/** Settlement bank: add via moov-bank-account-add, then verify with micro-deposits. */
+/**
+ * Settlement bank: add via moov-bank-account-add, then verify with micro-deposits. A bank that is not verified yet can be
+ * removed (moov-bank-account-remove), so one entered with the wrong details is entered again; a verified bank cannot.
+ */
 export function BankSection({ tenantId, banks, environment, readOnly, accountConnected, onChanged }: Props) {
   const [adding, setAdding] = useState(false);
 
@@ -37,7 +42,7 @@ export function BankSection({ tenantId, banks, environment, readOnly, accountCon
                   Routing {b.routing_masked ?? "on file"}{b.status ? ` · ${b.status}` : ""}
                 </div>
               </div>
-              <div className="shrink-0">
+              <div className="flex shrink-0 flex-col items-end gap-1">
                 {state === "verified" ? (
                   <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-500">Verified</Badge>
                 ) : readOnly ? (
@@ -52,6 +57,9 @@ export function BankSection({ tenantId, banks, environment, readOnly, accountCon
                     environment={environment}
                     onVerified={() => onChanged()}
                   />
+                )}
+                {canRemoveBank(b, readOnly) && (
+                  <RemoveBankButton tenantId={tenantId} paymentMethodId={b.id} last4={b.last4} onRemoved={() => onChanged()} />
                 )}
               </div>
             </div>
