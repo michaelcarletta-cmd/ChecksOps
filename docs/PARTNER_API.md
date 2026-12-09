@@ -3,8 +3,8 @@
 For developers of a partner system (ClaimTitan first) that files insurance claim checks into ChecksOps for a
 company and follows what happens to them.
 
-Status: available on **staging**. Not yet available in production. Webhook delivery is not built yet; follow
-checks by polling the events route.
+Status: available on **staging**. Not yet available in production. Webhook delivery is not switched on yet;
+follow checks by polling the events route.
 
 ## What it does
 
@@ -194,7 +194,53 @@ Event types:
 **To follow checks:** store `last_sequence` from each answer and pass it as `after` on the next request. When
 an answer has fewer events than `limit`, you are up to date; poll again later (once a minute is plenty). Each
 event has a unique `id`; an event is never changed after it is written. `delivery_status` concerns webhook
-delivery, which is not available yet, and can be ignored.
+delivery, which is not switched on yet, and can be ignored.
+
+## Webhooks (built, not yet switched on)
+
+Webhook delivery is written but is not running in any environment yet; until we tell you it is on, follow
+checks by polling the events route. This section describes what your endpoint will receive, so you can build
+it now.
+
+When a connection has a webhook address (an `https://` address you give us; we set it on your key), each
+event is sent to it as one request:
+
+```http
+POST <your webhook address>
+Content-Type: application/json
+User-Agent: ChecksOps-Webhooks/1
+ChecksOps-Signature: t=1796817600,v1=5f2b…
+ChecksOps-Event-Id: 6c1d5a0e-…
+ChecksOps-Event-Type: check.read
+ChecksOps-Delivery-Attempt: 1
+
+{"id":"6c1d5a0e-…","sequence":42,"type":"check.read","created_at":"2026-12-09T15:04:05.000Z","payload":{…}}
+```
+
+The body is the event exactly as `GET /partner/v1/events` lists it, without `delivery_status`.
+
+**Answer with any 2xx status within 8 seconds** to accept the event. Anything else (another status, a
+redirect, a timeout, a connection error) counts as not delivered, and the event is sent again after 1, 5 and
+30 minutes, then 2, 6, 12 and 24 hours: 8 attempts in all. After that it is marked failed and is not sent
+again; it stays in the events route. Redirects are not followed.
+
+**Verify the signature.** With your key we give you a webhook signing secret (it starts with `whsec_`).
+`ChecksOps-Signature` carries `t`, the time of sending in Unix seconds, and `v1`, the hex HMAC-SHA256 of
+`<t>.<raw request body>` keyed with that secret. Compute it over the body bytes as received, compare in
+constant time, and refuse a request whose `t` is more than five minutes from your clock.
+
+```js
+const [t, v1] = header.split(',').map((part) => part.split('=')[1]);
+const expected = crypto.createHmac('sha256', signingSecret).update(`${t}.${rawBody}`).digest('hex');
+const ok = v1.length === expected.length && crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected));
+```
+
+**Expect repeats and reordering.** An event can arrive more than once (use `id` to ignore one you have
+already handled) and a retried event can arrive after a later one (use `sequence` for the order). The events
+route remains the complete record: after an outage, read it from your last `sequence`.
+
+**Your address must be reachable from the public internet.** A host that resolves to a private, loopback or
+link-local address is refused, and the address must not carry a username or password.
 
 ## Errors
 
@@ -242,7 +288,7 @@ curl "$BASE/partner/v1/events?after=0" -H "Authorization: Bearer $CHECKSOPS_KEY"
 
 ## Not in version 1
 
-- Webhooks. Events are recorded and will be delivered to a webhook address in a later release; until then,
-  poll `GET /partner/v1/events`.
+- Webhook delivery. It is built (see Webhooks above) but not switched on; until then, poll
+  `GET /partner/v1/events`.
 - Changing or deleting a check, or attaching other documents to it.
 - Reading checks that were not filed with the key.
