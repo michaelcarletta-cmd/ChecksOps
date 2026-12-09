@@ -1,0 +1,82 @@
+# Partner webhook signing key: let the staging API role read one Secrets Manager secret
+
+**Why.** The partner webhook sender (`aws/functions/api/partner-webhook-sender.mjs`, live on staging since rebuild apply
+48383258836, switched off) signs every webhook with a per-partner secret derived from one master key per environment,
+held only in AWS Secrets Manager:
+
+    checksops/<env>/partner-webhook-signing        JSON {"signing_key": "<at least 32 characters>"}
+
+The owner, 2026-12-09, asked what is next after the staging rebuild and, told it is switching the sender on in staging
+beginning with the signing secret: "If that's next then yes".
+
+**This step is the staging secret and its IAM read grant only.** The once-a-minute schedule and the enable flag
+(`AWS_PARTNER_WEBHOOK_SENDER_ENABLED`, `AWS_PARTNER_WEBHOOK_ENVIRONMENT`) are separate steps. Until both exist the
+sender answers 403 `partner_webhook_sender_disabled` and sends nothing. Production is not touched.
+
+## The secret (created 2026-12-09)
+
+`checksops/staging/partner-webhook-signing` did not exist (`DescribeSecret` `ResourceNotFoundException`). It was created
+by the operator session on the owner's go-ahead with one `secretsmanager:GetRandomPassword` (64 characters, no
+punctuation) passed straight into one `secretsmanager:CreateSecret`; the value was never returned, printed or read back.
+
+- ARN `arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/partner-webhook-signing-OakbOZ`
+- version `49e8f4c1-e63c-4751-9c12-9e7100f19c4b` (`AWSCURRENT`), created 2026-12-09T21:11:02.375Z
+- default `aws/secretsmanager` key (no extra KMS grant); tags `checksops:environment=staging`,
+  `checksops:purpose=partner-webhook-signing`
+
+Replacing the key changes every partner's signing secret in staging at once. Do it only on purpose, as a new secret
+version, never by deleting the secret.
+
+## The IAM change
+
+**Evidence (read-only, 2026-12-09).** `iam:SimulatePrincipalPolicy` on
+`checksops-staging-ApiFunctionRole-7E7XRyLe3nyi` for `GetSecretValue`, `DescribeSecret`, `CreateSecret` and
+`PutSecretValue` on the secret's path: `implicitDeny` for all four, and the role has no policy named
+`PartnerWebhookSigningSecretRead`. Recorded in `ops/partner-webhook-signing-iam/staging-before-2026-12-09.json` with the
+role's 13 inline policy names. `iam:SimulateCustomPolicy` on `staging-after.json`: `GetSecretValue` is `allowed` on this
+secret; `PutSecretValue`, `DescribeSecret` and `DeleteSecret` are `implicitDeny` on it; all four are `implicitDeny` on a
+production `partner-webhook-signing` secret and on `checksops/staging/providers`.
+
+**The change.** A new inline policy `PartnerWebhookSigningSecretRead` on the staging API role, granting exactly
+`secretsmanager:GetSecretValue` on exactly this secret's ARN. No wildcard, no write, no delete, no other secret, no
+existing policy edited, nothing else changes (no Lambda, SQL, bucket or key).
+
+| environment | role | secret | policy document |
+|---|---|---|---|
+| staging | `checksops-staging-ApiFunctionRole-7E7XRyLe3nyi` | `checksops/staging/partner-webhook-signing-OakbOZ` | `ops/partner-webhook-signing-iam/staging-after.json` |
+
+Like `CheckAltTenantFiKeySecrets` (`ops/checkalt-tenant-fi-key-iam.md`), this is a hand-made inline policy: the staging
+SAM stack manages only its own `ApiFunctionRolePolicy0`–`5`, and the deploy role cannot change IAM, so the owner applies
+it.
+
+## Staging
+
+The owner, as `michael-admin`, from an LF checkout of main after this PR merges. Sign in first if needed
+(`aws sso login`, then `aws sts get-caller-identity`). Paste as one block; it stops at the first problem.
+
+```bash
+cd /home/carle/ChecksOps && git checkout main && git pull --ff-only && bash -euo pipefail -c '
+ROLE=checksops-staging-ApiFunctionRole-7E7XRyLe3nyi
+SECRET=arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/partner-webhook-signing-OakbOZ
+if aws iam get-role-policy --role-name "$ROLE" --policy-name PartnerWebhookSigningSecretRead >/dev/null 2>&1; then echo "STOP: PartnerWebhookSigningSecretRead already exists"; exit 1; fi
+echo "BEFORE: policy absent"
+aws iam put-role-policy --role-name "$ROLE" --policy-name PartnerWebhookSigningSecretRead --policy-document file://ops/partner-webhook-signing-iam/staging-after.json
+aws iam get-role-policy --role-name "$ROLE" --policy-name PartnerWebhookSigningSecretRead --query PolicyDocument --output json > /tmp/partner-webhook-live.json
+diff <(python3 -m json.tool --sort-keys /tmp/partner-webhook-live.json) <(python3 -m json.tool --sort-keys ops/partner-webhook-signing-iam/staging-after.json)
+echo "LIVE MATCHES AFTER"
+aws iam simulate-principal-policy --policy-source-arn "$(aws iam get-role --role-name "$ROLE" --query Role.Arn --output text)" --action-names secretsmanager:GetSecretValue secretsmanager:PutSecretValue secretsmanager:DeleteSecret --resource-arns "$SECRET" --query "EvaluationResults[].[EvalActionName,EvalDecision]" --output text'
+```
+
+Expected: `BEFORE: policy absent`, `LIVE MATCHES AFTER`, then `GetSecretValue allowed`, `PutSecretValue implicitDeny`,
+`DeleteSecret implicitDeny`. Nothing reads the secret until the sender is enabled and scheduled.
+
+**Rollback (staging).**
+`aws iam delete-role-policy --role-name checksops-staging-ApiFunctionRole-7E7XRyLe3nyi --policy-name PartnerWebhookSigningSecretRead`
+
+After it is applied, tell Claude: a read-only check re-reads the policy and CloudTrail `PutRolePolicy`, and a record PR
+adds the result here.
+
+## Production
+
+Not part of this step. Production gets its own secret, policy document and runbook section after the production
+rebuild, on the owner's go-ahead.
