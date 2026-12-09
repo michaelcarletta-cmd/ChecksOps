@@ -68,6 +68,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>ChecksOps uses Face ID to unlock the app, so only you can open your checks.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>ChecksOps uses the camera to photograph checks and documents you upload.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

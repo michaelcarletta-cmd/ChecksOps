@@ -2,6 +2,7 @@
   "appId": "com.checksops.app",
   "appName": "ChecksOps",
   "webDir": "../dist",
+  "backgroundColor": "#000000",
   "plugins": {
     "CapacitorHttp": {
       "enabled": true

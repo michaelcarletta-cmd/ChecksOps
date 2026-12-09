@@ -15,6 +15,7 @@ import { AwsStagingBanner } from "./components/AwsStagingBanner";
 import { LiveDataRefresh } from "./hooks/useLiveDataRefresh";
 import { RemoteChangeCursor } from "./hooks/useRemoteChangeCursor";
 import { NativePushRegistration } from "./components/NativePushRegistration";
+import { NativeAppGate } from "./components/NativeAppGate";
 
 
 import { isPublicTokenRoute } from "./lib/publicTokenRoutes";
@@ -249,6 +250,7 @@ const App = () => (
           <AuthProvider>
             <RemoteChangeCursor />
             <NativePushRegistration />
+            <NativeAppGate />
             <StepUpProvider>
               <ThemeScope className="app-shell">
                 <AwsStagingBanner />

@@ -13,12 +13,15 @@ import { webViewFetch } from '../../src/lib/webViewFetch.ts';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('the app turns on CapacitorHttp and nothing else changes in its config', () => {
+test('the app turns on CapacitorHttp and nothing else changes in its config but the black background', () => {
   const config = JSON.parse(read('mobile/capacitor.config.json'));
   assert.deepEqual(config, {
     appId: 'com.checksops.app',
     appName: 'ChecksOps',
     webDir: '../dist',
+    // Black behind the web view, so the start goes from the black launch screen to the logo fading
+    // in without a white frame (native-app-lock.test.mjs).
+    backgroundColor: '#000000',
     plugins: { CapacitorHttp: { enabled: true } },
   });
 });
