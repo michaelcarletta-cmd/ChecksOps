@@ -385,3 +385,10 @@ test('the partner document describes the request the sender makes', () => {
   const expected = crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex');
   assert.equal(v1.length === expected.length && crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected)), true);
 });
+
+test('the staging schedule (aws/staging/partner-webhook-send-schedule.yaml) sends an event the sender accepts', () => {
+  const template = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'staging/partner-webhook-send-schedule.yaml'), 'utf8');
+  const event = JSON.parse(template.match(/^\s+Input: '(\{.*\})'$/m)[1]);
+  assert.equal(isPartnerWebhookSendInvocation(event), true);
+  assert.deepEqual(event, { checksops_scheduler: 'eventbridge-scheduler', job: 'partner-webhook-send', rawPath: '/scheduled/partner-webhook-send' });
+});
