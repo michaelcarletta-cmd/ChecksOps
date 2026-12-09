@@ -90,6 +90,7 @@ on:
           - tax-profiles.mjs
           - public-demo-request.mjs
           - partner-api.mjs
+          - partner-connections.mjs
           - external-disbursement.mjs
           - push-register-device.mjs
           - tenant-email-domain.mjs
