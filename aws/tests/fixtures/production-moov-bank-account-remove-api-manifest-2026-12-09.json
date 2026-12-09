@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-moov-bank-account-remove-api",
+  "authorization": "Pending owner review (2026-12-09). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Remove bank account API (owner 2026-12-09, \"Yes, build the remove bank account button\" after asking how a tenant fixes a Moov bank account entered with the wrong details). New function moov-bank-account-remove in the onboarding handler set (providers/onboarding/handlers.mjs) and the provider catalog (providers/catalog.mjs): a tenant member who can submit removes one of the tenant's own settlement banks that is not verified, after the same two-factor step-up as adding a bank (wallet.fund, totp_required). A verified bank is refused (bank_verified, 409), whether ChecksOps or Moov says it is verified, and nothing is deleted. Otherwise DELETE /accounts/{id}/bank-accounts/{bankAccountID} at Moov (a bank Moov no longer has counts as removed), then the payment_provider_methods row is set connection_status disconnected, disconnected_at now and is_default false, and payment_event_log records bank_account.removed with the last four only. No money moves. Staging runs it against the provider sandbox; production only while AWS_MOOV_ONBOARDING_PRODUCTION_ENABLED is true. Both members start from the bytes their 2026-12-07 applied records put live: REPLACE providers/onboarding/handlers.mjs a06bec7e -> f796025e and providers/catalog.mjs ec2e05f8 -> d590d8f2. No member is added; no import is added. No SQL: the writes use the SQL 91 onboarding policies, the SQL 105 grants and SQL 113's disconnected_at. No release-lock change. Not verified by this manifest: a read-only production inspect confirms the live bytes before any apply. Planning only.",
+  "members": {
+    "providers/onboarding/handlers.mjs": {
+      "live_sha256": "a06bec7e5c95177506320fe805984d2f59a364cbc7d94f942a49f0b8fa5bf377",
+      "accepted_sha256": "f796025e61b4c0a23b4137ad9adae4a964d248c49ab864a521c004623613bb02",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-fee-plan-agreement-api-applied-manifest-2026-12-07.json"
+    },
+    "providers/catalog.mjs": {
+      "live_sha256": "ec2e05f8d290f867c0af469184cc813ada5b2cfa3354061d197b54c03b86af41",
+      "accepted_sha256": "d590d8f2b2a166ef1d94d48c3d515a66fb968d33e6b456cd752413602d3c5321",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-fee-plan-catalog-reconciliation-applied-manifest-2026-12-07.json"
+    }
+  }
+}
