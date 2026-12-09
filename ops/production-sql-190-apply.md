@@ -48,9 +48,23 @@ Not changed: `public.aws_can_access_check` and every other function; every polic
 trigger, RLS setting and table grant; no row written or removed by the apply. No API, Lambda or SPA change is part of
 this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`d9ca11d4`).
+**Status:** staging pin execute-authorized (wave 81); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-09).** Run 48207281539 (main `c98b80da`, after executor inspect run 48206073541, which read
+the live executor `54KWQ71rp14iXFZNlzs6W74gZC2fcywN3R5dVAOMTOs=` without main's package, and executor deploy run
+48206814286, which left it at `SLvpKBBaOBKDc+tARmeXPto+HFI8P/d8mPaFEuXC3+8=`), under the owner's "Run the staging
+executor deploy of main commit c98b80d (expected live code 54KWQ71rp14iXFZNlzs6W74gZC2fcywN3R5dVAOMTOs=), then the
+staging read-live for SQL 190": `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, the
+function absent, `check_access_rule_is_rls34` 1 (staging's `public.aws_can_access_check` is `aws/rls 34`'s, by its body
+hash), `check_access_non_partner_absent_or_replaceable` 1, `check_intake_items` reachable. Live
+`9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a`, equal to the derived absent state; intended
+`f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 81) under the owner's "Open the SQL 190 staging pin PR (branch
+claude/sql190-staging-pin, records live 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a, sets staging execute:
+true" (recorded with wave 81 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after
+this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production's own
+`public.aws_can_access_check` has not been read for SQL 190. The staging pin's `commit` and the production pin's
+`staging_pin_commit` name the commit that added the file (`d9ca11d4`).
 
 ## Fingerprint
 

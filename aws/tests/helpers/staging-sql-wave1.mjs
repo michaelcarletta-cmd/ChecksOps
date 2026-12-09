@@ -438,6 +438,13 @@ export const STAGING_WAVE1 = Object.freeze({
   // before it read d1fb8533..., already_applied false; receipt before d1fb8533..., after 87194910... = intended; read-live run
   // 48148962838 already_applied true).
   sql188: Object.freeze({ wave: 80, approved: '2026-12-08', run: '48139192593', live: 'd1fb85338d014922ffcc8ea1def988f96bb704521ac5f6ac85138a17c5e37990', apply_run: '48148194716' }),
+  // Wave 81 (owner approved 2026-12-09: "Run the staging executor deploy of main commit c98b80d (expected live code
+  // 54KWQ71rp14iXFZNlzs6W74gZC2fcywN3R5dVAOMTOs=), then the staging read-live for SQL 190", and "Open the SQL 190 staging pin
+  // PR (branch claude/sql190-staging-pin, records live 9b4e0b87..., sets staging execute: true"): SQL 190, the check read
+  // rule without the partner branch. Read at main c98b80da after executor inspect run 48206073541 and deploy run
+  // 48206814286: already_applied false, precondition_failures [], the function absent, check_access_rule_is_rls34 1,
+  // check_access_non_partner_absent_or_replaceable 1, check_intake_items reachable. Equal to the derived absent state.
+  sql190: Object.freeze({ wave: 81, approved: '2026-12-09', run: '48207281539', live: '9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -449,7 +456,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-80 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-81 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */
