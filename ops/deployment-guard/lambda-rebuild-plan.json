@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "index.mjs": {
           "live_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b",
@@ -1506,7 +1506,26 @@
             "notes": "Fifteenth staging rebuild (the Check Alt tenant FI key API, #2218, and the DB validator SQL 180 trigger fix, #2221). Recorded late, on 2026-12-09, by the sixteenth section's plan from the log of apply run 47657803869 (job 146108169518, every step success) and from nothing else: the section stood as accepted with no apply record until the sixteenth inspect (48377463103) read DEPLOYMENT_COLLISION listed_member_drifted against it, and the owner then said \"Yes, open the single reconcile plan PR\". The owner's words for the apply itself were given to the workstream that ran it and are not quoted here; the run's inputs were mode apply, approved_commit fe1144634 (main), expected_live_code_sha256 V3vw4FDT... (inspect 47650663042) and the phrase DEPLOY FULL API PACKAGE TO STAGING, which the workflow takes exactly. The job's own inspect step read READY for the nine listed members (8 changed, 1 added, 0 removed; live RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, 6795 live members, candidate 967b48af..., 6796 candidate members) and took the lease of workstream github-staging-rebuild-47657803869 (acquired 2026-12-06T13:56:07.918Z). The receipt-gated writer consumed the receipt (MAC a59eb61639563d649f08c9f762b798e2b79605ec72d531348fc72661d0815be7); its immediately_before fingerprint read V3vw4FDT... (RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33), the same as its before fingerprint; its update returned CodeSha256 lntIr/cc... with RevisionId 1afa7411-7dc9-41d5-82a9-0f550d6c376e while LastUpdateStatus was InProgress, and its after fingerprint read lntIr/cc... with RevisionId 0f5bc0a6-fea1-4f9e-bf52-e6f76e7a6e1e, the one this record keeps. variables_sha256 was fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 lntIr/cc..., RevisionId 0f5bc0a6-fea1-4f9e-bf52-e6f76e7a6e1e, 6796 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. The next inspect (47873372553, 2026-12-07, main 030da84f3, read-only) read this same package (lntIr/cc..., 6796 members). Not verified by this record: nothing about the tenant FI key feature in use; the live package has since moved on through other runs (the sixteenth inspect read CodeSha256 q+Oz1+B2..., 6799 members), which this record does not trace."
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "48383258836",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48383258836",
+        "main_commit": "3423be32e979541f433630c430c0115950f232d4",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "q+Oz1+B2st6795xw0zJVL+c1YujMZCDFAYpLrK0FnFI=",
+        "revision_id_before": "e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3",
+        "code_sha256_after": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
+        "revision_id_after": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
+        "candidate_zip_sha256": "56f055acd14b5e0709b22a79c9ce1f165b11983db83122583bdaa5e13053d066",
+        "applied_at": "2026-12-09T19:13:42.456Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Sixteenth staging rebuild (the partner webhook sender, #2311 and #2313), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-09) from main 3423be32e (the merged plan #2314), with expected_live_code_sha256 q+Oz1+B2... (inspect 48377463103). Apply run 48383258836 (job 148586747425): every step success. The job's own inspect step read READY (1 changed: index.mjs; 1 added: partner-webhook-sender.mjs; live CodeSha256 q+Oz1+B2..., 6799 live members, candidate 56f055ac..., 6800 candidate members) and took the lease of workstream github-staging-rebuild-48383258836 (acquired 2026-12-09T19:13:40.618Z). The receipt-gated writer consumed the receipt (MAC 6d2cb6bd9007c99496e5723004cfe02dd9d9c66ef3569618bb0d5494e6841c17); its immediately_before fingerprint read q+Oz1+B2... (RevisionId e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3), the same as its before fingerprint; its update returned CodeSha256 VvBVrNFL... with RevisionId 85e61a41-a409-4b99-809d-6906be45b436 while LastUpdateStatus was InProgress, and its after fingerprint read VvBVrNFL... with RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, the one this record keeps. variables_sha256 was fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 VvBVrNFL... (the base64 of the candidate ZIP's sha256 56f055ac...), 6800 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Not verified by this record: the sender has not been invoked on staging; it stays off (no AWS_PARTNER_WEBHOOK_SENDER_ENABLED, no signing secret, no schedule), so no webhook has been sent; the partner API smoke was not re-run against the new package."
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
