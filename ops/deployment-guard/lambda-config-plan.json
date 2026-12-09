@@ -4,17 +4,8 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
-      "set": {
-        "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
-          "from": null,
-          "to": "staging"
-        },
-        "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "48411665091",
@@ -247,7 +238,40 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "48415859001",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48415859001",
+        "main_commit": "12d3c001cfe417a67a307299daa78147cc97a2d5",
+        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+        "change_sha256": "ccd6303e6fec8cf7cfabacfab02ce7d2eee6a3579afa10b8d7fc941c4b903730",
+        "revision_id_before": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
+        "revision_id_after": "af5994aa-e9b7-43c6-82ad-fd8d3c3d872b",
+        "configuration_sha256_before": "784750fbeaacddd60d2eb415a96be96871b279cf39f4ecb35b6df6808108fc03",
+        "configuration_sha256_after": "37d4adc451fd112ac0a12276c4336254dc4079c2bddac2495311d7566e6a2f8b",
+        "applied_at": "2026-12-09T22:03:03.519Z",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "code_sha256": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
+        "state": "VERIFIED",
+        "notes": "Owner approval, 2026-12-09: asked \"Should I merge PR 2320 now?\", \"Yes\" (#2320 merged as 12d3c001c with 8 of 8 checks green on dea6ad20c); then a first reply \"API CONFIGURATION TO STAGING\" was not passed on because it lacked the leading word, and the owner typed the exact phrase \"APPLY API CONFIGURATION TO STAGING\". A fresh read-only inspect on main 12d3c001c (run 48415255004, job 148701497025, mutation false) read READY on RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, configuration 784750fb..., 46 variables. Apply run 48415859001 (job 148703620405, every step success) preflight read READY on the same RevisionId and configuration, change sha256 ccd6303e..., receipt MAC 66ea38d7d99ae1b247caecb492913f56ac89369b8cae2b0a29954e06fd868630 consumed, the same RevisionId re-read immediately before the write, update RevisionId 0d1e8eed-bd74-4c92-91fc-1cff756ffe97. Verify step VERIFIED (48 variables: 46 + 2 set; both keys already_accepted). CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Read-back after the apply (boto3 GetFunctionConfiguration, the two listed keys only): AWS_PARTNER_WEBHOOK_ENVIRONMENT \"staging\", AWS_PARTNER_WEBHOOK_SENDER_ENABLED \"true\", 48 variables, RevisionId af5994aa-e9b7-43c6-82ad-fd8d3c3d872b, LastUpdateStatus Successful. Not verified by this record: the sender has not been invoked, no webhook has been sent, and no schedule exists, so nothing calls /scheduled/partner-webhook-send yet. Production is not touched. Rollback: a plan with from and to swapped (the sender answers 403 partner_webhook_sender_disabled again at once; no data changes).",
+        "applied_change": {
+          "set": {
+            "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
+              "from": null,
+              "to": "staging"
+            },
+            "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
