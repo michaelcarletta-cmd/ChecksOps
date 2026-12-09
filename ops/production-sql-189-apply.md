@@ -45,7 +45,21 @@ replacement, `releaseSupersededIntendedHash`). SQL 126's own intended value
 SQL 126's pins and its applied record are not changed. No refuse-after marker is added to SQL 126: re-running SQL 126
 after SQL 189 puts back the partner's unread rows (not its reads: the policies stay) until SQL 189 is re-run.
 
-**Status:** staging pin execute-authorized (wave 82); not applied anywhere. The production pin is pending.
+**Status:** withdrawn by the owner on 2026-12-09, never applied anywhere. The staging pin is back to `execute: false`
+with a retirement `authorization`; the production pin stays pending. Nothing replaces it: a partner keeps reading the
+internal messages of a check shared with it (`public.aws_can_access_check`, unchanged).
+
+**Withdrawn (2026-12-09).** After the staging pin was merged (#2298, main `5dcf83d1`), staging executor deploy run
+48221700600 put the package carrying it live (`OlKV+AtvRi9BwBFNF/RL9wxmTLahvtTDeUxQ4CKmc6o=`) and staging read-live run
+48222266564 read `pin_executable` true on the same live value. Before the apply run was started the owner said: "If the
+check is shared the partner company should be able to view those messages", and then: "Option b . The only thing we were
+changing earlier was platform tenant was showing freedom adjustment messages on property pros consulting and now that is
+fixed". No apply run was started, in staging or in production; both databases still hold SQL 126's function and the two
+`aws/rls 12` policies. The staging pin is retired under the owner's "Open the SQL 189 withdraw PR" (`retired` on wave
+82 in `aws/tests/helpers/staging-sql-wave1.mjs`). The file stays in the repository unchanged and must not be applied.
+SQL 190's function stays in both databases and is not touched by this change (`ops/production-sql-190-apply.md`). The
+staging executor still carries the execute-true pin until a guarded deploy of a main
+commit with this change replaces it.
 
 **Earlier reads (2026-12-09), before SQL 190.** Staging read-live run 48198708672 and the read-only production inspect
 SSM `acf60926-21c9-4f13-92db-af90b56a2850` both read live

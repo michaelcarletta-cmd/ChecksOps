@@ -231,7 +231,7 @@ test('order: predecessor SQL 126, one of whose thirteen functions is replaced in
     STAGING[KEY].superseded_intended_sha256.sql126, ...COUNTS]) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 82\); not applied anywhere\. The production pin is pending\./);
+  assert.match(runbook, /\*\*Status:\*\* withdrawn by the owner on 2026-12-09, never applied anywhere\. The staging pin is back to `execute: false`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql189` \|/);
   assert.match(oneShot, /`sql187`, `sql188`, `sql189`, `sql190`\) \|/);
