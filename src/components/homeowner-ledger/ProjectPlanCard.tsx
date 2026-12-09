@@ -10,6 +10,9 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarRange, Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { tracksDeductibleCollection } from "@/lib/companyType";
+import { useTenantCompanyType } from "@/lib/tenantCompanyType";
+import { useTenantFilter } from "@/hooks/useTenantFilter";
 
 interface Props {
   claimId: string;
@@ -55,6 +58,11 @@ export function ProjectPlanCard({ claimId, tenantId }: Props) {
   const qc = useQueryClient();
   const [form, setForm] = useState<PlanForm>(EMPTY);
   const [saving, setSaving] = useState(false);
+  // A public adjuster does not collect the deductible, so their staff do not see whether it was collected.
+  // The amount, the homeowner timeline and the homeowner's own page are unchanged.
+  const { tenantId: viewerTenantId } = useTenantFilter();
+  const { companyType, isLoading: companyTypeLoading } = useTenantCompanyType(viewerTenantId);
+  const showDeductibleCollected = !companyTypeLoading && tracksDeductibleCollection(companyType);
 
   const { data: plan, isLoading } = useQuery({
     queryKey: ["claim-project-plan", claimId],
@@ -249,7 +257,7 @@ export function ProjectPlanCard({ claimId, tenantId }: Props) {
             )}
 
 
-            {deductible > 0 && (
+            {showDeductibleCollected && deductible > 0 && (
               <p className="text-[11px] text-muted-foreground">
                 Deductible collected: ${paid.toFixed(2)} · Still due: ${due.toFixed(2)}
               </p>
