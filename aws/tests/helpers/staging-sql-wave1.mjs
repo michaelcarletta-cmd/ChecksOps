@@ -444,7 +444,10 @@ export const STAGING_WAVE1 = Object.freeze({
   // rule without the partner branch. Read at main c98b80da after executor inspect run 48206073541 and deploy run
   // 48206814286: already_applied false, precondition_failures [], the function absent, check_access_rule_is_rls34 1,
   // check_access_non_partner_absent_or_replaceable 1, check_intake_items reachable. Equal to the derived absent state.
-  sql190: Object.freeze({ wave: 81, approved: '2026-12-09', run: '48207281539', live: '9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a' }),
+  // Applied by run 48211686473 (pin commit d9ca11d4, executor deploy run 48210618827 at main 4d9b4e0a; read-live run 48211269787
+  // before it read 9b4e0b87..., already_applied false; receipt before 9b4e0b87..., after f23842df... = intended; read-live run
+  // 48212210005 already_applied true).
+  sql190: Object.freeze({ wave: 81, approved: '2026-12-09', run: '48207281539', live: '9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a', apply_run: '48211686473' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
