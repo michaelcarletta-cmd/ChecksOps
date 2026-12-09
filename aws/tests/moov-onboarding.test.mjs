@@ -414,8 +414,12 @@ const makeDb = ({ tenantEnv = 'sandbox', account = true } = {}) => {
           if (m) m.routing_number_ciphertext = params[1];
           return { rows: [] };
         }
+        if (text.includes('FROM public.payment_provider_methods') && text.includes('WHERE id = $1::uuid AND tenant_id = $2::uuid')) {
+          return { rows: state.methods.filter((m) => m.id === params[0] && m.tenant_id === params[1] && m.environment === params[2] && !m.external_recipient_id && m.connection_status !== 'disconnected') };
+        }
         if (text.includes('FROM public.payment_provider_methods')) {
-          return { rows: state.methods.filter((m) => m.tenant_id === params[0] && m.environment === params[1] && (params[2] === undefined || m.id === params[2])) };
+          const live = text.includes("connection_status <> 'disconnected'");
+          return { rows: state.methods.filter((m) => m.tenant_id === params[0] && m.environment === params[1] && (params[2] === undefined || m.id === params[2]) && (!live || m.connection_status !== 'disconnected')) };
         }
         if (text.includes('UPDATE public.payment_provider_methods') && text.includes('provider_account_id = $3')) {
           for (const m of state.methods) {
@@ -427,6 +431,9 @@ const makeDb = ({ tenantEnv = 'sandbox', account = true } = {}) => {
           const m = state.methods.find((x) => x.id === params[0]);
           if (m && text.includes("verification_status = 'verified'")) m.verification_status = 'verified';
           if (m && text.includes("'pending_micro_deposit'")) m.verification_status = 'pending_micro_deposit';
+          if (m && text.includes("SET connection_status = 'disconnected', disconnected_at = now(), is_default = false")) {
+            Object.assign(m, { connection_status: 'disconnected', is_default: false, disconnected_at: 'now' });
+          }
           return { rows: [] };
         }
         if (text.includes('INSERT INTO public.payment_method_verifications')) {
@@ -2800,5 +2807,92 @@ test('moov-fee-plan-agreement production: hard-blocked unless onboarding is enab
     assert.equal(r.error, 'production_execution_blocked');
     assert.equal(fetch.calls.length, 0);
     assert.equal(db.state.writes.length, 0);
+  });
+});
+
+test('bank remove: an unverified bank is deleted at Moov, marked disconnected and leaves the view; two-factor first', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const PM = 'aaaaaaaa-0000-4000-8000-0000000000d1';
+    db.state.methods.push({ id: PM, tenant_id: TENANT, environment: 'sandbox', provider_account_id: MOOV_ACCOUNT, provider_bank_account_id: 'bank_wrong', last_four: '1111', connection_status: 'connected', verification_status: 'pending', is_default: true, external_recipient_id: null });
+    const fetch = moovFetch([{ match: '/bank-accounts/bank_wrong', method: 'GET', body: { status: 'new' } }]);
+    db.state.noStepUp = true;
+    const noCode = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: PM }, USERS.owner, { db, fetch });
+    assert.equal(noCode.statusCode, 401);
+    assert.equal(noCode.error, 'totp_required');
+    assert.equal(noCode.actionKey, 'wallet.fund');
+    assert.equal(fetch.calls.length, 0);
+    assert.equal(db.state.methods[0].connection_status, 'connected');
+    db.state.noStepUp = false;
+
+    const bad = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: 'nope' }, USERS.owner, { db, fetch });
+    assert.equal(bad.statusCode, 400);
+    assert.equal(bad.field, 'payment_method_id');
+
+    const removed = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: PM }, USERS.owner, { db, fetch });
+    assert.equal(removed.ok, true, JSON.stringify(removed));
+    assert.equal(removed.removed, true);
+    const del = fetch.calls.filter((c) => c.method === 'DELETE');
+    assert.equal(del.length, 1);
+    assert.ok(del[0].url.endsWith(`/accounts/${MOOV_ACCOUNT}/bank-accounts/bank_wrong`));
+    assert.equal(db.state.methods[0].connection_status, 'disconnected');
+    assert.equal(db.state.methods[0].is_default, false);
+    const event = db.state.events.find((e) => e.params.includes('bank_account.removed'));
+    assert.ok(event, 'audit event written');
+    const view = await run('moov-onboarding-get', { tenant_id: TENANT }, USERS.viewer, { db });
+    assert.deepEqual(view.banks, []);
+
+    // Already removed: not found, and Moov is not called again.
+    const before = fetch.calls.length;
+    const again = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: PM }, USERS.owner, { db, fetch });
+    assert.equal(again.statusCode, 404);
+    assert.equal(fetch.calls.length, before);
+  });
+});
+
+test('bank remove: a verified bank is refused, locally or at Moov, and nothing is deleted', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const LOCAL = 'aaaaaaaa-0000-4000-8000-0000000000d2';
+    const REMOTE = 'aaaaaaaa-0000-4000-8000-0000000000d3';
+    db.state.methods.push(
+      { id: LOCAL, tenant_id: TENANT, environment: 'sandbox', provider_account_id: MOOV_ACCOUNT, provider_bank_account_id: 'bank_ok', connection_status: 'connected', verification_status: 'verified', external_recipient_id: null },
+      { id: REMOTE, tenant_id: TENANT, environment: 'sandbox', provider_account_id: MOOV_ACCOUNT, provider_bank_account_id: 'bank_live', connection_status: 'connected', verification_status: 'pending', external_recipient_id: null },
+    );
+    const fetch = moovFetch([{ match: '/bank-accounts/bank_live', method: 'GET', body: { status: 'verified' } }]);
+    const local = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: LOCAL }, USERS.owner, { db, fetch });
+    assert.equal(local.statusCode, 409);
+    assert.equal(local.error_code, 'bank_verified');
+    assert.match(local.message, /Nothing was changed/);
+    const remote = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: REMOTE }, USERS.owner, { db, fetch });
+    assert.equal(remote.statusCode, 409);
+    assert.equal(remote.error_code, 'bank_verified');
+    assert.equal(fetch.calls.filter((c) => c.method === 'DELETE').length, 0);
+    assert.equal(db.state.methods.every((m) => m.connection_status === 'connected'), true);
+    assert.equal(db.state.methods.find((m) => m.id === REMOTE).verification_status, 'verified', 'brought up to date');
+    assert.equal(db.state.events.some((e) => e.params.includes('bank_account.removed')), false);
+  });
+});
+
+test('bank remove: a bank Moov no longer has is removed here; another tenant\'s bank is not found', async () => {
+  await withEnv(BASE_ENV, async () => {
+    resetMoovTokenCache();
+    const db = makeDb();
+    const GONE = 'aaaaaaaa-0000-4000-8000-0000000000d4';
+    const OTHER = 'aaaaaaaa-0000-4000-8000-0000000000d5';
+    db.state.methods.push(
+      { id: GONE, tenant_id: TENANT, environment: 'sandbox', provider_account_id: MOOV_ACCOUNT, provider_bank_account_id: 'bank_gone', connection_status: 'connected', verification_status: 'pending', external_recipient_id: null },
+      { id: OTHER, tenant_id: 'cccccccc-0000-4000-8000-0000000000ff', environment: 'sandbox', provider_account_id: 'acct_x', provider_bank_account_id: 'bank_x', connection_status: 'connected', verification_status: 'pending', external_recipient_id: null },
+    );
+    const fetch = moovFetch([{ match: '/bank-accounts/bank_gone', method: 'GET', status: 404, body: { error: 'not found' } }]);
+    const gone = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: GONE }, USERS.owner, { db, fetch });
+    assert.equal(gone.ok, true, JSON.stringify(gone));
+    assert.equal(fetch.calls.filter((c) => c.method === 'DELETE').length, 0);
+    assert.equal(db.state.methods.find((m) => m.id === GONE).connection_status, 'disconnected');
+    const other = await run('moov-bank-account-remove', { tenant_id: TENANT, payment_method_id: OTHER }, USERS.owner, { db, fetch });
+    assert.equal(other.statusCode, 404);
+    assert.equal(db.state.methods.find((m) => m.id === OTHER).connection_status, 'connected');
   });
 });
