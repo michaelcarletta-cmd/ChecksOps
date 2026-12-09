@@ -10,6 +10,7 @@ import { TenantDepositsSwitch } from "@/components/admin/TenantDepositsSwitch";
 import { TenantStarterPackageCard } from "@/components/admin/TenantStarterPackageCard";
 import { TenantOpsBadgeSwitch } from "@/components/admin/TenantOpsBadgeSwitch";
 import { TenantVendorSwitch } from "@/components/admin/TenantVendorSwitch";
+import { TenantPartnerApiCard } from "@/components/admin/TenantPartnerApiCard";
 import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { resolveAdminTenantTab } from "@/lib/adminTenantTab";
@@ -410,6 +411,7 @@ function TenantDetail({ tenant, onBack, onUpdated }: { tenant: Tenant; onBack: (
             <TenantMoovIdentityCard tenantId={tenant.id} tenantName={tenant.name} />
             <TenantFeePlanAgreementCard key={`fee-plan-${tenant.id}`} tenantId={tenant.id} tenantName={tenant.name} />
             <CheckAltTenantAccountCard key={tenant.id} tenantId={tenant.id} tenantName={tenant.name} />
+            <TenantPartnerApiCard key={`partner-api-${tenant.id}`} tenantId={tenant.id} tenantName={tenant.name} />
           </TabsContent>
           <TabsContent value="billing" className="mt-6 space-y-6">
             <BillingTab tenant={tenant} onUpdated={onUpdated} />
