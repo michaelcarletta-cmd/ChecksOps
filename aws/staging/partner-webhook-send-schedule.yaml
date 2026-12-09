@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Partner webhook sender for staging (stack
+  checksops-staging-partner-webhook-send-schedule). Once a minute EventBridge
+  Scheduler invokes checksops-staging-api directly with the job
+  partner-webhook-send (aws/functions/api/partner-webhook-sender.mjs): it
+  claims the due rows of public.partner_api_events (SQL 187) and sends one
+  signed HTTPS POST per event to its connection's webhook address. It moves
+  no money and writes nothing but the delivery state of those events. The
+  job does nothing unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is "true" on
+  the function.
+  The invoke is IAM-authorized (this stack's role may only call
+  lambda:InvokeFunction on that one function); there is no shared secret.
+  Creating this stack is a staging deploy step, run only through
+  guarded-staging-partner-webhook-send-schedule.yml
+  (ops/partner-webhook-send-schedule.md).
+  State DISABLED pauses the job without deleting it.
+
+Parameters:
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues:
+      - ENABLED
+      - DISABLED
+  ScheduleExpression:
+    Type: String
+    Default: rate(1 minute)
+    AllowedValues:
+      - rate(1 minute)
+      - rate(2 minutes)
+      - rate(5 minutes)
+
+Resources:
+  PartnerWebhookSendScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: checksops-staging-partner-webhook-send-schedule
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-staging-api-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-staging-api
+
+  PartnerWebhookSendSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: checksops-staging-partner-webhook-send
+      Description: Partner webhook sender (partner-webhook-send). Event delivery state only; no money.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: UTC
+      State: !Ref ScheduleState
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-staging-api
+        RoleArn: !GetAtt PartnerWebhookSendScheduleRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+        Input: '{"checksops_scheduler":"eventbridge-scheduler","job":"partner-webhook-send","rawPath":"/scheduled/partner-webhook-send"}'
+
+Outputs:
+  ScheduleName:
+    Value: !Ref PartnerWebhookSendSchedule
+  ScheduleRoleArn:
+    Value: !GetAtt PartnerWebhookSendScheduleRole.Arn
