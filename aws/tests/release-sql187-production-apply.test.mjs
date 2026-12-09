@@ -280,12 +280,14 @@ test('order: no predecessor, supersedes nothing; four tables, sixteen functions 
     assert.ok(COMMITTED.order_note.includes(value), value);
   }
   // Only the DB validator waits on SQL 187 (2026-12-08, owner "Fix it"): its bytes justify the trigger on check_intake_items by
-  // name (199). SQL 187 is recorded live in staging (staging-sql-live.json, run 47923346574) and not in production, so the
-  // validator's production overlay is held until SQL 187's production record.
+  // name (199). SQL 187 is recorded live in staging (staging-sql-live.json, run 47923346574) and, by the SQL 187 prerequisite
+  // record change (2026-12-09), verified_live in the plan's sql_prerequisites from this pin's applied record, which releases it.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL187_FILE], undefined);
+  assert.equal(plan.sql_prerequisites[SQL187_FILE].verified_live, true);
+  assert.ok(plan.sql_prerequisites[SQL187_FILE].evidence.includes(COMMITTED.applied.apply_ssm_command_id));
+  assert.ok(plan.sql_prerequisites[SQL187_FILE].evidence.includes(COMMITTED.applied.receipt.after_hash.slice(0, 8)));
   // (The partner API routes plan, 2026-12-08, planning only, adds partner-api.mjs and partner-connections.mjs, which call SQL
-  // 187's functions: held on it the same way. Recording SQL 187 in sql_prerequisites is its own change.)
+  // 187's functions: held on it the same way and released by the same record.)
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL187_FILE), ['db-readonly-validate.mjs', 'partner-api.mjs', 'partner-connections.mjs']);
   const staging187 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL187_FILE];
   assert.equal(staging187.verified_live, true);

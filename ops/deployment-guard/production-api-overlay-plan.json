@@ -253,6 +253,10 @@
     "aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql": {
       "verified_live": true,
       "evidence": "2026-12-07 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM d7f3484a-ecf6-4a94-92a8-2ea7ff7fa76e, run 6019afd4-ba51-4c98-8131-ad1039090667, workstream prod-sql185-loss-draft-inspection-progress-grants-20261207, main 9644accee, one_use_id sql185-prod-0150ec53-b192-4dfb-994b-22137ccad550, on the owner's \"Run the SQL 185 production apply, ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS\"): receipt before b3b4079b…, after 70cfeaac… = the pin's intended, result applied; post-apply inspect already_applied true (SSM 640af954-2156-4c75-930f-ffb701c86a11; ops/production-sql-185-apply.md, ops/deployment-guard/sql185-loss-draft-inspection-progress-grants-production-apply.json, record #2238, merged as 48502bd32). It has no predecessor. It releases write-allowlist.mjs, write-check-workflow.mjs and workflow-rpc.mjs (sql_before SQL 185)."
+    },
+    "aws/workflows/sql/187_partner_api_connections.sql": {
+      "verified_live": true,
+      "evidence": "2026-12-08 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM 5c3d07ea-0973-4057-b751-5dba1dbea099, run c19da6d2-92d9-4aa5-946f-8c40c0b0bcb8, workstream prod-sql187-partner-api-connections-20261208, main 9376da673, one_use_id sql187-prod-8a874ebe-2193-4b9b-8bf0-408a5f74d1c3, on the owner's \"Run the SQL 187 production apply\"): receipt before 2148616a…, after 501a8a7b… = the pin's intended, result applied; post-apply inspect in the same one-shot run already_applied true (inspect-phase SSM 8f142fb4-893c-437b-a72a-220d9cecf4b8; ops/production-sql-187-apply.md, ops/deployment-guard/sql187-partner-api-connections-production-apply.json, record #2272, merged as cb3f4db17). It has no predecessor. It releases partner-api.mjs, partner-connections.mjs and db-readonly-validate.mjs (sql_before SQL 187)."
     }
   },
   "order": [
