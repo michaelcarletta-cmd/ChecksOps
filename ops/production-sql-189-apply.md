@@ -45,9 +45,26 @@ replacement, `releaseSupersededIntendedHash`). SQL 126's own intended value
 SQL 126's pins and its applied record are not changed. No refuse-after marker is added to SQL 126: re-running SQL 126
 after SQL 189 puts back the partner's unread rows (not its reads: the policies stay) until SQL 189 is re-run.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read. Staging
-wave: the next free wave when approved. The staging pin's `commit` and the production pin's `staging_pin_commit` name
-the commit that added the file (`dd659aaf`).
+**Status:** staging pin execute-authorized (wave 82); not applied anywhere. The production pin is pending.
+
+**Earlier reads (2026-12-09), before SQL 190.** Staging read-live run 48198708672 and the read-only production inspect
+SSM `acf60926-21c9-4f13-92db-af90b56a2850` both read live
+`39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b` with one failure, `prerequisites_present`:
+`public.aws_can_access_check_non_partner(uuid)` existed in neither database. SQL 190 adds it
+(`ops/production-sql-190-apply.md`): applied in staging by run 48211686473 and in production on 2026-12-09.
+
+**Staging read-live (2026-12-09).** Run 48218268874 (main `a551f1d9`, after executor inspect run 48217784817, which read
+the live executor `1rfA/3snTFnVGbOqbdCcxBizTRBKuNipGHq+6YR2gt8=` already carrying main's package, so no deploy was
+needed), under the owner's "Start the staging read-live for SQL 189": `already_applied` false, `precondition_failures`
+`[]`, `prerequisites_missing` `[]`, predecessors `sql126` true, the five counts 1. Live
+`39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b`, equal to the derived pre-state (SQL 126's
+`get_check_unread_counts()` and the two `aws/rls 12` policies) and to the earlier read; intended
+`24ffe1b03177bdfcda08a146f0b1394ebbc7ef94b7115a4f5cf9e7f0a0323c90`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 82) under the owner's "Open the SQL 189 staging pin PR"
+(recorded with wave 82 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this
+pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been
+read for SQL 189 since SQL 190 was applied there. The staging pin's `commit` and the production pin's
+`staging_pin_commit` name the commit that added the file (`dd659aaf`).
 
 ## Fingerprint
 
