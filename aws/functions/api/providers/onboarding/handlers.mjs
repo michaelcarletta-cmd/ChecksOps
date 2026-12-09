@@ -959,6 +959,78 @@ export const ONBOARDING_HANDLERS = {
     },
   },
 
+  /**
+   * Removes one of the tenant's own settlement banks that is not verified (owner 2026-12-09: a tenant who typed the
+   * wrong bank details can remove it and enter it again). A verified bank is never removed here: it may be the bank
+   * transfers go to. Same two-factor step-up as adding a bank. Moov first (DELETE; a bank Moov no longer has counts
+   * as removed), then the row is marked disconnected and no longer default, so it leaves Compliance & Docs and is
+   * never picked as the settlement bank again. No money moves.
+   */
+  'moov-bank-account-remove': {
+    access: access.submit,
+    moov: true,
+    run: async ({ client, ctx, body, claims, fetchImpl }) => {
+      const stepUp = await requireBankStepUp(client, ctx, claims);
+      if (stepUp) return stepUp;
+      if (!isUuid(body?.payment_method_id)) return fail('invalid_uuid', 400, { field: 'payment_method_id' });
+      const method = (await client.query(
+        `SELECT id, provider_account_id, provider_bank_account_id, last_four, verification_status
+         FROM public.payment_provider_methods
+         WHERE id = $1::uuid AND tenant_id = $2::uuid AND provider = 'moov' AND environment = $3
+           AND external_recipient_id IS NULL AND connection_status <> 'disconnected'
+         FOR UPDATE`,
+        [body.payment_method_id, ctx.tenantId, ctx.environment],
+      )).rows[0];
+      if (!method) return fail('Bank account not found.', 404, { error_code: 'bank_not_found' });
+      const verifiedRefusal = () => fail('bank_verified', 409, {
+        error_code: 'bank_verified',
+        message: 'A verified bank account can\'t be removed here. Contact support to change a verified bank. Nothing was changed.',
+      });
+      if (['verified', 'successful'].includes(String(method.verification_status ?? '').toLowerCase())) return verifiedRefusal();
+      const accountId = method.provider_account_id;
+      const bankAccountId = method.provider_bank_account_id;
+      let removedAtMoov = false;
+      if (accountId && bankAccountId) {
+        let remote = null;
+        try {
+          remote = await moovFetch(`/accounts/${accountId}/bank-accounts/${bankAccountId}`, {
+            scopes: scopes.bankAccountsRead(accountId), fetchImpl,
+          });
+        } catch (error) {
+          if (!(error instanceof MoovError && error.status === 404)) throw error;
+        }
+        if (remote) {
+          if (String(remote?.status ?? '').toLowerCase() === 'verified') {
+            await client.query(
+              `UPDATE public.payment_provider_methods SET verification_status = 'verified', connection_status = 'connected' WHERE id = $1::uuid`,
+              [method.id],
+            );
+            return verifiedRefusal();
+          }
+          try {
+            await moovFetch(`/accounts/${accountId}/bank-accounts/${bankAccountId}`, {
+              method: 'DELETE', scopes: scopes.bankAccountsWrite(accountId), fetchImpl,
+            });
+          } catch (error) {
+            if (!(error instanceof MoovError && error.status === 404)) throw error;
+          }
+          removedAtMoov = true;
+        }
+      }
+      await client.query(
+        `UPDATE public.payment_provider_methods
+         SET connection_status = 'disconnected', disconnected_at = now(), is_default = false, updated_at = now()
+         WHERE id = $1::uuid`,
+        [method.id],
+      );
+      await logPaymentEvent(client, {
+        tenant_id: ctx.tenantId, environment: ctx.environment, event_type: 'bank_account.removed', new_status: 'disconnected',
+        provider_metadata: { last_four: method.last_four ?? null, by: ctx.userId, removed_at_moov: removedAtMoov },
+      });
+      return ok({ removed: true, payment_method_id: method.id, liveProviderCalled: Boolean(accountId && bankAccountId) });
+    },
+  },
+
   'moov-tos-token': {
     // The server accepts the Moov terms itself (moov-tos-accept with accepted:true
     // mints the terms token with the caller's IP and user agent), so no Moov
