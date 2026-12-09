@@ -13910,11 +13910,13 @@ test('DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-val
   assert.equal(PLAN.order.indexOf(MEMBER), PLAN.order.indexOf('tenant-billing-handlers.mjs') + 1);
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
-  // SQL 187 is recorded live in staging (run 47923346574) and not in production.
+  // SQL 187 is recorded live in staging (run 47923346574) and in production (record #2272), recorded verified_live true in
+  // sql_prerequisites by the SQL 187 prerequisite record change (2026-12-09), which releases the hold.
   const staging187 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL187_FILE];
   assert.equal(staging187.verified_live, true);
   assert.match(staging187.evidence, /run 47923346574/);
-  assert.equal(PLAN.sql_prerequisites[SQL187_FILE], undefined);
+  assert.equal(PLAN.sql_prerequisites[SQL187_FILE].verified_live, true);
+  assert.match(PLAN.sql_prerequisites[SQL187_FILE].evidence, /SSM 5c3d07ea-0973-4057-b751-5dba1dbea099/);
   // Inspect: READY on the SQL 180 applied bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
   assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: LIVE }) })).state, 'READY');
@@ -13925,17 +13927,19 @@ test('DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-val
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
-  // Held: without SQL 187's production record, the production apply is refused before any write or receipt.
-  const held = applyDeps(MEMBER, { plan: structuredClone(PLAN) });
+  // Held: without SQL 187's production record (a copy without the entry, as before its record change), the production
+  // apply is refused before any write or receipt.
+  const notLive187 = structuredClone(PLAN);
+  delete notLive187.sql_prerequisites[SQL187_FILE];
+  const held = applyDeps(MEMBER, { plan: notLive187 });
   await assert.rejects(
     run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), held.deps),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && /required production SQL is not recorded as verified live/.test(error.message)
       && error.details?.sql_before === SQL187_FILE,
   );
   assert.equal(held.calls.receipt, undefined);
-  // With a production record (replayed here, not recorded), the apply is ready: a receipt for this one member, no write.
+  // With the production record (as committed), the apply is ready: a receipt for this one member, no write.
   const recorded = structuredClone(PLAN);
-  recorded.sql_prerequisites[SQL187_FILE] = { verified_live: true, evidence: 'replayed in this test only' };
   const { deps, calls } = applyDeps(MEMBER, { plan: recorded });
   const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), deps);
   assert.equal(result.mutation, false);
@@ -14173,13 +14177,14 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: PARTNER_API_REL });
   assert.deepEqual(PLAN.members[CONNECTIONS], { operation: 'add', accepted_sha256: acceptedConnections, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: PARTNER_API_REL });
   assert.deepEqual(PLAN.members[ROUTER], { operation: 'replace', accepted_sha256: acceptedRouter, expected_live_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, sql_before: null, manifest: PARTNER_API_REL });
-  // SQL 187 is applied and recorded in production (its pin) and verified live in staging, but this plan does not record it in
-  // sql_prerequisites: the ADD stays held, as the DB validator's row is, until that is recorded in its own change.
+  // SQL 187 is applied and recorded in production (its pin) and verified live in staging; the SQL 187 prerequisite record
+  // change (2026-12-09) records it verified_live true in sql_prerequisites, which releases both ADDs and the DB validator's row.
   const pin187 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql187-partner-api-connections-production-apply.json'), 'utf8'));
   assert.equal(pin187.applied.result, 'applied');
   assert.equal(pin187.execute, false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL187_FILE].verified_live, true);
-  assert.equal(PLAN.sql_prerequisites[SQL187_FILE], undefined);
+  assert.equal(PLAN.sql_prerequisites[SQL187_FILE].verified_live, true);
+  assert.ok(PLAN.sql_prerequisites[SQL187_FILE].evidence.includes(pin187.applied.apply_ssm_command_id));
   assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL187_FILE).sort(), [ADD, CONNECTIONS, 'db-readonly-validate.mjs'].sort());
   // Before this plan: no ADD row, the router row on its applied record; nothing else moves.
   const PRE = PLAN_PRE_PARTNER_API;
@@ -14247,15 +14252,15 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
       other,
     );
   }
-  // Apply (dry): on the committed plan the ADD is refused, because SQL 187 is not recorded verified live in it; with that
-  // recorded (a copy) it passes the SQL gate, one receipt for this member.
+  // Apply (dry): where SQL 187 is not recorded verified live (a copy without the entry, as before its record change) the ADD
+  // is refused; on the committed plan, which records it, it passes the SQL gate, one receipt for this member.
   const heldPlan = structuredClone(PLAN);
+  delete heldPlan.sql_prerequisites[SQL187_FILE];
   await assert.rejects(
     run(applyEnv(ADD), { ...applyDeps(ADD, { plan: heldPlan }).deps, plan: heldPlan }),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === SQL187_FILE,
   );
   const released = structuredClone(PLAN);
-  released.sql_prerequisites[SQL187_FILE] = { verified_live: true, evidence: 'test copy' };
   const { deps: addDeps, calls } = applyDeps(ADD, { plan: released });
   const added = await run(applyEnv(ADD), { ...addDeps, plan: released });
   assert.equal(added.mutation, false);
