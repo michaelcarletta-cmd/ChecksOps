@@ -567,6 +567,20 @@ export const handler = async (event) => {
     }
   }
 
+  // Partner webhook sender (partner-webhook-sender.mjs): EventBridge Scheduler direct invocation of job
+  // 'partner-webhook-send' only.
+  if (path === '/scheduled/partner-webhook-send') {
+    const { handlePartnerWebhookSendJob, isPartnerWebhookSendInvocation } = await import('./partner-webhook-sender.mjs');
+    if (isPartnerWebhookSendInvocation(event)) {
+      const sent = await handlePartnerWebhookSendJob(event);
+      return json(sent.statusCode || (sent.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...sent,
+      });
+    }
+  }
+
   // Non-financial Class A scheduled jobs (EventBridge → shared secret).
   if (path.startsWith('/scheduled')) {
     const { handleScheduledRequest } = await import('./scheduled.mjs');

@@ -349,6 +349,18 @@ const tenantFiKeyBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt tenant FI key API plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Partner webhook sender route (2026-12-09, planning only): index.mjs REPLACEs the bytes the twelfth production rebuild
+// section put live (inspect 47207508363, apply 47216240312) to route the scheduler job 'partner-webhook-send'. index.mjs is
+// not an overlay member; no rebuild section lists the new bytes yet. partnerWebhookRouteBefore is a file's bytes before that
+// plan (its live_sha256, else main's).
+const PARTNER_WEBHOOK_ROUTE_MANIFEST = 'aws/tests/fixtures/partner-webhook-sender-route-manifest-2026-12-09.json';
+const PARTNER_WEBHOOK_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PARTNER_WEBHOOK_ROUTE_MANIFEST), 'utf8'));
+const partnerWebhookRouteBefore = (name, onMain) => {
+  const entry = PARTNER_WEBHOOK_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the partner webhook sender route plan's accepted bytes`);
+  return entry.live_sha256;
+};
 // Remove bank account API (2026-12-09, planning only): providers/onboarding/handlers.mjs and providers/catalog.mjs REPLACE from
 // the bytes their 2026-12-07 applied records put live; no hold moves; no rebuild section lists the new bytes. bankRemoveBefore
 // is a file's bytes before that plan (its live_sha256, else main's), applied to main's bytes before the fee plan agreement API
@@ -3346,7 +3358,8 @@ test('the production history keeps the twelfth section (inspect 47207508363, app
   };
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    // (index.mjs moved on with the partner webhook sender route plan, 2026-12-09, planning only: read through it.)
+    assert.equal(partnerWebhookRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
   }
   assert.equal(section.added['apns.mjs'], 'b7a0f9c46dadd05b8c106735509cb64af5fcb0ea5488ccc17522ebc8c3ee4aa8');

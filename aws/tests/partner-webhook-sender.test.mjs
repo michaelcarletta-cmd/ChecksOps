@@ -340,7 +340,7 @@ test('the job is off unless enabled and configured: it then claims nothing', asy
   assert.deepEqual([broken.ok, broken.statusCode, broken.error], [false, 503, 'partner_webhook_send_failed']);
 });
 
-test('the sender matches SQL 187 and is not reachable yet: no router imports it', () => {
+test('the sender matches SQL 187, and only index.mjs routes the job, to the scheduler\'s own invocation', () => {
   const sql = read('aws/workflows/sql/187_partner_api_connections.sql');
   assert.ok(sql.includes('event_id uuid, sequence bigint, connection_id uuid, event_type text, payload jsonb, created_at timestamptz,\n  webhook_url text, webhook_secret_version integer, attempt integer'));
   assert.ok(sql.includes('aws_partner_api_event_finish(_id uuid, _delivered boolean, _status_code integer, _error text)'));
@@ -350,10 +350,23 @@ test('the sender matches SQL 187 and is not reachable yet: no router imports it'
   const source = read('aws/functions/api/partner-webhook-sender.mjs');
   assert.equal(/console\.(log|error|warn)/.test(source), false);
   assert.equal(/rejectUnauthorized|NODE_TLS_REJECT_UNAUTHORIZED/.test(source), false);
-  // Wiring the job into the API Lambda is a later guarded step (a rebuild for index.mjs).
-  for (const router of ['aws/functions/api/index.mjs', 'aws/functions/api/scheduled.mjs', 'aws/functions/api/app-services.mjs']) {
+  // index.mjs routes it before /scheduled* goes to scheduled.mjs, and only when the event is the scheduler's own.
+  const index = read('aws/functions/api/index.mjs');
+  const hook = index.indexOf("if (path === '/scheduled/partner-webhook-send')");
+  assert.ok(hook > 0 && hook < index.indexOf("if (path.startsWith('/scheduled'))"));
+  assert.match(index.slice(hook, hook + 500), /if \(isPartnerWebhookSendInvocation\(event\)\) \{\n\s+const sent = await handlePartnerWebhookSendJob\(event\);/);
+  for (const router of ['aws/functions/api/scheduled.mjs', 'aws/functions/api/app-services.mjs']) {
     assert.equal(read(router).includes('partner-webhook-send'), false, router);
   }
+  // The route is planning only: the manifest records main's bytes and the bytes production has, and authorizes nothing.
+  const manifest = JSON.parse(read('aws/tests/fixtures/partner-webhook-sender-route-manifest-2026-12-09.json'));
+  assert.equal(manifest.deploy_authorized, false);
+  assert.deepEqual(Object.keys(manifest.members), ['index.mjs']);
+  assert.equal(manifest.members['index.mjs'].accepted_sha256, crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'aws/functions/api/index.mjs'))).digest('hex'));
+  const plan = JSON.parse(read('ops/deployment-guard/lambda-rebuild-plan.json'));
+  const twelfth = plan.environments.production.history.find((section) => section.applied?.run_id === '47216240312');
+  assert.equal(manifest.members['index.mjs'].live_sha256, twelfth.members['index.mjs'].accepted_sha256);
+  assert.ok(JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json')).do_not_overlay.includes('index.mjs'));
 });
 
 test('the partner document describes the request the sender makes', () => {

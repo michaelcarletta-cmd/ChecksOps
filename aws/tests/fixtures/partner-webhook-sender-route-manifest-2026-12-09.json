@@ -1,0 +1,15 @@
+{
+  "workstream_id": "partner-webhook-sender-route",
+  "authorization": "Pending owner review (2026-12-09). Planning only: nothing is live or verified. index.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Partner webhook sender route (owner 2026-12-09, \"Use the main entry file with a rebuild\", after \"Build the webhook sender next\"). index.mjs routes the EventBridge Scheduler direct invocation of job 'partner-webhook-send' (path /scheduled/partner-webhook-send) to partner-webhook-sender.mjs, before /scheduled* is handed to scheduled.mjs, the way it routes 'push-send' to push-sender.mjs. The sender is off unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is 'true'. index.mjs starts from the bytes the twelfth production rebuild section put live (inspect 47207508363, apply 47216240312): 718b57eb -> ba1bc914. It is on the overlay plan's do_not_overlay list, so no overlay row moves. No rebuild section lists the new bytes yet: a staging inspect, a plan PR and a staging rebuild come first, then the same for production. No schedule, no secret, no configuration change, no SQL, no release-lock change. Not verified by this manifest. Planning only.",
+  "members": {
+    "index.mjs": {
+      "live_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b",
+      "accepted_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e",
+      "operation": "replace",
+      "previous_manifest": null
+    }
+  }
+}
