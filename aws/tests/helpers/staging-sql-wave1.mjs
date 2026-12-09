@@ -444,7 +444,16 @@ export const STAGING_WAVE1 = Object.freeze({
   // rule without the partner branch. Read at main c98b80da after executor inspect run 48206073541 and deploy run
   // 48206814286: already_applied false, precondition_failures [], the function absent, check_access_rule_is_rls34 1,
   // check_access_non_partner_absent_or_replaceable 1, check_intake_items reachable. Equal to the derived absent state.
-  sql190: Object.freeze({ wave: 81, approved: '2026-12-09', run: '48207281539', live: '9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a' }),
+  // Applied by run 48211686473 (pin commit d9ca11d4, executor deploy run 48210618827 at main 4d9b4e0a; read-live run 48211269787
+  // before it read 9b4e0b87..., already_applied false; receipt before 9b4e0b87..., after f23842df... = intended; read-live run
+  // 48212210005 already_applied true).
+  sql190: Object.freeze({ wave: 81, approved: '2026-12-09', run: '48207281539', live: '9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a', apply_run: '48211686473' }),
+  // Wave 82 (owner approved 2026-12-09: "Start the staging read-live for SQL 189" and "Open the SQL 189 staging pin PR"):
+  // SQL 189, a check's internal messages read by its own company only. Read at main a551f1d9 after executor inspect run
+  // 48217784817 (the live executor already carried main's package): already_applied false, precondition_failures [],
+  // prerequisites_missing [] (SQL 190 in place since staging apply run 48211686473), predecessors sql126 true, the five
+  // counts 1. Equal to the derived pre-state; the same value read-live run 48198708672 read before SQL 190.
+  sql189: Object.freeze({ wave: 82, approved: '2026-12-09', run: '48218268874', live: '39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -456,7 +465,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-81 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-82 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, the rest pending.
  */

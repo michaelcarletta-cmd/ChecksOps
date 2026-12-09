@@ -4519,7 +4519,8 @@ export const AUTHORIZED_SQL188_LOSS_DRAFT_ADD_DOCUMENT = Object.freeze({
 // public.aws_can_access_check_non_partner(check_id), each with its comment, and SQL 126's
 // public.get_check_unread_counts() replaced in place with the one HAVING call changed (same attributes; no grant
 // change). No table, column, grant or row change. Predecessor SQL 126; supersedes SQL 126 (release-sql-specs.mjs).
-// Pending until a reviewed pin change records a staging read-live (ops/production-sql-189-apply.md).
+// Staging apply authorized (wave 82) from staging read-live run 48218268874, after SQL 190 added the function it needs:
+// SQL 126's function and the aws/rls 12 policies, equal to the derived pre-state (ops/production-sql-189-apply.md).
 export const AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY = Object.freeze({
   key: 'sql189',
   filename: 'aws/workflows/sql/189_internal_check_messages_owner_only.sql',
@@ -4527,9 +4528,15 @@ export const AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY = Object.freez
   // The commit that last authored the file bytes.
   commit: 'dd659aaf9334343a6a429c5fa033b138b14344a7',
   source_sha256: 'd38e57ecc251436660ef1e1f69977a29a22aa0f18cda725c1da119ff46c87b15',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-09: staging apply (wave 82) from staging read-live run 48218268874',
+  execute: true,
+  // Staging read-live run 48218268874 (main a551f1d9; executor inspect run 48217784817 read the live executor
+  // 1rfA/3snTFnVGbOqbdCcxBizTRBKuNipGHq+6YR2gt8= already carrying main's package): already_applied false,
+  // precondition_failures [], prerequisites_missing [] (SQL 190 applied in staging by run 48211686473), predecessors
+  // sql126 true, the five counts 1. The same value read-live run 48198708672 read before SQL 190, when the function was
+  // still missing. Equal to the pre-state the tests derive (SQL 126's get_check_unread_counts() and the two aws/rls 12
+  // policies).
+  expected_live_definition_sha256: '39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b',
   // Code-derived: releaseIntendedHash('sql189', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '24ffe1b03177bdfcda08a146f0b1394ebbc7ef94b7115a4f5cf9e7f0a0323c90',
   // Code-derived: releaseSupersededIntendedHash('sql126', SQL 126's bytes, 'sql189', these bytes): SQL 126's intended
