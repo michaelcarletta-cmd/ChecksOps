@@ -82,7 +82,7 @@ test("the card: two fields with their own ids, saved through checkalt-register-a
   assert.match(card, /disabled=\{!registered\}/);
   // A server without the change: a note, not fields that would fail.
   assert.match(card, /!businessUnitSupported && !statusError/);
-  // Still no per-tenant FI key, no platform business_unit field and no direct table read.
+  // The per-tenant FI key has its own id (tenant_fi_key); no platform fi_key or business_unit field, no table read.
   assert.equal(/id="fi_key"/.test(card), false);
   assert.equal(/id="business_unit"/.test(card), false);
   assert.equal(/from\("checkalt_tenant_accounts"\)/.test(card), false);

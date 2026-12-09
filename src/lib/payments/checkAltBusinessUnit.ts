@@ -4,7 +4,7 @@
  *
  * Owner 2026-12-04: "Under each individual tenant go to integrations and add areas for FI Key, busUnitID,
  * busUnitName." Check Alt then asked for every tenant to be registered with the owner's own ssoKey and the platform
- * FI key, so the FI key stays one platform value and only the business unit is per tenant.
+ * FI key. Owner 2026-12-05 then gave each tenant its own FI key, set on the same card (checkAltTenantFiKey.ts).
  *
  * Database: SQL 179 (checkalt_tenant_accounts.bus_unit_id / bus_unit_name and the platform-owner setter
  * aws_platform_owner_set_checkalt_business_unit). Server contract (the API change is its own PR):

@@ -24,7 +24,16 @@ import {
   statusHasBusinessUnit,
   validateBusinessUnit,
 } from "@/lib/payments/checkAltBusinessUnit";
-import { AlertTriangle, Building2, Landmark, Loader2, Save, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
+import {
+  CHECKALT_FI_KEY_MAX,
+  buildSetFiKeyBody,
+  fiKeyDisplay,
+  fiKeyFromStatus,
+  statusHasFiKey,
+  tenantFiKeyReady,
+  validateTenantFiKey,
+} from "@/lib/payments/checkAltTenantFiKey";
+import { AlertTriangle, Building2, KeyRound, Landmark, Loader2, Save, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
 
 /** Digits only, 5-17. No routing number: Check Alt binds the bank through the platform FI key. */
 export const CHECKALT_ACCOUNT_NUMBER_PATTERN = /^\d{5,17}$/;
@@ -63,6 +72,8 @@ type CheckAltRegistrationStatus = {
   /** SQL 179: present (possibly null) only when the server supports the business unit. */
   bus_unit_id?: string | null;
   bus_unit_name?: string | null;
+  /** The tenant's own FI key: whether one is set and when, never the value. Absent on a server without it. */
+  fi_key?: { configured?: boolean; updated_at?: string | null; source?: string; readable?: boolean };
 };
 
 const invokeCheckAlt = async (name: string, body: Record<string, unknown>) => {
@@ -219,6 +230,44 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
     onError: (e: unknown) =>
       toast({
         title: "Couldn't save the business unit",
+        description: e instanceof Error ? e.message : "Unknown error",
+        variant: "destructive",
+      }),
+  });
+
+  // The tenant's own Check Alt FI key: write-only. The browser types it once; the server keeps it in Secrets Manager
+  // and only ever says whether one is set. Saving needs an authenticator code. No registration needed, no delete.
+  const fiKeySupported = statusHasFiKey(status);
+  const fiKeyState = fiKeyFromStatus(status);
+  const fiKeyShown = fiKeyDisplay(fiKeyState);
+  const [fiKeyInput, setFiKeyInput] = useState("");
+  const [fiKeyCode, setFiKeyCode] = useState("");
+  const fiKeyError = validateTenantFiKey(fiKeyInput);
+  const fiKeyCodeValid = CHECKALT_TOTP_CODE_PATTERN.test(fiKeyCode.trim());
+  const fiKeySaveReady = Boolean(tenantId && fiKeySupported && tenantFiKeyReady(fiKeyInput) && fiKeyCodeValid);
+
+  const fiKeyMutation = useMutation({
+    mutationFn: async () => {
+      if (!tenantId) throw new Error("No tenant selected");
+      const { data, error } = await invokeCheckAlt("checkalt-register-account", buildSetFiKeyBody(tenantId, fiKeyInput, fiKeyCode));
+      // Whatever happens, the typed key and the code leave the page.
+      setFiKeyInput("");
+      setFiKeyCode("");
+      if (error) throw new Error(checkAltErrorText(data, error));
+      return fiKeyFromStatus(data);
+    },
+    onSuccess: (saved) => {
+      toast({
+        title: "FI key saved",
+        description: saved?.updated_at
+          ? `This tenant now uses its own FI key (updated ${new Date(saved.updated_at).toLocaleString()}).`
+          : "This tenant now uses its own FI key.",
+      });
+      qc.invalidateQueries({ queryKey: ["checkalt-tenant-registration"] });
+    },
+    onError: (e: unknown) =>
+      toast({
+        title: "Couldn't save the FI key",
         description: e instanceof Error ? e.message : "Unknown error",
         variant: "destructive",
       }),
@@ -467,6 +516,81 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
                   </div>
                 </>
               )}
+            </div>
+
+            <div className="space-y-3 rounded-md border border-border/60 p-3" data-testid="checkalt-tenant-fi-key">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-medium">Check Alt FI key</p>
+                </div>
+                {fiKeySupported ? (
+                  fiKeyShown === "tenant" ? (
+                    <Badge variant="default" className="text-[10px]">
+                      Tenant key set{fiKeyState?.updated_at ? ` (updated ${new Date(fiKeyState.updated_at).toLocaleString()})` : ""}
+                    </Badge>
+                  ) : fiKeyShown === "platform" ? (
+                    <Badge variant="outline" className="text-[10px]">Using platform key</Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-[10px]">Couldn't check</Badge>
+                  )
+                ) : null}
+              </div>
+              {!fiKeySupported && !statusError ? (
+                <p className="text-xs text-muted-foreground">
+                  The FI key field appears here once the server update for it is live.
+                </p>
+              ) : fiKeySupported ? (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    The FI key Check Alt issued for this company. It is stored only in AWS Secrets Manager and is never
+                    shown again; this tenant's registration, deposits and status checks use it. A tenant without one
+                    uses the platform key. Saving a new key replaces the old one and needs a code from your
+                    authenticator app.
+                    {fiKeyShown === "unknown" ? " The server could not check whether this tenant has its own key right now." : ""}
+                  </p>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="tenant_fi_key">{fiKeyShown === "tenant" ? "Replace FI key" : "FI key"}</Label>
+                      <Input
+                        id="tenant_fi_key"
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={CHECKALT_FI_KEY_MAX}
+                        placeholder={fiKeyShown === "tenant" ? "Enter a new key to replace the current one" : "Paste the FI key from Check Alt"}
+                        value={fiKeyInput}
+                        onChange={(e) => setFiKeyInput(e.target.value)}
+                      />
+                      {fiKeyError ? <p className="text-xs text-destructive">{fiKeyError}</p> : null}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fi_key_totp">Authenticator code</Label>
+                      <Input
+                        id="fi_key_totp"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        placeholder="6-digit code"
+                        value={fiKeyCode}
+                        onChange={(e) => setFiKeyCode(e.target.value.replace(/\D/g, ""))}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      variant="outline"
+                      onClick={() => fiKeyMutation.mutate()}
+                      disabled={fiKeyMutation.isPending || !fiKeySaveReady}
+                    >
+                      {fiKeyMutation.isPending
+                        ? <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                        : <Save className="h-4 w-4 mr-1" />}
+                      Save FI key
+                    </Button>
+                  </div>
+                </>
+              ) : null}
             </div>
 
             {verifyResult ? (
