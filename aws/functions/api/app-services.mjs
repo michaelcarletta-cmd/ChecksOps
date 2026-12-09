@@ -109,6 +109,7 @@ import {
 } from './tenant-library.mjs';
 import { handleSignatureLibraryDocumentCopy } from './signature-library-source.mjs';
 import { handlePartnerApiRequest, isPartnerApiPath } from './partner-api.mjs';
+import { handlePartnerConnections } from './partner-connections.mjs';
 import { handlePlatformAnnouncements } from './platform-announcements.mjs';
 
 export const CLASS_A_FUNCTIONS = new Set([
@@ -207,6 +208,8 @@ export const CLASS_A_FUNCTIONS = new Set([
   'record-external-disbursement',
   // App push notifications (SQL 171): the signed-in user registers or removes this phone's push token
   'push-register-device',
+  // Partner API connections (SQL 187): the platform owner creates, lists, changes and revokes a partner's API key
+  'partner-api-connections',
   'tenant-company-branding-save',
   'tenant-billing-admin',
   'tenant-billing-authorize',
@@ -412,6 +415,8 @@ export const handleAppServiceRequest = async (event, path, method) => {
       return handleRecordExternalDisbursement(event);
     case 'push-register-device':
       return handlePushRegisterDevice(event);
+    case 'partner-api-connections':
+      return handlePartnerConnections(event);
     case 'tenant-company-branding-save':
       // Retired 2026-10-17: the SPA saves tenant branding through /data/write
       // (write-app-metadata executeTenantsNarrow). Nothing is written here.
