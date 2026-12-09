@@ -13227,6 +13227,129 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.user_roles"
     ]
   },
+  // SQL 189 (owner 2026-12-08: "property pros consulting should [not] see any other tenants messages. right now they can
+  // see Freedom Adjustments. Fix ASAP"): a check's internal messages are read by the check's own company, not by a
+  // partner the check is shared with. Three read rules, one change each (public.aws_can_access_check becomes
+  // public.aws_can_access_check_non_partner, the same rule without the shared-check partner branch):
+  //   - the policies aws_select_check_messages on public.check_messages and aws_select_check_message_reads on
+  //     public.check_message_reads (aws/rls 12; fingerprinted by no release migration), dropped and created again FOR
+  //     SELECT TO authenticated USING (public.aws_can_access_check_non_partner(check_id)), each with its COMMENT
+  //     (policy_comments: DROP + CREATE POLICY would lose it; the qual as pg_get_expr prints it under search_path
+  //     pg_catalog). The pre-state is each environment's live policy as a read-live or inspect records it;
+  //   - SQL 126's public.get_check_unread_counts(), CREATE OR REPLACE with SQL 126's attributes (sql, STABLE, SECURITY
+  //     DEFINER, search_path = public, the TABLE result as pg_get_function_result prints it) and SQL 126's body with the
+  //     one HAVING call changed. The file grants and revokes nothing (as SQL 129), so the reviewed ACL is the one SQL 126
+  //     left (checksops and the owner) and `revokes` is empty: any other live grant refuses (function_acl_replaceable)
+  //     instead of being assumed revoked.
+  // Predecessor SQL 126 (the function this file replaces is one of its thirteen); SQL 189 supersedes SQL 126 too (as SQL
+  // 180 for SQL 176 and SQL 101 for SQL 90), so after SQL 189 SQL 126 counts as applied only while its other twelve
+  // functions are as SQL 126 renders them and get_check_unread_counts() as SQL 189 renders it (staging pin
+  // superseded_intended_sha256.sql126). No refuse_after is added to SQL 126: re-running SQL 126 puts back the partner's
+  // unread rows but not its reads (the policies stay), until SQL 189 is re-run. Prerequisites: the file's own
+  // sql189_prerequisite_missing list. extra_preconditions / counts (read-only catalog counts, never rows; each exactly 1,
+  // null fails closed) mirror the file's other refusals: RLS on both tables and check_id uuid on both
+  // (sql189_prerequisite_missing), the two SELECT policies absent or PERMISSIVE FOR SELECT TO exactly {authenticated}
+  // and no other permissive SELECT or ALL policy on either table whose rule is not aws_can_write_check(check_id)
+  // (sql189_unexpected_policy), and the function SECURITY DEFINER returning its TABLE (sql189_unexpected_function).
+  // altered_relations: DROP / CREATE POLICY need the table owner. The write policies (aws_write_check_messages,
+  // aws_write_check_message_reads), public.aws_can_access_check, public.get_total_unread_check_messages() and every
+  // grant are not touched (the unrelated snapshot holds them). No table, column, constraint, index, trigger or row change.
+  sql189: {
+    "key": "sql189",
+    "label": "SQL 189",
+    "choice": "sql189-internal-check-messages-owner-only",
+    "production_pin_rel": "ops/deployment-guard/sql189-internal-check-messages-owner-only-production-apply.json",
+    "script": "sql189-internal-check-messages-owner-only-production-apply",
+    "render": {
+      "policy_comments": true
+    },
+    "prerequisites": [
+      "public.check_messages",
+      "column public.check_messages.check_id",
+      "column public.check_messages.sender_id",
+      "column public.check_messages.is_deleted",
+      "column public.check_messages.created_at",
+      "public.check_message_reads",
+      "column public.check_message_reads.check_id",
+      "column public.check_message_reads.user_id",
+      "column public.check_message_reads.last_read_at",
+      "public.aws_can_access_check_non_partner(uuid)",
+      "public.get_check_unread_counts()",
+      "auth.uid()",
+      "role authenticated"
+    ],
+    "predecessors": [
+      "sql126"
+    ],
+    "supersedes": [
+      "sql126"
+    ],
+    "extra_preconditions": [
+      "check_messages_rls_enabled",
+      "check_messages_check_id_uuid",
+      "check_messages_select_policies_replaceable",
+      "check_messages_no_other_select_policy",
+      "check_unread_counts_definer_table"
+    ],
+    "counts": {
+      "check_messages_rls_enabled": {
+        "sql": "SELECT (count(*) = 2)::int AS n FROM pg_catalog.pg_class c WHERE c.oid IN (pg_catalog.to_regclass('public.check_messages'), pg_catalog.to_regclass('public.check_message_reads')) AND c.relrowsecurity"
+      },
+      "check_messages_check_id_uuid": {
+        "sql": "SELECT (count(*) = 2)::int AS n FROM pg_catalog.pg_attribute a WHERE a.attrelid IN (pg_catalog.to_regclass('public.check_messages'), pg_catalog.to_regclass('public.check_message_reads')) AND a.attname = 'check_id' AND NOT a.attisdropped AND a.atttypid = 'pg_catalog.uuid'::pg_catalog.regtype"
+      },
+      "check_messages_select_policies_replaceable": {
+        "sql": "SELECT (count(*) = 0)::int AS n FROM pg_catalog.pg_policy p WHERE ((p.polrelid = pg_catalog.to_regclass('public.check_messages') AND p.polname = 'aws_select_check_messages') OR (p.polrelid = pg_catalog.to_regclass('public.check_message_reads') AND p.polname = 'aws_select_check_message_reads')) AND NOT (p.polcmd = 'r' AND p.polpermissive AND p.polroles = ARRAY(SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = 'authenticated'))"
+      },
+      "check_messages_no_other_select_policy": {
+        "sql": "SELECT (count(*) = 0)::int AS n FROM pg_catalog.pg_policy p WHERE ((p.polrelid = pg_catalog.to_regclass('public.check_messages') AND p.polname <> 'aws_select_check_messages') OR (p.polrelid = pg_catalog.to_regclass('public.check_message_reads') AND p.polname <> 'aws_select_check_message_reads')) AND p.polpermissive AND p.polcmd IN ('r', '*') AND pg_catalog.replace(pg_catalog.pg_get_expr(p.polqual, p.polrelid), 'public.', '') IS DISTINCT FROM 'aws_can_write_check(check_id)'"
+      },
+      "check_unread_counts_definer_table": {
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_proc p WHERE p.oid = pg_catalog.to_regprocedure('public.get_check_unread_counts()') AND p.prosecdef AND p.proretset AND pg_catalog.pg_get_function_result(p.oid) = 'TABLE(check_id uuid, unread_count bigint, last_message_at timestamp with time zone)'"
+      }
+    },
+    "functions": [
+      {
+        "identity": "public.get_check_unread_counts()",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [],
+        "result": "TABLE(check_id uuid, unread_count bigint, last_message_at timestamp with time zone)"
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.check_messages",
+        "name": "aws_select_check_messages",
+        "cmd": "SELECT",
+        "roles": [
+          "authenticated"
+        ],
+        "permissive": true,
+        "qual": "public.aws_can_access_check_non_partner(check_id)",
+        "with_check": null,
+        "comment": "SQL 189: a check's internal messages are read by whoever public.aws_can_access_check_non_partner admits (the check's own company, platform reader, funds recipient, working mortgage agent). A company that only has the check through a share does not read them; the partner thread is public.shared_check_messages."
+      },
+      {
+        "table": "public.check_message_reads",
+        "name": "aws_select_check_message_reads",
+        "cmd": "SELECT",
+        "roles": [
+          "authenticated"
+        ],
+        "permissive": true,
+        "qual": "public.aws_can_access_check_non_partner(check_id)",
+        "with_check": null,
+        "comment": "SQL 189: read receipts of a check's internal thread follow the thread's read rule (public.aws_can_access_check_non_partner); a shared-check partner does not read them."
+      }
+    ],
+    "altered_relations": [
+      "public.check_messages",
+      "public.check_message_reads"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
