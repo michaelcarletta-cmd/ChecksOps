@@ -5,7 +5,7 @@
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 189 included); this file covers what is
  * new:
  *
- *   - the pin: staging-authorized (wave 82) from staging read-live run 48218268874, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
+ *   - the pin: retired (withdrawn by the owner before any apply; wave 82 from staging read-live run 48218268874), code-derived, selectable, packed, in step with the pending production pin; the pinned commit
  *     authored the bytes; predecessor SQL 126, supersedes SQL 126 (one of its thirteen functions replaced in place),
  *     with superseded_intended_sha256.sql126 derived from the two files; SQL 126's pins untouched;
  *   - the spec: the two SELECT policies of the check's internal thread (dropped and created again, with their comments)
@@ -140,7 +140,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 189 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 126, supersedes SQL 126; the derived pre-state', () => {
+test('pin: SQL 189 retired (withdrawn by the owner before any apply), code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 126, supersedes SQL 126; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -151,11 +151,11 @@ test('pin: SQL 189 staging-authorized from its read-live, code-derived, selectab
   assert.equal(spec.choice, 'sql189-internal-check-messages-owner-only');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Staging apply authorized (owner approved 2026-12-09) from staging read-live run 48218268874: already_applied false,
-  // precondition_failures [], prerequisites_missing [] (SQL 190 in place). It read the derived pre-state.
+  // Retired: the owner withdrew SQL 189 on 2026-12-09 before the staging apply, so the pin can never execute; the
+  // pre-state staging read-live run 48218268874 read (the derived one) stays recorded.
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, true);
-  assert.equal(pin.authorization, 'Owner approved 2026-12-09: staging apply (wave 82) from staging read-live run 48218268874');
+  assert.equal(pin.execute, false);
+  assert.equal(pin.authorization, 'Retired 2026-12-09: withdrawn by the owner before any apply (a partner keeps reading the messages of a check shared with it); never applied');
   assert.equal(pin.expected_live_definition_sha256, PRE);
   assert.equal(pin.expected_live_definition_sha256, '39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b');
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
@@ -442,10 +442,10 @@ test('PostgreSQL 16: SQL 189 through the executor: refused before SQL 126; the p
       assert.deepEqual(await policies(), policiesBefore);
     };
 
-    // The committed staging pin is staging-authorized on this state: executable, preconditions met.
-    assert.equal(r.pin_executable, true);
-    assert.equal(r.apply_preconditions_met, true);
-    // A pending pin cannot apply, even on exactly this pre-state (pend a copy of the committed pin).
+    // The committed staging pin is retired: it cannot apply, even on exactly this pre-state.
+    assert.equal(r.pin_executable, false);
+    assert.equal((await handlerFor(connect)(releaseEvent({ expected_live_definition_sha256: PRE }))).ok, false);
+    // Nor can a pending copy of it.
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: PRE });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).ok, false);
     // Drift between the recorded pre-state and the apply refuses.
