@@ -1,0 +1,27 @@
+{
+  "workstream_id": "production-partner-api-routes-applied",
+  "authorization": "Record only (2026-12-09): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Partner API routes and connection management (#2273, #2274; SQL 187) applied to production 2026-12-09, three guarded overlay runs in plan order, from main 79751642e22d860d31da8e856af57cb5d0b161b1 (the merge of #2310, which recorded SQL 187 verified_live in sql_prerequisites), each on the owner's exact phrase. The owner asked to deploy the Partner API first after production overlay run 48363191014 (providers/onboarding/handlers.mjs) was refused by the guard before any write: DEPLOYMENT_COLLISION, \"apply plan members in order; earlier members are not yet the accepted bytes\", pending partner-api.mjs, partner-connections.mjs and app-services.mjs. Staging (checksops-staging-api) acceptance: partner-api.mjs apply run 48110807315, partner-connections.mjs apply run 48196596831, app-services.mjs apply run 48196972350; staging inspect runs 48363608424, 48363771050 and 48364036190 (2026-12-09) read 689f3f13, 622f8511 and 31841d2d live. Production inspect before the applies: runs 48364195462 (partner-api.mjs ABSENT), 48364349597 (partner-connections.mjs ABSENT), 48364565264 (app-services.mjs b235327f); after #2310, run 48370678849 (partner-api.mjs READY). partner-api.mjs ADD: owner \"DEPLOY partner-api.mjs TO PRODUCTION\"; apply run 48371038673, before CodeSha256 fD6bqkv2KmzK5Lf6h1J58zSF/1sDKje/XxFgdAQj/E4= RevisionId a17cc82e-41d0-460f-99c3-7fd1c818e780, after CodeSha256 7xoHwZZSOCVoiCzBMvpbhTtvST03QmCDuvhbwNk19xQ= RevisionId fe658d9f-c7f2-4208-9e43-fe2688dc12eb; added partner-api.mjs only; /health and /db-health 200; re-inspect run 48371270978 ALREADY_ACCEPTED (689f3f13). partner-connections.mjs ADD: preflight inspect run 48371428749 READY; owner \"DEPLOY partner-connections.mjs TO PRODUCTION\"; apply run 48372293414, before CodeSha256 7xoHwZZSOCVoiCzBMvpbhTtvST03QmCDuvhbwNk19xQ= RevisionId 36f4c49f-d05c-46a9-880c-fb1363869f1f (the RevisionId differs from the previous run's after with the same CodeSha256; recorded as observed, not explained here), after CodeSha256 sbsTB58qzKSxDVTDvyFhd3Zb0Gx6wWFOWegb9xpGytw= RevisionId 5e8bf232-1016-455f-b25f-534f1bb36713; added partner-connections.mjs only; /health and /db-health 200; re-inspect run 48372578064 ALREADY_ACCEPTED (622f8511). app-services.mjs REPLACE b235327f -> 31841d2d: preflight inspect run 48372740629 READY; owner \"DEPLOY app-services.mjs TO PRODUCTION\"; apply run 48372985805 with expected live b235327f, before CodeSha256 sbsTB58qzKSxDVTDvyFhd3Zb0Gx6wWFOWegb9xpGytw= RevisionId 5e8bf232-1016-455f-b25f-534f1bb36713, after CodeSha256 LAZG23qFme3Cz5a1/2vLwzdKu0sdPalVcadqx7GGWzw= RevisionId c4e76308-6fe6-4562-83ff-4d0ec7093f9a; replaced app-services.mjs only; /health and /db-health 200; re-inspect run 48373215658 ALREADY_ACCEPTED (31841d2d). Each apply job log has 0 lines marked ##[error]. index.mjs is untouched by this record. Not verified by this record: any partner API call or connection-management call in production (no connection exists yet, so every partner call answers 401 until the platform owner creates one). The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "partner-api.mjs": {
+      "live_sha256": "689f3f13af9a386fd75d821619aca8b0b1f59338b38da2f4b37cfb79b7193919",
+      "accepted_sha256": "689f3f13af9a386fd75d821619aca8b0b1f59338b38da2f4b37cfb79b7193919",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-partner-api-routes-manifest-2026-12-08.json"
+    },
+    "partner-connections.mjs": {
+      "live_sha256": "622f8511301a889c8479d2e64c2d5e8a9e3ffe1f118225ffc033b59b464c5d11",
+      "accepted_sha256": "622f8511301a889c8479d2e64c2d5e8a9e3ffe1f118225ffc033b59b464c5d11",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-partner-api-routes-manifest-2026-12-08.json"
+    },
+    "app-services.mjs": {
+      "live_sha256": "31841d2da037d1cbf88bc8196b8098cac0ac8aebf61c04f368024e15f1c7f5e8",
+      "accepted_sha256": "31841d2da037d1cbf88bc8196b8098cac0ac8aebf61c04f368024e15f1c7f5e8",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-partner-api-routes-manifest-2026-12-08.json"
+    }
+  }
+}

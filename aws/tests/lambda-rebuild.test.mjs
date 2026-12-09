@@ -361,6 +361,24 @@ const partnerWebhookRouteBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the partner webhook sender route plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Production record (2026-12-09): partner-api.mjs and partner-connections.mjs (ADD) and app-services.mjs (REPLACE) applied by
+// production runs 48371038673, 48372293414 and 48372985805; providers/onboarding/handlers.mjs and providers/catalog.mjs (REPLACE)
+// by 48374428942 and 48375680680. Each REPLACE row now expects the applied bytes and names its applied record; main's bytes do
+// not move. record1209RowPre reads such a row as planned (its planning manifest, expecting that manifest's live bytes) and is
+// the newest read-back: bankRemoveRowPre applies it first.
+const RECORD_1209_APPLIED_MANIFESTS = [
+  'aws/tests/fixtures/production-partner-api-routes-applied-manifest-2026-12-09.json',
+  'aws/tests/fixtures/production-moov-bank-account-remove-api-applied-manifest-2026-12-09.json',
+];
+const RECORD_1209_APPLIED = Object.fromEntries(RECORD_1209_APPLIED_MANIFESTS.map((rel) => [rel, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'))]));
+const record1209RowPre = (row) => {
+  if (!row || !RECORD_1209_APPLIED[row.manifest]) return row;
+  const found = Object.entries(RECORD_1209_APPLIED[row.manifest].members).find(([, e]) => e.operation === 'replace' && e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a 2026-12-09 applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 // Remove bank account API (2026-12-09, planning only): providers/onboarding/handlers.mjs and providers/catalog.mjs REPLACE from
 // the bytes their 2026-12-07 applied records put live; no hold moves; no rebuild section lists the new bytes. bankRemoveBefore
 // is a file's bytes before that plan (its live_sha256, else main's), applied to main's bytes before the fee plan agreement API
@@ -374,7 +392,9 @@ const bankRemoveBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the remove bank account API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const bankRemoveRowPre = (row) => {
+const bankRemoveRowPre = (row0) => {
+  // (The 2026-12-09 production record, which came later, is read back first.)
+  const row = record1209RowPre(row0);
   if (!row || row.manifest !== BANK_REMOVE_API_MANIFEST) return row;
   const found = Object.entries(BANK_REMOVE_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a remove bank account API row names its manifest entry');

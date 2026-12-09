@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-moov-bank-account-remove-api-applied",
+  "authorization": "Record only (2026-12-09): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Remove bank account API (#2306) applied to production 2026-12-09, two guarded overlay runs, from main 210281a37be81c7b54b963b35e70851ad335d8d9, each on the owner's exact phrase. Staging (checksops-staging-api): inspect runs 48351407533 (handlers.mjs a06bec7e) and 48351432604 (catalog.mjs ec2e05f8) on main 10738e0c4; apply runs 48351807613 (handlers.mjs) and 48352085994 (catalog.mjs); re-inspect runs 48352369588 (f796025e) and 48352531621 (d590d8f2); /health, /db-health and /db-readonly-validate ok. Production inspect runs 48357924615 (handlers.mjs a06bec7e) and 48358147905 (catalog.mjs ec2e05f8). A first production apply of providers/onboarding/handlers.mjs, run 48363191014 on main 9ce24ba6c with the owner's \"DEPLOY providers/onboarding/handlers.mjs TO PRODUCTION\", was refused by the guard before any write: DEPLOYMENT_COLLISION, \"apply plan members in order; earlier members are not yet the accepted bytes\", pending partner-api.mjs, partner-connections.mjs and app-services.mjs; live unchanged. Those three were applied first (production-partner-api-routes-applied-manifest-2026-12-09.json). providers/onboarding/handlers.mjs REPLACE a06bec7e -> f796025e: preflight inspect run 48373528674 READY; on the owner's phrase given again, apply run 48374428942 with expected live a06bec7e and staging acceptance run 48351807613, before CodeSha256 LAZG23qFme3Cz5a1/2vLwzdKu0sdPalVcadqx7GGWzw= RevisionId c4e76308-6fe6-4562-83ff-4d0ec7093f9a, after CodeSha256 s/Ghz2k92JRZtV5gnGhS57qgBbMsVDGNkVwrXpH41TM= RevisionId 16c3921c-1a53-4916-9190-27126e71e459; replaced handlers.mjs only; /health and /db-health 200; re-inspect run 48374670435 ALREADY_ACCEPTED (f796025e). providers/catalog.mjs REPLACE ec2e05f8 -> d590d8f2: preflight inspect run 48374836147 READY; owner \"DEPLOY providers/catalog.mjs TO PRODUCTION\"; apply run 48375680680 with expected live ec2e05f8 and staging acceptance run 48352085994, before CodeSha256 s/Ghz2k92JRZtV5gnGhS57qgBbMsVDGNkVwrXpH41TM= RevisionId 16c3921c-1a53-4916-9190-27126e71e459, after CodeSha256 Z5cDcYv1QqQSnwO/E/a0w9jv8WAPhLm/zfN5nUTDG58= RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60; replaced catalog.mjs only; /health and /db-health 200; re-inspect run 48375973632 ALREADY_ACCEPTED (d590d8f2). Each apply job log has 0 lines marked ##[error]. index.mjs is untouched by this record. Not verified by this record: a bank account removal in staging or production. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "providers/onboarding/handlers.mjs": {
+      "live_sha256": "f796025e61b4c0a23b4137ad9adae4a964d248c49ab864a521c004623613bb02",
+      "accepted_sha256": "f796025e61b4c0a23b4137ad9adae4a964d248c49ab864a521c004623613bb02",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-bank-account-remove-api-manifest-2026-12-09.json"
+    },
+    "providers/catalog.mjs": {
+      "live_sha256": "d590d8f2b2a166ef1d94d48c3d515a66fb968d33e6b456cd752413602d3c5321",
+      "accepted_sha256": "d590d8f2b2a166ef1d94d48c3d515a66fb968d33e6b456cd752413602d3c5321",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-bank-account-remove-api-manifest-2026-12-09.json"
+    }
+  }
+}
