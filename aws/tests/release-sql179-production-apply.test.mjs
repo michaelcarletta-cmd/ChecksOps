@@ -225,7 +225,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-04
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql179-checkalt-tenant-business-unit-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql179-production-apply"\]/);
-  assert.match(rows, /sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188\)/);
+  assert.match(rows, /sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql179-executor.test.mjs', 'aws/tests/release-sql179-production-apply.test.mjs', 'aws/tests/sql179-checkalt-tenant-business-unit-pg.test.mjs']) {
@@ -281,7 +281,7 @@ test('order: no predecessor, supersedes nothing; two columns and two CHECKs on c
   assert.match(runbook, /\*\*Production inspect \(2026-12-04\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql179` \|/);
-  assert.match(oneShot, /`sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`\) \|/);
+  assert.match(oneShot, /`sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql179-checkalt-tenant-business-unit-production-apply\.mjs --inspect/);
 });
 

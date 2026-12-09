@@ -165,8 +165,9 @@ test('pins: SQL 98-100 code-derived (the SQL 98 and SQL 99 production pins appli
   assert.deepEqual(RELEASE_SQL_SPECS.sql100.render, { grantors: true, policy_comments: true });
   // SQL 103, SQL 119, SQL 131 and SQL 161 render grantors too (each fingerprint is function ACLs only), and SQL 121
   // (function and table ACLs), without policy comments. SQL 178 renders policy comments only (its fingerprint is one
-  // policy, no ACL).
-  assert.deepEqual(Object.keys(RELEASE_SQL_SPECS).filter((key) => RELEASE_SQL_SPECS[key].render), ['sql100', 'sql103', 'sql119', 'sql121', 'sql131', 'sql161', 'sql178']);
+  // policy, no ACL), and so does SQL 189 (two policies and one function).
+  assert.deepEqual(Object.keys(RELEASE_SQL_SPECS).filter((key) => RELEASE_SQL_SPECS[key].render), ['sql100', 'sql103', 'sql119', 'sql121', 'sql131', 'sql161', 'sql178', 'sql189']);
+  assert.deepEqual(RELEASE_SQL_SPECS.sql189.render, { policy_comments: true });
   assert.deepEqual(RELEASE_SQL_SPECS.sql178.render, { policy_comments: true });
   assert.deepEqual(RELEASE_SQL_SPECS.sql121.render, { grantors: true });
   assert.deepEqual(RELEASE_SQL_SPECS.sql119.render, { grantors: true });

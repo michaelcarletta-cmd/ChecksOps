@@ -4512,6 +4512,36 @@ export const AUTHORIZED_SQL188_LOSS_DRAFT_ADD_DOCUMENT = Object.freeze({
   ]),
 });
 
+// Internal check messages staging pin: SQL 189 (owner 2026-12-08: "property pros consulting should [not] see any other
+// tenants messages. right now they can see Freedom Adjustments. Fix ASAP"). A check's internal messages are read by the
+// check's own company, not by a partner the check is shared with: the SELECT policies aws_select_check_messages on
+// public.check_messages and aws_select_check_message_reads on public.check_message_reads dropped and created again on
+// public.aws_can_access_check_non_partner(check_id), each with its comment, and SQL 126's
+// public.get_check_unread_counts() replaced in place with the one HAVING call changed (same attributes; no grant
+// change). No table, column, grant or row change. Predecessor SQL 126; supersedes SQL 126 (release-sql-specs.mjs).
+// Pending until a reviewed pin change records a staging read-live (ops/production-sql-189-apply.md).
+export const AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY = Object.freeze({
+  key: 'sql189',
+  filename: 'aws/workflows/sql/189_internal_check_messages_owner_only.sql',
+  migration_id: '189_internal_check_messages_owner_only',
+  // The commit that last authored the file bytes.
+  commit: 'dd659aaf9334343a6a429c5fa033b138b14344a7',
+  source_sha256: 'd38e57ecc251436660ef1e1f69977a29a22aa0f18cda725c1da119ff46c87b15',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql189', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '24ffe1b03177bdfcda08a146f0b1394ebbc7ef94b7115a4f5cf9e7f0a0323c90',
+  // Code-derived: releaseSupersededIntendedHash('sql126', SQL 126's bytes, 'sql189', these bytes): SQL 126's intended
+  // state with get_check_unread_counts() as these bytes render it; re-derived by the tests. After SQL 189, SQL 126
+  // counts as applied only when its other twelve functions still match.
+  superseded_intended_sha256: Object.freeze({ sql126: 'ae7d032916a8f1c5c65615da52ef092de801b662f1d54c0301906e3eeee75b86' }),
+  // The one function the file replaces (the two policies are in the spec).
+  function_identities: Object.freeze([
+    'public.get_check_unread_counts()',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4608,6 +4638,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql186: AUTHORIZED_SQL186_SECOND_LOSS_DRAFT,
   sql187: AUTHORIZED_SQL187_PARTNER_API_CONNECTIONS,
   sql188: AUTHORIZED_SQL188_LOSS_DRAFT_ADD_DOCUMENT,
+  sql189: AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4624,7 +4655,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
