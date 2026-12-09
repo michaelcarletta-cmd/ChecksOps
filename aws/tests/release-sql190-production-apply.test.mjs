@@ -257,7 +257,10 @@ test('order: no predecessor, nothing superseded; before SQL 189, which names the
   assert.deepEqual(RELEASE_SQL_SPECS.sql189.predecessors, ['sql126']);
   const sql189 = loadReleaseProductionPin('sql189', ROOT);
   assert.deepEqual([sql189.execute, sql189.authorization, sql189.expected_live_definition_sha256, sql189.production_inspect.status], [false, 'pending', null, 'pending']);
-  assert.deepEqual([STAGING.sql189.execute, STAGING.sql189.authorization, STAGING.sql189.expected_live_definition_sha256], [false, 'pending', null]);
+  // SQL 189's staging pin was pending through all of SQL 190's steps; its own staging pin change (wave 82, after SQL 190
+  // was applied in both environments) records the pre-state SQL 189's read-live read. SQL 190 changed none of it.
+  assert.deepEqual([STAGING.sql189.execute, STAGING.sql189.authorization, STAGING.sql189.expected_live_definition_sha256],
+    [true, 'Owner approved 2026-12-09: staging apply (wave 82) from staging read-live run 48218268874', '39af818323f7231f979d3e8e9af6cd92efe75ca903cef54898052af46ffe7e2b']);
   // The file's own prerequisite list: every name the file checks is in the spec.
   const text = fs.readFileSync(path.join(ROOT, SQL190_FILE), 'utf8');
   for (const name of spec.prerequisites.filter((n) => !n.startsWith('column '))) assert.ok(text.includes(`('${name}', `), name);
