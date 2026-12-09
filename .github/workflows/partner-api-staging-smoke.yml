@@ -1,0 +1,38 @@
+name: Partner API staging smoke
+
+# One real pass through docs/PARTNER_API.md against staging, started by hand. It files one test check
+# (claim id SMOKE-<run>) in the company of the staging partner key saved as the staging environment
+# secret CHECKSOPS_STAGING_PARTNER_API_KEY. Staging only: the script refuses any other address.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: partner-api-staging-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refuse a run that is not from main
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "The partner API staging smoke only runs from main"; exit 2; }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Unit test the smoke script
+        run: node --test aws/tests/partner-api-staging-smoke.test.mjs
+      - name: Run the partner API smoke against staging
+        env:
+          CHECKSOPS_STAGING_PARTNER_API_KEY: ${{ secrets.CHECKSOPS_STAGING_PARTNER_API_KEY }}
+        run: node scripts/partner-api-staging-smoke.mjs
