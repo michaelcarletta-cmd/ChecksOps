@@ -4,18 +4,27 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
-      "set": {},
+      "status": "accepted",
+      "set": {
+        "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
+          "from": null,
+          "to": "staging"
+        },
+        "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "42281613835",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/42281613835",
-        "main_commit": "1965d9570aaa1ada0514aa74fcea1aa08a5767de",
-        "live_code_sha256": "9rqeIav9wcbQOUVTJC/TOzianf9suunTmEmoZ6E+W9k=",
-        "live_revision_id": "9aa2fe96-ce60-49ff-9b9a-7ba7885b0f5d",
-        "live_configuration_sha256": "35be33d4fc4921a6dc1cdbdbdf6e90b2fcfd90d5114c4e8b86e56d5c3692b3ca",
-        "live_variable_count": 45,
-        "notes": "Owner, 2026-11-06: \"Login MFA - yes for everyone\" and \"deploy MFA to staging\". login-mfa.mjs (PR #1657) refuses every identity-backed request of a sign-in that has not passed the authenticator check only while AWS_LOGIN_MFA_REQUIRED is the string \"true\" (loginMfaRequired = flagTrue). The three members are live in staging: login-mfa.mjs ADD (overlay run 42280564417), data.mjs REPLACE 24784169 -> daf31fa2 (run 42281031310), auth-financial-totp.mjs REPLACE ae72b808 -> f5104282 (run 42281420033). The inspect (state PENDING_PLAN, 45 variables) lists no AWS_LOGIN_MFA_REQUIRED, so from is null. The name is not credential-like; the value is a switch. Rollback: a plan with from and to swapped (the gate is off again at once; no data changes)."
+        "run_id": "48411665091",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48411665091",
+        "main_commit": "338e3d1ef7f1f4a1b3852f899cc39b937c0d9063",
+        "live_code_sha256": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
+        "live_revision_id": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
+        "live_configuration_sha256": "784750fbeaacddd60d2eb415a96be96871b279cf39f4ecb35b6df6808108fc03",
+        "live_variable_count": 46,
+        "notes": "Owner, 2026-12-09: \"Build the webhook sender next\"; after the sixteenth staging rebuild (apply 48383258836) put the sender live but off, asked what is next and told it is switching the sender on in staging: \"If that's next then yes\"; after the staging signing secret and its read policy (#2318, #2319): \"Start enable flag\". partner-webhook-sender.mjs answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is the string \"true\" (partnerWebhookSenderEnabled), and reads its signing key from the secret AWS_PARTNER_WEBHOOK_ENVIRONMENT names (partnerWebhookSecretId: \"staging\" is checksops/staging/partner-webhook-signing, which the staging API role may read since PutRolePolicy 2901c9da-46b6-4f57-a0e2-bc5109503054). Neither key is credential-like: one is a flag, the other an environment name. Inspect run 48411665091 (job 148688664587, main 338e3d1ef, read-only, mutation false) read PENDING_PLAN with 46 live variable names and neither key among them, so both from values are null; the live package is the sixteenth rebuild's own (CodeSha256 VvBVrNFL..., RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, the after values its apply recorded). The live configuration (784750fb..., 46 variables) is not the one the previous section's apply left (ffaf8ec4..., and 45 variables at its inspect): staging's configuration moved in between by means this record does not trace; no listed key is involved. With both keys set the sender still sends nothing by itself: nothing invokes /scheduled/partner-webhook-send until a schedule exists, and an HTTP request cannot produce the scheduler's event. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no webhook has been sent. Production is not touched. The previous section (login MFA on, inspect 42281613835, apply 42283026717) is history[4], verbatim."
       },
       "history": [
         {
@@ -196,37 +205,49 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "42283026717",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/42283026717",
-        "main_commit": "fd0776924be2904f2c080989ec4cff6ae5d470ea",
-        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "028962f228e4151af2762ed4e98db60e0f6077bb232ef5d8bff47d7d3161aae6",
-        "revision_id_before": "9aa2fe96-ce60-49ff-9b9a-7ba7885b0f5d",
-        "revision_id_after": "952b8357-228c-437c-944e-05bd3a7375df",
-        "configuration_sha256_before": "35be33d4fc4921a6dc1cdbdbdf6e90b2fcfd90d5114c4e8b86e56d5c3692b3ca",
-        "configuration_sha256_after": "ffaf8ec479d4a9eb7877306e07d7b7c3f2ee23035a5c8cc143a494d8a6d38f28",
-        "applied_at": "2026-11-06T19:50:01.576Z",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "code_sha256": "9rqeIav9wcbQOUVTJC/TOzianf9suunTmEmoZ6E+W9k=",
-        "state": "VERIFIED",
-        "notes": "Owner approval: \"deploy MFA to staging\" and \"merge the staging config plan PR when ready\" (#1659 merged as fd0776924 on green CI). The run preflight on main fd0776924 reported READY (RevisionId 9aa2fe96, configuration 35be33d4, 45 variables, change sha256 028962f2) and re-read the same immediately before the write. Verify step VERIFIED (46 variables: 45 + 1 set; AWS_LOGIN_MFA_REQUIRED already_accepted, \"true\"). CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_LOGIN_MFA_REQUIRED \"true\", 46 variables, RevisionId 952b8357-228c-437c-944e-05bd3a7375df. Owner end-to-end acceptance 2026-11-06: signed in to staging with the email code, was asked for the authenticator code and got in, \"staging MFA works\".",
-        "applied_change": {
-          "set": {
-            "AWS_LOGIN_MFA_REQUIRED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "42281613835",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/42281613835",
+            "main_commit": "1965d9570aaa1ada0514aa74fcea1aa08a5767de",
+            "live_code_sha256": "9rqeIav9wcbQOUVTJC/TOzianf9suunTmEmoZ6E+W9k=",
+            "live_revision_id": "9aa2fe96-ce60-49ff-9b9a-7ba7885b0f5d",
+            "live_configuration_sha256": "35be33d4fc4921a6dc1cdbdbdf6e90b2fcfd90d5114c4e8b86e56d5c3692b3ca",
+            "live_variable_count": 45,
+            "notes": "Owner, 2026-11-06: \"Login MFA - yes for everyone\" and \"deploy MFA to staging\". login-mfa.mjs (PR #1657) refuses every identity-backed request of a sign-in that has not passed the authenticator check only while AWS_LOGIN_MFA_REQUIRED is the string \"true\" (loginMfaRequired = flagTrue). The three members are live in staging: login-mfa.mjs ADD (overlay run 42280564417), data.mjs REPLACE 24784169 -> daf31fa2 (run 42281031310), auth-financial-totp.mjs REPLACE ae72b808 -> f5104282 (run 42281420033). The inspect (state PENDING_PLAN, 45 variables) lists no AWS_LOGIN_MFA_REQUIRED, so from is null. The name is not credential-like; the value is a switch. Rollback: a plan with from and to swapped (the gate is off again at once; no data changes)."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "42283026717",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/42283026717",
+            "main_commit": "fd0776924be2904f2c080989ec4cff6ae5d470ea",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "028962f228e4151af2762ed4e98db60e0f6077bb232ef5d8bff47d7d3161aae6",
+            "revision_id_before": "9aa2fe96-ce60-49ff-9b9a-7ba7885b0f5d",
+            "revision_id_after": "952b8357-228c-437c-944e-05bd3a7375df",
+            "configuration_sha256_before": "35be33d4fc4921a6dc1cdbdbdf6e90b2fcfd90d5114c4e8b86e56d5c3692b3ca",
+            "configuration_sha256_after": "ffaf8ec479d4a9eb7877306e07d7b7c3f2ee23035a5c8cc143a494d8a6d38f28",
+            "applied_at": "2026-11-06T19:50:01.576Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "9rqeIav9wcbQOUVTJC/TOzianf9suunTmEmoZ6E+W9k=",
+            "state": "VERIFIED",
+            "notes": "Owner approval: \"deploy MFA to staging\" and \"merge the staging config plan PR when ready\" (#1659 merged as fd0776924 on green CI). The run preflight on main fd0776924 reported READY (RevisionId 9aa2fe96, configuration 35be33d4, 45 variables, change sha256 028962f2) and re-read the same immediately before the write. Verify step VERIFIED (46 variables: 45 + 1 set; AWS_LOGIN_MFA_REQUIRED already_accepted, \"true\"). CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_LOGIN_MFA_REQUIRED \"true\", 46 variables, RevisionId 952b8357-228c-437c-944e-05bd3a7375df. Owner end-to-end acceptance 2026-11-06: signed in to staging with the email code, was asked for the authenticator code and got in, \"staging MFA works\".",
+            "applied_change": {
+              "set": {
+                "AWS_LOGIN_MFA_REQUIRED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
