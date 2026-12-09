@@ -261,9 +261,13 @@ test('order: predecessor SQL 91 (routing_last_four), supersedes nothing; two col
   // which chains back to the fee plan agreement API plan.)
   // (The remove bank account API plan, 2026-12-09, planning only, has since moved the row on from those applied bytes; it keeps
   // the SQL 177 hold and its manifest chains back to that applied record.)
+  // (The 2026-12-09 production record, production run 48374428942, then applied it: the row names that applied record, which
+  // chains back to the remove bank account API plan.)
   const handlersRow = plan.members['providers/onboarding/handlers.mjs'];
-  assert.equal(handlersRow.manifest, 'aws/tests/fixtures/production-moov-bank-account-remove-api-manifest-2026-12-09.json');
-  const appliedRel = readJson(handlersRow.manifest).members['providers/onboarding/handlers.mjs'].previous_manifest;
+  assert.equal(handlersRow.manifest, 'aws/tests/fixtures/production-moov-bank-account-remove-api-applied-manifest-2026-12-09.json');
+  const bankRemoveRel = readJson(handlersRow.manifest).members['providers/onboarding/handlers.mjs'].previous_manifest;
+  assert.equal(bankRemoveRel, 'aws/tests/fixtures/production-moov-bank-account-remove-api-manifest-2026-12-09.json');
+  const appliedRel = readJson(bankRemoveRel).members['providers/onboarding/handlers.mjs'].previous_manifest;
   assert.equal(appliedRel, 'aws/tests/fixtures/production-moov-fee-plan-agreement-api-applied-manifest-2026-12-07.json');
   assert.equal(readJson(appliedRel).members['providers/onboarding/handlers.mjs'].previous_manifest, 'aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json');
   assert.equal(readJson('aws/tests/fixtures/production-moov-fee-plan-agreement-api-manifest-2026-12-07.json').members['providers/onboarding/handlers.mjs'].previous_manifest, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json');

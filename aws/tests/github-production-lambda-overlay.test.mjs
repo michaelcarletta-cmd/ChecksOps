@@ -73,17 +73,43 @@ const DOC_GENERATOR_FIX_REL = 'aws/tests/fixtures/production-checksops-doc-gener
 const DOC_GENERATOR_FIX = JSON.parse(fs.readFileSync(path.join(ROOT, DOC_GENERATOR_FIX_REL), 'utf8'));
 const docGeneratorFixMain = (member) => DOC_GENERATOR_FIX.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const DOC_GENERATOR_FIX_NOTE = ' ChecksOps template generator insert fix (owner 2026-12-09';
+// Production record (2026-12-09, Partner API and remove bank account): partner-api.mjs and partner-connections.mjs (ADD) and
+// app-services.mjs applied from main 79751642e, providers/onboarding/handlers.mjs and providers/catalog.mjs from main 210281a37
+// (VERIFIED, re-inspected ALREADY_ACCEPTED); the three REPLACE rows now expect the applied bytes and name their applied records,
+// the two ADD rows are unchanged; its own test is at the end. It is the newest layer: record1209Pre restates each REPLACE row as
+// planned (its planning manifest, expecting that manifest's live bytes) and the notes without the record sentence; bankRemovePre
+// applies it first, so every older read-back goes through it.
+const PARTNER_API_APPLIED_REL = 'aws/tests/fixtures/production-partner-api-routes-applied-manifest-2026-12-09.json';
+const BANK_REMOVE_APPLIED_REL = 'aws/tests/fixtures/production-moov-bank-account-remove-api-applied-manifest-2026-12-09.json';
+const RECORD_1209 = [PARTNER_API_APPLIED_REL, BANK_REMOVE_APPLIED_REL].map((rel) => ({ rel, manifest: JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')) }));
+const RECORD_1209_NOTE = ' Production record (2026-12-09): partner-api.mjs (ADD, run 48371038673)';
+const record1209Pre = (plan) => {
+  for (const { rel, manifest } of RECORD_1209) {
+    for (const [name, entry] of Object.entries(manifest.members)) {
+      if (plan.members[name]?.manifest !== rel) continue;
+      const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+      assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+      plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+    }
+  }
+  const at = plan.notes.indexOf(RECORD_1209_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_RECORD_1209 = record1209Pre(structuredClone(PLAN));
 // Remove bank account API (2026-12-09, planning only): providers/onboarding/handlers.mjs and providers/catalog.mjs REPLACE from
 // the bytes their 2026-12-07 applied records put live; its own test is at the end. It is the newest layer: bankRemoveMain is a
 // member's bytes before that plan (its live_sha256, else main's), bankRemovePre restates the plan as it stood before it (each row
 // back on its applied record, accepting and expecting those bytes, and the notes without its sentence), and
 // bankRemoveMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan moved on from.
-// docGeneratorFixRecordPre applies bankRemovePre first, so every older read-back goes through it.
+// docGeneratorFixRecordPre applies bankRemovePre first, so every older read-back goes through it. (Since the production record of
+// 2026-12-09 it is the second newest: bankRemovePre applies record1209Pre first.)
 const BANK_REMOVE_REL = 'aws/tests/fixtures/production-moov-bank-account-remove-api-manifest-2026-12-09.json';
 const BANK_REMOVE = JSON.parse(fs.readFileSync(path.join(ROOT, BANK_REMOVE_REL), 'utf8'));
 const bankRemoveMain = (member) => BANK_REMOVE.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const BANK_REMOVE_NOTE = ' Remove bank account API (owner 2026-12-09, planning only)';
 const bankRemovePre = (plan) => {
+  record1209Pre(plan);
   for (const [name, entry] of Object.entries(BANK_REMOVE.members)) {
     if (plan.members[name]?.manifest !== BANK_REMOVE_REL) continue;
     const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -12236,10 +12262,16 @@ test('App push registration (2026-11-19, planning only), combined with the ACH r
   // On the committed (recorded) plan: both members are already accepted at the applied bytes; the applied ACH router bytes are
   // no longer an accepted live state.
   assert.equal((await run(inspect(PUSH_ADD), { root: ROOT, inspectLive: liveFor(PUSH_ADD, { sha256: acceptedAdd }) })).state, 'ALREADY_ACCEPTED');
-  // (The applied router bytes are the partner API routes REPLACE's starting point: READY on the committed plan, 2026-12-08,
-  // planning only; main's bytes ALREADY_ACCEPTED.)
-  assert.equal((await run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: acceptedRouter }) })).state, 'READY');
+  // (The applied router bytes were the partner API routes REPLACE's starting point, 2026-12-08: READY on the plan before its
+  // production record of 2026-12-09. Since that record main's bytes are live and expected: ALREADY_ACCEPTED on the committed plan,
+  // and the applied router bytes a reconciliation stop there.)
+  const PRE_RECORD = PLAN_PRE_RECORD_1209;
+  assert.equal((await run(inspect(ROUTER), { root: ROOT, plan: PRE_RECORD, inspectLive: liveFor(ROUTER, { sha256: acceptedRouter, plan: PRE_RECORD }) })).state, 'READY');
   assert.equal((await run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: mainRouter }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(
+    run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: acceptedRouter }) }),
+    (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+  );
   await assert.rejects(
     run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: ACH_ROUTER.accepted_sha256 }) }),
     (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
@@ -14112,6 +14144,8 @@ test('Production record (2026-12-08): workflow.mjs applied from main cdae4f30 by
 });
 
 test('Partner API routes and connection management (2026-12-08, SQL 187, planning only): ADD partner-api.mjs and partner-connections.mjs held on SQL 187, then app-services.mjs REPLACE from the app push registration applied bytes; index.mjs untouched', async () => {
+  // Read before the production record of 2026-12-09 (record1209Pre), which moved the REPLACE rows on to the applied bytes.
+  const PLANNED = PLAN_PRE_RECORD_1209;
   const ROUTER = 'app-services.mjs';
   const ADD = PARTNER_API_ADD;
   const CONNECTIONS = PARTNER_CONNECTIONS_ADD;
@@ -14140,7 +14174,7 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   const connectionsImports = localImports(connectionsSource, CONNECTIONS);
   assert.deepEqual(connectionsImports, ['data.mjs']);
   assert.deepEqual(PARTNER_API.members[CONNECTIONS], { live_sha256: null, accepted_sha256: acceptedConnections, operation: 'add', required_imports: connectionsImports });
-  assert.notEqual(PLAN.members['data.mjs']?.operation, 'add');
+  assert.notEqual(PLANNED.members['data.mjs']?.operation, 'add');
   assert.deepEqual(PUSH_APPLIED_ROUTER, { live_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, accepted_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, operation: 'replace', previous_manifest: PUSH_REL });
   assert.deepEqual(PARTNER_API.members[ROUTER], { live_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, accepted_sha256: acceptedRouter, operation: 'replace', previous_manifest: PUSH_APPLIED_REL });
   assert.notEqual(PARTNER_API.members[ROUTER].live_sha256, acceptedRouter);
@@ -14149,7 +14183,7 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   // ocr.mjs is imported lazily (never overlaid, never changed here); the staging-503 files are not imported.
   for (const dep of imports) {
     assert.ok(fs.existsSync(path.join(API, dep)), dep);
-    assert.notEqual(PLAN.members[dep]?.operation, 'add', dep);
+    assert.notEqual(PLANNED.members[dep]?.operation, 'add', dep);
   }
   assert.ok(addSource.includes("(await import('./ocr.mjs')).handleCheckOcrIntake"));
   assert.doesNotMatch(addSource, /from '\.\/ocr\.mjs'/);
@@ -14164,7 +14198,7 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
     assert.ok(routerSource.includes(`${line}\n`), line);
   }
   for (const added of [ADD, CONNECTIONS]) assert.ok(localImports(routerSource, ROUTER).includes(added), added);
-  assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
+  assert.ok(PLANNED.do_not_overlay.includes('index.mjs'));
   assert.ok(!fs.readFileSync(path.join(API, 'index.mjs'), 'utf8').includes('partner-api'));
   for (const text of ['/partner/v1', 'Authorization: Bearer cops_<key id>_<secret>', 'aws_partner_api_authenticate', 'aws_partner_api_link_check', 'held on SQL 187',
     'SOURCE_RECONCILIATION_REQUIRED', 'record #2272', 'production apply run 44748599628', 'index.mjs is untouched', 'Nothing deployed',
@@ -14174,18 +14208,18 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
     assert.ok(PARTNER_API.notes.includes(text), text);
   }
   // The plan rows: the ADD held on SQL 187, the router REPLACE on the applied app push registration bytes.
-  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: PARTNER_API_REL });
-  assert.deepEqual(PLAN.members[CONNECTIONS], { operation: 'add', accepted_sha256: acceptedConnections, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: PARTNER_API_REL });
-  assert.deepEqual(PLAN.members[ROUTER], { operation: 'replace', accepted_sha256: acceptedRouter, expected_live_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, sql_before: null, manifest: PARTNER_API_REL });
+  assert.deepEqual(PLANNED.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: PARTNER_API_REL });
+  assert.deepEqual(PLANNED.members[CONNECTIONS], { operation: 'add', accepted_sha256: acceptedConnections, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: PARTNER_API_REL });
+  assert.deepEqual(PLANNED.members[ROUTER], { operation: 'replace', accepted_sha256: acceptedRouter, expected_live_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, sql_before: null, manifest: PARTNER_API_REL });
   // SQL 187 is applied and recorded in production (its pin) and verified live in staging; the SQL 187 prerequisite record
   // change (2026-12-09) records it verified_live true in sql_prerequisites, which releases both ADDs and the DB validator's row.
   const pin187 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql187-partner-api-connections-production-apply.json'), 'utf8'));
   assert.equal(pin187.applied.result, 'applied');
   assert.equal(pin187.execute, false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL187_FILE].verified_live, true);
-  assert.equal(PLAN.sql_prerequisites[SQL187_FILE].verified_live, true);
-  assert.ok(PLAN.sql_prerequisites[SQL187_FILE].evidence.includes(pin187.applied.apply_ssm_command_id));
-  assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL187_FILE).sort(), [ADD, CONNECTIONS, 'db-readonly-validate.mjs'].sort());
+  assert.equal(PLANNED.sql_prerequisites[SQL187_FILE].verified_live, true);
+  assert.ok(PLANNED.sql_prerequisites[SQL187_FILE].evidence.includes(pin187.applied.apply_ssm_command_id));
+  assert.deepEqual(Object.keys(PLANNED.members).filter((name) => PLANNED.members[name].sql_before === SQL187_FILE).sort(), [ADD, CONNECTIONS, 'db-readonly-validate.mjs'].sort());
   // Before this plan: no ADD row, the router row on its applied record; nothing else moves.
   const PRE = PLAN_PRE_PARTNER_API;
   assert.equal(PRE.members[ADD], undefined);
@@ -14197,70 +14231,70 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   delete others.members[CONNECTIONS];
   others.members[ROUTER] = PRE.members[ROUTER];
   assert.deepEqual(others.members, PRE.members);
-  assert.deepEqual(PLAN.order.filter((name) => name !== ADD && name !== CONNECTIONS), PRE.order);
-  assert.deepEqual(PLAN.sql_prerequisites, PRE.sql_prerequisites);
-  assert.deepEqual(PLAN.do_not_overlay, PRE.do_not_overlay);
-  assert.ok(PLAN.notes.startsWith(PRE.notes));
-  assert.ok(PLAN.notes.slice(PRE.notes.length).startsWith(PARTNER_API_NOTE));
-  assert.ok(PLAN.notes.includes(`app-services.mjs REPLACE ${PUSH_APPLIED_ROUTER.accepted_sha256.slice(0, 8)} -> ${acceptedRouter.slice(0, 8)}`));
+  assert.deepEqual(PLANNED.order.filter((name) => name !== ADD && name !== CONNECTIONS), PRE.order);
+  assert.deepEqual(PLANNED.sql_prerequisites, PRE.sql_prerequisites);
+  assert.deepEqual(PLANNED.do_not_overlay, PRE.do_not_overlay);
+  assert.ok(PLANNED.notes.startsWith(PRE.notes));
+  assert.ok(PLANNED.notes.slice(PRE.notes.length).startsWith(PARTNER_API_NOTE));
+  assert.ok(PLANNED.notes.includes(`app-services.mjs REPLACE ${PUSH_APPLIED_ROUTER.accepted_sha256.slice(0, 8)} -> ${acceptedRouter.slice(0, 8)}`));
   // (The demo booking invite plan, 2026-12-08, planning only, appends its own note after this one.)
-  assert.ok(PLAN.notes.includes(`Manifest ${PARTNER_API_REL}. Nothing deployed. Demo booking invite (owner 2026-12-08, planning only)`));
+  assert.ok(PLANNED.notes.includes(`Manifest ${PARTNER_API_REL}. Nothing deployed. Demo booking invite (owner 2026-12-08, planning only)`));
   // (The loss draft Add document plan, 2026-12-08, planning only, appends its own note after the demo booking invite's.)
-  assert.ok(PLAN.notes.includes(`Manifest ${DEMO_BOOKING_INVITE_REL}. Nothing deployed.${LOSS_DRAFT_ADD_DOCUMENT_NOTE}`));
+  assert.ok(PLANNED.notes.includes(`Manifest ${DEMO_BOOKING_INVITE_REL}. Nothing deployed.${LOSS_DRAFT_ADD_DOCUMENT_NOTE}`));
   // (Its production record's sentence follows; read before that record, the notes end with the Add document plan's.)
   assert.ok(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.notes.endsWith(`Manifest ${LOSS_DRAFT_ADD_DOCUMENT_REL}. Nothing deployed.`));
   // Order and workflow: both ADDs before the router that imports them, listed together just before external-disbursement.mjs; no
   // other choice moved.
-  for (const added of [ADD, CONNECTIONS]) assert.ok(PLAN.order.indexOf(added) < PLAN.order.indexOf(ROUTER), added);
-  assert.deepEqual(PLAN.order.slice(PLAN.order.indexOf(ADD), PLAN.order.indexOf(ADD) + 3), [ADD, CONNECTIONS, 'external-disbursement.mjs']);
+  for (const added of [ADD, CONNECTIONS]) assert.ok(PLANNED.order.indexOf(added) < PLANNED.order.indexOf(ROUTER), added);
+  assert.deepEqual(PLANNED.order.slice(PLANNED.order.indexOf(ADD), PLANNED.order.indexOf(ADD) + 3), [ADD, CONNECTIONS, 'external-disbursement.mjs']);
   assert.ok(WORKFLOW.includes(`          - ${ADD}\n          - ${CONNECTIONS}\n          - external-disbursement.mjs\n`));
   assert.equal(WORKFLOW_PRE_PARTNER_API.length + `          - ${ADD}\n          - ${CONNECTIONS}\n`.length, WORKFLOW.length);
   for (const name of [ADD, CONNECTIONS, ROUTER]) {
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLANNED }).ok, true, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   // Inspect: the ADD READY while absent, ALREADY_ACCEPTED at its bytes, a collision for anything else present.
-  const readyAdd = await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) });
+  const readyAdd = await run(inspect(ADD), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ADD, { plan: PLANNED }) });
   assert.equal(readyAdd.state, 'READY');
   assert.equal(readyAdd.mutation, false);
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: acceptedAdd }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ADD, { plan: PLANNED, sha256: acceptedAdd }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
-    run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64) }) }),
+    run(inspect(ADD), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ADD, { plan: PLANNED, sha256: 'c'.repeat(64) }) }),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // The connection management ADD the same way.
-  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, inspectLive: liveFor(CONNECTIONS) })).state, 'READY');
-  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, inspectLive: liveFor(CONNECTIONS, { sha256: acceptedConnections }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, plan: PLANNED, inspectLive: liveFor(CONNECTIONS, { plan: PLANNED }) })).state, 'READY');
+  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, plan: PLANNED, inspectLive: liveFor(CONNECTIONS, { plan: PLANNED, sha256: acceptedConnections }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
-    run(inspect(CONNECTIONS), { root: ROOT, inspectLive: liveFor(CONNECTIONS, { sha256: 'c'.repeat(64) }) }),
+    run(inspect(CONNECTIONS), { root: ROOT, plan: PLANNED, inspectLive: liveFor(CONNECTIONS, { plan: PLANNED, sha256: 'c'.repeat(64) }) }),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // The router: READY only from the applied app push registration bytes, ALREADY_ACCEPTED at main's; the ACH router bytes it
   // replaced or anything else is a reconciliation stop (a read-only production inspect must confirm the live bytes first).
-  const readyRouter = await run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: PUSH_APPLIED_ROUTER.accepted_sha256 }) });
+  const readyRouter = await run(inspect(ROUTER), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ROUTER, { plan: PLANNED, sha256: PUSH_APPLIED_ROUTER.accepted_sha256 }) });
   assert.equal(readyRouter.state, 'READY');
   assert.equal(readyRouter.mutation, false);
-  assert.equal((await run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: acceptedRouter }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(ROUTER), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ROUTER, { plan: PLANNED, sha256: acceptedRouter }) })).state, 'ALREADY_ACCEPTED');
   // (46163e32 is the router this plan first accepted, #2273, live in staging only: in production it is a stop like any other.)
   const FIRST_PLANNED_ROUTER = '46163e321ceebd28202973ebafff46bae9ecebfe252ed2b67d2ca0973879dd71';
   assert.notEqual(FIRST_PLANNED_ROUTER, acceptedRouter);
   for (const other of [PUSH.members[ROUTER].live_sha256, FIRST_PLANNED_ROUTER, 'c'.repeat(64)]) {
     await assert.rejects(
-      run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: other }) }),
+      run(inspect(ROUTER), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ROUTER, { plan: PLANNED, sha256: other }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       other,
     );
   }
   // Apply (dry): where SQL 187 is not recorded verified live (a copy without the entry, as before its record change) the ADD
   // is refused; on the committed plan, which records it, it passes the SQL gate, one receipt for this member.
-  const heldPlan = structuredClone(PLAN);
+  const heldPlan = structuredClone(PLANNED);
   delete heldPlan.sql_prerequisites[SQL187_FILE];
   await assert.rejects(
     run(applyEnv(ADD), { ...applyDeps(ADD, { plan: heldPlan }).deps, plan: heldPlan }),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === SQL187_FILE,
   );
-  const released = structuredClone(PLAN);
+  const released = structuredClone(PLANNED);
   const { deps: addDeps, calls } = applyDeps(ADD, { plan: released });
   const added = await run(applyEnv(ADD), { ...addDeps, plan: released });
   assert.equal(added.mutation, false);
@@ -14268,14 +14302,14 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   // The router is refused while either ADD is not live (its imports), and links once both are.
   const routerEnv = applyEnv(ROUTER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: PUSH_APPLIED_ROUTER.accepted_sha256 });
   for (const pending of [ADD, CONNECTIONS]) {
-    const pendingPlan = structuredClone(PLAN);
+    const pendingPlan = structuredClone(PLANNED);
     await assert.rejects(
       run(routerEnv, { ...applyDeps(ROUTER, { sha256: PUSH_APPLIED_ROUTER.accepted_sha256, pending: [pending], plan: pendingPlan }).deps, plan: pendingPlan }),
       (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(pending),
       pending,
     );
   }
-  const routerPlan = structuredClone(PLAN);
+  const routerPlan = structuredClone(PLANNED);
   const { deps: routerDeps, calls: routerCalls } = applyDeps(ROUTER, { sha256: PUSH_APPLIED_ROUTER.accepted_sha256, plan: routerPlan });
   const router = await run(routerEnv, { ...routerDeps, plan: routerPlan });
   assert.equal(router.mutation, false);
@@ -14528,6 +14562,8 @@ test('Production record (2026-12-09): documents.mjs applied from main 7d0700a4 b
 });
 
 test('Remove bank account API (2026-12-09, planning only): handlers.mjs and catalog.mjs REPLACE the bytes their 2026-12-07 applied records put live; no new member or import, no SQL', async () => {
+  // Read before the production record of 2026-12-09 (record1209Pre), which moved the REPLACE rows on to the applied bytes.
+  const PLANNED = PLAN_PRE_RECORD_1209;
   const HANDLERS = 'providers/onboarding/handlers.mjs';
   const CATALOG = 'providers/catalog.mjs';
   const PREVIOUS = {
@@ -14556,18 +14592,18 @@ test('Remove bank account API (2026-12-09, planning only): handlers.mjs and cata
     assert.ok(BANK_REMOVE.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
     // The row: main's bytes accepted, the applied bytes expected, the hold kept.
     const before = PLAN_PRE_BANK_REMOVE.members[name];
-    assert.deepEqual(before, { ...PLAN.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: PREVIOUS[name] }, name);
-    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: before.sql_before, manifest: BANK_REMOVE_REL }, name);
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.deepEqual(before, { ...PLANNED.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: PREVIOUS[name] }, name);
+    assert.deepEqual(PLANNED.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: before.sql_before, manifest: BANK_REMOVE_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLANNED }).ok, true, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
     // Inspect: READY on the applied bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
-    const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.live_sha256 }) });
+    const ready = await run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { plan: PLANNED, sha256: entry.live_sha256 }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
-    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
+    assert.equal((await run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { plan: PLANNED, sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
     await assert.rejects(
-      run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: 'e'.repeat(64) }) }),
+      run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { plan: PLANNED, sha256: 'e'.repeat(64) }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       name,
     );
@@ -14577,17 +14613,89 @@ test('Remove bank account API (2026-12-09, planning only): handlers.mjs and cata
   }
   // Nothing else in the plan moves.
   const others = structuredClone(PLAN_PRE_BANK_REMOVE);
-  for (const name of [HANDLERS, CATALOG]) others.members[name] = PLAN.members[name];
-  assert.deepEqual(others.members, PLAN.members);
-  assert.deepEqual(PLAN_PRE_BANK_REMOVE.order, PLAN.order);
-  assert.deepEqual(PLAN_PRE_BANK_REMOVE.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(PLAN_PRE_BANK_REMOVE.do_not_overlay, PLAN.do_not_overlay);
-  assert.ok(PLAN.notes.startsWith(PLAN_PRE_BANK_REMOVE.notes));
-  assert.ok(PLAN.notes.slice(PLAN_PRE_BANK_REMOVE.notes.length).startsWith(BANK_REMOVE_NOTE));
-  assert.ok(PLAN.notes.endsWith('manifest production-moov-bank-account-remove-api-manifest-2026-12-09.json. No SQL.'));
+  for (const name of [HANDLERS, CATALOG]) others.members[name] = PLANNED.members[name];
+  assert.deepEqual(others.members, PLANNED.members);
+  assert.deepEqual(PLAN_PRE_BANK_REMOVE.order, PLANNED.order);
+  assert.deepEqual(PLAN_PRE_BANK_REMOVE.sql_prerequisites, PLANNED.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_BANK_REMOVE.do_not_overlay, PLANNED.do_not_overlay);
+  assert.ok(PLANNED.notes.startsWith(PLAN_PRE_BANK_REMOVE.notes));
+  assert.ok(PLANNED.notes.slice(PLAN_PRE_BANK_REMOVE.notes.length).startsWith(BANK_REMOVE_NOTE));
+  assert.ok(PLANNED.notes.endsWith('manifest production-moov-bank-account-remove-api-manifest-2026-12-09.json. No SQL.'));
   // What the bytes do: the new function is registered and in the onboarding handler set.
   assert.match(fs.readFileSync(path.join(API, CATALOG), 'utf8'), /fn\('moov-bank-account-remove', 'moov', OP_CLASS\.BANK_CONNECTION/);
   assert.match(fs.readFileSync(path.join(API, HANDLERS), 'utf8'), /'moov-bank-account-remove': \{\n\s+access: access\.submit,\n\s+moov: true,/);
   // Replayed before this plan with main's bytes standing in, each row accepts them.
   for (const name of [HANDLERS, CATALOG]) assert.equal(bankRemoveMainStandsIn(PLAN_PRE_BANK_REMOVE).members[name].accepted_sha256, BANK_REMOVE.members[name].accepted_sha256);
+});
+
+test('Production record (2026-12-09): partner-api.mjs, partner-connections.mjs and app-services.mjs applied from main 79751642e, providers/onboarding/handlers.mjs and providers/catalog.mjs from main 210281a37, VERIFIED; each REPLACE row expects the applied bytes and names its applied record; the ADDs keep their planning rows', async () => {
+  const [partner, bank] = RECORD_1209.map(({ manifest }) => manifest);
+  const planning = { [PARTNER_API_APPLIED_REL]: PARTNER_API_REL, [BANK_REMOVE_APPLIED_REL]: BANK_REMOVE_REL };
+  for (const { rel, manifest } of RECORD_1209) {
+    assert.equal(manifest.deploy_authorized, false, rel);
+    assert.equal(manifest.live_lambda, FUNCTION_NAME, rel);
+    assert.match(manifest.authorization, /^Record only \(2026-12-09\)/, rel);
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, planning[rel]), 'utf8'));
+    for (const [name, entry] of Object.entries(manifest.members)) {
+      // Main's bytes are what was applied, and what the planning manifest accepted.
+      assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${name}`), name);
+      assert.deepEqual(entry, { live_sha256: planned.members[name].accepted_sha256, accepted_sha256: planned.members[name].accepted_sha256, operation: planned.members[name].operation, previous_manifest: planning[rel] }, name);
+    }
+  }
+  assert.equal(partner.workstream_id, 'production-partner-api-routes-applied');
+  assert.deepEqual(Object.keys(partner.members), ['partner-api.mjs', 'partner-connections.mjs', 'app-services.mjs']);
+  assert.equal(bank.workstream_id, 'production-moov-bank-account-remove-api-applied');
+  assert.deepEqual(Object.keys(bank.members), ['providers/onboarding/handlers.mjs', 'providers/catalog.mjs']);
+  for (const evidence of ['from main 79751642e22d860d31da8e856af57cb5d0b161b1', 'run 48363191014', 'DEPLOYMENT_COLLISION',
+    'owner "DEPLOY partner-api.mjs TO PRODUCTION"', 'apply run 48371038673', 're-inspect run 48371270978 ALREADY_ACCEPTED',
+    'owner "DEPLOY partner-connections.mjs TO PRODUCTION"', 'apply run 48372293414', 're-inspect run 48372578064 ALREADY_ACCEPTED',
+    'owner "DEPLOY app-services.mjs TO PRODUCTION"', 'apply run 48372985805', 're-inspect run 48373215658 ALREADY_ACCEPTED',
+    'acceptance: partner-api.mjs apply run 48110807315', 'partner-connections.mjs apply run 48196596831', 'app-services.mjs apply run 48196972350',
+    'RevisionId a17cc82e-41d0-460f-99c3-7fd1c818e780', 'RevisionId c4e76308-6fe6-4562-83ff-4d0ec7093f9a', 'Not verified by this record']) {
+    assert.ok(partner.notes.includes(evidence), evidence);
+  }
+  for (const evidence of ['from main 210281a37be81c7b54b963b35e70851ad335d8d9', 'run 48363191014', 'apply run 48374428942', 'staging acceptance run 48351807613',
+    're-inspect run 48374670435 ALREADY_ACCEPTED', 'owner "DEPLOY providers/catalog.mjs TO PRODUCTION"', 'apply run 48375680680',
+    'staging acceptance run 48352085994', 're-inspect run 48375973632 ALREADY_ACCEPTED', 'RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60',
+    'Not verified by this record: a bank account removal']) {
+    assert.ok(bank.notes.includes(evidence), evidence);
+  }
+  // The rows: each REPLACE expects its applied bytes and names its applied record; the ADDs keep their planning rows. Read before
+  // the record, each REPLACE row is its planning row; nothing else in the plan moves.
+  for (const { rel, manifest } of RECORD_1209) {
+    for (const [name, entry] of Object.entries(manifest.members)) {
+      const before = PLAN_PRE_RECORD_1209.members[name];
+      if (entry.operation === 'add') {
+        assert.deepEqual(PLAN.members[name], before, name);
+        assert.equal(PLAN.members[name].manifest, planning[rel], name);
+        continue;
+      }
+      assert.deepEqual(PLAN.members[name], { ...before, expected_live_sha256: entry.accepted_sha256, manifest: rel }, name);
+      assert.equal(before.expected_live_sha256, JSON.parse(fs.readFileSync(path.join(ROOT, planning[rel]), 'utf8')).members[name].live_sha256, name);
+    }
+  }
+  const others = structuredClone(PLAN_PRE_RECORD_1209);
+  for (const name of ['app-services.mjs', 'providers/onboarding/handlers.mjs', 'providers/catalog.mjs']) others.members[name] = PLAN.members[name];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_RECORD_1209.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_RECORD_1209.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_RECORD_1209.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_RECORD_1209.notes.length).startsWith(RECORD_1209_NOTE));
+  assert.ok(PLAN.notes.endsWith('Record only.'));
+  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop (a
+  // collision for an ADD, which must be absent or accepted).
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  for (const { manifest } of RECORD_1209) {
+    for (const [name, entry] of Object.entries(manifest.members)) {
+      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
+      if (entry.operation === 'add') continue;
+      for (const other of [PLAN_PRE_RECORD_1209.members[name].expected_live_sha256, 'd'.repeat(64)]) {
+        await assert.rejects(
+          run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }),
+          (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+          name,
+        );
+      }
+    }
+  }
 });
