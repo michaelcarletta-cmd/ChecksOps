@@ -48,7 +48,7 @@ Not changed: `public.aws_can_access_check` and every other function; every polic
 trigger, RLS setting and table grant; no row written or removed by the apply. No API, Lambda or SPA change is part of
 this pin.
 
-**Status:** staging pin execute-authorized (wave 81); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 81, 2026-12-09, apply run 48211686473); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `6a26d2bb-44b4-4245-919a-338220a51729`, 2026-12-09) by the owner-reviewed pin change; not applied in production.
 
 **Staging read-live (2026-12-09).** Run 48207281539 (main `c98b80da`, after executor inspect run 48206073541, which read
 the live executor `54KWQ71rp14iXFZNlzs6W74gZC2fcywN3R5dVAOMTOs=` without main's package, and executor deploy run
@@ -65,6 +65,37 @@ true" (recorded with wave 81 in `aws/tests/helpers/staging-sql-wave1.mjs`). The 
 this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production's own
 `public.aws_can_access_check` has not been read for SQL 190. The staging pin's `commit` and the production pin's
 `staging_pin_commit` name the commit that added the file (`d9ca11d4`).
+
+**Staging apply (2026-12-09).** After the staging pin change (#2295, merged to main as `4d9b4e0a`, "Mark PR 2295 ready
+and merge it into main when green"), executor inspect run 48209850670 read the live executor
+`SLvpKBBaOBKDc+tARmeXPto+HFI8P/d8mPaFEuXC3+8=` without the new pin and deploy run 48210618827 deployed main `4d9b4e0a`
+(CodeSha256 `1rfA/3snTFnVGbOqbdCcxBizTRBKuNipGHq+6YR2gt8=`). Read-live run 48211269787 read the pre-state again
+(`9b4e0b87…`, `already_applied` false, `precondition_failures` `[]`, `pin_executable` true, `apply_preconditions_met`
+true, both counts 1). Apply run 48211686473 applied SQL 190 in staging (wave 81): receipt result `applied`, before
+`9b4e0b87…`, after `f23842df…` (the pin's intended). All three under the owner's "Run the staging executor deploy of
+main commit 4d9b4e0 (expected live code SLvpKBBaOBKDc+tARmeXPto+HFI8P/d8mPaFEuXC3+8=), then the staging read-live for
+SQL 190, then the staging apply of SQL 190 if that read shows
+9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a with no precondition failures". Read-live run
+48212210005 (main `4d9b4e0a`, "Run the staging read-live for SQL 190 again to confirm it now shows already applied")
+then read the intended `f23842df6d5b…` (`already_applied` true, `precondition_failures` `[]`). This is the production
+pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-09).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql190-check-access-non-partner-production-apply.mjs --inspect`) through SSM
+`6a26d2bb-44b4-4245-919a-338220a51729` (AWS-RunShellScript, 02:27:24Z-02:27:29Z) on `i-0c35557c4e5385406` (under the
+owner's "Run the read-only production inspect for SQL 190"; the runner was started from stopped for it at 02:27:01Z and
+read as stopped again at 02:27:58Z), main `4d9b4e0a` (tarball sha256
+`7e15b8a2977c8e0cb4ce03a491ac93287451ba712400a65a8e959e8fbb5cd8e7`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 48212899134): `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, predecessors `{}`, `precondition_failures` `[]`, `check_access_rule_is_rls34` 1
+(production's `public.aws_can_access_check` is `aws/rls 34`'s, by its body hash: production's first read of it),
+`check_access_non_partner_absent_or_replaceable` 1; the function absent, `check_intake_items` reachable. Live
+`9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a`, the derived absent state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Open the SQL 190
+production pin PR". The apply is a separate run after that change is merged, with the owner's words for that run
+(authorization phrase `ADD_CHECK_ACCESS_NON_PARTNER`).
 
 ## Fingerprint
 
