@@ -1,0 +1,64 @@
+{
+  "id": "sql190-check-access-non-partner-production-apply",
+  "migration": "sql190",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/190_check_access_non_partner.sql",
+  "migration_id": "190_check_access_non_partner",
+  "staging_pin_commit": "d9ca11d45a0814eb3cce3bcd3b85ef3fd5deb74a",
+  "source_sha256": "8140d23c8017eed04d5dc5e3c4ec9835c05b568e4d8debb0040f152f3dc7a415",
+  "function_identities": [
+    "public.aws_can_access_check_non_partner(uuid)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798",
+  "authorization_phrase": "ADD_CHECK_ACCESS_NON_PARTNER",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 190 goes before SQL 189: SQL 189 (aws/workflows/sql/189_internal_check_messages_owner_only.sql) lists public.aws_can_access_check_non_partner(uuid) as a prerequisite, and both the staging read-live (run 48198708672) and the read-only production inspect (SSM acf60926-21c9-4f13-92db-af90b56a2850) of SQL 189 on 2026-12-09 reported exactly that prerequisite missing: the function is defined in the repository's aws/rls/sql/11_access_helpers.sql but exists in neither database, so SQL 189 refuses (sql189_prerequisite_missing, the engine's prerequisites_present) until SQL 190 is applied in the same environment. SQL 189's spec and pins are not changed. Owner 2026-12-09: \"Start SQL 190 (a new migration PR that adds public.aws_can_access_check_non_partner(uuid); nothing applied\". New object: the SECURITY DEFINER function public.aws_can_access_check_non_partner(uuid) (sql, STABLE, search_path = public, row_security = off, RETURNS boolean; EXECUTE checksops, authenticated and the owner; PUBLIC revoked, anon and service_role revoked where they exist), with its COMMENT (not part of the fingerprint). It admits the platform's cross-tenant reader (public.aws_is_cross_tenant_reader()) or a caller who can access the check's tenant (public.aws_can_access_tenant(check_intake_items.tenant_id)), and not a company that only has the check through a share. That is the ELSE branch of the live public.aws_can_access_check (aws/rls/sql/34_c1c_partner_visibility.sql), word for word: aws/rls 34's rule calls public.aws_can_access_check_non_partner(uuid) when it exists and its own ELSE branch otherwise, so public.aws_can_access_check answers the same for every caller and check before and after, and no one gains or loses any read through this file. It is deliberately not the wider text of aws/rls/sql/11_access_helpers.sql (which also admits the funds recipient company and the mortgage agent working the check): the live rule does not admit them today, and widening is a separate, reviewed decision. The live body of public.aws_can_access_check has NOT been read in either database: the precondition check_access_rule_is_rls34 (and the file's own sql190_unexpected_function) is what checks it, by the sha256 of the stored body (7de00253afe325a3e849132128edd106be642542bc5cd79733d0d552d8dbe2a1, re-derived from aws/rls 34's bytes by the tests). No table, column, constraint, index, trigger, policy, RLS setting or table grant change, no other function; no row is written at the apply. The file refuses (55000) sql190_prerequisite_missing (public.check_intake_items with id and tenant_id, public.aws_is_cross_tenant_reader(), public.aws_can_access_tenant(uuid), public.aws_can_access_check(uuid), the roles checksops and authenticated; the engine's prerequisites_present), sql190_definer_cannot_reach (the applying login does not reach public.check_intake_items past RLS; the engine's definer_can_write_relations for that one relation, which the function only reads) and sql190_unexpected_function (the live public.aws_can_access_check(uuid) is not the plpgsql SECURITY DEFINER function of aws/rls 34: check_access_rule_is_rls34 must be 1; or a function of this file's name exists and is not a sql SECURITY DEFINER function returning boolean owned by the applying login: check_access_non_partner_absent_or_replaceable must be 1, with functions_owned_by_login, function_results_match and function_acl_replaceable). Expected pre-state in both environments, as an expectation only until each environment's own read: the function absent (release sql190 v1: 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a, releaseStateHash('sql190', {}), read back on PostgreSQL 16 by aws/tests/release-sql190-executor.test.mjs). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql190-check-access-non-partner-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql190-check-access-non-partner",
+    "one_shot_migration": "sql190",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-190-apply.md",
+    "tests": [
+      "aws/tests/release-sql190-executor.test.mjs",
+      "aws/tests/release-sql190-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql190-check-access-non-partner-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 190: sql190-check-access-non-partner-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql190-check-access-non-partner); production-sql-one-shot.mjs --migration sql190. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the function's attributes, body hash and EXECUTE ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 190 yet. The read-only production inspect of SQL 189 on 2026-12-09 (SSM acf60926-21c9-4f13-92db-af90b56a2850) reported public.aws_can_access_check_non_partner(uuid) missing; that is SQL 189's read, not this pin's, and it did not read the body of public.aws_can_access_check. Expected: prerequisites_missing [], predecessors {}, the function absent, definer_writes check_intake_items ok, the two counts 1 (check_access_rule_is_rls34, check_access_non_partner_absent_or_replaceable), already_applied false. Expected release-engine fingerprint of that pre-state under sql190: 9b4e0b87a0e8c7b2d6af01135759ede81110b25c0c3275a03ed056276567fb7a (releaseStateHash('sql190', {}), read back on PostgreSQL 16 by aws/tests/release-sql190-executor.test.mjs); production's own read decides, and no value is written here before a run reads it. If production already has the function exactly as the file creates it, the inspect reads the intended fingerprint f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798 with already_applied true: record that and retire the pin without an apply, in its own reviewed change. Record the read-only inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state is not that one, prerequisites_missing is not [], a count is not 1 (check_access_rule_is_rls34 0 means the live public.aws_can_access_check is not aws/rls 34's: the file's claim that nothing changes for it would not hold) or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798",
+    "note": "public.aws_can_access_check_non_partner(uuid) exists as the file defines it (sql, STABLE, SECURITY DEFINER, search_path = public, row_security = off, RETURNS boolean), EXECUTE authenticated, checksops and the owner. public.aws_can_access_check unchanged (it now calls the new function instead of its own ELSE branch, the same rule). No table, column, constraint, index, trigger, other function, policy, RLS setting or table grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql190', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 190 (choice sql190-check-access-non-partner) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql190-check-access-non-partner-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

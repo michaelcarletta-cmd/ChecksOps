@@ -13350,6 +13350,73 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_message_reads"
     ]
   },
+  // SQL 190 (owner 2026-12-09: "Start SQL 190 (a new migration PR that adds public.aws_can_access_check_non_partner(uuid);
+  // nothing applied"): one new SECURITY DEFINER function, public.aws_can_access_check_non_partner(uuid) (sql, STABLE,
+  // search_path = public, row_security = off, RETURNS boolean): the check read rule without the shared-check partner
+  // branch. SQL 189 lists it as a prerequisite, and SQL 189's staging read-live (run 48198708672) and read-only production
+  // inspect (SSM acf60926-21c9-4f13-92db-af90b56a2850), both 2026-12-09, reported exactly that prerequisite missing: SQL
+  // 190 goes before SQL 189. The function is the ELSE branch of the live public.aws_can_access_check (aws/rls 34), word
+  // for word, so public.aws_can_access_check answers the same before and after; it is deliberately not the wider text of
+  // aws/rls 11. EXECUTE checksops, authenticated and the owner (PUBLIC, anon and service_role revoked, as aws/rls 15 and
+  // 34 grant the other access helpers). The function's COMMENT is not part of the fingerprint (the engine fingerprints
+  // no function comment). No table, column, constraint, index, trigger, policy, RLS setting or table grant changes, and
+  // no other function. Prerequisites: the file's own sql190_prerequisite_missing list. definer_writes: the one relation
+  // the file's sql190_definer_cannot_reach check names (the engine's reach check is the file's condition; the function
+  // only reads it). extra_preconditions / counts (read-only catalog counts, never rows; each exactly 1, null fails
+  // closed) mirror the file's two sql190_unexpected_function refusals: the live public.aws_can_access_check(uuid) is
+  // plpgsql, SECURITY DEFINER, with aws/rls 34's body (sha256 of pg_proc.prosrc, re-derived from that file's bytes by the
+  // tests), and a function of this file's name is absent or sql, SECURITY DEFINER, returning boolean (not a set) and
+  // owned by a role the login is a member of. No predecessor: no release migration creates what the file reads, and
+  // nothing is replaced, so SQL 190 supersedes nothing. SQL 189's spec is not changed (it names the function as a
+  // prerequisite, not SQL 190 as a predecessor). No altered relation: the file alters no table.
+  sql190: {
+    "key": "sql190",
+    "label": "SQL 190",
+    "choice": "sql190-check-access-non-partner",
+    "production_pin_rel": "ops/deployment-guard/sql190-check-access-non-partner-production-apply.json",
+    "script": "sql190-check-access-non-partner-production-apply",
+    "prerequisites": [
+      "public.check_intake_items",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "public.aws_is_cross_tenant_reader()",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_can_access_check(uuid)",
+      "role authenticated",
+      "role checksops"
+    ],
+    "predecessors": [],
+    "extra_preconditions": [
+      "check_access_rule_is_rls34",
+      "check_access_non_partner_absent_or_replaceable"
+    ],
+    "counts": {
+      "check_access_rule_is_rls34": {
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_language l ON l.oid = p.prolang WHERE p.oid = pg_catalog.to_regprocedure('public.aws_can_access_check(uuid)') AND l.lanname = 'plpgsql' AND p.prosecdef AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') = '7de00253afe325a3e849132128edd106be642542bc5cd79733d0d552d8dbe2a1'"
+      },
+      "check_access_non_partner_absent_or_replaceable": {
+        "sql": "SELECT (count(*) = 0)::int AS n FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_language l ON l.oid = p.prolang WHERE p.oid = pg_catalog.to_regprocedure('public.aws_can_access_check_non_partner(uuid)') AND NOT (l.lanname = 'sql' AND p.prosecdef AND NOT p.proretset AND p.prorettype = 'pg_catalog.bool'::pg_catalog.regtype AND pg_catalog.pg_has_role(current_user, p.proowner, 'USAGE'))"
+      }
+    },
+    "functions": [
+      {
+        "identity": "public.aws_can_access_check_non_partner(uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.check_intake_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

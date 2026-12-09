@@ -4542,6 +4542,31 @@ export const AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY = Object.freez
   ]),
 });
 
+// Check access without the partner branch staging pin: SQL 190 (owner 2026-12-09: "Start SQL 190 (a new migration PR that
+// adds public.aws_can_access_check_non_partner(uuid); nothing applied"). One new SECURITY DEFINER function,
+// public.aws_can_access_check_non_partner(uuid): the ELSE branch of the live public.aws_can_access_check (aws/rls 34),
+// word for word; EXECUTE checksops, authenticated and the owner. SQL 189 needs it (its staging read-live and production
+// inspect of 2026-12-09 reported it missing), so SQL 190 goes before SQL 189. No table, policy, grant or row change; no
+// predecessor, nothing superseded (release-sql-specs.mjs). Pending until a reviewed pin change records a staging
+// read-live (ops/production-sql-190-apply.md).
+export const AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER = Object.freeze({
+  key: 'sql190',
+  filename: 'aws/workflows/sql/190_check_access_non_partner.sql',
+  migration_id: '190_check_access_non_partner',
+  // The commit that last authored the file bytes.
+  commit: 'd9ca11d45a0814eb3cce3bcd3b85ef3fd5deb74a',
+  source_sha256: '8140d23c8017eed04d5dc5e3c4ec9835c05b568e4d8debb0040f152f3dc7a415',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql190', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'f23842df6d5b4ccd72fb25ff8afbf307899e9f16de41e3390fa1b677a1229798',
+  // The one function the file creates.
+  function_identities: Object.freeze([
+    'public.aws_can_access_check_non_partner(uuid)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4639,6 +4664,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql187: AUTHORIZED_SQL187_PARTNER_API_CONNECTIONS,
   sql188: AUTHORIZED_SQL188_LOSS_DRAFT_ADD_DOCUMENT,
   sql189: AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY,
+  sql190: AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4655,7 +4681,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

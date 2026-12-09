@@ -148,6 +148,7 @@ node scripts/deployment-guard/sql186-second-loss-draft-production-apply.mjs --in
 node scripts/deployment-guard/sql187-partner-api-connections-production-apply.mjs --inspect   # the partner API's database half (four tables with no grant, sixteen functions, the check_intake_items event trigger)
 node scripts/deployment-guard/sql188-loss-draft-add-document-production-apply.mjs --inspect   # aws_add_loss_draft_document (a tenant member or the mortgage agent working the check adds a loss draft document)
 node scripts/deployment-guard/sql189-internal-check-messages-owner-only-production-apply.mjs --inspect   # a check's internal messages read by the check's own company only (two SELECT policies and get_check_unread_counts() on aws_can_access_check_non_partner)
+node scripts/deployment-guard/sql190-check-access-non-partner-production-apply.mjs --inspect   # aws_can_access_check_non_partner (the check read rule without the shared-check partner branch; before SQL 189)
 # Production SQL 71, 77-89 and 90-102 on the runner, one invocation (ops/production-sql-one-shot.md)
 node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql80 --phase inspect ...
 node scripts/deployment-guard/verify-live.mjs --input path/to/live.json
