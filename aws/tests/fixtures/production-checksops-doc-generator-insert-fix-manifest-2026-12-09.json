@@ -1,0 +1,15 @@
+{
+  "workstream_id": "checksops-doc-generator-insert-fix",
+  "authorization": "Pending owner review (2026-12-09). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "ChecksOps template generator insert fix (owner 2026-12-09, \"Yes\" to the documents.mjs fix after the loss draft Docs tab Add document work, SQL 188). documents.mjs handleGenerateChecksopsDoc (generate-checksops-doc) no longer inserts a loss_draft_documents row: the insert named columns the table never had (claim_id, doc_type, created_by) and its .catch(() => {}) hid the error while the failed statement aborted the request's transaction, so it never wrote a row. The Docs tab stores the generated path on the document row it already holds (rows come from loss_draft_add_document, SQL 188). The unused randomUUID import goes with it. The read-only production inspect run 48200971707 (main e44daa082, 2026-12-09, state ALREADY_ACCEPTED) read live documents.mjs 7cc8dd90, main's bytes and the accepted bytes of the 2026-10-17 release lock-pin row, not that row's expected 2f98678e (the full-package production rebuilds put main's package live); this plan starts from those live bytes. REPLACE documents.mjs 7cc8dd90 -> b68afa62. No member is added; no import is added (one is removed). The endorsement packet UPDATE's .catch(() => {}) in the same file is not changed. No SQL. No release-lock change. Planning only.",
+  "members": {
+    "documents.mjs": {
+      "live_sha256": "7cc8dd90241cffef3466117357cc47c8e3387e14869568a3411d4cad64bf795c",
+      "accepted_sha256": "b68afa62cc866ecda234ccd3b8be4be967374ffa1ee2dcefac1ec2de04fd50ef",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-release-lock-pin-manifest-2026-10-17.json"
+    }
+  }
+}

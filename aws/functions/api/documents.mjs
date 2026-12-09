@@ -2,7 +2,6 @@
  * Class A document / PDF generators for AWS staging.
  * Uses pdf-lib. Writes to tenant-scoped S3 claim-files. No money movement.
  */
-import { randomUUID } from 'node:crypto';
 import { PutObjectCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -84,19 +83,10 @@ export const handleGenerateChecksopsDoc = async (event) => withIdentity(event, a
   const rel = `docs/${tenantScope}/${claimId}/${template}-${Date.now()}.pdf`;
   const uploaded = await putPdf(rel, bytes);
 
-  await client.query(
-    `INSERT INTO public.loss_draft_documents (
-       id, loss_draft_id, claim_id, doc_type, file_path, created_by, created_at
-     ) VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::uuid, now())`,
-    [
-      randomUUID(),
-      body.loss_draft_id || null,
-      claimId,
-      template,
-      uploaded.path,
-      mapping.application_user_id,
-    ],
-  ).catch(() => {});
+  // No loss_draft_documents row here: the Docs tab adds the row itself (loss_draft_add_document,
+  // SQL 188) and then stores this path on it. The insert that used to sit here named columns the
+  // table does not have (claim_id, doc_type, created_by), and its swallowed error aborted the
+  // request's transaction, so it never wrote a row.
 
   return {
     ok: true,
