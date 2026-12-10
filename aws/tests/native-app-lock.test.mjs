@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import {
   LAUNCH_MAX_MS,
   LOCK_AFTER_MS,
+  LOGO_INTRO_MS,
   availableUnlock,
   biometryLabel,
   isLaunchPath,
@@ -88,7 +89,9 @@ test('the gate: website renders nothing; restored session locks, a fresh sign-in
   assert.match(src, /lockOnResume\(away\)/);
   assert.match(src, /Unlock with \{unlock\.label\}/);
   assert.match(src, /await signOut\(\);\s*navigate\("\/login", \{ replace: true \}\);/);
-  assert.match(src, /const visible = launching \|\| locked;/);
+  assert.match(src, /const visible = !introDone \|\| launching \|\| locked;/, 'the logo always plays out');
+  assert.match(src, /if \(locked && unlock && !failed && introDone\) void promptUnlock/, 'Face ID only after the logo');
+  assert.equal(LOGO_INTRO_MS, 2200);
   assert.match(read('src/App.tsx'), /<NativePushRegistration \/>\s*<NativeAppGate \/>/);
   const css = read('src/index.css');
   assert.match(css, /html\.native-app \.native-launch-curtain \{[^}]*background: #000;/);
