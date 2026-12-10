@@ -61,7 +61,7 @@ test('3 staging: the runbook refuses if the policy exists, applies this file, re
 });
 
 test('4 the runbook keeps the step to the staging secret and its read grant', () => {
-  for (const evidence of [before.secret.arn, before.secret.version_id, 'GetRandomPassword', 'never returned, printed or read back', 'If that\'s next then yes', 'partner_webhook_sender_disabled', 'Production is not touched', 'Not part of this step']) {
+  for (const evidence of [before.secret.arn, before.secret.version_id, 'GetRandomPassword', 'never returned, printed or read back', 'If that\'s next then yes', 'partner_webhook_sender_disabled', 'Production is not touched']) {
     assert.ok(RUNBOOK.includes(evidence), evidence);
   }
 });
@@ -73,4 +73,54 @@ test('5 the runbook records the staging policy as applied, with what the read-on
   }
   // The before file stays the before state.
   assert.equal(before[`policy_${POLICY}`], 'absent');
+});
+
+const PROD_ROLE = 'checksops-production-api-execution';
+const prodBefore = json('ops/partner-webhook-signing-iam/production-before-2026-12-10.json');
+
+test('6 production: one Allow statement, GetSecretValue only, exactly the created production secret, no wildcard', () => {
+  const doc = json('ops/partner-webhook-signing-iam/production-after.json');
+  assert.equal(doc.Version, '2012-10-17');
+  assert.equal(doc.Statement.length, 1);
+  const [s] = doc.Statement;
+  assert.equal(s.Effect, 'Allow');
+  assert.equal(s.Action, 'secretsmanager:GetSecretValue');
+  assert.equal(s.Resource, prodBefore.secret.arn);
+  assert.equal(s.Resource, `arn:aws:secretsmanager:us-east-1:806168576068:secret:${PARTNER_WEBHOOK_SECRET_IDS.production}-ZQgfjp`);
+  assert.ok(!s.Resource.includes('staging'));
+  assert.equal(s.Condition, undefined);
+  for (const forbidden of ['*', '?', 'PutSecretValue', 'DeleteSecret', 'CreateSecret']) assert.ok(!JSON.stringify(doc).includes(forbidden), forbidden);
+});
+
+test('7 production: the recorded before state has no such policy, every action denied, and the secret absent before its creation', () => {
+  assert.equal(prodBefore.role, PROD_ROLE);
+  assert.match(prodBefore.simulated_resource_arn, /:secret:checksops\/production\/partner-webhook-signing-/);
+  assert.equal(prodBefore[`policy_${POLICY}`], 'absent');
+  assert.ok(!prodBefore.inline_policy_names.includes(POLICY));
+  assert.equal(prodBefore.inline_policy_names.length, 8);
+  for (const decision of Object.values(prodBefore.simulate)) assert.equal(decision, 'implicitDeny');
+  assert.equal(prodBefore.secret.name, PARTNER_WEBHOOK_SECRET_IDS.production);
+  assert.match(prodBefore.secret.before, /^absent/);
+  assert.match(prodBefore.secret.value, /never read back or printed/);
+  assert.deepEqual(Object.keys(prodBefore.secret).sort(), ['arn', 'before', 'created_at', 'kms', 'name', 'value', 'version_id']);
+});
+
+test('8 production: the runbook block refuses if the policy exists, applies the production file, reads it back and simulates', () => {
+  const production = RUNBOOK.slice(RUNBOOK.indexOf('## Production'));
+  const section = production.slice(production.indexOf(`ROLE=${PROD_ROLE}`));
+  const block = section.slice(0, section.indexOf("'\n```"));
+  assert.ok(block.includes(`SECRET=${prodBefore.secret.arn}`));
+  assert.ok(block.includes(`STOP: ${POLICY} already exists`));
+  assert.ok(block.includes(`--policy-name ${POLICY} --policy-document file://ops/partner-webhook-signing-iam/production-after.json`));
+  assert.ok(block.includes('python3 -m json.tool --sort-keys ops/partner-webhook-signing-iam/production-after.json'));
+  assert.match(block, /LIVE MATCHES AFTER/);
+  assert.ok(block.includes('--action-names secretsmanager:GetSecretValue secretsmanager:PutSecretValue secretsmanager:DeleteSecret'));
+  assert.ok(production.includes(`aws iam delete-role-policy --role-name ${PROD_ROLE} --policy-name ${POLICY}`));
+  // One put, no delete inside the block, no staging role or file anywhere in it.
+  assert.equal(block.split('put-role-policy').length - 1, 1);
+  assert.ok(!block.includes('delete-role-policy'));
+  assert.ok(!block.includes('staging'));
+  for (const evidence of [prodBefore.secret.arn, prodBefore.secret.version_id, 'Create production secret', 'never returned, printed or read back', '48590589163', 'partner_webhook_sender_disabled', 'Not applied yet']) {
+    assert.ok(production.includes(evidence), evidence);
+  }
 });
