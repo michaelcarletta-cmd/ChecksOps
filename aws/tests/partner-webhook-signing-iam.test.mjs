@@ -120,7 +120,18 @@ test('8 production: the runbook block refuses if the policy exists, applies the 
   assert.equal(block.split('put-role-policy').length - 1, 1);
   assert.ok(!block.includes('delete-role-policy'));
   assert.ok(!block.includes('staging'));
-  for (const evidence of [prodBefore.secret.arn, prodBefore.secret.version_id, 'Create production secret', 'never returned, printed or read back', '48590589163', 'partner_webhook_sender_disabled', 'Not applied yet']) {
+  for (const evidence of [prodBefore.secret.arn, prodBefore.secret.version_id, 'Create production secret', 'never returned, printed or read back', '48590589163', 'partner_webhook_sender_disabled']) {
     assert.ok(production.includes(evidence), evidence);
   }
+});
+
+test('9 the runbook records the production policy as applied, with what the read-only check saw and what it did not', () => {
+  const applied = RUNBOOK.slice(RUNBOOK.indexOf('**Applied in production (2026-12-10)'));
+  for (const evidence of ['Policy\napplied', 'equalled\n  `production-after.json`', '9 in all', '`GetSecretValue` `allowed`', prodBefore.secret.version_id, '`LastAccessedDate`\n  empty', '746273f7-3558-49e4-a608-2e0e3018fdac', '2026-12-10T16:47:40Z', 'michael-admin', 'Not verified by this record', 'no\n  enable flag, no schedule']) {
+    assert.ok(applied.includes(evidence), evidence);
+  }
+  assert.ok(!RUNBOOK.includes('Not applied yet'));
+  // The before file stays the before state.
+  assert.equal(prodBefore[`policy_${POLICY}`], 'absent');
+  assert.equal(prodBefore.inline_policy_names.length, 8);
 });
