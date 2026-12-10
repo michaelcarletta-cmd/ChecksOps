@@ -215,6 +215,17 @@ state. Its deploy-role statements are a separate inline policy,
 `ops/partner-webhook-send-schedule/staging-deploy-policy.json`, attached once by the owner.
 Runbook: `ops/partner-webhook-send-schedule.md`.
 
+The production stack `checksops-production-partner-webhook-send-schedule` (the once-a-minute partner
+webhook sender, job `partner-webhook-send`; template `aws/production/partner-webhook-send-schedule.yaml`, sha256
+pinned in `scripts/deployment-guard/production-partner-webhook-send-schedule.mjs`) is created, paused and
+resumed through `guarded-production-partner-webhook-send-schedule.yml` the same way: `create` needs the stack,
+role and schedule absent and `CREATE PARTNER WEBHOOK SCHEDULE IN PRODUCTION`; `set-state` needs
+`PAUSE ...` or `RESUME PARTNER WEBHOOK SCHEDULE IN PRODUCTION`. The `production-partner-webhook-send-schedule` lease
+and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template or target
+state. Its deploy-role statements are a separate inline policy,
+`aws/production-lambda-overlay/policies/partner-webhook-send-schedule-policy.json`, attached once by the owner.
+Runbook: `ops/partner-webhook-send-schedule.md`.
+
 The production stack `checksops-production-onboarding-keys` (KMS keys
 `alias/checksops-production-compliance-documents` and `alias/checksops-production-moov-onboarding-pii`;
 template `aws/production/onboarding-keys.yaml`, sha256 pinned in
