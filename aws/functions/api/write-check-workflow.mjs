@@ -1204,6 +1204,9 @@ const executeLossDraft = async ({ client, mapping, op, values, filters }) => {
     check_received_back_date: 'date',
     follow_up_date: 'date',
     inspection_date: 'date',
+    // The directory link (MortgageContactCard): a uuid column, so a text parameter is refused by PostgreSQL
+    // ("column mortgage_company_id is of type uuid but expression is of type text").
+    mortgage_company_id: 'uuid',
     work_complete_pct: 'smallint',
     work_complete_updated_by: 'uuid',
     work_complete_updated_at: 'timestamptz',
