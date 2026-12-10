@@ -3,8 +3,9 @@
 For developers of a partner system (ClaimTitan first) that files insurance claim checks into ChecksOps for a
 company and follows what happens to them.
 
-Status: available on **staging**. Not yet available in production. Webhook delivery is not switched on yet;
-follow checks by polling the events route.
+Status: available on **staging**. Not yet available in production. Webhook delivery is switched on in
+staging (since 2026-12-10) and not yet in production; the events route always works, with or without a
+webhook.
 
 ## What it does
 
@@ -194,13 +195,14 @@ Event types:
 **To follow checks:** store `last_sequence` from each answer and pass it as `after` on the next request. When
 an answer has fewer events than `limit`, you are up to date; poll again later (once a minute is plenty). Each
 event has a unique `id`; an event is never changed after it is written. `delivery_status` concerns webhook
-delivery, which is not switched on yet, and can be ignored.
+delivery and can be ignored if you have not given us a webhook address.
 
-## Webhooks (built, not yet switched on)
+## Webhooks (on in staging, not yet in production)
 
-Webhook delivery is written but is not running in any environment yet; until we tell you it is on, follow
-checks by polling the events route. This section describes what your endpoint will receive, so you can build
-it now.
+Webhook delivery runs in staging: events are sent about once a minute. It is not switched on in production
+yet; until we tell you it is, follow production checks by polling the events route. To receive webhooks,
+give us one `https://` address for your key; we set it and give you that key's signing secret. Without an
+address nothing is sent and the events route is the only record.
 
 When a connection has a webhook address (an `https://` address you give us; we set it on your key), each
 event is sent to it as one request:
@@ -288,7 +290,7 @@ curl "$BASE/partner/v1/events?after=0" -H "Authorization: Bearer $CHECKSOPS_KEY"
 
 ## Not in version 1
 
-- Webhook delivery. It is built (see Webhooks above) but not switched on; until then, poll
-  `GET /partner/v1/events`.
+- Webhook delivery in production. It runs in staging (see Webhooks above) but is not switched on in
+  production; until then, poll `GET /partner/v1/events`.
 - Changing or deleting a check, or attaching other documents to it.
 - Reading checks that were not filed with the key.
