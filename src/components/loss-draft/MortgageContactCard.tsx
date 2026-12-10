@@ -7,13 +7,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Building2, Phone, Mail, User, Globe, Hash, MapPin,
-  Pencil, Save, X, ExternalLink, Printer, Plus, Link2,
+  Pencil, Save, X, ExternalLink, Printer, Plus, Link2, Search, Unlink,
 } from "lucide-react";
 import {
   MortgageCompanyEditorDialog,
   type MortgageCompanyRecord,
 } from "@/components/checks/MortgageCompanyEditorDialog";
 import { queryKeys } from "@/lib/queryKeys";
+import {
+  LOSS_DRAFT_CONTACT_LIMITS,
+  bestDirectoryMatch,
+  directoryLookupWord,
+  directorySearchTerm,
+  lossDraftContactForm,
+  lossDraftContactPayload,
+  type LossDraftContactForm,
+} from "@/lib/lossDraftMortgageContact";
 
 interface Props {
   lossDraftId: string;
@@ -44,6 +53,11 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
   const [saving, setSaving] = useState(false);
   const [companyDialogOpen, setCompanyDialogOpen] = useState(false);
   const [loanForm, setLoanForm] = useState({ loan_number: "", lender_website_url: "" });
+  const [editingContact, setEditingContact] = useState(false);
+  const [savingContact, setSavingContact] = useState(false);
+  const [contactForm, setContactForm] = useState<LossDraftContactForm>(lossDraftContactForm(null));
+  const [linkSearchOpen, setLinkSearchOpen] = useState(false);
+  const [linkSearch, setLinkSearch] = useState("");
 
   // Loss-draft row (link + claim-specific fields)
   // NOTE: This query intentionally uses its OWN cache key — not
@@ -84,22 +98,42 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
     staleTime: STALE_MS,
   });
 
-  // Suggested directory match (when no link yet) — fuzzy by lowered name
+  // Suggested directory match (when no link yet): entries sharing the name's longest significant word, then the
+  // one whose name matches ("Rocket" and "Rocket Mortgage, LLC"); nothing when two entries could be meant.
+  const lookupWord = directoryLookupWord(servicerName);
   const { data: suggestion } = useQuery({
     queryKey: queryKeys.mortgageCompany.suggestionForName(servicerName ?? ""),
     queryFn: async () => {
-      if (!servicerName?.trim()) return null;
+      if (!lookupWord) return null;
       const { data } = await supabase
         .from("mortgage_companies")
         .select("id, name")
         .eq("is_active", true)
-        .ilike("name", `%${servicerName.trim()}%`)
-        .limit(1)
-        .maybeSingle();
-      return data as { id: string; name: string } | null;
+        .ilike("name", `%${lookupWord}%`)
+        .limit(25);
+      return bestDirectoryMatch(servicerName, (data ?? []) as { id: string; name: string }[]);
     },
-    enabled: !!servicerName && !draft?.mortgage_company_id,
+    enabled: !!lookupWord && !draft?.mortgage_company_id,
     staleTime: STALE_MS,
+  });
+
+  // Directory search, to link this loss draft to an entry by hand (or change a wrong link)
+  const searchTerm = directorySearchTerm(linkSearch);
+  const { data: searchResults, isFetching: searching } = useQuery({
+    queryKey: ["mortgage-company-directory-search", searchTerm ?? ""],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("mortgage_companies")
+        .select("id, name, phone, email")
+        .eq("is_active", true)
+        .ilike("name", `%${searchTerm}%`)
+        .order("name")
+        .limit(10);
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string; phone: string | null; email: string | null }[];
+    },
+    enabled: linkSearchOpen && !!searchTerm,
+    staleTime: 30 * 1000,
   });
 
   useEffect(() => {
@@ -111,7 +145,7 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
     }
   }, [draft]);
 
-  const linkCompany = async (companyId: string) => {
+  const linkCompany = async (companyId: string | null) => {
     const { error } = await supabase
       .from("loss_draft_tracking")
       .update({ mortgage_company_id: companyId })
@@ -120,11 +154,49 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
       toast({ title: "Error", description: error.message, variant: "destructive" });
       return;
     }
-    toast({ title: "Linked to directory" });
+    toast({ title: companyId ? "Linked to directory" : "Directory link removed" });
+    setLinkSearchOpen(false);
+    setLinkSearch("");
     qc.invalidateQueries({ queryKey: ["loss-draft-mortgage-contact", lossDraftId] });
     qc.invalidateQueries({ queryKey: queryKeys.lossDraft.detail(lossDraftId) });
 
     onUpdated?.();
+  };
+
+  const startContactEdit = () => {
+    if (company) {
+      // A linked company's contact lives in the directory and is shared by every claim that links it.
+      setCompanyDialogOpen(true);
+      return;
+    }
+    setContactForm(lossDraftContactForm(draft));
+    setEditingContact(true);
+  };
+
+  const saveContact = async () => {
+    const { payload, error: invalid } = lossDraftContactPayload(contactForm);
+    if (!payload) {
+      toast({ title: "Contact not saved", description: invalid ?? "Check the fields.", variant: "destructive" });
+      return;
+    }
+    setSavingContact(true);
+    try {
+      const { error } = await supabase.from("loss_draft_tracking").update(payload).eq("id", lossDraftId);
+      if (error) throw error;
+      toast({ title: "Contact saved" });
+      setEditingContact(false);
+      qc.invalidateQueries({ queryKey: ["loss-draft-mortgage-contact", lossDraftId] });
+      qc.invalidateQueries({ queryKey: queryKeys.lossDraft.detail(lossDraftId) });
+      onUpdated?.();
+    } catch (e: unknown) {
+      toast({
+        title: "Contact not saved",
+        description: e instanceof Error ? e.message : "Nothing was saved.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingContact(false);
+    }
   };
 
   const saveLoanInfo = async () => {
@@ -144,8 +216,8 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
       qc.invalidateQueries({ queryKey: queryKeys.lossDraft.detail(lossDraftId) });
 
       onUpdated?.();
-    } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+    } catch (e: unknown) {
+      toast({ title: "Error", description: e instanceof Error ? e.message : "Nothing was saved.", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -182,6 +254,15 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
           <span className="truncate">{company?.name || "Mortgage Contact"}</span>
         </p>
         <div className="flex items-center gap-1 shrink-0">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-xs"
+            onClick={() => setLinkSearchOpen((open) => !open)}
+            title={company ? "Link a different directory entry" : "Find this company in the directory"}
+          >
+            <Link2 className="h-3 w-3 mr-1" /> {company ? "Change Link" : "Link to Directory"}
+          </Button>
           {company ? (
             <Button
               size="sm"
@@ -219,7 +300,136 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
         </div>
       )}
 
-      {/* Contact rows (read-only — sourced from directory) */}
+      {/* Directory search: link this loss draft to an entry, change the link, or remove it */}
+      {linkSearchOpen && (
+        <div className="rounded-md border p-2 space-y-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            <Search className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <Input
+              autoFocus
+              value={linkSearch}
+              onChange={(e) => setLinkSearch(e.target.value)}
+              placeholder="Search the mortgage company directory"
+              className="h-7 text-xs"
+              maxLength={100}
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2"
+              onClick={() => {
+                setLinkSearchOpen(false);
+                setLinkSearch("");
+              }}
+              title="Close"
+            >
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
+          {!searchTerm ? (
+            <p className="text-[10px] text-muted-foreground">Type at least 2 characters of the company name.</p>
+          ) : searching && !searchResults ? (
+            <p className="text-[10px] text-muted-foreground">Searching…</p>
+          ) : (searchResults ?? []).length === 0 ? (
+            <p className="text-[10px] text-muted-foreground">
+              No directory entry matches. Use Add to Directory to create one.
+            </p>
+          ) : (
+            <ul className="space-y-1">
+              {(searchResults ?? []).map((entry) => (
+                <li key={entry.id} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-foreground">{entry.name}</span>
+                    {(entry.phone || entry.email) && (
+                      <span className="block truncate text-[10px] text-muted-foreground">
+                        {[entry.phone, entry.email].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </span>
+                  {company?.id === entry.id ? (
+                    <span className="text-[10px] text-muted-foreground shrink-0">Linked</span>
+                  ) : (
+                    <Button size="sm" className="h-6 px-2 text-xs shrink-0" onClick={() => linkCompany(entry.id)}>
+                      Link
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {company && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs text-destructive"
+              onClick={() => linkCompany(null)}
+              title="Remove the directory link from this loss draft"
+            >
+              <Unlink className="h-3 w-3 mr-1" /> Remove link to {company.name}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Contact: the linked directory entry's (shared), or this loss draft's own when not linked */}
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] tracking-wide text-muted-foreground">
+          {company ? "Contact (from directory)" : "Contact"}
+        </p>
+        {!editingContact ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-5 px-1.5 text-[10px]"
+            onClick={startContactEdit}
+            title={company ? "Edit the directory entry (applies to every claim linked to it)" : "Edit this loss draft's contact"}
+          >
+            <Pencil className="h-2.5 w-2.5 mr-0.5" /> Edit
+          </Button>
+        ) : (
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-5 px-1.5 text-[10px]"
+              onClick={() => setEditingContact(false)}
+              disabled={savingContact}
+            >
+              <X className="h-2.5 w-2.5" />
+            </Button>
+            <Button size="sm" className="h-5 px-1.5 text-[10px]" onClick={saveContact} disabled={savingContact}>
+              <Save className="h-2.5 w-2.5 mr-0.5" />
+              {savingContact ? "…" : "Save"}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {editingContact && !company ? (
+        <div className="space-y-2 text-xs">
+          {([
+            ["contact", "Contact", LOSS_DRAFT_CONTACT_LIMITS.loss_draft_contact, "Name"],
+            ["phone", "Phone", LOSS_DRAFT_CONTACT_LIMITS.loss_draft_phone, "(555) 555-5555"],
+            ["email", "Email", LOSS_DRAFT_CONTACT_LIMITS.loss_draft_email, "lossdraft@example.com"],
+            ["fax", "Fax", LOSS_DRAFT_CONTACT_LIMITS.loss_draft_fax, "(555) 555-5555"],
+          ] as const).map(([field, label, max, placeholder]) => (
+            <div key={field}>
+              <Label className="text-[10px] text-muted-foreground">{label}</Label>
+              <Input
+                value={contactForm[field]}
+                onChange={(e) => setContactForm({ ...contactForm, [field]: e.target.value })}
+                placeholder={placeholder}
+                type={field === "email" ? "email" : "text"}
+                className="h-7 text-xs"
+                maxLength={max}
+              />
+            </div>
+          ))}
+          <p className="text-[10px] text-muted-foreground">
+            Saved on this loss draft only. Link it to the directory to share one contact across claims.
+          </p>
+        </div>
+      ) : (
       <div className="space-y-1.5 text-xs">
         <Row icon={<User className="h-3.5 w-3.5" />} label="Contact" value={display.contact} />
         <Row
@@ -254,6 +464,7 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
           </div>
         )}
       </div>
+      )}
 
       {/* Per-claim fields: loan # + portal URL */}
       <div className="border-t pt-2 space-y-1.5 text-xs">
@@ -337,10 +548,10 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
         )}
       </div>
 
-      {!company && !suggestion && servicerName && (
+      {!company && !suggestion && servicerName && !linkSearchOpen && (
         <p className="text-[10px] text-muted-foreground italic">
-          No directory entry for "{servicerName}". Add one to share contact details across all
-          claims.
+          No directory entry found for "{servicerName}". Use Link to Directory to search for it, or Add to
+          Directory to create one and share its contact details across all claims.
         </p>
       )}
 
