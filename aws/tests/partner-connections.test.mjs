@@ -24,10 +24,12 @@ import {
   PARTNER_SET_WEBHOOK_SQL,
   generatePartnerKey,
   handlePartnerConnections,
+  loadPartnerWebhookSigning,
   mapPartnerConnectionSqlError,
   parsePartnerConnectionRequest,
   randomAlphanumeric,
 } from '../functions/api/partner-connections.mjs';
+import { connectionSigningSecret } from '../functions/api/partner-webhook-sender.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -112,6 +114,11 @@ test('routing: partner-api-connections is a Class A name, dispatched to its hand
   assert.equal(answer.ok, false);
   const src = read('aws/functions/api/partner-connections.mjs');
   assert.deepEqual([...src.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]), ['node:crypto', './data.mjs']);
+  // The sender and the secrets reader are loaded on demand, whole-module, for the webhook_secret action only; a package
+  // without the sender is handled (ERR_MODULE_NOT_FOUND), so the other actions never depend on it.
+  assert.deepEqual([...src.matchAll(/await import\('([^']+)'\)/g)].map((m) => m[1]), ['./partner-webhook-sender.mjs', './secrets.mjs']);
+  assert.doesNotMatch(src, /\}\s*=\s*await\s+import\(/);
+  assert.match(src, /ERR_MODULE_NOT_FOUND/);
   const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
   // No table is touched directly, nothing is fetched, and the only randomness is the system's.
   assert.doesNotMatch(code, /fetch\(|partner_api_connections|\bINSERT\b|\bUPDATE\b|\bDELETE\b|Math\.random/);
@@ -133,7 +140,7 @@ test('a sign-in is required: no token answers 401 and no database connection is 
 });
 
 test('validation: the action and every field are checked before the database, with SQL 187\'s own rules', async () => {
-  assert.deepEqual(PARTNER_CONNECTION_ACTIONS, ['list', 'create', 'set_webhook', 'revoke']);
+  assert.deepEqual(PARTNER_CONNECTION_ACTIONS, ['list', 'create', 'set_webhook', 'revoke', 'webhook_secret']);
   const bad = [
     [{}, 'invalid_action'],
     [{ action: 'delete' }, 'invalid_action'],
@@ -149,6 +156,8 @@ test('validation: the action and every field are checked before the database, wi
     [{ ...CREATE_BODY, webhook_url: 'https://hooks.example.com/a b' }, 'invalid_webhook_url'],
     [{ ...CREATE_BODY, webhook_url: `https://h.example.com/${'a'.repeat(2000)}` }, 'invalid_webhook_url'],
     [{ action: 'revoke' }, 'invalid_connection_id'],
+    [{ action: 'webhook_secret' }, 'invalid_connection_id'],
+    [{ action: 'webhook_secret', connection_id: 'nope' }, 'invalid_connection_id'],
     [{ action: 'set_webhook', connection_id: CONNECTION }, 'invalid_webhook_url'],
     [{ action: 'set_webhook', connection_id: CONNECTION, webhook_url: 'ftp://x' }, 'invalid_webhook_url'],
   ];
@@ -168,6 +177,7 @@ test('validation: the action and every field are checked before the database, wi
   assert.equal(parsePartnerConnectionRequest({ ...CREATE_BODY, webhook_url: undefined }).webhookUrl, null);
   assert.deepEqual(parsePartnerConnectionRequest({ action: 'set_webhook', connection_id: CONNECTION, webhook_url: null }), { action: 'set_webhook', connectionId: CONNECTION, webhookUrl: null });
   assert.deepEqual(parsePartnerConnectionRequest({ action: 'revoke', connection_id: CONNECTION }), { action: 'revoke', connectionId: CONNECTION });
+  assert.deepEqual(parsePartnerConnectionRequest({ action: 'webhook_secret', connection_id: CONNECTION.toUpperCase() }), { action: 'webhook_secret', connectionId: CONNECTION });
 });
 
 test('the key: letters and digits from the system random source, in the form the partner API accepts; only its id and hash are for storing', () => {
@@ -250,6 +260,64 @@ test('list, set_webhook and revoke: one call each with its parameters; list comm
   assert.deepEqual(partnerCalls(revoke).map((q) => [q.sql, q.params]), [[PARTNER_REVOKE_SQL, [CONNECTION]]]);
   assert.equal(revoke.queries.at(-1).sql, 'COMMIT');
   assert.equal(PARTNER_CREATE_SQL, 'SELECT public.aws_partner_api_create_connection($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::text) AS result');
+});
+
+test('webhook_secret: the platform owner (SQL 187\'s list) is shown the secret the sender signs with, for an active connection only; nothing is written and the secret is never logged', async () => {
+  const SIGNING_KEY = 'unit-test-signing-key-0123456789abcdef-0123456789abcdef';
+  const row = { connection_id: CONNECTION, tenant_id: TENANT, partner: 'claimtitan', status: 'active', webhook_url: 'https://hooks.example.com/checksops', webhook_secret_version: 3 };
+  const signing = { loadWebhookSigning: async () => ({ ok: true, derive: (id, version) => connectionSigningSecret(SIGNING_KEY, id, version) }) };
+  const body = { action: 'webhook_secret', connection_id: CONNECTION };
+
+  const client = fakeClient([{ ...row, connection_id: '44444444-4444-4444-8444-444444444444' }, row]);
+  const { result, lines } = await captureLogs(() => handlePartnerConnections(event(body), deps(client, signing)));
+  const expected = connectionSigningSecret(SIGNING_KEY, CONNECTION, 3);
+  assert.match(expected, /^whsec_[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(
+    [result.ok, result.statusCode, result.connection_id, result.webhook_secret, result.webhook_secret_version, result.webhook_url],
+    [true, 200, CONNECTION, expected, 3, row.webhook_url],
+  );
+  // One read, of every connection (the platform owner check is the list function's own), and no write.
+  assert.deepEqual(partnerCalls(client).map((q) => [q.sql, q.params]), [[PARTNER_LIST_SQL, [null]]]);
+  assert.equal(client.queries.some((q) => q.sql === 'COMMIT' || q.sql === 'SET TRANSACTION READ WRITE'), false);
+  assert.equal(lines.join('\n').includes(expected), false);
+  assert.equal(JSON.stringify(result).includes(SIGNING_KEY), false);
+  // Another version or another connection is another secret.
+  assert.notEqual(connectionSigningSecret(SIGNING_KEY, CONNECTION, 4), expected);
+
+  // Not the platform owner: SQL 187 refuses the list, and no signing key is read.
+  let loaded = 0;
+  const counting = { loadWebhookSigning: async () => { loaded += 1; return signing.loadWebhookSigning(); } };
+  const refused = await handlePartnerConnections(event(body), deps(fakeClient(sqlError('platform owner required', '42501')), counting));
+  assert.equal(refused.statusCode, 403);
+  assert.equal(refused.webhook_secret, undefined);
+  // Unknown and revoked connections: no key is read either.
+  const missing = await handlePartnerConnections(event(body), deps(fakeClient([]), counting));
+  assert.deepEqual([missing.statusCode, missing.error], [404, 'connection_not_found']);
+  const revoked = await handlePartnerConnections(event(body), deps(fakeClient([{ ...row, status: 'revoked' }]), counting));
+  assert.deepEqual([revoked.statusCode, revoked.error], [400, 'connection_revoked']);
+  assert.equal(loaded, 0);
+
+  // The signing key is not available (no secret, no sender in the package, flag unset): 503, with the reason only in the log.
+  for (const error of ['partner_webhook_not_configured', 'partner_webhook_sender_not_installed', 'partner_webhook_secret_unavailable']) {
+    const { result: unavailable, lines: logged } = await captureLogs(() => handlePartnerConnections(event(body), deps(fakeClient([row]), { loadWebhookSigning: async () => ({ ok: false, error }) })));
+    assert.deepEqual([unavailable.ok, unavailable.statusCode, unavailable.error], [false, 503, 'partner_webhook_unavailable'], error);
+    assert.equal(unavailable.webhook_secret, undefined, error);
+    assert.equal(JSON.stringify(unavailable).includes(error), false, error);
+    assert.ok(logged.join('\n').includes(error), error);
+  }
+});
+
+test('loadPartnerWebhookSigning: no environment name means not configured, and the secret is read from the sender\'s own secret id', async () => {
+  const saved = process.env.AWS_PARTNER_WEBHOOK_ENVIRONMENT;
+  try {
+    delete process.env.AWS_PARTNER_WEBHOOK_ENVIRONMENT;
+    assert.deepEqual(await loadPartnerWebhookSigning(), { ok: false, error: 'partner_webhook_not_configured' });
+    process.env.AWS_PARTNER_WEBHOOK_ENVIRONMENT = 'somewhere-else';
+    assert.deepEqual(await loadPartnerWebhookSigning(), { ok: false, error: 'partner_webhook_not_configured' });
+  } finally {
+    if (saved === undefined) delete process.env.AWS_PARTNER_WEBHOOK_ENVIRONMENT;
+    else process.env.AWS_PARTNER_WEBHOOK_ENVIRONMENT = saved;
+  }
 });
 
 test('errors: 42501 -> 403, SQL 187\'s named refusals -> 400 or 404, a missing function -> 503, anything else -> 500 without details; each rolls back and no key is answered', async () => {

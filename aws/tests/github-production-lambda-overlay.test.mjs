@@ -13,6 +13,7 @@ import {
   approvalPhrase,
   loadPlan,
   localImports,
+  optionalImportProblems,
   resolvePlannedMember,
   run,
 } from '../../scripts/deployment-guard/github-production-lambda-overlay.mjs';
@@ -81,9 +82,43 @@ const DOC_GENERATOR_FIX_NOTE = ' ChecksOps template generator insert fix (owner 
 // applies it first, so every older read-back goes through it.
 const PARTNER_API_APPLIED_REL = 'aws/tests/fixtures/production-partner-api-routes-applied-manifest-2026-12-09.json';
 const BANK_REMOVE_APPLIED_REL = 'aws/tests/fixtures/production-moov-bank-account-remove-api-applied-manifest-2026-12-09.json';
+// Partner webhook screen (2026-12-10, planning only): partner-connections.mjs REPLACE from the bytes its 2026-12-09 applied
+// record put live (the ADD of run 48372293414); its own test is at the end. It is the newest layer: partnerWebhookSecretMain is
+// a member's bytes before that plan (its live_sha256, else main's), partnerWebhookSecretPre restates the plan as it stood
+// before it (the row back as the applied record left it: the ADD row of its planning manifest, accepting the applied bytes,
+// and the notes without its sentence), and partnerWebhookSecretMainStandsIn lets a replay of an older plan accept main's
+// bytes where it accepted the ones this plan moved on from.
+// record1209Pre applies partnerWebhookSecretPre first, so every older read-back goes through it.
+const PARTNER_WEBHOOK_SECRET_REL = 'aws/tests/fixtures/production-partner-webhook-secret-api-manifest-2026-12-10.json';
+const PARTNER_WEBHOOK_SECRET = JSON.parse(fs.readFileSync(path.join(ROOT, PARTNER_WEBHOOK_SECRET_REL), 'utf8'));
+const partnerWebhookSecretMain = (member) => PARTNER_WEBHOOK_SECRET.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const PARTNER_WEBHOOK_SECRET_NOTE = ' Partner webhook screen (owner 2026-12-10, planning only)';
+const partnerWebhookSecretPre = (plan) => {
+  for (const [name, entry] of Object.entries(PARTNER_WEBHOOK_SECRET.members)) {
+    if (plan.members[name]?.manifest !== PARTNER_WEBHOOK_SECRET_REL) continue;
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+    assert.equal(applied.operation, 'add', name);
+    plan.members[name] = { ...plan.members[name], operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, manifest: applied.previous_manifest };
+  }
+  const at = plan.notes.indexOf(PARTNER_WEBHOOK_SECRET_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_PARTNER_WEBHOOK_SECRET = partnerWebhookSecretPre(structuredClone(PLAN));
+/** A replay of a plan before the partner webhook screen: main's bytes stand in for the ones it moved on from. */
+const partnerWebhookSecretMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(PARTNER_WEBHOOK_SECRET.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 const RECORD_1209 = [PARTNER_API_APPLIED_REL, BANK_REMOVE_APPLIED_REL].map((rel) => ({ rel, manifest: JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')) }));
 const RECORD_1209_NOTE = ' Production record (2026-12-09): partner-api.mjs (ADD, run 48371038673)';
 const record1209Pre = (plan) => {
+  partnerWebhookSecretPre(plan);
   for (const { rel, manifest } of RECORD_1209) {
     for (const [name, entry] of Object.entries(manifest.members)) {
       if (plan.members[name]?.manifest !== rel) continue;
@@ -14149,7 +14184,8 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   const ROUTER = 'app-services.mjs';
   const ADD = PARTNER_API_ADD;
   const CONNECTIONS = PARTNER_CONNECTIONS_ADD;
-  const acceptedConnections = sha(`aws/functions/api/${CONNECTIONS}`);
+  // (Main's bytes before the partner webhook screen, 2026-12-10, planning only, moved partner-connections.mjs on.)
+  const acceptedConnections = partnerWebhookSecretMain(CONNECTIONS);
   const SQL187_FILE = 'aws/workflows/sql/187_partner_api_connections.sql';
   const PUSH_APPLIED_REL = 'aws/tests/fixtures/production-push-register-device-applied-manifest-2026-11-20.json';
   const PUSH_APPLIED_ROUTER = JSON.parse(fs.readFileSync(path.join(ROOT, PUSH_APPLIED_REL), 'utf8')).members[ROUTER];
@@ -14171,8 +14207,11 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   assert.deepEqual(PARTNER_API.members[ADD], { live_sha256: null, accepted_sha256: acceptedAdd, operation: 'add', required_imports: imports });
   // The connection management ADD: one local import (the sign-in wrapper), nothing of the key routes.
   const connectionsSource = fs.readFileSync(path.join(API, CONNECTIONS), 'utf8');
-  const connectionsImports = localImports(connectionsSource, CONNECTIONS);
-  assert.deepEqual(connectionsImports, ['data.mjs']);
+  // (As planned and applied. Main's bytes have since gained two on-demand imports for the webhook signing secret; that plan,
+  // 2026-12-10, planning only, has its own test at the end.)
+  const connectionsImports = ['data.mjs'];
+  assert.deepEqual(localImports(connectionsSource, CONNECTIONS), [...connectionsImports, 'partner-webhook-sender.mjs', 'secrets.mjs']);
+  assert.deepEqual([...connectionsSource.matchAll(/^import .* from '(\.[^']+)';$/gm)].map((m) => m[1]), ['./data.mjs']);
   assert.deepEqual(PARTNER_API.members[CONNECTIONS], { live_sha256: null, accepted_sha256: acceptedConnections, operation: 'add', required_imports: connectionsImports });
   assert.notEqual(PLANNED.members['data.mjs']?.operation, 'add');
   assert.deepEqual(PUSH_APPLIED_ROUTER, { live_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, accepted_sha256: PUSH_APPLIED_ROUTER.accepted_sha256, operation: 'replace', previous_manifest: PUSH_REL });
@@ -14249,8 +14288,11 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   assert.deepEqual(PLANNED.order.slice(PLANNED.order.indexOf(ADD), PLANNED.order.indexOf(ADD) + 3), [ADD, CONNECTIONS, 'external-disbursement.mjs']);
   assert.ok(WORKFLOW.includes(`          - ${ADD}\n          - ${CONNECTIONS}\n          - external-disbursement.mjs\n`));
   assert.equal(WORKFLOW_PRE_PARTNER_API.length + `          - ${ADD}\n          - ${CONNECTIONS}\n`.length, WORKFLOW.length);
+  // (The guard runs read main's files: replayed with main's bytes standing in for the ones the partner webhook screen,
+  // 2026-12-10, planning only, moved partner-connections.mjs on from.)
+  const REPLAY = partnerWebhookSecretMainStandsIn(PLANNED);
   for (const name of [ADD, CONNECTIONS, ROUTER]) {
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLANNED }).ok, true, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: REPLAY }).ok, true, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
@@ -14264,10 +14306,10 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // The connection management ADD the same way.
-  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, plan: PLANNED, inspectLive: liveFor(CONNECTIONS, { plan: PLANNED }) })).state, 'READY');
-  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, plan: PLANNED, inspectLive: liveFor(CONNECTIONS, { plan: PLANNED, sha256: acceptedConnections }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, plan: REPLAY, inspectLive: liveFor(CONNECTIONS, { plan: REPLAY }) })).state, 'READY');
+  assert.equal((await run(inspect(CONNECTIONS), { root: ROOT, plan: REPLAY, inspectLive: liveFor(CONNECTIONS, { plan: REPLAY, sha256: sha(`aws/functions/api/${CONNECTIONS}`) }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
-    run(inspect(CONNECTIONS), { root: ROOT, plan: PLANNED, inspectLive: liveFor(CONNECTIONS, { plan: PLANNED, sha256: 'c'.repeat(64) }) }),
+    run(inspect(CONNECTIONS), { root: ROOT, plan: REPLAY, inspectLive: liveFor(CONNECTIONS, { plan: REPLAY, sha256: 'c'.repeat(64) }) }),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // The router: READY only from the applied app push registration bytes, ALREADY_ACCEPTED at main's; the ACH router bytes it
@@ -14637,8 +14679,9 @@ test('Production record (2026-12-09): partner-api.mjs, partner-connections.mjs a
     assert.match(manifest.authorization, /^Record only \(2026-12-09\)/, rel);
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, planning[rel]), 'utf8'));
     for (const [name, entry] of Object.entries(manifest.members)) {
-      // Main's bytes are what was applied, and what the planning manifest accepted.
-      assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${name}`), name);
+      // Main's bytes are what was applied, and what the planning manifest accepted. (Main's bytes before the partner webhook
+      // screen, 2026-12-10, planning only, moved partner-connections.mjs on.)
+      assert.equal(entry.accepted_sha256, partnerWebhookSecretMain(name), name);
       assert.deepEqual(entry, { live_sha256: planned.members[name].accepted_sha256, accepted_sha256: planned.members[name].accepted_sha256, operation: planned.members[name].operation, previous_manifest: planning[rel] }, name);
     }
   }
@@ -14666,8 +14709,9 @@ test('Production record (2026-12-09): partner-api.mjs, partner-connections.mjs a
     for (const [name, entry] of Object.entries(manifest.members)) {
       const before = PLAN_PRE_RECORD_1209.members[name];
       if (entry.operation === 'add') {
-        assert.deepEqual(PLAN.members[name], before, name);
-        assert.equal(PLAN.members[name].manifest, planning[rel], name);
+        // (Read before the partner webhook screen, 2026-12-10, planning only, which moved partner-connections.mjs on.)
+        assert.deepEqual(PLAN_PRE_PARTNER_WEBHOOK_SECRET.members[name], before, name);
+        assert.equal(PLAN_PRE_PARTNER_WEBHOOK_SECRET.members[name].manifest, planning[rel], name);
         continue;
       }
       assert.deepEqual(PLAN.members[name], { ...before, expected_live_sha256: entry.accepted_sha256, manifest: rel }, name);
@@ -14676,18 +14720,23 @@ test('Production record (2026-12-09): partner-api.mjs, partner-connections.mjs a
   }
   const others = structuredClone(PLAN_PRE_RECORD_1209);
   for (const name of ['app-services.mjs', 'providers/onboarding/handlers.mjs', 'providers/catalog.mjs']) others.members[name] = PLAN.members[name];
-  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(others.members, PLAN_PRE_PARTNER_WEBHOOK_SECRET.members);
   assert.deepEqual(PLAN_PRE_RECORD_1209.order, PLAN.order);
   assert.deepEqual(PLAN_PRE_RECORD_1209.sql_prerequisites, PLAN.sql_prerequisites);
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_RECORD_1209.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_RECORD_1209.notes.length).startsWith(RECORD_1209_NOTE));
-  assert.ok(PLAN.notes.endsWith('Record only.'));
+  // (The partner webhook screen, 2026-12-10, planning only, appends its own note after this record's.)
+  assert.ok(PLAN.notes.includes(`Record only.${PARTNER_WEBHOOK_SECRET_NOTE}`));
+  assert.ok(PLAN_PRE_PARTNER_WEBHOOK_SECRET.notes.endsWith('Record only.'));
   // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop (a
   // collision for an ADD, which must be absent or accepted).
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   for (const { manifest } of RECORD_1209) {
     for (const [name, entry] of Object.entries(manifest.members)) {
-      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
+      // (partner-connections.mjs: since the partner webhook screen, 2026-12-10, planning only, its applied bytes are what the
+      // committed REPLACE row expects live, so the same inspect is READY for that plan.)
+      const movedOn = PLAN.members[name].manifest === PARTNER_WEBHOOK_SECRET_REL;
+      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, movedOn ? 'READY' : 'ALREADY_ACCEPTED', name);
       if (entry.operation === 'add') continue;
       for (const other of [PLAN_PRE_RECORD_1209.members[name].expected_live_sha256, 'd'.repeat(64)]) {
         await assert.rejects(
@@ -14698,4 +14747,95 @@ test('Production record (2026-12-09): partner-api.mjs, partner-connections.mjs a
       }
     }
   }
+});
+
+test('Partner webhook screen (owner 2026-12-10, planning only): partner-connections.mjs REPLACE from the applied ADD bytes; refused until partner-webhook-sender.mjs is in the production package (no optional import)', async () => {
+  const NAME = PARTNER_CONNECTIONS_ADD;
+  const SENDER = 'partner-webhook-sender.mjs';
+  const SQL187_FILE = 'aws/workflows/sql/187_partner_api_connections.sql';
+  const manifest = PARTNER_WEBHOOK_SECRET;
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  const applied = RECORD_1209.find(({ rel }) => rel === PARTNER_API_APPLIED_REL).manifest.members[NAME];
+  assert.equal(manifest.workstream_id, 'production-partner-webhook-secret-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-10\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['Build webhook screen', "action: 'webhook_secret'", 'aws_partner_api_list_connections', 'connection_revoked', 'writes nothing', 'never logs the secret',
+    'not listed as an optional import', 'the production rebuild first, then this member', 'ERR_MODULE_NOT_FOUND', '503 partner_webhook_unavailable', 'AWS_PARTNER_WEBHOOK_ENVIRONMENT',
+    'app-services.mjs, partner-api.mjs and index.mjs are untouched', 'No SQL', 'No IAM or Lambda configuration change', 'No release-lock change',
+    'Not accepted on staging yet', 'read-only production overlay inspect must confirm']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // The manifest: from the bytes the 2026-12-09 record applied (the ADD), to main's.
+  assert.deepEqual(manifest.members, { [NAME]: { live_sha256: applied.accepted_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: PARTNER_API_APPLIED_REL } });
+  assert.equal(applied.operation, 'add');
+  assert.notEqual(onMain, applied.accepted_sha256);
+  // The row: a REPLACE expecting the applied bytes, still held on SQL 187 (applied, recorded). No optional import: the reviewed
+  // exemption list (production-overlay-optional-imports.test.mjs) is not extended.
+  assert.deepEqual(PLAN.members[NAME], {
+    operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied.accepted_sha256, sql_before: SQL187_FILE, manifest: PARTNER_WEBHOOK_SECRET_REL,
+  });
+  assert.equal(Object.hasOwn(PLAN.members[NAME], 'optional_imports'), false);
+  assert.equal(PLAN.sql_prerequisites[SQL187_FILE].verified_live, true);
+  // Before this plan: the row as the applied record left it; nothing else moves (order, holds, every other member).
+  const PRE = PLAN_PRE_PARTNER_WEBHOOK_SECRET;
+  assert.deepEqual(PRE.members[NAME], { operation: 'add', accepted_sha256: applied.accepted_sha256, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: applied.previous_manifest });
+  assert.deepEqual({ ...PLAN.members, [NAME]: PRE.members[NAME] }, PRE.members);
+  assert.deepEqual(PRE.order, PLAN.order);
+  assert.deepEqual(PRE.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PRE.do_not_overlay, PLAN.do_not_overlay);
+  assert.ok(PLAN.notes.startsWith(PRE.notes));
+  assert.ok(PLAN.notes.slice(PRE.notes.length).startsWith(PARTNER_WEBHOOK_SECRET_NOTE));
+  assert.ok(PLAN.notes.includes(`partner-connections.mjs REPLACE ${applied.accepted_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${PARTNER_WEBHOOK_SECRET_REL}. Nothing deployed.`));
+  // The bytes: one static local import as before; the sender and the secrets reader on demand, whole-module; a package
+  // without the sender is handled. The sender is in no plan row and no ADD of this plan: it arrives with a rebuild.
+  const source = fs.readFileSync(path.join(API, NAME), 'utf8');
+  assert.deepEqual(localImports(source, NAME), ['data.mjs', SENDER, 'secrets.mjs']);
+  assert.deepEqual(optionalImportProblems(NAME, source, [SENDER]), []);
+  assert.equal(PLAN.members[SENDER], undefined);
+  assert.ok(!PLAN.order.includes(SENDER));
+  assert.ok(fs.existsSync(path.join(API, 'secrets.mjs')));
+  const resolved = resolvePlannedMember(NAME, { root: ROOT, plan: PLAN });
+  assert.equal(resolved.ok, true);
+  assert.deepEqual(resolved.details.optionalImports, []);
+  assert.ok(resolved.details.imports.includes(SENDER));
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+  // Production today: the applied ADD bytes live, and no sender in the package. Inspect reads the member only.
+  const withoutSender = (inspectLive) => async () => {
+    const live = await inspectLive();
+    const { [SENDER]: _hash, ...memberHashes } = live.memberHashes;
+    const { [SENDER]: _source, ...sources } = live.sources;
+    return { ...live, members: live.members.filter((name) => name !== SENDER), memberHashes, sources };
+  };
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  for (const live of [(opts) => liveFor(NAME, opts), (opts) => withoutSender(liveFor(NAME, opts))]) {
+    const ready = await run(inspect, { root: ROOT, inspectLive: live({ sha256: applied.accepted_sha256 }) });
+    assert.equal(ready.state, 'READY');
+    assert.equal(ready.mutation, false);
+    assert.equal((await run(inspect, { root: ROOT, inspectLive: live({ sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: live({ sha256: 'c'.repeat(64) }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+    );
+  }
+  // Apply needs this run's own approval.
+  await assert.rejects(
+    run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: applied.accepted_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), applyDeps(NAME, { sha256: applied.accepted_sha256 }).deps),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  // With it, and the package as production has it (no sender), the guard stops before any receipt or write: the sender must
+  // be live first.
+  const absent = applyDeps(NAME, { sha256: applied.accepted_sha256 });
+  await assert.rejects(
+    run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: applied.accepted_sha256 }), { ...absent.deps, inspectLive: withoutSender(absent.deps.inspectLive) }),
+    (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(SENDER),
+  );
+  assert.equal(absent.calls.receipt, undefined);
+  // Once the sender is in the package, a dry run plans one REPLACE of this member and writes nothing.
+  const { deps, calls } = applyDeps(NAME, { sha256: applied.accepted_sha256 });
+  const planned = await run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: applied.accepted_sha256 }), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
 });

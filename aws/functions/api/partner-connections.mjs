@@ -11,10 +11,17 @@
  *                                                                              a new connection and its API key
  *   { action: 'set_webhook', connection_id, webhook_url }                      set (https) or clear (null) the address
  *   { action: 'revoke', connection_id }                                        the key stops working at once
+ *   { action: 'webhook_secret', connection_id }                                the connection's webhook signing secret
  *
  * The key is `cops_<key id>_<secret>`, generated here from the system's random source. Only the key id and the
  * SHA-256 of the secret are stored; the full key is in the answer to `create` once and nowhere else, so it cannot be
  * shown again: a lost key is replaced by revoking the connection and creating another. The key is never logged.
+ *
+ * The webhook signing secret is not stored anywhere: partner-webhook-sender.mjs derives it from the environment's
+ * signing key (Secrets Manager) and the connection's id and secret version, and `webhook_secret` derives the same value
+ * for the platform owner to hand to the partner. It is answered only after SQL 187's list function accepted the caller
+ * as the platform owner, only for an active connection, and it is never logged. The signing key itself never leaves
+ * the function.
  *
  * Runs as the verified sign-in (withIdentity: request.app_user_id from the Cognito identity mapping, never from the
  * body), one DEFINER call in a transaction; `list` reads and commits nothing.
@@ -23,7 +30,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ignoredSpoof, parseBody, resolveClaims, withIdentity } from './data.mjs';
 
 export const PARTNER_CONNECTIONS_ROUTE = 'partner-api-connections';
-export const PARTNER_CONNECTION_ACTIONS = Object.freeze(['list', 'create', 'set_webhook', 'revoke']);
+export const PARTNER_CONNECTION_ACTIONS = Object.freeze(['list', 'create', 'set_webhook', 'revoke', 'webhook_secret']);
 export const PARTNER_KEY_ID_LENGTH = 24;
 export const PARTNER_KEY_SECRET_LENGTH = 48;
 
@@ -110,7 +117,7 @@ export function parsePartnerConnectionRequest(body = {}) {
   }
   const connection = uuidField(body, 'connection_id');
   if (connection.error) return connection;
-  if (action === 'revoke') return { action, connectionId: connection.value };
+  if (action === 'revoke' || action === 'webhook_secret') return { action, connectionId: connection.value };
   if (!Object.hasOwn(body, 'webhook_url')) {
     return { error: 'invalid_webhook_url', message: 'Send webhook_url: an https address, or null to clear it' };
   }
@@ -158,8 +165,36 @@ const logFailure = (event, request, error) => {
   }));
 };
 
+/**
+ * The signing key of this environment, read the way the sender reads it. The sender module is loaded on demand: it is
+ * only needed for this one action, and a package that does not carry the sender yet (ERR_MODULE_NOT_FOUND) answers
+ * "not available" instead of failing every connection request at load time.
+ */
+export async function loadPartnerWebhookSigning() {
+  let sender;
+  try {
+    sender = await import('./partner-webhook-sender.mjs');
+  } catch (error) {
+    if (error?.code === 'ERR_MODULE_NOT_FOUND') return { ok: false, error: 'partner_webhook_sender_not_installed' };
+    throw error;
+  }
+  const secretId = sender.partnerWebhookSecretId();
+  if (!secretId) return { ok: false, error: 'partner_webhook_not_configured' };
+  let parsed;
+  try {
+    const secrets = await import('./secrets.mjs');
+    parsed = sender.parsePartnerWebhookSecret(await secrets.getSecretStringFromAws(secretId));
+  } catch {
+    parsed = { ok: false, error: 'partner_webhook_secret_unavailable' };
+  }
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  return { ok: true, derive: (connectionId, version) => sender.connectionSigningSecret(parsed.signingKey, connectionId, version) };
+}
+
 /** The one DEFINER call, inside withIdentity's transaction (request.app_user_id already set). */
-export async function runPartnerConnections({ client, body, spoof, request, event, generateKey = generatePartnerKey }) {
+export async function runPartnerConnections({
+  client, body, spoof, request, event, generateKey = generatePartnerKey, loadWebhookSigning = loadPartnerWebhookSigning,
+}) {
   const parsed = request || parsePartnerConnectionRequest(body);
   if (parsed.error) return refuse(400, parsed.error, parsed.message, spoof);
   try {
@@ -179,6 +214,27 @@ export async function runPartnerConnections({ client, body, spoof, request, even
       const { ok: _ok, ...fields } = connection;
       // The only time the key leaves the API: the answer to the platform owner who created the connection.
       return { ok: true, statusCode: 201, connection: fields, api_key: key.apiKey, api_key_shown_once: true, spoofFieldsIgnored: spoof };
+    }
+    if (parsed.action === 'webhook_secret') {
+      // SQL 187's list refuses anyone but the platform owner (42501) before anything is derived.
+      const connections = (await client.query(PARTNER_LIST_SQL, [null])).rows[0]?.result || [];
+      const connection = connections.find((c) => String(c?.connection_id || '').toLowerCase() === parsed.connectionId);
+      if (!connection) return refuse(404, 'connection_not_found', SQL_MESSAGES.connection_not_found, spoof);
+      if (connection.status !== 'active') return refuse(400, 'connection_revoked', SQL_MESSAGES.connection_revoked, spoof);
+      const signing = await loadWebhookSigning();
+      if (!signing.ok) {
+        logFailure(event, parsed, { code: signing.error });
+        return refuse(503, 'partner_webhook_unavailable', 'The webhook signing secret is not available in this environment yet.', spoof);
+      }
+      return {
+        ok: true,
+        statusCode: 200,
+        connection_id: connection.connection_id,
+        webhook_secret: signing.derive(connection.connection_id, connection.webhook_secret_version),
+        webhook_secret_version: connection.webhook_secret_version,
+        webhook_url: connection.webhook_url ?? null,
+        spoofFieldsIgnored: spoof,
+      };
     }
     const sql = parsed.action === 'revoke' ? PARTNER_REVOKE_SQL : PARTNER_SET_WEBHOOK_SQL;
     const params = parsed.action === 'revoke' ? [parsed.connectionId] : [parsed.connectionId, parsed.webhookUrl];
@@ -202,10 +258,10 @@ export async function handlePartnerConnections(event, deps = {}) {
   const body = parseBody(event);
   const request = parsePartnerConnectionRequest(body);
   if (request.error) return refuse(400, request.error, request.message, ignoredSpoof(event, body));
-  const write = request.action !== 'list';
+  const write = request.action !== 'list' && request.action !== 'webhook_secret';
   return (deps.withIdentity || withIdentity)(
     event,
-    (ctx) => runPartnerConnections({ ...ctx, request, event, generateKey: deps.generateKey }),
+    (ctx) => runPartnerConnections({ ...ctx, request, event, generateKey: deps.generateKey, loadWebhookSigning: deps.loadWebhookSigning }),
     { write, commit: write, ...deps },
   );
 }

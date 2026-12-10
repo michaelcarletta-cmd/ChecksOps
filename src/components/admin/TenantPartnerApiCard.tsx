@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, KeyRound, Loader2 } from "lucide-react";
+import { Copy, KeyRound, Loader2, Webhook } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -24,12 +24,16 @@ import {
   PARTNER_DEFAULT_NAME,
   PARTNER_LABEL_MAX,
   PARTNER_MAX_ACTIVE_CONNECTIONS,
+  PARTNER_WEBHOOK_URL_MAX,
   createPartnerConnection,
   isActivePartnerConnection,
   listPartnerConnections,
   partnerConnectionInputError,
   partnerKeyHint,
+  partnerWebhookUrlError,
+  revealPartnerWebhookSecret,
   revokePartnerConnection,
+  setPartnerWebhook,
   sortPartnerConnections,
   type PartnerConnection,
 } from "@/lib/partnerApiConnections";
@@ -44,7 +48,9 @@ const day = (value: string | null | undefined) => (value ? new Date(value).toLoc
 /**
  * Tenant Management > Integrations (platform owner only): the company's partner API keys (SQL 187),
  * through the partner-api-connections route. Creating one shows the full key once; the API keeps
- * only a hash of it. Revoking a key stops it at once and cannot be undone.
+ * only a hash of it. Revoking a key stops it at once and cannot be undone. Each active key can carry
+ * one webhook address; its signing secret is fetched only when asked for and kept only while its
+ * dialog is open.
  */
 export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: string; tenantName: string }) {
   const qc = useQueryClient();
@@ -76,6 +82,12 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
   const [newKey, setNewKey] = useState<{ apiKey: string; label: string } | null>(null);
   const [toRevoke, setToRevoke] = useState<PartnerConnection | null>(null);
   const [revoking, setRevoking] = useState(false);
+  const [hookFor, setHookFor] = useState<PartnerConnection | null>(null);
+  const [hookAddress, setHookAddress] = useState("");
+  const [savedAddress, setSavedAddress] = useState<string | null>(null);
+  const [savingHook, setSavingHook] = useState(false);
+  const [signingSecret, setSigningSecret] = useState<string | null>(null);
+  const [revealing, setRevealing] = useState(false);
 
   const list = sortPartnerConnections(connections.data ?? []);
   const activeCount = list.filter(isActivePartnerConnection).length;
@@ -117,6 +129,66 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
       setRevoking(false);
     }
   };
+
+  const openHook = (connection: PartnerConnection) => {
+    setHookFor(connection);
+    setHookAddress(connection.webhook_url ?? "");
+    setSavedAddress(connection.webhook_url ?? null);
+    setSigningSecret(null);
+  };
+
+  const closeHook = () => {
+    if (savingHook) return;
+    setHookFor(null);
+    setHookAddress("");
+    setSavedAddress(null);
+    setSigningSecret(null);
+  };
+
+  const saveHook = async (address: string) => {
+    if (!hookFor || savingHook) return;
+    const problem = partnerWebhookUrlError(address);
+    if (problem) {
+      sonnerToast.error(problem);
+      return;
+    }
+    setSavingHook(true);
+    try {
+      const saved = await setPartnerWebhook(supabase, hookFor.connection_id, address);
+      setSavedAddress(saved.webhookUrl);
+      setHookAddress(saved.webhookUrl ?? "");
+      sonnerToast.success(saved.webhookUrl ? "Webhook address saved." : "Webhook address removed. No events are sent for this key.");
+      await qc.invalidateQueries({ queryKey });
+    } catch (error) {
+      sonnerToast.error((error as Error)?.message || "The webhook address was not saved");
+    } finally {
+      setSavingHook(false);
+    }
+  };
+
+  const reveal = async () => {
+    if (!hookFor || revealing) return;
+    setRevealing(true);
+    try {
+      setSigningSecret(await revealPartnerWebhookSecret(supabase, hookFor.connection_id));
+    } catch (error) {
+      sonnerToast.error((error as Error)?.message || "The signing secret could not be shown");
+    } finally {
+      setRevealing(false);
+    }
+  };
+
+  const copySecret = async () => {
+    if (!signingSecret) return;
+    try {
+      await navigator.clipboard.writeText(signingSecret);
+      sonnerToast.success("Signing secret copied.");
+    } catch {
+      sonnerToast.error("The secret could not be copied. Select it and copy it by hand.");
+    }
+  };
+
+  const hookChanged = hookAddress.trim() !== (savedAddress ?? "");
 
   const copyKey = async () => {
     if (!newKey) return;
@@ -164,11 +236,21 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
                         ? ` · ${lastUsed ? `Last used ${lastUsed}` : "Never used"}`
                         : day(connection.revoked_at) ? ` · Revoked ${day(connection.revoked_at)}` : ""}
                     </p>
+                    {active && (
+                      <p className="text-xs text-muted-foreground break-all" data-testid="partner-api-webhook-line">
+                        {connection.webhook_url ? `Webhook: ${connection.webhook_url}` : "No webhook address"}
+                      </p>
+                    )}
                   </div>
                   {active && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setToRevoke(connection)}>
-                      Revoke
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => openHook(connection)}>
+                        <Webhook className="mr-1 h-4 w-4" /> Webhook
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => setToRevoke(connection)}>
+                        Revoke
+                      </Button>
+                    </div>
                   )}
                 </li>
               );
@@ -247,6 +329,66 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
           </p>
           <DialogFooter>
             <Button type="button" onClick={() => setNewKey(null)}>I have copied it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!hookFor} onOpenChange={(open) => { if (!open) closeHook(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Webhook for "{hookFor?.label}"</DialogTitle>
+            <DialogDescription>
+              ChecksOps sends this key's events, such as a check changing status, to one address the partner gives you. Leave it empty to send nothing.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="partner-api-webhook-address" className="text-xs">Webhook address</Label>
+            <Input
+              id="partner-api-webhook-address"
+              type="url"
+              inputMode="url"
+              value={hookAddress}
+              maxLength={PARTNER_WEBHOOK_URL_MAX}
+              placeholder="https://partner.example.com/checksops/events"
+              disabled={savingHook}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              data-testid="partner-api-webhook-address"
+              onChange={(e) => setHookAddress(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">It must start with https://.</p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            {savedAddress && (
+              <Button type="button" variant="outline" size="sm" disabled={savingHook} onClick={() => { void saveHook(""); }}>
+                Remove address
+              </Button>
+            )}
+            <Button type="button" size="sm" disabled={savingHook || !hookChanged} onClick={() => { void saveHook(hookAddress); }}>
+              {savingHook ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" /> Saving…</> : "Save address"}
+            </Button>
+          </div>
+          <div className="space-y-2 rounded-md border p-3">
+            <p className="text-sm font-medium">Signing secret</p>
+            <p className="text-xs text-muted-foreground">
+              The partner uses it to check that an event really came from ChecksOps (the ChecksOps-Signature header). It belongs to this key only. Send it to the partner through a secure channel, not by email.
+            </p>
+            {signingSecret ? (
+              <div className="flex items-center gap-2">
+                <Input readOnly value={signingSecret} className="font-mono text-xs" data-testid="partner-api-webhook-secret" onFocus={(e) => e.currentTarget.select()} />
+                <Button type="button" variant="outline" size="icon" aria-label="Copy signing secret" onClick={() => { void copySecret(); }}>
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <Button type="button" variant="outline" size="sm" disabled={revealing} onClick={() => { void reveal(); }}>
+                {revealing ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" /> Loading…</> : "Show signing secret"}
+              </Button>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" disabled={savingHook} onClick={closeHook}>Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
