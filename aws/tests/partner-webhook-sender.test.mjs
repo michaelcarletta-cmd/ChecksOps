@@ -374,10 +374,13 @@ test('the partner document describes the request the sender makes', () => {
   for (const text of [
     'ChecksOps-Signature: t=', 'ChecksOps-Event-Id', 'ChecksOps-Event-Type', 'ChecksOps-Delivery-Attempt', 'User-Agent: ChecksOps-Webhooks/1',
     '`<t>.<raw request body>`', '`whsec_`', 'within 8 seconds', '1, 5 and\n30 minutes, then 2, 6, 12 and 24 hours: 8 attempts', 'Redirects are not followed',
-    'on in staging, not yet in production', 'not switched on in production', 'about once a minute',
+    'on in staging and production', 'runs in staging and in production', 'about once a minute',
   ]) assert.ok(doc.includes(text), text);
-  // Staging runs the sender on a one-minute schedule (ops/partner-webhook-send-schedule.md); production has none yet.
+  // Staging and production each run the sender on a one-minute schedule (ops/partner-webhook-send-schedule.md).
   assert.match(read('aws/staging/partner-webhook-send-schedule.yaml'), /rate\(1 minute\)/);
+  assert.match(read('aws/production/partner-webhook-send-schedule.yaml'), /rate\(1 minute\)/);
+  assert.doesNotMatch(doc, /not switched on in production|provided at go-live/);
+  assert.ok(doc.includes('| Production | `https://checksops.com/prep` |'));
   assert.doesNotMatch(doc, /not running in any environment/);
   assert.equal(PARTNER_WEBHOOK_REQUEST_TIMEOUT_MS, 8000);
   // The document's verification recipe accepts what the sender signs.
