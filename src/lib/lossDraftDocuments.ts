@@ -88,3 +88,8 @@ export function fileNameFromPath(path: string | null | undefined, fallback = "do
   const last = String(path ?? "").split("/").filter(Boolean).pop();
   return last || fallback;
 }
+
+/** The Docs tab count: documents with a file attached (uploaded or generated), owner 2026-12-10. */
+export function countUploadedLossDraftDocs(docs: ReadonlyArray<{ file_path?: string | null }>): number {
+  return docs.filter((d) => typeof d.file_path === "string" && d.file_path.trim() !== "").length;
+}
