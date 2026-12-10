@@ -99,7 +99,8 @@ test('the runbook and the README document the one-time IAM step and the guarded 
     assert.ok(runbook.includes(phrase), phrase);
   }
   assert.ok(runbook.includes('PartnerWebhookSendScheduleDeploy'), 'the inline policy name the owner attaches');
-  assert.ok(runbook.includes('Production: not part of this step'));
+  // Production has its own section, template, writer and phrases (production-partner-webhook-send-schedule-policy.test.mjs).
+  assert.ok(runbook.includes('## Production\n'));
 });
 
 test('the runbook records the staging create (run 48555028261) with the pinned template and what was not verified', () => {
@@ -112,6 +113,6 @@ test('the runbook records the staging create (run 48555028261) with the pinned t
     '4121ed679a88913dacfeb2b943707892b7b5785877001dfac8b3719e13b22c5d',
     'f96efffa0152669aee99bf1b678abe172e64e27e68663f859e3f3624a54b4d27',
     '29df66f5-5d2a-462d-ab1c-4e66528aee8d', 'af5994aa-e9b7-43c6-82ad-fd8d3c3d872b',
-    'No webhook has been delivered', 'Production: not part of this step',
+    'No webhook has been delivered', 'Nothing in this section is applied yet',
   ]) assert.ok(runbook.includes(evidence), evidence);
 });

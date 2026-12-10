@@ -1,4 +1,4 @@
-# Partner webhook sender schedule (staging)
+# Partner webhook sender schedule
 
 Once a minute, EventBridge Scheduler invokes `checksops-staging-api` directly with job
 `partner-webhook-send` (`aws/functions/api/partner-webhook-sender.mjs`). The job claims the
@@ -133,7 +133,94 @@ No webhook has been delivered and no signature has been checked by a receiver: t
 queued event on a connection that has a webhook address. What each scheduled run answered was
 not read (the function's log was not opened); the invocation and error counts are the evidence.
 
-## Production: not part of this step
+## Production
 
-Production has no sender code, signing secret, flag or schedule yet. Each is its own
-owner-approved step, with its own template, writer and phrases.
+The same job in production: EventBridge Scheduler invokes `checksops-production-prep-api`
+directly with the same event, once a minute. Definition:
+`aws/production/partner-webhook-send-schedule.yaml` (stack
+`checksops-production-partner-webhook-send-schedule`: one IAM role,
+`checksops-production-partner-webhook-send-schedule`, that may only call
+`lambda:InvokeFunction` on the prep Lambda, and one `AWS::Scheduler::Schedule`,
+`checksops-production-partner-webhook-send`, `rate(1 minute)`, no retry, events older than 60
+seconds dropped). Each step is its own owner approval.
+
+1. Done before this schedule: the sender code is live in production (rebuild apply run
+   48590589163, #2331); SQL 187 is applied in production; the signing secret
+   `checksops/production/partner-webhook-signing` exists and the production API role reads it
+   (inline policy `PartnerWebhookSigningSecretRead`, `ops/partner-webhook-signing-iam.md`,
+   #2333); `AWS_PARTNER_WEBHOOK_SENDER_ENABLED=true` and
+   `AWS_PARTNER_WEBHOOK_ENVIRONMENT=production` are set (config apply run 48606344958,
+   recorded by #2336). The sender has not been invoked in production. Until a schedule
+   invokes `partner-webhook-send`, nothing is sent.
+2. **One-time IAM prerequisite (owner-approved, manual).** The deploy role
+   `ChecksOpsGitHubProductionLambdaOverlay` has no CloudFormation, IAM or Scheduler rights
+   for this stack. The owner attaches
+   `aws/production-lambda-overlay/policies/partner-webhook-send-schedule-policy.json` once,
+   as its own inline policy named `PartnerWebhookSendScheduleDeploy` (the role's main policy
+   and its other inline policies do not change):
+
+   ```bash
+   aws iam put-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-name PartnerWebhookSendScheduleDeploy \
+     --policy-document file://aws/production-lambda-overlay/policies/partner-webhook-send-schedule-policy.json
+   ```
+
+   Each statement is scoped to this stack
+   (`stack/checksops-production-partner-webhook-send-schedule/*`), this IAM role
+   (`role/checksops-production-partner-webhook-send-schedule`; PassRole only to
+   `scheduler.amazonaws.com`) or this schedule
+   (`schedule/default/checksops-production-partner-webhook-send`). There is no delete right.
+   Until it is attached, inspect fails with `AccessDenied` and nothing changes. After the
+   create, the create-only statements (`CreateExactPartnerWebhookSendScheduleStack`,
+   `CreateExactPartnerWebhookSendScheduleRole`) can be removed again. Rollback:
+
+   ```bash
+   aws iam delete-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-name PartnerWebhookSendScheduleDeploy
+   ```
+3. **Inspect** through
+   `.github/workflows/guarded-production-partner-webhook-send-schedule.yml` (`mode: inspect`,
+   production environment). It checks the template bytes against the pinned sha256 in
+   `scripts/deployment-guard/production-partner-webhook-send-schedule.mjs` and reads the
+   stack, the IAM role, the schedule and the prep Lambda. `ABSENT` means create may proceed.
+   The run summary shows the snapshot SHA-256.
+4. **Create** (`mode: create`) with `approved_commit` = main, `expected_snapshot_sha256` from
+   the inspect, `staging_acceptance_reference` = the staging create run
+   (`https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48555028261`), and
+   `approval_phrase` exactly the owner's words for this run:
+
+   `CREATE PARTNER WEBHOOK SCHEDULE IN PRODUCTION`
+
+   Preflight: `scripts/deployment-guard/github-production-partner-webhook-send-schedule.mjs`
+   (read-only). It takes the `production-partner-webhook-send-schedule` lease and issues a
+   KMS-signed receipt whose preflight fingerprint is the whole snapshot and whose owned
+   components carry the pinned template sha256. The writer,
+   `scripts/deployment-guard/production-partner-webhook-send-schedule.mjs`, is the only thing
+   that writes, behind the production gate: it re-reads before and immediately before the
+   write, then sends one `CreateStack` with exactly the pinned template bytes,
+   `CAPABILITY_NAMED_IAM`, no parameters (`ENABLED`, `rate(1 minute)`) and
+   `OnFailure=DO_NOTHING`. It waits for `CREATE_COMPLETE`. On any other end state it prints
+   the failed stack events and stops: no retry, no delete. A failed create is reported to the
+   owner, and cleaning it up is a separate approved step.
+5. **Verify.** The workflow's verify step re-reads everything: the stack is `CREATE_COMPLETE`
+   from the pinned template, the schedule exists, `ENABLED`, `rate(1 minute)`, its target is
+   exactly `checksops-production-prep-api`, its role is
+   `checksops-production-partner-webhook-send-schedule` (trust: scheduler only, this account;
+   policy: invoke the prep Lambda only), its input is exactly the partner-webhook-send event,
+   and the prep Lambda did not move. Then, read-only: the schedule and its role read back as
+   pinned. The prep Lambda serves all production traffic, so its invocation count does not
+   single out this job.
+6. **Record PR**: the create run id, the snapshot before and after, and what verify read.
+
+To pause the job, run the same workflow with `mode: set-state`, `schedule_state: DISABLED`
+and the owner's words `PAUSE PARTNER WEBHOOK SCHEDULE IN PRODUCTION`; to resume,
+`schedule_state: ENABLED` and `RESUME PARTNER WEBHOOK SCHEDULE IN PRODUCTION` (each after a
+fresh inspect, with its snapshot SHA-256 and a staging acceptance reference). Turning
+`AWS_PARTNER_WEBHOOK_SENDER_ENABLED` off (a configuration plan) also stops sending at once.
+The workflow cannot delete the stack. Each of these is a production change and needs the
+owner's approval of that run.
+
+Nothing in this section is applied yet: the deploy-role policy is not attached, and the
+production stack, role and schedule do not exist.
