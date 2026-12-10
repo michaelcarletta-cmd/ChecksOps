@@ -101,3 +101,17 @@ test('the runbook and the README document the one-time IAM step and the guarded 
   assert.ok(runbook.includes('PartnerWebhookSendScheduleDeploy'), 'the inline policy name the owner attaches');
   assert.ok(runbook.includes('Production: not part of this step'));
 });
+
+test('the runbook records the staging create (run 48555028261) with the pinned template and what was not verified', () => {
+  const runbook = read('ops/partner-webhook-send-schedule.md');
+  const writer = read('scripts/deployment-guard/staging-partner-webhook-send-schedule.mjs');
+  const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
+  for (const evidence of [
+    '## Record: staging create, 2026-12-10', '48554651209', '48555028261', '149181863106',
+    '1d3bd013e0130f69a8ded78d2f3b919407db0421', 'CREATE PARTNER WEBHOOK SCHEDULE IN STAGING', pinned,
+    '4121ed679a88913dacfeb2b943707892b7b5785877001dfac8b3719e13b22c5d',
+    'f96efffa0152669aee99bf1b678abe172e64e27e68663f859e3f3624a54b4d27',
+    '29df66f5-5d2a-462d-ab1c-4e66528aee8d', 'af5994aa-e9b7-43c6-82ad-fd8d3c3d872b',
+    'No webhook has been delivered', 'Production: not part of this step',
+  ]) assert.ok(runbook.includes(evidence), evidence);
+});

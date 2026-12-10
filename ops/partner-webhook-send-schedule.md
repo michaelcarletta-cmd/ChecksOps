@@ -101,10 +101,37 @@ right), so it is a separate operator step.
 Each staging Lambda code or configuration change moves the function's RevisionId, which is
 part of the snapshot: a set-state run always starts from a fresh inspect.
 
+## Record: staging create, 2026-12-10
+
+- **Deploy-role policy**: the owner attached `PartnerWebhookSendScheduleDeploy` to
+  `ChecksOpsGitHubStagingLambdaOverlay` (CloudTrail `PutRolePolicy` event
+  `29df66f5-5d2a-462d-ab1c-4e66528aee8d`, 2026-12-10 13:16:26 UTC, `michael-admin`). Read back
+  (`GetRolePolicy`): its eight statements equal
+  `ops/partner-webhook-send-schedule/staging-deploy-policy.json`; the role holds that policy and
+  `ChecksOpsGitHubStagingLambdaOverlayLeastPrivilege`, nothing else.
+- **Inspect**: run [48554651209](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48554651209)
+  (job 149180505896, main `1d3bd013e`), state `ABSENT`, no problems, `mutation: false`, snapshot
+  SHA-256 `4121ed679a88913dacfeb2b943707892b7b5785877001dfac8b3719e13b22c5d`.
+- **Create**: run [48555028261](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48555028261)
+  (job 149181863106, main `1d3bd013e0130f69a8ded78d2f3b919407db0421`, 2026-12-10 13:20 UTC, every
+  step success), owner's words `CREATE PARTNER WEBHOOK SCHEDULE IN STAGING`. Template sha256
+  `1ca5945848fe9ae8083e410e1d13392b8e2cb815051a7cf07ac7eecfa2c80844`. The writer reported
+  `CREATE_COMPLETE`, schedule `ENABLED`.
+- **Verify** (same run): state `VERIFIED`; stack `CREATE_COMPLETE`; schedule `ENABLED`,
+  `rate(1 minute)`; staging API Lambda revision `af5994aa-e9b7-43c6-82ad-fd8d3c3d872b` unchanged.
+  Snapshot before `4121ed67…2c5d`, after
+  `f96efffa0152669aee99bf1b678abe172e64e27e68663f859e3f3624a54b4d27`.
+- **Read-only after the create** (2026-12-10 13:21–13:24 UTC): `GetSchedule` reads `ENABLED`,
+  `rate(1 minute)`, target `checksops-staging-api`, created 13:20:38 UTC; the schedule role's
+  inline policy `invoke-staging-api-only` allows `lambda:InvokeFunction` on that function only;
+  the function's CloudWatch `Invocations` read 2 at 13:21 and 1 at 13:22 with `Errors` 0 (none
+  in the 15 minutes before the create).
+
 ## Not verified by this runbook
 
 No webhook has been delivered and no signature has been checked by a receiver: that needs a
-queued event on a connection that has a webhook address.
+queued event on a connection that has a webhook address. What each scheduled run answered was
+not read (the function's log was not opened); the invocation and error counts are the evidence.
 
 ## Production: not part of this step
 
