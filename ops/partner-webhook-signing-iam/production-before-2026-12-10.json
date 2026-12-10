@@ -1,0 +1,36 @@
+{
+  "read_at": "2026-12-10T16:32:00Z",
+  "read_by": "claude-code session (iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:SimulatePrincipalPolicy, secretsmanager:DescribeSecret, secretsmanager:ListSecrets)",
+  "role": "checksops-production-api-execution",
+  "simulated_resource_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/production/partner-webhook-signing-AAAAAA",
+  "inline_policy_names": [
+    "CheckAltTenantFiKeySecrets",
+    "OcrAzureProductionAccess",
+    "ProductionApiLeastPrivilege",
+    "ProductionApiSesSend",
+    "PushApnsProductionSecretRead",
+    "RecipientBankVerifyStateLeastPrivilege",
+    "TeamTwoFactorResetCognito",
+    "TenantInviteUserProductionCognito"
+  ],
+  "attached_policy_names": [
+    "AWSXrayWriteOnlyAccess",
+    "AWSLambdaVPCAccessExecutionRole"
+  ],
+  "policy_PartnerWebhookSigningSecretRead": "absent",
+  "simulate": {
+    "secretsmanager:CreateSecret": "implicitDeny",
+    "secretsmanager:DescribeSecret": "implicitDeny",
+    "secretsmanager:GetSecretValue": "implicitDeny",
+    "secretsmanager:PutSecretValue": "implicitDeny"
+  },
+  "secret": {
+    "name": "checksops/production/partner-webhook-signing",
+    "before": "absent (DescribeSecret ResourceNotFoundException, read twice: before the owner's go-ahead and again immediately before CreateSecret)",
+    "created_at": "2026-12-10T16:33:09.762Z",
+    "arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/production/partner-webhook-signing-ZQgfjp",
+    "version_id": "df023407-dc09-4f57-95c6-5c0b349d007c",
+    "kms": "default aws/secretsmanager",
+    "value": "never read back or printed: 64 characters from secretsmanager:GetRandomPassword (no punctuation), stored as {\"signing_key\": ...}"
+  }
+}

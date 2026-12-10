@@ -1,4 +1,4 @@
-# Partner webhook signing key: let the staging API role read one Secrets Manager secret
+# Partner webhook signing key: let each environment's API role read one Secrets Manager secret
 
 **Why.** The partner webhook sender (`aws/functions/api/partner-webhook-sender.mjs`, live on staging since rebuild apply
 48383258836, switched off) signs every webhook with a per-partner secret derived from one master key per environment,
@@ -92,5 +92,72 @@ adds the result here.
 
 ## Production
 
-Not part of this step. Production gets its own secret, policy document and runbook section after the production
-rebuild, on the owner's go-ahead.
+The owner, 2026-12-10, after one webhook delivery was proven on staging: "Production signing secret, its read permission,
+the enable flag and the schedule, the same four steps we did on staging". The production API function has had the
+sender since rebuild apply 48590589163, switched off. **This section is the production secret and its IAM read grant
+only.** The enable flag and the schedule are separate steps; until both exist the sender answers 403
+`partner_webhook_sender_disabled` and sends nothing.
+
+### The production secret (created 2026-12-10)
+
+`checksops/production/partner-webhook-signing` did not exist (`DescribeSecret` `ResourceNotFoundException`). Asked
+"Create the production webhook signing secret `checksops/production/partner-webhook-signing` in AWS Secrets Manager?",
+the owner said "Create production secret". It was created by the operator session the same way as staging's: one
+`secretsmanager:GetRandomPassword` (64 characters, no punctuation) passed straight into one
+`secretsmanager:CreateSecret`; the value was never returned, printed or read back.
+
+- ARN `arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/production/partner-webhook-signing-ZQgfjp`
+- version `df023407-dc09-4f57-95c6-5c0b349d007c` (`AWSCURRENT`), created 2026-12-10T16:33:09.762Z
+- default `aws/secretsmanager` key (no extra KMS grant); tags `checksops:environment=production`,
+  `checksops:purpose=partner-webhook-signing`
+
+Replacing the key changes every partner's signing secret in production at once. Do it only on purpose, as a new secret
+version, never by deleting the secret.
+
+### The production IAM change
+
+**Evidence (read-only, 2026-12-10).** `iam:SimulatePrincipalPolicy` on `checksops-production-api-execution` for
+`GetSecretValue`, `DescribeSecret`, `CreateSecret` and `PutSecretValue` on the secret's path: `implicitDeny` for all
+four, and the role has no policy named `PartnerWebhookSigningSecretRead`. Recorded in
+`ops/partner-webhook-signing-iam/production-before-2026-12-10.json` with the role's 8 inline policy names.
+`iam:SimulateCustomPolicy` on `production-after.json`: `GetSecretValue` is `allowed` on this secret; `PutSecretValue`,
+`DescribeSecret` and `DeleteSecret` are `implicitDeny` on it; all four are `implicitDeny` on the staging
+`partner-webhook-signing` secret and on a `checksops/production/providers` secret.
+
+**The change.** A new inline policy `PartnerWebhookSigningSecretRead` on the production API role, granting exactly
+`secretsmanager:GetSecretValue` on exactly this secret's ARN. No wildcard, no write, no delete, no other secret, no
+existing policy edited, nothing else changes (no Lambda, SQL, bucket or key).
+
+| environment | role | secret | policy document |
+|---|---|---|---|
+| production | `checksops-production-api-execution` | `checksops/production/partner-webhook-signing-ZQgfjp` | `ops/partner-webhook-signing-iam/production-after.json` |
+
+### Apply (production)
+
+The owner, as `michael-admin`, from an LF checkout of main after this PR merges. Sign in first if needed
+(`aws sso login`, then `aws sts get-caller-identity`). Paste as one block; it stops at the first problem.
+
+```bash
+cd /home/carle/ChecksOps && git checkout main && git pull --ff-only && bash -euo pipefail -c '
+ROLE=checksops-production-api-execution
+SECRET=arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/production/partner-webhook-signing-ZQgfjp
+if aws iam get-role-policy --role-name "$ROLE" --policy-name PartnerWebhookSigningSecretRead >/dev/null 2>&1; then echo "STOP: PartnerWebhookSigningSecretRead already exists"; exit 1; fi
+echo "BEFORE: policy absent"
+aws iam put-role-policy --role-name "$ROLE" --policy-name PartnerWebhookSigningSecretRead --policy-document file://ops/partner-webhook-signing-iam/production-after.json
+aws iam get-role-policy --role-name "$ROLE" --policy-name PartnerWebhookSigningSecretRead --query PolicyDocument --output json > /tmp/partner-webhook-live.json
+diff <(python3 -m json.tool --sort-keys /tmp/partner-webhook-live.json) <(python3 -m json.tool --sort-keys ops/partner-webhook-signing-iam/production-after.json)
+echo "LIVE MATCHES AFTER"
+aws iam simulate-principal-policy --policy-source-arn "$(aws iam get-role --role-name "$ROLE" --query Role.Arn --output text)" --action-names secretsmanager:GetSecretValue secretsmanager:PutSecretValue secretsmanager:DeleteSecret --resource-arns "$SECRET" --query "EvaluationResults[].[EvalActionName,EvalDecision]" --output text'
+```
+
+Expected: `BEFORE: policy absent`, `LIVE MATCHES AFTER`, then `GetSecretValue allowed`, `PutSecretValue implicitDeny`,
+`DeleteSecret implicitDeny`. Nothing reads the secret until the sender is enabled and scheduled.
+
+**Rollback (production).**
+`aws iam delete-role-policy --role-name checksops-production-api-execution --policy-name PartnerWebhookSigningSecretRead`
+
+After it is applied, tell Claude: a read-only check re-reads the policy and CloudTrail `PutRolePolicy`, and a record PR
+adds the result here.
+
+Not applied yet. Not verified by this record: nothing has read the production secret; the sender is off in production
+(no enable flag, no schedule).
