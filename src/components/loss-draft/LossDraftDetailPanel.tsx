@@ -28,6 +28,7 @@ import { LossDraftReleasesTab } from "./detail/LossDraftReleasesTab";
 import { LossDraftAuditTab } from "./detail/LossDraftAuditTab";
 import { ViewCheckImageButton } from "@/components/checks/ViewCheckImageButton";
 import { AdminDeleteCheckButton } from "@/components/checks/AdminDeleteCheckButton";
+import { countUploadedLossDraftDocs } from "@/lib/lossDraftDocuments";
 import { ReuploadCheckImageButton } from "@/components/checks/ReuploadCheckImageButton";
 import { ShareCheckDialog } from "@/components/check-review/ShareCheckDialog";
 import { CheckMessageThread } from "@/components/check-messages/CheckMessageThread";
@@ -505,7 +506,7 @@ export function LossDraftDetailPanel({
             Actions
           </TabsTrigger>
           <TabsTrigger value="docs" className="flex-1 text-xs">
-            Docs ({docs.filter(d => d.is_required && !d.is_submitted).length})
+            Docs ({countUploadedLossDraftDocs(docs)})
           </TabsTrigger>
           {/* The claim ledger lives on this tab, so every file has it; only monitored files have draws. */}
           <TabsTrigger value="releases" className="flex-1 text-xs">
