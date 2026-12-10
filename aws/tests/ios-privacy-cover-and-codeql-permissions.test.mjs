@@ -13,6 +13,13 @@ test('iOS scene covers the web view while inactive and uncovers it when active',
   assert.match(resign, /guard privacyCover == nil/);
   assert.match(active, /privacyCover\?\.removeFromSuperview\(\)/);
   assert.match(active, /privacyCover = nil/);
+  // Black with the logo, like the launch screen, not a blank white sheet (owner 2026-12-09).
+  assert.match(resign, /cover\.backgroundColor = \.black/);
+  assert.doesNotMatch(resign, /systemBackground/);
+  assert.match(resign, /UIImage\(named: "CoverLogo"\)/);
+  const asset = JSON.parse(read('mobile/ios/App/App/Assets.xcassets/CoverLogo.imageset/Contents.json'));
+  assert.equal(asset.images[0].filename, 'CoverLogo.png');
+  assert.ok(readFileSync(new URL('../../mobile/ios/App/App/Assets.xcassets/CoverLogo.imageset/CoverLogo.png', import.meta.url)).length > 1000);
   // The Capacitor scene hooks are still forwarded.
   assert.equal(scene.match(/SceneDelegateProxy\.shared\.scene\(/g)?.length, 3);
 });
