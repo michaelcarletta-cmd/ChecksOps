@@ -1,0 +1,15 @@
+{
+  "workstream_id": "loss-draft-mortgage-company-link-uuid",
+  "authorization": "Pending owner review (2026-12-10). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Loss draft mortgage company directory link fix (owner 2026-12-10, reported on production: \"column \\\"mortgage_company_id\\\" is of type uuid but expression is of type text\" when editing a loss draft's mortgage contact and adding it to the directory). write-check-workflow.mjs executeCheckWorkflowWrite builds the loss_draft_tracking UPDATE with buildSet, which casts any column missing from its type map as ::text; mortgage_company_id (a uuid column) was missing, so every link (MortgageContactCard Link to Directory, Change Link, and Add to Directory, which links the new company) was refused by PostgreSQL. The type map now names mortgage_company_id as uuid; nothing else changes. New test: loss-draft-mortgage-company-link-write. The read-only production inspect run 48625712033 (main 489643963, 2026-12-10, state ALREADY_ACCEPTED) read live write-check-workflow.mjs 4e1f0ac2, the bytes the 2026-12-07 applied record put live; this plan starts from those live bytes. REPLACE write-check-workflow.mjs 4e1f0ac2 -> 931954c1. No member is added; no import is added. The SQL 185 hold is unchanged (applied). No SQL. No release-lock change. Not accepted on staging yet. Planning only.",
+  "members": {
+    "write-check-workflow.mjs": {
+      "live_sha256": "4e1f0ac2f89256e438104ee11bed1864505e9124d67831aba9eb0165e0904052",
+      "accepted_sha256": "931954c15173b381ec2c757e70538146e38dc6df14ac871eebf11f911352f88f",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json"
+    }
+  }
+}

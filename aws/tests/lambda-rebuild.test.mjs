@@ -371,7 +371,29 @@ const RECORD_1209_APPLIED_MANIFESTS = [
   'aws/tests/fixtures/production-moov-bank-account-remove-api-applied-manifest-2026-12-09.json',
 ];
 const RECORD_1209_APPLIED = Object.fromEntries(RECORD_1209_APPLIED_MANIFESTS.map((rel) => [rel, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'))]));
-const record1209RowPre = (row) => {
+// Loss draft mortgage company link fix (2026-12-10, planning only): write-check-workflow.mjs REPLACE from its 2026-12-07
+// applied bytes; no hold moves; no rebuild section lists the new bytes. mortgageLinkBefore is a file's bytes before that plan
+// (its live_sha256, else main's) and lossDraftAddDocumentBefore applies it first; mortgageLinkRowPre reads a row as it stood
+// before it (back on its applied record) and is the newest read-back, so record1209RowPre, and through it every older one,
+// applies it first.
+const MORTGAGE_LINK_MANIFEST = 'aws/tests/fixtures/production-loss-draft-mortgage-company-link-uuid-manifest-2026-12-10.json';
+const MORTGAGE_LINK = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MORTGAGE_LINK_MANIFEST), 'utf8'));
+const mortgageLinkBefore = (name, onMain) => {
+  const entry = MORTGAGE_LINK.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the mortgage company link fix's accepted bytes`);
+  return entry.live_sha256;
+};
+const mortgageLinkRowPre = (row) => {
+  if (!row || row.manifest !== MORTGAGE_LINK_MANIFEST) return row;
+  const found = Object.entries(MORTGAGE_LINK.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a mortgage company link fix row names its manifest entry');
+  const [, entry] = found;
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
+const record1209RowPre = (row0) => {
+  // (The mortgage company link fix, which came later, is read back first.)
+  const row = mortgageLinkRowPre(row0);
   if (!row || !RECORD_1209_APPLIED[row.manifest]) return row;
   const found = Object.entries(RECORD_1209_APPLIED[row.manifest].members).find(([, e]) => e.operation === 'replace' && e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a 2026-12-09 applied row names its applied record entry');
@@ -433,7 +455,9 @@ const SECOND_LOSS_DRAFT_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SE
 // and through it every older one, applies it first.
 const LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST = 'aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json';
 const LOSS_DRAFT_ADD_DOCUMENT_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST), 'utf8'));
-const lossDraftAddDocumentBefore = (name, onMain) => {
+const lossDraftAddDocumentBefore = (name, onMain0) => {
+  // (The mortgage company link fix, which came later, is read back first.)
+  const onMain = mortgageLinkBefore(name, onMain0);
   const entry = LOSS_DRAFT_ADD_DOCUMENT_API.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the loss draft Add document API plan's accepted bytes`);
