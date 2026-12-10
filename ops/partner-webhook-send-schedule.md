@@ -222,5 +222,39 @@ fresh inspect, with its snapshot SHA-256 and a staging acceptance reference). Tu
 The workflow cannot delete the stack. Each of these is a production change and needs the
 owner's approval of that run.
 
-Nothing in this section is applied yet: the deploy-role policy is not attached, and the
-production stack, role and schedule do not exist.
+## Record: production create, 2026-12-10
+
+- **Deploy-role policy**: the owner attached `PartnerWebhookSendScheduleDeploy` to
+  `ChecksOpsGitHubProductionLambdaOverlay` (CloudTrail `PutRolePolicy` event
+  `5ed28dfc-71fc-4517-8773-cff44d2457fe`, 2026-12-10 18:37:48 UTC, `michael-admin`). Read back
+  (`GetRolePolicy`): its eight statements equal
+  `aws/production-lambda-overlay/policies/partner-webhook-send-schedule-policy.json`; the role
+  holds that policy, `ChecksOpsGitHubProductionLambdaOverlayLeastPrivilege` and
+  `PushSendScheduleDeploy`, nothing else.
+- **Inspect**: run [48618573470](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48618573470)
+  (job 149410267425, main `73c0e895f`), state `ABSENT`, no problems, `mutation: false`, snapshot
+  SHA-256 `ade7b4e44e9a38a96f3e74f944a29597f88cf11d69d20eeafb2c35feeede3012`.
+- **Create**: run [48619508662](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48619508662)
+  (job 149413606975, main `c7f5ad5b3edc1dc3b7b1513c9b54e5600a339170`, 2026-12-10 18:43 UTC, every
+  step success), owner's words `CREATE PARTNER WEBHOOK SCHEDULE IN PRODUCTION`, staging
+  acceptance reference the staging create run 48555028261. Main had moved from `73c0e895f` to
+  `c7f5ad5b3` by one frontend PR (#2339); the template, the writer and the workflow were
+  unchanged, and the preflight read the same snapshot. Template sha256
+  `11596c67f1cdb694960a5547027b317b878b37faa847aba31e07034d0fdd0005`. The writer reported
+  `CREATE_COMPLETE`, schedule `ENABLED`.
+- **Verify** (same run): state `VERIFIED`; stack `CREATE_COMPLETE`; schedule `ENABLED`,
+  `rate(1 minute)`; prep Lambda revision `0cf485ad-ce49-44f5-9eba-180ce41259ff` unchanged.
+  Snapshot before `ade7b4e4…3012`, after
+  `a88a6c4915a80bfe0a3a4bb46ad5e700943b68ca2b1c97ef7cebf80e5a350690`.
+- **Read-only after the create** (2026-12-10 18:44 UTC): `GetSchedule` reads `ENABLED`,
+  `rate(1 minute)`, target `checksops-production-prep-api`, input exactly the
+  partner-webhook-send event, no retry, created 18:44:00 UTC; the schedule role's inline policy
+  `invoke-prep-api-only` allows `lambda:InvokeFunction` on that function only. The function's
+  CloudWatch `Invocations` read 5 a minute in its quiet minutes before the create (18:29 to
+  18:37, 18:42, 18:43) and 6 at 18:44, 18:45, 18:46 and 18:48 (read at 18:49 UTC), with `Errors`
+  0 in every minute from 18:29 to 18:48.
+
+Not verified in production: no webhook has been delivered and no signature has been checked by
+a receiver (no production connection has a webhook address yet). What each scheduled run
+answered was not read (the function's log was not opened), and the prep Lambda serves all
+production traffic, so its invocation count does not single out this job.

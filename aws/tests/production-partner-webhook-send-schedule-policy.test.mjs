@@ -102,3 +102,18 @@ test('the runbook and the READMEs document the one-time IAM step and the guarded
   }
   assert.ok(runbook.includes('PartnerWebhookSendScheduleDeploy'), 'the inline policy name the owner attaches');
 });
+
+test('the runbook records the production create (run 48619508662) with the pinned template and what was not verified', () => {
+  const runbook = read('ops/partner-webhook-send-schedule.md');
+  const writer = read('scripts/deployment-guard/production-partner-webhook-send-schedule.mjs');
+  const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
+  for (const evidence of [
+    '## Record: production create, 2026-12-10', '48618573470', '48619508662', '149413606975',
+    'c7f5ad5b3edc1dc3b7b1513c9b54e5600a339170', 'CREATE PARTNER WEBHOOK SCHEDULE IN PRODUCTION', pinned,
+    'ade7b4e44e9a38a96f3e74f944a29597f88cf11d69d20eeafb2c35feeede3012',
+    'a88a6c4915a80bfe0a3a4bb46ad5e700943b68ca2b1c97ef7cebf80e5a350690',
+    '5ed28dfc-71fc-4517-8773-cff44d2457fe', '0cf485ad-ce49-44f5-9eba-180ce41259ff',
+    'Not verified in production: no webhook has been delivered',
+  ]) assert.ok(runbook.includes(evidence), evidence);
+  assert.equal(runbook.includes('Nothing in this section is applied yet'), false);
+});
