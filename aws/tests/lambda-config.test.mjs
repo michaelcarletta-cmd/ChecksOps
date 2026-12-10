@@ -180,7 +180,7 @@ test('the committed plan keeps the dead credential-key removals (runs 3965802303
     assert.equal(row.inspect.live_revision_id, want.revision);
     assert.equal(row.inspect.live_variable_count, want.count);
     // The earlier changes stay in history, oldest first.
-    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441']);
+    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934']);
     assert.equal(row.applied.run_id, want.run);
     assert.equal(row.applied.main_commit, 'fdde89459b5fb3a6669427677141ce955eaa9aac');
     assert.equal(row.applied.state, 'VERIFIED');
@@ -201,7 +201,7 @@ test('the committed plan records production payees on (run 40148243435); product
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = raw.environments.production;
   const row = section.history[3];
-  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319', '44447831441']);
+  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934']);
   assert.equal(row.inspect.run_id, '40147060785');
   assert.equal(row.inspect.main_commit, '2670a22d3ff077b3dc199be30afe638429d44ad8');
   // The inspect starts from the revision the credential-key removal left behind.
@@ -836,15 +836,13 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assertStagingStartsTheNextChangeEmpty();
 });
 
-test('the committed plan records the push sender on in production (run 47245047934)', () => {
+test('the committed plan records the push sender on in production (run 47245047934); production keeps it in history', () => {
   // Owner, 2026-12-03: "build the push sender"; 2026-12-04: "Done, I added the IAM policy", then "Merge 2172 when green"
   // and "APPLY API CONFIGURATION TO PRODUCTION".
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
-  const section = loadConfigPlan(REPO_ROOT, 'production');
-  assert.equal(section.status, 'applied');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
-  const row = raw.environments.production;
+  // The partner webhook sender plan (inspect 48602243307) moved it into history[8] verbatim.
+  const row = { function_name: raw.environments.production.function_name, ...raw.environments.production.history[8] };
+  assert.deepEqual(Object.keys(raw.environments.production.history[8]), ['inspect', 'applied']);
   assert.equal(row.inspect.run_id, '47242806462');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47242806462');
   assert.equal(row.inspect.main_commit, '60eecede40a35ba6184de2c8fe836ed755c42d64');
@@ -971,7 +969,58 @@ test('the committed plan records the partner webhook sender flags on in staging 
   const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'production' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
-  // Production's section does not list either key.
+  // Production's section plans the same two keys with its own environment name (inspect 48602243307), checked below.
   const production = loadConfigPlan(REPO_ROOT, 'production');
-  for (const key of PARTNER_WEBHOOK_KEYS) assert.equal(production.set[key], undefined, key);
+  assert.deepEqual(Object.keys(production.set), PARTNER_WEBHOOK_KEYS);
+});
+
+test('the committed plan accepts the partner webhook sender flags for production (inspect 48602243307), planning only', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'production');
+  const row = raw.environments.production;
+  // Accepted from the inspect, not applied: the apply needs the owner's exact phrase.
+  assert.equal(section.status, 'accepted');
+  assert.equal(row.applied, undefined);
+  assert.equal(row.function_name, 'checksops-production-prep-api');
+  assert.deepEqual(section.set, {
+    AWS_PARTNER_WEBHOOK_ENVIRONMENT: { from: null, to: 'production' },
+    AWS_PARTNER_WEBHOOK_SENDER_ENABLED: { from: null, to: 'true' },
+  });
+  assert.deepEqual(section.unset, {});
+  assert.equal(row.history.length, 9);
+  assert.equal(row.inspect.run_id, '48602243307');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48602243307');
+  assert.equal(row.inspect.main_commit, '56e128d47b650903350f881389a8d0b2c3b999da');
+  assert.equal(row.inspect.live_revision_id, '0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5');
+  assert.equal(row.inspect.live_code_sha256, '2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=');
+  assert.equal(row.inspect.live_configuration_sha256, '06c270a22571cfb52904e7065ba22e3ac8418e8417a76bb860205557a2c0dc75');
+  assert.equal(row.inspect.live_variable_count, 53);
+  for (const evidence of ['the same four steps we did on staging', 'Create production secret', 'Policy applied', '149351619080', 'PENDING_PLAN', '48590589163', '#2332', '#2333', '746273f7-3558-49e4-a608-2e0e3018fdac', 'partner_webhook_sender_disabled', '48415859001', 'webhook_secret', 'APPLY API CONFIGURATION TO PRODUCTION', 'Rollback', 'Planning only until applied', 'Not verified by this record', 'history[8]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The staging acceptance the notes name is the green staging apply of the same two keys.
+  const staging = raw.environments.staging;
+  assert.equal(staging.applied.run_id, '48415859001');
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.deepEqual(Object.keys(staging.applied.applied_change.set), PARTNER_WEBHOOK_KEYS);
+  // The live package is the one the fifteenth production rebuild's apply recorded.
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  assert.equal(rebuild.applied.run_id, '48590589163');
+  assert.equal(row.inspect.live_code_sha256, rebuild.applied.code_sha256_after);
+  assert.equal(row.inspect.live_revision_id, rebuild.applied.revision_id_after);
+  // "production" names the production signing secret, which the production policy file grants.
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/partner-webhook-sender.mjs'), 'utf8');
+  assert.match(source, /production: 'checksops\/production\/partner-webhook-signing'/);
+  const policy = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/partner-webhook-signing-iam/production-after.json'), 'utf8'));
+  assert.match(policy.Statement[0].Resource, /:secret:checksops\/production\/partner-webhook-signing-/);
+  for (const key of PARTNER_WEBHOOK_KEYS) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  // With neither key live the plan is READY; with both set it is ALREADY_ACCEPTED; another live value is a collision.
+  const ready = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { KEEP: '1' } });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'production', AWS_PARTNER_WEBHOOK_SENDER_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'staging' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });

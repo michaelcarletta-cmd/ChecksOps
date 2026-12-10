@@ -275,18 +275,27 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
-      "set": {},
+      "status": "accepted",
+      "set": {
+        "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
+          "from": null,
+          "to": "production"
+        },
+        "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "47242806462",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47242806462",
-        "main_commit": "60eecede40a35ba6184de2c8fe836ed755c42d64",
-        "live_code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
-        "live_revision_id": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
-        "live_configuration_sha256": "019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd",
-        "live_variable_count": 51,
-        "notes": "Owner, 2026-12-03: \"build the push sender\" (push notifications for signatures, funds disbursed or received, wallet updates and messages, to everyone in the company but the actor, amount and names on the lock screen, within about a minute), then \"DEPLOY FULL API PACKAGE TO PRODUCTION\" and, 2026-12-04, \"Done, I added the IAM policy\". push-sender.mjs (#2161) runs the EventBridge Scheduler job 'push-send' (index.mjs routes /scheduled/push-send to it) only while AWS_PUSH_SENDER_ENABLED is the string \"true\" (pushSenderEnabled), and AWS_PUSH_APNS_ENVIRONMENT picks the APNs secret from apns.mjs APNS_SECRET_IDS ('production' is checksops/production/apns); with either missing the job does nothing. The code is live in production: the twelfth production rebuild (apply run 47216240312, VERIFIED, recorded by #2167) put index.mjs 718b57eb, apns.mjs b7a0f9c4 and push-sender.mjs 1a7ee5f4 live. IAM: the owner added the inline policy PushApnsProductionSecretRead (Sid ApnsProductionSecretRead) to checksops-production-api-execution, secretsmanager:GetSecretValue on exactly arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/production/apns-9aGvKp; read by the operator on 2026-12-04 (read-only), and an IAM policy simulation allows that secret and still denies an unrelated production secret. The secret uses the default Secrets Manager key, so no KMS grant is needed; its value was never read. Inspect run 47242806462 (job 144737498464, main 60eecede4, read-only, mutation false) read PENDING_PLAN with 51 variables, none named AWS_PUSH_ or APNS, so both from values are null; RevisionId c13731c0 is the one the twelfth rebuild left (an earlier dispatch of the same inspect, run 47240403003, ran no step for about 15 minutes and was cancelled). Neither name is credential-like; the values are a switch and an environment name. Effect of the apply alone: nothing is sent until a schedule invokes 'push-send', which is a separate guarded step; with the flag on and the schedule in place, the job claims pending outbox rows (SQL 176), sends to the company's registered iOS devices through api.push.apple.com and removes tokens APNs reports dead. Staging needs no change: it has no APNs secret and the app's aps-environment is production, so staging cannot deliver; staging acceptance is this plan PR. Rollback: a plan with from and to swapped (the job is a no-op again at once; no data changes)."
+        "run_id": "48602243307",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48602243307",
+        "main_commit": "56e128d47b650903350f881389a8d0b2c3b999da",
+        "live_code_sha256": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
+        "live_revision_id": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
+        "live_configuration_sha256": "06c270a22571cfb52904e7065ba22e3ac8418e8417a76bb860205557a2c0dc75",
+        "live_variable_count": 53,
+        "notes": "Owner, 2026-12-10, after one webhook delivery was proven on staging (smoke run 48578543922; owner: \"Requests are there\"): \"Production signing secret, its read permission, the enable flag and the schedule, the same four steps we did on staging\". The fifteenth production rebuild (apply 48590589163) put the sender live but off; the production signing secret exists (owner: \"Create production secret\") and the production API role may read it since PutRolePolicy 746273f7-3558-49e4-a608-2e0e3018fdac (#2332, record #2333; owner: \"Policy applied\"). partner-webhook-sender.mjs answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is the string \"true\" (partnerWebhookSenderEnabled), and reads its signing key from the secret AWS_PARTNER_WEBHOOK_ENVIRONMENT names (partnerWebhookSecretId: \"production\" is checksops/production/partner-webhook-signing). Neither key is credential-like: one is a flag, the other an environment name. Inspect run 48602243307 (job 149351619080, main 56e128d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and neither key among them (a read-only GetFunctionConfiguration by the operator the same day listed no variable name containing PARTNER), so both from values are null; the live package is the fifteenth production rebuild's own (CodeSha256 2Xaxxhjo..., RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5), configuration 06c270a2.... The run's public production smoke answered 200 ok for /health and /db-health. Staging acceptance: the green staging apply of the same two keys, run 48415859001 (VERIFIED), after which a webhook was delivered from staging. With both keys set the sender still sends nothing by itself: nothing invokes /scheduled/partner-webhook-send until a production schedule exists, and an HTTP request cannot produce the scheduler's event. What does change at once: the platform owner's webhook_secret action can derive a connection's signing secret in production. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference the staging apply run above, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Rollback: a plan with from and to swapped. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no webhook has been sent from production. The previous section (push sender on, inspect 47242806462, apply 47245047934) is history[8], verbatim."
       },
       "history": [
         {
@@ -645,41 +654,53 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "47245047934",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47245047934",
-        "main_commit": "c9af1b3e046ab1ee1c6b1851370bebadc9a59762",
-        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2172",
-        "change_sha256": "54d31057148b1d1ca4b3bf9ea715420e0601c0c0514942a9c8ea6ee1fd3719cc",
-        "revision_id_before": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
-        "revision_id_after": "76fd8805-c516-4323-9e91-9209b4abafd5",
-        "configuration_sha256_before": "019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd",
-        "configuration_sha256_after": "ff148f163e0dbcc58f9779b47f085b50b6427ddbf2f8a488ec777f5f66e12f7d",
-        "applied_at": "2026-12-04T01:38:02.653Z",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
-        "state": "VERIFIED",
-        "notes": "Owner approval: \"Merge 2172 when green\" and \"APPLY API CONFIGURATION TO PRODUCTION\". #2172 merged as c9af1b3e0 on green CI. Pre-apply inspect 47244802182 on main c9af1b3e0: state READY, RevisionId c13731c0, configuration 019c2e3a, 51 variables, change sha256 54d31057, 0 keys off their recorded live value. The run re-read the same immediately before the write (receipt consumed). Verify step VERIFIED (53 variables: 51 + AWS_PUSH_SENDER_ENABLED + AWS_PUSH_APNS_ENVIRONMENT; both already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_PUSH_SENDER_ENABLED \"true\", AWS_PUSH_APNS_ENVIRONMENT \"production\", 53 variables, RevisionId 76fd8805-c516-4323-9e91-9209b4abafd5, LastUpdateStatus Successful. Nothing is sent yet: no schedule invokes 'push-send' until the separate guarded schedule step. Staging acceptance: the reviewed plan PR #2172 (staging has no APNs secret and needs no change).",
-        "applied_change": {
-          "set": {
-            "AWS_PUSH_SENDER_ENABLED": {
-              "from": null,
-              "to": "true"
-            },
-            "AWS_PUSH_APNS_ENVIRONMENT": {
-              "from": null,
-              "to": "production"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "47242806462",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47242806462",
+            "main_commit": "60eecede40a35ba6184de2c8fe836ed755c42d64",
+            "live_code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+            "live_revision_id": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
+            "live_configuration_sha256": "019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd",
+            "live_variable_count": 51,
+            "notes": "Owner, 2026-12-03: \"build the push sender\" (push notifications for signatures, funds disbursed or received, wallet updates and messages, to everyone in the company but the actor, amount and names on the lock screen, within about a minute), then \"DEPLOY FULL API PACKAGE TO PRODUCTION\" and, 2026-12-04, \"Done, I added the IAM policy\". push-sender.mjs (#2161) runs the EventBridge Scheduler job 'push-send' (index.mjs routes /scheduled/push-send to it) only while AWS_PUSH_SENDER_ENABLED is the string \"true\" (pushSenderEnabled), and AWS_PUSH_APNS_ENVIRONMENT picks the APNs secret from apns.mjs APNS_SECRET_IDS ('production' is checksops/production/apns); with either missing the job does nothing. The code is live in production: the twelfth production rebuild (apply run 47216240312, VERIFIED, recorded by #2167) put index.mjs 718b57eb, apns.mjs b7a0f9c4 and push-sender.mjs 1a7ee5f4 live. IAM: the owner added the inline policy PushApnsProductionSecretRead (Sid ApnsProductionSecretRead) to checksops-production-api-execution, secretsmanager:GetSecretValue on exactly arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/production/apns-9aGvKp; read by the operator on 2026-12-04 (read-only), and an IAM policy simulation allows that secret and still denies an unrelated production secret. The secret uses the default Secrets Manager key, so no KMS grant is needed; its value was never read. Inspect run 47242806462 (job 144737498464, main 60eecede4, read-only, mutation false) read PENDING_PLAN with 51 variables, none named AWS_PUSH_ or APNS, so both from values are null; RevisionId c13731c0 is the one the twelfth rebuild left (an earlier dispatch of the same inspect, run 47240403003, ran no step for about 15 minutes and was cancelled). Neither name is credential-like; the values are a switch and an environment name. Effect of the apply alone: nothing is sent until a schedule invokes 'push-send', which is a separate guarded step; with the flag on and the schedule in place, the job claims pending outbox rows (SQL 176), sends to the company's registered iOS devices through api.push.apple.com and removes tokens APNs reports dead. Staging needs no change: it has no APNs secret and the app's aps-environment is production, so staging cannot deliver; staging acceptance is this plan PR. Rollback: a plan with from and to swapped (the job is a no-op again at once; no data changes)."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "47245047934",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/47245047934",
+            "main_commit": "c9af1b3e046ab1ee1c6b1851370bebadc9a59762",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2172",
+            "change_sha256": "54d31057148b1d1ca4b3bf9ea715420e0601c0c0514942a9c8ea6ee1fd3719cc",
+            "revision_id_before": "c13731c0-8498-4698-8a7e-fa89ad9a1707",
+            "revision_id_after": "76fd8805-c516-4323-9e91-9209b4abafd5",
+            "configuration_sha256_before": "019c2e3a6ee9dc49b9578c0148725c31cb3ad8e7f2acdd872781f578a2ba6ebd",
+            "configuration_sha256_after": "ff148f163e0dbcc58f9779b47f085b50b6427ddbf2f8a488ec777f5f66e12f7d",
+            "applied_at": "2026-12-04T01:38:02.653Z",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "code_sha256": "03/lTkHhU/+qZw/MZEAsJPbaY3eZ9opOCPrT29/j5Zk=",
+            "state": "VERIFIED",
+            "notes": "Owner approval: \"Merge 2172 when green\" and \"APPLY API CONFIGURATION TO PRODUCTION\". #2172 merged as c9af1b3e0 on green CI. Pre-apply inspect 47244802182 on main c9af1b3e0: state READY, RevisionId c13731c0, configuration 019c2e3a, 51 variables, change sha256 54d31057, 0 keys off their recorded live value. The run re-read the same immediately before the write (receipt consumed). Verify step VERIFIED (53 variables: 51 + AWS_PUSH_SENDER_ENABLED + AWS_PUSH_APNS_ENVIRONMENT; both already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, user/claude-code): AWS_PUSH_SENDER_ENABLED \"true\", AWS_PUSH_APNS_ENVIRONMENT \"production\", 53 variables, RevisionId 76fd8805-c516-4323-9e91-9209b4abafd5, LastUpdateStatus Successful. Nothing is sent yet: no schedule invokes 'push-send' until the separate guarded schedule step. Staging acceptance: the reviewed plan PR #2172 (staging has no APNs secret and needs no change).",
+            "applied_change": {
+              "set": {
+                "AWS_PUSH_SENDER_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                },
+                "AWS_PUSH_APNS_ENVIRONMENT": {
+                  "from": null,
+                  "to": "production"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     }
   }
 }
