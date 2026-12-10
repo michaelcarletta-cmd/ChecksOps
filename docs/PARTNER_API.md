@@ -3,9 +3,10 @@
 For developers of a partner system (ClaimTitan first) that files insurance claim checks into ChecksOps for a
 company and follows what happens to them.
 
-Status: available on **staging**. Not yet available in production. Webhook delivery is switched on in
-staging (since 2026-12-10) and not yet in production; the events route always works, with or without a
-webhook.
+Status: available on **staging** and **production**. Webhook delivery is switched on in both (since
+2026-12-10); the events route always works, with or without a webhook. Build and test against staging
+first: each environment has its own keys, checks and signing secrets, and a staging key does not work in
+production.
 
 ## What it does
 
@@ -23,7 +24,7 @@ sees only the checks it filed.
 | Environment | Base address |
 |---|---|
 | Staging | `https://psr19uhop4.execute-api.us-east-1.amazonaws.com/staging` |
-| Production | provided at go-live |
+| Production | `https://checksops.com/prep` |
 
 Every route below is relative to the base address, for example
 `https://psr19uhop4.execute-api.us-east-1.amazonaws.com/staging/partner/v1/checks`.
@@ -197,11 +198,11 @@ an answer has fewer events than `limit`, you are up to date; poll again later (o
 event has a unique `id`; an event is never changed after it is written. `delivery_status` concerns webhook
 delivery and can be ignored if you have not given us a webhook address.
 
-## Webhooks (on in staging, not yet in production)
+## Webhooks (on in staging and production)
 
-Webhook delivery runs in staging: events are sent about once a minute. It is not switched on in production
-yet; until we tell you it is, follow production checks by polling the events route. To receive webhooks,
-give us one `https://` address for your key; we set it and give you that key's signing secret. Without an
+Webhook delivery runs in staging and in production: events are sent about once a minute. To receive
+webhooks, give us one `https://` address for each key (a staging address for your staging key, a
+production address for your production key); we set it and give you that key's signing secret. Without an
 address nothing is sent and the events route is the only record.
 
 When a connection has a webhook address (an `https://` address you give us; we set it on your key), each
@@ -290,7 +291,5 @@ curl "$BASE/partner/v1/events?after=0" -H "Authorization: Bearer $CHECKSOPS_KEY"
 
 ## Not in version 1
 
-- Webhook delivery in production. It runs in staging (see Webhooks above) but is not switched on in
-  production; until then, poll `GET /partner/v1/events`.
 - Changing or deleting a check, or attaching other documents to it.
 - Reading checks that were not filed with the key.
