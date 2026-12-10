@@ -275,17 +275,8 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "accepted",
-      "set": {
-        "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
-          "from": null,
-          "to": "production"
-        },
-        "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "48602243307",
@@ -700,7 +691,40 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "48606344958",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48606344958",
+        "main_commit": "e39b04b18ec1649994edcdc6e252b66aa0de65b0",
+        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48415859001",
+        "change_sha256": "95cbd9cb5a6fcae82ad4e5a64771ab893e40cb03a7d1f440dbb88a6a0e8c1dc4",
+        "revision_id_before": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
+        "revision_id_after": "0cf485ad-ce49-44f5-9eba-180ce41259ff",
+        "configuration_sha256_before": "06c270a22571cfb52904e7065ba22e3ac8418e8417a76bb860205557a2c0dc75",
+        "configuration_sha256_after": "0fcb992ba1f355aafc0cbfe411b2575776fdaa2f0470414ebddc98c8cc33d268",
+        "applied_at": "2026-12-10T17:37:31.844Z",
+        "smoke": [
+          "/health",
+          "/db-health"
+        ],
+        "code_sha256": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
+        "state": "VERIFIED",
+        "notes": "Owner approval, 2026-12-10: \"Merge 2335\" (#2335 merged as e39b04b with 8 of 8 checks green on 4373eec), then the exact phrase \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main e39b04b (run 48605979801, job 149364942368, mutation false) read READY on RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5, configuration 06c270a2..., 53 variables. Apply run 48606344958 (job 149366238660, every step success) preflight read READY on the same RevisionId and configuration, change sha256 95cbd9cb..., lease acquired 2026-12-10T17:37:30.485Z, receipt MAC 4a5f82da637689b800e228c2665c99d71b8ad6008ab299828035f43aedd4603d consumed, the same RevisionId re-read immediately before the write, update RevisionId 0e683315-5b4d-407c-b805-f9cfe6eb8411. Verify step VERIFIED (55 variables: 53 + 2 set; both keys already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, the two listed keys only): AWS_PARTNER_WEBHOOK_ENVIRONMENT \"production\", AWS_PARTNER_WEBHOOK_SENDER_ENABLED \"true\", 55 variables, RevisionId 0cf485ad-ce49-44f5-9eba-180ce41259ff, LastUpdateStatus Successful. Not verified by this record: the sender has not been invoked in production, no webhook has been sent from it, and no production schedule exists, so nothing calls /scheduled/partner-webhook-send yet; webhook_secret has not been called in production. Rollback: a plan with from and to swapped (the sender answers 403 partner_webhook_sender_disabled again at once; no data changes).",
+        "applied_change": {
+          "set": {
+            "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
+              "from": null,
+              "to": "production"
+            },
+            "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     }
   }
 }
