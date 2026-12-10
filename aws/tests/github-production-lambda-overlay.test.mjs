@@ -40,7 +40,8 @@ const API = path.join(ROOT, 'aws/functions/api');
 // so tests of earlier work read the row and its bytes through it as before (PLAN_PRE_SECOND_LOSS_DRAFT).
 const SECOND_LOSS_DRAFT_REL = 'aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json';
 const SECOND_LOSS_DRAFT = JSON.parse(fs.readFileSync(path.join(ROOT, SECOND_LOSS_DRAFT_REL), 'utf8'));
-const secondLossDraftMain = (member) => SECOND_LOSS_DRAFT.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the mortgage company link fix, 2026-12-10, planning only, which moved write-check-workflow.mjs on.)
+const secondLossDraftMain = (member) => SECOND_LOSS_DRAFT.members[member]?.live_sha256 ?? mortgageLinkMain(member);
 const SECOND_LOSS_DRAFT_NOTE = ' Second loss draft API (SQL 186, owner 2026-12-07';
 // Cash job delete API (2026-12-08, SQL 184, planning only): workflow.mjs REPLACE from the Delete Check Check Alt applied
 // bytes (production run 44114061250); no hold moves (SQL 169); its own test is at the end. It is the newest layer:
@@ -82,6 +83,39 @@ const DOC_GENERATOR_FIX_NOTE = ' ChecksOps template generator insert fix (owner 
 // applies it first, so every older read-back goes through it.
 const PARTNER_API_APPLIED_REL = 'aws/tests/fixtures/production-partner-api-routes-applied-manifest-2026-12-09.json';
 const BANK_REMOVE_APPLIED_REL = 'aws/tests/fixtures/production-moov-bank-account-remove-api-applied-manifest-2026-12-09.json';
+// Loss draft mortgage company link fix (2026-12-10, planning only): write-check-workflow.mjs REPLACE from the bytes its
+// 2026-12-07 applied record put live (read live by the read-only production inspect run 48625712033); its own test is at the
+// end. It is the newest layer: mortgageLinkMain is a member's bytes before that plan (its live_sha256, else main's),
+// mortgageLinkPre restates the plan as it stood before it (the row back on its applied record, accepting and expecting those
+// bytes, and the notes without its sentence), and mortgageLinkMainStandsIn lets a replay of an older plan accept main's bytes
+// where it accepted the ones this plan moved on from. partnerWebhookSecretPre applies mortgageLinkPre first, so every older
+// read-back goes through it.
+const MORTGAGE_LINK_REL = 'aws/tests/fixtures/production-loss-draft-mortgage-company-link-uuid-manifest-2026-12-10.json';
+const MORTGAGE_LINK = JSON.parse(fs.readFileSync(path.join(ROOT, MORTGAGE_LINK_REL), 'utf8'));
+const mortgageLinkMain = (member) => MORTGAGE_LINK.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const MORTGAGE_LINK_NOTE = ' Loss draft mortgage company link fix (owner 2026-12-10, planning only)';
+const mortgageLinkPre = (plan) => {
+  for (const [name, entry] of Object.entries(MORTGAGE_LINK.members)) {
+    if (plan.members[name]?.manifest !== MORTGAGE_LINK_REL) continue;
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+    assert.equal(applied.live_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(MORTGAGE_LINK_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_MORTGAGE_LINK = mortgageLinkPre(structuredClone(PLAN));
+/** A replay of a plan before the mortgage company link fix: main's bytes stand in for the ones it moved on from. */
+const mortgageLinkMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(MORTGAGE_LINK.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Partner webhook screen (2026-12-10, planning only): partner-connections.mjs REPLACE from the bytes its 2026-12-09 applied
 // record put live (the ADD of run 48372293414); its own test is at the end. It is the newest layer: partnerWebhookSecretMain is
 // a member's bytes before that plan (its live_sha256, else main's), partnerWebhookSecretPre restates the plan as it stood
@@ -94,6 +128,7 @@ const PARTNER_WEBHOOK_SECRET = JSON.parse(fs.readFileSync(path.join(ROOT, PARTNE
 const partnerWebhookSecretMain = (member) => PARTNER_WEBHOOK_SECRET.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const PARTNER_WEBHOOK_SECRET_NOTE = ' Partner webhook screen (owner 2026-12-10, planning only)';
 const partnerWebhookSecretPre = (plan) => {
+  mortgageLinkPre(plan);
   for (const [name, entry] of Object.entries(PARTNER_WEBHOOK_SECRET.members)) {
     if (plan.members[name]?.manifest !== PARTNER_WEBHOOK_SECRET_REL) continue;
     const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -108,7 +143,7 @@ const partnerWebhookSecretPre = (plan) => {
 const PLAN_PRE_PARTNER_WEBHOOK_SECRET = partnerWebhookSecretPre(structuredClone(PLAN));
 /** A replay of a plan before the partner webhook screen: main's bytes stand in for the ones it moved on from. */
 const partnerWebhookSecretMainStandsIn = (plan0) => {
-  const plan = structuredClone(plan0);
+  const plan = mortgageLinkMainStandsIn(plan0);
   for (const [name, entry] of Object.entries(PARTNER_WEBHOOK_SECRET.members)) {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
@@ -141,7 +176,8 @@ const PLAN_PRE_RECORD_1209 = record1209Pre(structuredClone(PLAN));
 // 2026-12-09 it is the second newest: bankRemovePre applies record1209Pre first.)
 const BANK_REMOVE_REL = 'aws/tests/fixtures/production-moov-bank-account-remove-api-manifest-2026-12-09.json';
 const BANK_REMOVE = JSON.parse(fs.readFileSync(path.join(ROOT, BANK_REMOVE_REL), 'utf8'));
-const bankRemoveMain = (member) => BANK_REMOVE.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the mortgage company link fix, 2026-12-10, planning only, which moved write-check-workflow.mjs on.)
+const bankRemoveMain = (member) => BANK_REMOVE.members[member]?.live_sha256 ?? mortgageLinkMain(member);
 const BANK_REMOVE_NOTE = ' Remove bank account API (owner 2026-12-09, planning only)';
 const bankRemovePre = (plan) => {
   record1209Pre(plan);
@@ -13558,7 +13594,8 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
     assert.deepEqual(PLAN_PRE_SECOND_LOSS_DRAFT.members[name], { operation: 'replace', accepted_sha256: main, expected_live_sha256: main, sql_before: MONITORED_CLAIMS_SQL185, manifest: APPLIED_REL }, name);
   }
   // (write-check-workflow.mjs was applied later the same day, production run 47938130129: its row names the second record.)
-  assert.equal(PLAN.members['write-check-workflow.mjs'].manifest, 'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json');
+  // (Read before the mortgage company link fix, 2026-12-10, planning only, which moved write-check-workflow.mjs on.)
+  assert.equal(PLAN_PRE_MORTGAGE_LINK.members['write-check-workflow.mjs'].manifest, 'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json');
   for (const text of ['production apply run 47916979895', 'production apply run 47919842756', 'write-check-workflow.mjs, the third member of that plan, is not applied']) assert.ok(applied.notes.includes(text), text);
   for (const text of [path.basename(APPLIED_REL), 'runs 47914895439', '47916979895', '47919842756']) assert.ok(PLAN.notes.includes(text), text);
   // SQL 185 is live in staging (apply run 47733993178) and in production (record #2238), recorded verified_live true in
@@ -13582,7 +13619,8 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
     const mainNow = sha(`aws/functions/api/${name}`);
     const movedOn = mainNow !== accepted;
     // (Read before the second loss draft record, 2026-12-08, which put the row on its applied record.)
-    assert.equal(movedOn, PLAN_PRE_SECOND_LOSS_DRAFT_RECORD.members[name].manifest === SECOND_LOSS_DRAFT_REL, name);
+    // (The mortgage company link fix, 2026-12-10, planning only, moved write-check-workflow.mjs on the same way.)
+    assert.equal(movedOn, PLAN_PRE_SECOND_LOSS_DRAFT_RECORD.members[name].manifest === SECOND_LOSS_DRAFT_REL || PLAN.members[name].manifest === MORTGAGE_LINK_REL, name);
     const PRE = structuredClone(PLAN_PRE_OVERLAY_RECORD);
     if (movedOn) PRE.members[name].accepted_sha256 = mainNow;
     // Inspect: READY on the applied bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
@@ -13593,7 +13631,8 @@ test('Monitored Claims API (2026-12-07, owner 2026-12-05, SQL 185): write-allowl
     // Committed: the applied bytes are accepted, or (moved on) the expected live pre-state of the newer plan, READY.
     // (Read before the second loss draft production record, 2026-12-08, which moved workflow-rpc.mjs's live bytes on.)
     // (Main's workflow-rpc.mjs bytes stand in for the applied ones the loss draft Add document plan, 2026-12-08, moved on from.)
-    const committed = lossDraftAddDocumentMainStandsIn(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD);
+    // (And main's write-check-workflow.mjs bytes for the applied ones the mortgage company link fix, 2026-12-10, moved on from.)
+    const committed = mortgageLinkMainStandsIn(lossDraftAddDocumentMainStandsIn(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD));
     assert.equal((await run(inspect(name), { root: ROOT, plan: committed, inspectLive: liveFor(name, { sha256: accepted, plan: committed }) })).state, movedOn ? 'READY' : 'ALREADY_ACCEPTED', name);
     await assert.rejects(
       run(inspect(name), { ...pre, inspectLive: liveFor(name, { sha256: 'c'.repeat(64), plan: PRE }) }),
@@ -14781,14 +14820,17 @@ test('Partner webhook screen (owner 2026-12-10, planning only): partner-connecti
   // Before this plan: the row as the applied record left it; nothing else moves (order, holds, every other member).
   const PRE = PLAN_PRE_PARTNER_WEBHOOK_SECRET;
   assert.deepEqual(PRE.members[NAME], { operation: 'add', accepted_sha256: applied.accepted_sha256, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: applied.previous_manifest });
-  assert.deepEqual({ ...PLAN.members, [NAME]: PRE.members[NAME] }, PRE.members);
+  // (Every other member read before the mortgage company link fix, 2026-12-10, planning only, which moved write-check-workflow.mjs on.)
+  assert.deepEqual({ ...PLAN_PRE_MORTGAGE_LINK.members, [NAME]: PRE.members[NAME] }, PRE.members);
   assert.deepEqual(PRE.order, PLAN.order);
   assert.deepEqual(PRE.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PRE.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN.notes.startsWith(PRE.notes));
   assert.ok(PLAN.notes.slice(PRE.notes.length).startsWith(PARTNER_WEBHOOK_SECRET_NOTE));
   assert.ok(PLAN.notes.includes(`partner-connections.mjs REPLACE ${applied.accepted_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${PARTNER_WEBHOOK_SECRET_REL}. Nothing deployed.`));
+  // (The mortgage company link fix, 2026-12-10, planning only, appends its own note after this one.)
+  assert.ok(PLAN.notes.includes(`Manifest ${PARTNER_WEBHOOK_SECRET_REL}. Nothing deployed.${MORTGAGE_LINK_NOTE}`));
+  assert.ok(PLAN_PRE_MORTGAGE_LINK.notes.endsWith(`Manifest ${PARTNER_WEBHOOK_SECRET_REL}. Nothing deployed.`));
   // The bytes: one static local import as before; the sender and the secrets reader on demand, whole-module; a package
   // without the sender is handled. The sender is in no plan row and no ADD of this plan: it arrives with a rebuild.
   const source = fs.readFileSync(path.join(API, NAME), 'utf8');
@@ -14838,4 +14880,73 @@ test('Partner webhook screen (owner 2026-12-10, planning only): partner-connecti
   const planned = await run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: applied.accepted_sha256 }), deps);
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+});
+
+test('Loss draft mortgage company link fix (owner 2026-12-10, planning only): write-check-workflow.mjs REPLACEs its applied bytes (inspect 48625712033); mortgage_company_id is written as uuid; no new import, no SQL', async () => {
+  const MEMBER = 'write-check-workflow.mjs';
+  const APPLIED_REL = 'aws/tests/fixtures/production-monitored-claims-api-write-check-workflow-applied-manifest-2026-12-07.json';
+  const SQL185_FILE = 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql';
+  const manifest = MORTGAGE_LINK;
+  const entry = manifest.members[MEMBER];
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal(manifest.workstream_id, 'loss-draft-mortgage-company-link-uuid');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-10\)\. Planning only/);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['is of type uuid but expression is of type text', 'buildSet', 'mortgage_company_id', 'Add to Directory', 'loss-draft-mortgage-company-link-write',
+    'inspect run 48625712033', 'ALREADY_ACCEPTED', 'No member is added', 'The SQL 185 hold is unchanged', 'No SQL', 'No release-lock change', 'Not accepted on staging yet', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.deepEqual(Object.keys(manifest.members), [MEMBER]);
+  // From the bytes the 2026-12-07 applied record put live (read live by the inspect), to main's.
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, APPLIED_REL), 'utf8')).members[MEMBER];
+  assert.deepEqual(entry, { live_sha256: applied.accepted_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: APPLIED_REL });
+  assert.equal(applied.live_sha256, applied.accepted_sha256);
+  assert.equal(mortgageLinkMain(MEMBER), entry.live_sha256);
+  assert.notEqual(onMain, entry.live_sha256);
+  assert.ok(manifest.notes.includes(`REPLACE ${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  // What the bytes do: the loss draft tracking update types mortgage_company_id as uuid.
+  assert.match(fs.readFileSync(path.join(API, MEMBER), 'utf8'), /mortgage_company_id: 'uuid',/);
+  // The row: main's bytes accepted, the applied bytes expected, the SQL 185 hold (applied) unchanged.
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: SQL185_FILE, manifest: MORTGAGE_LINK_REL });
+  assert.equal(PLAN.sql_prerequisites[SQL185_FILE].verified_live, true);
+  // Read back: the applied row as it stood; nothing else in the plan moves.
+  assert.deepEqual(PLAN_PRE_MORTGAGE_LINK.members[MEMBER], { ...PLAN.members[MEMBER], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: APPLIED_REL });
+  const others = structuredClone(PLAN_PRE_MORTGAGE_LINK);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_MORTGAGE_LINK.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_MORTGAGE_LINK.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_MORTGAGE_LINK.do_not_overlay, PLAN.do_not_overlay);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_MORTGAGE_LINK.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_MORTGAGE_LINK.notes.length).startsWith(MORTGAGE_LINK_NOTE));
+  assert.ok(PLAN.notes.includes(`write-check-workflow.mjs REPLACE ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${MORTGAGE_LINK_REL}. Nothing deployed.`));
+  // Inspect: the applied bytes production runs are READY, main's are ALREADY_ACCEPTED, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(
+    run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: 'f'.repeat(64) }) }),
+    (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+  );
+  // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), applyDeps(MEMBER, { sha256: entry.live_sha256 }).deps),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256 });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+  // Replayed before this plan with main's bytes standing in, the row accepts them.
+  assert.equal(mortgageLinkMainStandsIn(PLAN_PRE_MORTGAGE_LINK).members[MEMBER].accepted_sha256, onMain);
+  // No new module: main's local imports all exist.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.deepEqual(localImports(source, MEMBER).filter((name) => !fs.existsSync(path.join(API, name))), []);
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });
