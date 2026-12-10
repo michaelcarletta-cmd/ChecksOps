@@ -1,4 +1,5 @@
-// Tenant Management > Integrations > Partner API (owner 2026-12-09): the screen that creates and revokes partner API keys.
+// Tenant Management > Integrations > Partner API (owner 2026-12-09): the screen that creates and revokes partner API keys,
+// and (owner 2026-12-10) sets a key's webhook address and shows its signing secret.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -8,18 +9,24 @@ import {
   PARTNER_LABEL_MAX,
   PARTNER_MAX_ACTIVE_CONNECTIONS,
   PARTNER_NAME_RE,
+  PARTNER_WEBHOOK_SECRET_RE,
+  PARTNER_WEBHOOK_URL_MAX,
   PartnerConnectionError,
   createPartnerConnection,
   isActivePartnerConnection,
   listPartnerConnections,
   partnerConnectionInputError,
   partnerKeyHint,
+  partnerWebhookUrlError,
+  revealPartnerWebhookSecret,
   revokePartnerConnection,
+  setPartnerWebhook,
   sortPartnerConnections,
 } from '../../src/lib/partnerApiConnections.ts';
 import { CLASS_A_FUNCTIONS } from '../functions/api/app-services.mjs';
 import { PARTNER_CONNECTIONS_ROUTE, generatePartnerKey, parsePartnerConnectionRequest } from '../functions/api/partner-connections.mjs';
 import { PARTNER_API_KEY_RE } from '../functions/api/partner-api.mjs';
+import { connectionSigningSecret } from '../functions/api/partner-webhook-sender.mjs';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -55,7 +62,7 @@ test('the client calls the route the API serves, and every body it sends is one 
   for (const [, { body }] of [...listed.calls, ...created.calls, ...revoked.calls]) {
     assert.equal(parsePartnerConnectionRequest(body).error, undefined, body.action);
   }
-  // The client never sends a key or a webhook address: the API generates the key, and the webhook sender is not built yet.
+  // Creating never sends a key or a webhook address: the API generates the key, and the address is set on its own afterwards.
   assert.deepEqual(Object.keys(created.calls[0][1].body).sort(), ['acting_user_id', 'action', 'label', 'partner', 'tenant_id']);
 });
 
@@ -120,9 +127,70 @@ test('the card is on the tenant Integrations tab, shows the key once, confirms a
     assert.ok(card.includes(text), text);
   }
   // The full key lives only in component state until the dialog closes: never in storage, a log or a query cache.
-  for (const banned of ['localStorage', 'sessionStorage', 'console.', 'setQueryData', 'webhook']) {
+  for (const banned of ['localStorage', 'sessionStorage', 'console.', 'setQueryData']) {
     assert.equal(card.includes(banned), false, banned);
   }
   const lib = read('src/lib/partnerApiConnections.ts');
   for (const banned of ['localStorage', 'sessionStorage', 'console.']) assert.equal(lib.includes(banned), false, banned);
+});
+
+test('webhook address: the form refuses what the API would refuse, sends set_webhook with the trimmed address or null, and reads back what is saved', async () => {
+  const ADDRESS = 'https://hooks.example.com/checksops';
+  assert.equal(partnerWebhookUrlError(''), null);
+  assert.equal(partnerWebhookUrlError('   '), null);
+  assert.equal(partnerWebhookUrlError(` ${ADDRESS} `), null);
+  // The same rule as the API (and SQL 187's CHECK): https, no spaces, at most 2000 characters.
+  const long = (n) => `https://h.example.com/${'a'.repeat(n - 'https://h.example.com/'.length)}`;
+  for (const address of [ADDRESS, 'http://hooks.example.com/a', 'ftp://x', 'hooks.example.com', 'https://hooks.example.com/a b', 'https://', long(PARTNER_WEBHOOK_URL_MAX), long(PARTNER_WEBHOOK_URL_MAX + 1)]) {
+    const api = parsePartnerConnectionRequest({ action: 'set_webhook', connection_id: CONNECTION, webhook_url: address });
+    assert.equal(partnerWebhookUrlError(address) === null, api.error === undefined, address.slice(0, 60));
+  }
+
+  const saved = clientAnswering({ data: { ok: true, connection_id: CONNECTION, webhook_url: ADDRESS, changed: true }, error: null });
+  assert.deepEqual(await setPartnerWebhook(saved, CONNECTION, ` ${ADDRESS} `), { webhookUrl: ADDRESS, changed: true });
+  const cleared = clientAnswering({ data: { ok: true, connection_id: CONNECTION, webhook_url: null, changed: true }, error: null });
+  assert.deepEqual(await setPartnerWebhook(cleared, CONNECTION, '  '), { webhookUrl: null, changed: true });
+  assert.deepEqual(saved.calls, [[PARTNER_CONNECTIONS_ROUTE, { body: { action: 'set_webhook', connection_id: CONNECTION, webhook_url: ADDRESS } }]]);
+  assert.deepEqual(cleared.calls, [[PARTNER_CONNECTIONS_ROUTE, { body: { action: 'set_webhook', connection_id: CONNECTION, webhook_url: null } }]]);
+  for (const [, { body }] of [...saved.calls, ...cleared.calls]) assert.equal(parsePartnerConnectionRequest(body).error, undefined);
+
+  const never = clientAnswering({ data: { ok: true }, error: null });
+  await assert.rejects(setPartnerWebhook(never, CONNECTION, 'http://hooks.example.com/a'), (error) => error instanceof PartnerConnectionError && error.code === 'invalid_webhook_url');
+  assert.equal(never.calls.length, 0);
+  const refused = clientAnswering({ data: { ok: false, error: 'connection_revoked', message: 'This connection is revoked.' }, error: null });
+  await assert.rejects(setPartnerWebhook(refused, CONNECTION, ADDRESS), (error) => error.code === 'connection_revoked' && error.message === 'This connection is revoked.');
+});
+
+test('signing secret: asked for by connection id only, accepted only in the form the sender signs with, and a refusal carries the API\'s message', async () => {
+  const secret = connectionSigningSecret('unit-test-signing-key-0123456789abcdef-0123456789abcdef', CONNECTION, 1);
+  assert.match(secret, PARTNER_WEBHOOK_SECRET_RE);
+  const shown = clientAnswering({ data: { ok: true, connection_id: CONNECTION, webhook_secret: secret, webhook_secret_version: 1, webhook_url: null }, error: null });
+  assert.equal(await revealPartnerWebhookSecret(shown, CONNECTION), secret);
+  assert.deepEqual(shown.calls, [[PARTNER_CONNECTIONS_ROUTE, { body: { action: 'webhook_secret', connection_id: CONNECTION } }]]);
+  assert.equal(parsePartnerConnectionRequest(shown.calls[0][1].body).error, undefined);
+
+  for (const data of [{ ok: true }, { ok: true, webhook_secret: '' }, { ok: true, webhook_secret: 'not-a-secret' }, { ok: true, webhook_secret: 42 }]) {
+    await assert.rejects(revealPartnerWebhookSecret(clientAnswering({ data, error: null }), CONNECTION), (error) => error.code === 'no_secret', JSON.stringify(data));
+  }
+  const unavailable = clientAnswering({ data: { ok: false, statusCode: 503, error: 'partner_webhook_unavailable', message: 'The webhook signing secret is not available in this environment yet.' }, error: { message: 'Edge Function returned a non-2xx status code' } });
+  await assert.rejects(revealPartnerWebhookSecret(unavailable, CONNECTION),
+    (error) => error.code === 'partner_webhook_unavailable' && error.message === 'The webhook signing secret is not available in this environment yet.');
+});
+
+test('the card sets a webhook address per active key and shows the signing secret only on request, keeping it nowhere', () => {
+  const card = read('src/components/admin/TenantPartnerApiCard.tsx');
+  for (const text of ['Webhook for "{hookFor?.label}"', 'Webhook address', 'It must start with https://.', 'Save address', 'Remove address',
+    'Show signing secret', 'ChecksOps-Signature', 'through a secure channel, not by email', 'No webhook address',
+    'setPartnerWebhook(supabase, hookFor.connection_id, address)', 'revealPartnerWebhookSecret(supabase, hookFor.connection_id)',
+    'navigator.clipboard.writeText(signingSecret)', 'disabled={savingHook || !hookChanged}', 'partnerWebhookUrlError(address)']) {
+    assert.ok(card.includes(text), text);
+  }
+  // The secret is fetched only by the button, and dropped when the dialog opens for a key or closes.
+  assert.equal(card.match(/revealPartnerWebhookSecret\(/g).length, 1);
+  assert.equal(card.match(/setSigningSecret\(null\)/g).length, 2);
+  assert.match(card, /const closeHook = \(\) => \{[^}]*setSigningSecret\(null\);\s*\};/);
+  assert.match(card, /const openHook = \(connection: PartnerConnection\) => \{[^}]*setSigningSecret\(null\);\s*\};/);
+  // Only an active key has the Webhook button.
+  assert.match(card, /\{active && \(\s*<div className="flex flex-wrap gap-2">\s*<Button[^>]*onClick=\{\(\) => openHook\(connection\)\}/);
+  for (const banned of ['localStorage', 'sessionStorage', 'console.', 'setQueryData']) assert.equal(card.includes(banned), false, banned);
 });
