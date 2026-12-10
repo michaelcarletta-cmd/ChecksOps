@@ -969,24 +969,45 @@ test('the committed plan records the partner webhook sender flags on in staging 
   const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'production' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
-  // Production's section plans the same two keys with its own environment name (inspect 48602243307), checked below.
-  const production = loadConfigPlan(REPO_ROOT, 'production');
-  assert.deepEqual(Object.keys(production.set), PARTNER_WEBHOOK_KEYS);
+  // Production's section records the same two keys with its own environment name (apply 48606344958), checked below.
+  const production = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8')).environments.production;
+  assert.deepEqual(Object.keys(production.applied.applied_change.set), PARTNER_WEBHOOK_KEYS);
 });
 
-test('the committed plan accepts the partner webhook sender flags for production (inspect 48602243307), planning only', () => {
+test('the committed plan records the partner webhook sender flags on in production (inspect 48602243307, apply 48606344958) and starts the next change empty', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'production');
   const row = raw.environments.production;
-  // Accepted from the inspect, not applied: the apply needs the owner's exact phrase.
-  assert.equal(section.status, 'accepted');
-  assert.equal(row.applied, undefined);
+  assert.equal(section.status, 'applied');
   assert.equal(row.function_name, 'checksops-production-prep-api');
-  assert.deepEqual(section.set, {
-    AWS_PARTNER_WEBHOOK_ENVIRONMENT: { from: null, to: 'production' },
-    AWS_PARTNER_WEBHOOK_SENDER_ENABLED: { from: null, to: 'true' },
-  });
+  assert.deepEqual(section.set, {});
   assert.deepEqual(section.unset, {});
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '48606344958');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48606344958');
+  assert.equal(row.applied.main_commit, 'e39b04b18ec1649994edcdc6e252b66aa0de65b0');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO PRODUCTION');
+  assert.equal(row.applied.staging_acceptance, raw.environments.staging.applied.run_url);
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '0cf485ad-ce49-44f5-9eba-180ce41259ff');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '0fcb992ba1f355aafc0cbfe411b2575776fdaa2f0470414ebddc98c8cc33d268');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-10T17:37:31.844Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health']);
+  assert.deepEqual(row.applied.applied_change, {
+    set: {
+      AWS_PARTNER_WEBHOOK_ENVIRONMENT: { from: null, to: 'production' },
+      AWS_PARTNER_WEBHOOK_SENDER_ENABLED: { from: null, to: 'true' },
+    },
+    unset: {},
+  });
+  // The recorded change hash is the one the repo's own function derives from the applied change.
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['Merge 2335', '48605979801', '149366238660', '4a5f82da637689b800e228c2665c99d71b8ad6008ab299828035f43aedd4603d', '55 variables', 'LastUpdateStatus Successful', 'Not verified by this record', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(row.history.length, 9);
   assert.equal(row.inspect.run_id, '48602243307');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48602243307');
@@ -1014,13 +1035,14 @@ test('the committed plan accepts the partner webhook sender flags for production
   const policy = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/partner-webhook-signing-iam/production-after.json'), 'utf8'));
   assert.match(policy.Statement[0].Resource, /:secret:checksops\/production\/partner-webhook-signing-/);
   for (const key of PARTNER_WEBHOOK_KEYS) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  // With neither key live the plan is READY; with both set it is ALREADY_ACCEPTED; another live value is a collision.
-  const ready = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { KEEP: '1' } });
+  // The applied change, replayed: READY with neither key live, ALREADY_ACCEPTED with both, a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, production: { ...row, ...row.applied.applied_change } } };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { KEEP: '1' } });
   assert.equal(ready.ok, true, ready.message);
   assert.equal(ready.details.state, 'READY');
   assert.deepEqual(ready.details.target, { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'production', AWS_PARTNER_WEBHOOK_SENDER_ENABLED: 'true' });
-  assert.equal(evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
-  const collision = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'staging' } });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { KEEP: '1', AWS_PARTNER_WEBHOOK_ENVIRONMENT: 'staging' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
