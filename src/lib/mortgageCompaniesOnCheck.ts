@@ -58,3 +58,32 @@ export function suggestedSecondMortgageCompany(
   const other = rows.find((p) => mortgageCompanyKey(p.payee_name) !== own);
   return other ? String(other.payee_name).trim().replace(/\s+/g, " ") : null;
 }
+
+export type CheckLossDraftRow = {
+  id?: string | null;
+  mortgage_servicer?: string | null;
+  endorsement_order?: number | null;
+  predecessor_loss_draft_id?: string | null;
+};
+
+/**
+ * After review routes a check to Loss Draft (owner 2026-12-10): the trigger creates one loss draft, from one of the
+ * check's mortgage_company payees. When the reviewer named two mortgage companies, the 2nd gets its own loss draft
+ * (2 of 2) the same way the loss draft screen's "Add 2nd mortgage company" does, so nobody types it again.
+ *
+ * Returns the 1st loss draft and the name to add, or null: no loss draft, more than one already (a 2nd exists), the
+ * only one is not a 1st (it has a predecessor or an order other than 1), or the check names no other mortgage company.
+ */
+export function secondMortgageCompanyToAdd(
+  lossDrafts: readonly CheckLossDraftRow[] | null | undefined,
+  payees: readonly CheckPayeeRow[] | null | undefined,
+): { firstLossDraftId: string; mortgageServicer: string } | null {
+  const drafts = (lossDrafts ?? []).filter((d) => d?.id);
+  if (drafts.length !== 1) return null;
+  const first = drafts[0];
+  if (first.predecessor_loss_draft_id) return null;
+  if (first.endorsement_order != null && first.endorsement_order !== 1) return null;
+  const name = suggestedSecondMortgageCompany(payees, first.mortgage_servicer);
+  if (!name || name.length > MORTGAGE_COMPANY_NAME_MAX) return null;
+  return { firstLossDraftId: String(first.id), mortgageServicer: name };
+}
