@@ -59,16 +59,18 @@ export function SendHomeownerBankLinkDialog({ open, onOpenChange, checkIntakeIte
           const { data: claimChecks } = await supabase.from("check_intake_items").select("id").eq("claim_id", claimId);
           checkIds = Array.from(new Set([checkIntakeItemId, ...((claimChecks ?? []) as { id: string }[]).map((c) => c.id)]));
         }
-        const { error: linkErr } = await supabase.from("check_stakeholders").insert(
-          checkIds.map((id) => ({
+        // One row per request: the AWS API refuses a multi-row insert ("AWS writes accept a single
+        // row per request"), which broke the whole-claim scope.
+        for (const id of checkIds) {
+          const { error: linkErr } = await supabase.from("check_stakeholders").insert({
             check_intake_item_id: id,
             stakeholder_account_id: stakeholderId,
             tenant_id: tenant!.id,
             added_via: "homeowner_link",
             added_by: user?.id ?? null,
-          })),
-        );
-        if (linkErr && !linkErr.message.includes("duplicate")) throw new Error(linkErr.message);
+          });
+          if (linkErr && !linkErr.message.includes("duplicate")) throw new Error(linkErr.message);
+        }
       }
       return { emailSent: created.email_sent === true, email: email.trim().toLowerCase() };
     },
