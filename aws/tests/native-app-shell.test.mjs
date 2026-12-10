@@ -27,13 +27,20 @@ function fakeDocument(viewportContent) {
   };
 }
 
-test('in the app: html.native-app is set and the viewport runs under the status bar', () => {
+const APP_VIEWPORT = 'width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no';
+
+test('in the app: html.native-app is set, the viewport runs under the status bar and cannot zoom', () => {
   const doc = fakeDocument('width=device-width, initial-scale=1.0');
   assert.equal(applyNativeAppShell(doc, NATIVE), true);
   assert.ok(doc.classes.has('native-app'));
-  assert.equal(doc.meta.content, 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+  assert.equal(doc.meta.content, APP_VIEWPORT);
   applyNativeAppShell(doc, NATIVE);
-  assert.equal(doc.meta.content, 'width=device-width, initial-scale=1.0, viewport-fit=cover', 'not added twice');
+  assert.equal(doc.meta.content, APP_VIEWPORT, 'not added twice');
+  const empty = fakeDocument('');
+  applyNativeAppShell(empty, NATIVE);
+  assert.equal(empty.meta.content, 'viewport-fit=cover, maximum-scale=1, user-scalable=no');
+  // The website's own viewport (index.html) keeps pinch zoom: no limit there.
+  assert.doesNotMatch(read('index.html'), /maximum-scale|user-scalable/);
 });
 
 test('in a browser: nothing changes', () => {

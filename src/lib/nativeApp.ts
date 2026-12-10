@@ -14,8 +14,18 @@ export function isNativeApp(win: unknown = typeof window === "undefined" ? undef
 /**
  * In the app only: mark <html> with `native-app` (the app-only styles in index.css key off it) and
  * let the page run under the status bar (`viewport-fit=cover`), so env(safe-area-inset-*) reports
- * the real insets and the app shell pads for them. Returns whether it applied.
+ * the real insets and the app shell pads for them. The app's screens are laid out for the phone,
+ * so the page is also held at its own scale (`maximum-scale=1, user-scalable=no`): a pinch or a
+ * focused field can no longer zoom it in and leave it stuck there (owner 2026-12-10: "I zoomed in
+ * on the app and I couldn't unzoom"). The website keeps pinch zoom. Returns whether it applied.
  */
+/** What the app adds to the viewport meta tag, when not already set. */
+const NATIVE_VIEWPORT: ReadonlyArray<readonly [string, string]> = [
+  ["viewport-fit", "cover"],
+  ["maximum-scale", "1"],
+  ["user-scalable", "no"],
+];
+
 export function applyNativeAppShell(
   doc: Document | undefined = typeof document === "undefined" ? undefined : document,
   win: unknown = typeof window === "undefined" ? undefined : window,
@@ -23,9 +33,12 @@ export function applyNativeAppShell(
   if (!doc || !isNativeApp(win)) return false;
   doc.documentElement.classList.add("native-app");
   const viewport = doc.querySelector('meta[name="viewport"]');
-  const content = viewport?.getAttribute("content") ?? "";
-  if (viewport && !/viewport-fit\s*=/.test(content)) {
-    viewport.setAttribute("content", content ? `${content}, viewport-fit=cover` : "viewport-fit=cover");
+  if (viewport) {
+    const parts = (viewport.getAttribute("content") ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+    for (const [key, value] of NATIVE_VIEWPORT) {
+      if (!parts.some((p) => p.toLowerCase().startsWith(`${key}=`))) parts.push(`${key}=${value}`);
+    }
+    viewport.setAttribute("content", parts.join(", "));
   }
   return true;
 }
