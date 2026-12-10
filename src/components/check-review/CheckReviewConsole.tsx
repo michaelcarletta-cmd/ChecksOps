@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { isAwsStaging } from "@/lib/awsStaging";
+import { addSecondLossDraftAfterReview, type SecondLossDraftAfterReviewClient } from "@/lib/secondLossDraftAfterReview";
 import { pickAwsSafeIntakeUpdates } from "@/integrations/aws/safeIntakeFields";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -922,7 +923,20 @@ export function ReviewDecisionPanel({
           "Routing failed: the server did not confirm a new stage. The check has NOT moved. Please try again or contact support.",
         );
       }
-      return result;
+      // Two mortgage companies named in review (owner 2026-12-10): the 2nd gets its own loss draft (2 of 2) now, so
+      // it is not typed again on the loss draft screen. A failure is reported but never undoes the routing.
+      const secondLossDraft = depositPath === "loss_draft_required"
+        ? await addSecondLossDraftAfterReview(
+          supabase as unknown as SecondLossDraftAfterReviewClient,
+          isAwsStaging(),
+          checkId,
+        ).catch((err: unknown) => ({
+          kind: "failed" as const,
+          mortgageServicer: null,
+          message: err instanceof Error ? err.message : "Nothing was saved.",
+        }))
+        : { kind: "not_needed" as const };
+      return { ...result, secondLossDraft };
     },
     onSuccess: (data) => {
       formDirtyRef.current = false;
@@ -944,6 +958,21 @@ export function ReviewDecisionPanel({
         title: "Check routed successfully",
         description: `Moved to: ${stageLabel[data?.new_stage] ?? data?.new_stage}`,
       });
+      const second = data?.secondLossDraft;
+      if (second?.kind === "added") {
+        toast({
+          title: "2nd mortgage company added",
+          description: `${second.mortgageServicer} has its own loss draft (Monitored), 2 of 2 on this check.`,
+        });
+        qc.invalidateQueries({ queryKey: ["related-loss-drafts"] });
+        qc.invalidateQueries({ queryKey: ["loss-draft-dashboard"] });
+      } else if (second?.kind === "failed") {
+        toast({
+          title: "2nd mortgage company not added",
+          description: `${second.message} Add ${second.mortgageServicer ?? "it"} from the check's loss draft (Add 2nd mortgage company).`,
+          variant: "destructive",
+        });
+      }
       qc.invalidateQueries({ queryKey: ["check-review-queue"] });
       qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
       qc.invalidateQueries({ queryKey: ["check-intake-items"] });
