@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { isNativeApp } from "@/lib/nativeApp";
 import {
   LAUNCH_MAX_MS,
+  LOGO_INTRO_MS,
   availableUnlock,
   isLaunchPath,
   lockOnResume,
@@ -15,7 +16,7 @@ import {
 import logoDark from "@/assets/checksops-logo-dark.png";
 
 /** The curtain's fade-out, in ms (matches .native-launch-curtain[data-leaving] in index.css). */
-const LEAVE_MS = 380;
+const LEAVE_MS = 600;
 
 /**
  * In the iOS/Android app only: the launch screen and the Face ID lock (see lib/nativeAppLock.ts).
@@ -38,11 +39,20 @@ function NativeAppGateScreen() {
   const [locked, setLocked] = useState(false);
   const [unlock, setUnlock] = useState<{ label: string } | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  // The logo's fade-in plays out in full before Face ID is asked or the app is shown.
+  const [introDone, setIntroDone] = useState(false);
+  const [introRun, setIntroRun] = useState(0);
   const promptingRef = useRef(false);
   const sawSignedOutRef = useRef(false);
   const decidedForRef = useRef<string | null>(null);
   const userIdRef = useRef<string | null>(null);
   userIdRef.current = userId;
+
+  useEffect(() => {
+    setIntroDone(false);
+    const timer = window.setTimeout(() => setIntroDone(true), LOGO_INTRO_MS);
+    return () => window.clearTimeout(timer);
+  }, [introRun]);
 
   // A session restored at launch is locked; someone who signs in while the app is open is not.
   useEffect(() => {
@@ -87,8 +97,8 @@ function NativeAppGateScreen() {
 
   // Ask once each time the app locks; after a failure or cancel the person taps to try again.
   useEffect(() => {
-    if (locked && unlock && !failed) void promptUnlock(unlock.label);
-  }, [locked, unlock, failed, promptUnlock]);
+    if (locked && unlock && !failed && introDone) void promptUnlock(unlock.label);
+  }, [locked, unlock, failed, introDone, promptUnlock]);
 
   // Lock again when the app comes back after a few minutes in the background.
   useEffect(() => {
@@ -102,6 +112,7 @@ function NativeAppGateScreen() {
       if (!userIdRef.current || promptingRef.current || !lockOnResume(away)) return;
       setFailed(false);
       setLocked(true);
+      setIntroRun((n) => n + 1);
     };
     const lifecycle = nativeAppLifecycle();
     if (lifecycle) {
@@ -126,7 +137,7 @@ function NativeAppGateScreen() {
     return () => window.clearTimeout(timer);
   }, [launching, userId, locked, pathname]);
 
-  const visible = launching || locked;
+  const visible = !introDone || launching || locked;
   const [mounted, setMounted] = useState(true);
   useEffect(() => {
     if (visible) {

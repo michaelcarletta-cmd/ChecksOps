@@ -17,6 +17,15 @@
  */
 import { isNativeApp } from "./nativeApp.ts";
 
+/**
+ * How long the logo has the screen at launch: it fades up out of the black (1.4 s after a 0.2 s
+ * start, index.css native-logo-rise) and holds a moment. Face ID is asked only after it, and the
+ * launch screen does not leave before it (owner 2026-12-09: "I wanted to last enough time to fade
+ * into the screen and then the facial recognition happens"). The same plays when the app locks
+ * again on coming back.
+ */
+export const LOGO_INTRO_MS = 2200;
+
 /** Back after this long in the background, the app asks for Face ID again. */
 export const LOCK_AFTER_MS = 3 * 60 * 1000;
 
