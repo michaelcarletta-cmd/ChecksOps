@@ -930,7 +930,7 @@ html.native-app .native-launch-curtain {
   padding: env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);
   background: #000;
   opacity: 1;
-  transition: opacity 380ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 600ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 html.native-app .native-launch-curtain[data-leaving="true"] {
   opacity: 0;
@@ -940,7 +940,7 @@ html.native-app .native-launch-logo {
   width: min(64vw, 320px);
   height: auto;
   user-select: none;
-  animation: native-logo-rise 1100ms cubic-bezier(0.22, 1, 0.36, 1) 120ms backwards;
+  animation: native-logo-rise 1400ms cubic-bezier(0.33, 1, 0.68, 1) 200ms backwards;
 }
 html.native-app .native-launch-actions {
   display: flex;
