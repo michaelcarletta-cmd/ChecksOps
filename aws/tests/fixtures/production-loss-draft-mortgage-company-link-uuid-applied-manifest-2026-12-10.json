@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-loss-draft-mortgage-company-link-uuid-applied",
+  "authorization": "Record only (2026-12-10): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Loss draft mortgage company link fix (#2343) applied to production 2026-12-10, one guarded overlay run, from main 0bc1cac730d07e7ce4ac9c9af6790cd87969ed95, on the owner's exact phrase. Staging (checksops-staging-api, main 35d8f128b, the merge of #2343): write-check-workflow.mjs inspect run 48632339635 (4e1f0ac2; /health, /db-health and /db-readonly-validate 200), apply run 48632508279, re-inspect run 48632775390 (931954c1 live, CodeSha256 ML93Z5UD1UOADbXsWfZMSqpyK49ENumtIuTpJVCdcDE=, RevisionId fca2407b-3940-4fc8-b753-b92141a8b917). Hold: SQL 185, recorded live in production and staging (unchanged). write-check-workflow.mjs REPLACE 4e1f0ac2 -> 931954c1: owner \"DEPLOY write-check-workflow.mjs TO PRODUCTION\". Production preflight inspect run 48637093257 READY (live 4e1f0ac2, RevisionId 0cf485ad-ce49-44f5-9eba-180ce41259ff). A first production apply run 48637301239 was refused by the guard before any write (INVALID_MANIFEST: the dispatch left out expected_live_member_sha256); the owner sent the phrase again for the corrected run. Production preflight inspect run 48637927617 READY (live 4e1f0ac2, CodeSha256 2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=, RevisionId 0cf485ad-ce49-44f5-9eba-180ce41259ff); production apply run 48638121088 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48632508279, expected live 4e1f0ac2, before CodeSha256 2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk= RevisionId 0cf485ad-ce49-44f5-9eba-180ce41259ff, after CodeSha256 ML93Z5UD1UOADbXsWfZMSqpyK49ENumtIuTpJVCdcDE= RevisionId feb886e2-dac7-4e1a-b3e5-a632b3d2d541 (the update call returned RevisionId eace1cb9-d0b8-4c10-a8ed-465fd3437be7 while InProgress); VERIFIED by the apply run's verify step; production re-inspect run 48638320707 ALREADY_ACCEPTED (931954c1 live, /health and /db-health 200). The production after CodeSha256 equals staging's after this member. It replaced write-check-workflow.mjs only; index.mjs is untouched by this record. Not verified by this record: an end-to-end link of a loss draft to a directory company through the website. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains the member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "write-check-workflow.mjs": {
+      "live_sha256": "931954c15173b381ec2c757e70538146e38dc6df14ac871eebf11f911352f88f",
+      "accepted_sha256": "931954c15173b381ec2c757e70538146e38dc6df14ac871eebf11f911352f88f",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-loss-draft-mortgage-company-link-uuid-manifest-2026-12-10.json"
+    }
+  }
+}

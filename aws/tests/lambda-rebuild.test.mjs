@@ -384,7 +384,21 @@ const mortgageLinkBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the mortgage company link fix's accepted bytes`);
   return entry.live_sha256;
 };
-const mortgageLinkRowPre = (row) => {
+// Production record (2026-12-10): write-check-workflow.mjs applied by production run 48638121088; its row now expects the
+// applied bytes and names its applied record. mortgageLinkRecordRowPre reads that row as planned (the planning manifest,
+// expecting its live bytes); mortgageLinkRowPre applies it first.
+const MORTGAGE_LINK_APPLIED_MANIFEST = 'aws/tests/fixtures/production-loss-draft-mortgage-company-link-uuid-applied-manifest-2026-12-10.json';
+const MORTGAGE_LINK_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MORTGAGE_LINK_APPLIED_MANIFEST), 'utf8'));
+const mortgageLinkRecordRowPre = (row) => {
+  if (!row || row.manifest !== MORTGAGE_LINK_APPLIED_MANIFEST) return row;
+  const found = Object.entries(MORTGAGE_LINK_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'the mortgage company link applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const mortgageLinkRowPre = (row0) => {
+  const row = mortgageLinkRecordRowPre(row0);
   if (!row || row.manifest !== MORTGAGE_LINK_MANIFEST) return row;
   const found = Object.entries(MORTGAGE_LINK.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a mortgage company link fix row names its manifest entry');
