@@ -348,3 +348,70 @@ test('11 staging: set_fi_key saves through the same module (platform owner, own 
   assert.match(src, /const uatCfg = \(uat\) => uatConfigOverlay\(\{[\s\S]*?fi_key: uat\.fiKey,/);
   assert.ok(!/withTenantFiKey/.test(src), 'staging UAT calls do not use tenant keys');
 });
+
+// Owner 2026-12-11: each tenant registers and deposits under its own FI key; only the system tenant (Freedom
+// Adjustment) keeps the platform key. A new tenant has no key until one from Check Alt is entered in Integrations.
+const fakeTenantClient = (systemTenantIds = [], { fail = false } = {}) => {
+  const calls = [];
+  return {
+    calls,
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (fail) throw Object.assign(new Error('db down'), { code: '08006' });
+      return { rows: [{ is_system_tenant: systemTenantIds.includes(params[0]) }] };
+    },
+  };
+};
+
+test('12 requireOwnKey: only the system tenant may use the platform key; any other tenant without a key gets 409', async () => {
+  clearTenantFiKeyCache();
+  const deps = { env: 'production-prep', secretsManager: fakeSm({ [prodName()]: JSON.stringify({ fiKey: KEY }) }) };
+
+  // A tenant with its own key: its key, no tenant lookup needed.
+  const ownClient = fakeTenantClient();
+  const own = await withTenantFiKey(PLATFORM_CFG, TENANT, deps, { client: ownClient, requireOwnKey: true });
+  assert.equal(own.fiKeySource, 'tenant');
+  assert.equal(own.cfg.fi_key, KEY);
+  assert.equal(ownClient.calls.length, 0);
+
+  // A new tenant with no key: refused, no cfg, nothing sent.
+  const newClient = fakeTenantClient();
+  const missing = await withTenantFiKey(PLATFORM_CFG, OTHER, deps, { client: newClient, requireOwnKey: true });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.statusCode, 409);
+  assert.equal(missing.error, 'tenant_fi_key_missing');
+  assert.equal(missing.liveProviderCalled, false);
+  assert.equal(missing.cfg, undefined, 'no cfg: the caller cannot fall back to the platform key');
+  assert.match(missing.message, /Integrations/);
+  assert.ok(!missing.message.includes('PLATFORM-TEST-KEY'));
+  assert.deepEqual(newClient.calls[0].params, [OTHER]);
+
+  // The system tenant with no key of its own: the platform key.
+  const system = await withTenantFiKey(PLATFORM_CFG, OTHER, deps, { client: fakeTenantClient([OTHER]), requireOwnKey: true });
+  assert.deepEqual(system, { ok: true, cfg: PLATFORM_CFG, fiKeySource: 'platform' });
+
+  // The lookup fails: closed, not the platform key.
+  const down = await withTenantFiKey(PLATFORM_CFG, OTHER, deps, { client: fakeTenantClient([], { fail: true }), requireOwnKey: true });
+  assert.equal(down.ok, false);
+  assert.equal(down.statusCode, 503);
+  assert.equal(down.error, 'tenant_lookup_failed');
+  assert.equal(down.cfg, undefined);
+
+  // Without requireOwnKey (status, poll, approve of deposits already sent): unchanged, the platform key.
+  const status = await withTenantFiKey(PLATFORM_CFG, OTHER, deps);
+  assert.deepEqual(status, { ok: true, cfg: PLATFORM_CFG, fiKeySource: 'platform' });
+});
+
+test('13 registration and a new deposit require the tenant own key; status, poll and approve do not', () => {
+  const dir = new URL('../functions/api/providers/production/', import.meta.url);
+  const read = (f) => readFileSync(new URL(f, dir), 'utf8');
+  const register = read('checkalt-register.mjs');
+  assert.match(register, /withTenantFiKey\(loadedCfg\.cfg, tenantId, deps, \{ client, requireOwnKey: opts\.requireOwnKey === true \}\)/);
+  assert.equal((register.match(/loadSecretsAndConfig\(client, deps, input\.tenantId, \{ requireOwnKey: true \}\)/g) || []).length, 1,
+    'the register action requires the own key');
+  assert.match(register, /loadSecretsAndConfig\(client, deps, tenantId\);/, 'verify keeps the fallback');
+  assert.match(read('checkalt-submit.mjs'), /withTenantFiKey\(loadedCfg\.cfg, check\.tenant_id, deps, \{ client, requireOwnKey: true \}\)/);
+  for (const f of ['checkalt-approve.mjs', 'checkalt-poll.mjs', 'checkalt-status-reconcile.mjs']) {
+    assert.ok(!/requireOwnKey/.test(read(f)), `${f}: deposits already sent keep the key they were sent with`);
+  }
+});

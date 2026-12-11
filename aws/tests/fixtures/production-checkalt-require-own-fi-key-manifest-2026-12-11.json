@@ -1,0 +1,27 @@
+{
+  "workstream_id": "checkalt-require-own-fi-key",
+  "authorization": "Pending owner review (2026-12-11). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Check Alt require own FI key (owner 2026-12-11). Check Alt reported that two other tenants' accounts were registered under Freedom Adjustment's FI key (FinCapture useraccount/register 2026-12-04 13:34:07 with fiKey 6D1A76C4..., account 7906884797): a tenant with no FI key of its own fell back to the platform key (the 2026-12-05 decision \"Use platform key\"). The owner: \"each tenant will have their own FI key, so when we create a new tenant, do not automatically input an FI key. we will be provided one from Check Alt which we will enter to integrations\", and only the system tenant (Freedom Adjustment) keeps the platform key. withTenantFiKey takes { client, requireOwnKey }: registration (checkalt-register-account register) and a new deposit (checkalt-submit) pass requireOwnKey, and a tenant that is not the system tenant (public.tenants.is_system_tenant, read with the API client that checkalt-register.mjs already uses for public.tenants; table-level SELECT for checksops, no new grant) and has no key of its own gets 409 tenant_fi_key_missing with nothing sent to Check Alt; a failed lookup is 503 tenant_lookup_failed, never the platform key. Status, verify, poll, reconcile and approve of deposits already sent keep the fallback (those deposits were made under it). Tenant creation never wrote an FI key and still does not. The read-only production inspect runs on main a331be73 (2026-12-11) read live, all ALREADY_ACCEPTED, CodeSha256 5hCduF8iOo/HbVuNvqOegrFDkjdRuL0+f6W2bjZpFiM= revision 5f1eac17-c6a1-45c4-9f14-3e9f0c30cb4e: providers/checkalt-tenant-fi-key.mjs 490dc71e (run 48863391288), providers/production/checkalt-register.mjs d407f88f (run 48863686496), providers/production/checkalt-submit.mjs 419520a7 (run 48863433893), the bytes the 2026-12-07 applied record put live; this plan starts from those live bytes. REPLACE providers/checkalt-tenant-fi-key.mjs 490dc71e -> 7a5861fa; providers/production/checkalt-register.mjs d407f88f -> 77b4686c; providers/production/checkalt-submit.mjs 419520a7 -> a5bf5466. checkalt-tenant-fi-key.mjs was ADDed by the 2026-12-07 apply and is live, so its row becomes a REPLACE. No member is added; no import is added. No SQL. The checkalt-submission release-lock tree_hash is recorded from the working tree. Not accepted on staging yet. Planning only.",
+  "members": {
+    "providers/checkalt-tenant-fi-key.mjs": {
+      "live_sha256": "490dc71ee99371f12d17f5389136886be8ccdca4aca0291d3d27df8847c524ec",
+      "accepted_sha256": "7a5861fab9dc9837be93bff8fd2e9f571e817b91fefb9f806b29e5d1adb9ec54",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json"
+    },
+    "providers/production/checkalt-register.mjs": {
+      "live_sha256": "d407f88f16d93770742caeecdef60023cdd79ace1bdd3d9949b8ce0cc95e9365",
+      "accepted_sha256": "77b4686cd56852c4cd5f77a468fb4736a607f021ea1283ba4ba46aea416d2ac7",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json"
+    },
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "419520a725d52eaf376ee90d1d0dabc2e9df21fdb25f4f1f1d3556e1127bde58",
+      "accepted_sha256": "a5bf54665541f7e6d590240c9980553e1f79007fba87ebcec0b9169324e80ff5",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json"
+    }
+  }
+}

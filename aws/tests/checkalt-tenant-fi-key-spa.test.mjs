@@ -73,7 +73,8 @@ test('the card: write-only password field with its own id, a code, saved through
   assert.match(card, /invokeCheckAlt\("checkalt-register-account", buildSetFiKeyBody\(tenantId, fiKeyInput, fiKeyCode\)\)/);
   assert.match(card, /Save FI key/);
   assert.match(card, /Tenant key set/);
-  assert.match(card, /Using platform key/);
+  assert.match(card, /No FI key set/);
+  assert.match(card, /cannot register a depositor or send deposits to Check Alt/);
   // Both inputs are cleared whatever the answer, before an error is thrown.
   assert.match(card, /setFiKeyInput\(""\);\n\s+setFiKeyCode\(""\);\n\s+if \(error\) throw/);
   // The save needs a valid key and a 6-digit code; a server without the change shows a note, not a field.

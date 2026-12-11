@@ -5,6 +5,13 @@
  * their FI key it seems." Confirmed that each tenant's registration, deposits, status checks and approvals use that
  * tenant's FI key with the owner's ssoKey; a tenant with no key of its own keeps the platform key ("Use platform key").
  *
+ * Owner 2026-12-11, after Check Alt found two other tenants' accounts registered under Freedom Adjustment's FI key:
+ * "each tenant will have their own FI key, so when we create a new tenant, do not automatically input an FI key. we
+ * will be provided one from Check Alt which we will enter to integrations", and only the system tenant (Freedom
+ * Adjustment) keeps the platform key. So registration and a new deposit (requireOwnKey) refuse a tenant that is not
+ * the system tenant and has no key of its own (409 tenant_fi_key_missing) instead of using the platform key. Status
+ * checks, polls and approvals of deposits already sent keep the fallback: those deposits were made under it.
+ *
  *   secret   checksops/<staging|production>/checkalt-tenant-fi-key/<tenant_id>   SecretString {"fiKey": "..."}
  *            (CHECKSOPS_ENV staging -> staging; production or production-prep -> production)
  *   IAM      CheckAltTenantFiKeySecrets on each API role (ops/checkalt-tenant-fi-key-iam.md): Create, Describe, Get,
@@ -33,6 +40,8 @@ export const CHECKALT_FI_KEY_CHANGE_ACTION = 'checkalt.tenant_fi_key.change';
 /** The request field. Not "fi_key"/"fiKey": those stay refused as browser-supplied provider config. */
 export const TENANT_FI_KEY_FIELD = 'tenant_fi_key';
 export const TENANT_FI_KEY_CACHE_MS = 60_000;
+export const TENANT_FI_KEY_MISSING_ERROR = 'tenant_fi_key_missing';
+const SYSTEM_TENANT_SQL = 'SELECT is_system_tenant FROM public.tenants WHERE id = $1::uuid LIMIT 1';
 
 // CHECKSOPS_ENV -> the secret path's environment. The production Lambda (checksops-production-prep-api) reports
 // "production-prep" (read-only GetFunctionConfiguration, 2026-12-05); its role's grant is on checksops/production/.
@@ -118,11 +127,30 @@ export const loadTenantFiKey = async (tenantId, deps = {}) => {
   return value;
 };
 
+const missingKey = () => ({
+  ok: false,
+  statusCode: 409,
+  error: TENANT_FI_KEY_MISSING_ERROR,
+  provider: 'checkalt',
+  liveProviderCalled: false,
+  productionExecution: false,
+  message: 'This company has no Check Alt FI key yet. Enter the FI key Check Alt issued for it in Integrations. '
+    + 'Nothing was sent to Check Alt.',
+});
+
+/** true only for the system tenant (the platform's own company); false for any other or a missing row. */
+const isSystemTenant = async (client, tenantId) => {
+  const { rows } = await client.query(SYSTEM_TENANT_SQL, [tenantId]);
+  return rows?.[0]?.is_system_tenant === true;
+};
+
 /**
  * cfg with the FI key this tenant's Check Alt call must use: its own when set, else the platform key already on cfg.
+ * With opts.requireOwnKey (registration, a new deposit) the platform key is only for the system tenant: any other
+ * tenant without its own key gets 409 tenant_fi_key_missing. opts.client is the database client for that check.
  * Returns { ok: true, cfg, fiKeySource } or { ok: false, ...failure } (never throws for a read failure).
  */
-export const withTenantFiKey = async (cfg, tenantId, deps = {}) => {
+export const withTenantFiKey = async (cfg, tenantId, deps = {}, opts = {}) => {
   if (deps.tenantFiKeys === false) return { ok: true, cfg, fiKeySource: 'platform' };
   // No staging/production CHECKSOPS_ENV (unit tests, local runs): there is no tenant secret path to read, so the
   // platform key. Both deployed API Lambdas set it (staging; production-prep), read-only 2026-12-05.
@@ -130,7 +158,23 @@ export const withTenantFiKey = async (cfg, tenantId, deps = {}) => {
   try {
     const own = await (deps.loadTenantFiKey || loadTenantFiKey)(tenantId, deps);
     if (own) return { ok: true, cfg: { ...cfg, fi_key: own }, fiKeySource: 'tenant' };
-    return { ok: true, cfg, fiKeySource: 'platform' };
+    if (!opts.requireOwnKey) return { ok: true, cfg, fiKeySource: 'platform' };
+    let system;
+    try {
+      system = await isSystemTenant(opts.client, tenantId);
+    } catch (error) {
+      return {
+        ok: false,
+        statusCode: 503,
+        error: 'tenant_lookup_failed',
+        provider: 'checkalt',
+        liveProviderCalled: false,
+        productionExecution: false,
+        message: 'Could not check which company this is. Nothing was sent to Check Alt.',
+      };
+    }
+    if (system) return { ok: true, cfg, fiKeySource: 'platform' };
+    return missingKey();
   } catch (error) {
     return {
       ok: false,

@@ -166,13 +166,14 @@ export const validateRegisterBody = (body = {}) => {
   return { tenantId, ssoUserId, firstName, lastName, email, depositAccountNumber };
 };
 
-const loadSecretsAndConfig = async (client, deps, tenantId) => {
+const loadSecretsAndConfig = async (client, deps, tenantId, opts = {}) => {
   const secrets = await (deps.loadProductionSecrets || loadProductionCheckAltSecrets)(deps.getSecrets);
   if (!secrets.ok) return { errorResult: secrets };
   const loadedCfg = await loadProductionCheckAltConfig(client, { credentials: secrets.credentials });
   if (!loadedCfg.ok) return { errorResult: loadedCfg };
-  // The tenant's own FI key when it has one, else the platform key (checkalt-tenant-fi-key.mjs).
-  const keyed = await withTenantFiKey(loadedCfg.cfg, tenantId, deps);
+  // The tenant's own FI key when it has one, else the platform key; registration (requireOwnKey) allows the platform
+  // key for the system tenant only (checkalt-tenant-fi-key.mjs).
+  const keyed = await withTenantFiKey(loadedCfg.cfg, tenantId, deps, { client, requireOwnKey: opts.requireOwnKey === true });
   if (!keyed.ok) return { errorResult: keyed };
   return { loadedCfg: { ...loadedCfg, cfg: keyed.cfg }, fiKeySource: keyed.fiKeySource };
 };
@@ -670,7 +671,7 @@ export async function handleProductionCheckAltRegister({
     stepupId = checked.stepupId;
   }
 
-  const loaded = await loadSecretsAndConfig(client, deps, input.tenantId);
+  const loaded = await loadSecretsAndConfig(client, deps, input.tenantId, { requireOwnKey: true });
   if (loaded.errorResult) return { ...loaded.errorResult, spoofFieldsIgnored: spoof };
   const { cfg, credentials } = loaded.loadedCfg;
   if (input.ssoUserId === credentials.username) {
