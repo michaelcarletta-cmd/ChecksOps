@@ -743,7 +743,6 @@ export function EndorsementAdjuster({
   const companyFontPx = Math.max(9, Math.round(fontSize * 1.2)) * displayScale;
   const byLineFontPx = fontSize * displayScale;
   const payToFontPx = fontSize * displayScale;
-  const sectionGapPx = Math.max(3, Math.round(lineGap * 2)) * displayScale;
   const lineGapPx = lineGap * displayScale;
   const sigHeightPx = signatureHeight * displayScale;
   const effectiveBlockWidth = imageWidth * ENDORSEMENT_WIDTH_PCT;
@@ -936,6 +935,11 @@ export function EndorsementAdjuster({
             opacity: dragging ? 0.92 : 1,
             zIndex: 20,
             textAlign: "center",
+            // One row per line, as renderDepositImage draws them (fillText
+            // never wraps). Wrapping here made the preview far taller than
+            // the deposit image it previews.
+            whiteSpace: "nowrap",
+            lineHeight: 1,
           }}
         >
           {override.showPayToOrder && (
@@ -950,7 +954,7 @@ export function EndorsementAdjuster({
                   </div>
                 </>
               )}
-              <div style={{ fontSize: payToFontPx, fontWeight: 700, marginBottom: sectionGapPx }}>
+              <div style={{ fontSize: payToFontPx, fontWeight: 700, marginBottom: rowGap * displayScale }}>
                 For Mobile Deposit Only
               </div>
             </>
@@ -964,7 +968,7 @@ export function EndorsementAdjuster({
             >
               {row.map((e) => (
                 <div key={e.id} style={{ width: columns === 2 ? "50%" : "100%" }}>
-                  <div style={{ fontSize: byLineFontPx, fontWeight: 700, marginBottom: lineGapPx }}>
+                  <div style={{ fontSize: byLineFontPx, fontWeight: 700, marginBottom: lineGapPx * 0.5 }}>
                     {e.payee_name}
                   </div>
                   {e.signature_image_url && !e.signature_image_url.startsWith("typed:") ? (
@@ -972,6 +976,7 @@ export function EndorsementAdjuster({
                       src={e.signature_image_url}
                       alt={`${displayCase(e.payee_name)} signature`}
                       style={{
+                        display: "block",
                         height: sigHeightPx,
                         width: clientSignatureWidthPx,
                         margin: `0 auto ${rowGap * displayScale}px`,
@@ -1020,6 +1025,7 @@ export function EndorsementAdjuster({
                   src={companyEndorsement.signature_image_url ?? undefined}
                   alt={`${companyName || displayCase(companyEndorsement.payee_name)} signature`}
                   style={{
+                    display: "block",
                     height: sigHeightPx,
                     width: companySignatureWidthPx,
                     margin: "0 auto",
