@@ -20,7 +20,7 @@ import {
   DEFAULT_ENDORSEMENT_OVERRIDE,
   EndorsementOverride,
 } from "@/lib/endorsementLayout";
-import { fitEndorsementLayout } from "@/lib/endorsementFit";
+import { endorsementPixelUnit, fitEndorsementLayout } from "@/lib/endorsementFit";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ENDORSEMENT_RENDERER_VERSION,
@@ -346,6 +346,7 @@ export function EndorsementAdjuster({
       signerCount: renderableSignerCount,
       zoneHeightPx: safeZoneHeightImgPx,
       requestedScale: override.scale || 1,
+      imageHeightPx: imageHeight,
     });
   }, [imageHeight, override.scale, renderableSignerCount]);
 
@@ -746,18 +747,20 @@ export function EndorsementAdjuster({
   const lineGapPx = lineGap * displayScale;
   const sigHeightPx = signatureHeight * displayScale;
   const effectiveBlockWidth = imageWidth * ENDORSEMENT_WIDTH_PCT;
+  // Same image-relative unit as the layout presets (src/lib/endorsementFit.ts).
+  const signaturePaddingPx = 20 * endorsementPixelUnit(imageHeight);
   const effectiveClientColumnWidth =
     columns === 2 ? effectiveBlockWidth / 2 : effectiveBlockWidth;
   const clientSignatureWidthPx =
     Math.round(
       Math.min(
-        effectiveClientColumnWidth - 20,
+        effectiveClientColumnWidth - signaturePaddingPx,
         Math.round(imageHeight * 0.1),
       ) * (override.scale || 1),
     ) * displayScale;
   const companySignatureWidthPx =
     Math.round(
-      Math.min(effectiveBlockWidth - 20, Math.round(imageHeight * 0.1)) *
+      Math.min(effectiveBlockWidth - signaturePaddingPx, Math.round(imageHeight * 0.1)) *
         (override.scale || 1),
     ) * displayScale;
 

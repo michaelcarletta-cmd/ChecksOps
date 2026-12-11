@@ -2,7 +2,25 @@ export type EndorsementFitInput = {
   signerCount: number;
   zoneHeightPx: number;
   requestedScale: number;
+  /**
+   * Natural height of the back image in pixels. The presets below are tuned for a
+   * back image ENDORSEMENT_REFERENCE_IMAGE_HEIGHT_PX tall; every pixel value is
+   * scaled by imageHeightPx / reference, so the endorsement takes the same share
+   * of the check whatever the scan or photo resolution (owner 2026-12-11).
+   * Omitted: the presets are used as raw pixels (the old behaviour).
+   */
+  imageHeightPx?: number;
 };
+
+/** The deposit canvas height (CHECKALT_CANVAS_HEIGHT); the presets are tuned for it. */
+export const ENDORSEMENT_REFERENCE_IMAGE_HEIGHT_PX = 1080;
+
+/** Image pixels per preset pixel for a back image this tall. */
+export function endorsementPixelUnit(imageHeightPx?: number): number {
+  return typeof imageHeightPx === "number" && Number.isFinite(imageHeightPx) && imageHeightPx > 0
+    ? imageHeightPx / ENDORSEMENT_REFERENCE_IMAGE_HEIGHT_PX
+    : 1;
+}
 
 export type EndorsementLayoutPreset = {
   fontSize: number;
@@ -65,19 +83,21 @@ function estimateHeaderHeight(preset: EndorsementLayoutPreset) {
 function estimateSignerBlockHeight(
   signerCount: number,
   preset: EndorsementLayoutPreset,
+  unit: number,
 ) {
   const rows = preset.columns === 2 ? Math.ceil(signerCount / 2) : signerCount;
-  const perRow = preset.fontSize + 8 + preset.signatureHeight + preset.rowGap;
+  const perRow = preset.fontSize + 8 * unit + preset.signatureHeight + preset.rowGap;
   return rows * perRow;
 }
 
 export function measurePreset(
   signerCount: number,
   preset: EndorsementLayoutPreset,
+  unit = 1,
 ): EndorsementMeasuredLayout {
   const headerHeight = estimateHeaderHeight(preset);
-  const signerHeight = estimateSignerBlockHeight(signerCount, preset);
-  const footerHeight = preset.fontSize + preset.lineGap + preset.signatureHeight + 20;
+  const signerHeight = estimateSignerBlockHeight(signerCount, preset, unit);
+  const footerHeight = preset.fontSize + preset.lineGap + preset.signatureHeight + 20 * unit;
 
   return {
     ...preset,
@@ -85,12 +105,32 @@ export function measurePreset(
   };
 }
 
+function scalePreset(
+  preset: EndorsementLayoutPreset,
+  factor: number,
+  round: boolean,
+): EndorsementLayoutPreset {
+  const px = (v: number) => (round ? Math.round(v * factor) : v * factor);
+  return {
+    ...preset,
+    fontSize: px(preset.fontSize),
+    lineGap: px(preset.lineGap),
+    rowGap: px(preset.rowGap),
+    signatureHeight: px(preset.signatureHeight),
+  };
+}
+
 export function fitEndorsementLayout({
   signerCount,
   zoneHeightPx,
   requestedScale,
+  imageHeightPx,
 }: EndorsementFitInput): EndorsementMeasuredLayout {
   const userScale = requestedScale || 1;
+  const unit = endorsementPixelUnit(imageHeightPx);
+  // Presets in this image's pixels; unrounded so the choice below does not depend on resolution.
+  const measureAt = (preset: EndorsementLayoutPreset) =>
+    measurePreset(signerCount, scalePreset(preset, unit, false), unit);
 
   // Pick the largest preset that leaves vertical room to drag the endorsement.
   // We require the block to be no more than ~65% of the zone so the user has
@@ -99,7 +139,7 @@ export function fitEndorsementLayout({
   const PLACEMENT_HEADROOM = 0.65;
   let basePreset: EndorsementLayoutPreset | null = null;
   for (const preset of PRESETS) {
-    const measured = measurePreset(signerCount, preset);
+    const measured = measureAt(preset);
     if (measured.estimatedHeight <= zoneHeightPx * PLACEMENT_HEADROOM) {
       basePreset = preset;
       break;
@@ -107,7 +147,7 @@ export function fitEndorsementLayout({
   }
   if (!basePreset) {
     for (const preset of PRESETS) {
-      const measured = measurePreset(signerCount, preset);
+      const measured = measureAt(preset);
       if (measured.estimatedHeight <= zoneHeightPx) {
         basePreset = preset;
         break;
@@ -116,15 +156,13 @@ export function fitEndorsementLayout({
   }
   if (!basePreset) basePreset = PRESETS[PRESETS.length - 1];
 
-  // Apply user scale to all dimensions directly (not as CSS transform)
+  // Apply image unit and user scale to all dimensions directly (not as CSS transform)
   const scaled: EndorsementLayoutPreset = {
-    ...basePreset,
-    fontSize: Math.round(basePreset.fontSize * userScale),
-    lineGap: Math.round(basePreset.lineGap * userScale),
-    rowGap: Math.round(basePreset.rowGap * userScale),
-    signatureHeight: Math.round(basePreset.signatureHeight * userScale),
+    // Whole pixels at the reference height (the old output); fractional elsewhere so a
+    // small scan keeps the same proportions as a large photo.
+    ...scalePreset(basePreset, unit * userScale, unit === 1),
     scale: userScale,
   };
 
-  return measurePreset(signerCount, scaled);
+  return measurePreset(signerCount, scaled, unit);
 }
