@@ -289,12 +289,36 @@ const findAddressStart = (tokens) => {
   return -1;
 };
 
+// A unit number after a unit word: "200", "#4", "4B", "A", "B2" (owner 2026-12-11).
+const UNIT_NUMBER_RE = /^#?(?:\d{1,5}[A-Za-z]?|[A-Za-z]\d{0,4})$/;
+
+// An address that starts with its unit ("Suite 200 1 Main St ...", "Ste 4B", "Apt 3"): the index of
+// the unit word, or -1. Nothing after it may be an entity suffix (that would be part of a name).
+const findUnitLedAddressStart = (tokens) => {
+  for (let i = 1; i < tokens.length - 1; i += 1) {
+    if (!UNIT_WORD_RE.test(tokenWord(tokens[i])) || !UNIT_NUMBER_RE.test(tokenWord(tokens[i + 1]))) continue;
+    if (tokens.slice(i + 1).some((t) => ENTITY_WORD_RE.test(tokenWord(t)) || /\u0001/.test(t))) continue;
+    return i;
+  }
+  return -1;
+};
+
 const separateSegmentAddress = (segment) => {
   const s = String(segment || '').replace(/\s+/g, ' ').trim();
   if (!s) return { name: s, address: null };
   const tokens = s.split(' ');
-  const start = findAddressStart(tokens);
-  if (start < 0) return { name: s, address: null };
+  let start = findAddressStart(tokens);
+  if (start < 0) start = findUnitLedAddressStart(tokens);
+  // A unit word (and a lone "#") just before the street number belongs to the address, not the
+  // name: "Elka Martins Suite 200 1 Main St" keeps "Elka Martins" (owner 2026-12-11).
+  while (start > 1 && (UNIT_WORD_RE.test(tokenWord(tokens[start - 1])) || tokens[start - 1] === '#')) start -= 1;
+  if (start < 0) {
+    // A dangling unit word the scan cut from its number ("Elka Martins Suite") is not part of a name.
+    if (tokens.length > 1 && UNIT_WORD_RE.test(tokenWord(tokens[tokens.length - 1]))) {
+      return { name: tokens.slice(0, -1).join(' ').replace(/[,\s]+$/g, '').trim(), address: null, trimmed: true };
+    }
+    return { name: s, address: null };
+  }
   const name = tokens.slice(0, start).join(' ').replace(/[,\s]+$/g, '').trim();
   const address = formatPayeeAddress(tokens.slice(start).join(' '));
   if (!address) return { name: s, address: null };
@@ -314,17 +338,19 @@ export const separatePayeeAddress = (line) => {
   const pieces = protectLenderClause(s).split(PAYEE_SEGMENT_SPLIT_RE);
   const addresses = [];
   const kept = [];
+  let trimmedAny = false;
   for (let i = 0; i < pieces.length; i += 2) {
-    const { name, address } = separateSegmentAddress(pieces[i]);
+    const { name, address, trimmed } = separateSegmentAddress(pieces[i]);
+    if (trimmed) trimmedAny = true;
     if (address) addresses.push(restoreLenderClause(address));
     if (name) {
       if (kept.length && i > 0) kept.push(pieces[i - 1]);
       kept.push(name);
     }
   }
-  if (!addresses.length) return { names: s, address: null };
+  if (!addresses.length && !trimmedAny) return { names: s, address: null };
   const names = restoreLenderClause(kept.join('')).replace(/\s+/g, ' ').trim() || null;
-  return { names, address: addresses.join('; ') };
+  return { names, address: addresses.length ? addresses.join('; ') : null };
 };
 
 export const splitPayees = (payeeLine) => {
@@ -353,7 +379,7 @@ export const splitPayees = (payeeLine) => {
       if (looksLikeAddress(p)) continue;
       // Strip trailing address fragments after the first long digit run,
       // but keep entity suffixes like "N.A." / "ISAOA-ATIMA".
-      out = p;
+      out = separated.trimmed ? restoreLenderClause(separated.name) : p;
       const digitIdx = out.search(/\d{3,}/);
       if (digitIdx > 0) out = out.slice(0, digitIdx).trim();
     }
