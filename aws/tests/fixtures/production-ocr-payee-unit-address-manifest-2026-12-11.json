@@ -1,0 +1,15 @@
+{
+  "workstream_id": "ocr-payee-unit-address",
+  "authorization": "Pending owner review (2026-12-11). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "OCR payee unit address fix (owner 2026-12-11, reported on production: \"OCR/MICR is still picking up addresses\", claim 132849488 titled \"Andrew Markee Elka Martins Suite\"). ocr-parse.mjs separateSegmentAddress started a trailing address only at a street number, so an address led by its unit (\"Suite 200 1 Main St ...\", \"Ste 4B ...\") left the unit word on the payee name; a unit and its number alone (\"Elka Martins Suite 200\") made looksLikeAddress drop the whole payee; and a unit word the scan cut from its number (\"Elka Martins Suite\") stayed in the name. An address may now start at a unit word followed by a unit number, a unit word just before the street number moves into the address, and a dangling unit word is dropped from the name (no address is invented). Entity names (LLC, Inc, N.A., ISAOA/ATIMA) are unchanged. New test: ocr-payee-unit-address. The read-only production inspect run 48841574461 (main 46161af2b, 2026-12-11, state ALREADY_ACCEPTED) read live ocr-parse.mjs c0c07101, the bytes the 2026-11-06 applied record put live; this plan starts from those live bytes. REPLACE ocr-parse.mjs c0c07101 -> a47929d4. No member is added; no import is added. No SQL. The ocr-azure release-lock tree_hash is recorded from the working tree (UNVERIFIED component, as the 2026-11-06 plan did). Not accepted on staging yet. Planning only.",
+  "members": {
+    "ocr-parse.mjs": {
+      "live_sha256": "c0c07101ec53395f0d66b4d508c81785a8a0f2700c1ce8e75405b7e9076ddf51",
+      "accepted_sha256": "a47929d4acafd8a9caafcb096ec29fbcb42550627d4c8995604e0c0de8d4b5f2",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-ocr-payee-address-split-applied-manifest-2026-11-06.json"
+    }
+  }
+}

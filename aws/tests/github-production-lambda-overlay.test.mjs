@@ -94,6 +94,38 @@ const MORTGAGE_LINK_REL = 'aws/tests/fixtures/production-loss-draft-mortgage-com
 const MORTGAGE_LINK = JSON.parse(fs.readFileSync(path.join(ROOT, MORTGAGE_LINK_REL), 'utf8'));
 const mortgageLinkMain = (member) => MORTGAGE_LINK.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const MORTGAGE_LINK_NOTE = ' Loss draft mortgage company link fix (owner 2026-12-10, planning only)';
+// OCR payee unit address fix (2026-12-11, planning only): ocr-parse.mjs REPLACE from the bytes its 2026-11-06 applied record
+// put live (read live by the read-only production inspect run 48841574461); its own test is at the end. It is the newest
+// layer: ocrUnitMain is a member's bytes before that plan (its live_sha256, else main's), ocrUnitPre restates the plan as it
+// stood before it (the row back on its applied record, accepting and expecting those bytes, and the notes without its
+// sentence), and ocrUnitMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan
+// moved on from. mortgageLinkRecordPre applies ocrUnitPre first, so every older read-back goes through it.
+const OCR_UNIT_REL = 'aws/tests/fixtures/production-ocr-payee-unit-address-manifest-2026-12-11.json';
+const OCR_UNIT = JSON.parse(fs.readFileSync(path.join(ROOT, OCR_UNIT_REL), 'utf8'));
+const ocrUnitMain = (member) => OCR_UNIT.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const OCR_UNIT_NOTE = ' OCR payee unit address fix (owner 2026-12-11, planning only)';
+const ocrUnitPre = (plan) => {
+  for (const [name, entry] of Object.entries(OCR_UNIT.members)) {
+    if (plan.members[name]?.manifest !== OCR_UNIT_REL) continue;
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+    assert.equal(applied.live_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(OCR_UNIT_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_OCR_UNIT = ocrUnitPre(structuredClone(PLAN));
+/** A replay of a plan before the OCR payee unit address fix: main's bytes stand in for the ones it moved on from. */
+const ocrUnitMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(OCR_UNIT.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Production record (2026-12-10): write-check-workflow.mjs applied by production run 48638121088 (VERIFIED, re-inspected
 // ALREADY_ACCEPTED); its row now expects the applied bytes and names its applied record; its own test is at the end. It is the
 // newest layer: mortgageLinkRecordPre restates the row as planned (the planning manifest, expecting its live bytes) and the
@@ -102,6 +134,7 @@ const MORTGAGE_LINK_APPLIED_REL = 'aws/tests/fixtures/production-loss-draft-mort
 const MORTGAGE_LINK_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, MORTGAGE_LINK_APPLIED_REL), 'utf8'));
 const MORTGAGE_LINK_RECORD_NOTE = ' Production record (2026-12-10): write-check-workflow.mjs applied by guarded overlay run 48638121088';
 const mortgageLinkRecordPre = (plan) => {
+  ocrUnitPre(plan);
   for (const [name, entry] of Object.entries(MORTGAGE_LINK_APPLIED.members)) {
     if (plan.members[name]?.manifest !== MORTGAGE_LINK_APPLIED_REL) continue;
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -8810,18 +8843,21 @@ test('OCR payee address split (2026-11-06, check 2f676a72): ocr-parse.mjs, check
   assert.ok(PLAN.notes.includes('the four portal-signing members (held on SQL 127) now wait on the OCR members in plan order'));
   assert.deepEqual(PLAN_PRE_T2B.order.slice(-3), ['providers/production/moov-wallet-fund.mjs', 'providers/production/moov-send.mjs', 'providers.mjs']);
   // The plan as it stood before the applies (the rebuild's bytes expected live, the planning manifest named).
-  const before = structuredClone(PLAN);
+  // (Read before the OCR payee unit address fix, 2026-12-11, planning only, which moved ocr-parse.mjs on: PLAN_PRE_OCR_UNIT
+  // and ocrUnitMain are the plan and main's bytes as they stood.)
+  const before = structuredClone(PLAN_PRE_OCR_UNIT);
   for (const member of MEMBERS) {
-    const accepted = sha(`aws/functions/api/${member}`);
+    const accepted = ocrUnitMain(member);
     const live = manifest.members[member].live_sha256;
     assert.notEqual(accepted, live, member);
     assert.deepEqual(manifest.members[member], { live_sha256: live, accepted_sha256: accepted, operation: 'replace' }, member);
     assert.deepEqual(applied.members[member], { live_sha256: accepted, accepted_sha256: accepted, operation: 'replace', previous_manifest: MANIFEST_REL }, member);
-    assert.deepEqual(PLAN.members[member], { operation: 'replace', accepted_sha256: accepted, expected_live_sha256: accepted, sql_before: null, manifest: APPLIED_REL }, member);
-    before.members[member] = { ...PLAN.members[member], expected_live_sha256: live, manifest: MANIFEST_REL };
+    assert.deepEqual(PLAN_PRE_OCR_UNIT.members[member], { operation: 'replace', accepted_sha256: accepted, expected_live_sha256: accepted, sql_before: null, manifest: APPLIED_REL }, member);
+    before.members[member] = { ...PLAN_PRE_OCR_UNIT.members[member], expected_live_sha256: live, manifest: MANIFEST_REL };
     assert.ok(manifest.notes.includes(`${member} ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`), member);
     assert.ok(applied.notes.includes(`${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`), member);
     assert.ok(PLAN.notes.includes(`${member} ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`), member);
+    // (Main's bytes resolve against the current plan: the OCR payee unit address fix, 2026-12-11, accepts them.)
     assert.equal(resolvePlannedMember(member, { root: ROOT, plan: PLAN }).ok, true, member);
   }
   for (const member of MEMBERS.slice(1)) {
@@ -8835,25 +8871,29 @@ test('OCR payee address split (2026-11-06, check 2f676a72): ocr-parse.mjs, check
   for (const member of MEMBERS) {
     const live = manifest.members[member].live_sha256;
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member };
+    // (Replayed against main's bytes: main's ocr-parse.mjs bytes stand in for the applied ones the OCR payee unit address
+    // fix, 2026-12-11, moved on from.)
+    const beforeMain = ocrUnitMainStandsIn(before);
     // Before the apply, the planned row took the rebuild's bytes as READY.
-    assert.equal((await run(inspect, { root: ROOT, plan: before, inspectLive: liveFor(member, { plan: before }) })).state, 'READY', member);
-    // Now the applied bytes are accepted; the pre-apply bytes, or anything else, are a reconciliation stop.
-    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(member, { sha256: sha(`aws/functions/api/${member}`) }) })).state, 'ALREADY_ACCEPTED', member);
+    assert.equal((await run(inspect, { root: ROOT, plan: beforeMain, inspectLive: liveFor(member, { plan: beforeMain }) })).state, 'READY', member);
+    // Then the applied bytes were accepted; the pre-apply bytes, or anything else, were a reconciliation stop.
+    const applied0 = ocrUnitMainStandsIn(PLAN_PRE_OCR_UNIT);
+    assert.equal((await run(inspect, { root: ROOT, plan: applied0, inspectLive: liveFor(member, { sha256: applied0.members[member].accepted_sha256, plan: applied0 }) })).state, 'ALREADY_ACCEPTED', member);
     for (const other of [live, 'e'.repeat(64)]) {
       await assert.rejects(
-        run(inspect, { root: ROOT, inspectLive: liveFor(member, { sha256: other }) }),
+        run(inspect, { root: ROOT, plan: applied0, inspectLive: liveFor(member, { sha256: other, plan: applied0 }) }),
         (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
         member,
       );
     }
     // The apply as it stood (with every earlier member at its accepted bytes) was ready (test doubles: no mutation).
-    const { deps, calls } = applyDeps(member, { plan: before });
+    const { deps, calls } = applyDeps(member, { plan: beforeMain });
     const result = await run(applyEnv(member, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), deps);
     assert.equal(result.mutation, false, member);
     assert.deepEqual(calls.receipt.owned_member_ops, { replace: [member], add: [] }, member);
   }
   // check-ocr-provider.mjs waited for ocr-parse.mjs: until ocr-parse.mjs was the accepted bytes, the order gate refused.
-  const held = applyDeps('check-ocr-provider.mjs', { plan: before, pending: ['ocr-parse.mjs'] });
+  const held = applyDeps('check-ocr-provider.mjs', { plan: ocrUnitMainStandsIn(before), pending: ['ocr-parse.mjs'] });
   await assert.rejects(
     run(applyEnv('check-ocr-provider.mjs', { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: manifest.members['check-ocr-provider.mjs'].live_sha256 }), held.deps),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.pending.includes('ocr-parse.mjs'),
@@ -15003,12 +15043,14 @@ test('Production record (2026-12-10): write-check-workflow.mjs applied from main
   // The row: the applied bytes accepted and expected live, the SQL 185 hold unchanged; read before the record, the planning row.
   assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: SQL185_FILE, manifest: MORTGAGE_LINK_APPLIED_REL });
   assert.deepEqual(PLAN_PRE_MORTGAGE_LINK_RECORD.members[MEMBER], { ...PLAN.members[MEMBER], expected_live_sha256: planned.live_sha256, manifest: MORTGAGE_LINK_REL });
+  // (Every other member read before the OCR payee unit address fix, 2026-12-11, planning only, which moved ocr-parse.mjs on.)
   const others = structuredClone(PLAN_PRE_MORTGAGE_LINK_RECORD);
   others.members[MEMBER] = PLAN.members[MEMBER];
-  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(others.members, PLAN_PRE_OCR_UNIT.members);
   assert.deepEqual(PLAN_PRE_MORTGAGE_LINK_RECORD.order, PLAN.order);
   assert.deepEqual(PLAN_PRE_MORTGAGE_LINK_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.ok(PLAN.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-mortgage-company-link-uuid-applied-manifest-2026-12-10.json).`));
+  // (The OCR payee unit address fix, 2026-12-11, planning only, appends its own note after this one.)
+  assert.ok(PLAN_PRE_OCR_UNIT.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-mortgage-company-link-uuid-applied-manifest-2026-12-10.json).`));
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_MORTGAGE_LINK_RECORD.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_MORTGAGE_LINK_RECORD.notes.length).startsWith(MORTGAGE_LINK_RECORD_NOTE));
   // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
@@ -15020,4 +15062,72 @@ test('Production record (2026-12-10): write-check-workflow.mjs applied from main
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
+});
+
+test('OCR payee unit address fix (owner 2026-12-11, planning only): ocr-parse.mjs REPLACEs its applied bytes (inspect 48841574461); a unit-led address moves off the payee name; no new import, no SQL', async () => {
+  const MEMBER = 'ocr-parse.mjs';
+  const APPLIED_REL = 'aws/tests/fixtures/production-ocr-payee-address-split-applied-manifest-2026-11-06.json';
+  const manifest = OCR_UNIT;
+  const entry = manifest.members[MEMBER];
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal(manifest.workstream_id, 'ocr-payee-unit-address');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-11\)\. Planning only/);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['claim 132849488', 'separateSegmentAddress', 'looksLikeAddress', 'ocr-payee-unit-address', 'inspect run 48841574461', 'ALREADY_ACCEPTED',
+    'No member is added', 'no import is added', 'No SQL', 'ocr-azure', 'Not accepted on staging yet', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.deepEqual(Object.keys(manifest.members), [MEMBER]);
+  // From the bytes the 2026-11-06 applied record put live (read live by the inspect), to main's.
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, APPLIED_REL), 'utf8')).members[MEMBER];
+  assert.deepEqual(entry, { live_sha256: applied.accepted_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: APPLIED_REL });
+  assert.equal(applied.live_sha256, applied.accepted_sha256);
+  assert.equal(ocrUnitMain(MEMBER), entry.live_sha256);
+  assert.notEqual(onMain, entry.live_sha256);
+  assert.ok(manifest.notes.includes(`REPLACE ${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  // What the bytes do: an address may start at a unit word followed by a unit number.
+  assert.match(fs.readFileSync(path.join(API, MEMBER), 'utf8'), /findUnitLedAddressStart/);
+  // The row: main's bytes accepted, the applied bytes expected, no SQL hold.
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: OCR_UNIT_REL });
+  // Read back: the applied row as it stood; nothing else in the plan moves.
+  assert.deepEqual(PLAN_PRE_OCR_UNIT.members[MEMBER], { ...PLAN.members[MEMBER], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: APPLIED_REL });
+  const others = structuredClone(PLAN_PRE_OCR_UNIT);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_OCR_UNIT.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_OCR_UNIT.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_OCR_UNIT.do_not_overlay, PLAN.do_not_overlay);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_OCR_UNIT.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_OCR_UNIT.notes.length).startsWith(OCR_UNIT_NOTE));
+  assert.ok(PLAN.notes.includes(`ocr-parse.mjs REPLACE ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${OCR_UNIT_REL}. Nothing deployed.`));
+  // Inspect: the applied bytes production runs are READY, main's are ALREADY_ACCEPTED, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  const pre = { root: ROOT, plan: PLAN };
+  const ready = await run(inspect, { ...pre, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { ...pre, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(
+    run(inspect, { ...pre, inspectLive: liveFor(MEMBER, { sha256: 'f'.repeat(64) }) }),
+    (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+  );
+  // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN });
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+  // Replayed before this plan with main's bytes standing in, the row accepts them.
+  assert.equal(ocrUnitMainStandsIn(PLAN_PRE_OCR_UNIT).members[MEMBER].accepted_sha256, onMain);
+  // No new module: main's local imports all exist.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.deepEqual(localImports(source, MEMBER).filter((name) => !fs.existsSync(path.join(API, name))), []);
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });
