@@ -39,14 +39,16 @@ export interface UsageStat {
   countTo?: number;
 }
 
-// Owner supplied (2026-12-01). The strip stays hidden unless this list and
+// Owner supplied (2026-12-01; processed total raised to $2,000,000 and integrations line
+// added 2026-12-10). The strip stays hidden unless this list and
 // USAGE_STATS_UPDATED_ON are both set.
 export const USAGE_STATS: UsageStat[] = [
-  { value: "Over $1,000,000", label: "processed using ChecksOps", countTo: 1_000_000 },
+  { value: "Over $2,000,000", label: "processed using ChecksOps", countTo: 2_000_000 },
   { value: "24–48 hours", label: "to process a claim check" },
+  { value: "Integrations", label: "we have begun integrating — coming soon" },
 ];
 /** Date the usage numbers were last checked, e.g. "November 6, 2026". */
-export const USAGE_STATS_UPDATED_ON = "December 1, 2026";
+export const USAGE_STATS_UPDATED_ON = "December 10, 2026";
 
 export interface Founder {
   name: string;
