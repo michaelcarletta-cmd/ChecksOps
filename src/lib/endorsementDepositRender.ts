@@ -9,11 +9,12 @@
  */
 import { clampEndorsementOverride } from "./endorsementLayout.ts";
 import type { EndorsementOverride } from "./endorsementLayout.ts";
-import { fitEndorsementLayout } from "./endorsementFit.ts";
+import { endorsementPixelUnit, fitEndorsementLayout } from "./endorsementFit.ts";
 import { normalizeBlobToCheckAltCanvas } from "./checkaltImageCompliance.ts";
 import { SIGNATURE_FONT_FAMILY, ensureSignatureFontLoaded } from "./signatureFont.ts";
 
-export const ENDORSEMENT_RENDERER_VERSION = "canvas-v2";
+// canvas-v3: layout presets scale with the back image height (owner 2026-12-11).
+export const ENDORSEMENT_RENDERER_VERSION = "canvas-v3";
 
 // Must match constants in EndorsementAdjuster.tsx preview.
 export const ZONE_TOP_PCT = 0.15;
@@ -383,6 +384,7 @@ export async function renderDepositImage(
     signerCount,
     zoneHeightPx: naturalSafeZoneHeightPx,
     requestedScale: override.scale || 1,
+    imageHeightPx: natH,
   });
 
   const renderScale = outH / natH;
@@ -402,16 +404,17 @@ export async function renderDepositImage(
   const unscaledBlockWidth = outW * ENDORSEMENT_WIDTH_PCT;
   const unscaledColumnWidth = preset.columns === 2 ? unscaledBlockWidth / 2 : unscaledBlockWidth;
   const naturalToOutputScale = outH / natH;
+  const signaturePaddingPx = 20 * endorsementPixelUnit(natH) * naturalToOutputScale;
   const signatureScale = override.scale || 1;
   const signatureBoxWidths = {
     client:
       Math.min(
-        Math.max(0, unscaledColumnWidth - 20 * naturalToOutputScale),
+        Math.max(0, unscaledColumnWidth - signaturePaddingPx),
         outH * 0.1,
       ) * signatureScale,
     company:
       Math.min(
-        Math.max(0, unscaledBlockWidth - 20 * naturalToOutputScale),
+        Math.max(0, unscaledBlockWidth - signaturePaddingPx),
         outH * 0.1,
       ) * signatureScale,
   };
