@@ -3,7 +3,8 @@
  * Register Tenant Account with CheckAlt.
  *
  * Owner 2026-12-05: "Each tenant gets its on FI key, not api username and password." A tenant with no key of its own
- * keeps the platform key. The key lives only in AWS Secrets Manager; the website never reads it back.
+ * keeps the platform key for status checks of deposits already sent; registration and new deposits need the
+ * tenant's own key unless it is the system tenant (owner 2026-12-11). The key lives only in AWS Secrets Manager; the website never reads it back.
  *
  * Server contract (aws/functions/api/providers/checkalt-tenant-fi-key.mjs):
  *   - checkalt-verify-account { action: "status" } returns fi_key: { configured, updated_at, source, readable },

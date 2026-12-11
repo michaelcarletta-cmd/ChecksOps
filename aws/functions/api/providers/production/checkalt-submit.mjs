@@ -514,8 +514,8 @@ export async function handleProductionCheckAltSubmit({
         }),
       };
     }
-    // The tenant's own FI key when it has one, else the platform key (checkalt-tenant-fi-key.mjs).
-    const keyed = await withTenantFiKey(loadedCfg.cfg, check.tenant_id, deps);
+    // The tenant's own FI key; the platform key only for the system tenant (checkalt-tenant-fi-key.mjs).
+    const keyed = await withTenantFiKey(loadedCfg.cfg, check.tenant_id, deps, { client, requireOwnKey: true });
     if (!keyed.ok) return { errorResult: { ...keyed, spoofFieldsIgnored: spoof } };
     return { secrets, loadedCfg: { ...loadedCfg, cfg: keyed.cfg }, acct };
   };

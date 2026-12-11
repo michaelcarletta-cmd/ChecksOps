@@ -197,6 +197,10 @@ const identityClient = (store) => ({
     }
     if (text.startsWith('SELECT set_config')) return { rows: [{ set_config: params[1] }] };
     if (text.includes('public.is_platform_owner()')) return { rows: [{ ok: store.actorIsPlatformOwner !== false }] };
+    // Freedom Adjustment is the system tenant (the platform key's own company) unless a test says otherwise.
+    if (text.includes('SELECT is_system_tenant FROM public.tenants')) {
+      return { rows: [{ is_system_tenant: (store.systemTenantIds || [FREEDOM_TENANT]).includes(params[0]) }] };
+    }
     if (text === LOOKUP_MAPPING_SQL) return { rows: params[0] === mapping.cognito_sub ? [mapping] : [] };
     if (text === TENANT_MEMBERSHIP_SQL || text.includes('FROM public.tenant_users tu')) {
       return { rows: store.memberships };
@@ -3082,7 +3086,7 @@ test('status refresh polls the least recently polled deposits first and stamps u
 
 // A tenant's own FI key (providers/checkalt-tenant-fi-key.mjs): the deposit POST and the auto-approve POST carry it;
 // a tenant without one keeps the platform key; an unreadable tenant secret sends nothing.
-test('tenant FI key: deposit and auto-approve carry the tenant key; none keeps the platform key; unreadable sends nothing', async () => {
+test('tenant FI key: deposit and auto-approve carry the tenant key; none keeps the platform key for the system tenant only; unreadable sends nothing', async () => {
   const own = autoApproveStore();
   own.approvePayload = { success: true, status: 127, statusDescription: 'Approved' };
   const seen = [];
@@ -3100,6 +3104,16 @@ test('tenant FI key: deposit and auto-approve carry the tenant key; none keeps t
   await submitOnce(none, {}, { deps: { loadTenantFiKey: async () => null } });
   assert.equal(none.processBodies[0].fiKey, 'prod-fi-key');
   assert.deepEqual(none.approveBodies[0], { fiKey: 'prod-fi-key', referenceNumber: 9001, action: 1 });
+
+  // Owner 2026-12-11: a tenant that is not the system tenant and has no key of its own gets no platform key.
+  const notSystem = autoApproveStore();
+  notSystem.systemTenantIds = [];
+  const missing = await submitOnce(notSystem, {}, { deps: { loadTenantFiKey: async () => null } });
+  assert.equal(missing.statusCode, 409);
+  assert.equal(missing.error, 'tenant_fi_key_missing');
+  assert.equal(notSystem.processPosts, 0);
+  assert.equal(notSystem.approvePosts || 0, 0);
+  assert.ok(!JSON.stringify(missing).includes('prod-fi-key'));
 
   const denied = autoApproveStore();
   const refused = await submitOnce(denied, {}, {

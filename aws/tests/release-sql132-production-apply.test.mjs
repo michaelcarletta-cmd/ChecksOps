@@ -342,7 +342,12 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const applied = readJson(TENANT_FI_KEY_APPLIED).members[member];
       assert.deepEqual([applied.live_sha256, applied.accepted_sha256, applied.previous_manifest], [tenantFiKey.accepted_sha256, tenantFiKey.accepted_sha256, TENANT_FI_KEY_MANIFEST], member);
       assert.equal(plan.members[member].expected_live_sha256, tenantFiKey.accepted_sha256, `${member} expects the applied tenant FI key bytes live`);
-      assert.equal(plan.members[member].manifest, TENANT_FI_KEY_APPLIED, member);
+      // (The Check Alt require own FI key plan, 2026-12-11, planning only, has since moved the row on from those applied bytes,
+      // which its inspect run 48863686496 read live; it names that plan's manifest, which chains back to the applied record.)
+      const OWN_FI_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-require-own-fi-key-manifest-2026-12-11.json';
+      const ownFiKey = readJson(OWN_FI_KEY_MANIFEST).members[member];
+      assert.deepEqual([ownFiKey.live_sha256, ownFiKey.previous_manifest], [applied.accepted_sha256, TENANT_FI_KEY_APPLIED], member);
+      assert.equal(plan.members[member].manifest, OWN_FI_KEY_MANIFEST, member);
     } else {
       assert.notEqual(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} pends the lockout REPLACE`);
     }

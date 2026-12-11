@@ -530,7 +530,7 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
                       Tenant key set{fiKeyState?.updated_at ? ` (updated ${new Date(fiKeyState.updated_at).toLocaleString()})` : ""}
                     </Badge>
                   ) : fiKeyShown === "platform" ? (
-                    <Badge variant="outline" className="text-[10px]">Using platform key</Badge>
+                    <Badge variant="outline" className="text-[10px]">No FI key set</Badge>
                   ) : (
                     <Badge variant="outline" className="text-[10px]">Couldn't check</Badge>
                   )
@@ -544,8 +544,9 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
                 <>
                   <p className="text-xs text-muted-foreground">
                     The FI key Check Alt issued for this company. It is stored only in AWS Secrets Manager and is never
-                    shown again; this tenant's registration, deposits and status checks use it. A tenant without one
-                    uses the platform key. Saving a new key replaces the old one and needs a code from your
+                    shown again; this tenant's registration, deposits and status checks use it. Until it is entered,
+                    this company cannot register a depositor or send deposits to Check Alt (only the platform's own
+                    company uses the platform key). Saving a new key replaces the old one and needs a code from your
                     authenticator app.
                     {fiKeyShown === "unknown" ? " The server could not check whether this tenant has its own key right now." : ""}
                   </p>
