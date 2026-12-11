@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-ocr-payee-unit-address-applied",
+  "authorization": "Record only (2026-12-11): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "OCR payee unit address fix (#2352) applied to production 2026-12-11, one guarded overlay run, from main 848e9a49ff8d2439dd7209070eae6fb91a09bbd7, on the owner's exact phrase. Staging (checksops-staging-api, main 43618e625, the merge of #2352): ocr-parse.mjs inspect run 48848243663 (c0c07101 live, RevisionId fca2407b-3940-4fc8-b753-b92141a8b917), apply run 48848377057 (/health, /db-health and /db-readonly-validate ok), re-inspect run 48848596656 (a47929d4 live, CodeSha256 5hCduF8iOo/HbVuNvqOegrFDkjdRuL0+f6W2bjZpFiM=, RevisionId e3824aa0-2ad8-4fd1-8287-613e3e913dc4). No SQL hold. ocr-parse.mjs REPLACE c0c07101 -> a47929d4: owner \"DEPLOY ocr-parse.mjs TO PRODUCTION\". Production preflight inspect run 48852989355 READY (live c0c07101, CodeSha256 ML93Z5UD1UOADbXsWfZMSqpyK49ENumtIuTpJVCdcDE=, RevisionId feb886e2-dac7-4e1a-b3e5-a632b3d2d541); production apply run 48853342896 (job 150224449200) with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48848377057, expected live c0c07101, before CodeSha256 ML93Z5UD1UOADbXsWfZMSqpyK49ENumtIuTpJVCdcDE= RevisionId feb886e2-dac7-4e1a-b3e5-a632b3d2d541, after CodeSha256 5hCduF8iOo/HbVuNvqOegrFDkjdRuL0+f6W2bjZpFiM= RevisionId 5f1eac17-c6a1-45c4-9f14-3e9f0c30cb4e (the update call returned RevisionId 5bb88508-7492-4744-b9ca-404b3be54bb7 while InProgress); VERIFIED by the apply run's verify step (/health and /db-health 200, job log 9381 lines, 0 marked ##[error]); production re-inspect run 48853608635 ALREADY_ACCEPTED (a47929d4 live, CodeSha256 5hCduF8iOo/HbVuNvqOegrFDkjdRuL0+f6W2bjZpFiM=, RevisionId 5f1eac17-c6a1-45c4-9f14-3e9f0c30cb4e). The production after CodeSha256 equals staging's after this member. It replaced ocr-parse.mjs only; index.mjs is untouched by this record. Not verified by this record: a hands-on OCR of a check whose payee is followed by a unit-led address, on staging or production (the owner did not report one). The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains the member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "ocr-parse.mjs": {
+      "live_sha256": "a47929d4acafd8a9caafcb096ec29fbcb42550627d4c8995604e0c0de8d4b5f2",
+      "accepted_sha256": "a47929d4acafd8a9caafcb096ec29fbcb42550627d4c8995604e0c0de8d4b5f2",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-ocr-payee-unit-address-manifest-2026-12-11.json"
+    }
+  }
+}
