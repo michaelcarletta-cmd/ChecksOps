@@ -404,7 +404,21 @@ const MORTGAGE_LINK_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MO
 // (The require-own-FI-key plan, 2026-12-11, planning only, is the newest row change: ownFiKeyRowPre reads its rows back as
 // the 2026-12-07 applied record left them, each accepting and expecting its applied bytes; mortgageLinkRecordRowPre applies it
 // first.)
-const ownFiKeyRowPre = (row) => {
+// (Production record, 2026-12-11: the three require-own-FI-key rows were applied by production runs 48877094689, 48877227973
+// and 48877404127; each now expects the applied bytes and names the applied record. ownFiKeyRecordRowPre reads such a row as
+// planned (the planning manifest, expecting its live bytes); ownFiKeyRowPre applies it first.)
+const OWN_FI_KEY_APPLIED_MANIFEST = 'aws/tests/fixtures/production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json';
+const OWN_FI_KEY_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, OWN_FI_KEY_APPLIED_MANIFEST), 'utf8'));
+const ownFiKeyRecordRowPre = (row) => {
+  if (!row || row.manifest !== OWN_FI_KEY_APPLIED_MANIFEST) return row;
+  const found = Object.entries(OWN_FI_KEY_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a require-own-FI-key applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const ownFiKeyRowPre = (row0) => {
+  const row = ownFiKeyRecordRowPre(row0);
   if (!row || row.manifest !== OWN_FI_KEY_MANIFEST) return row;
   const found = Object.entries(OWN_FI_KEY.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a require-own-FI-key row names its manifest entry');

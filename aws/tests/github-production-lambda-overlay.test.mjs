@@ -105,7 +105,28 @@ const OWN_FI_KEY_REL = 'aws/tests/fixtures/production-checkalt-require-own-fi-ke
 const OWN_FI_KEY = JSON.parse(fs.readFileSync(path.join(ROOT, OWN_FI_KEY_REL), 'utf8'));
 const ownFiKeyMain = (member) => OWN_FI_KEY.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const OWN_FI_KEY_NOTE = ' Check Alt require own FI key (owner 2026-12-11, planning only)';
+// Production record (2026-12-11): checkalt-tenant-fi-key.mjs, checkalt-register.mjs and checkalt-submit.mjs applied by
+// production runs 48877094689, 48877227973 and 48877404127 (VERIFIED, re-inspected ALREADY_ACCEPTED); their rows now expect
+// the applied bytes and name their applied record; its own test is at the end. It is the newest layer: ownFiKeyRecordPre
+// restates each row as planned (the planning manifest, expecting its live bytes) and the notes without the record sentence;
+// ownFiKeyPre applies it first, so every older read-back goes through it.
+const OWN_FI_KEY_APPLIED_REL = 'aws/tests/fixtures/production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json';
+const OWN_FI_KEY_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, OWN_FI_KEY_APPLIED_REL), 'utf8'));
+const OWN_FI_KEY_RECORD_NOTE = ' Production record (2026-12-11): providers/checkalt-tenant-fi-key.mjs, providers/production/checkalt-register.mjs and providers/production/checkalt-submit.mjs applied by guarded overlay runs';
+const ownFiKeyRecordPre = (plan) => {
+  for (const [name, entry] of Object.entries(OWN_FI_KEY_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== OWN_FI_KEY_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(OWN_FI_KEY_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_OWN_FI_KEY_RECORD = ownFiKeyRecordPre(structuredClone(PLAN));
 const ownFiKeyPre = (plan) => {
+  ownFiKeyRecordPre(plan);
   for (const [name, entry] of Object.entries(OWN_FI_KEY.members)) {
     if (plan.members[name]?.manifest !== OWN_FI_KEY_REL) continue;
     const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -15264,6 +15285,8 @@ test('Check Alt require own FI key (owner 2026-12-11, planning only): checkalt-t
   const APPLIED_REL = 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json';
   const PLANNED_ADD_REL = 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-manifest-2026-12-05.json';
   const manifest = OWN_FI_KEY;
+  // The plan as this planning change left it (read before its production record, 2026-12-11); the checks below run on it.
+  const PLANNED = PLAN_PRE_OWN_FI_KEY_RECORD;
   assert.equal(manifest.workstream_id, 'checkalt-require-own-fi-key');
   assert.equal(manifest.deploy_authorized, false);
   assert.equal(manifest.live_lambda, FUNCTION_NAME);
@@ -15286,10 +15309,10 @@ test('Check Alt require own FI key (owner 2026-12-11, planning only): checkalt-t
     assert.equal(ownFiKeyMain(name), entry.live_sha256, name);
     assert.notEqual(onMain, entry.live_sha256, name);
     assert.ok(manifest.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
-    assert.ok(PLAN.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
+    assert.ok(PLANNED.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
     // The row: main's bytes accepted, the applied bytes expected, the SQL hold unchanged.
-    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: PLAN_PRE_OWN_FI_KEY.members[name].sql_before, manifest: OWN_FI_KEY_REL }, name);
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.deepEqual(PLANNED.members[name], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: PLAN_PRE_OWN_FI_KEY.members[name].sql_before, manifest: OWN_FI_KEY_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLANNED }).ok, true, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
   // Read back: each row as it stood. The added module's ADD row on its planning manifest (it was live after the 2026-12-07
@@ -15297,20 +15320,21 @@ test('Check Alt require own FI key (owner 2026-12-11, planning only): checkalt-t
   assert.equal(applied[ADDED].operation, 'add');
   assert.deepEqual(PLAN_PRE_OWN_FI_KEY.members[ADDED], { operation: 'add', accepted_sha256: applied[ADDED].accepted_sha256, expected_live_sha256: null, sql_before: null, manifest: PLANNED_ADD_REL });
   for (const name of [REGISTER, SUBMIT]) {
-    assert.deepEqual(PLAN_PRE_OWN_FI_KEY.members[name], { ...PLAN.members[name], accepted_sha256: applied[name].accepted_sha256, expected_live_sha256: applied[name].accepted_sha256, manifest: APPLIED_REL }, name);
+    assert.deepEqual(PLAN_PRE_OWN_FI_KEY.members[name], { ...PLANNED.members[name], accepted_sha256: applied[name].accepted_sha256, expected_live_sha256: applied[name].accepted_sha256, manifest: APPLIED_REL }, name);
   }
-  assert.equal(PLAN.members[REGISTER].sql_before, 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql');
-  assert.equal(PLAN.members[SUBMIT].sql_before, null);
-  assert.equal(PLAN.members[ADDED].sql_before, null);
+  assert.equal(PLANNED.members[REGISTER].sql_before, 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql');
+  assert.equal(PLANNED.members[SUBMIT].sql_before, null);
+  assert.equal(PLANNED.members[ADDED].sql_before, null);
   const others = structuredClone(PLAN_PRE_OWN_FI_KEY);
-  for (const name of MEMBERS) others.members[name] = PLAN.members[name];
-  assert.deepEqual(others.members, PLAN.members);
-  assert.deepEqual(PLAN_PRE_OWN_FI_KEY.order, PLAN.order);
-  assert.deepEqual(PLAN_PRE_OWN_FI_KEY.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(PLAN_PRE_OWN_FI_KEY.do_not_overlay, PLAN.do_not_overlay);
-  assert.ok(PLAN.notes.startsWith(PLAN_PRE_OWN_FI_KEY.notes));
-  assert.ok(PLAN.notes.slice(PLAN_PRE_OWN_FI_KEY.notes.length).startsWith(OWN_FI_KEY_NOTE));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${OWN_FI_KEY_REL}. Nothing deployed.`));
+  for (const name of MEMBERS) others.members[name] = PLANNED.members[name];
+  assert.deepEqual(others.members, PLANNED.members);
+  assert.deepEqual(PLAN_PRE_OWN_FI_KEY.order, PLANNED.order);
+  assert.deepEqual(PLAN_PRE_OWN_FI_KEY.sql_prerequisites, PLANNED.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_OWN_FI_KEY.do_not_overlay, PLANNED.do_not_overlay);
+  assert.ok(PLANNED.notes.startsWith(PLAN_PRE_OWN_FI_KEY.notes));
+  assert.ok(PLANNED.notes.slice(PLAN_PRE_OWN_FI_KEY.notes.length).startsWith(OWN_FI_KEY_NOTE));
+  // (The production record's sentence follows it; read before that record, the notes end with this one.)
+  assert.ok(PLANNED.notes.endsWith(`Manifest ${OWN_FI_KEY_REL}. Nothing deployed.`));
   // What the bytes do: registration and a new deposit require the tenant's own key; only the system tenant keeps the platform key.
   const added = fs.readFileSync(path.join(API, ADDED), 'utf8');
   assert.match(added, /requireOwnKey/);
@@ -15321,23 +15345,23 @@ test('Check Alt require own FI key (owner 2026-12-11, planning only): checkalt-t
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   for (const name of MEMBERS) {
     const live = manifest.members[name].live_sha256;
-    const ready = await run(inspect(name), { root: ROOT, plan: PLAN, inspectLive: liveFor(name, { sha256: live }) });
+    const ready = await run(inspect(name), { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { sha256: live, plan: PLANNED }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
-    assert.equal((await run(inspect(name), { root: ROOT, plan: PLAN, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
+    assert.equal((await run(inspect(name), { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: PLANNED }) })).state, 'ALREADY_ACCEPTED', name);
     await assert.rejects(
-      run(inspect(name), { root: ROOT, plan: PLAN, inspectLive: liveFor(name, { sha256: 'f'.repeat(64) }) }),
+      run(inspect(name), { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { sha256: 'f'.repeat(64), plan: PLANNED }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       name,
     );
     // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
     await assert.rejects(
-      run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, { sha256: live, plan: PLAN }).deps, plan: PLAN }),
+      run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, { sha256: live, plan: PLANNED }).deps, plan: PLANNED }),
       (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
       name,
     );
-    const { deps, calls } = applyDeps(name, { sha256: live, plan: PLAN });
-    const planned = await run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: PLAN });
+    const { deps, calls } = applyDeps(name, { sha256: live, plan: PLANNED });
+    const planned = await run(applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: PLANNED });
     assert.equal(planned.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, { replace: [name], add: [] }, name);
     // Replayed before this plan with main's bytes standing in, the row accepts them.
@@ -15346,4 +15370,67 @@ test('Check Alt require own FI key (owner 2026-12-11, planning only): checkalt-t
     const source = fs.readFileSync(path.join(API, name), 'utf8');
     assert.deepEqual(localImports(source, name).filter((dep) => !fs.existsSync(path.join(API, dep))), [], name);
   }
+});
+
+test('Production record (2026-12-11): checkalt-tenant-fi-key.mjs, checkalt-register.mjs and checkalt-submit.mjs applied from main 02b65600 by production runs 48877094689, 48877227973 and 48877404127, VERIFIED; their REPLACE rows expect the applied bytes and name their applied record', async () => {
+  const ADDED = 'providers/checkalt-tenant-fi-key.mjs';
+  const REGISTER = 'providers/production/checkalt-register.mjs';
+  const SUBMIT = 'providers/production/checkalt-submit.mjs';
+  const MEMBERS = [ADDED, REGISTER, SUBMIT];
+  const MAIN = '02b6560094eb8d96a011cc930b4db0e7c50b3895';
+  const record = OWN_FI_KEY_APPLIED;
+  assert.equal(record.workstream_id, 'production-checkalt-require-own-fi-key-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-11\)/);
+  assert.deepEqual(Object.keys(record.members), MEMBERS);
+  for (const evidence of [`from main ${MAIN}`, '"yes deploy to production"', 'inspect runs 48869263884', 'apply runs 48869649423, 48869813187 and 48869981754',
+    're-inspect runs 48870163305', 'Production preflight inspect runs 48876217739', '48876349523', '48876488892', 'all READY',
+    'production apply run 48877094689', 'production apply run 48877227973', 'production apply run 48877404127',
+    'staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48869649423',
+    'staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48869813187',
+    'staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48869981754', "VERIFIED by the apply run's verify step",
+    'Production re-inspect runs 48877617462', '48877777886', '48877909581', 'all ALREADY_ACCEPTED',
+    'RevisionId 5f1eac17-c6a1-45c4-9f14-3e9f0c30cb4e', 'RevisionId 86b81a34-4ce6-4ae0-acae-7825f6d27c31', '5hCduF8iOo/HbVuNvqOegrFDkjdRuL0+f6W2bjZpFiM=',
+    'v4QhBVV+4O/bZsutT3hrJepflFfhhzNhSOPbX9+YcR0=', 'replaced these three members only', 'SQL 179 hold', 'upload and health only', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch(record.notes, /DEPLOY WEBSITE/);
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  for (const name of MEMBERS) {
+    const entry = record.members[name];
+    const planned = OWN_FI_KEY.members[name];
+    // Main's bytes are what was applied, and what the planning manifest accepted.
+    assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${name}`), name);
+    assert.deepEqual(entry, { live_sha256: planned.accepted_sha256, accepted_sha256: planned.accepted_sha256, operation: 'replace', previous_manifest: OWN_FI_KEY_REL }, name);
+    assert.ok(record.notes.includes(`owner "DEPLOY ${name} TO PRODUCTION"`), name);
+    assert.ok(record.notes.includes(`${name} REPLACE ${planned.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
+    // The row: the applied bytes accepted and expected live, the SQL hold unchanged; read before the record, the planning row.
+    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: PLAN_PRE_OWN_FI_KEY_RECORD.members[name].sql_before, manifest: OWN_FI_KEY_APPLIED_REL }, name);
+    assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.members[name], { ...PLAN.members[name], expected_live_sha256: planned.live_sha256, manifest: OWN_FI_KEY_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
+    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
+    for (const other of [planned.live_sha256, 'd'.repeat(64)]) {
+      await assert.rejects(
+        run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }),
+        (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+        name,
+      );
+    }
+  }
+  assert.equal(PLAN.members[REGISTER].sql_before, 'aws/workflows/sql/179_checkalt_tenant_business_unit.sql');
+  assert.equal(PLAN.members[SUBMIT].sql_before, null);
+  assert.equal(PLAN.members[ADDED].sql_before, null);
+  // Nothing else in the plan moves.
+  const others = structuredClone(PLAN_PRE_OWN_FI_KEY_RECORD);
+  for (const name of MEMBERS) others.members[name] = PLAN.members[name];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.do_not_overlay, PLAN.do_not_overlay);
+  assert.ok(PLAN_PRE_OWN_FI_KEY_RECORD.notes.endsWith(`Manifest ${OWN_FI_KEY_REL}. Nothing deployed.`));
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_OWN_FI_KEY_RECORD.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_OWN_FI_KEY_RECORD.notes.length).startsWith(OWN_FI_KEY_RECORD_NOTE));
+  assert.ok(PLAN.notes.endsWith('and name their applied record (production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json).'));
 });

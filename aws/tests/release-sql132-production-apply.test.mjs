@@ -341,13 +341,18 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const TENANT_FI_KEY_APPLIED = 'aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json';
       const applied = readJson(TENANT_FI_KEY_APPLIED).members[member];
       assert.deepEqual([applied.live_sha256, applied.accepted_sha256, applied.previous_manifest], [tenantFiKey.accepted_sha256, tenantFiKey.accepted_sha256, TENANT_FI_KEY_MANIFEST], member);
-      assert.equal(plan.members[member].expected_live_sha256, tenantFiKey.accepted_sha256, `${member} expects the applied tenant FI key bytes live`);
       // (The Check Alt require own FI key plan, 2026-12-11, planning only, has since moved the row on from those applied bytes,
       // which its inspect run 48863686496 read live; it names that plan's manifest, which chains back to the applied record.)
       const OWN_FI_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-require-own-fi-key-manifest-2026-12-11.json';
       const ownFiKey = readJson(OWN_FI_KEY_MANIFEST).members[member];
       assert.deepEqual([ownFiKey.live_sha256, ownFiKey.previous_manifest], [applied.accepted_sha256, TENANT_FI_KEY_APPLIED], member);
-      assert.equal(plan.members[member].manifest, OWN_FI_KEY_MANIFEST, member);
+      // (Applied 2026-12-11 by the guarded overlay, production run 48877227973: the row now expects the require-own-FI-key
+      // bytes and names the applied record, which chains back to that plan.)
+      const OWN_FI_KEY_APPLIED = 'aws/tests/fixtures/production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json';
+      const ownFiKeyApplied = readJson(OWN_FI_KEY_APPLIED).members[member];
+      assert.deepEqual([ownFiKeyApplied.live_sha256, ownFiKeyApplied.accepted_sha256, ownFiKeyApplied.previous_manifest], [ownFiKey.accepted_sha256, ownFiKey.accepted_sha256, OWN_FI_KEY_MANIFEST], member);
+      assert.equal(plan.members[member].expected_live_sha256, ownFiKey.accepted_sha256, `${member} expects the applied require-own-FI-key bytes live`);
+      assert.equal(plan.members[member].manifest, OWN_FI_KEY_APPLIED, member);
     } else {
       assert.notEqual(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} pends the lockout REPLACE`);
     }
