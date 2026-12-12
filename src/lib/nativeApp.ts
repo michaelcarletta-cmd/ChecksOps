@@ -17,12 +17,16 @@ export function isNativeApp(win: unknown = typeof window === "undefined" ? undef
  * the real insets and the app shell pads for them. The app's screens are laid out for the phone,
  * so the page is also held at its own scale (`maximum-scale=1, user-scalable=no`): a pinch or a
  * focused field can no longer zoom it in and leave it stuck there (owner 2026-12-10: "I zoomed in
- * on the app and I couldn't unzoom"). The website keeps pinch zoom. Returns whether it applied.
+ * on the app and I couldn't unzoom"). `minimum-scale=1` also stops iOS zooming the page out to fit
+ * something wider than the screen while it loads, which left the black launch screen short of the
+ * right edge with the app showing there, then snapped back so the logo jumped bigger (owner
+ * 2026-12-12 screen recording). The website keeps pinch zoom. Returns whether it applied.
  */
 /** What the app adds to the viewport meta tag, when not already set. */
 const NATIVE_VIEWPORT: ReadonlyArray<readonly [string, string]> = [
   ["viewport-fit", "cover"],
   ["maximum-scale", "1"],
+  ["minimum-scale", "1"],
   ["user-scalable", "no"],
 ];
 
