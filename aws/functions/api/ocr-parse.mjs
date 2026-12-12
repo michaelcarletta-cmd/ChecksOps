@@ -162,6 +162,20 @@ export const looksLikeBankName = (text) => {
   return false;
 };
 
+const CARRIER_WORD_RE = /insurance|mutual|assurance|casualty|indemnity|underwriter|\bins\.?\s+co\b/i;
+
+/**
+ * A carrier name backed by evidence: a known carrier, or a name with an
+ * insurance word in it. A bare person-like name ("John J Flood", the insured
+ * on an Allstate check, owner 2026-12-12) passes sanitizeCarrierName but is
+ * weak, and loses to a strong name or to a name that is also a payee.
+ */
+export const carrierNameIsStrong = (text) => {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s || !sanitizeCarrierName(s)) return false;
+  return Boolean(matchKnownCarrier(s)) || CARRIER_WORD_RE.test(s);
+};
+
 export const sanitizeCarrierName = (text) => {
   const s = String(text || '').replace(/\s+/g, ' ').trim();
   if (!s) return null;
@@ -172,7 +186,7 @@ export const sanitizeCarrierName = (text) => {
   }
   const alias = matchKnownCarrier(s);
   if (alias) return alias;
-  if (/insurance|mutual|assurance|casualty|indemnity|underwriter/i.test(s)) {
+  if (CARRIER_WORD_RE.test(s)) {
     return toStandardCaps(s);
   }
   const words = s.split(/\s+/).filter(Boolean);
@@ -188,6 +202,19 @@ export const looksLikeAmountLine = (text) => {
   return /^\$?\s*\d[\d,]*(?:\.\d{2})?\s*$/.test(s) || /^\$\s*\d/.test(s);
 };
 
+// A payment or loss description ("IN PAYMENT OF: WINDSTORM AND HAIL LOSS ON
+// 7/18/2026", "Windstorm and Hail Loss") is not a payee (owner 2026-12-12,
+// check 143106724). A business name such as "Fire Loss Restoration LLC" is.
+const LOSS_DESCRIPTION_RE = /\b(?:in\s+payment\s+(?:of|for)|date\s+of\s+loss|loss\s+on\s+\d|(?:windstorm|wind|hail|fire|water|smoke|theft|storm|hurricane|lightning|freeze|vandalism|dwelling|contents)(?:\s+(?:and|&)\s+[a-z]+)*\s+(?:loss|damage)\b)/i;
+const PAYEE_ENTITY_WORD_RE = /\b(?:llc|l\.l\.c|inc|corp|corporation|company|ltd|adjust\w*|consult\w*|services?|group|associates|restoration|contractors?|construction|bank|mortgage|isaoa|atima|n\.?\s?a)\b/i;
+
+export const looksLikeLossDescription = (text) => {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s || !LOSS_DESCRIPTION_RE.test(s)) return false;
+  if (/^in\s+payment\s+(?:of|for)\b/i.test(s)) return true;
+  return !PAYEE_ENTITY_WORD_RE.test(s);
+};
+
 export const cleanPayeeLine = (text) => {
   if (text == null) return null;
   let s = String(text).replace(/\s+/g, ' ').trim();
@@ -197,7 +224,52 @@ export const cleanPayeeLine = (text) => {
   s = s.replace(/\s+/g, ' ').trim();
   if (!s || ORDER_FRAGMENT_RE.test(s) || /^pay\s+to$/i.test(s)) return null;
   if (looksLikeAmountLine(s)) return null;
+  if (looksLikeLossDescription(s)) return null;
   return s;
+};
+
+// Some checks stack the label down the left side ("TO THE" / "ORDER" / "OF")
+// with the payee names to its right, so OCR interleaves label words with the
+// name lines (owner 2026-12-12, Allstate check 143106724). texts[0] is the
+// label line; the rest follow it in reading order. Returns the joined names
+// and any mailing address lines after them, or null.
+const STACKED_ORDER_LABEL_RE = /^to\s+the\b(?:\s+order\b(?:\s+of\b)?)?[:\s,]*/i;
+const STACKED_ORDER_FRAGMENT_RE = /^(?:order(?:\s+of)?|of)\b[:\s,]*/i;
+const PAYEE_BLOCK_STOP_RE = /^(?:company|insured|claim|policy|memo|void|authorized|signature|in\s+payment|pay\b|date|amount|invoice|tax\s+id)\b|[⑆⑈]|\d{9}/i;
+const PAYEE_LINE_END_SEPARATOR_RE = /(?:\band\b|&|＆|﹠|／|\/|;|；)\s*$/i;
+const PAYEE_LINE_START_SEPARATOR_RE = /^\s*(?:\band\b|&|＆|﹠|／|\/|;|；)/i;
+
+export const isStackedOrderLabel = (text) => STACKED_ORDER_LABEL_RE.test(String(text || '').trim());
+
+export const collectStackedOrderPayee = (texts) => {
+  const list = Array.isArray(texts) ? texts : [];
+  const first = String(list[0] || '').replace(/\s+/g, ' ').trim();
+  const m = first.match(STACKED_ORDER_LABEL_RE);
+  if (!m) return null;
+  const names = [];
+  const address = [];
+  const queue = [first.slice(m[0].length), ...list.slice(1, 10)];
+  for (let i = 0; i < queue.length; i += 1) {
+    let t = String(queue[i] || '').replace(/\s+/g, ' ').trim();
+    if (i > 0) t = t.replace(STACKED_ORDER_FRAGMENT_RE, '').trim();
+    if (!t || ORDER_FRAGMENT_RE.test(t)) continue;
+    if (PAYEE_BLOCK_STOP_RE.test(t) || looksLikeSecurityDisclaimer(t) || looksLikeAmountLine(t) || looksLikeLossDescription(t)) break;
+    if (address.length || looksLikeAddress(t) || /^\d+\s+\S/.test(t)) {
+      if (!names.length || !/\d/.test(t)) break;
+      address.push(t);
+      if (address.length >= 3) break;
+      continue;
+    }
+    if (!names.length || PAYEE_LINE_END_SEPARATOR_RE.test(names[names.length - 1]) || PAYEE_LINE_START_SEPARATOR_RE.test(t)) {
+      names.push(t);
+      continue;
+    }
+    break;
+  }
+  if (!names.length) return null;
+  const joined = names.join(' ').replace(/\s+/g, ' ').trim();
+  if (!cleanPayeeLine(joined)) return null;
+  return { names: joined, address: address.length ? address.join(' ') : null, lineCount: names.length };
 };
 
 // --- Payee name / address separation -------------------------------------
@@ -571,6 +643,21 @@ const pickPayee = (idx) => {
       payeeLine = accumulatedPayee;
       const confs = [payeeConf, ...extras.map((c) => safeLineConfidence(c))];
       payeeConf = Math.min(95, Math.round(confs.reduce((s, c) => s + c, 0) / confs.length));
+    }
+  }
+
+  if (!payeeLine) {
+    const stackIdx = idx.lines.findIndex((l) => isStackedOrderLabel(l.text));
+    if (stackIdx >= 0) {
+      const label = idx.lines[stackIdx];
+      const y = label.box?.Top ?? null;
+      const near = idx.lines.slice(stackIdx + 1).filter((l) => y == null || l?.box?.Top == null || (l.box.Top - y) <= 0.14);
+      const stacked = collectStackedOrderPayee([label.text, ...near.map((l) => l.text)]);
+      if (stacked) {
+        payeeLine = stacked.address ? `${stacked.names} ${stacked.address}` : stacked.names;
+        payeeConf = Math.min(90, safeLineConfidence(label));
+        multipleLines = stacked.lineCount > 1;
+      }
     }
   }
 
@@ -1213,6 +1300,11 @@ export const parseCheckFields = (input = []) => {
       const inline = String(lines[payIdx]).split(/pay\s+to\s+(?:the\s+order\s+of)?/i).slice(1).join(' ').replace(/^[:\s]+/, '').trim();
       if (inline && !looksLikeAddress(inline) && cleanPayeeLine(inline)) payeeLine = inline;
       else if (lines[payIdx + 1] && cleanPayeeLine(lines[payIdx + 1])) payeeLine = lines[payIdx + 1];
+    }
+    if (!payeeLine) {
+      const stackIdx = lines.findIndex((l) => isStackedOrderLabel(l));
+      const stacked = stackIdx >= 0 ? collectStackedOrderPayee(lines.slice(stackIdx)) : null;
+      if (stacked) payeeLine = stacked.address ? `${stacked.names} ${stacked.address}` : stacked.names;
     }
     if (!payeeLine) {
       for (const line of lines) {
