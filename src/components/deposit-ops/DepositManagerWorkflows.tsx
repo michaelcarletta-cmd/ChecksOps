@@ -22,6 +22,7 @@ import {
   Shield, Settings, FileText, Package,
 } from "lucide-react";
 import { format } from "date-fns";
+import { saveFile } from "@/lib/saveFile";
 
 const fmtMoney = (n: number | null | undefined) =>
   n != null ? `$${n.toLocaleString("en-US", { minimumFractionDigits: 2 })}` : "$0.00";
@@ -520,26 +521,14 @@ function ManagerExportBundle() {
         latest_digest: digestRes.data ?? {},
       };
 
-      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `deposit-manager-bundle-${format(new Date(), "yyyy-MM-dd")}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await saveFile(JSON.stringify(bundle, null, 2), `deposit-manager-bundle-${format(new Date(), "yyyy-MM-dd")}.json`, "application/json");
 
       // Also export CSV version of queue
       const queueRows = (queueRes.data ?? []) as Record<string, unknown>[];
       if (queueRows.length > 0) {
         const keys = Object.keys(queueRows[0]);
         const csv = [keys.join(","), ...queueRows.map((r) => keys.map((k) => JSON.stringify(r[k] ?? "")).join(","))].join("\n");
-        const csvBlob = new Blob([csv], { type: "text/csv" });
-        const csvUrl = URL.createObjectURL(csvBlob);
-        const csvA = document.createElement("a");
-        csvA.href = csvUrl;
-        csvA.download = `deposit-priority-queue-${format(new Date(), "yyyy-MM-dd")}.csv`;
-        csvA.click();
-        URL.revokeObjectURL(csvUrl);
+        await saveFile(csv, `deposit-priority-queue-${format(new Date(), "yyyy-MM-dd")}.csv`, "text/csv");
       }
 
       toast({ title: "Export bundle downloaded (JSON + CSV)" });

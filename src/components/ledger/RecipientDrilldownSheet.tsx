@@ -75,8 +75,8 @@ export function RecipientDrilldownSheet({
       const { downloadReportFile } = await import("@/lib/depositedChecksExport");
       const table = recipientDrilldownTable({ recipient: name, transactions: shown, filter, search: query, rangeLabel, companyName });
       const file = reportFileName(["recipient", name, filter === "all" ? null : filter, fileRange], kind);
-      if (kind === "pdf") downloadReportFile(reportTablePdf(table), file, PDF_MIME);
-      else downloadReportFile(await reportTableXlsx(table), file, XLSX_MIME);
+      if (kind === "pdf") await downloadReportFile(reportTablePdf(table), file, PDF_MIME);
+      else await downloadReportFile(await reportTableXlsx(table), file, XLSX_MIME);
     } catch (e) {
       toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {

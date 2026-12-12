@@ -334,8 +334,8 @@ export function RevenueSummary() {
       });
       const report = revenueProfitReportHeader(header);
       const name = reportFileName(["revenue-profit", periodLabel(period).toLowerCase().replace(/\s+/g, "-"), format(now, "yyyy-MM-dd")], kind);
-      if (kind === "pdf") downloadReportFile(reportTablesPdf(tables, report), name, PDF_MIME);
-      else downloadReportFile(await reportTablesXlsx(tables, report.title), name, XLSX_MIME);
+      if (kind === "pdf") await downloadReportFile(reportTablesPdf(tables, report), name, PDF_MIME);
+      else await downloadReportFile(await reportTablesXlsx(tables, report.title), name, XLSX_MIME);
     } catch (e) {
       toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {

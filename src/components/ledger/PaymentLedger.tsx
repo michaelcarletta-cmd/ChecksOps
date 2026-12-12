@@ -26,6 +26,7 @@ import {
 } from "@/lib/payments/payrollRows";
 import { INCOMING_SOURCE_LABEL, SEND_SOURCE_LABEL, incomingLedgerRows, sendLedgerRows } from "@/lib/payments/transferFinanceRows";
 import { inRange, useIncomingTransfers, useSentPaymentLegs } from "@/hooks/useTransferFinance";
+import { saveFileOrToast } from "@/lib/saveFileOrToast";
 
 const STATUS_COLORS: Record<string, string> = {
   submitted: "text-blue-600 border-blue-500/30 bg-blue-500/10",
@@ -246,13 +247,7 @@ export function PaymentLedger() {
     });
 
     const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `payments_${format(new Date(), "yyyy-MM-dd")}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFileOrToast(csv, `payments_${format(new Date(), "yyyy-MM-dd")}.csv`, "text/csv");
   };
 
   return (

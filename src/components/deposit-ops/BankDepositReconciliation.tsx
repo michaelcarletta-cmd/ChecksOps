@@ -18,6 +18,7 @@ import {
   isBankDepositSettled,
   sumDepositAmounts,
 } from "@/lib/bankDepositGroups";
+import { saveFileOrToast } from "@/lib/saveFileOrToast";
 
 export { bankDepositDayKey, isBankDepositSettled, sumDepositAmounts };
 
@@ -289,12 +290,7 @@ export default function BankDepositReconciliation({ searchQuery = "" }: { search
                           .join(","),
                       );
                       const csv = [header, ...lines, `"TOTAL","","","","","","${displayedSum.toFixed(2)}"`].join("\n");
-                      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `bank-deposit-${g.key.replace(":", "-")}.csv`;
-                      a.click();
-                      URL.revokeObjectURL(url);
+                      saveFileOrToast(csv, `bank-deposit-${g.key.replace(":", "-")}.csv`, "text/csv");
                     }}
                   >
                     Export CSV

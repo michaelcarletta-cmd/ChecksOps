@@ -453,7 +453,7 @@ test('Revenue & Profit: one Export menu (Excel, PDF) with the shared menu, write
   assert.match(summary, /const header = \{ companyName: tenant\?\.name \?\? "", asOfLabel: `\$\{periodLabel\(period\)\} · As of \$\{format\(now, "MM\/dd\/yyyy"\)\}` \};/);
   assert.match(summary, /reportFileName\(\["revenue-profit", periodLabel\(period\)\.toLowerCase\(\)\.replace\(\/\\s\+\/g, "-"\), format\(now, "yyyy-MM-dd"\)\], kind\)/);
   assert.equal(reportFileName(['revenue-profit', 'q4-2026', '2026-12-02'], 'pdf'), 'revenue-profit-q4-2026-2026-12-02.pdf');
-  assert.match(summary, /if \(kind === "pdf"\) downloadReportFile\(reportTablesPdf\(tables, report\), name, PDF_MIME\);\n\s+else downloadReportFile\(await reportTablesXlsx\(tables, report\.title\), name, XLSX_MIME\);/);
+  assert.match(summary, /if \(kind === "pdf"\) await downloadReportFile\(reportTablesPdf\(tables, report\), name, PDF_MIME\);\n\s+else await downloadReportFile\(await reportTablesXlsx\(tables, report\.title\), name, XLSX_MIME\);/);
   // The whole report from what the screen shows, whichever tile is open: the export never reads `view`.
   const body = summary.slice(summary.indexOf('const exportReport = async'), summary.indexOf('const exportLoading'));
   assert.match(body, /parts,\n\s+revenueSources,\n\s+expenseRows,\n\s+profit: profitByFile,\n\s+formatCarrier: displayCase,/);
