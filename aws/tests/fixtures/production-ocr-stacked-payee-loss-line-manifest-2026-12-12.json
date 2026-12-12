@@ -1,0 +1,21 @@
+{
+  "workstream_id": "ocr-stacked-payee-loss-line",
+  "authorization": "Pending owner review (2026-12-12). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "OCR stacked payee and loss line (owner 2026-12-12: \"Need to fix ocr again it's not picking up the payees\", Allstate check 143106724, claim 0835918095). The check prints a cover letter above the check and stacks its payee label down the left side (\"TO THE\" / \"ORDER\" / \"OF\") with the payees to its right: FREEDOM ADJUSTMENT AND JOHN J FLOOD & ANNA FLOOD AND NEWREZ LLC ISAOA ATIMA, 4 CARLETON DR FREEHOLD NJ 07728-9261. OCR saved the payee as \"Windstorm and Hail Loss\" (from \"IN PAYMENT OF: WINDSTORM AND HAIL LOSS ON 7/18/2026\") and the carrier as \"John J Flood\" (the INSURED line), not COMPANY: ALLSTATE NEW JERSEY PROPERTY AND CASUALTY INS CO. ocr-parse.mjs: cleanPayeeLine rejects a loss or payment description (looksLikeLossDescription; a business name such as \"Fire Loss Restoration LLC\" still passes); collectStackedOrderPayee reads the stacked TO THE / ORDER / OF box, joining the name lines that end or start with And/& and keeping the address lines after them; carrierNameIsStrong marks a known carrier or a name with an insurance word (now also \"Ins Co\"). check-ocr-provider.mjs mergeCheckExtraction: a weak carrier (a bare person-like name) loses to a strong Textract carrier and is dropped when it is also a payee. The read-only production inspect runs on main be01b6e58 (2026-12-12) read live, both ALREADY_ACCEPTED, CodeSha256 v4QhBVV+4O/bZsutT3hrJepflFfhhzNhSOPbX9+YcR0= revision 86b81a34-4ce6-4ae0-acae-7825f6d27c31: ocr-parse.mjs a47929d4 (run 48988625538), the bytes the 2026-12-11 applied record put live; check-ocr-provider.mjs 34d186fb (run 48988627637), the bytes the 2026-11-06 applied record put live; this plan starts from those live bytes. REPLACE ocr-parse.mjs a47929d4 -> c3241df5; check-ocr-provider.mjs 34d186fb -> a87d8d50. ocr-parse.mjs stays first in plan order (check-ocr-provider.mjs imports carrierNameIsStrong from it). No member is added; no import is added. No SQL. The ocr-azure release-lock tree_hash is recorded from the working tree. Not accepted on staging yet. Planning only.",
+  "members": {
+    "ocr-parse.mjs": {
+      "live_sha256": "a47929d4acafd8a9caafcb096ec29fbcb42550627d4c8995604e0c0de8d4b5f2",
+      "accepted_sha256": "c3241df535113c5c07e198f37c0969f3b4c18fbceb1d6aa96dc251aa691894dd",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-ocr-payee-unit-address-applied-manifest-2026-12-11.json"
+    },
+    "check-ocr-provider.mjs": {
+      "live_sha256": "34d186fb9804a1d2d1db91b92ff07a6ee9a817216f1e9046864e33e06c4f939f",
+      "accepted_sha256": "a87d8d504e87567dcdd8ad59b58763c333979ca1777d57661eb1cce352274392",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-ocr-payee-address-split-applied-manifest-2026-11-06.json"
+    }
+  }
+}

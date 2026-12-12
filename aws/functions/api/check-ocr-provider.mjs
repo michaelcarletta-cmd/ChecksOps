@@ -3,6 +3,7 @@
  * + Azure (structured MICR and Azure-native descriptive fields).
  */
 import {
+  carrierNameIsStrong,
   cleanPayeeLine,
   digitsOnly,
   parseCheckFields,
@@ -24,6 +25,13 @@ const AZURE_PREFERRED_DESCRIPTIVE = [
   'bank_name',
   'memo',
 ];
+
+const nameKey = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const carrierPayeeText = (...lines) => lines.map((l) => nameKey(l)).filter(Boolean).join(' | ');
+const nameInText = (name, text) => {
+  const key = nameKey(name);
+  return Boolean(key) && Boolean(text) && ` ${text} `.includes(` ${key} `);
+};
 
 const present = (value) => {
   if (value == null) return false;
@@ -162,8 +170,19 @@ export const mergeCheckExtraction = ({
 
   for (const key of AZURE_PREFERRED_DESCRIPTIVE) {
     if (key === 'carrier_name') {
-      const azureCarrier = sanitizeCarrierName(supp.carrier_name);
-      const textractCarrier = sanitizeCarrierName(textractSnap.carrier_name);
+      let azureCarrier = sanitizeCarrierName(supp.carrier_name);
+      let textractCarrier = sanitizeCarrierName(textractSnap.carrier_name);
+      // A weak carrier (a bare person-like name, e.g. the insured "John J
+      // Flood") that is also a payee, or that a strong carrier contradicts, is
+      // not the carrier (owner 2026-12-12, Allstate check 143106724).
+      const payeeText = carrierPayeeText(supp.payee_line, textractSnap.payee_line);
+      if (textractCarrier && !carrierNameIsStrong(textractSnap.carrier_name) && nameInText(textractCarrier, payeeText)) {
+        textractCarrier = null;
+      }
+      if (azureCarrier && !carrierNameIsStrong(supp.carrier_name)) {
+        const textractStrong = Boolean(textractCarrier) && carrierNameIsStrong(textractSnap.carrier_name);
+        if (textractStrong || nameInText(azureCarrier, payeeText)) azureCarrier = null;
+      }
       if (azureCarrier) {
         canonical.carrier_name = azureCarrier;
         canonical.filled_from_azure.push(key);
