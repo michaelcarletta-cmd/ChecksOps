@@ -230,6 +230,7 @@ export function MortgageOpsDirectory() {
       )}
 
       <MortgageCompanyEditorDialog
+        companies={companies}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         company={editing}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase as defaultSupabase } from "@/integrations/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mortgageCompanyNameKey } from "@/lib/mortgageCompanyName";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +52,8 @@ interface Props {
   onSaved?: (saved: MortgageCompanyRecord) => void;
   /** Supabase client to use — defaults to the ChecksOps client. Pass mortgageSupabase from the Mortgage Ops portal. */
   supabaseClient?: SupabaseClient<any>;
+  /** The directory as listed; adding a name already in it asks before creating a copy. */
+  companies?: MortgageCompanyRecord[];
 }
 
 export function MortgageCompanyEditorDialog({
@@ -60,10 +63,21 @@ export function MortgageCompanyEditorDialog({
   initialName,
   onSaved,
   supabaseClient,
+  companies,
 }: Props) {
   const supabase = supabaseClient ?? defaultSupabase;
   const [form, setForm] = useState({ ...empty });
   const [saving, setSaving] = useState(false);
+  const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
+  // Another entry with the same name (not the one being edited).
+  const nameKey = mortgageCompanyNameKey(form.name);
+  const sameName = nameKey
+    ? (companies ?? []).filter((c) => c.id !== company?.id && mortgageCompanyNameKey(c.name) === nameKey)
+    : [];
+
+  useEffect(() => {
+    setDuplicateAcknowledged(false);
+  }, [open, nameKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,6 +103,10 @@ export function MortgageCompanyEditorDialog({
   const save = async () => {
     if (!form.name.trim()) {
       toast.error("Company name is required");
+      return;
+    }
+    if (sameName.length > 0 && !duplicateAcknowledged) {
+      setDuplicateAcknowledged(true);
       return;
     }
     setSaving(true);
@@ -242,12 +260,26 @@ export function MortgageCompanyEditorDialog({
             </div>
           </div>
 
+          {sameName.length > 0 && duplicateAcknowledged && (
+            <p className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-600">
+              {sameName.length === 1
+                ? "This name is already in the directory."
+                : `This name is already in the directory ${sameName.length} times.`}{" "}
+              Edit the existing entry instead of making a copy, or click{" "}
+              {company ? "Save Anyway" : "Add Anyway"} if this is a different company.
+            </p>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
               Cancel
             </Button>
             <Button onClick={save} disabled={saving}>
-              {saving ? "Saving…" : company ? "Save Changes" : "Add Company"}
+              {saving
+                ? "Saving…"
+                : sameName.length > 0 && duplicateAcknowledged
+                  ? company ? "Save Anyway" : "Add Anyway"
+                  : company ? "Save Changes" : "Add Company"}
             </Button>
           </div>
         </div>

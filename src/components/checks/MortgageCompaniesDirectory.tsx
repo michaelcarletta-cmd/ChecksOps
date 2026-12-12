@@ -8,9 +8,14 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { displayCase } from "@/lib/displayCase";
+import { mortgageCompanyNameCounts, mortgageCompanyNameKey } from "@/lib/mortgageCompanyName";
 import {
-  Building2, Mail, Phone, User, Plus, Search, Pencil, Globe, MapPin,
+  Building2, Mail, Phone, User, Plus, Search, Pencil, Globe, MapPin, Trash2,
 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   MortgageCompanyEditorDialog,
   type MortgageCompanyRecord,
@@ -28,6 +33,7 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
   const [editing, setEditing] = useState<MortgageCompanyRecord | null>(null);
   const [prefillName, setPrefillName] = useState<string | undefined>(undefined);
   const [detected, setDetected] = useState<string[]>([]);
+  const [removeTarget, setRemoveTarget] = useState<MortgageCompanyRecord | null>(null);
 
   const search = (externalSearch ?? "") || localSearch;
 
@@ -79,6 +85,29 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
         c.phone?.toLowerCase().includes(q)
     );
   }, [companies, search]);
+
+  // How many directory entries share each name (any case, spaces and punctuation ignored).
+  const nameCounts = useMemo(() => mortgageCompanyNameCounts(companies), [companies]);
+
+  // Remove deletes the company permanently (SQL 143, the same rule as Mortgage Ops > Directory),
+  // only when no claim, loss draft or check case uses it. When one does, the database refuses and
+  // nothing changes: the API answers 409 mortgage_company_in_use with "This company is used by N files".
+  const confirmRemove = async () => {
+    if (!removeTarget) return;
+    const target = removeTarget;
+    const { error } = await supabase
+      .from("mortgage_companies")
+      .delete()
+      .eq("id", target.id);
+    setRemoveTarget(null);
+    if (error) {
+      const inUse = (error as { code?: string }).code === "mortgage_company_in_use";
+      toast.error(inUse ? error.message : "Failed to remove company");
+      return;
+    }
+    toast.success(`${target.name} removed from directory`);
+    void fetchCompanies();
+  };
 
   const missing = useMemo(() => {
     const known = new Set(companies.map((c) => c.name.trim().toLowerCase()));
@@ -177,7 +206,7 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
                   <TableHead>Phone</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Address</TableHead>
-                  <TableHead className="w-[60px]" />
+                  <TableHead className="w-[96px]" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -191,6 +220,14 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
                         <div className="flex items-center gap-2">
                           <Building2 className="h-4 w-4 text-muted-foreground" />
                           {c.name}
+                          {(nameCounts.get(mortgageCompanyNameKey(c.name)) ?? 0) > 1 && (
+                            <span
+                              className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-normal text-amber-500"
+                              title="More than one directory entry has this name"
+                            >
+                              Duplicate
+                            </span>
+                          )}
                         </div>
                         {c.mortgage_site && (
                           <a
@@ -251,9 +288,21 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
                         )}
                       </TableCell>
                       <TableCell>
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(c)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          <Button variant="ghost" size="icon" onClick={() => openEdit(c)} aria-label="Edit company">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setRemoveTarget(c)}
+                            aria-label="Remove company from directory"
+                            title="Remove from directory"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -264,7 +313,29 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
         )}
       </CardContent>
 
+      <AlertDialog open={!!removeTarget} onOpenChange={(o) => !o && setRemoveTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {removeTarget?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This deletes this entry from the directory permanently. An entry that a claim, loss
+              draft or check case uses cannot be removed. You can add it again later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmRemove}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <MortgageCompanyEditorDialog
+        companies={companies}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         company={editing}
