@@ -166,3 +166,74 @@ export function fitEndorsementLayout({
 
   return measurePreset(signerCount, scaled, unit);
 }
+
+/** What the block height depends on: the signer rows, the company signature and the header. */
+export type EndorsementBlockContent = {
+  clientSignatures: ReadonlyArray<{ signature_image_url: string | null }>;
+  companySignature: { signature_image_url: string | null } | null;
+  companyName: string;
+  showPayToOrder: boolean;
+};
+
+export type EndorsementBlockMetrics = {
+  fontSize: number;
+  lineGap: number;
+  rowGap: number;
+  signatureHeight: number;
+  columns: 1 | 2;
+};
+
+/** A drawn signature image; blank or "typed:" signatures are drawn as one line of text. */
+export function isImageSignature(url: string | null | undefined): boolean {
+  return Boolean(url) && !String(url).startsWith("typed:");
+}
+
+/**
+ * Height of the endorsement block as renderDepositImage draws it and the adjuster preview
+ * shows it. A typed signature is one text line (fontSize) tall, not a signature box: counting
+ * it as signatureHeight moved the deposit image off the saved preview position.
+ */
+export function estimateEndorsementBlockHeight(
+  content: EndorsementBlockContent,
+  m: EndorsementBlockMetrics,
+): number {
+  let h = 0;
+  const hasCompanyName = Boolean((content.companyName ?? "").trim());
+  const companyLine = Math.round(m.fontSize * 1.2) + m.lineGap;
+  if (content.showPayToOrder) {
+    if (hasCompanyName) h += m.fontSize + m.lineGap + companyLine;
+    h += m.fontSize + m.rowGap;
+  }
+  const sigs = content.clientSignatures;
+  for (let i = 0; i < sigs.length; i += m.columns) {
+    const row = sigs.slice(i, i + m.columns);
+    const markHeight = row.some((s) => isImageSignature(s.signature_image_url))
+      ? m.signatureHeight
+      : m.fontSize;
+    h += m.fontSize + m.lineGap * 0.5 + markHeight + m.rowGap;
+  }
+  if (content.companySignature) {
+    if (hasCompanyName) h += companyLine;
+    h += isImageSignature(content.companySignature.signature_image_url) ? m.signatureHeight : m.fontSize;
+  }
+  return h;
+}
+
+/**
+ * Center of the endorsement block, in the same pixels as the zone, kept so the whole block
+ * stays between the zone lines. The deposit render and the adjuster preview both place the
+ * block here, so the generated image matches the saved position.
+ */
+export function endorsementBlockCenterY(
+  yPct: number,
+  zoneTopPx: number,
+  zoneHeightPx: number,
+  blockHeightPx: number,
+): number {
+  const half = blockHeightPx / 2;
+  const wanted = zoneTopPx + yPct * zoneHeightPx;
+  const lowest = zoneTopPx + zoneHeightPx - half;
+  const highest = zoneTopPx + half;
+  // A block taller than the zone keeps its top on the top line, as the render always did.
+  return Math.max(highest, Math.min(lowest, wanted));
+}
