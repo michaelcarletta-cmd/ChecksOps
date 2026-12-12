@@ -37,6 +37,7 @@ import {
   taxProfileTinStatusLabel,
   sanitizeBrowserTaxError,
 } from "@/lib/taxProfileStatus";
+import { saveFileOrToast } from "@/lib/saveFileOrToast";
 
 type TaxProfile = {
   recipient_key: string;
@@ -337,13 +338,7 @@ export function TaxSummary() {
       monthlyTotals,
       totalPaid,
     });
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `payment_reporting_summary_${year}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFileOrToast(csv, `payment_reporting_summary_${year}.csv`, "text/csv");
   };
 
   const tinStatusLabel = (r: RecipientRow) =>

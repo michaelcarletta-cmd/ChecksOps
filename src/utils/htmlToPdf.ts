@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
+import { saveFile } from "@/lib/saveFile";
 
 interface HtmlToPdfOptions {
   filename: string;
@@ -52,7 +53,8 @@ export async function htmlElementToPdf(
     yOffset += pageH;
   }
 
-  pdf.save(filename);
+  // jsPDF's own save is a browser download, which the app's web view ignores; saveFile shares it there.
+  await saveFile(new Uint8Array(pdf.output("arraybuffer")), filename, "application/pdf");
 }
 
 /**

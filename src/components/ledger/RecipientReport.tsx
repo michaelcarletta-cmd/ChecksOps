@@ -31,6 +31,7 @@ import {
 } from "@/lib/payments/recipientDrilldown";
 import { RecipientDrilldownSheet } from "./RecipientDrilldownSheet";
 import { ReportExportMenu, type ReportExportKind } from "./ReportExportMenu";
+import { saveFileOrToast } from "@/lib/saveFileOrToast";
 
 
 const TYPE_LABELS: Record<string, string> = {
@@ -273,8 +274,8 @@ export function RecipientReport() {
         companyName: tenant?.name ?? "",
       });
       const name = reportFileName(["recipient-report", fileRange], kind);
-      if (kind === "pdf") downloadReportFile(reportTablePdf(table), name, PDF_MIME);
-      else downloadReportFile(await reportTableXlsx(table), name, XLSX_MIME);
+      if (kind === "pdf") await downloadReportFile(reportTablePdf(table), name, PDF_MIME);
+      else await downloadReportFile(await reportTableXlsx(table), name, XLSX_MIME);
     } catch (e) {
       toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
@@ -292,13 +293,7 @@ export function RecipientReport() {
       r.last ? format(new Date(r.last), "yyyy-MM-dd") : "",
     ]);
     const csv = [headers, ...rs].map((row) => row.map((v) => `"${v}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `recipient_report_${format(new Date(), "yyyy-MM-dd")}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFileOrToast(csv, `recipient_report_${format(new Date(), "yyyy-MM-dd")}.csv`, "text/csv");
   };
 
   const tileTotals = useMemo(() => {

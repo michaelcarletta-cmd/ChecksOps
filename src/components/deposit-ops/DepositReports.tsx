@@ -19,6 +19,8 @@ import {
   formatReportMoney,
   type DepositedCheckSource,
 } from "@/lib/depositedChecksReport";
+import { saveFileOrToast } from "@/lib/saveFileOrToast";
+import { isNativeApp } from "@/lib/nativeApp";
 
 
 const fmtMoney = (n: number | null | undefined) =>
@@ -67,13 +69,7 @@ function exportCSV(rows: Record<string, unknown>[], filename: string) {
   if (rows.length === 0) return;
   const keys = Object.keys(rows[0]);
   const csv = [keys.join(","), ...rows.map((r) => keys.map((k) => JSON.stringify(r[k] ?? "")).join(","))].join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveFileOrToast(csv, filename, "text/csv");
 }
 
 function DailyDepositLog({ logs }: { logs: Record<string, unknown>[] }) {
@@ -85,9 +81,12 @@ function DailyDepositLog({ logs }: { logs: Record<string, unknown>[] }) {
             <FileText className="h-4 w-4" />Daily Deposit Log
           </CardTitle>
           <div className="flex gap-1">
-            <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => window.print()}>
-              <Printer className="h-3 w-3 mr-1" />Print
-            </Button>
+            {/* window.print() does nothing in the app's web view; there the CSV share sheet offers Print. */}
+            {!isNativeApp() && (
+              <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => window.print()}>
+                <Printer className="h-3 w-3 mr-1" />Print
+              </Button>
+            )}
             <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => exportCSV(logs, `deposit-log-${format(new Date(), "yyyy-MM-dd")}.csv`)}>
               <Download className="h-3 w-3 mr-1" />CSV
             </Button>
@@ -204,9 +203,9 @@ function DepositedChecksReport() {
     try {
       const { depositedChecksPdf, depositedChecksXlsx, downloadReportFile } = await import("@/lib/depositedChecksExport");
       if (kind === "pdf") {
-        downloadReportFile(depositedChecksPdf(rows, title, tenant?.name ?? ""), `${fileBase}.pdf`, "application/pdf");
+        await downloadReportFile(depositedChecksPdf(rows, title, tenant?.name ?? ""), `${fileBase}.pdf`, "application/pdf");
       } else {
-        downloadReportFile(
+        await downloadReportFile(
           await depositedChecksXlsx(rows, title),
           `${fileBase}.xlsx`,
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

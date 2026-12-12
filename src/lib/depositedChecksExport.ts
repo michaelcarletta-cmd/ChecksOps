@@ -8,6 +8,7 @@
  */
 import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
+import { saveFile } from "./saveFile.ts";
 import {
   DEPOSITED_CHECKS_COLUMNS,
   depositedChecksSheetRows,
@@ -99,12 +100,10 @@ export function depositedChecksPdf(rows: DepositedCheckRow[], title: string, com
   return new Uint8Array(doc.output("arraybuffer"));
 }
 
-/** Browser download of report bytes. */
-export function downloadReportFile(bytes: Uint8Array, filename: string, type: string) {
-  const url = URL.createObjectURL(new Blob([bytes], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+/**
+ * Save report bytes: a browser download on the website, the share sheet in the app (lib/saveFile.ts).
+ * Await it so a failure in the app reaches the caller's error toast.
+ */
+export function downloadReportFile(bytes: Uint8Array, filename: string, type: string): Promise<void> {
+  return saveFile(bytes, filename, type);
 }

@@ -129,8 +129,8 @@ export default function OutstandingClaimsPanel({
         partnerFilterLabel,
       });
       const name = reportFileName(["outstanding-claims", format(now, "yyyy-MM-dd")], kind);
-      if (kind === "pdf") downloadReportFile(reportTablePdf(table), name, PDF_MIME);
-      else downloadReportFile(await reportTableXlsx(table), name, XLSX_MIME);
+      if (kind === "pdf") await downloadReportFile(reportTablePdf(table), name, PDF_MIME);
+      else await downloadReportFile(await reportTableXlsx(table), name, XLSX_MIME);
     } catch (e) {
       toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
