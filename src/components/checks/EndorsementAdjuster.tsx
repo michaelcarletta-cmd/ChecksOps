@@ -20,7 +20,13 @@ import {
   DEFAULT_ENDORSEMENT_OVERRIDE,
   EndorsementOverride,
 } from "@/lib/endorsementLayout";
-import { endorsementPixelUnit, fitEndorsementLayout } from "@/lib/endorsementFit";
+import {
+  endorsementBlockCenterY,
+  endorsementPixelUnit,
+  estimateEndorsementBlockHeight,
+  fitEndorsementLayout,
+  isImageSignature,
+} from "@/lib/endorsementFit";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ENDORSEMENT_RENDERER_VERSION,
@@ -350,6 +356,19 @@ export function EndorsementAdjuster({
     });
   }, [imageHeight, override.scale, renderableSignerCount]);
 
+  // Block height in image pixels, as renderDepositImage measures it. The preview
+  // places the block with the same clamp as the render (endorsementBlockCenterY),
+  // so the saved position is where the deposit image puts it.
+  const blockHeightImgPx = estimateEndorsementBlockHeight(
+    {
+      clientSignatures: clientEndorsements,
+      companySignature: companyEndorsement,
+      companyName,
+      showPayToOrder: override.showPayToOrder,
+    },
+    previewLayout,
+  );
+
   // --- Smooth pointer-offset drag -------------------------------------------
   const beginDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -364,8 +383,13 @@ export function EndorsementAdjuster({
     // Pointer offset from block center, expressed in the same normalized
     // coordinate spaces as the override — so drag doesn't jump on grab.
     const currentCenterXPx = overrideRef.current.xPct * rect.width;
-    const currentCenterYPx =
-      safeZoneTopPx + overrideRef.current.yPct * safeZoneHeightPx;
+    // The center as shown (clamped like the render), so grabbing never jumps.
+    const currentCenterYPx = endorsementBlockCenterY(
+      overrideRef.current.yPct,
+      safeZoneTopPx,
+      safeZoneHeightPx,
+      blockHeightImgPx * (imageWidth > 0 ? rect.width / imageWidth : 1),
+    );
     const pointerXPx = e.clientX - rect.left;
     const pointerYPx = e.clientY - rect.top;
     dragOffsetRef.current = {
@@ -769,7 +793,12 @@ export function EndorsementAdjuster({
   }
 
   const centerXPx = override.xPct * containerWidthPx;
-  const centerYPx = safeZoneTopPx + override.yPct * safeZoneHeightPx;
+  const centerYPx = endorsementBlockCenterY(
+    override.yPct,
+    safeZoneTopPx,
+    safeZoneHeightPx,
+    blockHeightImgPx * displayScale,
+  );
 
   const statusColor =
     status === "failed"
@@ -971,7 +1000,7 @@ export function EndorsementAdjuster({
                   <div style={{ fontSize: byLineFontPx, fontWeight: 700, marginBottom: lineGapPx * 0.5 }}>
                     {e.payee_name}
                   </div>
-                  {e.signature_image_url && !e.signature_image_url.startsWith("typed:") ? (
+                  {isImageSignature(e.signature_image_url) ? (
                     <img
                       src={e.signature_image_url}
                       alt={`${displayCase(e.payee_name)} signature`}
@@ -1010,7 +1039,7 @@ export function EndorsementAdjuster({
                   {companyName}
                 </div>
               )}
-              {companyEndorsement.signature_image_url?.startsWith("typed:") ? (
+              {!isImageSignature(companyEndorsement.signature_image_url) ? (
                 <div
                   style={{
                     fontSize: byLineFontPx,
@@ -1018,7 +1047,11 @@ export function EndorsementAdjuster({
                     fontFamily: SIGNATURE_FONT_FAMILY,
                   }}
                 >
-                  {companyName || companyEndorsement.signature_image_url.slice(6) || companyEndorsement.payee_name}
+                  {companyName ||
+                    (companyEndorsement.signature_image_url?.startsWith("typed:")
+                      ? companyEndorsement.signature_image_url.slice(6)
+                      : "") ||
+                    companyEndorsement.payee_name}
                 </div>
               ) : (
                 <img

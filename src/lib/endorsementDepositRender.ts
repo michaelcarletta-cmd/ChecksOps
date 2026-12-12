@@ -9,12 +9,19 @@
  */
 import { clampEndorsementOverride } from "./endorsementLayout.ts";
 import type { EndorsementOverride } from "./endorsementLayout.ts";
-import { endorsementPixelUnit, fitEndorsementLayout } from "./endorsementFit.ts";
+import {
+  endorsementBlockCenterY,
+  endorsementPixelUnit,
+  estimateEndorsementBlockHeight,
+  fitEndorsementLayout,
+} from "./endorsementFit.ts";
 import { normalizeBlobToCheckAltCanvas } from "./checkaltImageCompliance.ts";
 import { SIGNATURE_FONT_FAMILY, ensureSignatureFontLoaded } from "./signatureFont.ts";
 
 // canvas-v3: layout presets scale with the back image height (owner 2026-12-11).
-export const ENDORSEMENT_RENDERER_VERSION = "canvas-v3";
+// canvas-v4: block height and placement shared with the adjuster preview
+// (endorsementFit.ts), so the deposit image lands where the position was saved.
+export const ENDORSEMENT_RENDERER_VERSION = "canvas-v4";
 
 // Must match constants in EndorsementAdjuster.tsx preview.
 export const ZONE_TOP_PCT = 0.15;
@@ -311,33 +318,6 @@ async function drawEndorsementBlock(
   }
 }
 
-function estimateBlockHeight(
-  input: DepositRenderInput,
-  fontSize: number,
-  lineGap: number,
-  rowGap: number,
-  sigHeight: number,
-  columns: 1 | 2,
-  showPayToOrder: boolean,
-): number {
-  let h = 0;
-  const hasCompanyName = Boolean((input.companyName ?? "").trim());
-  if (showPayToOrder) {
-    if (hasCompanyName) {
-      h += fontSize + lineGap;
-      h += Math.round(fontSize * 1.2) + lineGap;
-    }
-    h += fontSize + rowGap;
-  }
-  const rows = Math.ceil(input.clientSignatures.length / columns) || 0;
-  h += rows * (fontSize + lineGap * 0.5 + sigHeight + rowGap);
-  if (input.companySignature) {
-    if (hasCompanyName) h += Math.round(fontSize * 1.2) + lineGap;
-    h += sigHeight;
-  }
-  return h;
-}
-
 /**
  * Flattens the back-of-check + endorsements into a JPEG blob. Caller uploads
  * the returned blob to storage — this function does no network writes.
@@ -418,26 +398,27 @@ export async function renderDepositImage(
         outH * 0.1,
       ) * signatureScale,
   };
-  const blockHeight = estimateBlockHeight(
-    input,
-    preset.fontSize,
-    preset.lineGap,
-    preset.rowGap,
-    preset.signatureHeight,
-    preset.columns,
-    override.showPayToOrder,
+  const blockHeight = estimateEndorsementBlockHeight(
+    {
+      clientSignatures: input.clientSignatures,
+      companySignature: input.companySignature,
+      companyName: input.companyName,
+      showPayToOrder: override.showPayToOrder,
+    },
+    preset,
   );
 
   // Convert normalized coords to output pixels — X is full-image, Y is safe-zone-relative.
   const safeZoneTopPx = ZONE_TOP_PCT * outH;
   const safeZoneHeightPx = (ZONE_BOTTOM_PCT - ZONE_TOP_PCT) * outH;
   const centerX = override.xPct * outW;
-  let centerY = safeZoneTopPx + override.yPct * safeZoneHeightPx;
-
-  // Clamp so the rotated block bounding-box stays inside the safe zone.
-  const safeZoneBottomPx = ZONE_BOTTOM_PCT * outH;
-  const halfH = blockHeight / 2;
-  centerY = Math.max(safeZoneTopPx + halfH, Math.min(safeZoneBottomPx - halfH, centerY));
+  // Kept inside the safe zone; the adjuster preview uses the same function.
+  const centerY = endorsementBlockCenterY(
+    override.yPct,
+    safeZoneTopPx,
+    safeZoneHeightPx,
+    blockHeight,
+  );
 
   ctx.save();
   ctx.translate(centerX, centerY);

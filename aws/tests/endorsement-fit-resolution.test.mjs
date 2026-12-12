@@ -55,5 +55,5 @@ test('the adjuster preview and the deposit render both pass the image height', (
   assert.match(render, /imageHeightPx: natH,/);
   assert.match(adjuster, /20 \* endorsementPixelUnit\(imageHeight\)/);
   assert.match(render, /20 \* endorsementPixelUnit\(natH\) \* naturalToOutputScale/);
-  assert.match(render, /ENDORSEMENT_RENDERER_VERSION = "canvas-v3"/);
+  assert.match(render, /ENDORSEMENT_RENDERER_VERSION = "canvas-v4"/);
 });
