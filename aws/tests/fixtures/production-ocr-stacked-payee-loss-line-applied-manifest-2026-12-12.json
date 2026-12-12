@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-ocr-stacked-payee-loss-line-applied",
+  "authorization": "Record only (2026-12-12): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "OCR stacked payee and loss line (#2366) applied to production 2026-12-12, two guarded overlay runs in plan order, from main d0a06486334aa9063fb2fa3b0a346b7842ba0e0e, on the owner's words \"Yes\" to \"Do you want me to deploy it to production now?\". Staging (checksops-staging-api, main d0a06486, the merge of #2366): ocr-parse.mjs inspect run 48990871159 (a47929d4 live), apply run 48990965449 (public staging smoke passed), re-inspect run 48991226487 (c3241df5 live); check-ocr-provider.mjs inspect run 48991051436 (34d186fb live), apply run 48991144315 (public staging smoke passed), re-inspect run 48991233509 (a87d8d50 live). ocr-parse.mjs REPLACE a47929d4 -> c3241df5: owner \"DEPLOY ocr-parse.mjs TO PRODUCTION\" (the workflow's approval phrase for this member, passed on the owner's \"Yes\"). Production preflight inspect run 48991491241 READY (live a47929d4, CodeSha256 v4QhBVV+4O/bZsutT3hrJepflFfhhzNhSOPbX9+YcR0=, RevisionId 86b81a34-4ce6-4ae0-acae-7825f6d27c31); production apply run 48991597474 (job 150687206182) with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48990965449, VERIFIED by the apply run's verify step. check-ocr-provider.mjs REPLACE 34d186fb -> a87d8d50: owner \"DEPLOY check-ocr-provider.mjs TO PRODUCTION\" (passed the same way). Production preflight inspect run 48991724220 READY (live 34d186fb, CodeSha256 8C6ZQxOABPjJrwd7C5BjBRMkxf54GOGAvMeqQ7mEoVY=, RevisionId 9630c886-cc99-4a95-addd-ae3263f3df08); production apply run 48991843009 (job 150687986753) with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48991144315, VERIFIED by the apply run's verify step. Production re-inspect runs 48991951661 (ocr-parse.mjs c3241df5) and 48991959984 (check-ocr-provider.mjs a87d8d50), both ALREADY_ACCEPTED, CodeSha256 h+Ub9tLDdaNXtGLPxIRL8k6pU7GCy76izDDJhmOKjhs=, RevisionId dea54568-002a-4135-a4e2-479299f356fb. The runs replaced ocr-parse.mjs and check-ocr-provider.mjs only; index.mjs and ocr.mjs are untouched. No SQL hold. Not verified by this record: a hands-on OCR of check 143106724 (or another stacked TO THE / ORDER / OF check) on staging or production (the owner did not report one). The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-apply state.",
+  "members": {
+    "ocr-parse.mjs": {
+      "live_sha256": "c3241df535113c5c07e198f37c0969f3b4c18fbceb1d6aa96dc251aa691894dd",
+      "accepted_sha256": "c3241df535113c5c07e198f37c0969f3b4c18fbceb1d6aa96dc251aa691894dd",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-ocr-stacked-payee-loss-line-manifest-2026-12-12.json"
+    },
+    "check-ocr-provider.mjs": {
+      "live_sha256": "a87d8d504e87567dcdd8ad59b58763c333979ca1777d57661eb1cce352274392",
+      "accepted_sha256": "a87d8d504e87567dcdd8ad59b58763c333979ca1777d57661eb1cce352274392",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-ocr-stacked-payee-loss-line-manifest-2026-12-12.json"
+    }
+  }
+}
