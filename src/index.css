@@ -740,6 +740,9 @@ html.native-app {
   --app-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
+  /* Nothing wider than the screen can scroll or show past its right edge. Set on <html> only, so it
+     applies to the viewport and body stays the scroller (sticky headers keep working). */
+  overflow-x: hidden;
 }
 
 /* No rubber-band bounce, and no page scroll when the screen's content fits. */
@@ -917,10 +920,13 @@ html.native-app [role="checkbox"][data-state="checked"] > span {
 }
 
 /* The app's launch screen and Face ID lock (components/NativeAppGate.tsx, app only): black, with
-   the logo coming up out of the dark. Reduced motion is handled by the html.native-app rule above. */
+   the logo coming into focus out of a haze, at its own size the whole time (owner 2026-12-12: "fade
+   in from a hazy ChecksOps logo to the full logo", no jump). Reduced motion is handled by the html.native-app rule above. */
 html.native-app .native-launch-curtain {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
   z-index: 2147483000;
   display: flex;
   flex-direction: column;
@@ -940,7 +946,7 @@ html.native-app .native-launch-logo {
   width: min(64vw, 320px);
   height: auto;
   user-select: none;
-  animation: native-logo-rise 1400ms cubic-bezier(0.33, 1, 0.68, 1) 200ms backwards;
+  animation: native-logo-haze 1600ms cubic-bezier(0.33, 1, 0.68, 1) 150ms backwards;
 }
 html.native-app .native-launch-actions {
   display: flex;
@@ -952,4 +958,10 @@ html.native-app .native-launch-actions {
 @keyframes native-logo-rise {
   from { opacity: 0; scale: 0.94; filter: brightness(0.2); }
   to { opacity: 1; scale: 1; filter: brightness(1); }
+}
+/* Hazy to sharp: blur and dim clear together; no scale, so the logo never changes size. */
+@keyframes native-logo-haze {
+  0% { opacity: 0; filter: blur(14px) brightness(0.35); }
+  35% { opacity: 0.55; filter: blur(9px) brightness(0.55); }
+  100% { opacity: 1; filter: blur(0) brightness(1); }
 }

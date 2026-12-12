@@ -96,6 +96,16 @@ test('the gate: website renders nothing; restored session locks, a fresh sign-in
   const css = read('src/index.css');
   assert.match(css, /html\.native-app \.native-launch-curtain \{[^}]*background: #000;/);
   assert.match(css, /@keyframes native-logo-rise \{\s*from \{ opacity: 0;/);
+  // The logo comes into focus out of a haze and never changes size (owner 2026-12-12).
+  assert.match(css, /html\.native-app \.native-launch-logo \{[^}]*animation: native-logo-haze 1600ms [^;]* backwards;/);
+  const hazeAt = css.indexOf('@keyframes native-logo-haze');
+  const haze = css.slice(hazeAt, css.indexOf('\n}\n', hazeAt) + 2);
+  assert.match(haze, /0% \{ opacity: 0; filter: blur\(14px\) brightness\(0\.35\); \}/);
+  assert.match(haze, /100% \{ opacity: 1; filter: blur\(0\) brightness\(1\); \}/);
+  assert.doesNotMatch(haze, /scale|transform/, 'no size change');
+  // The curtain covers the whole screen, and the page cannot sit wider than it.
+  assert.match(css, /html\.native-app \.native-launch-curtain \{[^}]*width: 100vw;\s*height: 100dvh;/);
+  assert.match(css, /html\.native-app \{[^}]*overflow-x: hidden;/);
 });
 
 test('the app shell: plugins wired on iOS and Android, Face ID text, black start', () => {
