@@ -234,7 +234,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-03
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql176-push-notification-outbox-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql176-production-apply"\]/);
-  assert.match(rows, /sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190\)/);
+  assert.match(rows, /sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql176-executor.test.mjs', 'aws/tests/release-sql176-production-apply.test.mjs', 'aws/tests/sql176-push-notification-outbox-pg.test.mjs']) {
@@ -271,7 +271,17 @@ test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one t
   assert.deepEqual(sql181.functions.map((f) => f.identity).filter((f) => FUNCTIONS.includes(f)), ['public.aws_push_outbox_claim(integer)']);
   assert.ok(!sql181.tables.some((t) => t.name === 'public.push_outbox'));
   for (const tr of spec.triggers) assert.ok(!(sql181.triggers || []).some((t) => t.name === tr.name), tr.name);
-  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY && k !== 'sql180' && k !== 'sql181')) {
+  // SQL 191 (SQL 181's scan replaced) requires push_outbox, aws_push_enqueue and aws_push_money_text and defines none of
+  // SQL 176's objects; it supersedes SQL 181, not SQL 176.
+  const sql191 = RELEASE_SQL_SPECS.sql191;
+  assert.deepEqual(sql191.supersedes, ['sql181']);
+  assert.deepEqual(sql191.functions.map((f) => f.identity).filter((f) => FUNCTIONS.includes(f)), []);
+  assert.equal(sql191.tables, undefined);
+  assert.equal(sql191.triggers, undefined);
+  for (const name of ['public.push_outbox', 'public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)', 'public.aws_push_money_text(bigint)']) {
+    assert.ok(sql191.prerequisites.includes(name), name);
+  }
+  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY && k !== 'sql180' && k !== 'sql181' && k !== 'sql191')) {
     const other = JSON.stringify(RELEASE_SQL_SPECS[key]);
     for (const name of ['push_outbox', ...FUNCTIONS.map((f) => /^public\.([a-z_]+)\(/.exec(f)[1]), ...spec.triggers.map((tr) => tr.name)]) {
       assert.ok(!other.includes(name), `${key} ${name}`);
@@ -308,7 +318,7 @@ test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one t
   assert.match(runbook, /the tool's own read-only inspect on the runner\n\s+\(`node scripts\/deployment-guard\/sql176-push-notification-outbox-production-apply\.mjs --inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql176` \|/);
-  assert.match(oneShot, /`sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`\) \|/);
+  assert.match(oneShot, /`sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql176-push-notification-outbox-production-apply\.mjs --inspect/);
 });
 

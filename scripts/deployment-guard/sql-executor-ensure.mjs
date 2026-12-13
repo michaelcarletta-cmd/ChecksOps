@@ -162,6 +162,7 @@ export const EXECUTOR_PACK_MEMBERS = Object.freeze([
   ['aws/workflows/sql/188_loss_draft_add_document.sql', 'sql/188_loss_draft_add_document.sql'],
   ['aws/workflows/sql/189_internal_check_messages_owner_only.sql', 'sql/189_internal_check_messages_owner_only.sql'],
   ['aws/workflows/sql/190_check_access_non_partner.sql', 'sql/190_check_access_non_partner.sql'],
+  ['aws/workflows/sql/191_push_outstanding_from_deposit.sql', 'sql/191_push_outstanding_from_deposit.sql'],
   ['aws/functions/api/rds-global-bundle.pem', 'rds-global-bundle.pem'],
   ['scripts/deployment-guard/lib/sql-apply.mjs', 'lib/sql-apply.mjs'],
   ['scripts/deployment-guard/lib/sql-executor-auth.mjs', 'lib/sql-executor-auth.mjs'],

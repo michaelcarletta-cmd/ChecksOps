@@ -4581,6 +4581,36 @@ export const AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER = Object.freeze({
   ]),
 });
 
+// Outstanding reminders from the deposit staging pin: SQL 191 (owner 2026-12-13: "For the outstanding checks
+// notifications for that 30 days of an outstanding check should not begin until after a check is deposited. that is when
+// the 30 days starts, not the date of issuance"). SQL 181's aws_push_outstanding_scan(timestamptz) replaced in place
+// (same signature, attributes, owner and owner-only grant): its clock is the claim's newest deposit
+// (check_intake_items.deposited_at, else deposit_items.cleared_at), a claim with no deposited check is not reminded, and
+// a claim reminded in the last 29 days is not reminded again. Predecessor SQL 181; supersedes SQL 181
+// (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
+// (ops/production-sql-191-apply.md).
+export const AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT = Object.freeze({
+  key: 'sql191',
+  filename: 'aws/workflows/sql/191_push_outstanding_from_deposit.sql',
+  migration_id: '191_push_outstanding_from_deposit',
+  // The commit that last authored the file bytes.
+  commit: '286eba6e241a48196b08d6f60453cf0900013d74',
+  source_sha256: '4ee3d7bf52097eb2ad4af7502518edbfbfaa00d752e6881f42d076aa9344a937',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql191', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '2920924f7aba57c384705b5f91fbd401e80c42f2c2431d11f3510c1cd0ac9524',
+  // Code-derived: releaseSupersededIntendedHash('sql181', SQL 181's bytes, 'sql191', these bytes): SQL 181's intended
+  // state with aws_push_outstanding_scan as these bytes render it; re-derived by the tests. After SQL 191, SQL 181 counts
+  // as applied only when every other object of its own still matches. SQL 181's own value for SQL 176 is not changed.
+  superseded_intended_sha256: Object.freeze({ sql181: '55248ff193df53776920fd6fb0341a2ba4304ec7b0cafa7fbbfda5b1b1ce7057' }),
+  // The one function the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_push_outstanding_scan(timestamp with time zone)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4679,6 +4709,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql188: AUTHORIZED_SQL188_LOSS_DRAFT_ADD_DOCUMENT,
   sql189: AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY,
   sql190: AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER,
+  sql191: AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4695,7 +4726,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

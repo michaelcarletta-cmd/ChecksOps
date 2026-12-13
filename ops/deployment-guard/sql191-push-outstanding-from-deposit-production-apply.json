@@ -1,0 +1,66 @@
+{
+  "id": "sql191-push-outstanding-from-deposit-production-apply",
+  "migration": "sql191",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/191_push_outstanding_from_deposit.sql",
+  "migration_id": "191_push_outstanding_from_deposit",
+  "staging_pin_commit": "286eba6e241a48196b08d6f60453cf0900013d74",
+  "source_sha256": "4ee3d7bf52097eb2ad4af7502518edbfbfaa00d752e6881f42d076aa9344a937",
+  "function_identities": [
+    "public.aws_push_outstanding_scan(timestamp with time zone)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "2920924f7aba57c384705b5f91fbd401e80c42f2c2431d11f3510c1cd0ac9524",
+  "authorization_phrase": "REMIND_FROM_DEPOSIT",
+  "predecessors": [
+    "sql181"
+  ],
+  "order_note": "Predecessor SQL 181; supersedes SQL 181 (owner 2026-12-13, \"For the outstanding checks notifications for that 30 days of an outstanding check should not begin until after a check is deposited. that is when the 30 days starts, not the date of issuance\"). SQL 191 replaces SQL 181's public.aws_push_outstanding_scan(timestamptz) in place with SQL 181's signature, result and attributes (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off; owner EXECUTE only): the clock is the claim's newest deposit (check_intake_items.deposited_at, else deposit_items.cleared_at) instead of its newest upload (created_at), a claim with no deposited check is not reminded, a newer check not yet deposited does not restart the count, and a claim already reminded in the last 29 days (push_outbox, source_table claims, source_event outstanding:<owning company>:...) is not reminded again. No other release migration but SQL 181 defines it. The engine refuses SQL 191 (predecessors_applied) unless SQL 181 reads applied; after SQL 191, SQL 181 counts as applied only while push_outstanding_runs, aws_push_claim_customer, aws_push_outstanding_daily and aws_push_outbox_claim are as SQL 181 left them and the scan is SQL 191's (staging pin superseded_intended_sha256.sql181 55248ff193df53776920fd6fb0341a2ba4304ec7b0cafa7fbbfda5b1b1ce7057: SQL 181's intended state with the scan as SQL 191 renders it; SQL 181's own intended value 8878de7d0425ccbee9ba0361eec79dd41d6cdaf7660100401bd5108a468d7a19 names SQL 181's scan). SQL 176 still reads applied through SQL 181's own superseded value (2cb3c799d8427c816b8f549f6d7baadd7d664ff52d761650927652c2057f34c0), which SQL 191 does not change. No refuse_after is added to SQL 181: re-running SQL 181 only puts back the upload clock until SQL 191 is re-run. The file refuses (55000) sql191_prerequisite_missing (SQL 181 not applied, or a table or column it reads). The applying login must own the replaced function (functions_owned_by_login) and reach device_push_tokens, tenant_users, tenants, claims, check_intake_items, check_payees, shared_checks, claim_settlements and deposit_items as the definer's owner past RLS (definer_can_write_relations). Expected pre-state in both environments (SQL 181 applied): the scan as SQL 181 left it (release sql191 v1: 96e7c980ff255c508ba5e74c448ca392985510ec1abef0cdfaac4739b328bcc4, releaseStateHash('sql191', { functions: SQL 181's scan }), derived from SQL 181's bytes and read back on PostgreSQL 16 by aws/tests/release-sql191-executor.test.mjs). The fingerprint is the catalog only, never a row. No API, Lambda or SPA change is part of this pin: the push sender and the daily gate are unchanged.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql191-push-outstanding-from-deposit-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql191-push-outstanding-from-deposit",
+    "one_shot_migration": "sql191",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-191-apply.md",
+    "tests": [
+      "aws/tests/release-sql191-executor.test.mjs",
+      "aws/tests/release-sql191-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql191-push-outstanding-from-deposit-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 191: sql191-push-outstanding-from-deposit-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql191-push-outstanding-from-deposit); production-sql-one-shot.mjs --migration sql191. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the scan's attributes, body and ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 191 yet. Expected: prerequisites_missing [], predecessors { sql181: true }, aws_push_outstanding_scan(timestamp with time zone) as SQL 181 left it (state different), the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql191: 96e7c980ff255c508ba5e74c448ca392985510ec1abef0cdfaac4739b328bcc4 (derived from SQL 181's bytes, read back on PostgreSQL 16 by aws/tests/release-sql191-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a scan body other than SQL 181's), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "2920924f7aba57c384705b5f91fbd401e80c42f2c2431d11f3510c1cd0ac9524",
+    "note": "aws_push_outstanding_scan(timestamp with time zone) as the file defines it (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off, RETURNS integer; owner EXECUTE only): the clock is the claim's newest deposit, no reminder without a deposit, at most one reminder per claim and company in 29 days. SQL 181's table and its other functions, SQL 176's outbox and SQL 180's functions unchanged. No table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql191', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 2920924f7aba57c384705b5f91fbd401e80c42f2c2431d11f3510c1cd0ac9524."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 191 (choice sql191-push-outstanding-from-deposit) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql191-push-outstanding-from-deposit-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
