@@ -34,7 +34,7 @@ value (`2cb3c799d8427c816b8f549f6d7baadd7d664ff52d761650927652c2057f34c0`), whic
 refuse-after marker is added to SQL 181: re-running SQL 181 after SQL 191 only puts back the upload clock until SQL 191
 is re-run.
 
-**Status:** applied in staging (wave 83, 2026-12-13, apply run 49135880412); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `05ce9155-2b82-4875-af8b-ef18503740a7`, 2026-12-13) by the owner-reviewed pin change; not applied in production.
+**Status:** applied in staging (wave 83, 2026-12-13, apply run 49135880412); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `05ce9155-2b82-4875-af8b-ef18503740a7`, 2026-12-13) by the owner-reviewed pin change; applied to production (2026-12-13); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-13).** Run 49130866005 (main `df09b444`, after executor inspect run 49129987464, which read
 the live executor `y93eeZdlCZVTE/Wotb5slPoUfwUmCPSyKPaG07dF3xg=` without main's package (it adds only
@@ -72,6 +72,34 @@ Recorded in the production pin (`production_inspect`, `expected_live_definition_
 owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Yes" to "Should I open
 the SQL 191 production pin PR (execute: true, phrase REMIND_FROM_DEPOSIT)?". The apply is a separate run after that change
 is merged, with the owner's words for that run (authorization phrase `REMIND_FROM_DEPOSIT`).
+
+**Production apply (2026-12-13).** After the pin change (#2371, merged to main as `12cf6f43` on the owner's "Merge 2371"),
+transfer run 49163313523 (`sql53-temporary-transfer.yml`) staged main `12cf6f43` (tarball sha256
+`356d1fbbd276ed4ed43d24fcf9eac7015538a80cc0a823368ea1fe047a4f2854`, checked by `sha256sum -c` on the runner before each
+command; `SOURCE_COMMIT` matched). One-shot `--phase inspect` (SSM `71d282ed-6193-4b87-8325-2534e04125b9`, Success,
+21:03:16Z to 21:03:27Z, run `13767e53-1d36-46e8-b189-d53586b66390`, under the owner's "start the transfer run for main
+12cf6f43 and then the read-only check for SQL 191"): steps pin, source, inspect and contracts ok, live `96e7c980…`
+(`live_matches_expected` true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`);
+nothing written. The runner was started from stopped for it at 21:02:45Z and stopped again (21:03:57Z). An Amazon
+Inspector setup command (`AmazonInspector2-ConfigureInspectorSsmPluginLinux`, `eabe28c9…`) was then found queued for the
+stopped runner; on the owner's "Wait" the apply waited until it had timed out (read at 22:15:51Z).
+
+The owner's words for the run: "Run the SQL 191 production apply" (passed verbatim as the approval statement,
+`--approval-scope sql191`, workstream `prod-sql191-push-outstanding-from-deposit-20261213`). Runner: found stopped with no
+command pending or in progress, started at 22:16:04Z, stopped afterwards with no command queued (read as stopped at
+22:17:25Z). One-shot `--phase apply` (SSM `2ccc00c9-73a8-42ef-8be1-877640a3c061`, AWS-RunShellScript,
+2026-12-13T22:16:41Z to 22:16:56Z, Success, run `74dd395e-27f6-4356-83c5-f818c23b5128`, one_use_id
+`sql191-prod-c9e21eaa-8b5b-4fc0-88da-cf1ce1ed17a9`): all 11 steps ok; its inspect step read live `96e7c980…`; contracts
+claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok; receipt `96e7c980…` →
+`2920924f7aba57c384705b5f91fbd401e80c42f2c2431d11f3510c1cd0ac9524` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `aws_push_outstanding_scan(timestamp with time zone)` intended
+(owner EXECUTE only). No separate read-only `--inspect` was run afterwards.
+
+SSM returned the apply command's whole output (23911 characters, under the 24000-character limit; sha256
+`86a155c26c849de2642474ea6321b5b34f4b3ae0af53a2e70c3ba58db1ed8bd9`). The pin's `applied` is `details.applied`
+unchanged, with `source_staged_by`, the two SSM command ids, `steps`, `manifest_sha256`, `migration_source_sha256` and
+an `operator_note` added. `execute` is false again. Not verified: no outstanding-funds scan or reminder was run or
+observed in production after the apply; the owner had not reported a production acceptance when this was recorded.
 
 ## Fingerprint
 
