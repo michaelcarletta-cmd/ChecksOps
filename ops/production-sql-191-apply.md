@@ -34,7 +34,19 @@ value (`2cb3c799d8427c816b8f549f6d7baadd7d664ff52d761650927652c2057f34c0`), whic
 refuse-after marker is added to SQL 181: re-running SQL 181 after SQL 191 only puts back the upload clock until SQL 191
 is re-run.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 83); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-13).** Run 49130866005 (main `df09b444`, after executor inspect run 49129987464, which read
+the live executor `y93eeZdlCZVTE/Wotb5slPoUfwUmCPSyKPaG07dF3xg=` without main's package (it adds only
+`sql/191_push_outstanding_from_deposit.sql`, no collisions), and executor deploy run 49130511858, which left it at
+`jtFyYS6BY669lfxISd3+MkBnk6Pt+RCD5rvlbFtTFK4=`), under the owner's "Yes" to "Should I start the staging steps for SQL 191
+(refresh, then a read-only check)?": `already_applied` false, `precondition_failures` `[]`, SQL 181's
+`aws_push_outstanding_scan` in place. Live `96e7c980ff255c508ba5e74c448ca392985510ec1abef0cdfaac4739b328bcc4`, equal to the derived pre-state (below); intended
+`2920924f7aba57c384705b5f91fbd401e80c42f2c2431d11f3510c1cd0ac9524`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 83) under the owner's "Yes" to "Should I open the staging pin PR
+(execute: true) for SQL 191?" (recorded with wave 83 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is
+a separate run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending;
+production's own `aws_push_outstanding_scan` has not been read for SQL 191.
 
 ## Fingerprint
 
