@@ -168,7 +168,8 @@ test('pin: SQL 182 staging-authorized from its read-live, code-derived, selectab
   // Under aws/ only SQL 181 (which reads it) names the column; the Supabase migration that first defined it is the source.
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   assert.deepEqual(sqlFiles.filter((f) => f !== PINS[KEY].filename && /\bsupplement_expected\b/.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))),
-    ['aws/workflows/sql/181_push_outstanding_reminders.sql', 'supabase/migrations/20260607000000_claim_check_tracking.sql']);
+    ['aws/workflows/sql/181_push_outstanding_reminders.sql', 'aws/workflows/sql/191_push_outstanding_from_deposit.sql',
+      'supabase/migrations/20260607000000_claim_check_tracking.sql']);
   assert.match(fs.readFileSync(path.join(ROOT, 'supabase/migrations/20260607000000_claim_check_tracking.sql'), 'utf8'),
     /ADD COLUMN IF NOT EXISTS supplement_expected DECIMAL\(12,2\) NOT NULL DEFAULT 0;/);
   const prod = productionPin();
