@@ -6,7 +6,7 @@
  * issuance". release-sql90-97-executor.test.mjs runs what every release key shares (SQL 191 included); this file covers
  * what is new:
  *
- *   - the pin: staging-authorized (wave 83) from staging read-live run 49130866005, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); predecessor SQL 181,
+ *   - the pin: staging-authorized (wave 83) from staging read-live run 49130866005, code-derived, selectable, packed, in step with the applied and retired production pin; predecessor SQL 181,
  *     supersedes SQL 181 (its aws_push_outstanding_scan replaced in place), with superseded_intended_sha256.sql181 derived
  *     from the two files; SQL 181's own values unchanged;
  *   - the file and spec: one function with SQL 181's signature, result, attributes and ACL (owner EXECUTE only), a new
@@ -128,7 +128,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 191 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); predecessor SQL 181, supersedes SQL 181; the derived pre-state', () => {
+test('pin: SQL 191 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; predecessor SQL 181, supersedes SQL 181; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -168,7 +168,7 @@ test('pin: SQL 191 staging-authorized from its read-live, code-derived, selectab
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.ok(runbook.includes("**Status:** applied in staging (wave 83, 2026-12-13, apply run 49135880412); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `05ce9155-2b82-4875-af8b-ef18503740a7`, 2026-12-13) by the owner-reviewed pin change; not applied in production."));
+  assert.ok(runbook.includes("**Status:** applied in staging (wave 83, 2026-12-13, apply run 49135880412); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `05ce9155-2b82-4875-af8b-ef18503740a7`, 2026-12-13) by the owner-reviewed pin change; applied to production (2026-12-13); the production pin is retired (`execute: false`)."));
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -206,8 +206,10 @@ test('pin: SQL 191 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(prod.predecessors, ['sql181']);
   // Production pin execute-authorized (owner-approved pin change of 2026-12-13) on the staging apply. Its pre-state is
   // production's own (read-only inspect SSM 05ce9155): SQL 181's scan, the same as the staging pin's.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-13 /);
+  // Then applied 2026-12-13 ("Run the SQL 191 production apply") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-13; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, PRE);
   assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);

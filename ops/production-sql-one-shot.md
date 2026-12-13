@@ -112,7 +112,7 @@ that connects to the database:
 | `sql188` | `scripts/deployment-guard/sql188-loss-draft-add-document-production-apply.mjs` (`ops/production-sql-188-apply.md`; add a document to a loss draft's Docs list (owner 2026-12-08): new SECURITY DEFINER `public.aws_add_loss_draft_document(uuid, text, text)` (a member of the loss draft's check tenant, or a mortgage agent on an open or assigned request for the check, adds one not-required document with one `loss_draft_audit_log` row), EXECUTE `checksops` and the owner; no table change; no row written; no predecessor; applied to production 2026-12-08, pin retired) |
 | `sql189` | `scripts/deployment-guard/sql189-internal-check-messages-owner-only-production-apply.mjs` (`ops/production-sql-189-apply.md`; a check's internal messages are read by the check's own company, not by a partner the check is shared with (owner 2026-12-08): the SELECT policies `aws_select_check_messages` on `public.check_messages` and `aws_select_check_message_reads` on `public.check_message_reads` dropped and created again `FOR SELECT TO authenticated USING (public.aws_can_access_check_non_partner(check_id))`, each with its comment, and SQL 126's `public.get_check_unread_counts()` replaced in place with the one `HAVING` call changed (same attributes and grants); no table, grant or row change; predecessor and supersedes SQL 126; production unverified until a read-only inspect) |
 | `sql190` | `scripts/deployment-guard/sql190-check-access-non-partner-production-apply.mjs` (`ops/production-sql-190-apply.md`; the check read rule without the shared-check partner branch (owner 2026-12-09): new SECURITY DEFINER `public.aws_can_access_check_non_partner(uuid)` (sql, STABLE, `search_path = public`, `row_security = off`), the ELSE branch of the live `public.aws_can_access_check` (aws/rls 34) word for word, EXECUTE `checksops`, `authenticated` and the owner; `public.aws_can_access_check` answers the same before and after; no table, policy, grant or row change; no predecessor; before SQL 189, which needs the function; applied to production 2026-12-09, pin retired) |
-| `sql191` | `scripts/deployment-guard/sql191-push-outstanding-from-deposit-production-apply.mjs` (`ops/production-sql-191-apply.md`; outstanding-funds reminders count 30 days from the deposit (owner 2026-12-13): SQL 181's `public.aws_push_outstanding_scan(timestamptz)` replaced in place, its clock the claim's newest deposit (`check_intake_items.deposited_at`, else `deposit_items.cleared_at`), no reminder without a deposit, at most one per claim in 29 days; predecessor and superseded SQL 181; phrase `REMIND_FROM_DEPOSIT`) |
+| `sql191` | `scripts/deployment-guard/sql191-push-outstanding-from-deposit-production-apply.mjs` (`ops/production-sql-191-apply.md`; outstanding-funds reminders count 30 days from the deposit (owner 2026-12-13): SQL 181's `public.aws_push_outstanding_scan(timestamptz)` replaced in place, its clock the claim's newest deposit (`check_intake_items.deposited_at`, else `deposit_items.cleared_at`), no reminder without a deposit, at most one per claim in 29 days; predecessor and superseded SQL 181; phrase `REMIND_FROM_DEPOSIT`; applied to production 2026-12-13, pin retired) |
 
 To add a migration, register its reviewed tool in `ONE_SHOT_TOOLS`
 (`scripts/deployment-guard/lib/production-sql-one-shot.mjs`). An entry names only the tool,
@@ -170,7 +170,10 @@ An unexpected exception also ends in one failure summary:
   before anything else.
 
 1. **Pin.** Refuses unless the pin has `execute: true`, a staging acceptance
-   (`ok: true` plus a reference) and an authorization phrase. SQL 190's pin is `execute: false`
+   (`ok: true` plus a reference) and an authorization phrase. SQL 191's pin is `execute: false`
+   again since its 2026-12-13 apply (owner statement "Run the SQL 191 production apply"; see
+   `ops/production-sql-191-apply.md`).
+   SQL 190's pin is `execute: false`
    again since its 2026-12-09 apply (owner statement "Run the SQL 190 production apply"; see
    `ops/production-sql-190-apply.md`).
    SQL 188's pin is `execute: false`
