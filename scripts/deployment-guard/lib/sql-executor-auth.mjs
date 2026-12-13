@@ -4587,8 +4587,8 @@ export const AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER = Object.freeze({
 // (same signature, attributes, owner and owner-only grant): its clock is the claim's newest deposit
 // (check_intake_items.deposited_at, else deposit_items.cleared_at), a claim with no deposited check is not reminded, and
 // a claim reminded in the last 29 days is not reminded again. Predecessor SQL 181; supersedes SQL 181
-// (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
-// (ops/production-sql-191-apply.md).
+// (release-sql-specs.mjs). Staging apply authorized (wave 83) from staging read-live run 49130866005: SQL 181's scan in
+// place, equal to the derived pre-state (ops/production-sql-191-apply.md).
 export const AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT = Object.freeze({
   key: 'sql191',
   filename: 'aws/workflows/sql/191_push_outstanding_from_deposit.sql',
@@ -4596,9 +4596,12 @@ export const AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '286eba6e241a48196b08d6f60453cf0900013d74',
   source_sha256: '4ee3d7bf52097eb2ad4af7502518edbfbfaa00d752e6881f42d076aa9344a937',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-13: staging apply (wave 83) from staging read-live run 49130866005',
+  execute: true,
+  // Staging read-live run 49130866005 (main df09b444, executor deploy run 49130511858 after inspect run 49129987464):
+  // already_applied false, precondition_failures [], SQL 181's aws_push_outstanding_scan in place. Equal to the derived
+  // pre-state, releaseStateHash('sql191', SQL 181's scan).
+  expected_live_definition_sha256: '96e7c980ff255c508ba5e74c448ca392985510ec1abef0cdfaac4739b328bcc4',
   // Code-derived: releaseIntendedHash('sql191', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '2920924f7aba57c384705b5f91fbd401e80c42f2c2431d11f3510c1cd0ac9524',
   // Code-derived: releaseSupersededIntendedHash('sql181', SQL 181's bytes, 'sql191', these bytes): SQL 181's intended

@@ -205,7 +205,7 @@ test('order: predecessor and superseded SQL 181 (its scan replaced in place, sam
     STAGING[KEY].superseded_intended_sha256.sql181, 'executor package refresh through the guarded staging executor\n   `deploy` mode']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* not applied anywhere\. Staging pin and production pin pending \(`execute: false`\)\./);
+  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 83\); not applied anywhere\. The production pin is pending\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql191` \|/);
   assert.match(oneShot, /`sql189`, `sql190`, `sql191`\) \|/);
