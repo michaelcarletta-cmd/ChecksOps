@@ -458,7 +458,10 @@ export const STAGING_WAVE1 = Object.freeze({
   // check)?" and "Yes" to "Should I open the staging pin PR (execute: true) for SQL 191?"): SQL 191, outstanding reminders
   // counted from the deposit. Read at main df09b444 after executor inspect run 49129987464 and deploy run 49130511858:
   // already_applied false, precondition_failures [], SQL 181's scan in place. Equal to the derived pre-state.
-  sql191: Object.freeze({ wave: 83, approved: '2026-12-13', run: '49130866005', live: '96e7c980ff255c508ba5e74c448ca392985510ec1abef0cdfaac4739b328bcc4' }),
+  // Applied by run 49135880412 (pin commit 286eba6e, executor deploy run 49135142697 at main ce5f8d6e; read-live run 49135489630
+  // before it read 96e7c980..., already_applied false; receipt before 96e7c980..., after 2920924f... = intended; read-live run
+  // 49136201223 already_applied true).
+  sql191: Object.freeze({ wave: 83, approved: '2026-12-13', run: '49130866005', live: '96e7c980ff255c508ba5e74c448ca392985510ec1abef0cdfaac4739b328bcc4', apply_run: '49135880412' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
