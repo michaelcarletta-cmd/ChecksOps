@@ -202,11 +202,13 @@ test('pin: SQL 176 staging-authorized from its read-live, code-derived, selectab
   // No other file under aws/ or supabase/migrations names the functions or the table, except SQL 180, which replaces the
   // five trigger functions' notification text in place (aws/tests/sql180-push-notification-names-pg.test.mjs), and SQL
   // 181, which queues outstanding-funds reminders and replaces aws_push_outbox_claim with the same body after its daily
-  // scan (aws/tests/sql181-push-outstanding-reminders-pg.test.mjs).
+  // scan (aws/tests/sql181-push-outstanding-reminders-pg.test.mjs), and SQL 191, which replaces that scan so its 30 days
+  // count from the deposit (aws/tests/sql191-push-outstanding-from-deposit-pg.test.mjs).
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const namers = sqlFiles.filter((f) => f !== PINS[KEY].filename
     && /\bpush_outbox\b|\baws_push_(enqueue|money_text|actor|on_\w+|outbox_\w+|remove_tokens)\b/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
-  assert.deepEqual(namers, ['aws/workflows/sql/180_push_notification_names.sql', 'aws/workflows/sql/181_push_outstanding_reminders.sql']);
+  assert.deepEqual(namers, ['aws/workflows/sql/180_push_notification_names.sql', 'aws/workflows/sql/181_push_outstanding_reminders.sql',
+    'aws/workflows/sql/191_push_outstanding_from_deposit.sql']);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);

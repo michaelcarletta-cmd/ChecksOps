@@ -225,14 +225,16 @@ test('pin: SQL 181 staging-authorized from its read-live, code-derived, selectab
     for (const fn of NEW_FNS) assert.ok(!touched.includes(fn), `${key} ${fn}`);
     assert.ok(!(other.tables || []).some((t) => t.name === RUNS), `${key} ${RUNS}`);
   }
-  // No other file under aws/ or supabase/migrations defines a function or the table of this file.
+  // No other file under aws/ or supabase/migrations defines a function or the table of this file, but SQL 191 replaces the
+  // scan (its 30 days count from the deposit) and names the runs table among its prerequisites.
+  const SQL191 = 'aws/workflows/sql/191_push_outstanding_from_deposit.sql';
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   for (const fn of FNS) {
     const name = /^public\.([a-z0-9_]+)\(/.exec(fn)[1];
     const definers = sqlFiles.filter((file) => new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+public\\.${name}\\s*\\(`, 'i').test(fs.readFileSync(path.join(ROOT, file), 'utf8')));
-    assert.deepEqual(definers.filter((file) => file !== PINS[KEY].filename), fn === CLAIM ? [PINS.sql176.filename] : [], name);
+    assert.deepEqual(definers.filter((file) => file !== PINS[KEY].filename), fn === CLAIM ? [PINS.sql176.filename] : name === 'aws_push_outstanding_scan' ? [SQL191] : [], name);
   }
-  assert.deepEqual(sqlFiles.filter((file) => /push_outstanding_runs/.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))), [PINS[KEY].filename]);
+  assert.deepEqual(sqlFiles.filter((file) => /push_outstanding_runs/.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))), [PINS[KEY].filename, SQL191]);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
