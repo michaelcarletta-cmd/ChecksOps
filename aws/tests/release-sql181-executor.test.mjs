@@ -208,21 +208,24 @@ test('pin: SQL 181 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.predecessors, ['sql176', 'sql180']);
   assert.deepEqual(spec.supersedes, ['sql176']);
   for (const absent of ['runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
-  // SQL 180 and SQL 181 supersede SQL 176; no refuse_after is added to SQL 176 or SQL 180; nothing supersedes, refuses
-  // after or depends on SQL 181.
+  // SQL 180 and SQL 181 supersede SQL 176; no refuse_after is added to SQL 176 or SQL 180; only SQL 191 (which replaces
+  // the scan) supersedes or depends on SQL 181; nothing refuses after it.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql176')), ['sql180', KEY]);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql180')), []);
   assert.equal(RELEASE_SQL_SPECS.sql176.refuse_after, undefined);
   assert.equal(RELEASE_SQL_SPECS.sql180.refuse_after, undefined);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
-  // No release migration but SQL 176 defines the claim; none defines the new functions or the table.
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql191']);
+  assert.deepEqual(RELEASE_SQL_SPECS.sql191.predecessors, [KEY]);
+  assert.deepEqual(RELEASE_SQL_SPECS.sql191.supersedes, [KEY]);
+  assert.equal(RELEASE_SQL_SPECS.sql191.refuse_after, undefined);
+  // No release migration but SQL 176 defines the claim; none but SQL 191 (the scan) defines the new functions; none the table.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
     assert.ok(!touched.includes(CLAIM) || key === 'sql176', `${key} ${CLAIM}`);
-    for (const fn of NEW_FNS) assert.ok(!touched.includes(fn), `${key} ${fn}`);
+    for (const fn of NEW_FNS) assert.ok(!touched.includes(fn) || (key === 'sql191' && fn === 'public.aws_push_outstanding_scan(timestamp with time zone)'), `${key} ${fn}`);
     assert.ok(!(other.tables || []).some((t) => t.name === RUNS), `${key} ${RUNS}`);
   }
   // No other file under aws/ or supabase/migrations defines a function or the table of this file, but SQL 191 replaces the

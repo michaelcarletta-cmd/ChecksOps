@@ -13417,6 +13417,71 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 191 (owner 2026-12-13: "For the outstanding checks notifications for that 30 days of an outstanding check should
+  // not begin until after a check is deposited. that is when the 30 days starts, not the date of issuance"): SQL 181's
+  // public.aws_push_outstanding_scan(timestamptz) replaced in place, same signature, result, attributes (plpgsql,
+  // VOLATILE, SECURITY DEFINER, search_path = public, row_security = off), owner and ACL (owner EXECUTE only). Its clock
+  // is the claim's newest deposit (check_intake_items.deposited_at, else deposit_items.cleared_at) instead of the newest
+  // upload (created_at); a claim with no deposited check is not reminded; a claim reminded in the last 29 days is not
+  // reminded again. No table, column, policy, grant or other function changes. Predecessor SQL 181 (it creates the
+  // function this file replaces); SQL 191 supersedes SQL 181, so after SQL 191 SQL 181 counts as applied only while
+  // every other object of its own still matches (staging pin superseded_intended_sha256.sql181: SQL 181's intended state
+  // with the scan as these bytes render it). SQL 176 still counts through SQL 181's own superseded value (SQL 191 changes
+  // nothing of SQL 176's). No refuse_after on SQL 181: re-running SQL 181 only puts back the upload clock, which fails
+  // closed. Prerequisites: the file's own sql191_prerequisite_missing list. definer_writes: SQL 181's relations read
+  // past RLS as the owner, plus deposit_items (the new clock); push_outbox is owned by the login.
+  sql191: {
+    "key": "sql191",
+    "label": "SQL 191",
+    "choice": "sql191-push-outstanding-from-deposit",
+    "production_pin_rel": "ops/deployment-guard/sql191-push-outstanding-from-deposit-production-apply.json",
+    "script": "sql191-push-outstanding-from-deposit-production-apply",
+    "prerequisites": [
+      "public.push_outbox",
+      "public.push_outstanding_runs",
+      "public.aws_push_outstanding_scan(timestamp with time zone)",
+      "public.aws_push_outstanding_daily()",
+      "public.aws_push_claim_customer(uuid, uuid)",
+      "public.aws_push_enqueue(text, text, uuid, uuid, uuid, text, text, jsonb, text, uuid, text)",
+      "public.aws_push_money_text(bigint)",
+      "public.check_intake_items",
+      "public.deposit_items",
+      "column public.check_intake_items.deposited_at",
+      "column public.check_intake_items.created_at",
+      "column public.deposit_items.check_id",
+      "column public.deposit_items.cleared_at",
+      "column public.push_outbox.source_table",
+      "column public.push_outbox.source_id",
+      "column public.push_outbox.source_event",
+      "column public.push_outbox.tenant_id",
+      "column public.push_outbox.created_at"
+    ],
+    "predecessors": [
+      "sql181"
+    ],
+    "supersedes": [
+      "sql181"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_push_outstanding_scan(timestamp with time zone)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.device_push_tokens",
+      "public.tenant_users",
+      "public.tenants",
+      "public.claims",
+      "public.check_intake_items",
+      "public.check_payees",
+      "public.shared_checks",
+      "public.claim_settlements",
+      "public.deposit_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

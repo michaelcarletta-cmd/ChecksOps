@@ -149,6 +149,7 @@ node scripts/deployment-guard/sql187-partner-api-connections-production-apply.mj
 node scripts/deployment-guard/sql188-loss-draft-add-document-production-apply.mjs --inspect   # aws_add_loss_draft_document (a tenant member or the mortgage agent working the check adds a loss draft document)
 node scripts/deployment-guard/sql189-internal-check-messages-owner-only-production-apply.mjs --inspect   # a check's internal messages read by the check's own company only (two SELECT policies and get_check_unread_counts() on aws_can_access_check_non_partner)
 node scripts/deployment-guard/sql190-check-access-non-partner-production-apply.mjs --inspect   # aws_can_access_check_non_partner (the check read rule without the shared-check partner branch; before SQL 189)
+node scripts/deployment-guard/sql191-push-outstanding-from-deposit-production-apply.mjs --inspect   # outstanding-funds reminders count 30 days from the deposit (owner 2026-12-13): SQL 181's aws_push_outstanding_scan(timestamptz) replaced in place (clock = newest deposited_at, else deposit_items.cleared_at; no deposit, no reminder; at most one reminder per claim in 29 days); predecessor and superseded sql181; phrase REMIND_FROM_DEPOSIT; ops/production-sql-191-apply.md
 # Production SQL 71, 77-89 and 90-102 on the runner, one invocation (ops/production-sql-one-shot.md)
 node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql80 --phase inspect ...
 node scripts/deployment-guard/verify-live.mjs --input path/to/live.json

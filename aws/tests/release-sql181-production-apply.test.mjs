@@ -232,7 +232,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-05
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql181-push-outstanding-reminders-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql181-production-apply"\]/);
-  assert.match(rows, /sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190\)/);
+  assert.match(rows, /sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql181-executor.test.mjs', 'aws/tests/release-sql181-production-apply.test.mjs', 'aws/tests/sql181-push-outstanding-reminders-pg.test.mjs']) {
@@ -258,8 +258,12 @@ test('order: predecessors SQL 176 and SQL 180; SQL 176\'s aws_push_outbox_claim 
   for (const absent of ['triggers', 'altered_relations', 'policies', 'views', 'table_privileges', 'column_acl', 'dropped_functions', 'acl_functions', 'indexes', 'added_columns', 'constraints', 'altered_columns', 'dropped_triggers', 'dropped_policies']) {
     assert.equal(spec[absent], undefined, absent);
   }
-  // No other release migration names a new function or the table; only SQL 176 defines the claim.
-  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
+  // No other release migration names a new function or the table; only SQL 176 defines the claim. SQL 191 (predecessor
+  // and superseded SQL 181) replaces the scan and names SQL 181's objects among its prerequisites.
+  assert.deepEqual(RELEASE_SQL_SPECS.sql191.predecessors, [KEY]);
+  assert.deepEqual(RELEASE_SQL_SPECS.sql191.supersedes, [KEY]);
+  assert.deepEqual(RELEASE_SQL_SPECS.sql191.functions.map((f) => [f.identity, f.acl]), [['public.aws_push_outstanding_scan(timestamp with time zone)', ['owner EXECUTE']]]);
+  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY && k !== 'sql191')) {
     const other = RELEASE_SQL_SPECS[key];
     for (const name of ['aws_push_claim_customer', 'aws_push_outstanding_scan', 'aws_push_outstanding_daily', 'push_outstanding_runs']) {
       assert.ok(!JSON.stringify(other).includes(name), `${key} ${name}`);
@@ -286,7 +290,7 @@ test('order: predecessors SQL 176 and SQL 180; SQL 176\'s aws_push_outbox_claim 
   assert.match(runbook, /\*\*Production inspect \(2026-12-05\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql181` \|/);
-  assert.match(oneShot, /`sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`\) \|/);
+  assert.match(oneShot, /`sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql181-push-outstanding-reminders-production-apply\.mjs --inspect/);
 });
 
