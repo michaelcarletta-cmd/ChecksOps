@@ -164,6 +164,7 @@ export const EXECUTOR_PACK_MEMBERS = Object.freeze([
   ['aws/workflows/sql/190_check_access_non_partner.sql', 'sql/190_check_access_non_partner.sql'],
   ['aws/workflows/sql/191_push_outstanding_from_deposit.sql', 'sql/191_push_outstanding_from_deposit.sql'],
   ['aws/workflows/sql/192_external_disbursement_past_check_amount.sql', 'sql/192_external_disbursement_past_check_amount.sql'],
+  ['aws/workflows/sql/193_endorsement_daily_reminders.sql', 'sql/193_endorsement_daily_reminders.sql'],
   ['aws/functions/api/rds-global-bundle.pem', 'rds-global-bundle.pem'],
   ['scripts/deployment-guard/lib/sql-apply.mjs', 'lib/sql-apply.mjs'],
   ['scripts/deployment-guard/lib/sql-executor-auth.mjs', 'lib/sql-executor-auth.mjs'],

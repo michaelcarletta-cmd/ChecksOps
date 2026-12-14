@@ -1,0 +1,89 @@
+# Production SQL 193 (daily endorsement reminder emails, the database side)
+
+| key | file | what it does |
+|---|---|---|
+| `sql193` | `aws/workflows/sql/193_endorsement_daily_reminders.sql` (sha256 `a2515cccb87c3d5660bcfc050d42fbeb09f5f4c003a840da022de017f106aeaa`) | Refuses without the endorsement, check, audit and tenant columns the two functions read and write (`55000 sql193_prerequisite_missing`). Then creates `aws_endorsement_reminders_claim(timestamptz, integer)` and `aws_endorsement_reminder_finish(uuid, boolean, text)`. |
+
+**Why.** Owner 2026-12-14: "Once a check is reviewed and started for endorsing, emails automatically go out and resend
+daily", then "yes start with daily reminder emails" and "start the SQL 193 tooling next". The Supabase job
+`endorsement-reminders` (every 48 hours, at most 5) stopped when Supabase was shut down on 2026-11-06; since then a payee
+is emailed only when someone presses Send. These two functions are what a scheduled Lambda job (`endorsement-reminders`,
+once a day; `aws/functions/api/endorsement-reminder-sender.mjs`, its own PR) calls; the job sends the email itself.
+
+**What it changes.** Two new functions, both plpgsql, VOLATILE, SECURITY DEFINER, `search_path = public`,
+`row_security = off`, owned by the applying login, EXECUTE for `checksops` and the owner only (REVOKE ALL FROM PUBLIC):
+- `public.aws_endorsement_reminders_claim(timestamp with time zone, integer)` takes up to the limit (1-200) of
+  endorsements due a reminder (request sent and not signed, payee not a mortgage company, an email and a token, last
+  email at least 20 hours old, fewer than 30 emails, the check not deposited and still waiting), oldest first with
+  `FOR UPDATE SKIP LOCKED`; stamps each (`last_reminder_at`, `reminder_count + 1`) and keeps its link working
+  (`token_expires_at` at least 30 days ahead); returns what the email needs with the company's branding (from
+  `tenants` and, when present, `tenant_email_settings`).
+- `public.aws_endorsement_reminder_finish(uuid, boolean, text)` records the outcome in `endorsement_audit_log` and
+  `check_audit_log` (`auto_reminder_sent`, `auto_reminder_failed` with the error, `escalation_needed` after the 30th
+  email).
+
+Not changed: any table, column, constraint, policy, RLS setting, table grant or trigger; no row written by the apply.
+Nothing calls the functions until the reminder job, its schedule and its switch
+(`AWS_ENDORSEMENT_REMINDERS_ENABLED`) are deployed, each through its own reviewed step.
+
+**Predecessor.** None: no release file defines either function.
+
+**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql193` in
+`release-sql-specs.mjs`). Intended `46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0`:
+
+```
+release sql193 v1
+function public.aws_endorsement_reminders_claim(timestamp with time zone, integer): lang=plpgsql vol=v parallel=u secdef=true result=TABLE(endorsement_id uuid, check_id uuid, tenant_id uuid, payee_name text, contact_email text, token text, reminder_number integer, check_number text, carrier_name text, amount numeric, branding jsonb) config=row_security=off;search_path=public prosrc=30d293c5278ab7815894259e46e877830dc12a8baf2d32f5db74bf6a938da8eb acl=checksops EXECUTE;owner EXECUTE
+function public.aws_endorsement_reminder_finish(uuid, boolean, text): lang=plpgsql vol=v parallel=u secdef=true result=text config=row_security=off;search_path=public prosrc=8674f8bac3d6228d5ec1cb9b59878fdb6c2919ae453a8a2129a59efbb1b01936 acl=checksops EXECUTE;owner EXECUTE
+```
+
+**Expected pre-state (both environments), to be confirmed by each environment's own read.** Both functions absent:
+
+```
+release sql193 v1
+function public.aws_endorsement_reminders_claim(timestamp with time zone, integer): absent
+function public.aws_endorsement_reminder_finish(uuid, boolean, text): absent
+```
+
+That is `37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644` (`releaseStateHash('sql193', {})`), read back
+on PostgreSQL 16 by `aws/tests/release-sql193-executor.test.mjs`. Each pin records its own environment's read; neither
+value is written into a pin before a run reads it. A pre-state other than this one is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present` (the tables and columns of the file's prerequisite list and role `checksops`);
+`predecessors_applied` (none); `functions_owned_by_login`, `function_results_match` and `function_acl_replaceable`
+(each function absent, or owned by the login, with the same result and only the grants the file keeps or revokes);
+`definer_can_write_relations` on `check_endorsements`, `check_intake_items`, `endorsement_audit_log`,
+`check_audit_log`, `tenants` and `tenant_email_settings` (the login is a superuser or BYPASSRLS, or owns each without
+FORCE ROW LEVEL SECURITY: with `row_security = off` the functions would otherwise fail).
+
+Post-conditions: the intended fingerprint; both functions owned by the login; everything else in schema `public`
+unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 193 (executor package refresh through the guarded staging executor
+   `deploy` mode, its own reviewed run; the package carries the file and the spec). Then `read-live` for
+   `sql193-endorsement-daily-reminders`. Expected `already_applied` false, `precondition_failures` `[]`,
+   `prerequisites_missing` `[]`, both functions absent, live `37e05245…`. Otherwise stop.
+   Record `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved
+   `authorization`, `execute: true`) in a reviewed change, `apply`, then `read-live` again.
+2. Production: with the owner's OK for that read, the read-only inspect on the runner
+   (`node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql193 … --phase inspect`). Expected
+   `precondition_failures` `[]`, live `37e05245…`; otherwise stop. Record `production_inspect`, copy
+   `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in
+   `staging_acceptance`, set an owner-approved `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql193
+   --approval-scope sql193 … --phase apply` with the owner's words (authorization phrase
+   `APPLY_ENDORSEMENT_DAILY_REMINDERS`).
+4. Record the apply and retire the pin (`execute: false`).
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): turn the job's switch off; a new numbered
+migration that drops the two functions.
