@@ -114,7 +114,7 @@ that connects to the database:
 | `sql190` | `scripts/deployment-guard/sql190-check-access-non-partner-production-apply.mjs` (`ops/production-sql-190-apply.md`; the check read rule without the shared-check partner branch (owner 2026-12-09): new SECURITY DEFINER `public.aws_can_access_check_non_partner(uuid)` (sql, STABLE, `search_path = public`, `row_security = off`), the ELSE branch of the live `public.aws_can_access_check` (aws/rls 34) word for word, EXECUTE `checksops`, `authenticated` and the owner; `public.aws_can_access_check` answers the same before and after; no table, policy, grant or row change; no predecessor; before SQL 189, which needs the function; applied to production 2026-12-09, pin retired) |
 | `sql191` | `scripts/deployment-guard/sql191-push-outstanding-from-deposit-production-apply.mjs` (`ops/production-sql-191-apply.md`; outstanding-funds reminders count 30 days from the deposit (owner 2026-12-13): SQL 181's `public.aws_push_outstanding_scan(timestamptz)` replaced in place, its clock the claim's newest deposit (`check_intake_items.deposited_at`, else `deposit_items.cleared_at`), no reminder without a deposit, at most one per claim in 29 days; predecessor and superseded SQL 181; phrase `REMIND_FROM_DEPOSIT`; applied to production 2026-12-13, pin retired) |
 | `sql192` | `scripts/deployment-guard/sql192-external-disbursement-past-check-amount-production-apply.mjs` (`ops/production-sql-192-apply.md`; an outside payment can be recorded past the check amount (owner 2026-12-14): SQL 150's `public.aws_record_external_disbursement(uuid, uuid, jsonb, text)` replaced in place, same signature, result, attributes and grant (EXECUTE `checksops` and the owner): a total above what is left on the check is recorded (no `external_disbursement_exceeds_available`), and `remaining_cents` is never below 0; predecessor and superseded `sql150`; applied to production 2026-12-14, pin retired) |
-| `sql193` | `scripts/deployment-guard/sql193-endorsement-daily-reminders-production-apply.mjs` (`ops/production-sql-193-apply.md`; daily endorsement reminder emails (owner 2026-12-14): two new SECURITY DEFINER functions for the scheduled endorsement-reminders job, `public.aws_endorsement_reminders_claim(timestamp with time zone, integer)` and `public.aws_endorsement_reminder_finish(uuid, boolean, text)`, plpgsql, `search_path = public`, `row_security = off`, EXECUTE `checksops` and the owner; no predecessor) |
+| `sql193` | `scripts/deployment-guard/sql193-endorsement-daily-reminders-production-apply.mjs` (`ops/production-sql-193-apply.md`; daily endorsement reminder emails (owner 2026-12-14): two new SECURITY DEFINER functions for the scheduled endorsement-reminders job, `public.aws_endorsement_reminders_claim(timestamp with time zone, integer)` and `public.aws_endorsement_reminder_finish(uuid, boolean, text)`, plpgsql, `search_path = public`, `row_security = off`, EXECUTE `checksops` and the owner; no predecessor; applied to production 2026-12-14, pin retired) |
 
 To add a migration, register its reviewed tool in `ONE_SHOT_TOOLS`
 (`scripts/deployment-guard/lib/production-sql-one-shot.mjs`). An entry names only the tool,
@@ -172,7 +172,10 @@ An unexpected exception also ends in one failure summary:
   before anything else.
 
 1. **Pin.** Refuses unless the pin has `execute: true`, a staging acceptance
-   (`ok: true` plus a reference) and an authorization phrase. SQL 192's pin is `execute: false`
+   (`ok: true` plus a reference) and an authorization phrase. SQL 193's pin is `execute: false`
+   again since its 2026-12-14 apply (owner statement "Run the SQL 193 production apply after merging"; see
+   `ops/production-sql-193-apply.md`).
+   SQL 192's pin is `execute: false`
    again since its 2026-12-14 apply (owner statement "Yes", the reply to "Do you want me to run the SQL 192 production
    apply?"; see `ops/production-sql-192-apply.md`).
    SQL 191's pin is `execute: false`

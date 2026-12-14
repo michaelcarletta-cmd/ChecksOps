@@ -1,8 +1,8 @@
 {
   "id": "sql193-endorsement-daily-reminders-production-apply",
   "migration": "sql193",
-  "authorization": "Owner approved 2026-12-14 (the owner's words: \"yes start with daily reminder emails\", \"start the SQL 193 tooling next\", \"run the SQL 193 staging read-live after merging\", \"run the staging deploy for SQL 193 too\", \"apply SQL 193 to staging after the read-live\", \"merge 2393 and run the staging apply\", \"run the SQL 193 production inspect\" and, approving this pin change, \"Open production pin PR\" and \"merge the production pin PR when green\", none of them the run-time words for a production apply run; the change is merged on the owner's \"merge the production pin PR when green\" once its CI is green): production apply of SQL 193 after the staging apply below (production 37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644 -> 46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-14; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 193 production pin change in the words recorded before (\"yes start with daily reminder emails\", \"start the SQL 193 tooling next\", \"run the SQL 193 staging read-live after merging\", \"run the staging deploy for SQL 193 too\", \"apply SQL 193 to staging after the read-live\", \"merge 2393 and run the staging apply\", \"run the SQL 193 production inspect\" and, approving this pin change, \"Open production pin PR\" and \"merge the production pin PR when green\"; the change merged as #2396 on \"merge the production pin PR when green\") on the staging apply run 49377779471 (37e05245 -> 46aaf08f), and the one apply run recorded in applied (workstream prod-sql193-endorsement-daily-reminders-20261214, from main a06d0926, the merge of #2396) in the owner's message \"Run the SQL 193 production apply after merging\", which was passed to it verbatim as the approval statement. That approval covered that one run only. The record-and-retire change was opened on the owner's \"open the record PR after the apply\".",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -61,5 +61,339 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49377779471",
     "basis": "Guarded staging SQL executor apply of sql193-endorsement-daily-reminders, run 49377779471 (2026-12-14, main faa4db6a, wave 85, staging pin PR #2393 merged to main as faa4db6a), under the owner's \"apply SQL 193 to staging after the read-live\" and \"merge 2393 and run the staging apply\", on the executor deployed by run 49376438789 after executor inspect run 49375788069 (CodeSha256 gkuvw/XYKE2UNyKs4BjmuHIYSWtIg6oe1lVyN17qTxk= before, /hCO+lsbutGzLMgrym9/JninCSBXbPvYYZ3DmdDPgfQ= after), from the staging pre-state read by read-live run 49377111183 (37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644, already_applied false, precondition_failures [], pin_executable true, apply_preconditions_met true) and earlier by read-live run 49365082782: receipt result applied, before 37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644, after 46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0 == intended. Read-live run 49378576363 (2026-12-14, main faa4db6a) then reported already_applied true, precondition_failures [], live 46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0, both functions intended. Staging's pre-state is production's (both functions absent; 37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644 in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql193-executor.test.mjs (through the executor) and aws/tests/sql193-endorsement-daily-reminders-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-14",
+    "result": "applied",
+    "source_commit": "a06d09268e46cd61eefc22e7d75cca55743fd902",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-a06d09268e46cd61eefc22e7d75cca55743fd902.tar.gz",
+      "sha256": "2285c37730b3e6aedf8a6735296561f02439c79e3a7e719ee3a8714427fb2943"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql193-endorsement-daily-reminders-20261214",
+    "one_use_id": "sql193-prod-13467aaa-1f61-4531-8d39-6366047d113e",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Run the SQL 193 production apply after merging",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql193; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_endorsement_reminder_finish(uuid, boolean, text)",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "acl": []
+          },
+          {
+            "name": "aws_endorsement_reminder_finish(uuid, boolean, text)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_endorsements",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "endorsement_audit_log",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_email_settings",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a06d09268e46cd61eefc22e7d75cca55743fd902 (production-sql-one-shot ec4d352a-a5aa-44d3-834b-9f11664ef901, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a06d09268e46cd61eefc22e7d75cca55743fd902 (production-sql-one-shot ec4d352a-a5aa-44d3-834b-9f11664ef901, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a06d09268e46cd61eefc22e7d75cca55743fd902 (production-sql-one-shot ec4d352a-a5aa-44d3-834b-9f11664ef901, node --test)"
+      }
+    },
+    "one_shot_run_id": "ec4d352a-a5aa-44d3-834b-9f11664ef901",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql193_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql193",
+      "workstream": "prod-sql193-endorsement-daily-reminders-20261214",
+      "commit": "a06d09268e46cd61eefc22e7d75cca55743fd902",
+      "sql_file": "aws/workflows/sql/193_endorsement_daily_reminders.sql",
+      "before_hash": "37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644",
+      "after_hash": "46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0",
+      "release_sql_inspect": {
+        "live_definition_sha256": "46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_endorsement_reminder_finish(uuid, boolean, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_endorsement_reminder_finish(uuid, boolean, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_endorsements",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "endorsement_audit_log",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_email_settings",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "cc409c01d3e86711ad1cf85e8987cb91cf43cab66914ab958d99fd86a387d120",
+      "unrelated_catalog_counts": {
+        "relations": 936,
+        "columns": 3684,
+        "constraints": 2387,
+        "policies": 482,
+        "functions": 1442,
+        "indexes": 687,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 199,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49377779471",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_endorsement_reminder_finish(uuid, boolean, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_endorsement_reminder_finish(uuid, boolean, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_endorsements",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "endorsement_audit_log",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_email_settings",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 49386088893 (staged main a06d09268e46cd61eefc22e7d75cca55743fd902; TARBALL_SHA256 2285c37730b3e6aedf8a6735296561f02439c79e3a7e719ee3a8714427fb2943, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "a2515cccb87c3d5660bcfc050d42fbeb09f5f4c003a840da022de017f106aeaa",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "b15cc3c0-a22b-4022-b58a-db9e1a88c4c9",
+    "apply_ssm_command_id": "f5f987f6-e214-496a-85e4-51de12978f59",
+    "manifest_sha256": "5317062c5df47355fad29b7bce6b57d8b64609e362b1cb6567b88e22eabc314c",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 72f035b1db7875ebecd423a67dabb7799644a73d5c2bbde7aafd6afd4cea1762 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the two SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. SSM returned the apply command's output truncated at 24000 characters (23980 characters of output and its \"--output truncated--\" marker); the whole output (24207 bytes, sha256 f97824b2d74acb15e326ccf79c7de88976f1e25fc50f01f3182fb1cbaaa3e8d4, top-level ok true, errors [], manifest_deleted true) was read back from the SSM agent's own copy on the runner (/var/lib/amazon/ssm/i-0c35557c4e5385406/document/orchestration/f5f987f6-e214-496a-85e4-51de12978f59/awsrunShellScript/0.awsrunShellScript/stdout) by the read-only SSM command a47f6384-e205-4099-81a3-21e8ee70462c (stat, sha256sum and gzip | base64 only; Success, 20:37:02Z), decoded here to the same size and sha256, and its first 23980 bytes equal the returned part (sha256 19c96c3e1865522ed687f1ee435ea5c115bb7303d0659877873ef553c2f5f12b). The read-only --phase inspect before the apply (SSM b15cc3c0-a22b-4022-b58a-db9e1a88c4c9, Success, 20:34:37Z to 20:34:58Z, run d992540b-de56-4db9-b3b9-5762b71c53fb) passed pin, source, inspect and contracts (live 37e05245..., live_matches_expected true, precondition_failures []) and wrote nothing. Both commands ran from transfer run 49386088893 on the runner, which was stopped (since 20:13:52Z after the production inspect) and started for them (SSM Online 20:34:36Z), then stopped (stop initiated 20:35:40Z, read as stopped right after); it was started once more for the read-back only (launched 20:36:40Z) and stopped again (stop initiated 20:37:07Z, read as stopped). The approval statement \"Run the SQL 193 production apply after merging\" is the owner's message, passed verbatim. Production acceptance: not reported by the owner when this was recorded; no reminder has been sent in production (the sending job is not deployed and its schedule is not created)."
+  },
+  "production_evidence": {
+    "2026-12-14 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql193-endorsement-daily-reminders-20261214, main a06d0926 (tarball 2285c377…, transfer run 49386088893, migration source a2515ccc… == pin), owner-approved run (approval statement \"Run the SQL 193 production apply after merging\", the owner's message), pre-apply --phase inspect SSM b15cc3c0-a22b-4022-b58a-db9e1a88c4c9 (live 37e05245…, live_matches_expected true, precondition_failures []), apply SSM f5f987f6-e214-496a-85e4-51de12978f59 (Success, 20:35:16Z to 20:35:29Z), run_id ec4d352a-a5aa-44d3-834b-9f11664ef901, one_use_id sql193-prod-13467aaa-1f61-4531-8d39-6366047d113e: all 11 steps ok; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok (see applied.contract_results); 37e05245… -> 46aaf08f…, result applied; post-apply inspect already_applied true, precondition_failures [], aws_endorsement_reminders_claim(timestamp with time zone, integer) and aws_endorsement_reminder_finish(uuid, boolean, text) intended (EXECUTE checksops and the owner), unrelated catalog cc409c01…. SSM truncated the output at 24000 characters; the whole output (24207 bytes, sha256 f97824b2…) was read back by the read-only SSM a47f6384-e205-4099-81a3-21e8ee70462c. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
