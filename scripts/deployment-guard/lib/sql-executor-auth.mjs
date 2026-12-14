@@ -4619,8 +4619,8 @@ export const AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT = Object.freeze({
 // public.aws_record_external_disbursement(uuid, uuid, jsonb, text) replaced in place with two changes: a total above what
 // is left on the check is recorded (no external_disbursement_exceeds_available), and remaining_cents is never below 0
 // (fully_disbursed once the total reaches what was left); everything else is SQL 150's, EXECUTE for checksops and the
-// owner. Predecessor and supersedes SQL 150 (release-sql-specs.mjs). Pending until a reviewed pin change records a
-// staging read-live (ops/production-sql-192-apply.md).
+// owner. Predecessor and supersedes SQL 150 (release-sql-specs.mjs). Staging apply authorized (wave 84) from staging
+// read-live run 49301973594: SQL 150's function in place, equal to the derived pre-state (ops/production-sql-192-apply.md).
 export const AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT = Object.freeze({
   key: 'sql192',
   filename: 'aws/workflows/sql/192_external_disbursement_past_check_amount.sql',
@@ -4628,9 +4628,12 @@ export const AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT = Object.
   // The commit that last authored the file bytes.
   commit: '775d5de7a6ebb22731b9c0a5631e0974a3b94267',
   source_sha256: 'a86b43fb772b20e97e2d35d1efb46aaaf0be04da4b91df9be4982110ab4e69fb',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-14: staging apply (wave 84) from staging read-live run 49301973594',
+  execute: true,
+  // Staging read-live run 49301973594 (main e16d05e0, executor deploy run 49301006274 after inspect run 49300140431):
+  // already_applied false, precondition_failures [], SQL 150's aws_record_external_disbursement in place. Equal to the
+  // derived pre-state, releaseStateHash('sql192', SQL 150's function).
+  expected_live_definition_sha256: 'f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33',
   // Code-derived: releaseIntendedHash('sql192', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d',
   // The one function the file replaces.
