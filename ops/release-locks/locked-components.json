@@ -704,17 +704,17 @@
       "production_active": true,
       "environment": "production",
       "source": {
-        "git_sha": "67a530424a3f9ef122dfa457f4428808db1b34e3",
+        "git_sha": "1a0ddd6b71dbe3a62bc16476d2ffa16bd7dfd0e1",
         "tree_hash": "3cad89d8a2e828fc1c711228df00f22f2c36bb3a5584054caa2caa84f463b1e0",
         "merged": true,
-        "merged_pr": 2364
+        "merged_pr": 2377
       },
       "required_sql": [],
       "artifact": {
         "type": "spa",
-        "name": "/assets/index-Cb1_T1N6.js",
-        "version": "wNIZKEJE8TQz3iPqOG8gS9PT0DHlQvfO",
-        "hash": "b0b69d3aa3cf358a86e7235e2ef880ba302bfea8bd782230c397b0c1ef8ee1fd",
+        "name": "/assets/index-DkXXv_W7.js",
+        "version": "TKORE8fbUG85FBAbTKFginttmesj7b2e",
+        "hash": "ce8754414358ebd05fcc8e7671754953a3bbbcf24fabdde6abf37db36faa9ae7",
         "cloudfront_distribution": "E1B0ZWWO5559U5",
         "lambda_name": "checksops-production-prep-api",
         "lambda_version": "efd1147c-3134-43c2-9e23-17fdc50a13d6",
@@ -726,33 +726,33 @@
           "ops/release-locks/proof/production-spa-baseline.md",
           "ops/production-spa-deploy.md"
         ],
-        "recorded_at": "2026-12-12T12:47:27Z",
+        "recorded_at": "2026-12-14T15:19:50Z",
         "environment": "production",
         "component": "production-spa",
-        "git_sha": "67a530424a3f9ef122dfa457f4428808db1b34e3",
-        "artifact_identity": "/assets/index-Cb1_T1N6.js",
-        "evidence_producer": "guarded-production-spa-upload run 48975527700 (host-verified)",
+        "git_sha": "1a0ddd6b71dbe3a62bc16476d2ffa16bd7dfd0e1",
+        "artifact_identity": "/assets/index-DkXXv_W7.js",
+        "evidence_producer": "guarded-production-spa-upload run 49319398424 (host-verified)",
         "evidence_type": "guarded production SPA upload of a fresh main build"
       },
       "deployment_fingerprint": {
         "recorded": true,
-        "spa_bundle": "/assets/index-Cb1_T1N6.js",
-        "spa_sha256": "b0b69d3aa3cf358a86e7235e2ef880ba302bfea8bd782230c397b0c1ef8ee1fd",
+        "spa_bundle": "/assets/index-DkXXv_W7.js",
+        "spa_sha256": "ce8754414358ebd05fcc8e7671754953a3bbbcf24fabdde6abf37db36faa9ae7",
         "cloudfront_id": "E1B0ZWWO5559U5",
         "cloudfront_distribution": "E1B0ZWWO5559U5",
-        "cloudfront_deployment_fingerprint": "wNIZKEJE8TQz3iPqOG8gS9PT0DHlQvfO",
+        "cloudfront_deployment_fingerprint": "TKORE8fbUG85FBAbTKFginttmesj7b2e",
         "lambda_name": "checksops-production-prep-api",
         "lambda_version": "efd1147c-3134-43c2-9e23-17fdc50a13d6",
         "lambda_code_hash": null,
         "applied_sql_hash": null,
         "database_evidence_record": null,
-        "config_hash": "9b5ac6d04a043e5cd048e0ec247b9e2767662e5598789e3617febcf05a858c72",
-        "notes": "Guarded production SPA upload 2026-12-12T12:47:27Z (the writer's finished_at 2026-12-12T12:47:27.470Z, started_at 12:43:40.192Z; run 48975527700, job 150635991525, created 2026-12-12T12:42:17Z, mode apply, workflow inputs as dispatched: approval_phrase \"DEPLOY WEBSITE TO PRODUCTION\", approved_commit 67a530424a3f9ef122dfa457f4428808db1b34e3 (main, the merge of PR #2364), expected_live_index_sha256 d6c7467c49d92b338f3e6539016f3d5ebb784f3d83705945c0f2e51d6b8bb183, staging_acceptance_reference https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48974798285 (guarded staging SPA upload of the same main 67a530424a3f9ef122dfa457f4428808db1b34e3, job 150633607281, created 2026-12-12T12:34:29Z, with expected index ed2a018d966e72c98f5a8c7bef4ff2f82ac0a33dc8a6444ff2648860902a940b from staging inspect run 48974744458 (job 150633427771, created 2026-12-12T12:33:53Z, on the same main, entry /assets/index-BfCMkyl_.js, etag 666125b764e34ecb6d92c49c6771b643, last_modified 2026-12-12T00:58:39+00:00, mutation false, job log 844 lines, 0 marked ##[error]); staging moved from /assets/index-BfCMkyl_.js to /assets/index-ce-8rTx9.js: uploaded_count 246, after_index_sha256 d4b7d8d1c300ff92c710f0282b4c048115b4caaac721a0dee972303436deaadd, invalidation I8WECX4E76F51UB2IWEGBGXB82, production_untouched true, the run concluded success, job log 1796 lines, 0 marked ##[error])). Staging and production built the same main commit; the entry names differ per environment (different VITE_ values), as for the previous uploads; recorded as observed. Website source changes since the previous lock (main 931fcd4dd): PR #2364 (mortgage directory: Remove button, Duplicate tag, a warning before adding a name already listed; src/components/checks/MortgageCompaniesDirectory.tsx, src/components/checks/MortgageCompanyEditorDialog.tsx, src/lib/mortgageCompanyName.ts, src/pages/mortgage-ops/MortgageOpsDirectory.tsx), and two PRs merged to main by the owner before it that this upload also carried: PR #2361 (app reports save through the share sheet: src/lib/saveFile.ts, src/lib/saveFileOrToast.ts and the report, ledger and export files that call them) and PR #2363 (app launch haze: src/index.css, src/lib/nativeApp.ts). The session that ran the upload named only PR #2364 when it asked for approval and reported the other two after the upload. Staging acceptance is the guarded staging upload above; the owner wrote \"Deploy to production\" after the session asked them to try the directory on staging and did not report the result of a hands-on staging check, so none is recorded here. Production inspect before this apply: run 48975471281, job 150635810916, created 2026-12-12T12:41:41Z, on main 67a530424, read index.html sha256 d6c7467c49d92b338f3e6539016f3d5ebb784f3d83705945c0f2e51d6b8bb183, entry /assets/index-Btv3mm5i.js, etag 9476da4688c404fa872197b70aff40f3, S3 version xAK5gD1ESr4HSd2b.nJoo_r8C3ACg_Ie, last_modified 2026-12-12T01:06:30.000Z, live_matches_lock true, mutation false (job log 3058 lines, 0 marked ##[error]). Approval: the owner wrote \"Deploy to production\"; the workflow input approval_phrase is exactly \"DEPLOY WEBSITE TO PRODUCTION\", the phrase the workflow requires, entered by the session on that approval; the run was dispatched by michaelcarletta-cmd. The writer's old, immediately_before_first_write and immediately_before_switch fingerprints all read index.html sha256 d6c7467c49d92b338f3e6539016f3d5ebb784f3d83705945c0f2e51d6b8bb183 (entry /assets/index-Btv3mm5i.js, etag 9476da4688c404fa872197b70aff40f3, S3 version xAK5gD1ESr4HSd2b.nJoo_r8C3ACg_Ie); lease acquired_at 2026-12-12T12:43:40.084Z, expiry 12:58:40.084Z, replaced_expired false; all 9 contracts ok; its uploads list has 246 entries; the entry bundle assets/index-Cb1_T1N6.js was written with etag 2e5bf1d4ade1e8c3c170d645afc697ef, S3 version PtwXCrEuEMX4uJ5EVXwIMUWsSzUxVx4R; index.html etag d0b8b65b62a592154051990acdf7bc4e, S3 version wNIZKEJE8TQz3iPqOG8gS9PT0DHlQvfO (the writer's index_put); CloudFront invalidation I2WBBFCRHYWF7ZE64HEH76L09E on E1B0ZWWO5559U5; rollback false; the writer reported ok true and errors []; receipt MAC 0cc9476c20fda3cfe2ebb054a18ea6efbd0cd958f7c9ca36f0a9511425e3d9a9 consumed (marker S3 version kPwMOkH7J1pKvuak3h17U0FMYCjsqDwe). Its after_s3 fingerprint reads index.html sha256 9b5ac6d04a043e5cd048e0ec247b9e2767662e5598789e3617febcf05a858c72 (last_modified 2026-12-12T12:47:24+00:00, S3 version wNIZKEJE8TQz3iPqOG8gS9PT0DHlQvfO), and its candidate and after_host fingerprints read the same index.html sha256, entry /assets/index-Cb1_T1N6.js and bundle sha256 b0b69d3aa3cf358a86e7235e2ef880ba302bfea8bd782230c397b0c1ef8ee1fd. The run concluded success (job log 5281 lines, 0 marked ##[error]). The writer reported lock_advance advanced false; this record advances the lock."
+        "config_hash": "876a0348bfce0b2ee8ec41e7fd28bc005223f24be9b814cfc5579bbf587a6a55",
+        "notes": "Guarded production SPA upload 2026-12-14T15:19:50Z (the writer's finished_at 2026-12-14T15:19:50.760Z, started_at 15:17:12.457Z; run 49319398424, job 151758127193, created 2026-12-14T15:16:02Z, mode apply, workflow inputs as dispatched: approval_phrase \"DEPLOY WEBSITE TO PRODUCTION\", approved_commit 1a0ddd6b71dbe3a62bc16476d2ffa16bd7dfd0e1 (main, the merge of PR #2382), expected_live_index_sha256 9b5ac6d04a043e5cd048e0ec247b9e2767662e5598789e3617febcf05a858c72, staging_acceptance_reference https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49317783474 (guarded staging SPA upload of the same main 1a0ddd6b71dbe3a62bc16476d2ffa16bd7dfd0e1, job 151752428552, created 2026-12-14T15:08:43Z, with expected index d4b7d8d1c300ff92c710f0282b4c048115b4caaac721a0dee972303436deaadd from staging inspect run 49317562493 (job 151751679029, created 2026-12-14T15:07:43Z, on the same main, entry /assets/index-ce-8rTx9.js, etag 261bb6f42875541c973bcb3d0d99956c, last_modified 2026-12-12T12:39:00+00:00, mutation false, job log 845 lines, 0 marked ##[error]); staging moved from /assets/index-ce-8rTx9.js to /assets/index-BN-UT2M2.js: uploaded_count 246, after_index_sha256 c1e7b3944b1b641e55f86222ddeac186c1629d54bb5e2c123629578b587555a3, invalidation I6ADCFBCIU2TVKCRJBZR4SEE7U, production_untouched true, the run concluded success, job log 1797 lines, 0 marked ##[error])). Staging and production built the same main commit; the entry names differ per environment (different VITE_ values), as for the previous uploads; recorded as observed. The only website source change since the previous lock (main 67a530424) is PR #2377 (disbursing past the check amount: src/components/disbursement/DisbursementConsole.tsx no longer refuses an allocation above the check and shows \"Over the check by $X\"; src/components/payments/FundsTab.tsx drops the cap); its database side is SQL 192, applied to production on 2026-12-14 (PR #2382). After the staging upload the session fetched the staging bundle and found the \"Over the check by\" text in its CheckCommandCenter chunk; no hands-on staging check by the owner is recorded. Production inspect before this apply: run 49318987497, job 151756693767, created 2026-12-14T15:14:12Z, on main 1a0ddd6b7, read index.html sha256 9b5ac6d04a043e5cd048e0ec247b9e2767662e5598789e3617febcf05a858c72, entry /assets/index-Cb1_T1N6.js, etag d0b8b65b62a592154051990acdf7bc4e, S3 version wNIZKEJE8TQz3iPqOG8gS9PT0DHlQvfO, last_modified 2026-12-12T12:47:24.000Z, live_matches_lock true, mutation false (job log 3071 lines, 0 marked ##[error]). Approval: the owner wrote \"Deploy to production\"; the workflow input approval_phrase is exactly \"DEPLOY WEBSITE TO PRODUCTION\", the phrase the workflow requires, entered by the session on that approval; the run was dispatched by michaelcarletta-cmd. The writer's old, immediately_before_first_write and immediately_before_switch fingerprints all read index.html sha256 9b5ac6d04a043e5cd048e0ec247b9e2767662e5598789e3617febcf05a858c72 (entry /assets/index-Cb1_T1N6.js, etag d0b8b65b62a592154051990acdf7bc4e, S3 version wNIZKEJE8TQz3iPqOG8gS9PT0DHlQvfO); lease acquired_at 2026-12-14T15:17:12.368Z, expiry 15:32:12.368Z, replaced_expired false; all 9 contracts ok; its uploads list has 246 entries; the entry bundle assets/index-DkXXv_W7.js was written with etag 2632994166052d5e70f75db0b53c6775, S3 version 1GoqV9vgcmANW8WlGY_m2O.tebwQsomr; index.html etag ab84bf2aa48eee89433a1dccfeb8d0f9, S3 version TKORE8fbUG85FBAbTKFginttmesj7b2e (the writer's index_put); CloudFront invalidation I8GFCIY9G84A7NKQH5HKPU45E8 on E1B0ZWWO5559U5; rollback false; the writer reported ok true and errors []; receipt MAC a6186dfd6be2f5c00631a4a5f95dbcbfb3addff70067780871684bc8d22ad139 consumed (marker S3 version 9DcP0yWoQZYjvyiEWFasEBXrBNgVpkVS). Its after_s3 fingerprint reads index.html sha256 876a0348bfce0b2ee8ec41e7fd28bc005223f24be9b814cfc5579bbf587a6a55 (last_modified 2026-12-14T15:19:49+00:00, S3 version TKORE8fbUG85FBAbTKFginttmesj7b2e), and its candidate and after_host fingerprints read the same index.html sha256, entry /assets/index-DkXXv_W7.js and bundle sha256 ce8754414358ebd05fcc8e7671754953a3bbbcf24fabdde6abf37db36faa9ae7. The run concluded success (job log 5294 lines, 0 marked ##[error]). The writer reported lock_advance advanced false; this record advances the lock."
       },
       "rollback": {
-        "git_sha": "931fcd4ddb855b470b1ab8424b8da76f50333a70",
-        "artifact": "/assets/index-Btv3mm5i.js",
-        "notes": "Immediate previous locked baseline is /assets/index-Btv3mm5i.js (S3 index.html version xAK5gD1ESr4HSd2b.nJoo_r8C3ACg_Ie, index.html sha256 d6c7467c49d92b338f3e6539016f3d5ebb784f3d83705945c0f2e51d6b8bb183, bundle sha256 c0c93750db173824543f875728c8277b0e6a277f935806a315b6d4aa453d13d9; its assets were not deleted). Do not restore it unless a separately authorized guarded rollback names that exact artifact."
+        "git_sha": "67a530424a3f9ef122dfa457f4428808db1b34e3",
+        "artifact": "/assets/index-Cb1_T1N6.js",
+        "notes": "Immediate previous locked baseline is /assets/index-Cb1_T1N6.js (S3 index.html version wNIZKEJE8TQz3iPqOG8gS9PT0DHlQvfO, index.html sha256 9b5ac6d04a043e5cd048e0ec247b9e2767662e5598789e3617febcf05a858c72, bundle sha256 b0b69d3aa3cf358a86e7235e2ef880ba302bfea8bd782230c397b0c1ef8ee1fd; its assets were not deleted). Do not restore it unless a separately authorized guarded rollback names that exact artifact."
       },
       "missing_evidence": [],
       "open_pr_overlap": [],
@@ -766,7 +766,7 @@
       "environment": "unknown",
       "source": {
         "git_sha": "36931a35f15857c01bc3862a424596284e9d8fd8",
-        "tree_hash": "5eac66cab0961a34262c504b9f6d3bd8902a10f547675495a3034ddcb8b7e1db",
+        "tree_hash": "8dcc5f0afcf35bd8f52b7148c260f4d550679af15d7851e07312697230cec0f2",
         "merged": true,
         "merged_pr": null
       },
