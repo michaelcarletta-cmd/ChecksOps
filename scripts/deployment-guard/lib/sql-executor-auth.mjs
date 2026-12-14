@@ -4678,8 +4678,9 @@ export const AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS = Object.freeze({
 // check_endorsements.email_message with their CHECKs and column UPDATE for checksops and authenticated; the member UPDATE
 // policy aws_member_update_check_stakeholders; SQL 193's aws_endorsement_reminders_claim(timestamptz, integer) replaced in
 // place (same signature, result, attributes and grant) and the new aws_endorsement_reminder_messages(uuid[]), EXECUTE
-// checksops and the owner. Predecessor SQL 193; supersedes SQL 193 (release-sql-specs.mjs). Pending until a reviewed pin
-// change records a staging read-live (ops/production-sql-194-apply.md).
+// checksops and the owner. Predecessor SQL 193; supersedes SQL 193 (release-sql-specs.mjs). Staging apply authorized
+// (wave 86) from staging read-live run 49408982343: SQL 193's claim in place, equal to the derived pre-state
+// (ops/production-sql-194-apply.md).
 export const AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE = Object.freeze({
   key: 'sql194',
   filename: 'aws/workflows/sql/194_review_fees_link_days_email_message.sql',
@@ -4687,9 +4688,12 @@ export const AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE = Object.free
   // The commit that last authored the file bytes.
   commit: 'c928927d9e14279a563b0f99bbfecdb40f73ba72',
   source_sha256: '6feabd61d86921e21af407a1aeda2cbdbc237feb8fce957f12f4ba50a2051358',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-14: staging apply (wave 86) from staging read-live run 49408982343',
+  execute: true,
+  // Staging read-live run 49408982343 (main a0a7227b, executor deploy run 49408208423 after inspect run 49407427429):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql193: true }. Equal to
+  // the derived pre-state, releaseStateHash('sql194', SQL 193's claim as SQL 193's bytes render it).
+  expected_live_definition_sha256: '5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38',
   // Code-derived: releaseIntendedHash('sql194', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f',
   // Code-derived: releaseSupersededIntendedHash('sql193', SQL 193's bytes, 'sql194', these bytes): SQL 193's intended
