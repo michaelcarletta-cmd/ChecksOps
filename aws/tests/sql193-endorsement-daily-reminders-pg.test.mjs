@@ -88,7 +88,7 @@ async function runAsOwner(connectAs, text) {
 
 const claim = async (client, at, limit = 50) => (await client.query(
   `SELECT endorsement_id::text AS id, payee_name, contact_email, token, reminder_number, check_number, carrier_name,
-          amount::text AS amount, tenant_id::text AS tenant
+          amount::text AS amount, tenant_id::text AS tenant, branding
      FROM public.aws_endorsement_reminders_claim($1::timestamptz, $2) ORDER BY payee_name`,
   [at, limit],
 )).rows;
@@ -116,10 +116,20 @@ test('PostgreSQL 16: SQL 193: the daily reminder job takes each waiting payee on
       ('${id(110)}', '${id(4)}', '${TENANT_A}', 'J Capped', 'insured', 'sent', NULL, '${hoursBefore(900)}', '${hoursBefore(30)}', 30, 'tok-j', NULL, 'j@example.com'),
       ('${id(111)}', '${id(4)}', '${TENANT_A}', 'K No Token', 'insured', 'sent', NULL, '${hoursBefore(48)}', NULL, 1, NULL, NULL, 'k@example.com');`);
 
+  await admin.query(`UPDATE public.tenants SET name = 'Tenant A' WHERE id = '${TENANT_A}';
+    INSERT INTO public.tenant_email_settings (tenant_id, from_name) VALUES ('${TENANT_A}', 'Alpha Roofing');
+    ALTER TABLE public.tenant_email_settings ENABLE ROW LEVEL SECURITY;`);
+
   const api = await connectAs('checksops');
   try {
-    // The job (as checksops) takes the two due payees only, with what the email needs.
-    const first = await claim(api, NOW);
+    // The job (as checksops) takes the two due payees only, with what the email needs and the company's branding,
+    // which checksops cannot read itself under row security.
+    assert.equal((await api.query('SELECT count(*)::int AS n FROM public.tenant_email_settings')).rows[0].n, 0);
+    const first = (await claim(api, NOW)).map((r) => {
+      assert.deepEqual(r.branding, { tenant: { name: 'Tenant A' }, settings: { from_name: 'Alpha Roofing' } });
+      const { branding, ...rest } = r;
+      return rest;
+    });
     assert.deepEqual(first, [
       { id: id(101), payee_name: 'A Due', contact_email: 'a@example.com', token: 'tok-a', reminder_number: 2,
         check_number: '1001', carrier_name: 'State Farm', amount: '1250.50', tenant: TENANT_A },

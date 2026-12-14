@@ -23,7 +23,10 @@
 --     runs can never send the same reminder and a crash between the stamp and the email costs one day, never a
 --     duplicate. Its link is kept working: token_expires_at becomes at least _now + 30 days (the token is unchanged,
 --     as a manual resend keeps it), so the link in every reminder opens the signing page.
---     Rows are taken oldest first with FOR UPDATE SKIP LOCKED.
+--     Rows are taken oldest first with FOR UPDATE SKIP LOCKED. Each row also carries the company's email branding
+--     (branding: {tenant: name, logo, colour, sender fields of public.tenants; settings: the sender fields of
+--     public.tenant_email_settings}), which the job, running with no signed-in user, cannot read under row security,
+--     so the reminder comes from the company as the first request did.
 --
 --   public.aws_endorsement_reminder_finish(_endorsement_id uuid, _sent boolean, _error text)
 --     Records the outcome in endorsement_audit_log and check_audit_log: auto_reminder_sent or auto_reminder_failed
@@ -61,7 +64,8 @@ BEGIN
       ('endorsement_audit_log', 'event_type'), ('endorsement_audit_log', 'event_description'),
       ('endorsement_audit_log', 'event_data'),
       ('check_audit_log', 'check_id'), ('check_audit_log', 'event_type'), ('check_audit_log', 'event_description'),
-      ('check_audit_log', 'event_data'), ('check_audit_log', 'tenant_id')
+      ('check_audit_log', 'event_data'), ('check_audit_log', 'tenant_id'),
+      ('tenants', 'id')
     ) AS v(tbl, col)
   LOOP
     IF to_regclass('public.' || r.tbl) IS NULL THEN
@@ -86,7 +90,7 @@ $sql193_prerequisites$;
 CREATE OR REPLACE FUNCTION public.aws_endorsement_reminders_claim(_now timestamptz, _limit integer)
 RETURNS TABLE (
   endorsement_id uuid, check_id uuid, tenant_id uuid, payee_name text, contact_email text, token text,
-  reminder_number integer, check_number text, carrier_name text, amount numeric
+  reminder_number integer, check_number text, carrier_name text, amount numeric, branding jsonb
 )
 LANGUAGE plpgsql
 VOLATILE
@@ -98,6 +102,8 @@ DECLARE
   v_now timestamptz := COALESCE(_now, now());
   v_limit integer := LEAST(GREATEST(COALESCE(_limit, 50), 1), 200);
   r record;
+  v_tenant jsonb;
+  v_settings jsonb;
 BEGIN
   FOR r IN
     SELECT e.id, e.check_id, COALESCE(e.tenant_id, c.tenant_id) AS tenant_id, e.payee_name,
@@ -127,9 +133,28 @@ BEGIN
            updated_at = now()
      WHERE e.id = r.id;
 
+    -- The company's email branding, which the job (no signed-in user) cannot read under row security. Only the named
+    -- keys, and only those the table has (tenant_email_settings columns differ between environments).
+    SELECT COALESCE(jsonb_object_agg(j.key, j.value), '{}'::jsonb) INTO v_tenant
+      FROM public.tenants t, jsonb_each(to_jsonb(t)) j
+     WHERE t.id = r.tenant_id
+       AND j.key IN ('name', 'logo_url', 'primary_color', 'is_system_tenant', 'email_from_name', 'email_from_address',
+                     'email_reply_to');
+    v_settings := '{}'::jsonb;
+    IF to_regclass('public.tenant_email_settings') IS NOT NULL THEN
+      EXECUTE $q$
+        SELECT COALESCE(jsonb_object_agg(j.key, j.value), '{}'::jsonb)
+          FROM public.tenant_email_settings s, jsonb_each(to_jsonb(s)) j
+         WHERE s.tenant_id = $1
+           AND j.key IN ('from_name', 'reply_to', 'sending_mode', 'sending_domain', 'from_address', 'domain_status',
+                         'ses_identity_name', 'custom_sending_enabled')
+      $q$ INTO v_settings USING r.tenant_id;
+    END IF;
+
     endorsement_id := r.id; check_id := r.check_id; tenant_id := r.tenant_id; payee_name := r.payee_name;
     contact_email := r.contact_email; token := r.token; reminder_number := COALESCE(r.reminder_count, 0) + 1;
     check_number := r.check_number; carrier_name := r.carrier_name; amount := r.amount;
+    branding := jsonb_build_object('tenant', v_tenant, 'settings', COALESCE(v_settings, '{}'::jsonb));
     RETURN NEXT;
   END LOOP;
 END
@@ -137,7 +162,7 @@ $$;
 REVOKE ALL ON FUNCTION public.aws_endorsement_reminders_claim(timestamptz, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.aws_endorsement_reminders_claim(timestamptz, integer) TO checksops;
 COMMENT ON FUNCTION public.aws_endorsement_reminders_claim(timestamptz, integer) IS
-  'SQL 193: the daily reminder job takes up to _limit (1-200) sent, unsigned, non-mortgage endorsements with an email whose last email is 20+ hours old, fewer than 30 emails sent and a check still waiting; stamps each (last_reminder_at, reminder_count, link kept 30 more days) before the email goes out. checksops only.';
+  'SQL 193: the daily reminder job takes up to _limit (1-200) sent, unsigned, non-mortgage endorsements with an email whose last email is 20+ hours old, fewer than 30 emails sent and a check still waiting; stamps each (last_reminder_at, reminder_count, link kept 30 more days) before the email goes out, and returns the company''s email branding. checksops only.';
 
 -- 2) The job records the outcome of one reminder.
 CREATE OR REPLACE FUNCTION public.aws_endorsement_reminder_finish(_endorsement_id uuid, _sent boolean, _error text)
