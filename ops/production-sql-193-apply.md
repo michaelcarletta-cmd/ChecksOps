@@ -28,7 +28,20 @@ Nothing calls the functions until the reminder job, its schedule and its switch
 
 **Predecessor.** None: no release file defines either function.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 85); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-14).** Run 49365082782 (main `90f8a644`, after executor inspect run 49363458031, which read
+the live executor `Ka7vwHQwCBiInbSKX4pmKqNfrmvFsEbgwX+2yIpynzI=` without main's package (it adds only
+`sql/193_endorsement_daily_reminders.sql` and supersedes the three release-engine modules, no collisions), and
+executor deploy run 49364166357, which left it at `gkuvw/XYKE2UNyKs4BjmuHIYSWtIg6oe1lVyN17qTxk=`), under the owner's
+"run the SQL 193 staging read-live after merging" and "run the staging deploy for SQL 193 too": `already_applied` false,
+`precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, both functions absent, the six definer
+relations writable. Live `37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644`, equal to the derived pre-state (below); intended
+`46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 85) under the owner's "apply SQL 193 to staging after the
+read-live" (recorded with wave 85 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after
+this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been
+read for SQL 193.
 
 ## Fingerprint
 
