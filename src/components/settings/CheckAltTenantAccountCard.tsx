@@ -33,6 +33,12 @@ import {
   tenantFiKeyReady,
   validateTenantFiKey,
 } from "@/lib/payments/checkAltTenantFiKey";
+import {
+  type CheckAltProviderAnswer,
+  checkAltProviderAnswer,
+  checkAltProviderMessage,
+  checkAltProviderSummary,
+} from "@/lib/payments/checkAltProviderAnswer";
 import { AlertTriangle, Building2, KeyRound, Landmark, Loader2, Save, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
 
 /** Digits only, 5-17. No routing number: Check Alt binds the bank through the platform FI key. */
@@ -156,9 +162,13 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
     && tenantId,
   );
 
+  // Check Alt's own answer when it refused the last Register / Re-register (masked by the server).
+  const [registerRefusal, setRegisterRefusal] = useState<CheckAltProviderAnswer | null>(null);
+
   const registerMutation = useMutation({
     mutationFn: async () => {
       if (!tenantId) throw new Error("No tenant selected");
+      setRegisterRefusal(null);
       const { data, error } = await invokeCheckAlt("checkalt-register-account", {
         tenant_id: tenantId,
         sso_user_id: reg.sso_user_id.trim(),
@@ -171,7 +181,10 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
       if (error) {
         if ((data as { code_required?: unknown } | null)?.code_required === true) setServerAskedForCode(true);
         setTotpCode("");
-        throw new Error(checkAltErrorText(data, error));
+        const answer = checkAltProviderAnswer(data);
+        setRegisterRefusal(answer);
+        const text = checkAltErrorText(data, error);
+        throw new Error(answer ? `${text} ${checkAltProviderSummary(answer)}` : text);
       }
       return data as CheckAltRegistrationStatus & { warning?: string; account_changed?: boolean };
     },
@@ -594,12 +607,33 @@ export function CheckAltTenantAccountCard({ tenantId: tenantIdProp, tenantName }
               ) : null}
             </div>
 
+            {registerRefusal ? (
+              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3">
+                <p className="text-xs font-medium mb-1">
+                  {checkAltProviderSummary(registerRefusal)}
+                </p>
+                <p className="text-[11px] text-muted-foreground mb-1">
+                  Check Alt's answer to the registration. Account numbers are masked; nothing was saved.
+                </p>
+                {registerRefusal.payload !== null && registerRefusal.payload !== undefined ? (
+                  <pre className="text-[11px] overflow-x-auto whitespace-pre-wrap break-all text-muted-foreground">
+                    {JSON.stringify(registerRefusal.payload, null, 2)}
+                  </pre>
+                ) : null}
+              </div>
+            ) : null}
+
             {verifyResult ? (
               <div className="rounded-md border border-border/60 bg-muted/30 p-3">
                 <p className="text-xs font-medium mb-1">
                   Check Alt's live answer for the {verifyResult.action === "user" ? "user" : "deposit account"}
                   {verifyResult.ok ? "" : " (failed)"}. Account numbers are masked; nothing was saved.
                 </p>
+                {!verifyResult.ok ? (
+                  <p className="text-xs mb-1">
+                    {checkAltProviderSummary({ status: null, message: checkAltProviderMessage(verifyResult.payload), payload: verifyResult.payload })}
+                  </p>
+                ) : null}
                 <pre className="text-[11px] overflow-x-auto whitespace-pre-wrap break-all text-muted-foreground">
                   {JSON.stringify(verifyResult.payload, null, 2)}
                 </pre>
