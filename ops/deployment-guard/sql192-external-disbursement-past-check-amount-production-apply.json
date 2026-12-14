@@ -1,0 +1,66 @@
+{
+  "id": "sql192-external-disbursement-past-check-amount-production-apply",
+  "migration": "sql192",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/192_external_disbursement_past_check_amount.sql",
+  "migration_id": "192_external_disbursement_past_check_amount",
+  "staging_pin_commit": "775d5de7a6ebb22731b9c0a5631e0974a3b94267",
+  "source_sha256": "a86b43fb772b20e97e2d35d1efb46aaaf0be04da4b91df9be4982110ab4e69fb",
+  "function_identities": [
+    "public.aws_record_external_disbursement(uuid, uuid, jsonb, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d",
+  "authorization_phrase": "APPLY_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT",
+  "predecessors": [
+    "sql150"
+  ],
+  "order_note": "Predecessor SQL 150; supersedes SQL 150 (owner 2026-12-14, \"Just allow tenants to disburse more than that check amount for every check\", then \"Everything, including moov\" and \"Allow silently\"; tooling: \"Yes start it\"). SQL 192 replaces SQL 150's public.aws_record_external_disbursement(uuid, uuid, jsonb, text) in place with SQL 150's signature, result and attributes (plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, pg_temp; EXECUTE checksops and the owner): a total above what is left on the check is recorded (no P0001 external_disbursement_exceeds_available), and remaining_cents is never below 0, with fully_disbursed true once the total reaches what was left. Everything else is SQL 150's. The file refuses (55000) sql192_prerequisite_missing without the disbursement, check, transfer and stakeholder schema, SQL 90's aws_can_write_tenant(uuid), auth.uid() or role checksops, and sql192_definer_cannot_write unless the applying login owns the six relations without FORCE ROW LEVEL SECURITY; the engine refuses on predecessors_applied (SQL 150 not in place), functions_owned_by_login, function_results_match, function_acl_replaceable and definer_can_write_relations. No table, column, constraint, policy, RLS setting, grant, trigger or row change. Expected pre-state in both environments: the function exactly as SQL 150 left it (release sql192 v1: f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33, derived from SQL 150's bytes). The Funds tab and Disbursement console stopped refusing in PR #2377; no API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql192-external-disbursement-past-check-amount-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql192-external-disbursement-past-check-amount",
+    "one_shot_migration": "sql192",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-192-apply.md",
+    "tests": [
+      "aws/tests/release-sql192-executor.test.mjs",
+      "aws/tests/release-sql192-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql192-external-disbursement-past-check-amount-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 192: sql192-external-disbursement-past-check-amount-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql192-external-disbursement-past-check-amount); production-sql-one-shot.mjs --migration sql192. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the function's attributes, body and ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 192 yet. Expected: prerequisites_missing [], predecessors { sql150: true }, aws_record_external_disbursement(uuid, uuid, jsonb, text) as SQL 150 left it (state different), the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql192: f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33 (derived from SQL 150's bytes, read back on PostgreSQL 16 by aws/tests/release-sql192-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a function body other than SQL 150's), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d",
+    "note": "aws_record_external_disbursement(uuid, uuid, jsonb, text) as the file defines it (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, pg_temp, RETURNS jsonb; EXECUTE checksops and the owner, PUBLIC, anon, authenticated and service_role revoked): an outside payment is recorded whatever its total against what is left on the check; remaining_cents is GREATEST(0, available - total) and fully_disbursed is total >= available; everything else as SQL 150 (member gate 42501, input checks 22023, check locked FOR UPDATE and owned by the tenant P0002, idempotency key 23505 on reuse, one completed batch and one settled external_check split per payment). No table, column, constraint, policy, RLS setting or grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql192', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 192 (choice sql192-external-disbursement-past-check-amount) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql192-external-disbursement-past-check-amount-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

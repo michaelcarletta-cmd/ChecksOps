@@ -196,11 +196,12 @@ test('pin: SQL 147 staging-authorized from its read-live, code-derived, selectab
   // SQL 147 as predecessor and supersedes it (as SQL 138 does SQL 113); nothing else does.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)), ['sql150']);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql150']);
-  // No other release migration creates, replaces, drops or re-grants the function; SQL 150 replaces it.
+  // No other release migration creates, replaces, drops or re-grants the function; SQL 150 replaces it, and SQL 192
+  // (predecessor and superseded SQL 150) replaces it again.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
-    assert.equal(touched.includes(IDENTITY), key === 'sql150', key);
+    assert.equal(touched.includes(IDENTITY), key === 'sql150' || key === 'sql192', key);
   }
   const prod = productionPin();
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
