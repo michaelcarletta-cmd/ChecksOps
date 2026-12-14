@@ -368,7 +368,36 @@ const OWN_FI_KEY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, OWN_FI_KEY_MA
 // expecting those bytes); ownFiKeyRecordRowPre applies it first.
 const VERIFY_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-manifest-2026-12-14.json';
 const VERIFY_KEY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VERIFY_KEY_MANIFEST), 'utf8'));
-const verifyKeyBefore = (name, onMain) => {
+// Review and endorsing API (2026-12-14, planning only; owner 2026-12-14, SQL 194, PR 2400): check-endorsement.mjs,
+// write-allowlist.mjs and write-check-workflow.mjs REPLACE from the bytes their applied records put live, each held on SQL 194
+// (not applied); email-templates.mjs and endorsement-reminder-sender.mjs (not overlay members) move on from the bytes the
+// rebuild sections recorded. No rebuild section lists the new bytes; the sections keep the hashes they recorded as evidence.
+// reviewEndorseBefore is a file's bytes before that plan (its live_sha256, else main's); verifyKeyBefore applies it first.
+// reviewEndorseRowPre reads its rows back on their applied records (accepting and expecting those bytes, on their previous
+// hold) and is the newest read-back: verifyKeyRecordRowPre applies it first.
+const REVIEW_ENDORSE_MANIFEST = 'aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json';
+const REVIEW_ENDORSE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REVIEW_ENDORSE_MANIFEST), 'utf8'));
+const REVIEW_ENDORSE_PREVIOUS_HOLD = Object.freeze({
+  'check-endorsement.mjs': null,
+  'write-allowlist.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
+  'write-check-workflow.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
+});
+const reviewEndorseBefore = (name, onMain) => {
+  const entry = REVIEW_ENDORSE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the review and endorsing API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const reviewEndorseRowPre = (row) => {
+  if (!row || row.manifest !== REVIEW_ENDORSE_MANIFEST) return row;
+  const found = Object.entries(REVIEW_ENDORSE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a review and endorsing API row names its manifest entry');
+  const [name, entry] = found;
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: REVIEW_ENDORSE_PREVIOUS_HOLD[name], manifest: entry.previous_manifest };
+};
+const verifyKeyBefore = (name, onMain0) => {
+  // (The review and endorsing API plan, which came later, is read back first.)
+  const onMain = reviewEndorseBefore(name, onMain0);
   const entry = VERIFY_KEY.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the verify-own-FI-key plan's accepted bytes`);
@@ -379,7 +408,9 @@ const verifyKeyBefore = (name, onMain) => {
 // live bytes); verifyKeyRowPre applies it first.)
 const VERIFY_KEY_APPLIED_MANIFEST = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-applied-manifest-2026-12-14.json';
 const VERIFY_KEY_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VERIFY_KEY_APPLIED_MANIFEST), 'utf8'));
-const verifyKeyRecordRowPre = (row) => {
+const verifyKeyRecordRowPre = (row0) => {
+  // (The review and endorsing API plan, which came later, is read back first.)
+  const row = reviewEndorseRowPre(row0);
   if (!row || row.manifest !== VERIFY_KEY_APPLIED_MANIFEST) return row;
   const found = Object.entries(VERIFY_KEY_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a verify-own-FI-key applied row names its applied record entry');
@@ -2495,7 +2526,7 @@ test('the staging history keeps the eleventh section (inspect 45659053880, apply
   };
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    assert.equal(reviewEndorseBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     assert.equal(CHANGED_SINCE_SECOND_REBUILD[name], 'changed', name);
     assert.ok(OVERLAY_PLAN_CHANGES.has(name), name);
@@ -3032,7 +3063,7 @@ test('the staging plan section accepts inspect run 49390174765 and records apply
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   // Accepted and added are main's bytes; index.mjs live is the bytes the seventeenth section applied.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  const onMain = (name) => reviewEndorseBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
   assert.equal(section.members['index.mjs'].accepted_sha256, onMain('index.mjs'));
   assert.equal(section.added['endorsement-reminder-sender.mjs'], onMain('endorsement-reminder-sender.mjs'));
   assert.equal(section.members['index.mjs'].live_sha256, seventeenth.members['index.mjs'].accepted_sha256);
@@ -3586,7 +3617,7 @@ test('the production history keeps the ninth section (inspect 44152135321, apply
   assert.deepEqual(section.members, staging.members);
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   for (const name of CHANGED) {
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), section.members[name].accepted_sha256, name);
+    assert.equal(reviewEndorseBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), section.members[name].accepted_sha256, name);
     assert.equal(CHANGED_SINCE_SECOND_REBUILD[name], 'changed', name);
     assert.ok(OVERLAY_PLAN_CHANGES.has(name), name);
   }
@@ -3759,7 +3790,7 @@ test('the production history keeps the eleventh section (inspect 45664834020, ap
   assert.deepEqual(section.members, staging.members);
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   for (const name of CHANGED) {
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), section.members[name].accepted_sha256, name);
+    assert.equal(reviewEndorseBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), section.members[name].accepted_sha256, name);
     assert.equal(CHANGED_SINCE_SECOND_REBUILD[name], 'changed', name);
     assert.ok(OVERLAY_PLAN_CHANGES.has(name), name);
   }
@@ -4814,7 +4845,7 @@ test('Monitored Claims API (2026-12-07, SQL 185): its three REPLACEs go through 
   for (const [name, entry] of Object.entries(MONITORED_CLAIMS_API.members)) {
     // Main's bytes accepted; each starts from the bytes its applied record put live, never main's.
     // (Main's bytes as they stood before the second loss draft API plan, 2026-12-08, moved workflow-rpc.mjs on.)
-    assert.equal(secondLossDraftBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), entry.accepted_sha256, name);
+    assert.equal(secondLossDraftBefore(name, reviewEndorseBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), entry.accepted_sha256, name);
     assert.equal(monitoredClaimsBefore(name, entry.accepted_sha256), entry.live_sha256, name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];

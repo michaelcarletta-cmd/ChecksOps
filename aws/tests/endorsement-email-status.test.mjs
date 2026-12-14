@@ -343,8 +343,29 @@ const SUBJECT_REL = 'aws/tests/fixtures/production-endorsement-request-subject-a
 // (Read before the 2026-12-07 production record, production run 47920460086: the row then expected the engagement applied
 // bytes and named the subject plan.) subjectRecordPre puts the row back as the subject plan wrote it.
 const SUBJECT_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-request-subject-api-applied-manifest-2026-12-07.json';
+// The review and endorsing API plan (2026-12-14, planning only, SQL 194) moved check-endorsement.mjs on again from the subject
+// applied bytes and held it on SQL 194. reviewEndorsePre puts the row back on the subject applied record (its hold back to
+// none), and reviewEndorseMain gives the bytes it moved on from, which stand for main's in the older plan tests below. It is
+// the newest read-back: subjectRecordPre applies it first.
+const REVIEW_ENDORSE_REL = 'aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json';
+const reviewEndorsePre = (plan, read) => {
+  const name = 'check-endorsement.mjs';
+  const row = plan.members[name];
+  if (row.manifest !== REVIEW_ENDORSE_REL) return plan;
+  const entry = JSON.parse(read(REVIEW_ENDORSE_REL)).members[name];
+  assert.deepEqual([entry.previous_manifest, entry.accepted_sha256, row.expected_live_sha256], [SUBJECT_APPLIED_REL, row.accepted_sha256, entry.live_sha256]);
+  plan.members[name] = { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: entry.previous_manifest };
+  return plan;
+};
+const reviewEndorseMain = (read, sha) => {
+  const entry = JSON.parse(read(REVIEW_ENDORSE_REL)).members['check-endorsement.mjs'];
+  assert.equal(entry.accepted_sha256, sha(read('aws/functions/api/check-endorsement.mjs')));
+  return entry.live_sha256;
+};
 const subjectRecordPre = (plan, read) => {
   const name = 'check-endorsement.mjs';
+  // (The review and endorsing API plan, which came later, is read back first.)
+  reviewEndorsePre(plan, read);
   const row = plan.members[name];
   if (row.manifest !== SUBJECT_APPLIED_REL) return plan;
   const applied = JSON.parse(read(SUBJECT_APPLIED_REL)).members[name];
@@ -359,7 +380,8 @@ const beforeSubjectPlan = async () => {
   const read = (rel) => fs.readFileSync(path.join(root, rel));
   const name = 'check-endorsement.mjs';
   const plan = JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json'));
-  let onMain = createHash('sha256').update(read(`aws/functions/api/${name}`)).digest('hex');
+  // (Main's bytes before the review and endorsing API plan, 2026-12-14.)
+  let onMain = reviewEndorseMain(read, (bytes) => createHash('sha256').update(bytes).digest('hex'));
   subjectRecordPre(plan, read);
   const row = plan.members[name];
   if (row.manifest === SUBJECT_REL) {
@@ -533,14 +555,16 @@ test('overlay plan (2026-12-07, planning only): check-endorsement.mjs moves on f
   // Applied 2026-12-07 (production run 47920460086, VERIFIED, re-inspect 47920654314 ALREADY_ACCEPTED): the row expects
   // main's bytes and names the applied record, which keeps the subject plan as previous_manifest.
   const record = JSON.parse(read(SUBJECT_APPLIED_REL));
+  // (Main's bytes then, before the review and endorsing API plan, 2026-12-14, moved check-endorsement.mjs on: reviewEndorseMain.)
+  const appliedBytes = reviewEndorseMain(read, sha);
   assert.equal(record.deploy_authorized, false);
-  assert.deepEqual(record.members, { [name]: { live_sha256: sha(read(`aws/functions/api/${name}`)), accepted_sha256: sha(read(`aws/functions/api/${name}`)), operation: 'replace', previous_manifest: SUBJECT_REL } });
+  assert.deepEqual(record.members, { [name]: { live_sha256: appliedBytes, accepted_sha256: appliedBytes, operation: 'replace', previous_manifest: SUBJECT_REL } });
   for (const text of ['DEPLOY check-endorsement.mjs TO PRODUCTION', 'production apply run 47920460086', 'VERIFIED', 'ALREADY_ACCEPTED']) assert.ok(record.notes.includes(text), text);
-  assert.deepEqual(committed.members[name], { operation: 'replace', accepted_sha256: sha(read(`aws/functions/api/${name}`)), expected_live_sha256: sha(read(`aws/functions/api/${name}`)), sql_before: null, manifest: SUBJECT_APPLIED_REL });
+  assert.deepEqual(reviewEndorsePre(structuredClone(committed), read).members[name], { operation: 'replace', accepted_sha256: appliedBytes, expected_live_sha256: appliedBytes, sql_before: null, manifest: SUBJECT_APPLIED_REL });
   assert.ok(committed.notes.includes('production-endorsement-request-subject-api-applied-manifest-2026-12-07.json'));
   const plan = subjectRecordPre(committed, read);
   const manifest = JSON.parse(read(SUBJECT_REL));
-  const onMain = sha(read(`aws/functions/api/${name}`));
+  const onMain = appliedBytes;
   const applied = JSON.parse(read(appliedRel)).members[name];
   assert.equal(manifest.workstream_id, 'endorsement-request-subject-api');
   assert.equal(manifest.deploy_authorized, false);
@@ -552,7 +576,10 @@ test('overlay plan (2026-12-07, planning only): check-endorsement.mjs moves on f
   assert.deepEqual(manifest.members, { [name]: { live_sha256: applied.accepted_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: appliedRel } });
   assert.notEqual(onMain, applied.accepted_sha256);
   assert.deepEqual(plan.members[name], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: applied.accepted_sha256, sql_before: null, manifest: SUBJECT_REL });
-  assert.equal(resolvePlannedMember(name, { root, plan }).ok, true);
+  // (Replayed with main's bytes standing in for the ones the review and endorsing API plan moved on from.)
+  const replay = structuredClone(plan);
+  replay.members[name] = { ...replay.members[name], accepted_sha256: sha(read(`aws/functions/api/${name}`)) };
+  assert.equal(resolvePlannedMember(name, { root, plan: replay }).ok, true);
   assert.ok(plan.notes.includes(`check-endorsement.mjs REPLACE ${applied.accepted_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
   assert.ok(plan.notes.includes(`Manifest ${SUBJECT_REL}. Nothing deployed.`));
 });

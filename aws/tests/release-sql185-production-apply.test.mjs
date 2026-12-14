@@ -288,7 +288,17 @@ test('order: no predecessor, supersedes nothing; SQL 183\'s four columns, CHECK 
   assert.equal(plan.sql_prerequisites[SQL185_FILE].verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL185_FILE].evidence.includes(COMMITTED.applied.apply_ssm_command_id));
   assert.ok(plan.sql_prerequisites[SQL185_FILE].evidence.includes(COMMITTED.applied.post_apply_inspect_ssm_command_id));
-  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL185_FILE).sort(), ['workflow-rpc.mjs', 'write-allowlist.mjs', 'write-check-workflow.mjs']);
+  // The review and endorsing API plan (owner 2026-12-14, planning only) moved write-allowlist.mjs and write-check-workflow.mjs
+  // on to SQL 194, which is applied after SQL 185; read back, they held on SQL 185 as this pin recorded.
+  const REVIEW_ENDORSE_REL = 'aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json';
+  const SQL194_FILE = 'aws/workflows/sql/194_review_fees_link_days_email_message.sql';
+  const movedOn = ['write-allowlist.mjs', 'write-check-workflow.mjs'];
+  for (const m of movedOn) {
+    assert.equal(plan.members[m].sql_before, SQL194_FILE, m);
+    assert.equal(plan.members[m].manifest, REVIEW_ENDORSE_REL, m);
+  }
+  const heldBefore = (m) => (movedOn.includes(m) ? SQL185_FILE : plan.members[m].sql_before);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => heldBefore(m) === SQL185_FILE).sort(), ['workflow-rpc.mjs', 'write-allowlist.mjs', 'write-check-workflow.mjs']);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_LOSS_DRAFT_INSPECTION_PROGRESS_GRANTS']) {
     assert.ok(runbook.includes(value), value);

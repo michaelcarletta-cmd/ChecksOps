@@ -1,0 +1,39 @@
+{
+  "workstream_id": "review-endorse-api",
+  "authorization": "Pending owner review (2026-12-14). Planning only: nothing is live or verified. The three overlay members wait on SQL 194 (sql_before), which is not applied; email-templates.mjs and endorsement-reminder-sender.mjs are not overlay members and reach a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Review and endorsing API (owner 2026-12-14: \"Add the % or flat fee that stakeholder would received here\", \"Edit expiration days here\", \"IF an email needs to be edited, the users can edit them and resend sooner than 24 hours\"; choices \"Pre-fill payouts\" and \"Resend and reminders\"). Stakeholder fees (check_stakeholders fee_type, fee_percent, fee_amount; update of one link's fee only), per-check signing-link days (check_intake_items.endorsement_link_days, 1-365, default 30) and the edited endorsement email message (check_endorsements.email_message, saved on send and reused by resends and daily reminders through aws_endorsement_reminder_messages). Needs SQL 194 (PR 2400) applied first: the three overlay rows hold on aws/workflows/sql/194_review_fees_link_days_email_message.sql. Each overlay member starts from the bytes its applied record put live; a read-only production overlay inspect must confirm the live bytes before any apply. check-endorsement.mjs REPLACE b273219a -> 1c779844; write-allowlist.mjs REPLACE 8065973d -> 974c9ee4; write-check-workflow.mjs REPLACE 931954c1 -> 01bf6a89; email-templates.mjs REPLACE ac065f28 -> c3a38a26; endorsement-reminder-sender.mjs REPLACE 17601bb5 -> 535df372. No IAM, schedule, secret, configuration or release-lock change. Nothing deployed. Planning only.",
+  "members": {
+    "check-endorsement.mjs": {
+      "live_sha256": "b273219a4e044c45fc7a4d21afb8f323666de553e6bf678c82af51c27c479736",
+      "accepted_sha256": "1c779844eaf31bb6edf6dec25bd572c69bded562a2e4f3a874f767f11805e78a",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-endorsement-request-subject-api-applied-manifest-2026-12-07.json"
+    },
+    "write-allowlist.mjs": {
+      "live_sha256": "8065973ded0c04da7663b468ed18440c791991d1fcd2a4bb706855fb241c362b",
+      "accepted_sha256": "974c9ee4cb4a498779b52610b5ab09f828921226cc01e14d47b8e084ef9703e1",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-monitored-claims-api-applied-manifest-2026-12-07.json"
+    },
+    "write-check-workflow.mjs": {
+      "live_sha256": "931954c15173b381ec2c757e70538146e38dc6df14ac871eebf11f911352f88f",
+      "accepted_sha256": "01bf6a897a46e6c9af62b17cef4a9d37e7aa73c8f45c6dc6a570b029fed83b8b",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-loss-draft-mortgage-company-link-uuid-applied-manifest-2026-12-10.json"
+    },
+    "email-templates.mjs": {
+      "live_sha256": "ac065f2854bc9fa0443a7cde990fb0772f6bfb8168558c782003705828c7bd72",
+      "accepted_sha256": "c3a38a26334f61d7f3f4acdc864f0e4c1f6b2a1c00342450b445808e17bfd75a",
+      "operation": "replace",
+      "previous_manifest": "ops/deployment-guard/lambda-rebuild-plan.json"
+    },
+    "endorsement-reminder-sender.mjs": {
+      "live_sha256": "17601bb578ee904ac6a4f8a800e17eedc56a5f6eefe9376b7e74152fc9dcc37f",
+      "accepted_sha256": "535df372d8201b63fc87ffa6a14139a5aad046e10bb8b154ebfb05007c59c199",
+      "operation": "replace",
+      "previous_manifest": "ops/deployment-guard/lambda-rebuild-plan.json"
+    }
+  }
+}
