@@ -192,6 +192,12 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   // row is satisfied only when signed or waived. A REPLACE row of the production overlay plan (see OVERLAY_PLAN_CHANGES),
   // placed before check-endorsement.mjs, its only importer; not a member of the current rebuild section.
   'endorsement-completion.mjs': 'changed',
+  // Bedrock helper (2026-12-14, planning only): bedrock.mjs adds @aws-sdk/client-bedrock-runtime 3.1124.0, so the
+  // API's package.json and package-lock.json change (the lock also moves shared @aws-sdk/@smithy internals the new
+  // client needs). Dependencies reach a function only with a full-package rebuild (see OVERLAY_PLAN_CHANGES), not a
+  // member of the current rebuild section.
+  'package.json': 'changed',
+  'package-lock.json': 'changed',
 };
 // Members of the current (third) rebuild sections that main changed after those rebuilds were
 // applied (staging run 39666390516, production run 39669873076 of main 008af40e2). The sections keep
@@ -920,6 +926,10 @@ const vendorApiPre = (row0) => {
 };
 // Listed changes that go through the production overlay plan, never the current rebuild section.
 const OVERLAY_PLAN_CHANGES = new Set([
+  // Bedrock helper (2026-12-14, planning only): the API's package.json and package-lock.json gain
+  // @aws-sdk/client-bedrock-runtime. Never overlay members: dependencies reach a function only with a rebuild.
+  'package.json',
+  'package-lock.json',
   // Settlement bank fallback (2026-11-12): a Moov read failure no longer hides the bank on file. Not an overlay
   // member: it reaches a function only with a rebuild. Production inspect 43308083143 (main 83a508fb1,
   // ALREADY_ACCEPTED, 0 changed) shows production runs main's previous bytes 4da8e0c0...; the sixth staging
