@@ -596,6 +596,22 @@ export const handler = async (event) => {
     }
   }
 
+  // Bedrock test (platform owner only): one short prompt to Amazon Ergo and Anthropic Claude. Loaded on
+  // demand so the Bedrock client is read only when this route is called.
+  if (path === '/functions/v1/bedrock-test') {
+    if (method !== 'POST') {
+      return json(405, { ok: false, error: 'method_not_allowed', message: 'bedrock-test is POST-only.' });
+    }
+    const { handleBedrockTest } = await import('./bedrock-test.mjs');
+    const result = await handleBedrockTest(event);
+    return json(result.statusCode || (result.ok ? 200 : 403), {
+      service: 'checksops-api',
+      environment: process.env.CHECKSOPS_ENV || 'unknown',
+      productionSupabaseChanged: false,
+      ...result,
+    });
+  }
+
   // Class A ordinary application services (email / OCR / HomeownerOps / public directory).
   // MUST run before handleProviderRequest — providers.mjs matches every
   // /functions/v1/* path and returns provider_disabled for unknown names,

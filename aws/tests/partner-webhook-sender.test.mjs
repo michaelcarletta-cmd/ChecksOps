@@ -362,7 +362,13 @@ test('the sender matches SQL 187, and only index.mjs routes the job, to the sche
   const manifest = JSON.parse(read('aws/tests/fixtures/partner-webhook-sender-route-manifest-2026-12-09.json'));
   assert.equal(manifest.deploy_authorized, false);
   assert.deepEqual(Object.keys(manifest.members), ['index.mjs']);
-  assert.equal(manifest.members['index.mjs'].accepted_sha256, crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'aws/functions/api/index.mjs'))).digest('hex'));
+  // index.mjs moved on with the Bedrock test route plan (2026-12-14, planning only): main's bytes are that plan's accepted
+  // bytes, and it starts from the bytes this manifest accepted.
+  const onMain = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'aws/functions/api/index.mjs'))).digest('hex');
+  const bedrock = JSON.parse(read('aws/tests/fixtures/bedrock-test-route-manifest-2026-12-14.json'));
+  assert.equal(bedrock.members['index.mjs'].accepted_sha256, onMain);
+  assert.equal(bedrock.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/partner-webhook-sender-route-manifest-2026-12-09.json');
+  assert.equal(manifest.members['index.mjs'].accepted_sha256, bedrock.members['index.mjs'].live_sha256);
   const plan = JSON.parse(read('ops/deployment-guard/lambda-rebuild-plan.json'));
   const twelfth = plan.environments.production.history.find((section) => section.applied?.run_id === '47216240312');
   assert.equal(manifest.members['index.mjs'].live_sha256, twelfth.members['index.mjs'].accepted_sha256);
