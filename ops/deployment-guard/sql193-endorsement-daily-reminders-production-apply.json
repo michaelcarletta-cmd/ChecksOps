@@ -1,0 +1,65 @@
+{
+  "id": "sql193-endorsement-daily-reminders-production-apply",
+  "migration": "sql193",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/193_endorsement_daily_reminders.sql",
+  "migration_id": "193_endorsement_daily_reminders",
+  "staging_pin_commit": "ca96cc47c176f9387025fdc6edca06e40eba1e2d",
+  "source_sha256": "a2515cccb87c3d5660bcfc050d42fbeb09f5f4c003a840da022de017f106aeaa",
+  "function_identities": [
+    "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+    "public.aws_endorsement_reminder_finish(uuid, boolean, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0",
+  "authorization_phrase": "APPLY_ENDORSEMENT_DAILY_REMINDERS",
+  "predecessors": [],
+  "order_note": "No predecessor (owner 2026-12-14, \"Once a check is reviewed and started for endorsing, emails automatically go out and resend daily\", then \"yes start with daily reminder emails\"; tooling: \"start the SQL 193 tooling next\"). SQL 193 creates two SECURITY DEFINER functions for the scheduled endorsement-reminders job (plpgsql, VOLATILE, search_path = public, row_security = off; EXECUTE checksops and the owner, REVOKE ALL FROM PUBLIC): public.aws_endorsement_reminders_claim(timestamp with time zone, integer), which takes the endorsements due a reminder, stamps them (last_reminder_at, reminder_count + 1, token_expires_at at least 30 days ahead) and returns what the email needs with the company's branding; and public.aws_endorsement_reminder_finish(uuid, boolean, text), which records the outcome in endorsement_audit_log and check_audit_log. The file refuses (55000) sql193_prerequisite_missing without the endorsement, check, audit and tenant columns it reads and writes; the engine refuses on prerequisites_present, functions_owned_by_login, function_results_match, function_acl_replaceable and definer_can_write_relations (check_endorsements, check_intake_items, endorsement_audit_log, check_audit_log, tenants, tenant_email_settings). No table, column, constraint, policy, RLS setting, table grant, trigger or row change. Expected pre-state in both environments: both functions absent (release sql193 v1: 37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644, releaseStateHash('sql193', {})). The reminder job, its schedule and its switch (AWS_ENDORSEMENT_REMINDERS_ENABLED) are separate reviewed steps; no API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql193-endorsement-daily-reminders-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql193-endorsement-daily-reminders",
+    "one_shot_migration": "sql193",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-193-apply.md",
+    "tests": [
+      "aws/tests/release-sql193-executor.test.mjs",
+      "aws/tests/release-sql193-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql193-endorsement-daily-reminders-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 193: sql193-endorsement-daily-reminders-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql193-endorsement-daily-reminders); production-sql-one-shot.mjs --migration sql193. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 193 yet. Expected: prerequisites_missing [], predecessors {}, both functions absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql193: 37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644 (releaseStateHash('sql193', {}), read back on PostgreSQL 16 by aws/tests/release-sql193-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (either function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0",
+    "note": "aws_endorsement_reminders_claim(timestamp with time zone, integer) RETURNS TABLE(endorsement_id uuid, check_id uuid, tenant_id uuid, payee_name text, contact_email text, token text, reminder_number integer, check_number text, carrier_name text, amount numeric, branding jsonb) and aws_endorsement_reminder_finish(uuid, boolean, text) RETURNS text, as the file defines them (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off; EXECUTE checksops and the owner), owned by the applying login. No table, column, constraint, policy, RLS setting or table grant change; no row written at the apply. The fingerprint is releaseIntendedHash('sql193', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 193 (choice sql193-endorsement-daily-reminders) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql193-endorsement-daily-reminders-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

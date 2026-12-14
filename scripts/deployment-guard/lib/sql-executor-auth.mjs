@@ -4642,6 +4642,32 @@ export const AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT = Object.
   ]),
 });
 
+// Endorsement daily reminders staging pin: SQL 193 (owner 2026-12-14: "Once a check is reviewed and started for
+// endorsing, emails automatically go out and resend daily"; "yes start with daily reminder emails"; tooling: "start the
+// SQL 193 tooling next"). Two new SECURITY DEFINER functions for the scheduled endorsement-reminders job:
+// public.aws_endorsement_reminders_claim(timestamptz, integer) and public.aws_endorsement_reminder_finish(uuid, boolean,
+// text), row security off, EXECUTE for checksops and the owner only. No predecessor; the expected pre-state is the
+// derived absent state (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
+// (ops/production-sql-193-apply.md).
+export const AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS = Object.freeze({
+  key: 'sql193',
+  filename: 'aws/workflows/sql/193_endorsement_daily_reminders.sql',
+  migration_id: '193_endorsement_daily_reminders',
+  // The commit that last authored the file bytes.
+  commit: 'ca96cc47c176f9387025fdc6edca06e40eba1e2d',
+  source_sha256: 'a2515cccb87c3d5660bcfc050d42fbeb09f5f4c003a840da022de017f106aeaa',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql193', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0',
+  // The two functions the file creates.
+  function_identities: Object.freeze([
+    'public.aws_endorsement_reminders_claim(timestamp with time zone, integer)',
+    'public.aws_endorsement_reminder_finish(uuid, boolean, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4742,6 +4768,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql190: AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER,
   sql191: AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT,
   sql192: AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT,
+  sql193: AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4758,7 +4785,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
