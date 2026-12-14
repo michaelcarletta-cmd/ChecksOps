@@ -63,7 +63,7 @@ stopped again at 20:13:52Z), main `faa4db6a` (tarball sha256
 absent, the six definer relations writable. Live
 `37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644`, the derived pre-state and staging's pre-state.
 Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
-owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Open production pin PR".
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Open production pin PR", merged on the owner's "merge the production pin PR when green".
 The apply is a separate run after that change is merged, with the owner's words for that run (authorization phrase
 `APPLY_ENDORSEMENT_DAILY_REMINDERS`).
 

@@ -117,7 +117,7 @@ test('pin: the release pin shape, execute-authorized on the staging apply, in st
   assert.equal(pin.execute, true);
   assert.match(pin.authorization, /^Owner approved 2026-12-14 /);
   for (const words of OWNER_WORDS) assert.ok(pin.authorization.includes(words), words);
-  assert.ok(pin.authorization.includes('approving this pin change, "Open production pin PR", none of them the run-time words for a production apply run'));
+  assert.ok(pin.authorization.includes('approving this pin change, "Open production pin PR" and "merge the production pin PR when green", none of them the run-time words for a production apply run; the change is merged on the owner\'s "merge the production pin PR when green" once its CI is green'));
   assert.ok(pin.authorization.includes(`${PRODUCTION_PRE} -> ${pin.intended_replacement_sha256}`));
   assert.match(pin.authorization, /execute true takes effect only when this change is merged\. It does not itself run or approve a run/);
   assert.match(pin.authorization, /each apply still needs the owner's run-time approval/);
