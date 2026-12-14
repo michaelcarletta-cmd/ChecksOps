@@ -240,7 +240,16 @@ test('the 43 columns are exactly the SET targets of the UPDATEs the API issues a
   assert.ok(statements.length >= 27, String(statements.length));
   // The generic path (write-check-workflow.mjs executeIntakeUpdate) writes only allowlisted
   // columns, plus updated_at = now() (buildSet).
-  const generic = [...WRITE_ALLOWLIST.check_intake_items.columns, 'updated_at'];
+  // A column a later migration adds and grants itself (SQL 194's endorsement_link_days, GRANT UPDATE to checksops in its own
+  // file) is written through the generic path too, but is not SQL 89's to grant.
+  const sql194 = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql/194_review_fees_link_days_email_message.sql'), 'utf8');
+  const LATER = { endorsement_link_days: sql194 };
+  for (const [column, text] of Object.entries(LATER)) {
+    assert.ok(!SQL89_COLUMNS.includes(column), column);
+    assert.match(text, new RegExp(`ADD COLUMN IF NOT EXISTS ${column} `), column);
+    assert.match(text, new RegExp(`GRANT UPDATE \\(${column}\\) ON TABLE public\\.check_intake_items TO checksops`), column);
+  }
+  const generic = [...WRITE_ALLOWLIST.check_intake_items.columns, 'updated_at'].filter((column) => !(column in LATER));
   for (const column of generic) assert.ok(SQL89_COLUMNS.includes(column), `generic write column ${column}`);
   // Nothing is granted that no path writes.
   assert.deepEqual([...new Set([...staticTargets, ...generic])].sort(), [...SQL89_COLUMNS]);
@@ -1088,7 +1097,8 @@ async function behaviourAsChecksops(admin) {
   try {
     await admin.query('SET LOCAL ROLE checksops');
     // The generic /data/write statement (write-check-workflow.mjs executeIntakeUpdate) with every allowlisted column.
-    const generic = [...WRITE_ALLOWLIST.check_intake_items.columns].filter((c) => c !== 'updated_at');
+    // (endorsement_link_days is SQL 194's own column and grant, absent from this SQL 89 database.)
+    const generic = [...WRITE_ALLOWLIST.check_intake_items.columns].filter((c) => c !== 'updated_at' && c !== 'endorsement_link_days');
     const values = {
       amount: '12.34', routing_number: '011000015', account_number: '123456789', issue_date: '2026-10-01', expiration_days: 90,
       is_multi_payee: true, mortgage_sent_at: '2026-10-02T00:00:00Z', mortgage_received_at: '2026-10-03T00:00:00Z',

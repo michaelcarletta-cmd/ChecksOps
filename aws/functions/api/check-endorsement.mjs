@@ -80,9 +80,25 @@ export const ENDORSEMENT_LINK_TTL_MS = ENDORSEMENT_LINK_TTL_DAYS * 24 * 60 * 60 
 export const ENDORSEMENT_LINK_EXPIRED_CODE = 'link_expired';
 export const ENDORSEMENT_LINK_EXPIRED_MESSAGE = 'This endorsement link has expired. Ask the sender to resend it.';
 
-export const endorsementLinkExpiresAt = (issuedAt = Date.now()) => (
-  new Date(new Date(issuedAt).getTime() + ENDORSEMENT_LINK_TTL_MS).toISOString()
+/**
+ * SQL 194 (owner 2026-12-14: "Edit expiration days here"): a check may set how many days its links work
+ * (check_intake_items.endorsement_link_days, 1-365); anything else is the 30 days above.
+ */
+export const ENDORSEMENT_LINK_MIN_DAYS = 1;
+export const ENDORSEMENT_LINK_MAX_DAYS = 365;
+export const endorsementLinkDays = (value) => {
+  const days = Number(value);
+  return Number.isInteger(days) && days >= ENDORSEMENT_LINK_MIN_DAYS && days <= ENDORSEMENT_LINK_MAX_DAYS
+    ? days
+    : ENDORSEMENT_LINK_TTL_DAYS;
+};
+
+export const endorsementLinkExpiresAt = (issuedAt = Date.now(), days = ENDORSEMENT_LINK_TTL_DAYS) => (
+  new Date(new Date(issuedAt).getTime() + endorsementLinkDays(days) * 24 * 60 * 60 * 1000).toISOString()
 );
+
+/** SQL 194: the most an edited endorsement email message may hold (check_endorsements.email_message CHECK). */
+export const ENDORSEMENT_MESSAGE_MAX_LENGTH = 2000;
 
 const timeMs = (value) => {
   if (value === null || value === undefined || value === '') return null;
@@ -1047,10 +1063,11 @@ export const endorsementRequestSubject = ({ companyName, carrier, payeeName } = 
   return payee ? `${base} - ${payee}` : base;
 };
 
-const sendEndorsementEmail = async ({ endorsement, check, email, url, branding, send, fetchImpl }) => {
+const sendEndorsementEmail = async ({ endorsement, check, email, url, branding, send, fetchImpl, customMessage = null }) => {
   const useResend = !send && endorsementResendEnabled();
   const mailer = send || (useResend ? sendViaResend : sendViaSesOrSink);
   const rendered = renderTransactionalTemplate('endorsement-request', {
+    customMessage,
     payeeName: endorsement.payee_name,
     checkNumber: check.check_number || 'N/A',
     carrier: check.carrier_name || 'Unknown',
@@ -1278,6 +1295,18 @@ export const runAuthenticatedEndorsement = async ({
     if (endorsementRateLimited(endorsement.request_sent_at)) {
       return { ok: false, statusCode: 429, error: 'Request was sent recently. Please wait before resending.', spoofFieldsIgnored: spoof };
     }
+    // SQL 194: an edited message (body.message; empty clears it) is kept on the endorsement and goes in this email,
+    // every resend and the daily reminders; without body.message the saved one is used.
+    const hasMessage = Object.prototype.hasOwnProperty.call(body, 'message');
+    if (hasMessage && body.message !== null && typeof body.message !== 'string') {
+      return { ok: false, statusCode: 400, error: 'invalid_message', spoofFieldsIgnored: spoof };
+    }
+    const customMessage = hasMessage
+      ? (String(body.message ?? '').trim() || null)
+      : (typeof endorsement.email_message === 'string' ? endorsement.email_message.trim() || null : null);
+    if (customMessage && customMessage.length > ENDORSEMENT_MESSAGE_MAX_LENGTH) {
+      return { ok: false, statusCode: 400, error: 'message_too_long', maxLength: ENDORSEMENT_MESSAGE_MAX_LENGTH, spoofFieldsIgnored: spoof };
+    }
     const email = String(body.email || endorsement.contact_email || '').trim();
     const phone = String(body.phone || endorsement.contact_phone || '').trim() || null;
     if (body.email || body.phone) {
@@ -1298,7 +1327,21 @@ export const runAuthenticatedEndorsement = async ({
     // sent for this endorsement works again until the new expiry. A failed send
     // returns 502 and the write transaction rolls this back.
     let activeToken = endorsement.token || rotateToken();
-    const linkExpiresAt = endorsementLinkExpiresAt(typeof now === 'function' ? now() : Date.now());
+    // The check's own link days (SQL 194), read under a savepoint: before SQL 194 the column is missing and the
+    // link keeps the 30 days.
+    const linkDays = (await bestEffortCall(
+      client,
+      'SELECT endorsement_link_days FROM public.check_intake_items WHERE id = $1::uuid',
+      [endorsement.check_id],
+    )).rows[0]?.endorsement_link_days;
+    const linkExpiresAt = endorsementLinkExpiresAt(typeof now === 'function' ? now() : Date.now(), linkDays);
+    if (hasMessage) {
+      await bestEffortCall(
+        client,
+        'UPDATE public.check_endorsements SET email_message = $2, updated_at = now() WHERE id = $1::uuid',
+        [endorsement.id, customMessage],
+      );
+    }
     await client.query(
       `UPDATE public.check_endorsements
        SET token = $2, token_expires_at = $3::timestamptz, updated_at = now()
@@ -1371,6 +1414,7 @@ export const runAuthenticatedEndorsement = async ({
         branding,
         send,
         fetchImpl,
+        customMessage,
       });
       emailSent = true;
     } catch (error) {

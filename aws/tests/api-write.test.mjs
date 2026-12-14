@@ -1030,6 +1030,28 @@ test('Review claim # save denies invalid, missing, and cross-tenant checks witho
   assert.equal(mismatchClient.queries.some((q) => /INSERT INTO public\.claims/.test(String(q.sql))), false);
 });
 
+test('SQL 194: a check\'s signing-link days are written as an integer, 1-365, empty clears them', async () => {
+  for (const [value, param] of [[7, 7], ['365', 365], ['', null], [null, null]]) {
+    const client = mockClient({ rows: [{ id: CHECK_ID }] });
+    const result = await handleWrite(jwtEvent('/data/write', 'POST', {
+      table: 'check_intake_items', op: 'update', values: { endorsement_link_days: value }, filters: [{ column: 'id', op: 'eq', value: CHECK_ID }],
+    }), depsFor(client));
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const update = client.queries.find((q) => /UPDATE public.check_intake_items\s+SET/.test(String(q.sql)));
+    assert.match(String(update.sql), /endorsement_link_days = \$\d+::int/);
+    assert.ok(update.params.includes(param), JSON.stringify(update.params));
+  }
+  for (const value of [0, 366, 7.5, 'week']) {
+    const client = mockClient({ rows: [{ id: CHECK_ID }] });
+    const result = await handleWrite(jwtEvent('/data/write', 'POST', {
+      table: 'check_intake_items', op: 'update', values: { endorsement_link_days: value }, filters: [{ column: 'id', op: 'eq', value: CHECK_ID }],
+    }), depsFor(client));
+    assert.equal(result.ok, false, String(value));
+    assert.equal(result.error, 'invalid_field');
+    assert.equal(client.queries.some((q) => /UPDATE public.check_intake_items/.test(String(q.sql))), false);
+  }
+});
+
 test('unrelated intake writes still use the generic allowlisted UPDATE', async () => {
   const client = mockClient({
     rows: [{ id: CHECK_ID, carrier_name: 'Safe Carrier', amount: 100, claim_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }],
@@ -1076,6 +1098,10 @@ const stakeholderClient = ({ member = false, canWrite = true, accounts = [ACCOUN
       base.queries.push({ sql, params });
       return { rows: linked ? [{ id: LINK_ID, stakeholder_account_id: params[1], tenant_id: params[2] }] : [] };
     }
+    if (text.includes('UPDATE public.check_stakeholders')) {
+      base.queries.push({ sql, params });
+      return { rows: deletable ? [{ id: params[0], fee_type: params[1], fee_percent: params[2], fee_amount: params[3] }] : [] };
+    }
     if (text.includes('DELETE FROM public.check_stakeholders')) {
       base.queries.push({ sql, params });
       return { rows: deletable ? [{ id: params[0] }] : [] };
@@ -1107,7 +1133,7 @@ test('check_stakeholders insert links an own active account; tenant, added_via a
   assert.doesNotMatch(String(insert.sql), /partner_tenant_id/);
 });
 
-test('check_stakeholders refuses partner fields, updates, another organization\'s account, and a non-writable check', async () => {
+test('check_stakeholders refuses partner fields, non-fee updates, another organization\'s account, and a non-writable check', async () => {
   const partner = await stakeholderWrite(stakeholderClient(), {
     op: 'insert',
     values: { check_intake_item_id: CHECK_ID, stakeholder_account_id: ACCOUNT_ID, partner_tenant_id: OTHER_TENANT },
@@ -1118,8 +1144,9 @@ test('check_stakeholders refuses partner fields, updates, another organization\'
   const update = await stakeholderWrite(stakeholderClient(), {
     op: 'update', values: { stakeholder_account_id: ACCOUNT_ID }, filters: [{ column: 'id', op: 'eq', value: LINK_ID }],
   });
+  // SQL 194: update sets only a link's fee; any other column is refused before a query.
   assert.equal(update.ok, false);
-  assert.equal(update.error, 'operation_not_allowlisted');
+  assert.equal(update.error, 'column_not_allowlisted');
 
   for (const [options, label] of [
     [{ accounts: [] }, 'account of another organization or inactive'],
@@ -1137,6 +1164,39 @@ test('check_stakeholders refuses partner fields, updates, another organization\'
   const missing = await stakeholderWrite(stakeholderClient(), { op: 'insert', values: { check_intake_item_id: CHECK_ID } });
   assert.equal(missing.ok, false);
   assert.equal(missing.error, 'missing_required_field');
+});
+
+test('check_stakeholders update sets one link\'s fee (SQL 194): percent or flat, only the matching number, on the owner\'s own check', async () => {
+  const byId = [{ column: 'id', op: 'eq', value: LINK_ID }];
+  for (const [values, params] of [
+    [{ fee_type: 'percent', fee_percent: 12.5, fee_amount: 40 }, [LINK_ID, 'percent', '12.5', null]],
+    [{ fee_type: 'flat', fee_amount: '250.456' }, [LINK_ID, 'flat', null, '250.46']],
+    [{ fee_type: null }, [LINK_ID, null, null, null]],
+  ]) {
+    const client = stakeholderClient();
+    const result = await stakeholderWrite(client, { op: 'update', values, filters: byId });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const update = client.queries.find((q) => String(q.sql).includes('UPDATE public.check_stakeholders'));
+    assert.deepEqual(update.params, params);
+    assert.match(String(update.sql), /c\.tenant_id = cs\.tenant_id/);
+    assert.match(String(update.sql), /\(cs\.tenant_id IN \(SELECT public\.aws_user_tenant_ids\(\)\) OR public\.aws_can_write_tenant\(cs\.tenant_id\)\)/);
+  }
+  for (const values of [
+    { fee_type: 'percent', fee_percent: 101 },
+    { fee_type: 'percent' },
+    { fee_type: 'flat', fee_amount: -1 },
+    { fee_type: 'flat', fee_amount: 'abc' },
+    { fee_type: 'share', fee_percent: 5 },
+  ]) {
+    const client = stakeholderClient();
+    const result = await stakeholderWrite(client, { op: 'update', values, filters: byId });
+    assert.equal(result.ok, false, JSON.stringify(values));
+    assert.equal(result.error, 'invalid_fee', JSON.stringify(values));
+    assert.equal(client.queries.some((q) => String(q.sql).includes('UPDATE public.check_stakeholders')), false);
+  }
+  const denied = await stakeholderWrite(stakeholderClient({ deletable: false }), { op: 'update', values: { fee_type: 'flat', fee_amount: 5 }, filters: byId });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.error, 'rls_denied');
 });
 
 test('check_stakeholders insert of an existing link returns it instead of failing', async () => {
