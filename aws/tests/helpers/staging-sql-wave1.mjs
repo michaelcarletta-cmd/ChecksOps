@@ -485,7 +485,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // fees, per-check link days and the edited endorsement email. Read at main a0a7227b after executor inspect run 49407427429
   // and deploy run 49408208423: already_applied false, precondition_failures [], prerequisites_missing [], predecessors
   // { sql193: true }. Equal to the derived pre-state (SQL 193's claim, every other object absent).
-  sql194: Object.freeze({ wave: 86, approved: '2026-12-14', run: '49408982343', live: '5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38' }),
+  // Applied by run 49415249428 (pin commit 8d910a10, executor deploy run 49414372860 at main 8d910a10 after inspect run 49413635251;
+  // receipt before 5195b0cd..., after 116cf42a... = intended; read-live run 49415833574 already_applied true).
+  sql194: Object.freeze({ wave: 86, approved: '2026-12-14', run: '49408982343', live: '5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38', apply_run: '49415249428' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
