@@ -71,6 +71,13 @@ and onboarding status (counts and the last created minute, no names or emails).
 (`AWS_MOOV_ENABLED`, `AWS_MOOV_PAYEES_PRODUCTION_ENABLED`) and the Moov credentials are not read
 here.
 
+**Result (2026-12-14, SSM `4b3e76dc-f73b-43e1-a705-9b8f9293c370`, main `f918d730d`, transfer run
+49326138713):** one organization matched. `payee_link_gates`: `moov_allowlisted` true,
+`moov_environment` production, not a test account, 2 members, `production_tenant_gate`
+`passes_tenant_gate`. Its production Moov account is active and verified. `tenant_payees` is empty
+(no setup link sent yet). Property Pros can add stakeholders and send payee setup links. Recorded in
+`production_inspect` of the configuration.
+
 ## Why these rows
 
 How the website and the API read the bank (main at the time of this change):

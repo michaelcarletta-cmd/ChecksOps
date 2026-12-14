@@ -87,7 +87,10 @@ test('the configuration is inspect-only and bound to the same production RDS and
   assert.equal(config.tool, TOOL);
   assert.equal(config.execute, undefined);
   assert.equal(config.authorization_phrase, undefined);
-  assert.equal(config.production_inspect, null, 'nothing has been run');
+  assert.equal(config.production_inspect.status, 'completed');
+  assert.equal(config.production_inspect.target, 'property-pros');
+  assert.deepEqual(config.production_inspect.ssm_command_ids, ['4b3e76dc-f73b-43e1-a705-9b8f9293c370']);
+  assert.equal(config.production_inspect.result.payee_link_gates.production_tenant_gate, 'passes_tenant_gate');
   for (const key of ['admin_login', 'rds_identifier', 'rds_host', 'admin_secret_arn']) assert.equal(config[key], desk[key], key);
   assert.ok(fs.existsSync(path.join(ROOT, config.runbook)));
 });
