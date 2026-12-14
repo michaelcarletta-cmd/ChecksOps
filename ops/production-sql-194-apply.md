@@ -33,7 +33,20 @@ changes that use them are deployed, each through its own reviewed step.
 counts as applied only while its `aws_endorsement_reminder_finish` still matches (staging pin
 `superseded_intended_sha256.sql193` `4b6275d56ec5afa115908405f8ca0508c25b52be3f96578b18027dba687c282b`).
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 86); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-14).** Run 49408982343 (main `a0a7227b`, after executor inspect run 49407427429, which read
+the live executor `/hCO+lsbutGzLMgrym9/JninCSBXbPvYYZ3DmdDPgfQ=` without main's package (it adds only
+`sql/194_review_fees_link_days_email_message.sql` and supersedes the three release-engine modules, no collisions), and
+executor deploy run 49408208423, which left it at `LVV0EXwUvrr3JrMzpVVyzXlXZOYRmqK7FfV1MMXlbyI=`), under the owner's
+"Start the SQL 194 staging read-live" and "Merge 2391 first, then run the staging deploy": `already_applied` false,
+`precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{"sql193": true}`, SQL 193's claim in place,
+every other object absent. Live `5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38`, equal to the derived pre-state (below); intended
+`116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 86) under the owner's "Yes" to opening this pin with the
+staging apply after it merges (recorded with wave 86 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is
+a separate run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending;
+production has not been read for SQL 194.
 
 ## Fingerprint
 
