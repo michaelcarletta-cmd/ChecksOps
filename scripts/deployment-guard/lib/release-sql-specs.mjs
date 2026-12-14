@@ -13581,6 +13581,91 @@ export const RELEASE_SQL_SPECS = deepFreeze({
         "public.check_stakeholders"
       ]
   },
+  // SQL 193 (owner 2026-12-14: "Once a check is reviewed and started for endorsing, emails automatically go out and
+  // resend daily"; "yes start with daily reminder emails"): two new SECURITY DEFINER functions for the scheduled
+  // endorsement-reminders job, plpgsql, VOLATILE, search_path = public, row_security = off, EXECUTE for checksops and
+  // the owner only (REVOKE ALL FROM PUBLIC): public.aws_endorsement_reminders_claim(timestamptz, integer) takes the
+  // endorsements due a reminder (stamps last_reminder_at and reminder_count, keeps token_expires_at at least 30 days
+  // ahead) and returns what the email needs with the company's branding; public.aws_endorsement_reminder_finish(uuid,
+  // boolean, text) records the outcome in endorsement_audit_log and check_audit_log. No predecessor: no release file
+  // defines either function, so the expected pre-state in both databases is the derived absent state
+  // (releaseStateHash('sql193', {})), as SQL 190's. Prerequisites: the file's own sql193_prerequisite_missing list
+  // plus role checksops. definer_writes: the relations the owner reads or writes with row security off (FORCE ROW LEVEL
+  // SECURITY there would make the functions fail), tenant_email_settings included (the claim reads it when present).
+  // No table, column, policy, trigger, grant on a table or row change.
+  sql193: {
+    "key": "sql193",
+    "label": "SQL 193",
+    "choice": "sql193-endorsement-daily-reminders",
+    "production_pin_rel": "ops/deployment-guard/sql193-endorsement-daily-reminders-production-apply.json",
+    "script": "sql193-endorsement-daily-reminders-production-apply",
+    "prerequisites": [
+      "public.check_endorsements",
+      "public.check_intake_items",
+      "public.endorsement_audit_log",
+      "public.check_audit_log",
+      "public.tenants",
+      "role checksops",
+      "column public.check_endorsements.id",
+      "column public.check_endorsements.check_id",
+      "column public.check_endorsements.tenant_id",
+      "column public.check_endorsements.payee_name",
+      "column public.check_endorsements.payee_type",
+      "column public.check_endorsements.status",
+      "column public.check_endorsements.signed_at",
+      "column public.check_endorsements.request_sent_at",
+      "column public.check_endorsements.last_reminder_at",
+      "column public.check_endorsements.reminder_count",
+      "column public.check_endorsements.token",
+      "column public.check_endorsements.token_expires_at",
+      "column public.check_endorsements.contact_email",
+      "column public.check_endorsements.updated_at",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.deposited_at",
+      "column public.check_intake_items.check_number",
+      "column public.check_intake_items.carrier_name",
+      "column public.check_intake_items.amount",
+      "column public.endorsement_audit_log.endorsement_id",
+      "column public.endorsement_audit_log.check_id",
+      "column public.endorsement_audit_log.event_type",
+      "column public.endorsement_audit_log.event_description",
+      "column public.endorsement_audit_log.event_data",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_data",
+      "column public.check_audit_log.tenant_id",
+      "column public.tenants.id"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(endorsement_id uuid, check_id uuid, tenant_id uuid, payee_name text, contact_email text, token text, reminder_number integer, check_number text, carrier_name text, amount numeric, branding jsonb)"
+      },
+      {
+        "identity": "public.aws_endorsement_reminder_finish(uuid, boolean, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.check_endorsements",
+      "public.check_intake_items",
+      "public.endorsement_audit_log",
+      "public.check_audit_log",
+      "public.tenants",
+      "public.tenant_email_settings"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
