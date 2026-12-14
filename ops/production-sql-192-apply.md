@@ -31,7 +31,7 @@ of this pin. Moov sends do not go through this function and have no check-amount
 `superseded_intended_sha256` is pinned (as SQL 150 for SQL 147): SQL 150's only object is the function SQL 192
 replaces.
 
-**Status:** staging pin execute-authorized (wave 84); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 84, 2026-12-14, apply run 49307922747); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `57972fbd-0c01-487e-b2cf-2494c7cba674`, 2026-12-14) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-14).** Run 49301973594 (main `e16d05e0`, after executor inspect run 49300140431, which read
 the live executor `Drox6hZC2BrTzH1dJUiEaBqu8anZFVJGLYm7DUGzeiU=` without main's package (it adds only
@@ -46,6 +46,31 @@ to "Do you want me to start the read-only staging check of SQL 192?" and "Yes, r
 with wave 84 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged
 and the executor is redeployed carrying it. The production pin stays pending; production's own
 `aws_record_external_disbursement` has not been read for SQL 192.
+
+**Staging apply (2026-12-14).** After the staging pin change (#2380, merged to main as `ee0cab44`), executor inspect run
+49305553598 read the live executor `FUkwGjNmyDFTn3G83a1H0ZI+57g4xH/mTPsKvldG+h8=` without the new pin and deploy run
+49306409266 deployed main `ee0cab44` (CodeSha256 `Ka7vwHQwCBiInbSKX4pmKqNfrmvFsEbgwX+2yIpynzI=`). Read-live run 49307272492
+read the pre-state again (`f0bb6cef…`, `already_applied` false, `precondition_failures` `[]`, `pin_executable` true,
+`apply_preconditions_met` true). Apply run 49307922747 applied SQL 192 in staging (wave 84), under the owner's "Then run the
+staging deploy and apply for SQL 192": receipt result `applied`, before `f0bb6cef…`, after `ecf280c3…` (the pin's
+intended). Read-live run 49308565941 (main `ee0cab44`) then read the intended `ecf280c3…` (`already_applied` true,
+`precondition_failures` `[]`). This is the production pin's staging acceptance; production's pre-state is read by the
+production inspect.
+
+**Production inspect (2026-12-14).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql192-external-disbursement-past-check-amount-production-apply.mjs --inspect`) through SSM
+`57972fbd-0c01-487e-b2cf-2494c7cba674` (AWS-RunShellScript, 14:30:57Z-14:31:03Z) on `i-0c35557c4e5385406` (under the
+owner's "Then start the production inspect for SQL 192"; the runner was started from stopped for it, launched 14:30:24Z,
+and read as stopped again at 14:31:52Z), main `ee0cab44` (tarball sha256
+`06612d84d669291e0f1589fc9101920c8e5df909540b8ed8bafc86591f763f3c`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched, staged by transfer run 49309330899): `ok` true,
+`read_only` true, `source_ok` true, `pin_execute` false, connected as `checksops_admin`, `already_applied` false,
+`missing_dependencies` `[]`, `prerequisites_missing` `[]`, predecessors `{ sql150: true }`, `precondition_failures` `[]`;
+the function as SQL 150 left it (EXECUTE `checksops` and the owner), the six definer relations reachable. Live
+`f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33`, the derived pre-state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Then open the SQL 192
+production pin PR" and "Then merge the production pin PR when green". The apply is a separate run after that change is
+merged, with the owner's words for that run (authorization phrase `APPLY_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT`).
 
 ## Fingerprint
 
