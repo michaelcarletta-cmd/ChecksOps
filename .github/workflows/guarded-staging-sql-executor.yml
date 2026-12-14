@@ -137,6 +137,7 @@ on:
           - sql190-check-access-non-partner
           - sql191-push-outstanding-from-deposit
           - sql192-external-disbursement-past-check-amount
+          - sql193-endorsement-daily-reminders
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -330,6 +331,7 @@ jobs:
           node --test aws/tests/release-sql190-executor.test.mjs
           node --test aws/tests/release-sql191-executor.test.mjs
           node --test aws/tests/release-sql192-executor.test.mjs
+          node --test aws/tests/release-sql193-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs
