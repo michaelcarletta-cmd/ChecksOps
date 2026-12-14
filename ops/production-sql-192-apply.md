@@ -31,7 +31,7 @@ of this pin. Moov sends do not go through this function and have no check-amount
 `superseded_intended_sha256` is pinned (as SQL 150 for SQL 147): SQL 150's only object is the function SQL 192
 replaces.
 
-**Status:** applied in staging (wave 84, 2026-12-14, apply run 49307922747); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `57972fbd-0c01-487e-b2cf-2494c7cba674`, 2026-12-14) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 84, 2026-12-14, apply run 49307922747); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `57972fbd-0c01-487e-b2cf-2494c7cba674`, 2026-12-14) by the owner-approved pin change; applied to production (2026-12-14); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-14).** Run 49301973594 (main `e16d05e0`, after executor inspect run 49300140431, which read
 the live executor `Drox6hZC2BrTzH1dJUiEaBqu8anZFVJGLYm7DUGzeiU=` without main's package (it adds only
@@ -71,6 +71,30 @@ Recorded in the production pin (`production_inspect`, `expected_live_definition_
 owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Then open the SQL 192
 production pin PR" and "Then merge the production pin PR when green". The apply is a separate run after that change is
 merged, with the owner's words for that run (authorization phrase `APPLY_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT`).
+
+**Production apply (2026-12-14).** After the pin change (#2381, merged to main as `c83a124a` on the owner's "Then merge the
+production pin PR when green"), transfer run 49313420888 (`sql53-temporary-transfer.yml`) staged main `c83a124a` (tarball
+sha256 `78c54d28ffd380758b6b259e0826433af08a58ba8787ac346040e605477c083a`, checked by `sha256sum -c` on the runner before
+each command; `SOURCE_COMMIT` matched). The owner's words for the run: "Yes", the reply to "Do you want me to run the SQL
+192 production apply?" (passed verbatim as the approval statement, `--approval-scope sql192`, workstream
+`prod-sql192-external-disbursement-past-check-amount-20261214`). Runner: stopped since 14:31:52Z, started for the run (launched
+14:49:54Z), stopped afterwards (stop initiated 14:51:55Z, read as stopped at 14:52:14Z).
+
+One-shot `--phase inspect` (SSM `f2b6e664-64b9-4793-8f9d-e1e6a87d1ab6`, Success, 14:50:16Z to 14:50:42Z, run
+`dfa49f85-2047-4ad8-b0d2-abfbc97e1698`): steps pin, source, inspect and contracts ok, live `f0bb6cef…`
+(`live_matches_expected` true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`);
+nothing written. One-shot `--phase apply` (SSM `69b1b7cb-c24a-45bf-8069-8ca8b93faeb2`, AWS-RunShellScript, 2026-12-14T14:51:20Z to
+14:51:33Z, Success, run `74ada83f-5433-4fb4-b4a1-bcbded5600bf`, one_use_id `sql192-prod-8009622e-1f27-47ec-b560-c48e12c2a384`): all 11 steps ok; its inspect step read
+live `f0bb6cef…`; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok; receipt
+`f0bb6cef…` → `ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d` (intended), result `applied`; post-apply
+inspect `already_applied` true, `precondition_failures` `[]`, `aws_record_external_disbursement(uuid, uuid, jsonb, text)`
+intended (EXECUTE `checksops` and the owner). No separate read-only `--inspect` was run afterwards.
+
+SSM returned the apply command's whole output (22943 characters, under the 24000-character limit; sha256
+`ba51f9982f3acefaa50d26c76e85afc906798139c8428b7ed525eaa353faece1`). The pin's `applied` is `details.applied`
+unchanged, with `source_staged_by`, the two SSM command ids, `steps`, `manifest_sha256`, `migration_source_sha256` and
+an `operator_note` added. `execute` is false again. Not verified: no outside payment was recorded in production after
+the apply; the owner had not reported a production acceptance when this was recorded.
 
 ## Fingerprint
 
