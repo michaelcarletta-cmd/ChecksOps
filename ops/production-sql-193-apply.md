@@ -28,7 +28,72 @@ Nothing calls the functions until the reminder job, its schedule and its switch
 
 **Predecessor.** None: no release file defines either function.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** applied in staging (wave 85, 2026-12-14, apply run 49377779471); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `317429e4-c4c3-43ce-b148-57b48c6fc8f7`, 2026-12-14) by the owner-approved pin change; applied to production (2026-12-14); the production pin is retired (`execute: false`).
+
+**Staging read-live (2026-12-14).** Run 49365082782 (main `90f8a644`, after executor inspect run 49363458031, which read
+the live executor `Ka7vwHQwCBiInbSKX4pmKqNfrmvFsEbgwX+2yIpynzI=` without main's package (it adds only
+`sql/193_endorsement_daily_reminders.sql` and supersedes the three release-engine modules, no collisions), and
+executor deploy run 49364166357, which left it at `gkuvw/XYKE2UNyKs4BjmuHIYSWtIg6oe1lVyN17qTxk=`), under the owner's
+"run the SQL 193 staging read-live after merging" and "run the staging deploy for SQL 193 too": `already_applied` false,
+`precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, both functions absent, the six definer
+relations writable. Live `37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644`, equal to the derived pre-state (below); intended
+`46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 85) under the owner's "apply SQL 193 to staging after the
+read-live" (recorded with wave 85 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after
+this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been
+read for SQL 193.
+
+**Staging apply (2026-12-14).** After the staging pin change (#2393, merged to main as `faa4db6a`), executor inspect run
+49375788069 read the live executor `gkuvw/XYKE2UNyKs4BjmuHIYSWtIg6oe1lVyN17qTxk=` without the new pin and deploy run
+49376438789 deployed main `faa4db6a` (CodeSha256 `/hCO+lsbutGzLMgrym9/JninCSBXbPvYYZ3DmdDPgfQ=`). Read-live run 49377111183
+read the pre-state again (`37e05245…`, `already_applied` false, `precondition_failures` `[]`, `pin_executable` true,
+`apply_preconditions_met` true). Apply run 49377779471 applied SQL 193 in staging (wave 85), under the owner's "merge 2393
+and run the staging apply": receipt result `applied`, before `37e05245…`, after `46aaf08f…` (the pin's intended). Read-live
+run 49378576363 (main `faa4db6a`) then read the intended `46aaf08f…` (`already_applied` true, `precondition_failures`
+`[]`). This is the production pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-14).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql193-endorsement-daily-reminders-production-apply.mjs --inspect`) through SSM
+`317429e4-c4c3-43ce-b148-57b48c6fc8f7` (AWS-RunShellScript, 20:13:14Z-20:13:20Z) on `i-0c35557c4e5385406` (under the
+owner's "run the SQL 193 production inspect"; the runner was started from stopped for it, launched 20:12:41Z, and read as
+stopped again at 20:13:52Z), main `faa4db6a` (tarball sha256
+`e307613fcdd3468c3098de0e29df7905979edd676248b3adfc4566fc635123af`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched, staged by transfer run 49381561902): `ok` true,
+`read_only` true, `source_ok` true, `pin_execute` false, connected as `checksops_admin`, `already_applied` false,
+`missing_dependencies` `[]`, `prerequisites_missing` `[]`, predecessors `{}`, `precondition_failures` `[]`; both functions
+absent, the six definer relations writable. Live
+`37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644`, the derived pre-state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Open production pin PR", merged on the owner's "merge the production pin PR when green".
+The apply is a separate run after that change is merged, with the owner's words for that run (authorization phrase
+`APPLY_ENDORSEMENT_DAILY_REMINDERS`).
+
+**Production apply (2026-12-14).** After the pin change (#2396, merged to main as `a06d0926` on the owner's "merge the
+production pin PR when green"), transfer run 49386088893 (`sql53-temporary-transfer.yml`) staged main `a06d0926` (tarball
+sha256 `2285c37730b3e6aedf8a6735296561f02439c79e3a7e719ee3a8714427fb2943`, checked by `sha256sum -c` on the runner before
+each command; `SOURCE_COMMIT` matched). The owner's words for the run: "Run the SQL 193 production apply after merging"
+(passed verbatim as the approval statement, `--approval-scope sql193`, workstream
+`prod-sql193-endorsement-daily-reminders-20261214`). Runner: stopped since 20:13:52Z, started for the run (SSM Online
+20:34:36Z), stopped afterwards (stop initiated 20:35:40Z).
+
+One-shot `--phase inspect` (SSM `b15cc3c0-a22b-4022-b58a-db9e1a88c4c9`, Success, 20:34:37Z to 20:34:58Z, run
+`d992540b-de56-4db9-b3b9-5762b71c53fb`): steps pin, source, inspect and contracts ok, live `37e05245…`
+(`live_matches_expected` true, `already_applied` false, `apply_preconditions_met` true, `precondition_failures` `[]`);
+nothing written. One-shot `--phase apply` (SSM `f5f987f6-e214-496a-85e4-51de12978f59`, AWS-RunShellScript, 2026-12-14T20:35:16Z to
+20:35:29Z, Success, run `ec4d352a-a5aa-44d3-834b-9f11664ef901`, one_use_id `sql193-prod-13467aaa-1f61-4531-8d39-6366047d113e`): all 11 steps ok; its inspect step read
+live `37e05245…`; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok; receipt
+`37e05245…` → `46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0` (intended), result `applied`; post-apply
+inspect `already_applied` true, `precondition_failures` `[]`, both functions intended (EXECUTE `checksops` and the owner).
+No separate read-only `--inspect` was run afterwards.
+
+SSM returned the apply command's output truncated at 24000 characters (23980 characters and the `--output truncated--`
+marker). The whole output (24207 bytes, sha256 `f97824b2d74acb15e326ccf79c7de88976f1e25fc50f01f3182fb1cbaaa3e8d4`; top-level
+`ok` true, `errors` `[]`, `manifest_deleted` true) was read back from the SSM agent's own copy on the runner by the
+read-only SSM `a47f6384-e205-4099-81a3-21e8ee70462c` (stat, sha256sum and `gzip | base64` only; the runner was started for it,
+launched 20:36:40Z, and stopped again, stop initiated 20:37:07Z), and its first 23980 bytes equal the returned part. The pin's
+`applied` is `details.applied` unchanged, with `source_staged_by`, the two SSM command ids, `steps`, `manifest_sha256`,
+`manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again. Not verified: no
+reminder has been claimed or sent in production (the sending job is not deployed and its schedule is not created); the
+owner had not reported a production acceptance when this was recorded.
 
 ## Fingerprint
 

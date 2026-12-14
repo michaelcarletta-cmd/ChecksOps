@@ -747,6 +747,7 @@ function UploadPanel({ token, onDone, preClaim, hideHeader }: { token: string; o
           open={!!pendingCrop}
           file={pendingCrop?.file ?? null}
           title={`Crop the ${pendingCrop?.target || "check"}`}
+          side={pendingCrop?.target}
           onCancel={() => setPendingCrop(null)}
           onConfirm={applyCrop}
         />
