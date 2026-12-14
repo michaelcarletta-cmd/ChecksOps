@@ -379,6 +379,18 @@ const partnerWebhookRouteBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the partner webhook sender route plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Bedrock test route (2026-12-14, planning only): index.mjs REPLACEs the bytes the partner webhook sender route plan accepted
+// (applied by the sixteenth staging section and the current production section) to route POST /functions/v1/bedrock-test.
+// index.mjs is not an overlay member; no rebuild section lists the new bytes yet. bedrockRouteBefore is a file's bytes
+// before that plan (its live_sha256, else main's); the sections keep the hashes they recorded as evidence.
+const BEDROCK_ROUTE_MANIFEST = 'aws/tests/fixtures/bedrock-test-route-manifest-2026-12-14.json';
+const BEDROCK_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, BEDROCK_ROUTE_MANIFEST), 'utf8'));
+const bedrockRouteBefore = (name, onMain) => {
+  const entry = BEDROCK_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Bedrock test route plan's accepted bytes`);
+  return entry.live_sha256;
+};
 // Production record (2026-12-09): partner-api.mjs and partner-connections.mjs (ADD) and app-services.mjs (REPLACE) applied by
 // production runs 48371038673, 48372293414 and 48372985805; providers/onboarding/handlers.mjs and providers/catalog.mjs (REPLACE)
 // by 48374428942 and 48375680680. Each REPLACE row now expects the applied bytes and names its applied record; main's bytes do
@@ -2975,7 +2987,8 @@ test('the staging plan section accepts inspect run 48377463103 and records apply
   // Accepted is main's bytes; live is what the inspect printed: index.mjs before #2313, the bytes the twelfth production
   // section accepted and the planning manifest recorded.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const accepted = sha256(fs.readFileSync(path.join(apiRoot, 'index.mjs')));
+  // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: read through it.)
+  const accepted = bedrockRouteBefore('index.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'index.mjs'))));
   assert.equal(section.members['index.mjs'].accepted_sha256, accepted);
   assert.equal(section.members['index.mjs'].live_sha256, partnerWebhookRouteBefore('index.mjs', accepted));
   assert.notEqual(section.members['index.mjs'].live_sha256, accepted);
@@ -3586,7 +3599,8 @@ test('the production history keeps the twelfth section (inspect 47207508363, app
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
     // (index.mjs moved on with the partner webhook sender route plan, 2026-12-09, planning only: read through it.)
-    assert.equal(partnerWebhookRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
+    // (And through the Bedrock test route plan, 2026-12-14, newer still: bedrockRouteBefore.)
+    assert.equal(partnerWebhookRouteBefore(name, bedrockRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
   }
   assert.equal(section.added['apns.mjs'], 'b7a0f9c46dadd05b8c106735509cb64af5fcb0ea5488ccc17522ebc8c3ee4aa8');
@@ -3864,7 +3878,8 @@ test('the production plan section accepts inspect run 48584011141 and records ap
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   // Every accepted hash is the bytes on main; every live hash is the bytes before the plan that changed the file.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: onMain reads through it.)
+  const onMain = (name) => bedrockRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
