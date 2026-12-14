@@ -999,6 +999,30 @@
       "note": "Official production writer for the checksops-production-partner-webhook-send-schedule stack, run from guarded-production-partner-webhook-send-schedule.yml. Requires a production-partner-webhook-send-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
+      "path": "scripts/deployment-guard/github-staging-endorsement-reminders-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-endorsement-reminders-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-endorsement-reminders-schedule (the daily endorsement-reminders job). Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase, then takes the staging-endorsement-reminders-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template or target state. Never writes AWS; staging-endorsement-reminders-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-endorsement-reminders-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-endorsement-reminders-schedule stack, run from guarded-staging-endorsement-reminders-schedule.yml. Requires a staging-endorsement-reminders-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-endorsement-reminders-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-endorsement-reminders-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-endorsement-reminders-schedule (the daily endorsement-reminders job). Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase and a staging acceptance reference, then takes the production-endorsement-reminders-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template or target state. Never writes AWS; production-endorsement-reminders-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-endorsement-reminders-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-endorsement-reminders-schedule stack, run from guarded-production-endorsement-reminders-schedule.yml. Requires a production-endorsement-reminders-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
       "path": "scripts/deployment-guard/github-production-onboarding-keys.mjs",
       "classification": "SAFE",
       "capabilities": [
