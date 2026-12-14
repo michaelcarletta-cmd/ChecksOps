@@ -28,7 +28,7 @@ Nothing calls the functions until the reminder job, its schedule and its switch
 
 **Predecessor.** None: no release file defines either function.
 
-**Status:** staging pin execute-authorized (wave 85); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 85, 2026-12-14, apply run 49377779471); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `317429e4-c4c3-43ce-b148-57b48c6fc8f7`, 2026-12-14) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-14).** Run 49365082782 (main `90f8a644`, after executor inspect run 49363458031, which read
 the live executor `Ka7vwHQwCBiInbSKX4pmKqNfrmvFsEbgwX+2yIpynzI=` without main's package (it adds only
@@ -42,6 +42,30 @@ relations writable. Live `37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed28
 read-live" (recorded with wave 85 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after
 this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been
 read for SQL 193.
+
+**Staging apply (2026-12-14).** After the staging pin change (#2393, merged to main as `faa4db6a`), executor inspect run
+49375788069 read the live executor `gkuvw/XYKE2UNyKs4BjmuHIYSWtIg6oe1lVyN17qTxk=` without the new pin and deploy run
+49376438789 deployed main `faa4db6a` (CodeSha256 `/hCO+lsbutGzLMgrym9/JninCSBXbPvYYZ3DmdDPgfQ=`). Read-live run 49377111183
+read the pre-state again (`37e05245…`, `already_applied` false, `precondition_failures` `[]`, `pin_executable` true,
+`apply_preconditions_met` true). Apply run 49377779471 applied SQL 193 in staging (wave 85), under the owner's "merge 2393
+and run the staging apply": receipt result `applied`, before `37e05245…`, after `46aaf08f…` (the pin's intended). Read-live
+run 49378576363 (main `faa4db6a`) then read the intended `46aaf08f…` (`already_applied` true, `precondition_failures`
+`[]`). This is the production pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-14).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql193-endorsement-daily-reminders-production-apply.mjs --inspect`) through SSM
+`317429e4-c4c3-43ce-b148-57b48c6fc8f7` (AWS-RunShellScript, 20:13:14Z-20:13:20Z) on `i-0c35557c4e5385406` (under the
+owner's "run the SQL 193 production inspect"; the runner was started from stopped for it, launched 20:12:41Z, and read as
+stopped again at 20:13:52Z), main `faa4db6a` (tarball sha256
+`e307613fcdd3468c3098de0e29df7905979edd676248b3adfc4566fc635123af`, checked by `sha256sum -c` on the runner, `SOURCE_COMMIT` matched, staged by transfer run 49381561902): `ok` true,
+`read_only` true, `source_ok` true, `pin_execute` false, connected as `checksops_admin`, `already_applied` false,
+`missing_dependencies` `[]`, `prerequisites_missing` `[]`, predecessors `{}`, `precondition_failures` `[]`; both functions
+absent, the six definer relations writable. Live
+`37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644`, the derived pre-state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+owner-approved `authorization`, `execute: true`) in the reviewed change the owner asked for with "Open production pin PR", merged on the owner's "merge the production pin PR when green".
+The apply is a separate run after that change is merged, with the owner's words for that run (authorization phrase
+`APPLY_ENDORSEMENT_DAILY_REMINDERS`).
 
 ## Fingerprint
 
