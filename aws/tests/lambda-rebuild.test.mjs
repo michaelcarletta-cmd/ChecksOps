@@ -368,9 +368,9 @@ const OWN_FI_KEY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, OWN_FI_KEY_MA
 // expecting those bytes); ownFiKeyRecordRowPre applies it first.
 const VERIFY_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-manifest-2026-12-14.json';
 const VERIFY_KEY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VERIFY_KEY_MANIFEST), 'utf8'));
-// Review and endorsing API (2026-12-14, planning only; owner 2026-12-14, SQL 194, PR 2400): check-endorsement.mjs,
-// write-allowlist.mjs and write-check-workflow.mjs REPLACE from the bytes their applied records put live, each held on SQL 194
-// (not applied); email-templates.mjs and endorsement-reminder-sender.mjs (not overlay members) move on from the bytes the
+// Review and endorsing API (2026-12-14, planning only; owner 2026-12-14): check-endorsement.mjs, write-allowlist.mjs and
+// write-check-workflow.mjs REPLACE from the bytes their applied records put live, on their previous holds (they work before
+// SQL 194 is applied); email-templates.mjs and endorsement-reminder-sender.mjs (not overlay members) move on from the bytes the
 // rebuild sections recorded. No rebuild section lists the new bytes; the sections keep the hashes they recorded as evidence.
 // reviewEndorseBefore is a file's bytes before that plan (its live_sha256, else main's); verifyKeyBefore applies it first.
 // reviewEndorseRowPre reads its rows back on their applied records (accepting and expecting those bytes, on their previous

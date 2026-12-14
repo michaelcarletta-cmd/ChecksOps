@@ -343,9 +343,8 @@ const SUBJECT_REL = 'aws/tests/fixtures/production-endorsement-request-subject-a
 // (Read before the 2026-12-07 production record, production run 47920460086: the row then expected the engagement applied
 // bytes and named the subject plan.) subjectRecordPre puts the row back as the subject plan wrote it.
 const SUBJECT_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-request-subject-api-applied-manifest-2026-12-07.json';
-// The review and endorsing API plan (2026-12-14, planning only, SQL 194) moved check-endorsement.mjs on again from the subject
-// applied bytes and held it on SQL 194. reviewEndorsePre puts the row back on the subject applied record (its hold back to
-// none), and reviewEndorseMain gives the bytes it moved on from, which stand for main's in the older plan tests below. It is
+// The review and endorsing API plan (2026-12-14, planning only) moved check-endorsement.mjs on again from the subject applied
+// bytes (no hold). reviewEndorsePre puts the row back on the subject applied record (its hold still none), and reviewEndorseMain gives the bytes it moved on from, which stand for main's in the older plan tests below. It is
 // the newest read-back: subjectRecordPre applies it first.
 const REVIEW_ENDORSE_REL = 'aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json';
 const reviewEndorsePre = (plan, read) => {

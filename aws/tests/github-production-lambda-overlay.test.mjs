@@ -143,15 +143,14 @@ const VERIFY_KEY_APPLIED_REL = 'aws/tests/fixtures/production-checkalt-verify-ow
 const VERIFY_KEY_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, VERIFY_KEY_APPLIED_REL), 'utf8'));
 const VERIFY_KEY_RECORD_NOTE = ' Production record (2026-12-14): providers/production/checkalt-register.mjs applied by guarded overlay run 49350596347';
 // Review and endorsing API (2026-12-14, planning only, owner 2026-12-14): check-endorsement.mjs, write-allowlist.mjs and
-// write-check-workflow.mjs REPLACE from the bytes their applied records put live, each now held on SQL 194 (not applied); its
-// own test is at the end. It is the newest layer: reviewEndorseMain is a member's bytes before that plan (its live_sha256,
+// write-check-workflow.mjs REPLACE from the bytes their applied records put live, each on its previous hold (they work before
+// SQL 194 is applied); its own test is at the end. It is the newest layer: reviewEndorseMain is a member's bytes before that plan (its live_sha256,
 // else main's), reviewEndorsePre restates the plan as it stood before it (each row back on its applied record, accepting and
 // expecting those bytes, on its previous hold, and the notes without its sentence), and reviewEndorseMainStandsIn lets a
 // replay of an older plan accept main's bytes where it accepted the ones this plan moved on from. verifyKeyRecordPre applies
 // reviewEndorsePre first, so every older read-back goes through it.
 const REVIEW_ENDORSE_REL = 'aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json';
 const REVIEW_ENDORSE = JSON.parse(fs.readFileSync(path.join(ROOT, REVIEW_ENDORSE_REL), 'utf8'));
-const REVIEW_ENDORSE_SQL194 = 'aws/workflows/sql/194_review_fees_link_days_email_message.sql';
 const REVIEW_ENDORSE_PREVIOUS_HOLD = Object.freeze({
   'check-endorsement.mjs': null,
   'write-allowlist.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
@@ -15902,14 +15901,14 @@ test('Production record (2026-12-14): checkalt-register.mjs applied from main 9b
   assert.ok(PLAN_PRE_REVIEW_ENDORSE.notes.endsWith('and names its applied record (production-checkalt-verify-own-fi-key-applied-manifest-2026-12-14.json).'));
 });
 
-test('Review and endorsing API (owner 2026-12-14, planning only): check-endorsement.mjs, write-allowlist.mjs and write-check-workflow.mjs REPLACE their applied bytes, each held on SQL 194 (not applied); stakeholder fees, per-check link days, the edited endorsement email; no new import', async () => {
+test('Review and endorsing API (owner 2026-12-14, planning only): check-endorsement.mjs, write-allowlist.mjs and write-check-workflow.mjs REPLACE their applied bytes on their previous holds (no SQL 194 hold); stakeholder fees, per-check link days, the edited endorsement email; no new import', async () => {
   const OVERLAY_MEMBERS = ['check-endorsement.mjs', 'write-allowlist.mjs', 'write-check-workflow.mjs'];
   const manifest = REVIEW_ENDORSE;
   assert.equal(manifest.workstream_id, 'review-endorse-api');
   assert.equal(manifest.deploy_authorized, false);
   assert.match(manifest.authorization, /^Pending owner review \(2026-12-14\)\. Planning only/);
   assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
-  for (const text of ['stakeholder', 'endorsement_link_days', 'email_message', 'aws_endorsement_reminder_messages', 'SQL 194 (PR 2400)',
+  for (const text of ['stakeholder', 'endorsement_link_days', 'email_message', 'aws_endorsement_reminder_messages', 'Works before SQL 194 (PR 2400) is applied',
     'a read-only production overlay inspect must confirm the live bytes before any apply', 'No IAM, schedule, secret, configuration or release-lock change',
     'Nothing deployed', 'Planning only']) {
     assert.ok(manifest.notes.includes(text), text);
@@ -15933,13 +15932,14 @@ test('Review and endorsing API (owner 2026-12-14, planning only): check-endorsem
     const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
     assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256], name);
     assert.equal(PLAN_PRE_REVIEW_ENDORSE.members[name].manifest, entry.previous_manifest, name);
-    // The row: main's bytes accepted, the applied bytes expected, held on SQL 194, which is not recorded live yet.
-    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: REVIEW_ENDORSE_SQL194, manifest: REVIEW_ENDORSE_REL }, name);
+    // The row: main's bytes accepted, the applied bytes expected, the hold unchanged (the new bytes work before SQL 194).
+    assert.deepEqual(PLAN.members[name], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: REVIEW_ENDORSE_PREVIOUS_HOLD[name], manifest: REVIEW_ENDORSE_REL }, name);
     assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.members[name], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: REVIEW_ENDORSE_PREVIOUS_HOLD[name], manifest: entry.previous_manifest }, name);
     assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
     assert.equal(reviewEndorseMainStandsIn(PLAN_PRE_REVIEW_ENDORSE).members[name].accepted_sha256, entry.accepted_sha256, name);
   }
-  assert.equal(PLAN.sql_prerequisites[REVIEW_ENDORSE_SQL194], undefined);
+  assert.equal(PLAN.sql_prerequisites['aws/workflows/sql/194_review_fees_link_days_email_message.sql'], undefined);
+  assert.ok(!JSON.stringify(PLAN.members).includes('194_review_fees'));
   // Nothing else in the plan moves.
   const others = structuredClone(PLAN_PRE_REVIEW_ENDORSE);
   for (const name of OVERLAY_MEMBERS) others.members[name] = PLAN.members[name];
@@ -15970,17 +15970,12 @@ test('Review and endorsing API (owner 2026-12-14, planning only): check-endorsem
       name,
     );
   }
-  // Apply is refused until SQL 194 is recorded live, even with this run's approval; recorded, a dry run plans one REPLACE.
+  // Apply needs no SQL 194 record: check-endorsement.mjs has no hold, and with this run's approval a dry run plans one REPLACE.
   const MEMBER = 'check-endorsement.mjs';
   const live = manifest.members[MEMBER].live_sha256;
-  await assert.rejects(
-    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...applyDeps(MEMBER, { sha256: live, plan: PLAN }).deps, plan: PLAN }),
-    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && error.details.sql_before === REVIEW_ENDORSE_SQL194,
-  );
-  const verified = structuredClone(PLAN);
-  verified.sql_prerequisites[REVIEW_ENDORSE_SQL194] = { verified_live: true, evidence: 'test' };
-  const { deps, calls } = applyDeps(MEMBER, { sha256: live, plan: verified });
-  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: verified });
+  assert.equal(PLAN.members[MEMBER].sql_before, null);
+  const { deps, calls } = applyDeps(MEMBER, { sha256: live, plan: PLAN });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: PLAN });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
 });
