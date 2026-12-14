@@ -1,8 +1,8 @@
 {
   "id": "sql192-external-disbursement-past-check-amount-production-apply",
   "migration": "sql192",
-  "authorization": "Owner approved 2026-12-14 (the owner's words: \"Just allow tenants to disburse more than that check amount for every check\", \"Yes start the SQL 192 on staging\", \"Yes\" to \"Do you want me to start the read-only staging check of SQL 192?\", \"Yes, run the deploy then the read-live\", \"Yes open the staging pin PR\", \"Then run the staging deploy and apply for SQL 192\", \"Then start the production inspect for SQL 192\" and, approving this pin change, \"Then open the SQL 192 production pin PR\" and \"Then merge the production pin PR when green\", none of them the run-time words for a production apply run; the change is merged on the owner's \"Then merge the production pin PR when green\" once its CI is green): production apply of SQL 192 after the staging apply below (production f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33 -> ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-14; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 192 production pin change in the words recorded before (\"Just allow tenants to disburse more than that check amount for every check\", \"Yes start the SQL 192 on staging\", \"Yes\" to \"Do you want me to start the read-only staging check of SQL 192?\", \"Yes, run the deploy then the read-live\", \"Yes open the staging pin PR\", \"Then run the staging deploy and apply for SQL 192\", \"Then start the production inspect for SQL 192\" and, approving this pin change, \"Then open the SQL 192 production pin PR\" and \"Then merge the production pin PR when green\"; the change merged as #2381 on \"Then merge the production pin PR when green\") on the staging apply run 49307922747 (f0bb6cef -> ecf280c3), and the one apply run recorded in applied (workstream prod-sql192-external-disbursement-past-check-amount-20261214, from main c83a124a, the merge of #2381) in the owner's message \"Yes\" to \"Do you want me to run the SQL 192 production apply?\", which was passed to it verbatim as the approval statement. That approval covered that one run only. The record-and-retire change was opened as the step after the apply that the owner was told of before giving those words.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -62,5 +62,322 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49307922747",
     "basis": "Guarded staging SQL executor apply of sql192-external-disbursement-past-check-amount, run 49307922747 (2026-12-14, main ee0cab44, wave 84, staging pin PR #2380 merged to main as ee0cab44), under the owner's \"Then run the staging deploy and apply for SQL 192\", on the executor deployed by run 49306409266 after executor inspect run 49305553598 (CodeSha256 FUkwGjNmyDFTn3G83a1H0ZI+57g4xH/mTPsKvldG+h8= before, Ka7vwHQwCBiInbSKX4pmKqNfrmvFsEbgwX+2yIpynzI= after), from the staging pre-state read by read-live run 49307272492 (f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33, already_applied false, precondition_failures [], pin_executable true, apply_preconditions_met true) and earlier by read-live run 49301973594: receipt result applied, before f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33, after ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d == intended. Read-live run 49308565941 (2026-12-14, main ee0cab44) then reported already_applied true, precondition_failures [], live ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d. Staging's pre-state is production's (SQL 150's aws_record_external_disbursement in place; f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33 in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql192-executor.test.mjs (through the executor) and aws/tests/sql192-external-disbursement-past-check-amount-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-14",
+    "result": "applied",
+    "source_commit": "c83a124a28606bbc2c28995cef0bc39acc0d540f",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-c83a124a28606bbc2c28995cef0bc39acc0d540f.tar.gz",
+      "sha256": "78c54d28ffd380758b6b259e0826433af08a58ba8787ac346040e605477c083a"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql192-external-disbursement-past-check-amount-20261214",
+    "one_use_id": "sql192-prod-8009622e-1f27-47ec-b560-c48e12c2a384",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Yes",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql192; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {
+        "sql150": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql150": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_record_external_disbursement(uuid, uuid, jsonb, text)",
+            "state": "different"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_record_external_disbursement(uuid, uuid, jsonb, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "disbursement_batches",
+            "ok": true
+          },
+          {
+            "name": "disbursement_splits",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          },
+          {
+            "name": "stakeholder_accounts",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at c83a124a28606bbc2c28995cef0bc39acc0d540f (production-sql-one-shot 74ada83f-5433-4fb4-b4a1-bcbded5600bf, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at c83a124a28606bbc2c28995cef0bc39acc0d540f (production-sql-one-shot 74ada83f-5433-4fb4-b4a1-bcbded5600bf, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at c83a124a28606bbc2c28995cef0bc39acc0d540f (production-sql-one-shot 74ada83f-5433-4fb4-b4a1-bcbded5600bf, node --test)"
+      }
+    },
+    "one_shot_run_id": "74ada83f-5433-4fb4-b4a1-bcbded5600bf",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql192_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql192",
+      "workstream": "prod-sql192-external-disbursement-past-check-amount-20261214",
+      "commit": "c83a124a28606bbc2c28995cef0bc39acc0d540f",
+      "sql_file": "aws/workflows/sql/192_external_disbursement_past_check_amount.sql",
+      "before_hash": "f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33",
+      "after_hash": "ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d",
+      "release_sql_inspect": {
+        "live_definition_sha256": "ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql150": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_record_external_disbursement(uuid, uuid, jsonb, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_record_external_disbursement(uuid, uuid, jsonb, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "disbursement_batches",
+            "ok": true
+          },
+          {
+            "name": "disbursement_splits",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          },
+          {
+            "name": "stakeholder_accounts",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "3d61542fffb8eb0a520a61ae695952a05fc0b46e16e42900effebf88b36e6aa4",
+      "unrelated_catalog_counts": {
+        "relations": 936,
+        "columns": 3684,
+        "constraints": 2387,
+        "policies": 482,
+        "functions": 1441,
+        "indexes": 687,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 199,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49307922747",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {
+        "sql150": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql150": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_record_external_disbursement(uuid, uuid, jsonb, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_record_external_disbursement(uuid, uuid, jsonb, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "disbursement_batches",
+            "ok": true
+          },
+          {
+            "name": "disbursement_splits",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          },
+          {
+            "name": "stakeholder_accounts",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 49313420888 (staged main c83a124a28606bbc2c28995cef0bc39acc0d540f; TARBALL_SHA256 78c54d28ffd380758b6b259e0826433af08a58ba8787ac346040e605477c083a, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "a86b43fb772b20e97e2d35d1efb46aaaf0be04da4b91df9be4982110ab4e69fb",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "f2b6e664-64b9-4793-8f9d-e1e6a87d1ab6",
+    "apply_ssm_command_id": "69b1b7cb-c24a-45bf-8069-8ca8b93faeb2",
+    "manifest_sha256": "a7a27f1f47417409d4efb3e019d46531529df11637a1f8ec7250a158840f6162",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 4799421730f2a11f1ab71444a5bf6f5a3cb93df0575d4efdcf0d89e7a58beb83 of its compact JSON, key order as printed, computed on the run's SSM output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the two SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Recorded from the apply command's SSM output (22943 characters, under the 24000-character limit, so not truncated; sha256 ba51f9982f3acefaa50d26c76e85afc906798139c8428b7ed525eaa353faece1). The read-only --phase inspect before it (SSM f2b6e664-64b9-4793-8f9d-e1e6a87d1ab6, Success, 14:50:16Z to 14:50:42Z, run dfa49f85-2047-4ad8-b0d2-abfbc97e1698) passed pin, source, inspect and contracts (live f0bb6cef..., live_matches_expected true, precondition_failures []) and wrote nothing. Both commands ran from transfer run 49313420888 on the runner, which was stopped (since 14:31:52Z after the production inspect) and started for them (launched 14:49:54Z), then stopped again (stop initiated 14:51:55Z, read as stopped at 14:52:14Z). The approval statement \"Yes\" is the owner's whole reply to \"Do you want me to run the SQL 192 production apply?\", passed verbatim. Production acceptance: not reported by the owner when this was recorded; no outside payment was recorded in production after the apply."
+  },
+  "production_evidence": {
+    "2026-12-14 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql192-external-disbursement-past-check-amount-20261214, main c83a124a (tarball 78c54d28…, transfer run 49313420888, migration source a86b43fb… == pin), owner-approved run (approval statement \"Yes\", the owner's reply to \"Do you want me to run the SQL 192 production apply?\"), pre-apply --phase inspect SSM f2b6e664-64b9-4793-8f9d-e1e6a87d1ab6 (live f0bb6cef…, live_matches_expected true, precondition_failures []), apply SSM 69b1b7cb-c24a-45bf-8069-8ca8b93faeb2 (Success, 14:51:20Z to 14:51:33Z), run_id 74ada83f-5433-4fb4-b4a1-bcbded5600bf, one_use_id sql192-prod-8009622e-1f27-47ec-b560-c48e12c2a384: all 11 steps ok; contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok (see applied.contract_results); f0bb6cef… -> ecf280c3…, result applied; post-apply inspect already_applied true, precondition_failures [], aws_record_external_disbursement(uuid, uuid, jsonb, text) intended (EXECUTE checksops and the owner), unrelated catalog 3d61542f…. The SSM output was not truncated (22943 characters). The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
