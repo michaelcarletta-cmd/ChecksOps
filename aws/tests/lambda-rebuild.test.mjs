@@ -426,6 +426,18 @@ const bedrockRouteBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Bedrock test route plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Daily endorsement reminders (2026-12-14, planning only): index.mjs REPLACEs the bytes the Bedrock test route plan accepted
+// (applied by the seventeenth staging section) to route the scheduler-direct job endorsement-reminders. index.mjs is not an
+// overlay member; no rebuild section lists the new bytes yet. reminderRouteBefore is a file's bytes before that plan (its
+// live_sha256, else main's); the sections keep the hashes they recorded as evidence.
+const REMINDER_ROUTE_MANIFEST = 'aws/tests/fixtures/endorsement-reminders-route-manifest-2026-12-14.json';
+const REMINDER_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REMINDER_ROUTE_MANIFEST), 'utf8'));
+const reminderRouteBefore = (name, onMain) => {
+  const entry = REMINDER_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the endorsement reminders route plan's accepted bytes`);
+  return entry.live_sha256;
+};
 // Production record (2026-12-09): partner-api.mjs and partner-connections.mjs (ADD) and app-services.mjs (REPLACE) applied by
 // production runs 48371038673, 48372293414 and 48372985805; providers/onboarding/handlers.mjs and providers/catalog.mjs (REPLACE)
 // by 48374428942 and 48375680680. Each REPLACE row now expects the applied bytes and names its applied record; main's bytes do
@@ -3018,8 +3030,9 @@ test('the staging plan section accepts inspect run 49187725360 and records apply
   assert.deepEqual(section.removed, {});
   // Accepted and added are main's bytes. index.mjs live is the bytes the sixteenth section applied (the Bedrock test route
   // manifest's live); package.json and package-lock.json live are the bytes the inspect printed (main before #2373).
+  // (index.mjs moved on with the endorsement reminders route plan, 2026-12-14, planning only: onMain reads through it.)
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  const onMain = (name) => reminderRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
@@ -3138,7 +3151,8 @@ test('the staging history keeps the sixteenth section (inspect 48377463103, appl
   // section accepted and the planning manifest recorded.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: read through it.)
-  const accepted = bedrockRouteBefore('index.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'index.mjs'))));
+  // (And through the endorsement reminders route plan, 2026-12-14, newer still: reminderRouteBefore.)
+  const accepted = bedrockRouteBefore('index.mjs', reminderRouteBefore('index.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'index.mjs')))));
   assert.equal(section.members['index.mjs'].accepted_sha256, accepted);
   assert.equal(section.members['index.mjs'].live_sha256, partnerWebhookRouteBefore('index.mjs', accepted));
   assert.notEqual(section.members['index.mjs'].live_sha256, accepted);
@@ -3751,7 +3765,8 @@ test('the production history keeps the twelfth section (inspect 47207508363, app
     assert.equal(section.members[name].accepted_sha256, accepted, name);
     // (index.mjs moved on with the partner webhook sender route plan, 2026-12-09, planning only: read through it.)
     // (And through the Bedrock test route plan, 2026-12-14, newer still: bedrockRouteBefore.)
-    assert.equal(partnerWebhookRouteBefore(name, bedrockRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), accepted, name);
+    // (And through the endorsement reminders route plan, 2026-12-14, newest: reminderRouteBefore.)
+    assert.equal(partnerWebhookRouteBefore(name, bedrockRouteBefore(name, reminderRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
   }
   assert.equal(section.added['apns.mjs'], 'b7a0f9c46dadd05b8c106735509cb64af5fcb0ea5488ccc17522ebc8c3ee4aa8');
@@ -4031,7 +4046,8 @@ test('the production plan section accepts inspect run 48584011141 and records ap
   // Every accepted hash is the bytes on main; every live hash is the bytes before the plan that changed the file.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: onMain reads through it.)
-  const onMain = (name) => bedrockRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
+  // (And through the endorsement reminders route plan, 2026-12-14, newer still.)
+  const onMain = (name) => bedrockRouteBefore(name, reminderRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);

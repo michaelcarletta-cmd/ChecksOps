@@ -581,6 +581,20 @@ export const handler = async (event) => {
     }
   }
 
+  // Daily endorsement reminders (endorsement-reminder-sender.mjs): EventBridge Scheduler direct invocation of job
+  // 'endorsement-reminders' only.
+  if (path === '/scheduled/endorsement-reminders') {
+    const { handleEndorsementReminderJob, isEndorsementReminderInvocation } = await import('./endorsement-reminder-sender.mjs');
+    if (isEndorsementReminderInvocation(event)) {
+      const sent = await handleEndorsementReminderJob(event);
+      return json(sent.statusCode || (sent.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...sent,
+      });
+    }
+  }
+
   // Non-financial Class A scheduled jobs (EventBridge → shared secret).
   if (path.startsWith('/scheduled')) {
     const { handleScheduledRequest } = await import('./scheduled.mjs');
