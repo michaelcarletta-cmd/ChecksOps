@@ -5,14 +5,15 @@
  * release-sql90-97-production-apply.test.mjs runs every release key (SQL 194 included) through the shared refusals; this
  * file covers SQL 194's own:
  *
- *   - the pin has the release pin shape; it is execute-authorized (owner-approved pin change of 2026-12-14) with the
- *     recorded production pre-state (read-only inspect SSM 229a25e2; SQL 193's claim in place, the same as staging's) and
+ *   - the pin has the release pin shape; it was execute-authorized (owner-approved pin change of 2026-12-14, #2404), is
+ *     applied (2026-12-14, the owner's "Yes" to "Should I run the SQL 194 production apply now?") and retired (execute
+ *     false, the apply run recorded in applied), with the recorded production pre-state (read-only inspect SSM 229a25e2; SQL 193's claim in place, the same as staging's) and
  *     the staging apply (run 49415249428) as its acceptance; it is in step with the staging pin, the one-shot, the
  *     bypass inventory and the test lists;
  *   - predecessor and superseded SQL 193 (its claim replaced in place, same ACL); the prerequisites are the file's own
  *     list; no overlay plan entry; the runbook, one-shot doc and README name it;
- *   - the pending (pre-authorization) pin refuses before connecting; the committed pin allows only the manifest bound
- *     to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
+ *   - the pending (pre-authorization) pin refuses before connecting; the committed (retired) pin refuses before
+ *     connecting, and an execute-authorized copy of it allows only the manifest bound to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
  *     and refuses with execute false, another live hash, another staging reference or a wrong phrase; the CLI spends no
  *     receipt.
  * The behavior on PostgreSQL 16 is aws/tests/sql194-review-fees-link-days-email-message-pg.test.mjs; the executor path is
@@ -105,30 +106,79 @@ const approved = (extra = {}) => Object.freeze({
   ...extra,
 });
 
-test('pin: the release pin shape, execute-authorized on the staging apply, in step with the staging pin, the one-shot, the inventory and the test lists', () => {
+test('pin: the release pin shape, applied and retired (owner approved 2026-12-14 on the staging apply; applied 2026-12-14), in step with the staging pin, the one-shot, the inventory and the test lists', () => {
   const pin = COMMITTED;
   const staging = STAGING[KEY];
   const shape = new Set(keyPaths(SQL96_PIN).filter((k) => !/^(applied|production_evidence)(\.|$)/.test(k)));
   assert.deepEqual([...shape].filter((k) => !keyPaths(pin).includes(k)), [], 'lacks the engine pin shape');
-  assert.deepEqual(keyPaths(pin).filter((k) => !shape.has(k)), []);
+  // The record-and-retire change adds applied and production_evidence on top of the engine pin shape.
+  assert.deepEqual(keyPaths(pin).filter((k) => !shape.has(k) && !/^(applied|production_evidence)(\.|$)/.test(k)), []);
   assert.equal(pin.id, RELEASE_SQL_SPECS[KEY].production_pin_rel.split('/').pop().replace(/\.json$/, ''));
   assert.equal(pin.migration, KEY);
   // Owner-approved pin change of 2026-12-14: the read-only production inspect (SSM 229a25e2, main 8d910a10) recorded as
   // the pre-state; the staging apply (run 49415249428, from the same pre-state) as the acceptance.
-  assert.equal(pin.execute, true);
-  assert.match(pin.authorization, /^Owner approved 2026-12-14 /);
-  for (const words of OWNER_WORDS) assert.ok(pin.authorization.includes(words), words);
-  assert.ok(pin.authorization.includes('approving this pin change, "Yes" to opening this production pin PR, none of them the run-time words for a production apply run'));
-  assert.ok(pin.authorization.includes(`${PRODUCTION_PRE} -> ${pin.intended_replacement_sha256}`));
-  assert.match(pin.authorization, /execute true takes effect only when this change is merged\. It does not itself run or approve a run/);
-  assert.match(pin.authorization, /each apply still needs the owner's run-time approval/);
+  // Then applied 2026-12-14 under the owner's own words for that run, and retired.
+  assert.equal(pin.execute, false);
+  assert.match(pin.authorization, /^Applied to production on 2026-12-14; execute is false again/);
+  for (const words of [...OWNER_WORDS, '"Merge 2404 when green"', '"Should I run the SQL 194 production apply now?"', '"Yes, open the record PR"']) assert.ok(pin.authorization.includes(words), words);
+  assert.ok(pin.authorization.includes('(5195b0cd -> 116cf42a)'));
+  const applied = pin.applied;
+  assert.deepEqual([applied.date, applied.result, applied.apply_ssm_command_id, applied.readback_ssm_command_id, applied.one_shot_run_id, applied.one_use_id, applied.one_use_id_consumed, applied.owner_approval],
+    ['2026-12-14', 'applied', '87af0216-532c-4b8f-b899-6bbac557da0d', '22e2eb3a-81a3-4918-bab6-b7df0095e0bc', '4ca4e876-cab2-4755-8d15-c3efcf014402', 'sql194-prod-e407c134-188c-492b-bba9-374d84235fd4', true, 'Yes']);
+  // No separate --phase inspect command ran before the apply; the apply run's own inspect step read the pre-state.
+  assert.equal(applied.inspect_ssm_command_id, undefined);
+  assert.equal(applied.workstream_id, 'prod-sql194-review-fees-link-days-email-message-20261214');
+  assert.equal(applied.source_commit, '6fd8ef45c558a9c15b780d18cf71c73164d55893');
+  assert.equal(applied.source_tarball.sha256, '2543fb4eeb448d90092f46253206027e0f7b3b213378e8b4826792f7b9de3596');
+  assert.match(applied.source_staged_by, /^sql53-temporary-transfer\.yml run 49420285671 /);
+  assert.equal(applied.migration_source_sha256, pin.source_sha256);
+  // The whole output was read back from the runner (SSM 22e2eb3a): manifest_sha256 is recorded.
+  assert.equal(applied.manifest_sha256, '2be8733c1c8a16ec759efe30256bd2a50ac949842d1cf907b3b5fbe79fefea32');
+  assert.equal(applied.manifest_deleted, true);
+  assert.deepEqual(applied.steps, ['pin', 'source', 'inspect', 'contracts', 'manifest', 'source-recheck-before-preflight', 'preflight', 'evaluate', 'source-recheck-before-apply', 'apply', 'post-apply-inspect']);
+  assert.deepEqual(Object.keys(applied.contract_results), ['claim-ledger', 'tenant-isolation', 'financial-write-protections']);
+  for (const c of Object.values(applied.contract_results)) assert.equal(c.ok, true);
+  assert.equal(applied.pre_apply_inspect.live_definition_sha256, PRODUCTION_PRE);
+  assert.equal(applied.pre_apply_inspect.live_matches_expected, true);
+  assert.deepEqual(applied.pre_apply_inspect.precondition_failures, []);
+  assert.deepEqual(applied.pre_apply_inspect.predecessors, { sql193: true });
+  assert.equal(applied.receipt.before_hash, pin.expected_live_definition_sha256);
+  assert.equal(applied.receipt.after_hash, pin.intended_replacement_sha256);
+  assert.equal(applied.receipt.result, 'applied');
+  assert.equal(applied.receipt.staging_acceptance, pin.staging_acceptance.reference);
+  assert.equal(applied.post_apply_inspect.already_applied, true);
+  assert.equal(applied.post_apply_inspect.live_definition_sha256, pin.intended_replacement_sha256);
+  assert.deepEqual(applied.post_apply_inspect.precondition_failures, []);
+  const after = applied.post_apply_inspect.release_sql_inspect;
+  assert.deepEqual(after.functions, [
+    { name: 'aws_endorsement_reminders_claim(timestamp with time zone, integer)', state: 'intended' },
+    { name: 'aws_endorsement_reminder_messages(uuid[])', state: 'intended' },
+  ]);
+  assert.deepEqual(after.function_acl, [
+    { name: 'aws_endorsement_reminders_claim(timestamp with time zone, integer)', acl: ['checksops EXECUTE', 'owner EXECUTE'] },
+    { name: 'aws_endorsement_reminder_messages(uuid[])', acl: ['checksops EXECUTE', 'owner EXECUTE'] },
+  ]);
+  assert.deepEqual(after.columns.map((c) => [c.name, c.state]), [['check_stakeholders.fee_type', 'intended'], ['check_stakeholders.fee_percent', 'intended'],
+    ['check_stakeholders.fee_amount', 'intended'], ['check_intake_items.endorsement_link_days', 'intended'], ['check_endorsements.email_message', 'intended']]);
+  assert.equal(after.constraints.length, 6);
+  for (const c of [...after.constraints, ...after.policies]) assert.equal(c.state, 'intended', c.name);
+  assert.deepEqual([after.tables, after.triggers, after.table_privileges], [[], [], []]);
+  assert.deepEqual(applied.receipt.release_sql_inspect, after);
+  // The operator's note says what was observed and names the runs; the one-shot's own note is unchanged.
+  assert.match(applied.one_shot_note, /^One production-sql-one-shot run verified the source, .* and ran the post-apply inspect\.$/);
+  for (const text of ['87af0216-532c-4b8f-b899-6bbac557da0d', 'transfer run 49420285671', '22e2eb3a-81a3-4918-bab6-b7df0095e0bc',
+    'ab3f1a9f5c1c9944a11e656957ece693573ccfc8d90cfc4fc084ae920986d3fd', '63098c63f9faa84e8aab8ffcab285a0bc7b4c11b258af087a4c8e04f65cbb199', 'Production acceptance: not reported by the owner when this was recorded']) assert.ok(applied.operator_note.includes(text), text);
+  // details.applied is the run's output unchanged: its compact JSON (without the operator's additions) has the recorded hash.
+  const own = Object.fromEntries(Object.entries(applied).filter(([k]) => !['source_staged_by', 'migration_source_sha256', 'migration_source_sha256_note', 'apply_ssm_command_id', 'readback_ssm_command_id', 'manifest_sha256', 'manifest_deleted', 'steps', 'operator_note'].includes(k)));
+  assert.equal(createHash('sha256').update(JSON.stringify(own)).digest('hex'), '63098c63f9faa84e8aab8ffcab285a0bc7b4c11b258af087a4c8e04f65cbb199');
+  for (const text of ['87af0216-532c-4b8f-b899-6bbac557da0d', '4ca4e876-cab2-4755-8d15-c3efcf014402', '22e2eb3a-81a3-4918-bab6-b7df0095e0bc']) {
+    assert.ok(pin.production_evidence['2026-12-14 apply'].includes(text), text);
+  }
   assert.equal(pin.expected_live_definition_sha256, PRODUCTION_PRE);
   assert.equal(PRODUCTION_PRE, DERIVED_PRE);
   // Staging's pre-state is production's: SQL 193's claim in place in both.
   assert.equal(pin.expected_live_definition_sha256, staging.expected_live_definition_sha256);
   assert.notEqual(pin.expected_live_definition_sha256, pin.intended_replacement_sha256);
-  assert.equal(pin.applied, undefined);
-  assert.equal(pin.production_evidence, undefined);
   assert.equal(pin.production_inspect.status, 'recorded');
   assert.equal(pin.production_inspect.date, '2026-12-14');
   assert.equal(pin.production_inspect.live_definition_sha256, PRODUCTION_PRE);
@@ -245,7 +295,8 @@ test('order: predecessor and superseded SQL 193 (its claim replaced in place, sa
     STAGING[KEY].superseded_intended_sha256.sql193, 'executor package refresh through the guarded staging executor\n   `deploy` mode']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.ok(runbook.includes("**Status:** applied in staging (wave 86, 2026-12-14, apply run 49415249428); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `229a25e2-873b-458c-af1f-03f051ab0878`, 2026-12-14) by the owner-approved pin change; not applied in production."));
+  assert.ok(runbook.includes("**Status:** applied in staging (wave 86, 2026-12-14, apply run 49415249428); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `229a25e2-873b-458c-af1f-03f051ab0878`, 2026-12-14) by the owner-approved pin change; applied to production (2026-12-14); the production pin is retired (`execute: false`)."));
+  assert.match(runbook, /\*\*Production apply \(2026-12-14\)\.\*\* /);
   assert.match(runbook, /\*\*Production inspect \(2026-12-14\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql194` \|/);
@@ -265,15 +316,17 @@ test('the pending (pre-authorization) pin refuses before connecting; the committ
   const flipped = { ...withPre, execute: true };
   assert.equal((await evaluateReleaseProductionApply(KEY, manifest(flipped), { root: ROOT, pin: flipped })).code, CODES.PRODUCTION_APPROVAL_REQUIRED);
 
-  // The committed (authorized) pin allows only the manifest bound to its recorded pre-state: not another hash, not the
-  // intended state.
-  const committedOk = await evaluateReleaseProductionApply(KEY, manifest(COMMITTED), { root: ROOT });
+  // An execute-authorized copy of the committed (retired) pin allows only the manifest bound to its recorded pre-state: not
+  // another hash, not the intended state. The retired pin refuses before connecting.
+  const AUTHORIZED = Object.freeze({ ...COMMITTED, execute: true, authorization: 'Owner approved 2026-12-14 (test copy of the execute-authorized pin before its record-and-retire change)' });
+  assert.equal((await executeReleaseProductionApply(KEY, manifest(COMMITTED), { root: ROOT, connect: neverConnect, consumedPath: consumedPath() })).ok, false);
+  const committedOk = await evaluateReleaseProductionApply(KEY, manifest(AUTHORIZED), { root: ROOT, pin: AUTHORIZED });
   assert.equal(committedOk.ok, true, JSON.stringify(committedOk));
   assert.equal(committedOk.details.sql194_production_apply_allowed, true);
   assert.equal(committedOk.details.staging_acceptance, STAGING_ACCEPTANCE_REF);
-  assert.equal((await evaluateReleaseProductionApply(KEY, { ...manifest(COMMITTED), live_definition_sha256: PRE, expected_live_definition_sha256: PRE }, { root: ROOT })).code, CODES.SQL_COLLISION);
+  assert.equal((await evaluateReleaseProductionApply(KEY, { ...manifest(AUTHORIZED), live_definition_sha256: PRE, expected_live_definition_sha256: PRE }, { root: ROOT, pin: AUTHORIZED })).code, CODES.SQL_COLLISION);
   const onIntended = COMMITTED.intended_replacement_sha256;
-  assert.equal((await evaluateReleaseProductionApply(KEY, { ...manifest(COMMITTED), live_definition_sha256: onIntended, expected_live_definition_sha256: onIntended }, { root: ROOT })).ok, false);
+  assert.equal((await evaluateReleaseProductionApply(KEY, { ...manifest(AUTHORIZED), live_definition_sha256: onIntended, expected_live_definition_sha256: onIntended }, { root: ROOT, pin: AUTHORIZED })).ok, false);
 
   const pin = approved();
   const allowed = await evaluateReleaseProductionApply(KEY, manifest(pin), { root: ROOT, pin });

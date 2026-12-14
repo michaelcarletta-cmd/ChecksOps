@@ -33,7 +33,7 @@ changes that use them are deployed, each through its own reviewed step.
 counts as applied only while its `aws_endorsement_reminder_finish` still matches (staging pin
 `superseded_intended_sha256.sql193` `4b6275d56ec5afa115908405f8ca0508c25b52be3f96578b18027dba687c282b`).
 
-**Status:** applied in staging (wave 86, 2026-12-14, apply run 49415249428); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `229a25e2-873b-458c-af1f-03f051ab0878`, 2026-12-14) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 86, 2026-12-14, apply run 49415249428); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `229a25e2-873b-458c-af1f-03f051ab0878`, 2026-12-14) by the owner-approved pin change; applied to production (2026-12-14); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-14).** Run 49408982343 (main `a0a7227b`, after executor inspect run 49407427429, which read
 the live executor `/hCO+lsbutGzLMgrym9/JninCSBXbPvYYZ3DmdDPgfQ=` without main's package (it adds only
@@ -72,6 +72,34 @@ started 23:12:33Z and stopped 23:13:28Z) was refused at its pin step with `GUARD
 connecting: the one-shot reads only an execute-authorized pin, so the pre-pin read is the tool's own `--inspect` (step 2
 below), as for SQL 193. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`,
 `staging_acceptance`, `execute: true`) by the owner-approved pin change ("Yes" to opening the production pin PR).
+
+**Production apply (2026-12-14).** After the pin change (#2404, merged to main as `6fd8ef45` on the owner's "Merge 2404
+when green"), transfer run 49420285671 (`sql53-temporary-transfer.yml`) staged main `6fd8ef45` (tarball sha256
+`2543fb4eeb448d90092f46253206027e0f7b3b213378e8b4826792f7b9de3596`, checked by `sha256sum -c` on the runner before the
+command; `SOURCE_COMMIT` matched). The owner's words for the run: "Yes", the reply to "Should I run the SQL 194 production
+apply now?" (passed verbatim as the approval statement, `--approval-scope sql194`, workstream
+`prod-sql194-review-fees-link-days-email-message-20261214`). Runner: stopped since 23:14:56Z, started for the run (start
+23:33:58Z, SSM Online 23:34:11Z), stopped afterwards (stop initiated 23:34:48Z, read as stopped by 23:35:15Z).
+
+One-shot `--phase apply` (SSM `87af0216-532c-4b8f-b899-6bbac557da0d`, AWS-RunShellScript, 2026-12-14T23:34:21Z to
+23:34:37Z, Success, exit 0, run `4ca4e876-cab2-4755-8d15-c3efcf014402`, one_use_id
+`sql194-prod-e407c134-188c-492b-bba9-374d84235fd4`): all 11 steps ok; its inspect step read live `5195b0cd…`
+(`live_matches_expected` true, `precondition_failures` `[]`, predecessor `sql193` applied); contracts claim-ledger (4/4),
+tenant-isolation (6/6) and financial-write-protections (43/43) ok; receipt `5195b0cd…` →
+`116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, both functions, the five columns, the six CHECKs and the policy
+intended (EXECUTE `checksops` and the owner). No separate `--phase inspect` command ran before it (the run's own inspect
+step is read-only and runs before anything is written), and no separate read-only `--inspect` was run afterwards.
+
+The command wrote the whole output to `/var/tmp/sql194-apply-20261214T233421Z.json` on the runner (32538 bytes, sha256
+`ab3f1a9f5c1c9944a11e656957ece693573ccfc8d90cfc4fc084ae920986d3fd`) and printed a summary with `details.applied`. The
+whole file was read back by the read-only SSM `22e2eb3a-81a3-4918-bab6-b7df0095e0bc` (stat, sha256sum and `gzip | base64`
+only; the runner was started for it, SSM Online 23:40:07Z, and stopped again, read as stopped by 23:40:36Z), decoded to the
+same size and sha256 (top-level `ok` true, `errors` `[]`, `manifest_deleted` true). The pin's `applied` is
+`details.applied` unchanged, with `source_staged_by`, the two SSM command ids, `steps`, `manifest_sha256`,
+`manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again. Not verified: the
+code that uses the new columns (#2401 and #2402) is not deployed; the owner had not reported a production acceptance when
+this was recorded.
 
 ## Fingerprint
 
