@@ -813,10 +813,10 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 193's pin was execute-authorized (owner-approved pin change of 2026-12-14, "Open production pin PR", #2396, after the read-only
 // production inspect SSM 317429e4 recorded as its pre-state (both functions absent), the guarded staging apply run 49377779471
 // from the same pre-state) until its record-and-retire change after its 2026-12-14 apply ("Run the SQL 193 production apply after merging").
-// SQL 194's pin is execute-authorized (owner-approved pin change of 2026-12-14, "Yes" to opening the production pin PR, after the
+// SQL 194's pin was execute-authorized (owner-approved pin change of 2026-12-14, "Yes" to opening the production pin PR, #2404, after the
 // read-only production inspect SSM 229a25e2 recorded as its pre-state (SQL 193's claim in place), the guarded staging apply run
-// 49415249428 from the same pre-state) until its record-and-retire change.
-const EXECUTE_AUTHORIZED = Object.freeze(['sql194']);
+// 49415249428 from the same pre-state) until its record-and-retire change after its 2026-12-14 apply ("Yes").
+const EXECUTE_AUTHORIZED = Object.freeze([]);
 // SQL 95's and SQL 99's production applies of 2026-10-21 (main dcd865256) and SQL 106's and SQL 97's
 // (main 7124a160b; both runs passed the SQL 106 workstream id), recorded in applied.
 const APPLIED_2026_10_21 = Object.freeze({
@@ -937,6 +937,8 @@ const APPLIED_2026_10_21 = Object.freeze({
   // SQL 187's production apply of 2026-12-08 (main 9376da673), on the owner's "Run the SQL 187 production apply".
   sql187: Object.freeze({ ssm: '5c3d07ea-0973-4057-b751-5dba1dbea099', run: 'c19da6d2-92d9-4aa5-946f-8c40c0b0bcb8', one_use_id: 'sql187-prod-8a874ebe-2193-4b9b-8bf0-408a5f74d1c3', workstream: 'prod-sql187-partner-api-connections-20261208', approval: 'Run the SQL 187 production apply' }),
   // SQL 192's production apply of 2026-12-14 (main c83a124a), on the owner's "Yes" to "Do you want me to run the SQL 192 production apply?".
+  // SQL 194's production apply of 2026-12-14 (main 6fd8ef45), on the owner's "Yes" to "Should I run the SQL 194 production apply now?".
+  sql194: Object.freeze({ ssm: '87af0216-532c-4b8f-b899-6bbac557da0d', run: '4ca4e876-cab2-4755-8d15-c3efcf014402', one_use_id: 'sql194-prod-e407c134-188c-492b-bba9-374d84235fd4', workstream: 'prod-sql194-review-fees-link-days-email-message-20261214', approval: 'Yes' }),
   // SQL 193's production apply of 2026-12-14 (main a06d0926), on the owner's "Run the SQL 193 production apply after merging".
   sql193: Object.freeze({ ssm: 'f5f987f6-e214-496a-85e4-51de12978f59', run: 'ec4d352a-a5aa-44d3-834b-9f11664ef901', one_use_id: 'sql193-prod-13467aaa-1f61-4531-8d39-6366047d113e', workstream: 'prod-sql193-endorsement-daily-reminders-20261214', approval: 'Run the SQL 193 production apply after merging' }),
   sql192: Object.freeze({ ssm: '69b1b7cb-c24a-45bf-8069-8ca8b93faeb2', run: '74ada83f-5433-4fb4-b4a1-bcbded5600bf', one_use_id: 'sql192-prod-8009622e-1f27-47ec-b560-c48e12c2a384', workstream: 'prod-sql192-external-disbursement-past-check-amount-20261214', approval: 'Yes' }),
