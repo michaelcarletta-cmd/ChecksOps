@@ -8,8 +8,9 @@
  *   1. aws_endorsement_reminders_claim(now, limit) (SQL 193): the endorsements due a reminder, each already stamped
  *      (last_reminder_at, reminder_count + 1, link kept 30 more days) so no run can send it twice, with the company's
  *      email branding (row security hides it from a caller with no signed-in user);
- *   2. one email per endorsement: the signing request's email and link, its subject marked "Reminder:", from the
- *      company as the first request was (check-endorsement.mjs sendEndorsementEmail);
+ *   2. one email per endorsement: the signing request's email (template endorsement-request) and link, its subject
+ *      marked "Reminder:", from the company as the first request was, through the same mailers and delivery check as
+ *      check-endorsement.mjs (which this file only imports from: it is an overlay member and does not change);
  *   3. aws_endorsement_reminder_finish(id, sent, error) records the outcome (and escalation_needed after the 30th email);
  *   4. aws_endorsement_email_sent(id, message id) (SQL 170) so delivery and bounce reports reach the payee's row.
  * The SQL functions are SECURITY DEFINER with EXECUTE for checksops only, so the job needs no actor. Each call commits on
@@ -23,7 +24,15 @@ import { parseBody, ignoredSpoof } from './data.mjs';
 import { loadDatabaseCredentials } from './secrets.mjs';
 import { buildWriteClientConfig, sanitizePublicError } from './db-health.mjs';
 import { resolveEmailBranding } from './email-branding.mjs';
-import { endorsementAppUrl, recordEndorsementEmailSent, sendEndorsementEmail } from './check-endorsement.mjs';
+import { sendViaSesOrSink } from './email.mjs';
+import { renderTransactionalTemplate } from './email-templates.mjs';
+import {
+  endorsementFromAddress,
+  endorsementResendEnabled,
+  isSuccessfulEndorsementDelivery,
+  sendViaResend,
+} from './endorsement-parity.mjs';
+import { endorsementRequestSubject, formatEmailAmount, recordEndorsementEmailSent } from './check-endorsement.mjs';
 
 const { Client } = pg;
 
@@ -70,7 +79,32 @@ const CLAIM_SQL = `SELECT endorsement_id, check_id, tenant_id, payee_name, conta
             check_number, carrier_name, amount, branding
        FROM public.aws_endorsement_reminders_claim($1::timestamptz, $2)`;
 
-/** The branding object sendEndorsementEmail reads, built from the resolved company branding. */
+/** The signing page's base URL, read as check-endorsement.mjs reads it. */
+export const reminderAppUrl = () => String(
+  process.env.APP_PUBLIC_URL || process.env.SIGN_BASE_URL || 'https://staging.checksops.com',
+).replace(/\/$/, '');
+
+/** The subject of a reminder: the request's subject (check-endorsement.mjs), marked as a reminder. */
+export const endorsementReminderSubject = (fields = {}) => `Reminder: ${endorsementRequestSubject(fields)}`;
+
+/**
+ * resolveEmailBranding reads public.tenants and public.tenant_email_settings through the client it is given; row security
+ * hides both from this job. This client answers those two reads with the rows SQL 193's claim returned, and nothing else.
+ */
+export const preloadedBrandingClient = (branding = {}) => {
+  const tenant = branding && typeof branding.tenant === 'object' && branding.tenant ? branding.tenant : null;
+  const settings = branding && typeof branding.settings === 'object' && branding.settings ? branding.settings : null;
+  return {
+    async query(sql) {
+      const text = String(sql);
+      if (/FROM public\.tenant_email_settings\b/.test(text)) return { rows: settings ? [settings] : [] };
+      if (/FROM public\.tenants\b/.test(text)) return { rows: tenant ? [tenant] : [] };
+      throw new Error('preloaded_branding_only');
+    },
+  };
+};
+
+/** The branding the endorsement-request template and mailer read, built as check-endorsement.mjs builds it. */
 export const reminderBranding = (resolved = {}) => ({
   company_name: resolved.companySubtitle || resolved.companyName || null,
   company_email: resolved.replyTo || null,
@@ -81,6 +115,38 @@ export const reminderBranding = (resolved = {}) => ({
   logoUrl: resolved.logoUrl,
   companySubtitle: resolved.companySubtitle,
 });
+
+/** One reminder email; throws when it was not delivered (isSuccessfulEndorsementDelivery). */
+export const sendReminderEmail = async ({ row, branding, send, fetchImpl }) => {
+  const useResend = !send && endorsementResendEnabled();
+  const mailer = send || (useResend ? sendViaResend : sendViaSesOrSink);
+  const rendered = renderTransactionalTemplate('endorsement-request', {
+    payeeName: row.payee_name,
+    checkNumber: row.check_number || 'N/A',
+    carrier: row.carrier_name || 'Unknown',
+    amount: formatEmailAmount(row.amount),
+    endorseUrl: `${reminderAppUrl()}/endorse?token=${encodeURIComponent(row.token)}`,
+    companyName: branding.company_name || 'ChecksOps',
+    branding,
+  });
+  const result = await mailer({
+    to: row.contact_email,
+    subject: endorsementReminderSubject({ companyName: branding.company_name, carrier: row.carrier_name, payeeName: row.payee_name }),
+    html: rendered.html,
+    text: rendered.text,
+    from: endorsementFromAddress(branding),
+    replyTo: branding.replyTo || branding.company_email || null,
+    headers: {
+      'X-Entity-Ref-ID': String(row.endorsement_id),
+      'X-Endorsement-Payee': String(row.payee_name || ''),
+    },
+    fetchImpl,
+  });
+  if (!isSuccessfulEndorsementDelivery(result, { injected: Boolean(send) })) {
+    throw new Error(result?.error || 'Email delivery failed');
+  }
+  return result;
+};
 
 /**
  * One run on a connected client. deps.send replaces the mailer (tests); deps.now replaces Date.now.
@@ -128,16 +194,9 @@ export async function runEndorsementReminders({
         summary.stopped = 'deadline';
       } else {
         try {
-          const resolved = await resolveEmailBranding(client, { tenantId: row.tenant_id, preloaded: row.branding || {} });
-          sendResult = await sendEndorsementEmail({
-            endorsement: { id: row.endorsement_id, payee_name: row.payee_name, contact_email: row.contact_email },
-            check: { check_number: row.check_number, carrier_name: row.carrier_name, amount: row.amount },
-            email: row.contact_email,
-            url: `${endorsementAppUrl()}/endorse?token=${encodeURIComponent(row.token)}`,
-            branding: reminderBranding(resolved),
-            send: deps.send,
-            fetchImpl: deps.fetchImpl,
-            reminder: true,
+          const resolved = await resolveEmailBranding(preloadedBrandingClient(row.branding), { tenantId: row.tenant_id });
+          sendResult = await sendReminderEmail({
+            row, branding: reminderBranding(resolved), send: deps.send, fetchImpl: deps.fetchImpl,
           });
           sent = true;
         } catch (e) {

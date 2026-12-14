@@ -13,10 +13,12 @@ import {
   ENDORSEMENT_REMINDER_BATCH,
   ENDORSEMENT_REMINDER_JOB,
   handleEndorsementReminderJob,
+  endorsementReminderSubject,
   isEndorsementReminderInvocation,
+  preloadedBrandingClient,
   runEndorsementReminders,
 } from '../functions/api/endorsement-reminder-sender.mjs';
-import { endorsementReminderSubject, endorsementRequestSubject } from '../functions/api/check-endorsement.mjs';
+import { endorsementRequestSubject } from '../functions/api/check-endorsement.mjs';
 import { resolveEmailBranding } from '../functions/api/email-branding.mjs';
 import { SCHEDULER_DIRECT_JOBS } from '../functions/api/scheduled.mjs';
 
@@ -160,11 +162,14 @@ test('the job is off by default and opens no database; on, it runs with a write 
   });
 });
 
-test('branding: rows passed in are used as read, and never queried', async () => {
-  const client = { async query() { throw new Error('must not query'); } };
-  const b = await resolveEmailBranding(client, { tenantId: TENANT, preloaded: { tenant: { name: 'Alpha Roofing', is_system_tenant: false }, settings: { reply_to: 'office@alpha.example' } } });
+test('branding: the claim\'s rows answer resolveEmailBranding\'s two reads; nothing else is answered', async () => {
+  const client = preloadedBrandingClient({ tenant: { name: 'Alpha Roofing', is_system_tenant: false }, settings: { reply_to: 'office@alpha.example' } });
+  const b = await resolveEmailBranding(client, { tenantId: TENANT });
   assert.equal(b.companySubtitle, 'Alpha Roofing');
   assert.equal(b.replyTo, 'office@alpha.example');
+  await assert.rejects(client.query('SELECT 1 FROM public.check_endorsements'), /preloaded_branding_only/);
+  const empty = await resolveEmailBranding(preloadedBrandingClient(null), { tenantId: TENANT });
+  assert.equal(empty.companySubtitle, null);
 });
 
 test('routing: index.mjs sends only a scheduler-direct endorsement-reminders event to the job; scheduled.mjs is unchanged', async () => {
@@ -197,7 +202,8 @@ test('routing: index.mjs sends only a scheduler-direct endorsement-reminders eve
 test('module: existing helpers only, no logging, no direct table writes', () => {
   const src = fs.readFileSync(path.join(ROOT, 'functions/api/endorsement-reminder-sender.mjs'), 'utf8');
   assert.deepEqual([...src.matchAll(/^} from '([^']+)';$|^import .* from '([^']+)';$/gm)].map((m) => m[1] || m[2]).sort(),
-    ['./check-endorsement.mjs', './data.mjs', './db-health.mjs', './email-branding.mjs', './secrets.mjs', 'pg']);
+    ['./check-endorsement.mjs', './data.mjs', './db-health.mjs', './email-branding.mjs', './email-templates.mjs', './email.mjs',
+      './endorsement-parity.mjs', './secrets.mjs', 'pg']);
   assert.doesNotMatch(src, /console\.|fetch\(/);
   assert.doesNotMatch(src, /INSERT INTO|DELETE FROM|UPDATE public/);
   assert.match(src, /aws_endorsement_reminders_claim\(\$1::timestamptz, \$2\)/);
