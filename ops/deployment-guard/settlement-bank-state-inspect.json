@@ -11,5 +11,54 @@
   "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
   "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
   "note": "Inspect-only configuration (no pin, no execute, no apply). Same production RDS and checksops_admin secret as ops/deployment-guard/mortgage-desk-access-production-inspect.json. The tool takes only --inspect, runs one BEGIN READ ONLY ... ROLLBACK of fixed SELECTs scoped to one tenant (Condition One by default, a bind parameter fixed in the tool; or, with --target property-pros, the one organization whose name or legal business name matches, resolved inside the run with only the match count printed, plus a count-and-status list of payees of that name) over payment_provider_accounts, payment_provider_methods, payment_method_verifications, payment_event_log (30 days), financial_stepup_log (14 days) and stakeholder_accounts, and prints counts, code labels, booleans and minute timestamps only: no ids, names, bank names, account or routing digits, amounts, error text or payload values.",
-  "production_inspect": null
+  "production_inspect": {
+    "status": "completed",
+    "date": "2026-12-14",
+    "target": "property-pros",
+    "question": "Can Property Pros Consulting add stakeholders and send payee setup links (homeowner bank links) in production?",
+    "source_commit": "f918d730df07d11136280448dbaf7035ef4c1668",
+    "transfer_run": 49326138713,
+    "tarball_sha256": "f0d86b17cc7a4d99110be88353b72df3f8bcb644a914e2ec1f6a4dbbc2ab4e11",
+    "owner_approval": "I am just looking to see that property pros consulting has access to do this not that they tried",
+    "runner": "i-0c35557c4e5385406",
+    "ssm_command_ids": [
+      "4b3e76dc-f73b-43e1-a705-9b8f9293c370"
+    ],
+    "execution_started_at": "2026-12-14T15:49:10.114Z",
+    "execution_ended_at": "2026-12-14T15:49:15.114Z",
+    "output_json_sha256": "a18e50a8e7229798b79070e188825a99c5ceda85085a1adb61863c8338f1a789",
+    "server_major_version": 18,
+    "result": {
+      "transaction_read_only": true,
+      "current_user": "checksops_admin",
+      "tenants_matched": 1,
+      "tenant_found": true,
+      "row_security_active_any": false,
+      "payee_link_gates": {
+        "moov_allowlisted": true,
+        "moov_environment": "production",
+        "is_test_account": false,
+        "members": 2,
+        "production_tenant_gate": "passes_tenant_gate"
+      },
+      "tenant_payees": [],
+      "accounts": [
+        {
+          "provider": "moov",
+          "environment": "production",
+          "onboarding_status": "active",
+          "verification_status": "verified",
+          "has_provider_account": true,
+          "disabled": false,
+          "restricted": false
+        }
+      ],
+      "derived": {
+        "transfer_to_bank_rows_production": 2,
+        "transfer_to_bank_rows_sandbox": 0,
+        "micro_deposit_initiate_production": "would_call_moov"
+      }
+    },
+    "note": "Owner 2026-12-14: \"Check property pros consulting and make sure that they can add stakeholders and send links to homeowners to pay their homeowners directly from a claim check\"; after PR #2384 (which added payee_link_gates and tenant_payees), \"Merge  2384 when green\" and \"I am just looking to see that property pros consulting has access to do this not that they tried\". Runner started from stopped with no SSM command in progress, ran SSM 4b3e76dc (Success, ResponseCode 0, stderr empty) of --inspect --target property-pros on the staged main f918d730d, and was stopped again (read as stopped). Answer: Property Pros passes the tenant gate of the payee setup link (moov_allowlisted true, moov_environment production, not a test account, 2 tenant_users members), and its own production Moov account is active and verified. tenant_payees is empty: no payee setup link has been sent yet, which the owner said is not the question. Not read by this inspect: the deployment-wide flags (AWS_MOOV_ENABLED, AWS_PROVIDER_EXECUTION_ENABLED, AWS_MOOV_PAYEES_PRODUCTION_ENABLED, recorded true for production in ops/deployment-guard/lambda-config-plan.json) and the production Moov credentials."
+  }
 }
