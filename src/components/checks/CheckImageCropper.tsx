@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, Scan, RotateCcw, Check as CheckIcon } from "lucide-react";
+import { Loader2, Scan, RotateCcw, RotateCw, Check as CheckIcon } from "lucide-react";
 import { convertHeicToJpegIfNeeded } from "@/lib/convertHeic";
+import { DEFAULT_ENDORSEMENT_OVERRIDE } from "@/lib/endorsementLayout";
+import { ENDORSEMENT_WIDTH_PCT, ZONE_BOTTOM_PCT, ZONE_TOP_PCT } from "@/lib/endorsementDepositRender";
+import { endorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
+
+// Where the deposit renderer stamps the signatures, as fractions of the cropped back photo.
+const BACK_ENDORSEMENT_GUIDE = endorsementPhotoGuideBox({
+  xPct: DEFAULT_ENDORSEMENT_OVERRIDE.xPct,
+  widthPct: ENDORSEMENT_WIDTH_PCT,
+  topPct: ZONE_TOP_PCT,
+  bottomPct: ZONE_BOTTOM_PCT,
+});
 
 /**
  * CheckImageCropper — dialog that lets the user crop a photo down to the
@@ -20,11 +31,15 @@ interface Props {
   onCancel: () => void;
   onConfirm: (croppedFile: File) => void;
   title?: string;
+  /** "back" shows where the endorsement lines must sit and offers a 180° turn. */
+  side?: "front" | "back";
 }
 
 const MIN_SIZE = 40; // min crop size in px (natural)
 
-export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Crop the check" }: Props) {
+export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Crop the check", side }: Props) {
+  // A caller that does not pass side (Check Command Center, a protected file) titles the back crop "Crop back of check".
+  const showEndorsementGuide = side ? side === "back" : /\bback\b/i.test(title);
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -103,6 +118,23 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
       setBusy(false);
     }
   }, [imgUrl, natural]);
+
+  // Turn the photo upside down, so the check's "endorse here" lines can sit inside the guide.
+  const rotateHalfTurn = useCallback(async () => {
+    if (!imgUrl || !srcFile) return;
+    setBusy(true);
+    try {
+      const rotated = await rotateImageFileHalfTurn(srcFile, imgUrl);
+      setRect(null);
+      setNatural(null);
+      setSrcFile(rotated);
+      setImgUrl(URL.createObjectURL(rotated));
+    } catch (e) {
+      console.error("[CheckImageCropper] rotate failed", e);
+    } finally {
+      setBusy(false);
+    }
+  }, [imgUrl, srcFile]);
 
   const handleImgLoad = () => {
     const img = imgRef.current;
@@ -257,6 +289,22 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
                         <div className="absolute inset-x-0 top-1/3 border-t border-white/40" />
                         <div className="absolute inset-x-0 top-2/3 border-t border-white/40" />
                       </div>
+                      {showEndorsementGuide && (
+                        <div
+                          data-endorsement-guide
+                          className="pointer-events-none absolute flex items-start justify-center rounded-sm border-2 border-dashed border-amber-400 bg-amber-300/20"
+                          style={{
+                            left: `${BACK_ENDORSEMENT_GUIDE.left * 100}%`,
+                            top: `${BACK_ENDORSEMENT_GUIDE.top * 100}%`,
+                            width: `${BACK_ENDORSEMENT_GUIDE.width * 100}%`,
+                            height: `${BACK_ENDORSEMENT_GUIDE.height * 100}%`,
+                          }}
+                        >
+                          <span className="mt-1 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-black">
+                            Endorse here
+                          </span>
+                        </div>
+                      )}
                       {EDGE_HANDLES.map((h) => (
                         <div
                           key={h}
@@ -303,6 +351,13 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
             otherwise the bank may reject the image.
           </div>
         )}
+        {!passthrough && showEndorsementGuide && (
+          <div className="rounded-md border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            Line the check up so its printed &quot;Endorse here&quot; lines sit inside the dashed yellow box.
+            The signatures are stamped in that box. If the lines are on the other end, press{" "}
+            <span className="font-semibold">Turn upside down</span>, then adjust the crop.
+          </div>
+        )}
         {!passthrough && rect && (
           <p className="text-xs text-muted-foreground">
             Drag inside the box to move it. Drag a corner or any edge to resize it.
@@ -326,6 +381,11 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
               >
                 <RotateCcw className="h-4 w-4 mr-1.5" /> Reset
               </Button>
+              {showEndorsementGuide && (
+                <Button variant="outline" onClick={rotateHalfTurn} disabled={busy || !imgUrl}>
+                  <RotateCw className="h-4 w-4 mr-1.5" /> Turn upside down
+                </Button>
+              )}
             </>
           )}
           <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
@@ -514,6 +574,26 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /* ------------------------------------------------------------------ */
 /*  Crop → File                                                        */
 /* ------------------------------------------------------------------ */
+
+async function rotateImageFileHalfTurn(originalFile: File, url: string): Promise<File> {
+  const img = await loadImage(url);
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return originalFile;
+  ctx.translate(canvas.width, canvas.height);
+  ctx.rotate(Math.PI);
+  ctx.drawImage(img, 0, 0);
+  const blob: Blob = await new Promise((res, rej) => {
+    canvas.toBlob((b) => {
+      if (b && b.size > 0) res(b);
+      else rej(new Error("Canvas produced an empty image"));
+    }, "image/jpeg", 0.95);
+  });
+  const baseName = originalFile.name.replace(/\.(heic|heif|png|webp|jpe?g)$/i, "");
+  return new File([blob], `${baseName || "check"}_turned.jpg`, { type: "image/jpeg" });
+}
 
 async function cropImageFile(originalFile: File, url: string, rect: Rect): Promise<File> {
   const img = await loadImage(url);
