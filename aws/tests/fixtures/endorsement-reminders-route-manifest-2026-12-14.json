@@ -1,0 +1,15 @@
+{
+  "workstream_id": "endorsement-reminders-route",
+  "authorization": "Pending owner review (2026-12-14). Planning only: nothing is live or verified. index.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Daily endorsement reminders (owner 2026-12-14, \"Once a check is reviewed and started for endorsing, emails automatically go out and resend daily\"; \"start the reminder email sending job next\"). index.mjs routes the scheduler-direct job endorsement-reminders (rawPath /scheduled/endorsement-reminders) to endorsement-reminder-sender.mjs (loaded on demand, off unless AWS_ENDORSEMENT_REMINDERS_ENABLED is 'true'), before scheduled.mjs, which does not change. index.mjs starts from the bytes the Bedrock test route plan accepted and the seventeenth staging rebuild section applied: 839ff063 -> d8e21c85. It is on the overlay plan's do_not_overlay list, so no overlay row moves; check-endorsement.mjs and email-branding.mjs do not change. The job needs SQL 193 (not applied). No rebuild section lists the new bytes yet. No IAM, schedule, secret, configuration or SQL change; no release-lock change. Not verified by this manifest. Planning only.",
+  "members": {
+    "index.mjs": {
+      "live_sha256": "839ff06322a0f482f435c96182093aed42cb53bffb9671be3e2d41cd994e7b03",
+      "accepted_sha256": "d8e21c854b7edeceea5c78b9cd31ec6879880bdd848a0add7d748b17a61c0f2b",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/bedrock-test-route-manifest-2026-12-14.json"
+    }
+  }
+}
