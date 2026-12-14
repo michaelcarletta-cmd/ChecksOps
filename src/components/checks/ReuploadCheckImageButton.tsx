@@ -134,6 +134,7 @@ export function ReuploadCheckImageButton({
         open={!!pendingCrop}
         file={pendingCrop}
         title={side === "back" ? "Crop back of check" : "Crop front of check"}
+        side={side}
         onCancel={() => setPendingCrop(null)}
         onConfirm={(cropped) => { setPendingCrop(null); handleFile(cropped); }}
       />
