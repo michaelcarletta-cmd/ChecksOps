@@ -36,6 +36,7 @@ import {
   TARGET_TENANT_ID,
   buildReport,
   initiateCandidate,
+  payeeLinkTenantGate,
   loadInspectConfig,
   ownMoovBanks,
 } from '../../scripts/deployment-guard/lib/settlement-bank-state-inspect.mjs';
@@ -56,7 +57,8 @@ const RETURNED = new Set(['current_user', 'session_user', 'transaction_read_only
   'provider_status', 'connected_minute', 'disconnected_minute', 'method', 'status', 'attempts', 'max_attempts', 'failure_reason',
   'has_payment_method', 'payment_method_found', 'method_seq', 'bank_matches', 'initiated_minute', 'verified_minute', 'updated_minute',
   'event_type', 'previous_status', 'new_status', 'action_key', 'factor_type', 'succeeded', 'account_type', 'is_active', 'is_primary',
-  'accounts', 'tenant_ref', 'recipient_type', 'has_recipient_tenant', 'bank_verification_status', 'bank_linked_minute', 'token_used_minute']);
+  'accounts', 'tenant_ref', 'recipient_type', 'has_recipient_tenant', 'bank_verification_status', 'bank_linked_minute', 'token_used_minute',
+  'moov_allowlisted', 'moov_environment', 'is_test_account', 'members', 'relationship', 'payees', 'last_created_minute']);
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const quiet = async (fn) => {
   const out = process.stdout.write;
@@ -243,6 +245,14 @@ test('the report sanitizes labels and minutes and marks statements that were not
   assert.deepEqual(report.accounts, { read: false, reason: 'not_read' });
 });
 
+test('the payee link tenant gate follows resolveOnboardingEnvironment in a production deployment', () => {
+  assert.equal(payeeLinkTenantGate(null), 'tenant_not_found');
+  assert.equal(payeeLinkTenantGate({ moov_allowlisted: false, moov_environment: 'production' }), 'provider_not_allowlisted');
+  assert.equal(payeeLinkTenantGate({ moov_allowlisted: true, moov_environment: 'sandbox' }), 'production_provider_context_unresolved');
+  assert.equal(payeeLinkTenantGate({ moov_allowlisted: null, moov_environment: 'production' }), 'passes_tenant_gate');
+  assert.equal(payeeLinkTenantGate({ moov_allowlisted: true, moov_environment: 'production' }), 'passes_tenant_gate');
+});
+
 // --- PostgreSQL 16 -----------------------------------------------------------------------
 
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -254,9 +264,11 @@ const MOOV_ACCT = 'moov-acct-SECRET-7f3a';
 const MOOV_BANK = 'moov-bank-SECRET-91bc';
 const SETUP = `
 CREATE ROLE checksops_admin LOGIN NOSUPERUSER;
-CREATE TABLE public.tenants (id uuid PRIMARY KEY, name text, legal_business_name text);
+CREATE TABLE public.tenants (id uuid PRIMARY KEY, name text, legal_business_name text, moov_allowlisted boolean NOT NULL DEFAULT true,
+  moov_environment text NOT NULL DEFAULT 'sandbox', is_test_account boolean NOT NULL DEFAULT false);
+CREATE TABLE public.tenant_users (tenant_id uuid, user_id uuid, role text);
 CREATE TABLE public.external_payment_recipients (id uuid PRIMARY KEY, tenant_id uuid, display_name text, email text, environment text,
-  recipient_type text, onboarding_status text, provider_account_id text, recipient_tenant_id uuid, created_at timestamptz NOT NULL DEFAULT now(),
+  recipient_type text, relationship text, onboarding_status text, provider_account_id text, recipient_tenant_id uuid, created_at timestamptz NOT NULL DEFAULT now(),
   bank_linked_at timestamptz, token_used_at timestamptz, updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE public.payment_provider_accounts (id uuid PRIMARY KEY, tenant_id uuid, provider text, environment text, provider_account_id text,
   display_name text, onboarding_status text, verification_status text, disabled boolean, restricted boolean, last_webhook_event_type text,
@@ -281,7 +293,14 @@ const T = TARGET_TENANT_ID;
 const PP = ID(80);
 const PP_NAME = 'Property Pros Consulting';
 const ROWS = `
-INSERT INTO public.tenants VALUES ('${T}', 'Condition One', NULL), ('${OTHER}', 'Other Org', NULL), ('${PP}', '${PP_NAME}', 'PP Holdings LLC');
+INSERT INTO public.tenants VALUES ('${T}', 'Condition One', NULL, true, 'production', false), ('${OTHER}', 'Other Org', NULL, true, 'production', false),
+  ('${PP}', '${PP_NAME}', 'PP Holdings LLC', false, 'sandbox', false);
+INSERT INTO public.tenant_users VALUES ('${T}', '${USER}', 'owner'), ('${PP}', '${USER}', 'member'), ('${PP}', '${ID(3)}', 'member'),
+  ('${OTHER}', '${ID(4)}', 'owner');
+INSERT INTO public.external_payment_recipients (id, tenant_id, display_name, email, environment, recipient_type, relationship,
+  onboarding_status, created_at, updated_at) VALUES
+  ('${ID(92)}', '${PP}', 'Homer Owner', 'h@example.test', 'production', 'individual', 'homeowner', 'invited', '2026-12-10T08:00:00Z', now()),
+  ('${ID(93)}', '${PP}', 'Hannah Owner', 'h2@example.test', 'production', 'individual', 'homeowner', 'invited', '2026-12-11T08:00:00Z', now());
 INSERT INTO public.external_payment_recipients (id, tenant_id, display_name, email, environment, recipient_type, onboarding_status,
   provider_account_id, recipient_tenant_id, created_at, bank_linked_at, token_used_at, updated_at) VALUES
   ('${ID(90)}', '${OTHER}', 'property pros consulting ', 'pp@example.test', 'production', 'vendor', 'bank_linked', 'moov-acct-payee', NULL,
@@ -331,7 +350,8 @@ const SNAPSHOT = `SELECT pg_catalog.md5(pg_catalog.string_agg(x, ',' ORDER BY x)
   SELECT t::text AS x FROM public.tenants t UNION ALL SELECT t::text FROM public.payment_provider_accounts t
   UNION ALL SELECT t::text FROM public.payment_provider_methods t UNION ALL SELECT t::text FROM public.payment_method_verifications t
   UNION ALL SELECT t::text FROM public.payment_event_log t UNION ALL SELECT t::text FROM public.financial_stepup_log t
-  UNION ALL SELECT t::text FROM public.stakeholder_accounts t UNION ALL SELECT t::text FROM public.external_payment_recipients t) s`;
+  UNION ALL SELECT t::text FROM public.stakeholder_accounts t UNION ALL SELECT t::text FROM public.external_payment_recipients t
+  UNION ALL SELECT t::text FROM public.tenant_users t) s`;
 
 test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and leaks no id, name or digits', {
   timeout: 180000, skip: pgSkipReason() || false,
@@ -406,6 +426,10 @@ test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and 
       { account_type: 'operating', is_active: true, is_primary: true, verification_status: 'unverified', accounts: 1 },
     ]);
     assert.equal(report.name_match, undefined);
+    assert.deepEqual(report.payee_link_gates, {
+      read: true, moov_allowlisted: true, moov_environment: 'production', is_test_account: false, members: 1, production_tenant_gate: 'passes_tenant_gate',
+    });
+    assert.deepEqual(report.tenant_payees, { read: true, rows: [] });
 
     // Property Pros, matched by name: exactly one organization, its own rows only, and payees of that name.
     statements.length = 0;
@@ -430,6 +454,13 @@ test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and 
     assert.deepEqual(ppReport.verifications.rows.map((v) => [v.status, v.attempts, v.created_minute, v.method_seq]), [['pending', 0, '2026-12-05T16:20Z', 1]]);
     assert.deepEqual(ppReport.events.rows.map((e) => e.event_type), ['bank_account.micro_deposit.initiated']);
     assert.equal(ppReport.derived.micro_deposit_initiate_production, 'would_call_moov');
+    assert.deepEqual(ppReport.payee_link_gates, {
+      read: true, moov_allowlisted: false, moov_environment: 'sandbox', is_test_account: false, members: 2, production_tenant_gate: 'provider_not_allowlisted',
+    });
+    assert.deepEqual(ppReport.tenant_payees.rows, [
+      { environment: 'production', relationship: 'homeowner', onboarding_status: 'invited', payees: 2, last_created_minute: '2026-12-11T08:00Z' },
+    ]);
+    for (const leak of ['Homer', 'Hannah', 'h@example', 'h2@example']) assert.ok(!pp.text.includes(leak), `leaked ${leak}`);
 
     // Two organizations of that name: the tenant sections do not run; the count says why.
     await su.query(`INSERT INTO public.tenants VALUES ('${ID(81)}', 'Acme', 'PROPERTY-PROS CONSULTING')`);
@@ -441,7 +472,8 @@ test('PostgreSQL 16: the inspect is read-only, reads only the target tenant and 
     assert.deepEqual(twoReport.methods, { read: false, reason: 'name_matches_2' });
     assert.deepEqual(twoReport.verifications, { read: false, reason: 'name_matches_2' });
     assert.equal(twoReport.tenant_found, null);
-    for (const key of ['tenant', 'accounts', 'methods', 'verifications', 'events', 'stepUps', 'stakeholders']) assert.ok(!statements.includes(Q[key]), key);
+    for (const key of ['tenant', 'accounts', 'methods', 'verifications', 'events', 'stepUps', 'stakeholders', 'payeeGates', 'tenantPayees']) assert.ok(!statements.includes(Q[key]), key);
+    assert.deepEqual(twoReport.payee_link_gates, { read: false, reason: 'name_matches_2' });
     assert.doesNotMatch(two.text, UUID_RE);
   } finally {
     await su.end().catch(() => {});

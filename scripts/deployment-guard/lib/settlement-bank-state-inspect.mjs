@@ -157,6 +157,15 @@ export const Q = Object.freeze({
   FROM public.external_payment_recipients r
   WHERE pg_catalog.regexp_replace(pg_catalog.lower(COALESCE(r.display_name, '')), '[^a-z0-9]', '', 'g') = $1
   ORDER BY r.created_at NULLS LAST, r.id`,
+  payeeGates: `SELECT t.moov_allowlisted AS moov_allowlisted, ${TXT('t.moov_environment')} AS moov_environment,
+  t.is_test_account AS is_test_account,
+  (SELECT count(*)::int FROM public.tenant_users u WHERE u.tenant_id = t.id) AS members
+  FROM public.tenants t WHERE t.id = $1::uuid`,
+  tenantPayees: `SELECT ${TXT('r.environment')} AS environment, ${TXT('r.relationship')} AS relationship,
+  ${TXT('r.onboarding_status')} AS onboarding_status, count(*)::int AS payees,
+  ${MINUTE('max(r.created_at)')} AS last_created_minute
+  FROM public.external_payment_recipients r WHERE r.tenant_id = $1::uuid
+  GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`,
   rollback: 'ROLLBACK',
 });
 
@@ -176,13 +185,19 @@ const T = Object.freeze({
   financial_stepup_log: ['id', 'tenant_id', 'action_key', 'factor_type', 'succeeded', 'created_at'],
   stakeholder_accounts: ['tenant_id', 'account_type', 'is_active', 'is_primary', 'verification_status'],
 });
+/** The columns the payee-link gate statements read (onboarding/context.mjs resolveOnboardingEnvironment). */
+const GATE_T = Object.freeze({
+  tenants: ['id', 'moov_allowlisted', 'moov_environment', 'is_test_account'],
+  tenant_users: ['tenant_id'],
+  external_payment_recipients: ['tenant_id', 'environment', 'relationship', 'onboarding_status', 'created_at'],
+});
 const NAME_T = Object.freeze({
   tenants: ['id', 'name', 'legal_business_name'],
   external_payment_recipients: ['id', 'display_name', 'environment', 'recipient_type', 'onboarding_status', 'provider_account_id',
     'recipient_tenant_id', 'created_at', 'bank_linked_at', 'token_used_at', 'updated_at'],
   payment_provider_methods: ['id', 'external_recipient_id', 'verification_status', 'created_at'],
 });
-export const INSPECT_TABLES = Object.freeze([...new Set([...Object.keys(T), ...Object.keys(NAME_T)])]);
+export const INSPECT_TABLES = Object.freeze([...new Set([...Object.keys(T), ...Object.keys(NAME_T), ...Object.keys(GATE_T)])]);
 const pick = (...tables) => Object.fromEntries(tables.map((t) => [t, T[t]]));
 /** The columns the name-target statements read (Property Pros); they never run for Condition One. */
 export const NAME_STATEMENT_REQUIRES = Object.freeze({
@@ -198,6 +213,8 @@ export const STATEMENT_REQUIRES = Object.freeze({
   events: pick('payment_event_log'),
   stepUps: pick('financial_stepup_log'),
   stakeholders: pick('stakeholder_accounts'),
+  payeeGates: { tenants: GATE_T.tenants, tenant_users: GATE_T.tenant_users },
+  tenantPayees: { external_payment_recipients: GATE_T.external_payment_recipients },
 });
 
 // Code labels: lower-case words with _ . - (event types such as bank_account.micro_deposit.initiated).
@@ -222,6 +239,19 @@ export const initiateCandidate = (methods, environment) => {
   if (!latest) return 'bank_account_not_found';
   if (!latest.has_provider_account || !latest.has_provider_bank) return 'not_ready_for_verification';
   return 'would_call_moov';
+};
+
+/**
+ * Pure: the tenant gate of the payee setup link in a production deployment
+ * (onboarding/context.mjs resolveOnboardingEnvironment, used by moov-recipient-create,
+ * homeowner-bank-link-send and moov-recipient-link-resend): allowlisted false refuses, and a
+ * tenant whose moov_environment is not production cannot resolve production Moov.
+ */
+export const payeeLinkTenantGate = (gate) => {
+  if (!gate) return 'tenant_not_found';
+  if (gate.moov_allowlisted === false) return 'provider_not_allowlisted';
+  if (gate.moov_environment !== 'production') return 'production_provider_context_unresolved';
+  return 'passes_tenant_gate';
 };
 
 /** Pure: builds the report from the rows the statements returned. */
@@ -329,6 +359,25 @@ export function buildReport(r) {
       factor_type: label(x.factor_type),
       succeeded: bool(x.succeeded),
       created_minute: minute(x.created_minute),
+    })),
+    payee_link_gates: r.payeeGates === undefined
+      ? { read: false, reason: r.skipped?.payeeGates || 'not_read' }
+      : (() => {
+        const g = r.payeeGates[0];
+        const gate = g ? {
+          moov_allowlisted: bool(g.moov_allowlisted),
+          moov_environment: label(g.moov_environment),
+          is_test_account: bool(g.is_test_account),
+          members: int(g.members),
+        } : null;
+        return { read: true, ...(gate || { tenant_row: false }), production_tenant_gate: payeeLinkTenantGate(gate) };
+      })(),
+    tenant_payees: section(r, 'tenantPayees', (x) => ({
+      environment: label(x.environment),
+      relationship: label(x.relationship),
+      onboarding_status: label(x.onboarding_status),
+      payees: int(x.payees),
+      last_created_minute: minute(x.last_created_minute),
     })),
     stakeholder_accounts: section(r, 'stakeholders', (x) => ({
       account_type: label(x.account_type),

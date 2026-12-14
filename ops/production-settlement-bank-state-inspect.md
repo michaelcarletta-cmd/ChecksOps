@@ -49,6 +49,28 @@ they clocked the resend", then "Yes" to building this read.
   the payee's state, not the click.
 - Without `--target`, the run is the Condition One read, unchanged.
 
+**Payee setup links (added 2026-12-14).** Owner 2026-12-14: "Check property pros consulting and make
+sure that they can add stakeholders and send links to homeowners to pay their homeowners directly
+from a claim check". The "Bank link", "Send Homeowner Payment Link" and "Add & email link" buttons
+call `homeowner-bank-link-send` or `moov-recipient-create`; "Resend link" calls
+`moov-recipient-link-resend`. All three pass `resolveOnboardingEnvironment`
+(`aws/functions/api/providers/onboarding/context.mjs`) before Moov is called:
+
+- `tenants.moov_allowlisted` `false` → 403 `provider_not_allowlisted` ("This organization is not
+  enabled for this payment provider."). The column was added `DEFAULT false` (supabase migration
+  `20260727224957`); only `freedom` was set true, and `20260828210607` changed only the default.
+- In a production deployment, `tenants.moov_environment` other than `production` → 503
+  `production_provider_context_unresolved`.
+
+The `payee_link_gates` and `tenant_payees` sections (both runs; for Property Pros only when one
+organization matches) read those two columns, `is_test_account`, the number of `tenant_users`
+members, and this organization's `external_payment_recipients` grouped by environment, relationship
+and onboarding status (counts and the last created minute, no names or emails).
+`payee_link_gates.production_tenant_gate` applies the rule above: `provider_not_allowlisted`,
+`production_provider_context_unresolved` or `passes_tenant_gate`. The deployment-wide flags
+(`AWS_MOOV_ENABLED`, `AWS_MOOV_PAYEES_PRODUCTION_ENABLED`) and the Moov credentials are not read
+here.
+
 ## Why these rows
 
 How the website and the API read the bank (main at the time of this change):
@@ -100,6 +122,8 @@ only inside predicates, as the `has_*` and `*_matches` booleans. These values ar
 | `events` | `payment_event_log` rows of the last 30 days: event type, environment, previous and new status, minute |
 | `step_ups` | `financial_stepup_log` rows of the last 14 days: action key, factor type, succeeded, minute |
 | `stakeholder_accounts` | the legacy card's rows by account type, active, primary and verification status, with counts |
+| `payee_link_gates` | the tenant's `moov_allowlisted`, `moov_environment`, `is_test_account`, the count of `tenant_users` members, and `production_tenant_gate` (the payee setup link's tenant gate in production) |
+| `tenant_payees` | the tenant's `external_payment_recipients` by environment, relationship and onboarding status: count and last created minute |
 
 A statement whose columns are missing is reported as
 `{ "read": false, "reason": "columns_missing:…" }`; the others still run.
