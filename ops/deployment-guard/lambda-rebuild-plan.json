@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "index.mjs": {
           "live_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e",
@@ -1607,7 +1607,26 @@
             "notes": "Sixteenth staging rebuild (the partner webhook sender, #2311 and #2313), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-09) from main 3423be32e (the merged plan #2314), with expected_live_code_sha256 q+Oz1+B2... (inspect 48377463103). Apply run 48383258836 (job 148586747425): every step success. The job's own inspect step read READY (1 changed: index.mjs; 1 added: partner-webhook-sender.mjs; live CodeSha256 q+Oz1+B2..., 6799 live members, candidate 56f055ac..., 6800 candidate members) and took the lease of workstream github-staging-rebuild-48383258836 (acquired 2026-12-09T19:13:40.618Z). The receipt-gated writer consumed the receipt (MAC 6d2cb6bd9007c99496e5723004cfe02dd9d9c66ef3569618bb0d5494e6841c17); its immediately_before fingerprint read q+Oz1+B2... (RevisionId e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3), the same as its before fingerprint; its update returned CodeSha256 VvBVrNFL... with RevisionId 85e61a41-a409-4b99-809d-6906be45b436 while LastUpdateStatus was InProgress, and its after fingerprint read VvBVrNFL... with RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, the one this record keeps. variables_sha256 was fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 VvBVrNFL... (the base64 of the candidate ZIP's sha256 56f055ac...), 6800 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Not verified by this record: the sender has not been invoked on staging; it stays off (no AWS_PARTNER_WEBHOOK_SENDER_ENABLED, no signing secret, no schedule), so no webhook has been sent; the partner API smoke was not re-run against the new package."
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49191355477",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49191355477",
+        "main_commit": "a898d37bc13cdc11d0481557432da973ba0404b5",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "h+Ub9tLDdaNXtGLPxIRL8k6pU7GCy76izDDJhmOKjhs=",
+        "revision_id_before": "58565765-9a04-46fb-bbf0-ad3ea83397f1",
+        "code_sha256_after": "a7muMBASI09XnvfL923SypUlhu9DuTC4tXyTd4opTeE=",
+        "revision_id_after": "4b40570a-a070-4c19-a259-ad90f1b4e59a",
+        "candidate_zip_sha256": "6bb9ae301012234f579ef7cbf76dd2ca952586ef43b930b8b57c93778a294de1",
+        "applied_at": "2026-12-14T01:23:39.200Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Seventeenth staging rebuild (Amazon Bedrock: the helper bedrock.mjs and its client, #2373, and the owner-only test route, #2374), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-14) from main a898d37 (the merged plan #2375, after the owner's \"Merge 2375\"), with expected_live_code_sha256 h+Ub9tLD... (inspect 49187725360). Apply run 49191355477 (job 151327065930): every step success. The job's own inspect step read READY (3 changed: index.mjs, package-lock.json, package.json; 2 added: bedrock-test.mjs, bedrock.mjs; 0 removed; 221 same; 5 dependencies added and 7 re-versioned as listed; live CodeSha256 h+Ub9tLD..., 6800 live members, candidate 6bb9ae30..., 7062 candidate members) and took the lease of workstream github-staging-rebuild-49191355477 (acquired 2026-12-14T01:23:37.404Z). The receipt-gated writer consumed the receipt (MAC 144546409cd34614317a07ec07e2b75579a5f068ccd73ec7f25ca9ef7c7afcd3); its immediately_before fingerprint read h+Ub9tLD... (RevisionId 58565765-9a04-46fb-bbf0-ad3ea83397f1), the same as its before fingerprint; its update returned CodeSha256 a7muMBAS... with RevisionId 9133df57-80b1-40d2-a645-e4d8189a3e30 while LastUpdateStatus was InProgress, and its after fingerprint read a7muMBAS... with RevisionId 4b40570a-a070-4c19-a259-ad90f1b4e59a, the one this record keeps. variables_sha256 was 6a84042790cebeafcde7988655a698c099d7084a3edca4d4aafa9d25339692a7 before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 a7muMBAS... (the base64 of the candidate ZIP's sha256 6bb9ae30...), 7062 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value here is copied by script from the run log. Not verified by this record: no Bedrock call has been made from staging yet (POST /functions/v1/bedrock-test needs the platform owner's sign-in), so model access (including Anthropic's first-use form), the Lambda's network path to Bedrock and the role permissions are untested; production does not have these bytes."
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
