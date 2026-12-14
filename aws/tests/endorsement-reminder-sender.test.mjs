@@ -208,3 +208,17 @@ test('module: existing helpers only, no logging, no direct table writes', () => 
   assert.doesNotMatch(src, /INSERT INTO|DELETE FROM|UPDATE public/);
   assert.match(src, /aws_endorsement_reminders_claim\(\$1::timestamptz, \$2\)/);
 });
+
+test('the staging and production schedules (ops/endorsement-reminders-schedule.md) send an event the job accepts, routed by index.mjs', () => {
+  for (const env of ['staging', 'production']) {
+    const template = fs.readFileSync(path.join(ROOT, env, 'endorsement-reminders-schedule.yaml'), 'utf8');
+    const event = JSON.parse(template.match(/^\s+Input: '(\{.*\})'$/m)[1]);
+    assert.equal(isEndorsementReminderInvocation(event), true, env);
+    assert.equal(event.job, ENDORSEMENT_REMINDER_JOB);
+    assert.match(template, /ScheduleExpressionTimezone: America\/New_York\n/);
+  }
+  const index = fs.readFileSync(path.join(ROOT, 'functions/api/index.mjs'), 'utf8');
+  const hook = index.indexOf("if (path === '/scheduled/endorsement-reminders')");
+  assert.ok(hook > 0 && hook < index.indexOf("if (path.startsWith('/scheduled'))"));
+  assert.match(index.slice(hook, hook + 400), /if \(isEndorsementReminderInvocation\(event\)\) \{/);
+});

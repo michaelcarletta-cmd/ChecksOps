@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Daily endorsement reminder emails for production (stack
+  checksops-production-endorsement-reminders-schedule). Every morning, New York
+  time, EventBridge Scheduler invokes checksops-production-prep-api directly with
+  the job endorsement-reminders
+  (aws/functions/api/endorsement-reminder-sender.mjs): it claims the
+  endorsements still waiting for a signature whose last email is at least
+  20 hours old (SQL 193 aws_endorsement_reminders_claim, which stamps each
+  one so no run sends it twice) and sends each payee one reminder email.
+  The runs after the first in a morning only pick up what the first did
+  not reach. It moves no money. The job does nothing unless
+  AWS_ENDORSEMENT_REMINDERS_ENABLED is "true" on the function.
+  The invoke is IAM-authorized (this stack's role may only call
+  lambda:InvokeFunction on that one function); there is no shared secret.
+  Creating this stack is a production deploy step, run only through
+  guarded-production-endorsement-reminders-schedule.yml
+  (ops/endorsement-reminders-schedule.md).
+  State DISABLED pauses the job without deleting it.
+
+Parameters:
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues:
+      - ENABLED
+      - DISABLED
+  ScheduleExpression:
+    Type: String
+    Default: cron(0/15 9-10 * * ? *)
+    AllowedValues:
+      - cron(0/15 9-10 * * ? *)
+      - cron(0/15 9 * * ? *)
+      - cron(0/30 9-11 * * ? *)
+
+Resources:
+  EndorsementRemindersScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: checksops-production-endorsement-reminders-schedule
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-prep-api-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+
+  EndorsementRemindersSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: checksops-production-endorsement-reminders
+      Description: Daily endorsement reminder emails (endorsement-reminders). Reminder state only; no money.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: America/New_York
+      State: !Ref ScheduleState
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+        RoleArn: !GetAtt EndorsementRemindersScheduleRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+        Input: '{"checksops_scheduler":"eventbridge-scheduler","job":"endorsement-reminders","rawPath":"/scheduled/endorsement-reminders","requestContext":{"http":{"method":"POST"}}}'
+
+Outputs:
+  ScheduleName:
+    Value: !Ref EndorsementRemindersSchedule
+  ScheduleRoleArn:
+    Value: !GetAtt EndorsementRemindersScheduleRole.Arn

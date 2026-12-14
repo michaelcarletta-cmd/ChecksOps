@@ -54,6 +54,14 @@ they are the separate inline policy `policies/partner-webhook-send-schedule-poli
 role and schedule, PassRole only to `scheduler.amazonaws.com`, no delete. The owner attaches it
 once as `PartnerWebhookSendScheduleDeploy` (`ops/partner-webhook-send-schedule.md`).
 
+It also runs `guarded-production-endorsement-reminders-schedule.yml` (the daily endorsement
+reminder stack `checksops-production-endorsement-reminders-schedule`). Its statements are not in
+`permissions-policy.json`: they are the separate inline policy
+`policies/endorsement-reminders-schedule-policy.json` (Sids `*EndorsementRemindersSchedule*`),
+the same shape as the partner webhook schedule's, scoped to that one stack, IAM role and schedule,
+PassRole only to `scheduler.amazonaws.com`, no delete. The owner attaches it once as
+`EndorsementRemindersScheduleDeploy` (`ops/endorsement-reminders-schedule.md`).
+
 It also runs `guarded-production-onboarding-keys.yml` (the stack
 `checksops-production-onboarding-keys`: the KMS keys for Compliance & Docs uploads and onboarding
 PII). Its statements (Sids `*OnboardingKeys*`) give CloudFormation describe/create on that one
