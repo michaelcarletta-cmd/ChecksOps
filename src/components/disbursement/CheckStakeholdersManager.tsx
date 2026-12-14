@@ -27,6 +27,8 @@ import { displayCaseOrNull } from "@/lib/displayCase";
 import { useSelectedPartners } from "@/lib/payments/selectedPartners";
 import { useCheckStakeholderList } from "@/hooks/useCheckStakeholderList";
 import { formatUsdCents, releasedForRow, type CheckStakeholderRow } from "@/lib/payments/checkStakeholderList";
+import { useCheckStakeholderFees } from "@/lib/payments/stakeholderFees";
+import { StakeholderFeeEditor } from "./StakeholderFeeEditor";
 
 
 interface Props {
@@ -53,6 +55,8 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
   const [externalDialogOpen, setExternalDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [pendingRemoval, setPendingRemoval] = useState<CheckStakeholderRow | null>(null);
+  // SQL 194: each saved stakeholder's fee on this check (none before SQL 194).
+  const fees = useCheckStakeholderFees(checkIntakeItemId);
 
 
   const { data: checkMeta } = useQuery({
@@ -409,6 +413,14 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  {row.checkStakeholderId && fees.available && (
+                    <StakeholderFeeEditor
+                      checkId={checkIntakeItemId}
+                      checkStakeholderId={row.checkStakeholderId}
+                      name={row.name}
+                      fee={fees.byId.get(row.checkStakeholderId) ?? null}
+                    />
+                  )}
                   {canPay && (
                     <Button
                       size="sm"
