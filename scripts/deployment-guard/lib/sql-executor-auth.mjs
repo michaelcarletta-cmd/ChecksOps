@@ -4614,6 +4614,31 @@ export const AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT = Object.freeze({
   ]),
 });
 
+// External disbursement past the check amount staging pin: SQL 192 (owner 2026-12-14: "Just allow tenants to disburse
+// more than that check amount for every check"; "Yes start the SQL 192 on staging"). SQL 150's
+// public.aws_record_external_disbursement(uuid, uuid, jsonb, text) replaced in place with two changes: a total above what
+// is left on the check is recorded (no external_disbursement_exceeds_available), and remaining_cents is never below 0
+// (fully_disbursed once the total reaches what was left); everything else is SQL 150's, EXECUTE for checksops and the
+// owner. Predecessor and supersedes SQL 150 (release-sql-specs.mjs). Pending until a reviewed pin change records a
+// staging read-live (ops/production-sql-192-apply.md).
+export const AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT = Object.freeze({
+  key: 'sql192',
+  filename: 'aws/workflows/sql/192_external_disbursement_past_check_amount.sql',
+  migration_id: '192_external_disbursement_past_check_amount',
+  // The commit that last authored the file bytes.
+  commit: '775d5de7a6ebb22731b9c0a5631e0974a3b94267',
+  source_sha256: 'a86b43fb772b20e97e2d35d1efb46aaaf0be04da4b91df9be4982110ab4e69fb',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql192', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d',
+  // The one function the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_record_external_disbursement(uuid, uuid, jsonb, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4713,6 +4738,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql189: AUTHORIZED_SQL189_INTERNAL_CHECK_MESSAGES_OWNER_ONLY,
   sql190: AUTHORIZED_SQL190_CHECK_ACCESS_NON_PARTNER,
   sql191: AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT,
+  sql192: AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4729,7 +4755,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

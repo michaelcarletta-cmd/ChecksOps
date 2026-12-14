@@ -236,13 +236,14 @@ test('pin: SQL 150 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.predecessors, ['sql147']);
   assert.deepEqual(spec.supersedes, ['sql147']);
   for (const absent of ['runs_before', 'refuse_after']) assert.equal(spec[absent], undefined, absent);
-  // Only SQL 150 supersedes SQL 147; nothing supersedes, refuses after or depends on SQL 150.
+  // Only SQL 150 supersedes SQL 147. SQL 192 (outside payments past the check amount) replaces the function in place:
+  // it names SQL 150 as predecessor and supersedes it; nothing else does, and nothing refuses after SQL 150.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql147')), [KEY]);
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
-    || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
-  // No other release migration but SQL 147 creates, replaces, drops or re-grants the function.
-  for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY && k !== 'sql147')) {
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)), ['sql192']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql192']);
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)), []);
+  // No other release migration but SQL 147 and SQL 192 creates, replaces, drops or re-grants the function.
+  for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY && k !== 'sql147' && k !== 'sql192')) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
     assert.ok(!touched.includes(IDENTITY), key);
