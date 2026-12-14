@@ -4647,8 +4647,8 @@ export const AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT = Object.
 // SQL 193 tooling next"). Two new SECURITY DEFINER functions for the scheduled endorsement-reminders job:
 // public.aws_endorsement_reminders_claim(timestamptz, integer) and public.aws_endorsement_reminder_finish(uuid, boolean,
 // text), row security off, EXECUTE for checksops and the owner only. No predecessor; the expected pre-state is the
-// derived absent state (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
-// (ops/production-sql-193-apply.md).
+// derived absent state (release-sql-specs.mjs). Staging apply authorized (wave 85) from staging read-live run
+// 49365082782: both functions absent, equal to the derived pre-state (ops/production-sql-193-apply.md).
 export const AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS = Object.freeze({
   key: 'sql193',
   filename: 'aws/workflows/sql/193_endorsement_daily_reminders.sql',
@@ -4656,9 +4656,12 @@ export const AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'ca96cc47c176f9387025fdc6edca06e40eba1e2d',
   source_sha256: 'a2515cccb87c3d5660bcfc050d42fbeb09f5f4c003a840da022de017f106aeaa',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-14: staging apply (wave 85) from staging read-live run 49365082782',
+  execute: true,
+  // Staging read-live run 49365082782 (main 90f8a644, executor deploy run 49364166357 after inspect run 49363458031):
+  // already_applied false, precondition_failures [], prerequisites_missing [], both functions absent. Equal to the
+  // derived pre-state, releaseStateHash('sql193', {}).
+  expected_live_definition_sha256: '37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644',
   // Code-derived: releaseIntendedHash('sql193', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '46aaf08f5e90371c385417a29601cad36386903522977252c5950789c84ddec0',
   // The two functions the file creates.
