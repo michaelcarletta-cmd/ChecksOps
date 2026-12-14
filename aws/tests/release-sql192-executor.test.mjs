@@ -5,14 +5,14 @@
  * check". release-sql90-97-executor.test.mjs runs what every release key shares (SQL 192 included); this file covers what
  * is new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; predecessor and
+ *   - the pin: staging-authorized (wave 84) from staging read-live run 49301973594, code-derived, selectable, packed, in step with the pending production pin; predecessor and
  *     supersedes SQL 150 (its aws_record_external_disbursement replaced in place); no superseded_intended_sha256 (SQL
  *     150's only object is that function); SQL 150's and SQL 147's own values unchanged;
  *   - the file and spec: SQL 150's function only, same attributes, result and ACL, SQL 150's body with exactly the
  *     refusal above what is left removed and the remainder never below 0; outside the body, SQL 150's file renamed; the
  *     expected pre-state derived from SQL 150's bytes;
  *   - on PostgreSQL 16: refused before SQL 150; the pre-state read back as derived; refused under FORCE ROW LEVEL
- *     SECURITY or with a column missing; the committed pending pin, drift and an unexpected pre-state cannot apply; one
+ *     SECURITY or with a column missing; the committed pin executable on it; a pending pin, drift and an unexpected pre-state cannot apply; one
  *     apply through the executor reaches the intended fingerprint, then is refused; SQL 150 still reads applied, now
  *     through SQL 192, and SQL 147 through SQL 150.
  * The behavior is aws/tests/sql192-external-disbursement-past-check-amount-pg.test.mjs.
@@ -170,7 +170,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 192 pending, code-derived, selectable, packed, in step with the pending production pin; predecessor and supersedes SQL 150; the derived pre-state', () => {
+test('pin: SQL 192 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor and supersedes SQL 150; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -181,11 +181,13 @@ test('pin: SQL 192 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql192-external-disbursement-past-check-amount');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending: no staging read-live recorded yet.
+  // Staging apply authorized (owner approved 2026-12-14) from staging read-live run 49301973594: already_applied false,
+  // precondition_failures []. It read the derived pre-state.
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-14: staging apply (wave 84) from staging read-live run 49301973594');
+  assert.equal(pin.expected_live_definition_sha256, PRE);
+  assert.equal(pin.expected_live_definition_sha256, 'f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33');
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   // The expected pre-state: SQL 150's function, derived from SQL 150's bytes (read back on PostgreSQL 16 below). It is
   // neither the intended state, nor "the function absent", nor SQL 150's own intended fingerprint (another key's text).
@@ -215,7 +217,7 @@ test('pin: SQL 192 pending, code-derived, selectable, packed, in step with the p
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, { functions: { [IDENTITY]: SQL150_FN } })}\n\`\`\``));
-  assert.ok(runbook.includes('**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).'));
+  assert.ok(runbook.includes('**Status:** staging pin execute-authorized (wave 84); not applied anywhere. The production pin is pending.'));
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -487,8 +489,10 @@ test('PostgreSQL 16: SQL 192 through the executor: refused before SQL 150; the p
     assert.deepEqual((await inspect()).precondition_failures, []);
     assert.equal(await body(), SQL150_BODY);
 
-    // The committed staging pin is pending: it cannot apply, even on exactly this pre-state.
-    assert.equal(pre.pin_executable, false);
+    // The committed staging pin is staging-authorized on this state: executable, preconditions met.
+    assert.equal(pre.pin_executable, true);
+    assert.equal(pre.apply_preconditions_met, true);
+    // A pending pin cannot apply, even on exactly this pre-state (pend a copy of the committed pin).
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: PRE });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).ok, false);
     assert.equal(await body(), SQL150_BODY);

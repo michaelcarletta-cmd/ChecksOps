@@ -31,7 +31,21 @@ of this pin. Moov sends do not go through this function and have no check-amount
 `superseded_intended_sha256` is pinned (as SQL 150 for SQL 147): SQL 150's only object is the function SQL 192
 replaces.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 84); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-14).** Run 49301973594 (main `e16d05e0`, after executor inspect run 49300140431, which read
+the live executor `Drox6hZC2BrTzH1dJUiEaBqu8anZFVJGLYm7DUGzeiU=` without main's package (it adds only
+`sql/192_external_disbursement_past_check_amount.sql` and supersedes the three release-engine modules, no collisions), and
+executor deploy run 49301006274, which left it at `FUkwGjNmyDFTn3G83a1H0ZI+57g4xH/mTPsKvldG+h8=`), under the owner's "Yes"
+to "Do you want me to start the read-only staging check of SQL 192?" and "Yes, run the deploy then the read-live":
+`already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{ sql150: true }`, SQL
+150's `aws_record_external_disbursement` in place, the six definer relations writable. Live
+`f0bb6cef232bc6ef87999950b58e2533ec78b42079200ef5b118f7d49a4aac33`, equal to the derived pre-state (below); intended
+`ecf280c33748e2e3fa14fd4b8fb1839c525749616aa5d33a7c2801d0e4fb672d`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 84) under the owner's "Yes open the staging pin PR" (recorded
+with wave 84 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged
+and the executor is redeployed carrying it. The production pin stays pending; production's own
+`aws_record_external_disbursement` has not been read for SQL 192.
 
 ## Fingerprint
 
