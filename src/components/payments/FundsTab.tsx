@@ -292,12 +292,8 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
   const recordExternal = async () => {
     if (readOnly || extSaving) return;
     const amountCents = dollarsToCents(extAmount);
-    const amt = amountCents / 100;
     if (!extRecipient.trim() || !extCheckNum.trim() || !amountCents || amountCents <= 0) {
       return toast({ title: "Fill recipient, check #, and amount", variant: "destructive" });
-    }
-    if (amt > availableForExternal + 0.005) {
-      return toast({ title: "Amount exceeds available funds", variant: "destructive" });
     }
     const payment = {
       amount_cents: amountCents,
@@ -480,7 +476,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
       )}
 
       {/* Disburse buttons */}
-      {!readOnly && (availableForDisbursement > 0 || availableForExternal > 0) && disburseMode === null && (
+      {!readOnly && disburseMode === null && (
         <div className="space-y-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Button
@@ -623,7 +619,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
                 <Label className="text-[11px]">Notes (optional)</Label>
                 <Input className="h-8 text-sm" placeholder="Memo, date paid, etc." value={extNotes} onChange={(e) => setExtNotes(e.target.value)} />
               </div>
-              <p className="text-[10px] text-muted-foreground">Available: ${availableForExternal.toLocaleString("en-US", { minimumFractionDigits: 2 })} (up to the check amount)</p>
+              <p className="text-[10px] text-muted-foreground">Available: ${availableForExternal.toLocaleString("en-US", { minimumFractionDigits: 2 })} (you can record more than this)</p>
               <p className="text-[10px] text-muted-foreground">
                 For tracking only: it counts as disbursed from this check like a ChecksOps payment, labelled as an external check. ChecksOps moves no money and your balance does not change.
               </p>
