@@ -10,7 +10,7 @@
  *     recorded in applied), with the recorded production pre-state (read-only inspect SSM 317429e4; both functions absent, the same as staging's) and
  *     the staging apply (run 49377779471) as its acceptance; it is in step with the staging pin, the one-shot, the
  *     bypass inventory and the test lists;
- *   - no predecessor (two new functions, EXECUTE checksops and the owner); the prerequisites are the file's own list
+ *   - no predecessor (two new functions, EXECUTE checksops and the owner; SQL 194 later replaces the claim); the prerequisites are the file's own list
  *     plus role checksops; no overlay plan entry; the runbook, one-shot doc and README name it;
  *   - the pending (pre-authorization) pin refuses before connecting; the committed (retired) pin refuses before
  *     connecting, and an execute-authorized copy of it allows only the manifest bound to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
@@ -234,7 +234,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-14
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql193-endorsement-daily-reminders-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql193-production-apply"\]/);
-  assert.match(rows, /sql191, sql192, sql193\)/);
+  assert.match(rows, /sql191, sql192, sql193, sql194\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql193-executor.test.mjs', 'aws/tests/release-sql193-production-apply.test.mjs', 'aws/tests/sql193-endorsement-daily-reminders-pg.test.mjs']) {
@@ -261,10 +261,16 @@ test('order: no predecessor (two new functions, EXECUTE checksops and the owner)
   const pairs = [...text.matchAll(/\('([a-z_]+)', '([a-z_]+)'\)/g)].map((m) => [m[1], m[2]]);
   const tables = [...new Set(pairs.map(([table]) => `public.${table}`))];
   assert.deepEqual(spec.prerequisites, [...tables, 'role checksops', ...pairs.map(([table, column]) => `column public.${table}.${column}`)]);
-  // No other release migration defines either function.
+  // No other release migration defines either function, but SQL 194 (per-check link days), which replaces the claim in
+  // place (same result and ACL) as SQL 193's successor; the finish function stays SQL 193's.
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((f) => f.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((f) => f.identity)];
+    if (key === 'sql194') {
+      assert.deepEqual(touched.filter((identity) => FNS.includes(identity)), [FNS[0]], key);
+      assert.deepEqual(other.supersedes, [KEY]);
+      continue;
+    }
     assert.ok(!touched.some((identity) => FNS.includes(identity)), key);
   }
   assert.match(COMMITTED.order_note, /^No predecessor \(owner 2026-12-14/);
@@ -286,7 +292,7 @@ test('order: no predecessor (two new functions, EXECUTE checksops and the owner)
   assert.match(runbook, /\*\*Production inspect \(2026-12-14\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql193` \|/);
-  assert.match(oneShot, /`sql191`, `sql192`, `sql193`\) \|/);
+  assert.match(oneShot, /`sql191`, `sql192`, `sql193`, `sql194`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql193-endorsement-daily-reminders-production-apply\.mjs --inspect/);
 });
 
