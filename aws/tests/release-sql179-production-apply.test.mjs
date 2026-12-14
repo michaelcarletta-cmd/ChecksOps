@@ -274,9 +274,13 @@ test('order: no predecessor, supersedes nothing; two columns and two CHECKs on c
   // back to the require-own-FI-key plan.)
   // (The Check Alt verify-own-FI-key plan, 2026-12-14, planning only, has since moved it on again from the applied bytes; it
   // keeps the SQL 179 hold and its manifest chains back to the require-own-FI-key applied record.)
-  assert.equal(registerRow.manifest, 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-manifest-2026-12-14.json');
+  // (Applied 2026-12-14 by the guarded overlay, production run 49350596347: the row names the applied record, which chains
+  // back to the verify-own-FI-key plan.)
+  assert.equal(registerRow.manifest, 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-applied-manifest-2026-12-14.json');
   assert.equal(registerRow.sql_before, SQL179_FILE);
-  const ownFiKeyAppliedRel = readJson(registerRow.manifest).members['providers/production/checkalt-register.mjs'].previous_manifest;
+  const verifyKeyPlanned = readJson(registerRow.manifest).members['providers/production/checkalt-register.mjs'].previous_manifest;
+  assert.equal(verifyKeyPlanned, 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-manifest-2026-12-14.json');
+  const ownFiKeyAppliedRel = readJson(verifyKeyPlanned).members['providers/production/checkalt-register.mjs'].previous_manifest;
   assert.equal(ownFiKeyAppliedRel, 'aws/tests/fixtures/production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json');
   const ownFiKeyPlanned = readJson(ownFiKeyAppliedRel).members['providers/production/checkalt-register.mjs'].previous_manifest;
   assert.equal(ownFiKeyPlanned, 'aws/tests/fixtures/production-checkalt-require-own-fi-key-manifest-2026-12-11.json');
