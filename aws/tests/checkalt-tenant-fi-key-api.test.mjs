@@ -402,14 +402,17 @@ test('12 requireOwnKey: only the system tenant may use the platform key; any oth
   assert.deepEqual(status, { ok: true, cfg: PLATFORM_CFG, fiKeySource: 'platform' });
 });
 
-test('13 registration and a new deposit require the tenant own key; status, poll and approve do not', () => {
+test('13 registration, verify and a new deposit require the tenant own key; status, poll and approve do not', () => {
   const dir = new URL('../functions/api/providers/production/', import.meta.url);
   const read = (f) => readFileSync(new URL(f, dir), 'utf8');
   const register = read('checkalt-register.mjs');
   assert.match(register, /withTenantFiKey\(loadedCfg\.cfg, tenantId, deps, \{ client, requireOwnKey: opts\.requireOwnKey === true \}\)/);
   assert.equal((register.match(/loadSecretsAndConfig\(client, deps, input\.tenantId, \{ requireOwnKey: true \}\)/g) || []).length, 1,
     'the register action requires the own key');
-  assert.match(register, /loadSecretsAndConfig\(client, deps, tenantId\);/, 'verify keeps the fallback');
+  // Owner 2026-12-14: Verify user / Verify account ask with the tenant's own key too (no platform fallback).
+  assert.equal((register.match(/loadSecretsAndConfig\(client, deps, tenantId, \{ requireOwnKey: true \}\)/g) || []).length, 1,
+    'verify requires the own key');
+  assert.ok(!/loadSecretsAndConfig\(client, deps, tenantId\);/.test(register), 'no lookup keeps the platform fallback');
   assert.match(read('checkalt-submit.mjs'), /withTenantFiKey\(loadedCfg\.cfg, check\.tenant_id, deps, \{ client, requireOwnKey: true \}\)/);
   for (const f of ['checkalt-approve.mjs', 'checkalt-poll.mjs', 'checkalt-status-reconcile.mjs']) {
     assert.ok(!/requireOwnKey/.test(read(f)), `${f}: deposits already sent keep the key they were sent with`);

@@ -361,7 +361,28 @@ const tenantFiKeyBefore = (name, onMain) => {
 // bytes. ownFiKeyBefore is a file's bytes before that plan (its live_sha256, else main's).
 const OWN_FI_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-require-own-fi-key-manifest-2026-12-11.json';
 const OWN_FI_KEY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, OWN_FI_KEY_MANIFEST), 'utf8'));
-const ownFiKeyBefore = (name, onMain) => {
+// Check Alt verify with the tenant own FI key (2026-12-14, planning only; owner 2026-12-14 "Yes start the Verify change"):
+// REPLACE providers/production/checkalt-register.mjs from the bytes the 2026-12-11 applied record put live (inspect run
+// 49342629575). No rebuild section lists the new bytes. verifyKeyBefore is a file's bytes before that plan (its live_sha256,
+// else main's); ownFiKeyBefore applies it first. verifyKeyRowPre reads its row back on the applied record (accepting and
+// expecting those bytes); ownFiKeyRecordRowPre applies it first.
+const VERIFY_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-manifest-2026-12-14.json';
+const VERIFY_KEY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VERIFY_KEY_MANIFEST), 'utf8'));
+const verifyKeyBefore = (name, onMain) => {
+  const entry = VERIFY_KEY.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the verify-own-FI-key plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const verifyKeyRowPre = (row) => {
+  if (!row || row.manifest !== VERIFY_KEY_MANIFEST) return row;
+  const found = Object.entries(VERIFY_KEY.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a verify-own-FI-key row names its manifest entry');
+  const [, entry] = found;
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
+const ownFiKeyBefore = (name, onMain0) => {
+  const onMain = verifyKeyBefore(name, onMain0);
   const entry = OWN_FI_KEY.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the require-own-FI-key plan's accepted bytes`);
@@ -427,7 +448,8 @@ const MORTGAGE_LINK_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MO
 // planned (the planning manifest, expecting its live bytes); ownFiKeyRowPre applies it first.)
 const OWN_FI_KEY_APPLIED_MANIFEST = 'aws/tests/fixtures/production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json';
 const OWN_FI_KEY_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, OWN_FI_KEY_APPLIED_MANIFEST), 'utf8'));
-const ownFiKeyRecordRowPre = (row) => {
+const ownFiKeyRecordRowPre = (row0) => {
+  const row = verifyKeyRowPre(row0);
   if (!row || row.manifest !== OWN_FI_KEY_APPLIED_MANIFEST) return row;
   const found = Object.entries(OWN_FI_KEY_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a require-own-FI-key applied row names its applied record entry');

@@ -836,9 +836,13 @@ export async function handleProductionCheckAltVerify({
     });
   }
 
-  const loaded = await loadSecretsAndConfig(client, deps, tenantId);
+  // Owner 2026-12-14: Verify asks Check Alt with the tenant's own FI key, as registration does. A tenant that is not
+  // the system tenant and has no key of its own gets 409 tenant_fi_key_missing instead of a lookup under the platform
+  // (Freedom Adjustment) key, which would answer for the wrong FI.
+  const loaded = await loadSecretsAndConfig(client, deps, tenantId, { requireOwnKey: true });
   if (loaded.errorResult) return { ...loaded.errorResult, spoofFieldsIgnored: spoof };
   const { cfg, credentials } = loaded.loadedCfg;
+  const fiKeySource = loaded.fiKeySource;
   const result = action === 'account'
     ? await getDepositAccountInfo({
       cfg, credentials, ssoUserId: row.sso_user_id, accountNumber: row.deposit_account_number, fetchImpl, jwtCache,
@@ -856,6 +860,7 @@ export async function handleProductionCheckAltVerify({
     environment: 'production',
     tenant_id: tenantId,
     action,
+    fi_key_source: fiKeySource,
     data,
     ...(result.ok ? {} : {
       error: 'checkalt_lookup_failed',
