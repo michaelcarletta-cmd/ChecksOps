@@ -228,6 +228,32 @@ state. Its deploy-role statements are a separate inline policy,
 `aws/production-lambda-overlay/policies/partner-webhook-send-schedule-policy.json`, attached once by the owner.
 Runbook: `ops/partner-webhook-send-schedule.md`.
 
+The staging stack `checksops-staging-endorsement-reminders-schedule` (the daily endorsement
+reminder emails, job `endorsement-reminders`, every morning New York time; template
+`aws/staging/endorsement-reminders-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/staging-endorsement-reminders-schedule.mjs`) is created, paused and
+resumed through `guarded-staging-endorsement-reminders-schedule.yml` the same way, without the
+production gate: `create` needs the stack, role and schedule absent and
+`CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING`; `set-state` needs `PAUSE ...` or
+`RESUME ENDORSEMENT REMINDER SCHEDULE IN STAGING`. The `staging-endorsement-reminders-schedule`
+lease and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template or
+target state. Its deploy-role statements are a separate inline policy,
+`ops/endorsement-reminders-schedule/staging-deploy-policy.json`, attached once by the owner.
+Runbook: `ops/endorsement-reminders-schedule.md`.
+
+The production stack `checksops-production-endorsement-reminders-schedule` (the same job on the
+prep Lambda; template `aws/production/endorsement-reminders-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/production-endorsement-reminders-schedule.mjs`) is created, paused and
+resumed through `guarded-production-endorsement-reminders-schedule.yml` the same way: `create`
+needs the stack, role and schedule absent, a staging acceptance reference and
+`CREATE ENDORSEMENT REMINDER SCHEDULE IN PRODUCTION`; `set-state` needs `PAUSE ...` or
+`RESUME ENDORSEMENT REMINDER SCHEDULE IN PRODUCTION`. The
+`production-endorsement-reminders-schedule` lease and a KMS-signed `cloudformation` receipt bind
+the whole snapshot and the pinned template or target state. Its deploy-role statements are a
+separate inline policy,
+`aws/production-lambda-overlay/policies/endorsement-reminders-schedule-policy.json`, attached
+once by the owner. Runbook: `ops/endorsement-reminders-schedule.md`.
+
 The production stack `checksops-production-onboarding-keys` (KMS keys
 `alias/checksops-production-compliance-documents` and `alias/checksops-production-moov-onboarding-pii`;
 template `aws/production/onboarding-keys.yaml`, sha256 pinned in
