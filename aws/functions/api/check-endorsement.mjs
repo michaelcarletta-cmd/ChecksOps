@@ -159,9 +159,10 @@ export const userAgentFromEvent = (event) => {
   return lower['user-agent'] || null;
 };
 
-const appUrl = () => String(
+export const endorsementAppUrl = () => String(
   process.env.APP_PUBLIC_URL || process.env.SIGN_BASE_URL || 'https://staging.checksops.com',
 ).replace(/\/$/, '');
+const appUrl = endorsementAppUrl;
 
 const publicDb = async (write, deps = {}) => {
   if (deps.client) return { client: deps.client, owned: false };
@@ -1047,7 +1048,10 @@ export const endorsementRequestSubject = ({ companyName, carrier, payeeName } = 
   return payee ? `${base} - ${payee}` : base;
 };
 
-const sendEndorsementEmail = async ({ endorsement, check, email, url, branding, send, fetchImpl }) => {
+/** The subject of a daily reminder (endorsement-reminder-sender.mjs): the request's subject, marked as a reminder. */
+export const endorsementReminderSubject = (fields = {}) => `Reminder: ${endorsementRequestSubject(fields)}`;
+
+export const sendEndorsementEmail = async ({ endorsement, check, email, url, branding, send, fetchImpl, reminder = false }) => {
   const useResend = !send && endorsementResendEnabled();
   const mailer = send || (useResend ? sendViaResend : sendViaSesOrSink);
   const rendered = renderTransactionalTemplate('endorsement-request', {
@@ -1059,11 +1063,12 @@ const sendEndorsementEmail = async ({ endorsement, check, email, url, branding, 
     companyName: branding.company_name || 'ChecksOps',
     branding,
   });
-  const subject = endorsementRequestSubject({
+  const subjectFields = {
     companyName: branding.company_name,
     carrier: check.carrier_name,
     payeeName: endorsement.payee_name,
-  });
+  };
+  const subject = reminder ? endorsementReminderSubject(subjectFields) : endorsementRequestSubject(subjectFields);
   // The request (with its signing link) goes to the payee alone; anyone copied gets a notice without the
   // link (sendEndorsementCopyNotice).
   const result = await mailer({

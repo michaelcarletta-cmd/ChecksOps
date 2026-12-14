@@ -339,13 +339,18 @@ export const brandingQuery = async (client, name, sql, params) => {
   }
 };
 
-export const resolveEmailBranding = async (client, { tenantId = null, senderOverride = null } = {}) => {
+export const resolveEmailBranding = async (client, { tenantId = null, senderOverride = null, preloaded = null } = {}) => {
   const platform = platformBranding();
   if (senderOverride === 'checksops' || !tenantId) return platform;
 
   let tenant = {};
   let settings = {};
-  if (client?.query) {
+  if (preloaded && typeof preloaded === 'object') {
+    // Rows read for a caller with no signed-in user (the daily endorsement reminder job: SQL 193's claim returns
+    // them), which row security would hide from a query here. Same fields, same rules below.
+    tenant = preloaded.tenant && typeof preloaded.tenant === 'object' ? preloaded.tenant : {};
+    settings = preloaded.settings && typeof preloaded.settings === 'object' ? preloaded.settings : {};
+  } else if (client?.query) {
     try {
       tenant = (await brandingQuery(client, 'email_branding_tenant',
         `SELECT name, logo_url, primary_color, is_system_tenant,
