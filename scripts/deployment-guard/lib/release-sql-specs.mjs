@@ -13666,6 +13666,203 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.tenant_email_settings"
     ]
   },
+  // SQL 194 (owner 2026-12-14: in review "Add stakeholders in this stage. Add the % or flat fee that stakeholder would
+  // received here", "Add email for payees", "Edit expiration days here"; while endorsing "IF an email needs to be edited,
+  // the users can edit them and resend sooner than 24 hours"; the owner chose fees that pre-fill payouts and an edited
+  // message used for resends and daily reminders). Five nullable columns, no default: check_stakeholders fee_type
+  // ('percent' | 'flat'), fee_percent numeric(7,4) 0-100, fee_amount numeric(12,2) >= 0, with the CHECK
+  // check_stakeholders_fee_consistent (one consistent fee or none, a CASE so it is never NULL);
+  // check_intake_items.endorsement_link_days integer 1-365; check_endorsements.email_message text <= 2000 characters.
+  // Each new column has column UPDATE for checksops and authenticated (a table-level SELECT and INSERT already cover a new
+  // column). One new permissive UPDATE policy for authenticated, aws_member_update_check_stakeholders (a member of the
+  // link's tenant, the rows SQL 79's member DELETE policy covers). SQL 193's
+  // public.aws_endorsement_reminders_claim(timestamptz, integer) replaced in place (same identity, attributes, result and
+  // ACL; the link is kept working the check's endorsement_link_days, else 30), and one new SECURITY DEFINER function,
+  // public.aws_endorsement_reminder_messages(uuid[]) (sql, STABLE, search_path public, row_security off), EXECUTE
+  // checksops and the owner (REVOKE ALL FROM PUBLIC), as SQL 193's. Predecessor and supersedes SQL 193 with
+  // superseded_intended_sha256.sql193 (SQL 193's aws_endorsement_reminder_finish is not replaced, so SQL 193 counts as
+  // applied through SQL 194 only while it still matches). Prerequisites: the file's own sql194_prerequisite_missing list
+  // plus the policy's helpers and both roles. definer_writes: what the two functions read or write with row security off.
+  // altered_relations: ALTER TABLE needs the table's owner.
+  sql194: {
+    "key": "sql194",
+    "label": "SQL 194",
+    "choice": "sql194-review-fees-link-days-email-message",
+    "production_pin_rel": "ops/deployment-guard/sql194-review-fees-link-days-email-message-production-apply.json",
+    "script": "sql194-review-fees-link-days-email-message-production-apply",
+    "prerequisites": [
+      "public.check_stakeholders",
+      "public.check_endorsements",
+      "public.check_intake_items",
+      "public.tenants",
+      "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+      "public.aws_is_authenticated()",
+      "public.aws_user_tenant_ids()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_stakeholders.id",
+      "column public.check_stakeholders.tenant_id",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.deposited_at",
+      "column public.check_intake_items.check_number",
+      "column public.check_intake_items.carrier_name",
+      "column public.check_intake_items.amount",
+      "column public.check_endorsements.id",
+      "column public.check_endorsements.check_id",
+      "column public.check_endorsements.tenant_id",
+      "column public.check_endorsements.payee_name",
+      "column public.check_endorsements.payee_type",
+      "column public.check_endorsements.status",
+      "column public.check_endorsements.signed_at",
+      "column public.check_endorsements.request_sent_at",
+      "column public.check_endorsements.last_reminder_at",
+      "column public.check_endorsements.reminder_count",
+      "column public.check_endorsements.token",
+      "column public.check_endorsements.token_expires_at",
+      "column public.check_endorsements.contact_email",
+      "column public.check_endorsements.updated_at",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql193"
+    ],
+    "supersedes": [
+      "sql193"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(endorsement_id uuid, check_id uuid, tenant_id uuid, payee_name text, contact_email text, token text, reminder_number integer, check_number text, carrier_name text, amount numeric, branding jsonb)"
+      },
+      {
+        "identity": "public.aws_endorsement_reminder_messages(uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(endorsement_id uuid, email_message text)"
+      }
+    ],
+    "added_columns": [
+      {
+        "table": "public.check_stakeholders",
+        "column": "fee_type",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_stakeholders",
+        "column": "fee_percent",
+        "type": "numeric(7,4)",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_stakeholders",
+        "column": "fee_amount",
+        "type": "numeric(12,2)",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_intake_items",
+        "column": "endorsement_link_days",
+        "type": "integer",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_endorsements",
+        "column": "email_message",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      }
+    ],
+    "constraints": [
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_type_check",
+        "def": "CHECK ((fee_type = ANY (ARRAY['percent'::text, 'flat'::text])))"
+      },
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_percent_check",
+        "def": "CHECK (((fee_percent >= (0)::numeric) AND (fee_percent <= (100)::numeric)))"
+      },
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_amount_check",
+        "def": "CHECK ((fee_amount >= (0)::numeric))"
+      },
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_consistent",
+        "def": "CHECK (\nCASE fee_type\n    WHEN 'percent'::text THEN ((fee_percent IS NOT NULL) AND (fee_amount IS NULL))\n    WHEN 'flat'::text THEN ((fee_amount IS NOT NULL) AND (fee_percent IS NULL))\n    ELSE ((fee_type IS NULL) AND (fee_percent IS NULL) AND (fee_amount IS NULL))\nEND)"
+      },
+      {
+        "table": "public.check_intake_items",
+        "name": "check_intake_items_endorsement_link_days_check",
+        "def": "CHECK (((endorsement_link_days >= 1) AND (endorsement_link_days <= 365)))"
+      },
+      {
+        "table": "public.check_endorsements",
+        "name": "check_endorsements_email_message_check",
+        "def": "CHECK ((char_length(email_message) <= 2000))"
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.check_stakeholders",
+        "name": "aws_member_update_check_stakeholders",
+        "cmd": "UPDATE",
+        "roles": [
+          "authenticated"
+        ],
+        "permissive": true,
+        "qual": "(public.aws_is_authenticated() AND (tenant_id IN ( SELECT public.aws_user_tenant_ids() AS aws_user_tenant_ids)))",
+        "with_check": "(public.aws_is_authenticated() AND (tenant_id IN ( SELECT public.aws_user_tenant_ids() AS aws_user_tenant_ids)))"
+      }
+    ],
+    "definer_writes": [
+      "public.check_endorsements",
+      "public.check_intake_items",
+      "public.tenants",
+      "public.tenant_email_settings"
+    ],
+    "altered_relations": [
+      "public.check_stakeholders",
+      "public.check_intake_items",
+      "public.check_endorsements"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

@@ -5,8 +5,8 @@
  * resend daily"; "yes start with daily reminder emails". release-sql90-97-executor.test.mjs runs what every release key
  * shares (SQL 193 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 85) from staging read-live run 49365082782, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor, nothing
- *     supersedes or refuses after it; the expected pre-state is the derived absent state;
+ *   - the pin: staging-authorized (wave 85) from staging read-live run 49365082782, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor; only SQL 194
+ *     supersedes and follows it, nothing refuses after it; the expected pre-state is the derived absent state;
  *   - the file and spec: two new functions (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off,
  *     EXECUTE checksops and the owner); the file's prerequisite list is the spec's; pre- and post-conditions;
  *   - on PostgreSQL 16: the pre-state read back as derived; refused with a column missing or under FORCE ROW LEVEL
@@ -178,20 +178,27 @@ test('pin: SQL 193 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.predecessors, []);
   for (const absent of ['supersedes', 'runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
   assert.equal(pin.superseded_intended_sha256, undefined);
-  // Nothing supersedes, refuses after or depends on SQL 193.
+  // Only SQL 194 (stakeholder fees, per-check link days, edited email message) supersedes and follows SQL 193; nothing
+  // refuses after it.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
-  // No other release migration creates, replaces, drops or re-grants either function.
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql194']);
+  // No other release migration creates, replaces, drops or re-grants either function, but SQL 194, which replaces the
+  // claim in place (same result, same ACL).
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
+    if (key === 'sql194') {
+      assert.deepEqual(touched.filter((identity) => IDENTITIES.includes(identity)), [IDENTITIES[0]], key);
+      continue;
+    }
     assert.ok(!touched.some((identity) => IDENTITIES.includes(identity)), key);
   }
-  // Under aws/ and supabase/migrations only this file defines them.
+  // Under aws/ and supabase/migrations only this file defines them, and SQL 194 after it (the claim, in place, and its own
+  // aws_endorsement_reminder_messages).
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const definers = sqlFiles.filter((file) => /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.aws_endorsement_remind/i.test(fs.readFileSync(path.join(ROOT, file), 'utf8')));
-  assert.deepEqual(definers, [pin.filename]);
+  assert.deepEqual(definers, [pin.filename, 'aws/workflows/sql/194_review_fees_link_days_email_message.sql']);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
