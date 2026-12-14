@@ -1,0 +1,15 @@
+{
+  "workstream_id": "checkalt-verify-own-fi-key",
+  "authorization": "Pending owner review (2026-12-14). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Check Alt verify with the tenant own FI key (owner 2026-12-14: \"Yes start the Verify change\"). The owner asked whether Verify confirms that the FI key, the deposit account and the tenant are registered with Check Alt, and recalled that before each tenant had its own FI key, deposits fell back on Freedom Adjustment's key and could not be deposited. Registration and a new deposit already require the tenant's own FI key (2026-12-11), but Verify user / Verify account (handleProductionCheckAltVerify) still loaded the platform key for a tenant with none of its own, so a Verify could ask Check Alt about Freedom Adjustment's FI key. handleProductionCheckAltVerify now calls loadSecretsAndConfig with { requireOwnKey: true }: a tenant that is not the system tenant (public.tenants.is_system_tenant) and has no key of its own gets 409 tenant_fi_key_missing with nothing sent to Check Alt, and the reply names fi_key_source (tenant or platform) without the key. Status, poll, approve and reconcile of deposits already sent keep the fallback. ChecksOps sends no routing number: Check Alt binds the bank account through the FI key. The read-only production inspect run 49342629575 on main 4ddc7b50 (2026-12-14) read live ALREADY_ACCEPTED, CodeSha256 h+Ub9tLDdaNXtGLPxIRL8k6pU7GCy76izDDJhmOKjhs= revision dea54568-002a-4135-a4e2-479299f356fb: providers/production/checkalt-register.mjs 77b4686c, the bytes the 2026-12-11 applied record put live; this plan starts from those live bytes. REPLACE providers/production/checkalt-register.mjs 77b4686c -> c5857740. No member is added; no import is added. No SQL; checkalt-register.mjs keeps its SQL 179 hold. The checkalt-submission release-lock tree_hash is recorded from the working tree. Not accepted on staging yet. Planning only.",
+  "members": {
+    "providers/production/checkalt-register.mjs": {
+      "live_sha256": "77b4686cd56852c4cd5f77a468fb4736a607f021ea1283ba4ba46aea416d2ac7",
+      "accepted_sha256": "c5857740ed9d3b27de3368691ca7aaab6346bca1eea534231f6979f69b777fad",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json"
+    }
+  }
+}

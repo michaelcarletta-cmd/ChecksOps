@@ -352,7 +352,12 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const ownFiKeyApplied = readJson(OWN_FI_KEY_APPLIED).members[member];
       assert.deepEqual([ownFiKeyApplied.live_sha256, ownFiKeyApplied.accepted_sha256, ownFiKeyApplied.previous_manifest], [ownFiKey.accepted_sha256, ownFiKey.accepted_sha256, OWN_FI_KEY_MANIFEST], member);
       assert.equal(plan.members[member].expected_live_sha256, ownFiKey.accepted_sha256, `${member} expects the applied require-own-FI-key bytes live`);
-      assert.equal(plan.members[member].manifest, OWN_FI_KEY_APPLIED, member);
+      // (The Check Alt verify-own-FI-key plan, 2026-12-14, planning only, has since moved the row on from those applied bytes,
+      // which its inspect run 49342629575 read live; it names that plan's manifest, which chains back to the applied record.)
+      const VERIFY_KEY_MANIFEST = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-manifest-2026-12-14.json';
+      const verifyKey = readJson(VERIFY_KEY_MANIFEST).members[member];
+      assert.deepEqual([verifyKey.live_sha256, verifyKey.previous_manifest], [ownFiKeyApplied.accepted_sha256, OWN_FI_KEY_APPLIED], member);
+      assert.equal(plan.members[member].manifest, VERIFY_KEY_MANIFEST, member);
     } else {
       assert.notEqual(plan.members[member].expected_live_sha256, plan.members[member].accepted_sha256, `${member} pends the lockout REPLACE`);
     }

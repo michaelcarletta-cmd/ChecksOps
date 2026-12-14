@@ -18,7 +18,7 @@ import {
   maskCheckAltPayload,
   normalizeDepositAccountNumber,
 } from '../functions/api/providers/checkalt-account-mask.mjs';
-import { validateRegisterBody } from '../functions/api/providers/production/checkalt-register.mjs';
+import { handleProductionCheckAltVerify, validateRegisterBody } from '../functions/api/providers/production/checkalt-register.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TENANT = '2eff5f1a-929d-4ce3-9a8b-cd96b98df42a';
@@ -384,6 +384,41 @@ test('production verify: status reads the production row masked; user/account sh
   result = await call(denied, 'checkalt-verify-account', { tenant_id: TENANT, action: 'status' });
   assert.equal(result.statusCode, 403);
   assert.equal(denied.calls.length, 0);
+});
+
+test('production verify: user/account use the tenant own FI key; no key of its own is refused, never the platform key', async () => {
+  // Owner 2026-12-14: Verify must not answer for Freedom Adjustment's FI when the tenant has no key of its own.
+  const row = {
+    tenant_id: TENANT, sso_user_id: 'acme-depositor', deposit_account_number: FULL, first_name: 'Acme', last_name: 'Owner',
+    email: 'ops@acme.example', enabled: true, registered_at: '2025-01-01T00:00:00.000Z',
+  };
+  const verify = (state, action, loadTenantFiKey) => handleProductionCheckAltVerify({
+    client: fakeClient(state),
+    body: { tenant_id: TENANT, action },
+    fetchImpl: providerFetch(state),
+    deps: { loadProductionSecrets: productionSecrets, loadTenantFiKey },
+  });
+  for (const action of ['user', 'account']) {
+    const own = newState({ row });
+    const result = await verify(own, action, async () => 'tenant-own-fi-key');
+    assert.equal(result.statusCode, 200, JSON.stringify(result));
+    assert.equal(result.success, true);
+    assert.equal(result.fi_key_source, 'tenant');
+    const lookup = own.calls.find((c) => /getUserAccountInformation|getDepositAccountInformation/.test(c.url));
+    assert.equal(lookup.body.fiKey, 'tenant-own-fi-key');
+    assert.ok(!JSON.stringify(result).includes('tenant-own-fi-key'), 'the reply never carries the key');
+
+    const none = newState({ row });
+    const missing = await verify(none, action, async () => null);
+    assert.equal(missing.statusCode, 409, JSON.stringify(missing));
+    assert.equal(missing.error, 'tenant_fi_key_missing');
+    assert.equal(none.calls.length, 0, 'Check Alt is not asked with the platform key');
+    assert.ok(none.queries.some((q) => /is_system_tenant/.test(q.sql)), 'the system tenant check ran');
+  }
+  // status needs no key and still answers.
+  const status = await verify(newState({ row }), 'status', async () => null);
+  assert.equal(status.statusCode, 200, JSON.stringify(status));
+  assert.equal(status.status, 'registered');
 });
 
 test('production register/verify stay behind the production holds: flags off never reaches the production handler', async () => {
