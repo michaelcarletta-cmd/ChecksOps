@@ -233,6 +233,7 @@ export function CashJobCheckUpload({
         open={!!pendingCrop}
         file={pendingCrop?.file ?? null}
         title={pendingCrop?.side === "back" ? "Crop back of check" : "Crop front of check"}
+        side={pendingCrop?.side}
         onCancel={() => setPendingCrop(null)}
         onConfirm={(cropped) => {
           if (pendingCrop?.side === "front") setFrontFile(cropped);

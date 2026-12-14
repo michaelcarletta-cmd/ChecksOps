@@ -5,12 +5,12 @@
  * resend daily"; "yes start with daily reminder emails". release-sql90-97-executor.test.mjs runs what every release key
  * shares (SQL 193 included); this file covers what is new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor, nothing
+ *   - the pin: staging-authorized (wave 85) from staging read-live run 49365082782, code-derived, selectable, packed, in step with the pending production pin; no predecessor, nothing
  *     supersedes or refuses after it; the expected pre-state is the derived absent state;
  *   - the file and spec: two new functions (plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off,
  *     EXECUTE checksops and the owner); the file's prerequisite list is the spec's; pre- and post-conditions;
  *   - on PostgreSQL 16: the pre-state read back as derived; refused with a column missing or under FORCE ROW LEVEL
- *     SECURITY on a relation the functions use; the committed pending pin, drift and an unexpected pre-state cannot
+ *     SECURITY on a relation the functions use; the committed pin executable on it; a pending pin, drift and an unexpected pre-state cannot
  *     apply; one apply through the executor reaches the intended fingerprint, then is refused.
  * The behavior is aws/tests/sql193-endorsement-daily-reminders-pg.test.mjs.
  */
@@ -137,7 +137,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 193 pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor; the derived absent pre-state', () => {
+test('pin: SQL 193 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor; the derived absent pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -148,11 +148,13 @@ test('pin: SQL 193 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql193-endorsement-daily-reminders');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending: no staging read-live recorded yet.
+  // Staging apply authorized (owner approved 2026-12-14) from staging read-live run 49365082782: already_applied false,
+  // precondition_failures []. It read the derived absent pre-state.
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-14: staging apply (wave 85) from staging read-live run 49365082782');
+  assert.equal(pin.expected_live_definition_sha256, PRE);
+  assert.equal(pin.expected_live_definition_sha256, '37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644');
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   // The expected pre-state: both functions absent (read back on PostgreSQL 16 below); never the intended state.
   assert.equal(releaseStateText(KEY, {}).split('\n').slice(1).join('\n'), IDENTITIES.map((identity) => `function ${identity}: absent`).join('\n'));
@@ -164,7 +166,7 @@ test('pin: SQL 193 pending, code-derived, selectable, packed, in step with the p
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, {})}\n\`\`\``));
-  assert.ok(runbook.includes('**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).'));
+  assert.ok(runbook.includes('**Status:** staging pin execute-authorized (wave 85); not applied anywhere. The production pin is pending.'));
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -359,9 +361,10 @@ test('PostgreSQL 16: SQL 193 through the executor: the pre-state as derived; ref
     assert.equal(pre.already_applied, false);
     assert.equal(pre.live_definition_sha256, PRE, 'the live pre-state equals the derived absent state');
     assert.deepEqual(await procs(), []);
-    // The committed pin is pending: not executable, even on exactly this pre-state.
-    assert.equal(pre.pin_executable, false);
-    assert.equal((await handlerFor(connect)(releaseEvent())).ok, false);
+    // The committed staging pin is staging-authorized on this state: executable, preconditions met.
+    assert.equal(pre.pin_executable, true);
+    assert.equal(pre.apply_preconditions_met, true);
+    // A pending pin cannot apply, even on exactly this pre-state (pend a copy of the committed pin).
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: PRE });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).ok, false);
     assert.deepEqual(await procs(), []);
