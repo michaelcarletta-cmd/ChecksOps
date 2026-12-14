@@ -1,0 +1,67 @@
+{
+  "id": "sql194-review-fees-link-days-email-message-production-apply",
+  "migration": "sql194",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/194_review_fees_link_days_email_message.sql",
+  "migration_id": "194_review_fees_link_days_email_message",
+  "staging_pin_commit": "c928927d9e14279a563b0f99bbfecdb40f73ba72",
+  "source_sha256": "6feabd61d86921e21af407a1aeda2cbdbc237feb8fce957f12f4ba50a2051358",
+  "function_identities": [
+    "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+    "public.aws_endorsement_reminder_messages(uuid[])"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+  "authorization_phrase": "APPLY_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE",
+  "predecessors": [
+    "sql193"
+  ],
+  "order_note": "Predecessor SQL 193; supersedes SQL 193 (owner 2026-12-14: in review \"Add stakeholders in this stage. Add the % or flat fee that stakeholder would received here\", \"Add email for payees\", \"Edit expiration days here\"; while endorsing \"IF an email needs to be edited, the users can edit them and resend sooner than 24 hours\"; \"I want all of these built\"; fees pre-fill payouts, the edited message is used for resends and reminders). SQL 194 adds five nullable columns with no default (check_stakeholders fee_type, fee_percent numeric(7,4), fee_amount numeric(12,2); check_intake_items.endorsement_link_days integer; check_endorsements.email_message text) with six CHECKs (fee type, percent 0-100, amount >= 0, check_stakeholders_fee_consistent, link days 1-365, message <= 2000 characters), column UPDATE on each for checksops and authenticated, and the permissive UPDATE policy aws_member_update_check_stakeholders for authenticated (a member of the link's tenant). It replaces SQL 193's public.aws_endorsement_reminders_claim(timestamp with time zone, integer) in place (same signature, result, attributes and ACL; the link is kept working the check's endorsement_link_days, else 30) and creates public.aws_endorsement_reminder_messages(uuid[]) (sql, STABLE, SECURITY DEFINER, search_path = public, row_security = off; EXECUTE checksops and the owner). The engine refuses SQL 194 (predecessors_applied) unless SQL 193 reads applied; after SQL 194, SQL 193 counts as applied only while its aws_endorsement_reminder_finish is as SQL 193 left it and the claim is SQL 194's (staging pin superseded_intended_sha256.sql193 4b6275d56ec5afa115908405f8ca0508c25b52be3f96578b18027dba687c282b). The file refuses (55000) sql194_prerequisite_missing without a table or column it reads, SQL 193's claim, or role checksops or authenticated. The applying login must own the three tables (altered_relations_owned_by_login) and the replaced function, and reach check_endorsements, check_intake_items, tenants and tenant_email_settings past RLS (definer_can_write_relations). Expected pre-state in both environments (SQL 193 applied): the claim as SQL 193 left it, every other object absent (release sql194 v1: 5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38, releaseStateHash('sql194', { functions: SQL 193's claim })). No row is written by the apply. The API, reminder job and SPA changes that use these columns are separate reviewed steps.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql194-review-fees-link-days-email-message-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql194-review-fees-link-days-email-message",
+    "one_shot_migration": "sql194",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-194-apply.md",
+    "tests": [
+      "aws/tests/release-sql194-executor.test.mjs",
+      "aws/tests/release-sql194-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql194-review-fees-link-days-email-message-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 194: sql194-review-fees-link-days-email-message-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql194-review-fees-link-days-email-message); production-sql-one-shot.mjs --migration sql194. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two functions, the policy, the five columns with their grants and the six CHECKs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 194 yet. Expected: prerequisites_missing [], predecessors { sql193: true }, SQL 193's claim in place and every other object absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql194: 5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38 (releaseStateHash('sql194', { functions: SQL 193's claim }), read back on PostgreSQL 16 by aws/tests/release-sql194-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+    "note": "check_stakeholders fee_type text, fee_percent numeric(7,4), fee_amount numeric(12,2), check_intake_items.endorsement_link_days integer and check_endorsements.email_message text, nullable, no default, column UPDATE for authenticated and checksops; the six CHECKs; the UPDATE policy aws_member_update_check_stakeholders (authenticated, permissive); aws_endorsement_reminders_claim as the file defines it (SQL 193's result) and aws_endorsement_reminder_messages(uuid[]) RETURNS TABLE(endorsement_id uuid, email_message text), both SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No row written at the apply. The fingerprint is releaseIntendedHash('sql194', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 194 (choice sql194-review-fees-link-days-email-message) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql194-review-fees-link-days-email-message-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

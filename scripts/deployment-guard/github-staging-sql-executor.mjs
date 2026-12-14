@@ -197,6 +197,7 @@ export const MIGRATIONS = Object.freeze({
   'sql191-push-outstanding-from-deposit': RELEASE_2026_10_17_PENDING_SQL_PINS.sql191,
   'sql192-external-disbursement-past-check-amount': RELEASE_2026_10_17_PENDING_SQL_PINS.sql192,
   'sql193-endorsement-daily-reminders': RELEASE_2026_10_17_PENDING_SQL_PINS.sql193,
+  'sql194-review-fees-link-days-email-message': RELEASE_2026_10_17_PENDING_SQL_PINS.sql194,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;
