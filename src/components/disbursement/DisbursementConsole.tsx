@@ -416,7 +416,7 @@ export function DisbursementConsole({
             stakeholder_account_id: a.id,
             tenant_id: tenant.id,
             amount: Math.round(dollarAmount * 100) / 100,
-            pct_of_total: (dollarAmount / availableAmount) * 100,
+            pct_of_total: checkAmount > 0 ? (dollarAmount / checkAmount) * 100 : null,
             idempotence_key: `split_${a.id}_${Date.now()}`,
           };
         });
@@ -433,50 +433,9 @@ export function DisbursementConsole({
           : { kind: "stakeholder", stakeholder_account_id: split.stakeholder_account_id, amount_cents };
       });
       const signature = JSON.stringify([checkIntakeItemId, sendSpeed, recipients]);
-      // Pressing Send again for a payment whose outcome is still open continues that
-      // payment (same key). Its own legs already count as sent, so the checks below
-      // would wrongly block it; the server settles it by its key and never pays twice.
-      const continuing = moovEnabled && deliverySpeed !== "external" && pendingSend.current?.signature === signature;
-
-      if (isOverAllocated && !continuing) {
-        const over = Math.abs(remaining);
-        throw new Error(
-          `Allocation exceeds available by $${over.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. ` +
-          `Available to disburse: $${availableAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ` +
-          `(check $${checkAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} − already disbursed $${alreadyDisbursed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`
-        );
-      }
-      // Race-condition guard: re-check server-side totals before insert
-      if (checkIntakeItemId && !continuing) {
-        const { data: freshBatches } = await supabase
-          .from("disbursement_batches")
-          .select("status,disbursement_splits(amount,status)")
-          .eq("check_intake_item_id", checkIntakeItemId)
-          .eq("tenant_id", tenant.id);
-        const freshDisbursed = (freshBatches ?? []).reduce((sum: number, b: any) => {
-          if (["failed", "cancelled"].includes(b.status)) return sum;
-          for (const s of b.disbursement_splits ?? []) {
-            if (!["failed", "cancelled", "returned"].includes(s.status)) sum += Number(s.amount) || 0;
-          }
-          return sum;
-        }, 0);
-        const { data: freshSends } = await supabase
-          .from("payment_transfers")
-          .select("amount_cents,status")
-          .eq("check_id", checkIntakeItemId)
-          .in("leg_role", ["send_wallet", "send_bank"]);
-        const freshSent = (freshSends ?? []).reduce(
-          (sum: number, t: { amount_cents: number | string; status: string }) => (NOT_SENT.has(String(t.status)) ? sum : sum + (Number(t.amount_cents) || 0) / 100),
-          0,
-        );
-        const freshAvailable = Math.max(0, checkAmount - freshDisbursed - freshSent);
-        const allocSum = splits.reduce((s, x) => s + x.amount, 0);
-        if (allocSum > freshAvailable + 0.01) {
-          throw new Error(
-            `Another disbursement was just sent. Only $${freshAvailable.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} is available now (you tried $${allocSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`
-          );
-        }
-      }
+      // A payment may go past the check amount (owner 2026-12-14): the wallet, topped up from the
+      // tenant's bank when short, pays the difference. Pressing Send again for a payment whose outcome
+      // is still open reuses its key, so the server never pays it twice.
 
       if (moovEnabled && deliverySpeed !== "external") {
         if (!checkIntakeItemId) throw new Error("Payments can only be sent from a check.");
@@ -972,31 +931,15 @@ export function DisbursementConsole({
         {/* Balance indicator */}
         <div className={`rounded-md p-2.5 flex items-center justify-between text-xs ${
           isBalanced ? "bg-emerald-500/10 border border-emerald-500/30" :
-          isOverAllocated ? "bg-red-500/10 border border-red-500/30" :
-          "bg-muted border border-border"
+                    "bg-muted border border-border"
         }`}>
-          <span className={isBalanced ? "text-emerald-700 dark:text-emerald-300" : isOverAllocated ? "text-red-700 dark:text-red-300" : "text-muted-foreground"}>
-            {isBalanced ? "✓ Balanced" : isOverAllocated ? `⚠ Over by $${Math.abs(remaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `Remaining: $${remaining.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          <span className={isBalanced ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}>
+            {isBalanced ? "✓ Balanced" : isOverAllocated ? `Over the check by $${Math.abs(remaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `Remaining: $${remaining.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           </span>
           <span className="font-medium">
             ${totalAllocatedDollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} of ${availableAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
-
-        {/* Over-allocation error */}
-        {isOverAllocated && (
-          <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
-            <div className="space-y-0.5">
-              <p className="font-medium">
-                You're trying to send ${totalAllocatedDollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, but only ${availableAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} is available on this check.
-              </p>
-              <p className="text-[11px] opacity-90">
-                Check ${checkAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} − already disbursed ${alreadyDisbursed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} = ${availableAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} remaining.
-              </p>
-            </div>
-          </div>
-        )}
 
         {fundsHoldActive && (
           <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2 mb-2">
@@ -1018,10 +961,8 @@ export function DisbursementConsole({
           onClick={() => submitBatch.mutate()}
           disabled={
             submitBatch.isPending ||
-            (isOverAllocated && !sendOpen) ||
             totalAllocatedDollars === 0 ||
             accounts.length === 0 ||
-            availableAmount <= 0 ||
             fundsHoldActive ||
             (hasUnverifiedAllocations && !(isAdmin && adminOverride))
 
