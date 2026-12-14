@@ -4,40 +4,84 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
         "index.mjs": {
-          "live_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b",
-          "accepted_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e"
+          "live_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e",
+          "accepted_sha256": "839ff06322a0f482f435c96182093aed42cb53bffb9671be3e2d41cd994e7b03"
+        },
+        "package-lock.json": {
+          "live_sha256": "0f901adbe95830e228a5d515c37f9e2607c0627ed9551b6de6101b85c9abc6e5",
+          "accepted_sha256": "787b4f83e4dc4c536a20911a00920c1cc0480bd0859e353f2e0a9e24b962f2d1"
+        },
+        "package.json": {
+          "live_sha256": "d03dd31c3ad0b915438281380593caab92bdd1a82544c0cdff6c9a81b3e88ac2",
+          "accepted_sha256": "5e72f69ef7fdbc9dcfc79246d61eba8e8562c73d83b0642f97a051b249358954"
         }
       },
       "added": {
-        "partner-webhook-sender.mjs": "bdd4f3a9bcd84c590ecd37789a51d6a1015deef7944b9529938806badf585770"
+        "bedrock-test.mjs": "eed66ae17733cf89f6f145255c7f6b70d3b7e3e897f34cbe710d17d4864ea2de",
+        "bedrock.mjs": "b421f45469410a61b83e2d7b90767e248f169a9c3780104792488c4f464edccf"
       },
       "removed": {},
       "dependencies": {
-        "added": {},
+        "added": {
+          "node_modules/@aws-sdk/client-bedrock-runtime": "3.1124.0",
+          "node_modules/@aws-sdk/client-bedrock-runtime/node_modules/@aws-sdk/token-providers": "3.1124.0",
+          "node_modules/@aws-sdk/eventstream-handler-node": "3.972.44",
+          "node_modules/@aws-sdk/middleware-eventstream": "3.972.40",
+          "node_modules/@aws-sdk/middleware-websocket": "3.972.70"
+        },
         "removed": {},
-        "changed": {}
+        "changed": {
+          "node_modules/@aws-sdk/core": {
+            "from": "3.977.9",
+            "to": "3.981.4"
+          },
+          "node_modules/@aws-sdk/types": {
+            "from": "3.974.5",
+            "to": "3.975.2"
+          },
+          "node_modules/@aws-sdk/xml-builder": {
+            "from": "3.972.40",
+            "to": "3.972.45"
+          },
+          "node_modules/@smithy/core": {
+            "from": "3.33.3",
+            "to": "3.42.1"
+          },
+          "node_modules/@smithy/fetch-http-handler": {
+            "from": "5.7.2",
+            "to": "5.8.1"
+          },
+          "node_modules/@smithy/signature-v4": {
+            "from": "5.7.3",
+            "to": "5.7.6"
+          },
+          "node_modules/@smithy/types": {
+            "from": "4.17.2",
+            "to": "4.21.0"
+          }
+        }
       },
       "inspect": {
-        "run_id": "48377463103",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48377463103",
-        "main_commit": "1b072233ce74a7c38b717402dd2d91af7e4771fa",
-        "live_code_sha256": "q+Oz1+B2st6795xw0zJVL+c1YujMZCDFAYpLrK0FnFI=",
-        "live_revision_id": "e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3",
-        "live_member_count": 6799,
-        "candidate_zip_sha256": "56f055acd14b5e0709b22a79c9ce1f165b11983db83122583bdaa5e13053d066",
-        "candidate_member_count": 6800,
-        "same": 222,
-        "changed": 1,
-        "added": 1,
+        "run_id": "49187725360",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49187725360",
+        "main_commit": "ec1451f6024a0c1d178b232ac3472efb6370601f",
+        "live_code_sha256": "h+Ub9tLDdaNXtGLPxIRL8k6pU7GCy76izDDJhmOKjhs=",
+        "live_revision_id": "58565765-9a04-46fb-bbf0-ad3ea83397f1",
+        "live_member_count": 6800,
+        "candidate_zip_sha256": "6bb9ae301012234f579ef7cbf76dd2ca952586ef43b930b8b57c93778a294de1",
+        "candidate_member_count": 7062,
+        "same": 221,
+        "changed": 3,
+        "added": 2,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
-          "candidate": 54
+          "candidate": 59
         },
-        "notes": "Sixteenth staging rebuild, for the partner webhook sender (#2311 \"Partner webhook sender\", merge 989b305, the new partner-webhook-sender.mjs) and its route in the entry file (#2313, merge 1b07223, index.mjs). Why: owner 2026-12-09, \"Build the webhook sender next\"; index.mjs is not an overlay member, so when told the route needs the entry file or the scheduled file (which is in the auto-deposit release lock) the owner said \"Use the main entry file with a rebuild\", then \"Merge 2311 when green\", \"Merge 2313 when green\", \"Run the staging inspect after 2313 merges\", \"Open the plan PR after the inspect\" and, after the inspect's collisions were reported, \"Yes, open the single reconcile plan PR\". main's partner-webhook-sender.mjs claims due partner events (SQL 187's aws_partner_api_events_claim), signs and posts each one to the partner's address and records the result (aws_partner_api_event_finish); index.mjs sends the scheduler's /scheduled/partner-webhook-send invocation to it before the /scheduled hand-off. The sender answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is true, and no schedule, signing secret or configuration flag exists in any environment, so this rebuild alone sends nothing. Inspect run 48377463103 (job 148566018133, main 1b07223, read-only, mutation false) read BLOCKED with four problems. Two are this section's members: index.mjs 718b57eb... -> ba1bc914... (SOURCE_RECONCILIATION_REQUIRED unlisted_change) and partner-webhook-sender.mjs bdd4f3a9... (unlisted_add); 1 changed, 1 added, 0 removed, 222 same, dependencies identical (54 live, 54 candidate, no delta), 6799 live and 6800 candidate members, candidate ZIP 56f055ac.... The live hash of index.mjs is the one the inspect printed and equals the bytes the twelfth production section accepted (main before #2313); each accepted hash is the sha256 of main's file at 1b07223, computed for this record and equal to the inspect's candidate hash. The other two problems were DEPLOYMENT_COLLISION listed_member_drifted for db-readonly-validate.mjs (live a3e16399..., the fifteenth section's accepted 56e4c631...) and providers/catalog.mjs (live d590d8f2..., accepted f9a2dd81...): the fifteenth section still listed them, its apply (run 47657803869) had not been recorded, and both files have moved on staging since. The inspect counted both among the 222 files whose live bytes equal the candidate's, and a3e16399... and d590d8f2... are the sha256 of main's files at 1b07223, so this section does not list them; the fifteenth section, with its apply recorded from that run's log, is history[14]. The live package the inspect read is CodeSha256 q+Oz1+B2... (RevisionId e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3), not the fifteenth apply's own lntIr/cc... (6796 members): staging moved between the two through other workstreams' runs, which this record does not trace. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 q+Oz1+B2st6795xw0zJVL+c1YujMZCDFAYpLrK0FnFI=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted, including any file main or staging moves before then); no webhook has been sent from any environment. No production section lists these bytes, so production does not have them. The apply needs the owner's exact phrase and re-reads the live package."
+        "notes": "Seventeenth staging rebuild, for Amazon Bedrock: the helper bedrock.mjs with its client @aws-sdk/client-bedrock-runtime 3.1124.0 (#2373 \"API: Bedrock helper for Ergo and Claude (not wired, nothing deployed)\", merge 85f77f8) and the owner-only test route in the entry file (#2374 \"API: owner-only Bedrock test route for Ergo and Claude (planning only)\", merge ec1451f: bedrock-test.mjs and index.mjs). Why: owner 2026-12-14, \"I want to use both Ergo and Claude\", then \"Yes, start the branch\", \"Merge 2373\", \"Add a test route that calls Ergo and Claude\", \"Merge 2374\", \"Yes\" to running this inspect and \"Yes\" to opening this plan PR. index.mjs is not an overlay member and a new dependency reaches a function only with a full-package rebuild. POST /functions/v1/bedrock-test answers only the platform owner (public.is_platform_owner()) and sends one short prompt to us.amazon.ergo-1.0 and us.anthropic.claude-sonnet-5-5 through Bedrock Converse; nothing is written. The API roles' inline policy BedrockErgoInvokeAccess (set by the owner in the console; read 2026-12-14) allows bedrock:InvokeModel and InvokeModelWithResponseStream on amazon.ergo-* and anthropic.claude-* foundation models and inference profiles. Inspect run 49187725360 (job 151315301021, main ec1451f, read-only, mutation false) read BLOCKED with 17 problems, all of them this section: index.mjs ba1bc914... -> 839ff063... (DEPLOYMENT_COLLISION live_mismatch: the sixteenth section still listed index.mjs with live 718b57eb...; ba1bc914... is the bytes that section applied), package.json d03dd31c... -> 5e72f69e... and package-lock.json 0f901adb... -> 787b4f83... (unlisted_change), bedrock.mjs b421f454... and bedrock-test.mjs eed66ae1... (unlisted_add), 5 dependency adds and 7 dependency version changes (the shared @aws-sdk and @smithy packages the Bedrock client's event-stream middlewares need, as #2373 described). 3 changed, 2 added, 0 removed, 221 same; dependencies 54 live, 59 candidate; 6800 live and 7062 candidate members; candidate ZIP 6bb9ae30.... Every hash and version here is the inspect's printed value; each candidate hash equals the sha256 of main's file at ec1451f and each live hash the sha256 of main's file at 33e10b9 (before #2373), both computed for this record. The live package the inspect read is CodeSha256 h+Ub9tLD... (RevisionId 58565765-9a04-46fb-bbf0-ad3ea83397f1), not the sixteenth apply's own VvBVrNFL...: staging moved between the two through other runs, which this record does not trace; the inspect found no difference outside this section. The sixteenth section, with its apply record unchanged, is history[15]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 h+Ub9tLDdaNXtGLPxIRL8k6pU7GCy76izDDJhmOKjhs=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); no Bedrock call has been made from any environment, so model access (including Anthropic's first-use form), the Lambda's network path to Bedrock (VPC with a NAT gateway, no bedrock-runtime endpoint) and the role permissions are untested. No production section lists these bytes, so production does not have them. The apply needs the owner's exact phrase and re-reads the live package."
       },
       "history": [
         {
@@ -1505,27 +1549,65 @@
             ],
             "notes": "Fifteenth staging rebuild (the Check Alt tenant FI key API, #2218, and the DB validator SQL 180 trigger fix, #2221). Recorded late, on 2026-12-09, by the sixteenth section's plan from the log of apply run 47657803869 (job 146108169518, every step success) and from nothing else: the section stood as accepted with no apply record until the sixteenth inspect (48377463103) read DEPLOYMENT_COLLISION listed_member_drifted against it, and the owner then said \"Yes, open the single reconcile plan PR\". The owner's words for the apply itself were given to the workstream that ran it and are not quoted here; the run's inputs were mode apply, approved_commit fe1144634 (main), expected_live_code_sha256 V3vw4FDT... (inspect 47650663042) and the phrase DEPLOY FULL API PACKAGE TO STAGING, which the workflow takes exactly. The job's own inspect step read READY for the nine listed members (8 changed, 1 added, 0 removed; live RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33, 6795 live members, candidate 967b48af..., 6796 candidate members) and took the lease of workstream github-staging-rebuild-47657803869 (acquired 2026-12-06T13:56:07.918Z). The receipt-gated writer consumed the receipt (MAC a59eb61639563d649f08c9f762b798e2b79605ec72d531348fc72661d0815be7); its immediately_before fingerprint read V3vw4FDT... (RevisionId 57772ff0-6b9f-42b6-a158-e6bcfbb48c33), the same as its before fingerprint; its update returned CodeSha256 lntIr/cc... with RevisionId 1afa7411-7dc9-41d5-82a9-0f550d6c376e while LastUpdateStatus was InProgress, and its after fingerprint read lntIr/cc... with RevisionId 0f5bc0a6-fea1-4f9e-bf52-e6f76e7a6e1e, the one this record keeps. variables_sha256 was fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 lntIr/cc..., RevisionId 0f5bc0a6-fea1-4f9e-bf52-e6f76e7a6e1e, 6796 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. The next inspect (47873372553, 2026-12-07, main 030da84f3, read-only) read this same package (lntIr/cc..., 6796 members). Not verified by this record: nothing about the tenant FI key feature in use; the live package has since moved on through other runs (the sixteenth inspect read CodeSha256 q+Oz1+B2..., 6799 members), which this record does not trace."
           }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "index.mjs": {
+              "live_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b",
+              "accepted_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e"
+            }
+          },
+          "added": {
+            "partner-webhook-sender.mjs": "bdd4f3a9bcd84c590ecd37789a51d6a1015deef7944b9529938806badf585770"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "48377463103",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48377463103",
+            "main_commit": "1b072233ce74a7c38b717402dd2d91af7e4771fa",
+            "live_code_sha256": "q+Oz1+B2st6795xw0zJVL+c1YujMZCDFAYpLrK0FnFI=",
+            "live_revision_id": "e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3",
+            "live_member_count": 6799,
+            "candidate_zip_sha256": "56f055acd14b5e0709b22a79c9ce1f165b11983db83122583bdaa5e13053d066",
+            "candidate_member_count": 6800,
+            "same": 222,
+            "changed": 1,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "notes": "Sixteenth staging rebuild, for the partner webhook sender (#2311 \"Partner webhook sender\", merge 989b305, the new partner-webhook-sender.mjs) and its route in the entry file (#2313, merge 1b07223, index.mjs). Why: owner 2026-12-09, \"Build the webhook sender next\"; index.mjs is not an overlay member, so when told the route needs the entry file or the scheduled file (which is in the auto-deposit release lock) the owner said \"Use the main entry file with a rebuild\", then \"Merge 2311 when green\", \"Merge 2313 when green\", \"Run the staging inspect after 2313 merges\", \"Open the plan PR after the inspect\" and, after the inspect's collisions were reported, \"Yes, open the single reconcile plan PR\". main's partner-webhook-sender.mjs claims due partner events (SQL 187's aws_partner_api_events_claim), signs and posts each one to the partner's address and records the result (aws_partner_api_event_finish); index.mjs sends the scheduler's /scheduled/partner-webhook-send invocation to it before the /scheduled hand-off. The sender answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is true, and no schedule, signing secret or configuration flag exists in any environment, so this rebuild alone sends nothing. Inspect run 48377463103 (job 148566018133, main 1b07223, read-only, mutation false) read BLOCKED with four problems. Two are this section's members: index.mjs 718b57eb... -> ba1bc914... (SOURCE_RECONCILIATION_REQUIRED unlisted_change) and partner-webhook-sender.mjs bdd4f3a9... (unlisted_add); 1 changed, 1 added, 0 removed, 222 same, dependencies identical (54 live, 54 candidate, no delta), 6799 live and 6800 candidate members, candidate ZIP 56f055ac.... The live hash of index.mjs is the one the inspect printed and equals the bytes the twelfth production section accepted (main before #2313); each accepted hash is the sha256 of main's file at 1b07223, computed for this record and equal to the inspect's candidate hash. The other two problems were DEPLOYMENT_COLLISION listed_member_drifted for db-readonly-validate.mjs (live a3e16399..., the fifteenth section's accepted 56e4c631...) and providers/catalog.mjs (live d590d8f2..., accepted f9a2dd81...): the fifteenth section still listed them, its apply (run 47657803869) had not been recorded, and both files have moved on staging since. The inspect counted both among the 222 files whose live bytes equal the candidate's, and a3e16399... and d590d8f2... are the sha256 of main's files at 1b07223, so this section does not list them; the fifteenth section, with its apply recorded from that run's log, is history[14]. The live package the inspect read is CodeSha256 q+Oz1+B2... (RevisionId e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3), not the fifteenth apply's own lntIr/cc... (6796 members): staging moved between the two through other workstreams' runs, which this record does not trace. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 q+Oz1+B2st6795xw0zJVL+c1YujMZCDFAYpLrK0FnFI=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted, including any file main or staging moves before then); no webhook has been sent from any environment. No production section lists these bytes, so production does not have them. The apply needs the owner's exact phrase and re-reads the live package."
+          },
+          "applied": {
+            "run_id": "48383258836",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48383258836",
+            "main_commit": "3423be32e979541f433630c430c0115950f232d4",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "q+Oz1+B2st6795xw0zJVL+c1YujMZCDFAYpLrK0FnFI=",
+            "revision_id_before": "e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3",
+            "code_sha256_after": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
+            "revision_id_after": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
+            "candidate_zip_sha256": "56f055acd14b5e0709b22a79c9ce1f165b11983db83122583bdaa5e13053d066",
+            "applied_at": "2026-12-09T19:13:42.456Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Sixteenth staging rebuild (the partner webhook sender, #2311 and #2313), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-09) from main 3423be32e (the merged plan #2314), with expected_live_code_sha256 q+Oz1+B2... (inspect 48377463103). Apply run 48383258836 (job 148586747425): every step success. The job's own inspect step read READY (1 changed: index.mjs; 1 added: partner-webhook-sender.mjs; live CodeSha256 q+Oz1+B2..., 6799 live members, candidate 56f055ac..., 6800 candidate members) and took the lease of workstream github-staging-rebuild-48383258836 (acquired 2026-12-09T19:13:40.618Z). The receipt-gated writer consumed the receipt (MAC 6d2cb6bd9007c99496e5723004cfe02dd9d9c66ef3569618bb0d5494e6841c17); its immediately_before fingerprint read q+Oz1+B2... (RevisionId e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3), the same as its before fingerprint; its update returned CodeSha256 VvBVrNFL... with RevisionId 85e61a41-a409-4b99-809d-6906be45b436 while LastUpdateStatus was InProgress, and its after fingerprint read VvBVrNFL... with RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, the one this record keeps. variables_sha256 was fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 VvBVrNFL... (the base64 of the candidate ZIP's sha256 56f055ac...), 6800 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Not verified by this record: the sender has not been invoked on staging; it stays off (no AWS_PARTNER_WEBHOOK_SENDER_ENABLED, no signing secret, no schedule), so no webhook has been sent; the partner API smoke was not re-run against the new package."
+          }
         }
-      ],
-      "applied": {
-        "run_id": "48383258836",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48383258836",
-        "main_commit": "3423be32e979541f433630c430c0115950f232d4",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "q+Oz1+B2st6795xw0zJVL+c1YujMZCDFAYpLrK0FnFI=",
-        "revision_id_before": "e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3",
-        "code_sha256_after": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
-        "revision_id_after": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
-        "candidate_zip_sha256": "56f055acd14b5e0709b22a79c9ce1f165b11983db83122583bdaa5e13053d066",
-        "applied_at": "2026-12-09T19:13:42.456Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "notes": "Sixteenth staging rebuild (the partner webhook sender, #2311 and #2313), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-09) from main 3423be32e (the merged plan #2314), with expected_live_code_sha256 q+Oz1+B2... (inspect 48377463103). Apply run 48383258836 (job 148586747425): every step success. The job's own inspect step read READY (1 changed: index.mjs; 1 added: partner-webhook-sender.mjs; live CodeSha256 q+Oz1+B2..., 6799 live members, candidate 56f055ac..., 6800 candidate members) and took the lease of workstream github-staging-rebuild-48383258836 (acquired 2026-12-09T19:13:40.618Z). The receipt-gated writer consumed the receipt (MAC 6d2cb6bd9007c99496e5723004cfe02dd9d9c66ef3569618bb0d5494e6841c17); its immediately_before fingerprint read q+Oz1+B2... (RevisionId e7f4ba3d-54e1-4ee5-887a-f6e2118b4ec3), the same as its before fingerprint; its update returned CodeSha256 VvBVrNFL... with RevisionId 85e61a41-a409-4b99-809d-6906be45b436 while LastUpdateStatus was InProgress, and its after fingerprint read VvBVrNFL... with RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, the one this record keeps. variables_sha256 was fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 VvBVrNFL... (the base64 of the candidate ZIP's sha256 56f055ac...), 6800 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Not verified by this record: the sender has not been invoked on staging; it stays off (no AWS_PARTNER_WEBHOOK_SENDER_ENABLED, no signing secret, no schedule), so no webhook has been sent; the partner API smoke was not re-run against the new package."
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
