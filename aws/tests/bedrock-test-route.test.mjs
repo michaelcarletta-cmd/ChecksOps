@@ -168,9 +168,14 @@ test('the route is planning only: index.mjs moves from the applied rebuild bytes
   assert.equal(entry.operation, 'replace');
   assert.equal(entry.accepted_sha256, crypto.createHash('sha256').update(read('aws/functions/api/index.mjs')).digest('hex'));
   const plan = JSON.parse(read('ops/deployment-guard/lambda-rebuild-plan.json'));
-  for (const environment of ['staging', 'production']) {
-    assert.equal(plan.environments[environment].status, 'applied', environment);
-    assert.equal(plan.environments[environment].members['index.mjs'].accepted_sha256, entry.live_sha256, environment);
+  // The bytes the sixteenth staging section (apply 48383258836) and the partner webhook production section (apply
+  // 48590589163) put live.
+  for (const [environment, applyRun] of [['staging', '48383258836'], ['production', '48590589163']]) {
+    const row = plan.environments[environment];
+    const applied = [row, ...row.history].find((section) => section.applied?.run_id === applyRun);
+    assert.ok(applied, `${environment} apply ${applyRun}`);
+    assert.equal(applied.status, 'applied', environment);
+    assert.equal(applied.members['index.mjs'].accepted_sha256, entry.live_sha256, environment);
   }
   assert.ok(JSON.parse(read('ops/deployment-guard/production-api-overlay-plan.json')).do_not_overlay.includes('index.mjs'));
   assert.equal(read('aws/functions/api/app-services.mjs').toString().includes('bedrock'), false);

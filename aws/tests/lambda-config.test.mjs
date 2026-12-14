@@ -950,8 +950,9 @@ test('the committed plan records the partner webhook sender flags on in staging 
   for (const evidence of ['Should I merge PR 2320 now?', '48415255004', '148703620405', '66ea38d7d99ae1b247caecb492913f56ac89369b8cae2b0a29954e06fd868630', '48 variables', 'Not verified by this record', 'Production is not touched']) {
     assert.ok(row.applied.notes.includes(evidence), evidence);
   }
-  // The live package is the one the sixteenth staging rebuild's apply recorded.
-  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  // The live package is the one the sixteenth staging rebuild's apply recorded (history[15] since the seventeenth section,
+  // inspect 49187725360).
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging.history[15];
   assert.equal(rebuild.applied.run_id, '48383258836');
   assert.equal(row.inspect.live_code_sha256, rebuild.applied.code_sha256_after);
   assert.equal(row.inspect.live_revision_id, rebuild.applied.revision_id_after);
