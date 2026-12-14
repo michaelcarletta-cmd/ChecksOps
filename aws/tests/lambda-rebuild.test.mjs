@@ -374,7 +374,21 @@ const verifyKeyBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the verify-own-FI-key plan's accepted bytes`);
   return entry.live_sha256;
 };
-const verifyKeyRowPre = (row) => {
+// (Production record, 2026-12-14: the verify-own-FI-key row was applied by production run 49350596347; it now expects the
+// applied bytes and names the applied record. verifyKeyRecordRowPre reads it as planned (the planning manifest, expecting its
+// live bytes); verifyKeyRowPre applies it first.)
+const VERIFY_KEY_APPLIED_MANIFEST = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-applied-manifest-2026-12-14.json';
+const VERIFY_KEY_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VERIFY_KEY_APPLIED_MANIFEST), 'utf8'));
+const verifyKeyRecordRowPre = (row) => {
+  if (!row || row.manifest !== VERIFY_KEY_APPLIED_MANIFEST) return row;
+  const found = Object.entries(VERIFY_KEY_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a verify-own-FI-key applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const verifyKeyRowPre = (row0) => {
+  const row = verifyKeyRecordRowPre(row0);
   if (!row || row.manifest !== VERIFY_KEY_MANIFEST) return row;
   const found = Object.entries(VERIFY_KEY.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a verify-own-FI-key row names its manifest entry');
