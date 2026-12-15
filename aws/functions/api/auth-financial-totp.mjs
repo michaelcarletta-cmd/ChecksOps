@@ -681,6 +681,9 @@ const resolveLoginSessionBinding = async ({ claims, spoof }) => {
  * admin-reset-totp also requires it to be recent.
  * So does a company's opt-in to automatic check deposits (deposit.auto_optin,
  * auto-deposit-optin.mjs); SQL 195's setter requires it to be recent.
+ * So does turning automatic payout on for one check (payout.auto_arm,
+ * check-auto-payout.mjs), bound to the check's company; SQL 196's setter requires
+ * it to be recent and the route requires it to be this login's.
  */
 const resolveWalletFundStepUpBinding = async ({ client, mapping, claims, body, spoof }, boundActionKey = null) => {
   const { TENANT_MEMBERSHIP_SQL } = await import('./identity.mjs');
@@ -713,6 +716,13 @@ export const PLATFORM_CHECKALT_REVEAL_TOTP_ACTION = 'platform.checkalt_bank_reve
  * aws/tests/auto-deposit-optin.test.mjs asserts the two are equal.
  */
 export const AUTO_DEPOSIT_OPTIN_TOTP_ACTION = 'deposit.auto_optin';
+
+/**
+ * The action key of turning automatic payout on for one check (SQL 196's setter requires it of the
+ * step-up row). Kept here rather than imported from check-auto-payout.mjs, for the same reason as the
+ * keys above. aws/tests/check-auto-payout.test.mjs asserts the two are equal.
+ */
+export const CHECK_AUTO_PAYOUT_TOTP_ACTION = 'payout.auto_arm';
 
 /**
  * The platform owner's CheckAlt bank-details reveal (providers/onboarding/checkalt-reveal.mjs): bound
@@ -767,6 +777,12 @@ export const resolveFinancialStepUpBinding = async ({ client, mapping, claims, b
   // member of the company. The setter itself requires the row to be recent (900 seconds).
   if (actionKey === AUTO_DEPOSIT_OPTIN_TOTP_ACTION) {
     return resolveWalletFundStepUpBinding({ client, mapping, claims, body, spoof }, AUTO_DEPOSIT_OPTIN_TOTP_ACTION);
+  }
+  // Turning automatic payout on for one check (SQL 196): the same tenant + login binding, the tenant
+  // being the check's company; any member of it. The setter requires the row to be recent (900
+  // seconds) and to belong to that company; the route passes only a row of this login.
+  if (actionKey === CHECK_AUTO_PAYOUT_TOTP_ACTION) {
+    return resolveWalletFundStepUpBinding({ client, mapping, claims, body, spoof }, CHECK_AUTO_PAYOUT_TOTP_ACTION);
   }
   if (actionKey === PLATFORM_CHECKALT_REVEAL_TOTP_ACTION) {
     return resolvePlatformCheckAltRevealBinding({ client, claims, body, spoof });

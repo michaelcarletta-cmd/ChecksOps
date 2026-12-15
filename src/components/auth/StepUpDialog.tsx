@@ -25,6 +25,7 @@ import {
   type AwsTotpAssociation,
 } from "@/lib/awsMfa";
 import { AUTO_DEPOSIT_OPTIN_TOTP_ACTION } from "@/lib/autoDepositOptin";
+import { CHECK_AUTO_PAYOUT_TOTP_ACTION } from "@/lib/checkAutoPayout";
 import { isCheckBoundAction } from "@/lib/financialStepUp";
 import { TOTP_BOUNDARY_MESSAGE, normalizeTotpCode, totpUserFailureMessage } from "@/lib/totpCode";
 import { resolveTotpOtpauthUri, totpQrDataUrl } from "@/lib/totpQr";
@@ -226,12 +227,14 @@ export function StepUpDialog({ request, onResolved, onFactorsChanged }: Props) {
             request?.actionKey === "wallet.fund" ||
             request?.actionKey === "team.reset_totp" ||
             request?.actionKey === AUTO_DEPOSIT_OPTIN_TOTP_ACTION ||
+            request?.actionKey === CHECK_AUTO_PAYOUT_TOTP_ACTION ||
             request?.actionKey === LOGIN_MFA_ACTION ||
             isCheckBoundAction(request?.actionKey)
           ) {
             // Setup checks the code without using it up, so the same code also
-            // records this login's funding, Check Alt, teammate-reset or
-            // automatic-deposit opt-in confirmation on the server.
+            // records this login's funding, Check Alt, teammate-reset,
+            // automatic-deposit opt-in or automatic-payout confirmation on
+            // the server.
             const stepped = await stepUpAwsTotp({
               code: normalized.code,
               actionKey: request.actionKey,
@@ -252,7 +255,8 @@ export function StepUpDialog({ request, onResolved, onFactorsChanged }: Props) {
         await onFactorsChanged();
         toast({
           title: "Verified",
-          description: request?.actionKey === AUTO_DEPOSIT_OPTIN_TOTP_ACTION
+          description: request?.actionKey === CHECK_AUTO_PAYOUT_TOTP_ACTION
+            || request?.actionKey === AUTO_DEPOSIT_OPTIN_TOTP_ACTION
             ? "Your code was accepted."
             : request?.actionKey === "wallet.fund"
             || request?.actionKey === LOGIN_MFA_ACTION
