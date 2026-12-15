@@ -563,7 +563,21 @@ const reminderRouteBefore = (name, onMain) => {
 // live_sha256, else main's); the sections keep the hashes they recorded as evidence.
 const DRY_RUN_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json';
 const DRY_RUN_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, DRY_RUN_ROUTE_MANIFEST), 'utf8'));
-const dryRunRouteBefore = (name, onMain) => {
+// Auto-payout dry run (2026-12-15, planning only): index.mjs REPLACEs the bytes the auto-deposit dry run route plan accepted
+// (applied by the twentieth staging section) to route the scheduler-direct job auto-payout-dry-run. index.mjs is not an
+// overlay member; no rebuild section lists the new bytes yet. payoutDryRunRouteBefore is a file's bytes before that plan
+// (its live_sha256, else main's). It is the newest plan that moves index.mjs, so dryRunRouteBefore reads it back first.
+const PAYOUT_DRY_RUN_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-payout-dry-run-route-manifest-2026-12-15.json';
+const PAYOUT_DRY_RUN_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAYOUT_DRY_RUN_ROUTE_MANIFEST), 'utf8'));
+const payoutDryRunRouteBefore = (name, onMain) => {
+  const entry = PAYOUT_DRY_RUN_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-payout dry run route plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const dryRunRouteBefore = (name, onMain0) => {
+  // (The auto-payout dry run route plan, which came later, is read back first.)
+  const onMain = payoutDryRunRouteBefore(name, onMain0);
   const entry = DRY_RUN_ROUTE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit dry run route plan's accepted bytes`);
@@ -3640,10 +3654,15 @@ test('the staging history keeps the twentieth section (inspect 49437482411, appl
   // run route manifest's live_sha256). The nineteenth section did not touch index.mjs.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (auto-deposit-dry-run.mjs moved on with the listed-companies plan, the twenty-first section: onMain reads through it.)
-  const onMain = (name) => dryRunTenantsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
+  // (index.mjs moved on with the auto-payout dry run route plan, 2026-12-15, planning only: onMain reads through it too.)
+  const mainNow = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  const onMain = (name) => dryRunTenantsBefore(name, payoutDryRunRouteBefore(name, mainNow(name)));
   assert.equal(section.members['index.mjs'].accepted_sha256, onMain('index.mjs'));
   assert.equal(section.added['auto-deposit-dry-run.mjs'], onMain('auto-deposit-dry-run.mjs'));
-  assert.equal(section.members['index.mjs'].live_sha256, dryRunRouteBefore('index.mjs', onMain('index.mjs')));
+  assert.equal(section.members['index.mjs'].live_sha256, dryRunRouteBefore('index.mjs', mainNow('index.mjs')));
+  assert.equal(PAYOUT_DRY_RUN_ROUTE.deploy_authorized, false);
+  assert.equal(PAYOUT_DRY_RUN_ROUTE.members['index.mjs'].previous_manifest, DRY_RUN_ROUTE_MANIFEST);
+  assert.equal(PAYOUT_DRY_RUN_ROUTE.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
   assert.equal(section.members['index.mjs'].live_sha256, eighteenth.members['index.mjs'].accepted_sha256);
   assert.equal(nineteenth.members['index.mjs'], undefined);
   assert.notEqual(section.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);

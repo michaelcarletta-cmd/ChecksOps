@@ -595,6 +595,20 @@ export const handler = async (event) => {
     }
   }
 
+  // Auto-payout dry run (auto-payout-dry-run.mjs): EventBridge Scheduler direct invocation of job
+  // 'auto-payout-dry-run' only. Read-only: it reports what the automatic stakeholder payout would pay and moves nothing.
+  if (path === '/scheduled/auto-payout-dry-run') {
+    const { handleAutoPayoutDryRunJob, isAutoPayoutDryRunInvocation } = await import('./auto-payout-dry-run.mjs');
+    if (isAutoPayoutDryRunInvocation(event)) {
+      const report = await handleAutoPayoutDryRunJob(event);
+      return json(report.statusCode || (report.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...report,
+      });
+    }
+  }
+
   // Daily endorsement reminders (endorsement-reminder-sender.mjs): EventBridge Scheduler direct invocation of job
   // 'endorsement-reminders' only.
   if (path === '/scheduled/endorsement-reminders') {
