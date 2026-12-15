@@ -3123,14 +3123,32 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-test('the staging plan section accepts inspect run 49570309367: the automatic check deposits opt-in API and SQL 195 validator rebuild (3 changed, 1 added, 0 removed, no dependency change)', () => {
+test('the staging plan section accepts inspect run 49570309367 and records apply 49574604454: the automatic check deposits opt-in API and SQL 195 validator rebuild (3 changed, 1 added, 0 removed, no dependency change)', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
   const twentySecond = staging.history[21];
   const thirteenth = staging.history[12];
-  // Accepted, not applied: the apply needs the owner's exact phrase for that run.
-  assert.equal(staging.status, 'accepted');
-  assert.equal(staging.applied, undefined);
+  // Applied 2026-12-15 (run 49574604454, job 152649104135) on the owner's "DEPLOY FULL API PACKAGE TO STAGING". The staging
+  // acceptance is the guarded apply and its verification.
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '49574604454');
+  assert.equal(staging.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49574604454');
+  assert.equal(staging.applied.main_commit, 'daca822cbb1f70ec3a9a5ed4f9394a373167192b');
+  assert.equal(staging.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO STAGING');
+  assert.equal(staging.applied.code_sha256_before, staging.inspect.live_code_sha256);
+  assert.equal(staging.applied.revision_id_before, staging.inspect.live_revision_id);
+  assert.equal(staging.applied.candidate_zip_sha256, staging.inspect.candidate_zip_sha256);
+  assert.equal(staging.applied.code_sha256_after, '+jSFxTRClBbuSBMBW3fbRdavllXa1PINP0CdZKW4/IU=');
+  assert.equal(staging.applied.revision_id_after, '5f7d7092-89ed-401f-a205-9d5407666621');
+  assert.equal(staging.applied.applied_at, '2026-12-15T15:21:22.086Z');
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.deepEqual(staging.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: the live package is the candidate ZIP.
+  assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), staging.applied.candidate_zip_sha256);
+  // /db-readonly-validate answered 200 again with this apply; the notes keep the cause as inferred.
+  for (const evidence of ['#2433', '#2430', '#2432', 'Then deploy the opt-in card to staging', 'Merge plan PR when green', 'daca822', '1522723', '152649104135', 'github-staging-rebuild-49574604454', 'cc31d9c001b51635ea66f7664574371b7f6f7408aa699f508d64c0ebfd4a21f9', 'be555310-ad58-4937-9f5d-92f07f1e81f7', '718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9', '7065 members', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'turned green with this apply', 'consistent with the inferred trigger-count cause', '49574825233', '49574947533', 'index-CY8P1F2E.js', 'not in the run log', 'Not verified by this record', 'not verified by this record']) {
+    assert.ok(staging.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(staging.history.length, 22);
   assert.equal(twentySecond.inspect.run_id, '49507335695');
   assert.equal(twentySecond.applied.run_id, '49535596847');
