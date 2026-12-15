@@ -26,7 +26,7 @@ import {
 } from "@/lib/awsMfa";
 import { AUTO_DEPOSIT_OPTIN_TOTP_ACTION } from "@/lib/autoDepositOptin";
 import { CHECK_AUTO_PAYOUT_TOTP_ACTION } from "@/lib/checkAutoPayout";
-import { isCheckBoundAction } from "@/lib/financialStepUp";
+import { AUTO_DEPOSIT_CHECK_ACTION, isCheckBoundAction } from "@/lib/financialStepUp";
 import { TOTP_BOUNDARY_MESSAGE, normalizeTotpCode, totpUserFailureMessage } from "@/lib/totpCode";
 import { resolveTotpOtpauthUri, totpQrDataUrl } from "@/lib/totpQr";
 import { TotpQrDisplay } from "@/components/auth/TotpQrDisplay";
@@ -255,7 +255,8 @@ export function StepUpDialog({ request, onResolved, onFactorsChanged }: Props) {
         await onFactorsChanged();
         toast({
           title: "Verified",
-          description: request?.actionKey === CHECK_AUTO_PAYOUT_TOTP_ACTION
+          description: request?.actionKey === AUTO_DEPOSIT_CHECK_ACTION
+            || request?.actionKey === CHECK_AUTO_PAYOUT_TOTP_ACTION
             || request?.actionKey === AUTO_DEPOSIT_OPTIN_TOTP_ACTION
             ? "Your code was accepted."
             : request?.actionKey === "wallet.fund"
