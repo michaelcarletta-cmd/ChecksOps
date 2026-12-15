@@ -121,6 +121,8 @@ export default function AdminTenants() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Tenant | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  // The signed-in platform owner's application user ID, shown so a reviewed schedule can name its actor.
+  const [ownUserId, setOwnUserId] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -129,6 +131,7 @@ export default function AdminTenants() {
       const userId = session?.user?.id;
       // Prefer application UUID (matches is_master_owner()); email is secondary.
       setAuthorized(isPlatformOwner(email, userId));
+      setOwnUserId(userId || "");
       setAuthChecked(true);
     })();
   }, []);
@@ -231,6 +234,16 @@ export default function AdminTenants() {
           badge="Administration"
           icon={<Building2 className="h-4 w-4 text-primary" />}
         />
+
+        {ownUserId && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Your user ID</span>
+            <code className="font-mono text-foreground">{ownUserId}</code>
+            <Button variant="outline" size="icon" className="h-7 w-7" aria-label="Copy your user ID" onClick={() => { navigator.clipboard.writeText(ownUserId); toast({ title: "Copied" }); }}>
+              <Copy className="w-3 h-3" />
+            </Button>
+          </div>
+        )}
 
         <Tabs
           value={activeTab}
@@ -549,6 +562,16 @@ function CompanyTab({ tenant, onUpdated }: { tenant: Tenant; onUpdated: (t: Tena
             </p>
           </div>
           <Switch checked={isTest} onCheckedChange={setIsTest} />
+        </div>
+        <div className="space-y-2">
+          <Label>Company ID</Label>
+          <div className="flex gap-2">
+            <Input value={tenant.id} readOnly className="font-mono" aria-label="Company ID" />
+            <Button variant="outline" size="icon" aria-label="Copy company ID" onClick={() => { navigator.clipboard.writeText(tenant.id); toast({ title: "Copied" }); }}>
+              <Copy className="w-4 h-4" />
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Permanent. Identifies this company in schedules and support requests.</p>
         </div>
         {tenant.partner_code && (
           <div className="space-y-2">
