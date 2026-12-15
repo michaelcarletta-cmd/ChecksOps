@@ -1,0 +1,69 @@
+{
+  "id": "sql195-tenant-auto-deposit-optin-production-apply",
+  "migration": "sql195",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/195_tenant_auto_deposit_optin.sql",
+  "migration_id": "195_tenant_auto_deposit_optin",
+  "staging_pin_commit": "410cf4aac0303cf36453e5428796cdd62731567c",
+  "source_sha256": "b3176e35415cb2c9fb1aa339d9895291769a15eed61b4c1d73814e340e82f655",
+  "function_identities": [
+    "public.aws_tenant_auto_deposit_optin_audit_row()",
+    "public.aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+    "public.aws_tenant_auto_deposit_optin(uuid)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+  "authorization_phrase": "APPLY_TENANT_AUTO_DEPOSIT_OPTIN",
+  "predecessors": [
+    "sql97",
+    "sql106"
+  ],
+  "order_note": "After SQL 97 and SQL 106, both applied to production on 2026-10-21 (owner 2026-12-15: a scheduled job with no signed-in user is to submit check deposits for the companies that opted in; no dollar limit per check, a temporary rollout to two companies, every member of an opted-in company benefits, a kill switch must exist). SQL 195 is the database side of a company's one-time opt-in to automatic check deposits. It creates two tables, public.tenant_auto_deposit_optins (one row per company: enabled, who turned it on, when and with which public.financial_stepup_log row, who turned it off; a foreign key to tenants ON DELETE CASCADE and one to financial_stepup_log) and the append-only public.tenant_auto_deposit_optin_audit, both with ROW LEVEL SECURITY on, one SELECT policy TO authenticated (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)) and SELECT only for checksops and authenticated; the trigger aws_tenant_auto_deposit_optin_audit on the first; and three SECURITY DEFINER functions (search_path = public, row_security = off): public.aws_tenant_auto_deposit_optin_audit_row() (the trigger function, EXECUTE for the owner only), public.aws_set_tenant_auto_deposit_optin(uuid, boolean) (any member of the company, the role ignored as in SQL 90; turning on needs the caller's own financial_stepup_log row for the company with action_key deposit.auto_optin, factor totp and source app_financial_totp from the last 900 seconds; turning off needs none and is also open to the platform owner, who cannot turn it on) and public.aws_tenant_auto_deposit_optin(uuid) (the flag, false with no row), the last two with EXECUTE for checksops, authenticated and the owner. The file refuses (55000) sql195_prerequisite_missing, sql195_definer_cannot_read and sql195_unexpected_table; the engine refuses on prerequisites_present, predecessors_applied (SQL 97: only the server writes an app_financial_totp step-up row; SQL 106: the step-up log is append-only), functions_owned_by_login, function_acl_replaceable, the created tables absent or as intended and definer_can_write_relations (tenants, tenant_users, financial_stepup_log). No change to any existing table, column, constraint, policy, RLS setting, grant, trigger, function or row. Expected pre-state in both environments: both tables, both policies, the trigger and the three functions absent (release sql195 v1: 6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce, releaseStateHash('sql195', {})). The action key deposit.auto_optin is not in the API's step-up allow-list yet, so nobody can turn an opt-in on until a later, separate API change; the scheduled job, its schedule, its switch and the two-company rollout list are separate reviewed steps; no API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql195-tenant-auto-deposit-optin",
+    "one_shot_migration": "sql195",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-195-apply.md",
+    "tests": [
+      "aws/tests/release-sql195-executor.test.mjs",
+      "aws/tests/release-sql195-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql195-tenant-auto-deposit-optin-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 195: sql195-tenant-auto-deposit-optin-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql195-tenant-auto-deposit-optin); production-sql-one-shot.mjs --migration sql195. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two tables with their columns, constraints, indexes, policies and grants, the trigger, and the three functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 195 yet. Expected: prerequisites_missing [], predecessors { sql97: true, sql106: true }, both tables, both policies, the trigger and the three functions absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql195: 6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce (releaseStateHash('sql195', {}), read back on PostgreSQL 16 by aws/tests/release-sql195-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a table, policy, trigger or function present), prerequisites_missing is not [], a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+    "note": "public.tenant_auto_deposit_optins and public.tenant_auto_deposit_optin_audit as the file creates them (ROW LEVEL SECURITY on, not forced; one SELECT policy each TO authenticated; SELECT only for checksops and authenticated), the trigger aws_tenant_auto_deposit_optin_audit AFTER INSERT OR DELETE OR UPDATE on the first, and aws_tenant_auto_deposit_optin_audit_row() RETURNS trigger (EXECUTE the owner), aws_set_tenant_auto_deposit_optin(uuid, boolean) RETURNS jsonb and aws_tenant_auto_deposit_optin(uuid) RETURNS boolean (EXECUTE checksops, authenticated and the owner), all SECURITY DEFINER, search_path public, row_security off, owned by the applying login. No change to any existing table, column, constraint, policy, RLS setting, grant, trigger or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql195', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 195 (choice sql195-tenant-auto-deposit-optin) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql195-tenant-auto-deposit-optin-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
