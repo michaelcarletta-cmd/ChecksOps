@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AlertTriangle, CheckCircle2, Send, Building2, Loader2, RefreshCw, Zap, Clock, History, ShieldAlert, ShieldCheck, Wallet, Banknote } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Send, Building2, Loader2, RefreshCw, Clock, History, ShieldAlert, ShieldCheck, Wallet, Banknote } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { CheckStakeholdersManager } from "./CheckStakeholdersManager";
@@ -113,7 +113,7 @@ export function DisbursementConsole({
   const [pctDrafts, setPctDrafts] = useState<Record<string, string>>({});
   const [deliverySpeed, setDeliverySpeed] = useState<"next_day" | "same_day" | "external">("next_day");
   const SPEED_FEES: Record<string, number> = { next_day: 0.75, same_day: 1.00, external: 0.00 };
-  const SPEED_LABELS: Record<string, string> = { next_day: "Next Day", same_day: "Same Day", external: "External / Manual" };
+  const SPEED_LABELS: Record<string, string> = { next_day: "Disbursement", same_day: "Same Day", external: "External / Manual" };
   const [adminOverride, setAdminOverride] = useState(false);
   const { isAdmin } = usePermissions();
   // Moov is the disbursement rail.
@@ -526,7 +526,7 @@ export function DisbursementConsole({
         const acct = (accounts as any[]).find((a) => a.id === split.stakeholder_account_id);
         // A vendor payee is paid to its ChecksOps wallet only; there is no account to record against.
         if (acct?.vendor_tenant_id) {
-          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps wallet only. Choose Next Day or Same Day.`);
+          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps wallet only. Choose Disbursement.`);
         }
         if (!acct?.partner_tenant_id) return split;
         if (!acct.external_stakeholder_account_id) {
@@ -774,16 +774,16 @@ export function DisbursementConsole({
           </div>
         )}
 
-        {/* Delivery Speed Selector */}
+        {/* How to pay */}
 
         <div className="space-y-3 pt-2 border-t">
           <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-            <Clock className="h-3 w-3" /> Delivery Speed
+            <Send className="h-3 w-3" /> How to pay
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Delivery speed">
+          {/* One $0.75 Disbursement, no Same Day or Next Day choice (owner 2026-12-15). It is sent at the next-day speed. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="How to pay">
             {([
-              { value: "next_day", label: "Next Day", fee: 0.75, Icon: Clock, iconClass: "" },
-              { value: "same_day", label: "Same Day", fee: 1.00, Icon: Zap, iconClass: "text-blue-500" },
+              { value: "next_day", label: "Disbursement", fee: 0.75, Icon: Send, iconClass: "" },
               { value: "external", label: "External / Manual", fee: 0, Icon: Banknote, iconClass: "text-emerald-500" },
             ] as const).map(({ value, label, fee, Icon, iconClass }) => {
               const checked = deliverySpeed === value;
