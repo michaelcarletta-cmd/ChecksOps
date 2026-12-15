@@ -341,9 +341,21 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
         member,
       );
       assert.notEqual(payoutApi.accepted_sha256, autoOptin.accepted_sha256, member);
+      // The automatic check deposit job plan (2026-12-15, planning only) supersedes the payout plan's bytes in turn, which
+      // were never applied to production either: the row still expects the SQL 177 bytes live and accepts that plan's bytes,
+      // naming its manifest, which names the payout plan as superseded and the same SQL 177 manifest as previous. The hold on
+      // SQL 132 stays.
+      const AUTO_DEPOSIT_JOB_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json';
+      const autoDepositJob = readJson(AUTO_DEPOSIT_JOB_MANIFEST).members[member];
+      assert.deepEqual(
+        [autoDepositJob.live_sha256, autoDepositJob.previous_manifest, autoDepositJob.supersedes_unapplied_manifest],
+        [payoutApi.live_sha256, payoutApi.previous_manifest, PAYOUT_API_MANIFEST],
+        member,
+      );
+      assert.notEqual(autoDepositJob.accepted_sha256, payoutApi.accepted_sha256, member);
       assert.equal(plan.members[member].expected_live_sha256, sql177.accepted_sha256, `${member} expects the SQL 177 bytes live`);
-      assert.equal(plan.members[member].accepted_sha256, payoutApi.accepted_sha256, member);
-      assert.equal(plan.members[member].manifest, PAYOUT_API_MANIFEST, member);
+      assert.equal(plan.members[member].accepted_sha256, autoDepositJob.accepted_sha256, member);
+      assert.equal(plan.members[member].manifest, AUTO_DEPOSIT_JOB_MANIFEST, member);
     } else if (lockoutApplied[member]) {
       // The Check Alt business unit API plan (2026-12-04, planning only) has since moved the row on from the applied lockout
       // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.

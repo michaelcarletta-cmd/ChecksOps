@@ -392,7 +392,43 @@ const REVIEW_ENDORSE_PREVIOUS_HOLD = Object.freeze({
 const PAYOUT_API_MANIFEST = 'aws/tests/fixtures/production-check-auto-payout-api-manifest-2026-12-15.json';
 const PAYOUT_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAYOUT_API_MANIFEST), 'utf8'));
 const payoutApiSuperseded = (name) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAYOUT_API.members[name].supersedes_unapplied_manifest), 'utf8')).members[name];
-const payoutApiBefore = (name, onMain) => {
+// Automatic check deposit job (2026-12-15, planning only): auth-financial-totp.mjs REPLACEs the same live bytes the automatic
+// payout API plan's row expected, superseding that plan's bytes, which no production section or overlay applied;
+// providers/production/checkalt-authz.mjs, providers/production/checkalt-submit.mjs and providers/parity/checkalt-functions.mjs
+// REPLACE the bytes their rows accepted. No rebuild section lists the new bytes. autoDepositJobBefore is a file's bytes before
+// that plan (the superseded plan's accepted bytes, else the plan's live bytes, when main's are this plan's);
+// autoDepositJobRowPre reads such a row as it stood before that plan (the superseded plan's row, else the row its previous
+// manifest records). It is the newest plan, so it is read back first: payoutApiBefore and payoutApiRowPre apply it.
+const AUTO_DEPOSIT_JOB_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json';
+const AUTO_DEPOSIT_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_DEPOSIT_JOB_MANIFEST), 'utf8'));
+const autoDepositJobSuperseded = (name) => {
+  const entry = AUTO_DEPOSIT_JOB.members[name];
+  return entry.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
+};
+const autoDepositJobBefore = (name, onMain) => {
+  const entry = AUTO_DEPOSIT_JOB.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic check deposit job plan's accepted bytes`);
+  const superseded = autoDepositJobSuperseded(name);
+  if (!superseded) return entry.live_sha256;
+  assert.equal(superseded.live_sha256, entry.live_sha256, `${name}: the automatic check deposit job plan starts from the live bytes the plan it supersedes started from`);
+  return superseded.accepted_sha256;
+};
+const autoDepositJobRowPre = (row) => {
+  if (!row || row.manifest !== AUTO_DEPOSIT_JOB_MANIFEST) return row;
+  const found = Object.entries(AUTO_DEPOSIT_JOB.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an automatic check deposit job row names its manifest entry');
+  const [name, entry] = found;
+  const superseded = autoDepositJobSuperseded(name);
+  if (superseded) return { ...row, accepted_sha256: superseded.accepted_sha256, expected_live_sha256: superseded.live_sha256, manifest: entry.supersedes_unapplied_manifest };
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
+const payoutApiBefore = (name, onMain0) => {
+  // (The automatic check deposit job plan, which came later, is read back first.)
+  const onMain = autoDepositJobBefore(name, onMain0);
   const entry = PAYOUT_API.members[name];
   if (!entry || entry.operation !== 'replace') return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic payout API plan's accepted bytes`);
@@ -400,7 +436,9 @@ const payoutApiBefore = (name, onMain) => {
   assert.equal(superseded.live_sha256, entry.live_sha256, `${name}: the automatic payout API plan starts from the live bytes the plan it supersedes started from`);
   return superseded.accepted_sha256;
 };
-const payoutApiRowPre = (row) => {
+const payoutApiRowPre = (row0) => {
+  // (The automatic check deposit job plan, which came later, is read back first.)
+  const row = autoDepositJobRowPre(row0);
   if (!row || row.manifest !== PAYOUT_API_MANIFEST) return row;
   const found = Object.entries(PAYOUT_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'an automatic payout API row names its manifest entry');
@@ -569,7 +607,21 @@ const DRY_RUN_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, DRY_RUN_RO
 // (its live_sha256, else main's). It is the newest plan that moves index.mjs, so dryRunRouteBefore reads it back first.
 const PAYOUT_DRY_RUN_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-payout-dry-run-route-manifest-2026-12-15.json';
 const PAYOUT_DRY_RUN_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAYOUT_DRY_RUN_ROUTE_MANIFEST), 'utf8'));
-const payoutDryRunRouteBefore = (name, onMain) => {
+// Automatic check deposit job route (2026-12-15, planning only): index.mjs REPLACEs the bytes the auto-payout dry run route
+// plan accepted to route the scheduler-direct job auto-deposit. index.mjs is not an overlay member; no rebuild section lists
+// the new bytes yet. autoDepositRouteBefore is a file's bytes before that plan (its live_sha256, else main's). It is the
+// newest plan that moves index.mjs, so payoutDryRunRouteBefore reads it back first.
+const AUTO_DEPOSIT_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-deposit-route-manifest-2026-12-15.json';
+const AUTO_DEPOSIT_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_DEPOSIT_ROUTE_MANIFEST), 'utf8'));
+const autoDepositRouteBefore = (name, onMain) => {
+  const entry = AUTO_DEPOSIT_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic check deposit job route plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const payoutDryRunRouteBefore = (name, onMain0) => {
+  // (The automatic check deposit job route plan, which came later, is read back first.)
+  const onMain = autoDepositRouteBefore(name, onMain0);
   const entry = PAYOUT_DRY_RUN_ROUTE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-payout dry run route plan's accepted bytes`);
@@ -1518,8 +1570,10 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
   assert.deepEqual(production.inspect.dependency_counts, { live: 54, candidate: 54 });
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // Accepted is main's bytes, unless main changed the member since (listed); live is what production ran before.
+  // (The automatic check deposit job plan, 2026-12-15, planning only, moved providers/production/checkalt-authz.mjs on from
+  // the bytes this rebuild put live: main's bytes are read as they stood before that plan.)
   for (const [name, entry] of Object.entries(section.members)) {
-    const onMain = sha256(fs.readFileSync(path.join(apiRoot, name)));
+    const onMain = autoDepositJobBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
     if (CHANGED_SINCE_FOURTH_PRODUCTION_REBUILD.has(name)) assert.notEqual(onMain, entry.accepted_sha256, `${name} is listed as changed but main still has the accepted bytes`);
     else assert.equal(onMain, entry.accepted_sha256, name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
@@ -3192,7 +3246,15 @@ test('the staging plan section accepts inspect run 49603094722 and records apply
   // Accepted and added are main's bytes; index.mjs live is the bytes the twentieth section applied (the auto-payout dry
   // run route manifest's live_sha256). The twenty-first to twenty-fourth sections did not touch index.mjs.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  // (The automatic check deposit job route plan, 2026-12-15, planning only, moved index.mjs on from the bytes this section
+  // applied: onMain is a file's bytes before that plan. This section does not cover a main that carries that plan.)
+  const mainNow = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  const onMain = (name) => autoDepositRouteBefore(name, mainNow(name));
+  assert.equal(AUTO_DEPOSIT_ROUTE.deploy_authorized, false);
+  assert.equal(AUTO_DEPOSIT_ROUTE.members['index.mjs'].previous_manifest, PAYOUT_DRY_RUN_ROUTE_MANIFEST);
+  assert.equal(AUTO_DEPOSIT_ROUTE.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
+  assert.equal(AUTO_DEPOSIT_ROUTE.members['index.mjs'].accepted_sha256, mainNow('index.mjs'));
+  assert.notEqual(mainNow('index.mjs'), section.members['index.mjs'].accepted_sha256);
   const member = section.members['index.mjs'];
   assert.equal(member.accepted_sha256, onMain('index.mjs'));
   assert.equal(section.added['auto-payout-dry-run.mjs'], onMain('auto-payout-dry-run.mjs'));
@@ -3296,8 +3358,18 @@ test('the staging history keeps the twenty-fourth section (inspect 49594479345, 
   // accepted bytes as planning only, from the bytes production has (the twenty-third section's own live bytes), which
   // staging has moved on from.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
-  const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  // (The automatic check deposit job plan, 2026-12-15, planning only, superseded the auth-financial-totp.mjs row with main's
+  // newer bytes, the same live bytes expected: onMain is a file's bytes before that plan and overlayPlan the rows as they
+  // stood before it. This section does not cover a main that carries that plan.)
+  const mainNow = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  const onMain = (name) => autoDepositJobBefore(name, mainNow(name));
+  const committedOverlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const overlayPlan = { ...committedOverlayPlan, members: Object.fromEntries(Object.entries(committedOverlayPlan.members).map(([name, row]) => [name, autoDepositJobRowPre(row)])) };
+  assert.equal(AUTO_DEPOSIT_JOB.deploy_authorized, false);
+  assert.equal(AUTO_DEPOSIT_JOB.members['auth-financial-totp.mjs'].supersedes_unapplied_manifest, PAYOUT_API_MANIFEST);
+  assert.equal(committedOverlayPlan.members['auth-financial-totp.mjs'].manifest, AUTO_DEPOSIT_JOB_MANIFEST);
+  assert.equal(committedOverlayPlan.members['auth-financial-totp.mjs'].accepted_sha256, mainNow('auth-financial-totp.mjs'));
+  assert.notEqual(mainNow('auth-financial-totp.mjs'), section.members['auth-financial-totp.mjs'].accepted_sha256);
   assert.equal(PAYOUT_API.deploy_authorized, false);
   assert.ok(staging.inspect.notes.includes(PAYOUT_API_MANIFEST));
   for (const name of CHANGED) {

@@ -595,6 +595,20 @@ export const handler = async (event) => {
     }
   }
 
+  // Auto-deposit (auto-deposit.mjs): EventBridge Scheduler direct invocation of job 'auto-deposit' only. It submits
+  // check deposits for opted-in companies; off unless AWS_AUTO_DEPOSIT_ENABLED is exactly 'true'.
+  if (path === '/scheduled/auto-deposit') {
+    const { handleAutoDepositJob, isAutoDepositInvocation } = await import('./auto-deposit.mjs');
+    if (isAutoDepositInvocation(event)) {
+      const report = await handleAutoDepositJob(event);
+      return json(report.statusCode || (report.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...report,
+      });
+    }
+  }
+
   // Auto-payout dry run (auto-payout-dry-run.mjs): EventBridge Scheduler direct invocation of job
   // 'auto-payout-dry-run' only. Read-only: it reports what the automatic stakeholder payout would pay and moves nothing.
   if (path === '/scheduled/auto-payout-dry-run') {
