@@ -43,7 +43,7 @@ list are separate reviewed steps.
 **Predecessors.** SQL 97 (only the server writes an `app_financial_totp` step-up row) and SQL 106 (the step-up log is
 append-only), both applied to production on 2026-10-21. The opt-in rests on both.
 
-**Status:** staging pin execute-authorized (wave 87); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 87, 2026-12-15, apply run 49550379507); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `95cb486e-5f44-4af2-acb3-ea2fc8671a78`, 2026-12-15) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-15).** Run 49543936734 (main `9d601c6e`, after executor inspect run 49542482499, which read
 the live executor `tOpwJieaiaTJxi9hV1uR4CqbzTupz5cTCu27J7dFSTw=` without main's package (it adds only
@@ -57,6 +57,31 @@ runner for SQL 195"): `already_applied` false, `precondition_failures` `[]`, `pr
 staging apply" (recorded with wave 87 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run
 after this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has
 not been read for SQL 195.
+
+**Staging apply (2026-12-15).** After the staging pin change (#2428, merged to main as `c3346c43`), executor inspect run
+49548784031 read the live executor `u5YjaVvuzVFcd1L827Wzx1l5j+LBDDEMkLVOzrmhdec=` without the new pin (it supersedes only
+`lib/sql-executor-auth.mjs`) and deploy run 49549614746 deployed main `c3346c43` (CodeSha256
+`Eduyi5tTvCgZ7sqYHgsloEJPrAWVlKVISx4QpAkyLkY=`). Apply run 49550379507 applied SQL 195 in staging (wave 87), under the
+owner's "I approve the SQL 195 staging pin and staging apply" and "Merge 2428": receipt result `applied`, before
+`6d0b0b30…`, after `76c69553…` (the pin's intended). Read-live run 49551191094 (main `c3346c43`) then read the intended
+`76c69553…` (`already_applied` true, `precondition_failures` `[]`). This is the production pin's staging acceptance;
+production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-15).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.mjs --inspect`) through SSM
+`95cb486e-5f44-4af2-acb3-ea2fc8671a78` (AWS-RunShellScript, 13:40:56Z-13:41:03Z) on `i-0c35557c4e5385406` (under the owner's
+"Run production inspect"; the runner was started from stopped for it at 13:40:30Z and read as stopped again at
+13:41:32Z), main `c3346c43` (tarball sha256 `b31c254e4b24b55f1f88c591685154b783dcb4f04b6bd153d5a890d3c5cc70e8`, checked by
+`sha256sum -c` on the runner, `SOURCE_COMMIT` matched, staged by transfer run 49552137588): `ok` true, `read_only` true,
+`source_ok` true, `pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, predecessors `{"sql97": true, "sql106": true}`, `precondition_failures` `[]`; the three
+functions, both policies, both tables and the trigger absent, the three definer relations writable. Live
+`6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce`, the derived pre-state and staging's pre-state.
+An earlier start of the runner the same day (13:34:47Z, stopped 13:35:18Z by the operator's own script when the runner
+was not SSM Online in time) sent no command and connected to nothing. The one-shot's `--phase inspect` reads only an
+execute-authorized pin, so the pre-pin read is the tool's own `--inspect` (step 2 below), as for SQL 193 and SQL 194.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+`execute: true`) by the owner-approved pin change ("Yes" to opening the production pin PR).
 
 ## Fingerprint
 
@@ -149,7 +174,8 @@ Each step is its own reviewed PR or run and waits for the owner's words for that
    Record `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved
    `authorization`, `execute: true`) in a reviewed change, `apply`, then `read-live` again.
 2. Production: with the owner's OK for that read, the read-only inspect on the runner
-   (`node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql195 … --phase inspect`). Expected
+   (`node scripts/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.mjs --inspect`; the
+   one-shot's `--phase inspect` refuses a pin with `execute: false`). Expected
    `precondition_failures` `[]`, live `6d0b0b30…`; otherwise stop. Record `production_inspect`, copy
    `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in
    `staging_acceptance`, set an owner-approved `authorization` and `execute: true`, in one reviewed change.
