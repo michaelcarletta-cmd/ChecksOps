@@ -95,6 +95,7 @@ import { handleRecordExternalDisbursement } from './external-disbursement.mjs';
 import { handlePushRegisterDevice } from './push-register-device.mjs';
 import { handleSaveTenantWalletWithdrawLimits } from './wallet-withdraw-limits.mjs';
 import { handleSaveAchAuthorization } from './ach-authorization.mjs';
+import { handleTenantAutoDepositOptin } from './auto-deposit-optin.mjs';
 import {
   handleTenantBillingAdmin,
   handleTenantBillingAuthorize,
@@ -204,6 +205,8 @@ export const CLASS_A_FUNCTIONS = new Set([
   'save-tenant-wallet-withdraw-limits',
   // ACH debit authorization for a funding account (ach_authorizations, a money table; owner report 2026-11-19)
   'save-ach-authorization',
+  // Automatic check deposits, a company's opt-in (SQL 195): any member; turning on needs the deposit.auto_optin step-up
+  'tenant-auto-deposit-optin',
   // A payment made outside ChecksOps, recorded against a check (SQL 147; never calls Moov)
   'record-external-disbursement',
   // App push notifications (SQL 171): the signed-in user registers or removes this phone's push token
@@ -411,6 +414,8 @@ export const handleAppServiceRequest = async (event, path, method) => {
       return handleSaveTenantWalletWithdrawLimits(event);
     case 'save-ach-authorization':
       return handleSaveAchAuthorization(event);
+    case 'tenant-auto-deposit-optin':
+      return handleTenantAutoDepositOptin(event);
     case 'record-external-disbursement':
       return handleRecordExternalDisbursement(event);
     case 'push-register-device':
