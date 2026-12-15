@@ -181,11 +181,15 @@ export const renderTransactionalTemplate = (name, data = {}) => {
         phone ? `call ${company} at ${phone}` : null,
         contactEmail ? `write to ${contactEmail}` : null,
       ].filter(Boolean).join(' or ');
+      // SQL 194 (owner 2026-12-14: "IF an email needs to be edited, the users can edit them and resend"): the
+      // company's own words for this payee, when it wrote any, shown after the first paragraph (escaped by the layout).
+      const customMessage = typeof data.customMessage === 'string' ? data.customMessage.trim().slice(0, 2000) : '';
       const layout = layoutFrom(data, {
         title: 'Your signature is needed',
         greeting: data.payeeName ? `Hello ${data.payeeName},` : 'Hello,',
         paragraphs: [
           `${company} is handling an insurance claim payment and has received check #${checkNumber} from ${data.carrier || 'the insurance carrier'}. You are named as a payee on this check, so it needs your signature (your endorsement) before it can be deposited.`,
+          ...(customMessage ? [`Message from ${company}: ${customMessage}`] : []),
           data.amount != null && data.amount !== '' ? `Amount: ${data.amount}` : null,
           'Use the button below to review the check and sign it electronically. It takes a couple of minutes.',
           contact

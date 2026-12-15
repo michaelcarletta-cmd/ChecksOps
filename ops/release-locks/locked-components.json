@@ -558,8 +558,8 @@
       "production_active": false,
       "environment": "unknown",
       "source": {
-        "git_sha": "ab4c8ac3418672fdae9f01ad76cac1538d374417",
-        "tree_hash": "b1dcd898304aef1df4c2bb34575617cd16b738b699aaa905bbac97a322b7d152",
+        "git_sha": "a0a7227bacf4cd1f3f6ffc73ff2d15df78827502",
+        "tree_hash": "bec8d4dbd7e0e88199e9ea4127a12e9b9754bbf82f2b224bffbd3e38c1230f7f",
         "merged": true,
         "merged_pr": null
       },
@@ -592,7 +592,7 @@
       "rollback": {
         "git_sha": null,
         "artifact": null,
-        "notes": "Staging oneshot apply docs exist; production RLS catalog hash is unknown."
+        "notes": "Staging oneshot apply docs exist; production RLS catalog hash is unknown. Review and endorsing API (2026-12-14, owner requests for stakeholder fees, per-check link days and the edited endorsement email): write-allowlist.mjs adds the check_stakeholders fee update, check_intake_items.endorsement_link_days and check_endorsements.email_message (SQL 194); tree hash from validate-release-locks --print-hashes, started from main a0a7227ba. Classification unchanged (UNVERIFIED); nothing deployed."
       },
       "missing_evidence": [
         "production RLS catalog hash",

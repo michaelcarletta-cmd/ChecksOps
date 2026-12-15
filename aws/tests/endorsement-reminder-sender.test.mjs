@@ -42,15 +42,21 @@ const due = (n, extra = {}) => ({
 });
 
 /** Fake pg client: the claim hands out `rows` in batches of its limit; finish and tracking are recorded. */
-function fakeClient(rows, { failFinish = false } = {}) {
+function fakeClient(rows, { failFinish = false, messages = null } = {}) {
   const queue = [...rows];
-  const calls = { claims: [], finish: [], tracked: [], other: [] };
+  const calls = { claims: [], finish: [], tracked: [], messages: [], other: [] };
   return {
     calls,
     async query(sql, params) {
       if (sql.includes('aws_endorsement_reminders_claim')) {
         calls.claims.push(params);
         return { rows: queue.splice(0, params[1]) };
+      }
+      if (sql.includes('aws_endorsement_reminder_messages')) {
+        // SQL 194's messages function; before SQL 194 it is missing (messages null).
+        calls.messages.push(params);
+        if (!messages) throw new Error('function public.aws_endorsement_reminder_messages(uuid[]) does not exist');
+        return { rows: params[0].filter((id) => messages[id]).map((id) => ({ endorsement_id: id, email_message: messages[id] })) };
       }
       if (sql.includes('aws_endorsement_reminder_finish')) {
         if (failFinish) throw new Error('finish down');
@@ -102,6 +108,27 @@ test('one run: every due payee gets the signing email marked as a reminder, from
   // The first request's subject is unchanged.
   assert.equal(endorsementRequestSubject({ companyName: 'Alpha Roofing', carrier: 'State Farm', payeeName: 'Payee 1' }),
     'Alpha Roofing received a Check from State Farm for your Claim - Your Signature is Required - Payee 1');
+});
+
+test('SQL 194: a reminder carries the message the company saved for that payee (escaped); without one, or before SQL 194, the standard email', async () => {
+  const withMessage = due(1);
+  const messages = { [withMessage.endorsement_id]: '  Please sign <today>, the bank closes Friday.  ' };
+  for (const [opts, expectMessage] of [[{ messages }, true], [{}, false]]) {
+    const client = fakeClient([withMessage, due(2)], opts);
+    const sent = [];
+    const result = await runEndorsementReminders({ client, deps: { send: okSend(sent) } });
+    assert.equal(result.sent, 2);
+    assert.deepEqual(client.calls.messages, [[[withMessage.endorsement_id, due(2).endorsement_id]]]);
+    assert.deepEqual(client.calls.other, []);
+    if (expectMessage) {
+      assert.match(sent[0].html, /Message from Alpha Roofing: Please sign &lt;today&gt;, the bank closes Friday\./);
+      assert.match(sent[0].text, /Message from Alpha Roofing: Please sign <today>, the bank closes Friday\./);
+    } else {
+      assert.doesNotMatch(sent[0].html, /Message from/);
+    }
+    assert.doesNotMatch(sent[1].html, /Message from/);
+    assert.doesNotMatch(sent[1].text || '', /null/);
+  }
 });
 
 test('a failed email is recorded as failed with its error and never stops the others; a failed bookkeeping call never undoes a sent email', async () => {
@@ -207,6 +234,7 @@ test('module: existing helpers only, no logging, no direct table writes', () => 
   assert.doesNotMatch(src, /console\.|fetch\(/);
   assert.doesNotMatch(src, /INSERT INTO|DELETE FROM|UPDATE public/);
   assert.match(src, /aws_endorsement_reminders_claim\(\$1::timestamptz, \$2\)/);
+  assert.match(src, /aws_endorsement_reminder_messages\(\$1::uuid\[\]\)/);
 });
 
 test('the staging and production schedules (ops/endorsement-reminders-schedule.md) send an event the job accepts, routed by index.mjs', () => {

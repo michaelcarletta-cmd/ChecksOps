@@ -62,6 +62,8 @@ const INTAKE_SAFE_COLUMNS = [
   'endorsement_override',
   'endorsement_render_status',
   'endorsement_render_meta',
+  // SQL 194: days the payees' signing links work (1-365; empty is the standard 30).
+  'endorsement_link_days',
   'updated_at',
 ];
 
@@ -167,18 +169,19 @@ export const WRITE_ALLOWLIST = {
   },
   check_stakeholders: {
     tranche: 2,
-    ops: new Set(['insert', 'delete']),
-    columns: new Set(['check_intake_item_id', 'stakeholder_account_id']),
+    ops: new Set(['insert', 'update', 'delete']),
+    // SQL 194: update sets only the fee (fee_type, fee_percent, fee_amount) of one link.
+    columns: new Set(['check_intake_item_id', 'stakeholder_account_id', 'fee_type', 'fee_percent', 'fee_amount']),
     identityColumn: 'added_by',
-    requiredForWrite: { insert: ['check_intake_item_id', 'stakeholder_account_id'], delete: [] },
+    requiredForWrite: { insert: ['check_intake_item_id', 'stakeholder_account_id'], update: [], delete: [] },
     filterColumns: new Set(['id']),
     resource: 'check',
     // The server always writes added_via = 'manual'; partner rows come only from sharing.
     clientIgnored: new Set(['id', 'added_via']),
     frontend: {
       file: 'src/components/disbursement/CheckStakeholdersManager.tsx add/remove',
-      op: 'insert/delete',
-      reason: "Links one of the organization's own active saved stakeholders to its own check (or removes a link). Lists who can be paid; sending re-checks the account. No money movement.",
+      op: 'insert/update/delete',
+      reason: "Links one of the organization's own active saved stakeholders to its own check (or removes a link), and sets its fee on that check (a percent or a flat amount that pre-fills its payout). Lists who can be paid; sending re-checks the account. No money movement.",
     },
   },
   check_partner_stakeholder_removals: {
@@ -200,7 +203,8 @@ export const WRITE_ALLOWLIST = {
   check_endorsements: {
     tranche: 2,
     ops: new Set(['update', 'delete']),
-    columns: new Set(['payee_name', 'payee_type', 'contact_email', 'contact_phone', 'notes', 'updated_at']),
+    // email_message (SQL 194): the company's own words in the endorsement email, its resends and daily reminders.
+    columns: new Set(['payee_name', 'payee_type', 'contact_email', 'contact_phone', 'notes', 'email_message', 'updated_at']),
     identityColumn: null,
     requiredForWrite: { update: [] },
     filterColumns: new Set(['id', 'payee_id', 'check_id']),

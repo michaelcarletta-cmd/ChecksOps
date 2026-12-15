@@ -78,6 +78,7 @@ const clampLimit = (value) => {
 const CLAIM_SQL = `SELECT endorsement_id, check_id, tenant_id, payee_name, contact_email, token, reminder_number,
             check_number, carrier_name, amount, branding
        FROM public.aws_endorsement_reminders_claim($1::timestamptz, $2)`;
+const MESSAGES_SQL = 'SELECT endorsement_id, email_message FROM public.aws_endorsement_reminder_messages($1::uuid[])';
 
 /** The signing page's base URL, read as check-endorsement.mjs reads it. */
 export const reminderAppUrl = () => String(
@@ -117,10 +118,11 @@ export const reminderBranding = (resolved = {}) => ({
 });
 
 /** One reminder email; throws when it was not delivered (isSuccessfulEndorsementDelivery). */
-export const sendReminderEmail = async ({ row, branding, send, fetchImpl }) => {
+export const sendReminderEmail = async ({ row, branding, send, fetchImpl, customMessage = null }) => {
   const useResend = !send && endorsementResendEnabled();
   const mailer = send || (useResend ? sendViaResend : sendViaSesOrSink);
   const rendered = renderTransactionalTemplate('endorsement-request', {
+    customMessage,
     payeeName: row.payee_name,
     checkNumber: row.check_number || 'N/A',
     carrier: row.carrier_name || 'Unknown',
@@ -146,6 +148,24 @@ export const sendReminderEmail = async ({ row, branding, send, fetchImpl }) => {
     throw new Error(result?.error || 'Email delivery failed');
   }
   return result;
+};
+
+/**
+ * SQL 194: the message the company wrote for each endorsement taken (aws_endorsement_reminder_messages, which only
+ * checksops may run), so a reminder carries the same words as the last manual send. Best effort: before SQL 194 the
+ * function is missing and every reminder is the standard email. The job's client is not in a transaction, so a failed
+ * call aborts nothing.
+ */
+export const reminderMessages = async (client, ids) => {
+  const out = new Map();
+  if (!ids.length) return out;
+  try {
+    const rows = (await client.query(MESSAGES_SQL, [ids])).rows || [];
+    for (const r of rows) {
+      if (typeof r.email_message === 'string' && r.email_message.trim()) out.set(r.endorsement_id, r.email_message.trim());
+    }
+  } catch { /* the standard email */ }
+  return out;
 };
 
 /**
@@ -184,6 +204,7 @@ export async function runEndorsementReminders({
     if (!batch.length) break;
     summary.claimed += batch.length;
     summary.queueTouched = true;
+    const messages = await reminderMessages(client, batch.map((row) => row.endorsement_id));
 
     for (const row of batch) {
       let sent = false;
@@ -197,6 +218,7 @@ export async function runEndorsementReminders({
           const resolved = await resolveEmailBranding(preloadedBrandingClient(row.branding), { tenantId: row.tenant_id });
           sendResult = await sendReminderEmail({
             row, branding: reminderBranding(resolved), send: deps.send, fetchImpl: deps.fetchImpl,
+            customMessage: messages.get(row.endorsement_id) || null,
           });
           sent = true;
         } catch (e) {
