@@ -4,13 +4,8 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
-      "set": {
-        "AWS_ENDORSEMENT_AUTO_ADVANCE": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "49669505619",
@@ -452,7 +447,36 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49673578343",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49673578343",
+        "main_commit": "11c26450f0e155033a2a863a44439036d582c005",
+        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+        "change_sha256": "5aea57c4f08f1a3280fd81ad894bac2d31eea56469b25552b5a58c940d81152f",
+        "revision_id_before": "04dfb66d-ca30-46b8-840a-b15a4e71fbee",
+        "revision_id_after": "1b412dcd-d60f-43bf-ae1a-103c21122c08",
+        "configuration_sha256_before": "1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267",
+        "configuration_sha256_after": "ce5d249748afa279f412294ef630a1c927ee225bfe36f292f1578a052b6b552b",
+        "applied_at": "2026-12-15T23:25:49.459Z",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+        "state": "VERIFIED",
+        "notes": "Owner, 2026-12-15: \"Yes\" when asked whether to open the plan, and \"Yes merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2461 merged as 11c2645 with 9 of 9 checks green on 2424e78). A fresh read-only inspect on main 11c2645 (run 49673464670, job 153003487504, mutation false) read READY with no problems on RevisionId 04dfb66d-ca30-46b8-840a-b15a4e71fbee, configuration 1b2a948c..., 52 variables, change sha256 5aea57c4...: the values the plan's inspect 49669505619 recorded. Apply run 49673578343 (job 153003889909, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49673578343 (acquired 2026-12-15T23:25:47.320Z), receipt MAC 27585d794e0dee664967da5adf244bae80dc32ccba1de99f3af1df35db5e3b21 consumed, the same RevisionId re-read immediately before the write, update RevisionId e5f31b61-8ade-438f-9064-6b0be0879727 while the update was still in progress. Verify step VERIFIED (53 variables: 52 + 1 set; the key reads live \"true\", already_accepted), RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08, configuration ce5d2497.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. With the flag on, a check whose last required endorsement is signed moves to approved_for_deposit (stage ready_for_deposit), for every company on staging; the loss-draft, ineligible-status, official-rear and branch-deposit holds still apply, and the flag itself deposits nothing and pays nothing. It does not move a check that finished signing while the flag was off. Reported by the owner, not read for this record: staging cannot move real money by design (email in sink mode, sandbox provider), and the owner does not want that changed. The staging acceptance is that a newly signed check advances and the automatic deposit job picks it up; it has not happened yet. Not verified by this record: no read-back outside the run's own verify step; no check was read (the runs print variable names and hashes, not values or rows), so that a signed check advances with the flag on is not shown here; the owner's check on staging was not read (the owner says nobody has signed it); the automatic deposit schedule, its companies and any run of the job were not read; the email mode and the provider mode were not read. Production is not touched. Rollback: a plan with from and to swapped (a fully signed check is left unmoved again from the next request; a check already advanced stays where it is).",
+        "applied_change": {
+          "set": {
+            "AWS_ENDORSEMENT_AUTO_ADVANCE": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
