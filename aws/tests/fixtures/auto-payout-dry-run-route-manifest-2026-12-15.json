@@ -1,0 +1,15 @@
+{
+  "workstream_id": "auto-payout-dry-run-route",
+  "authorization": "Pending owner review (2026-12-15). Planning only: nothing is live or verified. index.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Auto-payout dry run, practice mode (2026-12-15). index.mjs routes the scheduler-direct job auto-payout-dry-run (rawPath /scheduled/auto-payout-dry-run) to auto-payout-dry-run.mjs (a new file, loaded on demand, off unless AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is exactly 'true'), after the auto-deposit dry run route and before the endorsement reminders route and scheduled.mjs, which do not change. The job only reports which checks the automatic stakeholder payout (SQL 196) would pay and what each stakeholder would get: one READ ONLY transaction, always rolled back, no call of public.aws_auto_payouts_claim, no payment code, no write. index.mjs starts from the bytes the auto-deposit dry run route plan accepted and the twentieth staging rebuild section applied: 23d65e31 -> 89a21129. It is on the overlay plan's do_not_overlay list, so no overlay row moves; auto-payout-dry-run.mjs is in no overlay plan either. No rebuild section lists the new bytes yet. No schedule exists for the job. No IAM, schedule, secret, configuration or SQL change; no release-lock change. Not verified by this manifest. Planning only.",
+  "members": {
+    "index.mjs": {
+      "live_sha256": "23d65e316484fdac2c6b847093733e6546f33ca3b884260e5d7a8417b4a01f4d",
+      "accepted_sha256": "89a211290b2580f90fe5b11d9e13f51fb0597aeed07640b46bb6376454f0df85",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json"
+    }
+  }
+}
