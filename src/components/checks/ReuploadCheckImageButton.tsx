@@ -8,6 +8,8 @@ import { useCanMoveChecks } from "@/hooks/useCanMoveChecks";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
+import { endorsementOverrideForNewBackPhoto } from "@/lib/endorsementGuideSave";
+import type { EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 
 /**
  * Tenant-user "Reupload Front/Back Image" button. Uploads a new image to the
@@ -58,7 +60,7 @@ export function ReuploadCheckImageButton({
   const sideLabel = side === "front" ? "Front" : "Back";
   const label = pathIsUsable ? `Replace ${sideLabel}` : `Upload ${sideLabel}`;
 
-  const handleFile = async (rawFile: File | null) => {
+  const handleFile = async (rawFile: File | null, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
     if (!rawFile) return;
     setUploading(true);
     try {
@@ -85,6 +87,9 @@ export function ReuploadCheckImageButton({
         updatePayload.back_image_deposit_path = null;
         updatePayload.endorsement_render_status = "idle";
         updatePayload.endorsement_render_meta = null;
+        // Where the person put the endorsement box on the crop screen; the stamp follows it.
+        const movedOverride = await endorsementOverrideForNewBackPhoto(checkId, placement);
+        if (movedOverride) updatePayload.endorsement_override = movedOverride;
       }
 
       const { error: updErr } = await supabase
@@ -135,8 +140,9 @@ export function ReuploadCheckImageButton({
         file={pendingCrop}
         title={side === "back" ? "Crop back of check" : "Crop front of check"}
         side={side}
+        movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped) => { setPendingCrop(null); handleFile(cropped); }}
+        onConfirm={(cropped, placement) => { setPendingCrop(null); handleFile(cropped, placement); }}
       />
       <input
         ref={inputRef}

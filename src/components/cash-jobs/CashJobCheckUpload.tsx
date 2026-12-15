@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Upload, X, Image, RefreshCw, CheckCircle2, Clock, Eye } from "lucide-react";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
+import { endorsementOverrideAtGuide, type EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import { refreshCheckQueues } from "@/lib/checkQueueRefresh";
 import { isAwsStaging } from "@/lib/awsStaging";
 
@@ -65,6 +66,8 @@ export function CashJobCheckUpload({
   const [showForm, setShowForm] = useState(false);
   const [frontFile, setFrontFile] = useState<File | null>(null);
   const [backFile, setBackFile] = useState<File | null>(null);
+  // Where the person put the endorsement box when cropping the back photo; the stamp follows it.
+  const [backGuideBox, setBackGuideBox] = useState<EndorsementPhotoGuideBox | null>(null);
   const [pendingCrop, setPendingCrop] = useState<{ file: File; side: "front" | "back" } | null>(null);
   const [paymentClass, setPaymentClass] = useState("initial_deposit");
   const [uploading, setUploading] = useState(false);
@@ -149,6 +152,10 @@ export function CashJobCheckUpload({
             back_image_deposit_path: null,
             endorsement_render_status: "idle",
             endorsement_render_meta: null,
+            // A new check has no saved placement yet, so the box position starts from the default.
+            ...(backPath && backGuideBox !== null
+              ? { endorsement_override: { ...endorsementOverrideAtGuide(null, backGuideBox) } }
+              : {}),
           })
           .eq("id", checkId);
         if (pathErr) throw new Error(pathErr.message);
@@ -213,6 +220,7 @@ export function CashJobCheckUpload({
 
       setFrontFile(null);
       setBackFile(null);
+      setBackGuideBox(null);
       setPaymentClass("initial_deposit");
       setShowForm(false);
       qc.invalidateQueries({ queryKey: ["cash-job-checks", cashJobId] });
@@ -234,10 +242,14 @@ export function CashJobCheckUpload({
         file={pendingCrop?.file ?? null}
         title={pendingCrop?.side === "back" ? "Crop back of check" : "Crop front of check"}
         side={pendingCrop?.side}
+        movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped) => {
+        onConfirm={(cropped, placement) => {
           if (pendingCrop?.side === "front") setFrontFile(cropped);
-          else if (pendingCrop?.side === "back") setBackFile(cropped);
+          else if (pendingCrop?.side === "back") {
+            setBackFile(cropped);
+            setBackGuideBox(placement?.endorsementBox ?? null);
+          }
           setPendingCrop(null);
         }}
       />
@@ -380,7 +392,7 @@ export function CashJobCheckUpload({
                       variant="ghost"
                       size="icon"
                       className="h-5 w-5"
-                      onClick={(e) => { e.stopPropagation(); setBackFile(null); }}
+                      onClick={(e) => { e.stopPropagation(); setBackFile(null); setBackGuideBox(null); }}
                     >
                       <X className="h-3 w-3" />
                     </Button>

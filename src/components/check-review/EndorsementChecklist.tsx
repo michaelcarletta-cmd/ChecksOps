@@ -8,6 +8,8 @@ import {
 } from "@/lib/partnerSafeReads";
 import { compressCheckImage } from "@/lib/compressCheckImage";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
+import { endorsementOverrideForNewBackPhoto } from "@/lib/endorsementGuideSave";
+import type { EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import { displayCase } from "@/lib/displayCase";
 import { getFunctionErrorDetails, getFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { useToast } from "@/hooks/use-toast";
@@ -884,9 +886,11 @@ function EndorsementCard({
   };
 
 
-  const handleBackImageUpload = async (file: File) => {
+  const handleBackImageUpload = async (file: File, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
     setUploading(true);
     try {
+      // Where the person put the endorsement box on the crop screen; the stamp follows it.
+      const movedOverride = await endorsementOverrideForNewBackPhoto(endorsement.check_id, placement);
       const compressed = await compressCheckImage(file);
       const ext = (compressed.name.split(".").pop() || "jpg").toLowerCase();
       const newPath = `checks/${endorsement.check_id}/back-${Date.now()}.${ext}`;
@@ -912,6 +916,7 @@ function EndorsementCard({
           back_image_deposit_path: null,
           endorsement_render_status: "idle",
           endorsement_render_meta: null,
+          ...(movedOverride ? { endorsement_override: { ...movedOverride } } : {}),
         })
         .eq("id", endorsement.check_id);
 
@@ -1012,8 +1017,9 @@ function EndorsementCard({
                 file={pendingBackCrop}
                 title="Crop back of check"
                 side="back"
+                movableEndorsementGuide
                 onCancel={() => setPendingBackCrop(null)}
-                onConfirm={(cropped) => { setPendingBackCrop(null); handleBackImageUpload(cropped); }}
+                onConfirm={(cropped, placement) => { setPendingBackCrop(null); handleBackImageUpload(cropped, placement); }}
               />
               <input
                 ref={fileInputRef}

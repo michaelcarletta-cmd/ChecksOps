@@ -36,6 +36,8 @@ import { useAcknowledgeMortgageDeskReturn, useMortgageDeskReturnAlert } from "@/
 import { awsAuthUserId } from "@/lib/awsMfa";
 import { queryKeys } from "@/lib/queryKeys";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
+import { endorsementOverrideForNewBackPhoto } from "@/lib/endorsementGuideSave";
+import type { EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import {
   monitoringTypeOf,
   resolveLossDraftActorId,
@@ -587,9 +589,11 @@ function EndorsedCheckUpload({
   // The back photo goes through the crop screen first, so its endorsement area lines up with the guide box every time.
   const [pendingCrop, setPendingCrop] = useState<File | null>(null);
 
-  const handleFile = async (file: File) => {
+  const handleFile = async (file: File, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
     setUploading(true);
     try {
+      // Where the person put the endorsement box on the crop screen; the stamp follows it.
+      const movedOverride = await endorsementOverrideForNewBackPhoto(checkId, placement);
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
       const newPath = `checks/${checkId}/back-${Date.now()}.${ext}`;
       const { error: uploadErr } = await supabase.storage
@@ -617,6 +621,7 @@ function EndorsedCheckUpload({
           back_image_deposit_path: null,
           endorsement_render_status: "idle",
           endorsement_render_meta: null,
+          ...(movedOverride ? { endorsement_override: { ...movedOverride } } : {}),
         })
         .eq("id", checkId);
       if (updateErr) throw updateErr;
@@ -669,8 +674,9 @@ function EndorsedCheckUpload({
         file={pendingCrop}
         title="Crop back of check"
         side="back"
+        movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped) => { setPendingCrop(null); handleFile(cropped); }}
+        onConfirm={(cropped, placement) => { setPendingCrop(null); handleFile(cropped, placement); }}
       />
       <input
         ref={inputRef}
