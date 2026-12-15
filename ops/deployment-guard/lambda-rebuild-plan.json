@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "index.mjs": {
           "live_sha256": "23d65e316484fdac2c6b847093733e6546f33ca3b884260e5d7a8417b4a01f4d",
@@ -38,6 +38,25 @@
           "candidate": 59
         },
         "notes": "Twenty-fifth staging rebuild, for the practice-mode automatic payout job (#2439 \"Practice-mode automatic payout job: reads what would be paid, pays nothing (not deployed)\", merge 56db060: index.mjs routes the scheduler-direct job auto-payout-dry-run to the new auto-payout-dry-run.mjs). Why: owner 2026-12-15, \"Then deploy the practice-mode job to staging\" (this inspect and this plan PR). Neither file is an overlay member (index.mjs is on the overlay plan's do_not_overlay list), so a full-package rebuild carries them. The job only reports which checks the automatic stakeholder payout (SQL 196) would pay and what each stakeholder would get: one READ ONLY transaction, always rolled back, no call of public.aws_auto_payouts_claim, no payment code, no write; it is off unless AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is exactly true, which this rebuild does not set, and no schedule invokes it. Inspect run 49603094722 (job 152751532885, main cf826c0, read-only, mutation false) read BLOCKED with 2 problems, both of them this section, each SOURCE_RECONCILIATION_REQUIRED: unlisted_change index.mjs 23d65e31... -> 89a21129... and unlisted_add auto-payout-dry-run.mjs 64b04a65.... 1 changed, 1 added, 0 removed, 229 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7066 live and 7067 candidate members; candidate ZIP 6a5f8d18.... Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at cf826c0, computed for this record; index.mjs live is the twentieth section's accepted hash (history[19]) and the auto-payout dry run route manifest's live_sha256 (aws/tests/fixtures/auto-payout-dry-run-route-manifest-2026-12-15.json). The live package the inspect read is CodeSha256 ZhJItcOT... with RevisionId ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6, the twenty-fourth apply's own after state (its code_sha256_after and its revision_id_after): the RevisionId did not move in between. The twenty-fourth section, with its apply record unchanged, is history[23]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 ZhJItcOTVxYEy8s6oi8ooz3cGIC2zW8y4vEgQ+NgE4Y=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); the job has not run on staging and has no schedule or environment flag there; that AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is not set on staging was not read by this inspect (it prints no configuration). No production rebuild section lists these bytes, so production does not have them."
+      },
+      "applied": {
+        "run_id": "49606788394",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49606788394",
+        "main_commit": "a1a9bfb97935734f20227ed18b17c08a02d61518",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "ZhJItcOTVxYEy8s6oi8ooz3cGIC2zW8y4vEgQ+NgE4Y=",
+        "revision_id_before": "ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6",
+        "code_sha256_after": "al+NGDSPSbvfFjG9gGxy8t5Qff0YwDOiq9/rCNxQugA=",
+        "revision_id_after": "f1d5a6ed-7710-4433-9f5a-cff26da51364",
+        "candidate_zip_sha256": "6a5f8d18348f49bbdf1631bd806c72f2de507dfd18c033a2abdfeb08dc50ba00",
+        "applied_at": "2026-12-15T17:48:00.657Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Twenty-fifth staging rebuild (the practice-mode automatic payout job: index.mjs and the new auto-payout-dry-run.mjs, #2439), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, on the owner's \"Then deploy the practice-mode job to staging\" and \"Yes, merge the plan and record PRs when green\") from main a1a9bfb (the merged plan #2441, 8 of 8 checks green on 3c632e4), with expected_live_code_sha256 ZhJItcOT... (inspect 49603094722). Apply run 49606788394 (job 152764827338): every step success. The job's own inspect step read READY (1 changed, 1 added, 0 removed, 229 same; live CodeSha256 ZhJItcOT..., 7066 live members, candidate 6a5f8d18..., 7067 candidate members) and took the lease of workstream github-staging-rebuild-49606788394 (acquired 2026-12-15T17:47:58.589Z). The receipt-gated writer consumed the receipt (MAC f11bfcebddfa241c86c52a1ba52b341f535b2002ec874fa4c9b947f922d6177d); its update returned CodeSha256 al+NGDSP... with RevisionId 50af23bd-d9df-4161-ad47-dc2f5707120a while the update was still in progress, and its own after read printed RevisionId f1d5a6ed-7710-4433-9f5a-cff26da51364. variables_sha256 was 718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply: it set no AWS_AUTO_PAYOUT_DRY_RUN_ENABLED. It is the value the twenty-first to twenty-fourth apply records print. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 al+NGDSP... (the base64 of the candidate ZIP's sha256 6a5f8d18...), RevisionId f1d5a6ed-7710-4433-9f5a-cff26da51364, the one this record keeps, 7067 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Not verified by this record: the job has not run on staging; whether AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is among the variable names on staging was not checked for this record (the apply shows only that the configuration did not change); no schedule for the job was created by this apply, and whether one exists was not read for this record; production does not have these bytes."
       },
       "history": [
         {
