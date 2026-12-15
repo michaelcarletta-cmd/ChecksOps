@@ -383,13 +383,40 @@ const REVIEW_ENDORSE_PREVIOUS_HOLD = Object.freeze({
   'write-allowlist.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
   'write-check-workflow.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
 });
-const reviewEndorseBefore = (name, onMain) => {
+// Automatic check deposits opt-in API (2026-12-15, planning only): app-services.mjs REPLACEs the applied partner API router
+// bytes (31841d2d) to dispatch the Class A route tenant-auto-deposit-optin, auth-financial-totp.mjs REPLACEs the bytes the
+// thirteenth production rebuild left live (18907fbf) to bind the deposit.auto_optin step-up, and auto-deposit-optin.mjs is a
+// new ADD row; no rebuild section lists the new bytes. autoOptinBefore is a file's bytes before that plan (the manifest's
+// live bytes when main's are its accepted bytes); autoOptinRowPre reads such a row as it stood before that plan (the row its
+// previous manifest records; the ADD row did not exist). It is the newest plan, so it is read back first.
+const AUTO_OPTIN_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json';
+const AUTO_OPTIN = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_OPTIN_MANIFEST), 'utf8'));
+const autoOptinBefore = (name, onMain) => {
+  const entry = AUTO_OPTIN.members[name];
+  if (!entry || entry.operation !== 'replace') return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic check deposits opt-in API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const autoOptinRowPre = (row) => {
+  if (!row || row.manifest !== AUTO_OPTIN_MANIFEST) return row;
+  const found = Object.entries(AUTO_OPTIN.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an automatic check deposits opt-in API row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
+const reviewEndorseBefore = (name, onMain0) => {
+  // (The automatic check deposits opt-in API plan, which came later, is read back first.)
+  const onMain = autoOptinBefore(name, onMain0);
   const entry = REVIEW_ENDORSE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the review and endorsing API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const reviewEndorseRowPre = (row) => {
+const reviewEndorseRowPre = (row0) => {
+  // (The automatic check deposits opt-in API plan, which came later, is read back first.)
+  const row = autoOptinRowPre(row0);
   if (!row || row.manifest !== REVIEW_ENDORSE_MANIFEST) return row;
   const found = Object.entries(REVIEW_ENDORSE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a review and endorsing API row names its manifest entry');
@@ -1008,8 +1035,9 @@ const seventhSectionBytes = (apiRoot, name) => {
   // (Read through the app push registration plan first: the ACH router bytes it moves on from stand for main's.)
   // (And through the SQL 177 bank numbers API plan, which came later: its pre-state bytes stand for main's.)
   // (And through the Check Alt business unit API plan, newer still: checkaltBuBefore.)
-  // (And through the partner API routes plan, 2026-12-08, the newest: partnerApiBefore.)
-  const onMain = beforePushRegister(name, sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, bankRemoveBefore(name, partnerApiBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))))))));
+  // (And through the partner API routes plan, 2026-12-08: partnerApiBefore.)
+  // (And through the automatic check deposits opt-in API plan, 2026-12-15, the newest: autoOptinBefore.)
+  const onMain = beforePushRegister(name, sql177Before(name, checkaltBuBefore(name, tenantFiKeyBefore(name, feePlanBefore(name, bankRemoveBefore(name, partnerApiBefore(name, autoOptinBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))))))));
   if (!CHANGED_SINCE_SEVENTH_SECTION.has(name)) return onMain;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CHANGED_SINCE_SEVENTH_SECTION.get(name)), 'utf8')).members[name];
   assert.equal(planned.accepted_sha256, onMain, `${name}: main's bytes are the later plan's accepted bytes`);

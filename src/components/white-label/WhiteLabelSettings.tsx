@@ -23,6 +23,7 @@ import { StakeholderAccountSettings } from "@/components/disbursement/Stakeholde
 import { VendorPayeesSettings } from "@/components/disbursement/VendorPayeesSettings";
 import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
 import { TenantBankAccountSettings } from "@/components/settings/TenantBankAccountSettings";
+import { AutoDepositOptinCard } from "@/components/settings/AutoDepositOptinCard";
 import { TenantUserManager } from "./TenantUserManager";
 import { TenantDocumentLibrary } from "@/components/settings/TenantDocumentLibrary";
 import { TenantPartnerManager } from "./TenantPartnerManager";
@@ -230,6 +231,7 @@ export function WhiteLabelSettings() {
 
               <TabsContent value="banking" className="space-y-6">
                 <TenantBankAccountSettings />
+                {tenant && <AutoDepositOptinCard tenantId={tenant.id} />}
                 <StakeholderAccountSettings />
                 {PAYMENT_FLAGS.SHOW_VENDOR_PAYMENTS && <VendorPayeesSettings />}
               </TabsContent>
