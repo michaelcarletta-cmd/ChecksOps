@@ -482,6 +482,17 @@ const dryRunRouteBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit dry run route plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Auto-deposit dry run, listed companies only (2026-12-15, planning only): auto-deposit-dry-run.mjs REPLACEs the bytes the
+// twentieth staging section added (apply 49439797541) to read only the tenant ids its schedule lists. No rebuild section
+// lists the new bytes yet. dryRunTenantsBefore is a file's bytes before that plan (its live_sha256, else main's).
+const DRY_RUN_TENANTS_MANIFEST = 'aws/tests/fixtures/auto-deposit-dry-run-tenants-manifest-2026-12-15.json';
+const DRY_RUN_TENANTS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, DRY_RUN_TENANTS_MANIFEST), 'utf8'));
+const dryRunTenantsBefore = (name, onMain) => {
+  const entry = DRY_RUN_TENANTS.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit dry run tenants plan's accepted bytes`);
+  return entry.live_sha256;
+};
 // Production record (2026-12-09): partner-api.mjs and partner-connections.mjs (ADD) and app-services.mjs (REPLACE) applied by
 // production runs 48371038673, 48372293414 and 48372985805; providers/onboarding/handlers.mjs and providers/catalog.mjs (REPLACE)
 // by 48374428942 and 48375680680. Each REPLACE row now expects the applied bytes and names its applied record; main's bytes do
@@ -3076,7 +3087,8 @@ test('the staging plan section accepts inspect run 49437482411 and records apply
   // Accepted and added are main's bytes; index.mjs live is the bytes the eighteenth section applied (the auto-deposit dry
   // run route manifest's live_sha256). The nineteenth section did not touch index.mjs.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  // (auto-deposit-dry-run.mjs moved on with the listed-companies plan, 2026-12-15, planning only: onMain reads through it.)
+  const onMain = (name) => dryRunTenantsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
   assert.equal(section.members['index.mjs'].accepted_sha256, onMain('index.mjs'));
   assert.equal(section.added['auto-deposit-dry-run.mjs'], onMain('auto-deposit-dry-run.mjs'));
   assert.equal(section.members['index.mjs'].live_sha256, dryRunRouteBefore('index.mjs', onMain('index.mjs')));
