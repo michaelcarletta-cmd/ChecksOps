@@ -4707,6 +4707,35 @@ export const AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE = Object.free
   ]),
 });
 
+// Automatic-deposit opt-in staging pin: SQL 195 (owner 2026-12-15: a scheduled job with no signed-in user submits check
+// deposits for the companies that opted in; no dollar limit per check, a temporary rollout to two companies, every member
+// of an opted-in company benefits, a kill switch must exist). Two new tables, public.tenant_auto_deposit_optins and the
+// append-only public.tenant_auto_deposit_optin_audit (RLS on, one SELECT policy each, SELECT only for checksops and
+// authenticated), the audit trigger on the first, and three new SECURITY DEFINER functions:
+// aws_tenant_auto_deposit_optin_audit_row() (the owner only), aws_set_tenant_auto_deposit_optin(uuid, boolean) and
+// aws_tenant_auto_deposit_optin(uuid) (EXECUTE checksops, authenticated and the owner). Predecessors SQL 97 and SQL 106;
+// supersedes nothing; the expected pre-state is the derived absent state (release-sql-specs.mjs). Pending until a
+// reviewed pin change records a staging read-live (ops/production-sql-195-apply.md).
+export const AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN = Object.freeze({
+  key: 'sql195',
+  filename: 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql',
+  migration_id: '195_tenant_auto_deposit_optin',
+  // The commit that last authored the file bytes.
+  commit: '410cf4aac0303cf36453e5428796cdd62731567c',
+  source_sha256: 'b3176e35415cb2c9fb1aa339d9895291769a15eed61b4c1d73814e340e82f655',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql195', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d',
+  // The three functions the file creates.
+  function_identities: Object.freeze([
+    'public.aws_tenant_auto_deposit_optin_audit_row()',
+    'public.aws_set_tenant_auto_deposit_optin(uuid, boolean)',
+    'public.aws_tenant_auto_deposit_optin(uuid)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4809,6 +4838,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql192: AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT,
   sql193: AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS,
   sql194: AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE,
+  sql195: AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4825,7 +4855,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
