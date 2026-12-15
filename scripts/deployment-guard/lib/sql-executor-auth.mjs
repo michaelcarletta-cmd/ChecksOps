@@ -4755,13 +4755,13 @@ export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
   filename: 'aws/workflows/sql/196_check_auto_payouts.sql',
   migration_id: '196_check_auto_payouts',
   // The commit that last authored the file bytes.
-  commit: 'f45cf06e37f8eb3cb6eb984ce12cf3e7269d45e3',
-  source_sha256: '2bdfe21d0ab4d2e047944a6b0d8fe8661d2f36ac4c9a9ea299fe51a45af49a5f',
+  commit: 'c1efa8863d5f67b9b50610cd8dec6cc5be014efc',
+  source_sha256: '60307d0f8dbb9d56f989a418a55dc9423acfb276ffe3e3dfcf603da295f48224',
   authorization: 'pending',
   execute: false,
   expected_live_definition_sha256: null,
   // Code-derived: releaseIntendedHash('sql196', file bytes) (release-sql-state.mjs); re-derived by the tests.
-  intended_replacement_sha256: '5bd91782bec1a27aa7029b8346f24b52a5efa76ffa8968213fa2a116f768bb95',
+  intended_replacement_sha256: '7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa',
   // The five functions the file creates.
   function_identities: Object.freeze([
     'public.aws_check_auto_payout_shares(uuid)',

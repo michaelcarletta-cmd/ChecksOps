@@ -179,7 +179,7 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (one new 
   assert.deepEqual(spec.tables.map((table) => table.name), ['public.check_auto_payouts']);
   assert.deepEqual(spec.policies.map((policy) => policy.name), ['aws_select_check_auto_payouts']);
   assert.deepEqual(spec.definer_writes, ['public.tenants', 'public.tenant_users', 'public.financial_stepup_log', 'public.check_intake_items',
-    'public.check_stakeholders', 'public.checkalt_deposits', 'public.check_audit_log']);
+    'public.check_stakeholders', 'public.checkalt_deposits', 'public.check_audit_log', 'public.payment_transfers']);
   // The file's own prerequisite list: every object and column it checks is in the spec, in order, and the reverse.
   const text = fs.readFileSync(path.join(ROOT, SQL196_FILE), 'utf8');
   const block = text.slice(text.indexOf('DO $sql196_prereq$'), text.indexOf('$sql196_prereq$;'));
@@ -195,7 +195,7 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (one new 
   }
   assert.match(COMMITTED.order_note, /^After SQL 97 and SQL 106, both applied to production on 2026-10-21 \(2026-12-15: /);
   for (const value of ['sql196_prerequisite_missing', 'sql196_definer_cannot_read', 'sql196_unexpected_table', 'prerequisites_present', 'predecessors_applied',
-    'functions_owned_by_login', 'function_acl_replaceable', 'definer_can_write_relations', 'wallet.fund',
+    'functions_owned_by_login', 'function_acl_replaceable', 'definer_can_write_relations', 'payout.auto_arm', 'auto_payout_check_not_payable', 'auto_payout_prior_payout', 'auto_payout_in_progress',
     'no API, Lambda or SPA change is part of this pin', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(value), value);
   }

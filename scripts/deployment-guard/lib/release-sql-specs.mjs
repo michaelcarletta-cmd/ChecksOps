@@ -14057,11 +14057,14 @@ export const RELEASE_SQL_SPECS = deepFreeze({
   // DEFINER functions (search_path public, row_security off): aws_check_auto_payout_shares(uuid) (the shares now, in
   // cents; EXECUTE for the owner only), aws_set_check_auto_payout(uuid, boolean, uuid) (any member of the check's
   // company, the role ignored as in SQL 90; turning on needs the caller's own financial_stepup_log row for the company,
-  // action wallet.fund, factor totp, source app_financial_totp, from the last 900 seconds, and shares that fit the
-  // check; turning off needs none and is also open to the platform owner, who cannot turn it on) and
+  // action payout.auto_arm, factor totp, source app_financial_totp, a login session recorded, from the last 900
+  // seconds, shares that fit the check, a check that is deposited or on its way to a deposit, and no payment_transfers
+  // row of the check that is not failed or canceled; turning off needs none, is refused while the job holds the check
+  // as claimed, and is also open to the platform owner, who cannot turn it on) and
   // aws_check_auto_payout(uuid) (the read, with whether the shares still match the snapshot), both EXECUTE checksops,
   // authenticated and the owner as SQL 195's setter and reader; aws_auto_payouts_claim(timestamptz, integer, uuid[])
-  // and aws_auto_payout_finish(uuid, text, text) (the job's take and its outcome), EXECUTE checksops and the owner only
+  // and aws_auto_payout_finish(uuid, text, text) (the job's take, only of a check in the Deposited stage that nothing
+  // was sent from and whose own company's deposit is cleared, and its outcome), EXECUTE checksops and the owner only
   // as SQL 193's job functions. Predecessors SQL 97 (only the server writes an app_financial_totp step-up row) and
   // SQL 106 (the step-up log is append-only): the turn-on rests on both. Supersedes nothing. Prerequisites: the file's
   // own sql196_prerequisite_missing list (SQL 194's fee columns included, as columns). definer_writes: the existing
@@ -14083,6 +14086,7 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_stakeholders",
       "public.checkalt_deposits",
       "public.check_audit_log",
+      "public.payment_transfers",
       "public.is_platform_owner()",
       "public.aws_can_access_tenant(uuid)",
       "public.aws_is_cross_tenant_reader()",
@@ -14098,7 +14102,9 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "column public.check_audit_log.event_type",
       "column public.check_audit_log.tenant_id",
       "column public.check_intake_items.amount",
+      "column public.check_intake_items.check_stage",
       "column public.check_intake_items.id",
+      "column public.check_intake_items.status",
       "column public.check_intake_items.tenant_id",
       "column public.check_stakeholders.check_intake_item_id",
       "column public.check_stakeholders.fee_amount",
@@ -14109,6 +14115,7 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "column public.check_stakeholders.stakeholder_account_id",
       "column public.checkalt_deposits.check_intake_item_id",
       "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.tenant_id",
       "column public.financial_stepup_log.action_key",
       "column public.financial_stepup_log.created_at",
       "column public.financial_stepup_log.factor_type",
@@ -14117,6 +14124,8 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "column public.financial_stepup_log.succeeded",
       "column public.financial_stepup_log.tenant_id",
       "column public.financial_stepup_log.user_id",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.status",
       "column public.tenant_users.tenant_id",
       "column public.tenant_users.user_id",
       "column public.tenants.id"
@@ -14247,7 +14256,8 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items",
       "public.check_stakeholders",
       "public.checkalt_deposits",
-      "public.check_audit_log"
+      "public.check_audit_log",
+      "public.payment_transfers"
     ]
   },
   sql76: {

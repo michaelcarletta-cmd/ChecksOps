@@ -2,14 +2,15 @@
 
 | key | file | what it does |
 |---|---|---|
-| `sql196` | `aws/workflows/sql/196_check_auto_payouts.sql` (sha256 `2bdfe21d0ab4d2e047944a6b0d8fe8661d2f36ac4c9a9ea299fe51a45af49a5f`) | Refuses without the objects and columns it reads, SQL 194's fee columns and SQL 97's step-up writer guard included (`55000 sql196_prerequisite_missing`), when the applying login could not read a relation with row security off (`sql196_definer_cannot_read`) or when the table exists with other columns (`sql196_unexpected_table`). Then creates `check_auto_payouts` and `aws_check_auto_payout_shares(uuid)`, `aws_set_check_auto_payout(uuid, boolean, uuid)`, `aws_check_auto_payout(uuid)`, `aws_auto_payouts_claim(timestamptz, integer, uuid[])` and `aws_auto_payout_finish(uuid, text, text)`. |
+| `sql196` | `aws/workflows/sql/196_check_auto_payouts.sql` (sha256 `60307d0f8dbb9d56f989a418a55dc9423acfb276ffe3e3dfcf603da295f48224`) | Refuses without the objects and columns it reads, SQL 194's fee columns and SQL 97's step-up writer guard included (`55000 sql196_prerequisite_missing`), when the applying login could not read a relation with row security off (`sql196_definer_cannot_read`) or when the table exists with other columns (`sql196_unexpected_table`). Then creates `check_auto_payouts` and `aws_check_auto_payout_shares(uuid)`, `aws_set_check_auto_payout(uuid, boolean, uuid)`, `aws_check_auto_payout(uuid)`, `aws_auto_payouts_claim(timestamptz, integer, uuid[])` and `aws_auto_payout_finish(uuid, text, text)`. |
 
 **Why.** 2026-12-15: once a check's deposit has cleared, a scheduled job with no signed-in user is to send each
 stakeholder the share set on the check (SQL 194's fee on `check_stakeholders`), without anyone pressing Send. A member
 turns automatic payout on for one check, once, with a fresh authenticator-app step-up; the shares as they stand at
 that moment are recorded with it. The payout goes out as soon as the deposit is cleared (no waiting days); there is
 no dollar limit; the companies the job runs for come from the job's input, never from the database; a check is paid
-at most once. This file is only the database side: where that is stored, who may set it, how it is read and how the
+at most once; only a check in the Deposited stage is paid (never one that is returned, `funds_released` or
+`disbursed_externally`), and only a check nothing has been sent from. This file is only the database side: where that is stored, who may set it, how it is read and how the
 job takes and finishes a check.
 
 **What it changes.**
@@ -24,27 +25,43 @@ job takes and finishes a check.
   (`aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)`), SELECT only for `checksops` and
   `authenticated`. No API role can INSERT, UPDATE, DELETE or TRUNCATE it; every write goes through the functions.
 - `public.aws_check_auto_payout_shares(uuid)` RETURNS jsonb, STABLE: the check's shares now, in cents
-  (`check_amount_cents`, `total_cents`, and one entry per `check_stakeholders` row: a percent fee is the check amount
-  times the percent, rounded to the cent; a flat fee is its amount; no fee is 0), as
-  `src/lib/payments/stakeholderFeeMath.ts` pre-fills a payout. The snapshot is this value.
+  (`check_amount_cents`, `total_cents`, and one entry per `check_stakeholders` row: a percent fee is
+  `Math.round((percent / 100) * check amount * 100)`, a flat fee `Math.round(amount * 100)`, no fee 0), computed in
+  float8 with the operations of `src/lib/payments/stakeholderFeeMath.ts` `feePayoutDollars` in the same order and a
+  half rounded up as `Math.round` does (PostgreSQL's `round(float8)` rounds a half to even, so it is written out). The
+  -pg test compares the two case by case. The snapshot is this value.
 - `public.aws_set_check_auto_payout(uuid, boolean, uuid)` RETURNS jsonb: the caller (`auth.uid()`) must be a member
   of the check's company (any `tenant_users` row; the role is ignored, as in SQL 90) or, for turning off only, the
   platform owner (`42501 auto_payout_forbidden`). Turning on needs the caller's own `financial_stepup_log` row, named
-  by its id, for that company with `action_key` `wallet.fund` (the step-up every send needs today), `factor_type`
-  `totp`, `succeeded`, source `app_financial_totp`, from the last 900 seconds (`42501 auto_payout_stepup_required`),
-  and records its id with the snapshot. It is refused (`23514`) when the check has no amount
+  by its id, for that company with `action_key` `payout.auto_arm` (its own key, as SQL 195's `deposit.auto_optin`; a
+  `wallet.fund` row does not turn it on), `factor_type` `totp`, `succeeded`, source `app_financial_totp`, a recorded
+  `metadata.login_session`, from the last 900 seconds (`42501 auto_payout_stepup_required`), and records its id with
+  the snapshot. SQL cannot compare the login session with the caller's (the API gives the database only the user id),
+  so the API route must find the row for the caller's login as `loadSessionFundStepUp` does and pass its id. The
+  server's allow-list of action keys does not know `payout.auto_arm` yet: until that API change nobody can turn it on.
+  It is refused (`55000 auto_payout_check_not_payable`) unless the check's `check_stage` is NULL, `review`,
+  `loss_draft`, `endorsing`, `ready_for_deposit` or `deposited` and its `status` is not `returned`, and
+  (`55000 auto_payout_prior_payout`) when a `payment_transfers` row of the check has a status other than `failed`,
+  `canceled` or `cancelled`. It is refused (`23514`) when the check has no amount
   (`auto_payout_check_amount_missing`), no stakeholder (`auto_payout_no_stakeholders`), no share above 0
   (`auto_payout_no_shares`) or shares that add up to more than the check (`auto_payout_over_allocated`), and
-  (`55000 auto_payout_already_processed`) once the job has taken the check. Turning off needs no step-up: it is the
-  stop, for every member of the company and for the platform owner; a row the job has already claimed keeps its status.
+  (`55000 auto_payout_already_processed`) once the job has taken the check. Turning off needs no step-up, for every
+  member of the company and for the platform owner; while the job holds the row as `claimed` it is refused
+  (`55000 auto_payout_in_progress`: the payout is being sent and a turn-off would not stop it); a row that is paid,
+  partial or failed keeps its status.
 - `public.aws_check_auto_payout(uuid)` RETURNS jsonb, STABLE: for the company's members and the platform owner, the
-  row, the shares now and `matches_snapshot` (whether they still equal the snapshot).
+  row, the shares now, `matches_snapshot` (whether they still equal the snapshot), `check_payable` and `prior_payout`.
 - `public.aws_auto_payouts_claim(timestamptz, integer, uuid[])` RETURNS TABLE: the job's take. Enabled, armed rows of
-  the given companies whose check has a `checkalt_deposits` row with `status = 'cleared'`
-  (`checkalt_deposits.check_intake_item_id`), oldest turn-on first, at most 200, FOR UPDATE SKIP LOCKED. Shares that
-  add up to more than the check: `over_allocated`, not returned. Shares or check amount that differ from the snapshot:
-  `stale`, not returned. Otherwise `claimed`, `send_key` set once, returned. A row that is claimed, paid, partial or
-  failed is never returned again.
+  the given companies whose check has a `checkalt_deposits` row of the same company with `lower(status) = 'cleared'`
+  (`checkalt_deposits.check_intake_item_id`, `tenant_id`), oldest turn-on first, at most 200, FOR UPDATE SKIP LOCKED.
+  In this order: a check whose `check_stage` is not `deposited` or whose `status` is `returned`: `stale` with
+  `last_error` `check_not_payable`, not returned. A `payment_transfers` row of the check that is not failed or
+  canceled: `stale` with `last_error` `prior_payout`, not returned. Shares that add up to more than the check:
+  `over_allocated`, not returned. Shares, stakeholders or check amount that differ from the snapshot: `stale` with
+  `last_error` `shares_changed_since_enabled`, not returned. Otherwise `claimed`, `send_key` set once, returned. A row
+  that is claimed, paid, partial or failed is never returned again.
+- `claimed` and `failed` are final in this file, as are `paid` and `partial`: a row the job claimed and never finished
+  stays `claimed`, and none of them can be turned on again. Releasing or retrying one would be a later migration.
 - `public.aws_auto_payout_finish(uuid, text, text)` RETURNS text: the job records `paid`, `partial` or `failed` for a
   claimed row (`55000 auto_payout_not_claimed` from any other status).
 - Each of these changes writes one `check_audit_log` row (`auto_payout_enabled`, `auto_payout_disabled`,
@@ -68,14 +85,14 @@ prerequisites of the file (columns), not an engine predecessor.
 ## Fingerprint
 
 Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql196` in
-`release-sql-specs.mjs`). Intended `5bd91782bec1a27aa7029b8346f24b52a5efa76ffa8968213fa2a116f768bb95`:
+`release-sql-specs.mjs`). Intended `7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa`:
 
 ```
 release sql196 v1
-function public.aws_check_auto_payout_shares(uuid): lang=sql vol=s parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=901dc7f25446b89093ffaa902c9a460601e04aa39e09981387a439e0c714a284 acl=owner EXECUTE
-function public.aws_set_check_auto_payout(uuid, boolean, uuid): lang=plpgsql vol=v parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=3e1d690143730a7cb79995c716c866b2026ec4c3697d6a2164b51e0a92383707 acl=authenticated EXECUTE;checksops EXECUTE;owner EXECUTE
-function public.aws_check_auto_payout(uuid): lang=plpgsql vol=s parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=dc502650787e90b51f5a47d5afb2b117652a94ef85cb5cc41c5a06f9e61ef653 acl=authenticated EXECUTE;checksops EXECUTE;owner EXECUTE
-function public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]): lang=plpgsql vol=v parallel=u secdef=true result=TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone) config=row_security=off;search_path=public prosrc=bb8b19c4ad3154d6f0aa0750a34772f2b8effd10881d1897e111f03d783b1c1c acl=checksops EXECUTE;owner EXECUTE
+function public.aws_check_auto_payout_shares(uuid): lang=sql vol=s parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=8b696455423e199b4403e3e871288eed53ad7a1d24cb18a0ee8562fb864acc79 acl=owner EXECUTE
+function public.aws_set_check_auto_payout(uuid, boolean, uuid): lang=plpgsql vol=v parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=0abee2709a1d1c0b48e65a806a7d8d4e1921b502d913c8d8bffdbb992a19e6dc acl=authenticated EXECUTE;checksops EXECUTE;owner EXECUTE
+function public.aws_check_auto_payout(uuid): lang=plpgsql vol=s parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=eb95a89475596d61bb89b5ff1c8b52a2aaabeca6d49ce600c6b40e19c7e8a69e acl=authenticated EXECUTE;checksops EXECUTE;owner EXECUTE
+function public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]): lang=plpgsql vol=v parallel=u secdef=true result=TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone) config=row_security=off;search_path=public prosrc=6e933f021e7e78c057d64301b1aa8c8f90123be8f149a60d505e558ce0852cba acl=checksops EXECUTE;owner EXECUTE
 function public.aws_auto_payout_finish(uuid, text, text): lang=plpgsql vol=v parallel=u secdef=true result=text config=row_security=off;search_path=public prosrc=9c82b67b3ec8e1bbf2f1e93a166eb111b5c21030e1d06e74090a7b9a1d32f55a acl=checksops EXECUTE;owner EXECUTE
 policy public.check_auto_payouts aws_select_check_auto_payouts: cmd=SELECT permissive=true roles=authenticated qual=c59d102e8d4c01d657b473808a93f48932923975af10092a79d92ee85e88565c with_check=-
 table public.check_auto_payouts: kind=r rls=true forced=false
@@ -132,7 +149,7 @@ SQL 106); `functions_owned_by_login`, `function_results_match` and `function_acl
 or owned by the login, with the same result and only the grants the file keeps or revokes);
 `created_tables_absent_or_intended` (the table absent or exactly as the file creates it);
 `definer_can_write_relations` on `tenants`, `tenant_users`, `financial_stepup_log`, `check_intake_items`,
-`check_stakeholders`, `checkalt_deposits` and `check_audit_log` (the login is a superuser or BYPASSRLS, or owns each
+`check_stakeholders`, `checkalt_deposits`, `check_audit_log` and `payment_transfers` (the login is a superuser or BYPASSRLS, or owns each
 without FORCE ROW LEVEL SECURITY: with `row_security = off` the functions would otherwise fail).
 
 Post-conditions: the intended fingerprint; the five functions owned by the login; everything else in schema `public`

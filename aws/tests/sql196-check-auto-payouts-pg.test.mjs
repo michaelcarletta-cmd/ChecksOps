@@ -16,15 +16,17 @@
  *   - refused (42501 auto_payout_forbidden), on and off, with nothing written: a non-member (even with a fresh step-up),
  *     no signed-in user; the platform owner is refused turning on; a missing argument is 22023; an unknown check is
  *     P0002 for the platform owner's turn-off;
- *   - turning on needs the caller's own step-up, named by its id: none, another user's, another company's, another
- *     action's, another factor's, a failed one, one the server did not write, one older than 900 seconds or dated in the
- *     future are refused (42501 auto_payout_stepup_required); every member may turn it on, whatever their role;
+ *   - turning on needs the caller's own payout.auto_arm step-up, named by its id: none, another user's, another
+ *     company's, another action's (wallet.fund included), another factor's, a failed one, one the server did not write,
+ *     one with no login session, one older than 900 seconds or dated in the future are refused (42501
+ *     auto_payout_stepup_required); every member may turn it on, whatever their role;
  *   - turning on is refused (23514) with no check amount, no stakeholder, no share above 0, and when the shares add up
  *     to more than the check (auto_payout_over_allocated); with shares that fit, the row is armed and carries who, when,
  *     the step-up row and the snapshot in cents (a percent of the check, a flat amount, 0 with no fee);
  *   - the reader returns the row, the shares now and whether they still match; a non-member is refused;
- *   - turning off needs no step-up (a member, then the platform owner), keeps the record of the last turn-on, and is a
- *     no-op when already off or with no row;
+ *   - turning off needs no step-up (a member, then the platform owner), keeps the record of the last turn-on, is a
+ *     no-op when already off or with no row, and is refused (55000 auto_payout_in_progress) while the job holds the
+ *     check as claimed;
  *   - the claim returns only checks that are armed, whose deposit is cleared and whose company is listed; nothing for no
  *     companies; a second claim returns nothing; the send_key is set once; a changed share makes the row stale and a
  *     share above the check over_allocated, neither returned; a stale row is armed again by a new turn-on;
@@ -33,6 +35,13 @@
  *   - each change wrote one check_audit_log row; the API roles cannot INSERT, UPDATE, DELETE or TRUNCATE the table; the
  *     step-up row behind a turn-on cannot be deleted; the SELECT policy shows a member their company's rows only;
  *   - the file run again is a no-op (the rows kept) and the tool refuses a re-apply;
+ *   - the check itself: a returned, funds_released or disbursed_externally check with a cleared deposit is not claimed
+ *     (stale, check_not_payable) and cannot be armed; a check a payment was already sent from cannot be armed and an
+ *     armed one goes stale (prior_payout), failed and canceled legs aside; a removed stakeholder is stale; a cleared
+ *     deposit of another company is ignored and 'Cleared' in another letter case counts; two claims at once on two
+ *     connections return different checks;
+ *   - the shares in cents equal the browser's feePayoutDollars (src/lib/payments/stakeholderFeeMath.ts) case by case,
+ *     half cents included;
  *   - the engine refuses without SQL 97 and SQL 106; the file refuses (55000), and changes nothing, with
  *     sql196_unexpected_table, sql196_prerequisite_missing (SQL 194's fee columns and SQL 97's trigger included) and
  *     sql196_definer_cannot_read; once applied a re-run notices sql196_already_current.
@@ -55,6 +64,8 @@ import {
 } from '../../scripts/deployment-guard/lib/release-sql-production-apply.mjs';
 import { releaseStateHash } from '../../scripts/deployment-guard/lib/release-sql-state.mjs';
 import { MEMBER_A, MEMBER_B, PLATFORM_OWNER, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
+// The browser's own fee arithmetic (the suite runs with --experimental-strip-types).
+import { feeFromRecord, feePayoutDollars } from '../../src/lib/payments/stakeholderFeeMath.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const KEY = 'sql196';
@@ -65,8 +76,10 @@ const GET = 'public.aws_check_auto_payout(uuid)';
 const CLAIM = 'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])';
 const FINISH = 'public.aws_auto_payout_finish(uuid, text, text)';
 const FUNCTION_NAMES = ['aws_check_auto_payout_shares', 'aws_set_check_auto_payout', 'aws_check_auto_payout', 'aws_auto_payouts_claim', 'aws_auto_payout_finish'];
-/** The step-up every send needs today (aws/functions/api/providers/production/moov-fund-authz.mjs). */
-const ACTION = 'wallet.fund';
+/** The step-up action a turn-on needs: its own key, not the one a send needs (wallet.fund). */
+const ACTION = 'payout.auto_arm';
+/** A login session as the server records it with a step-up (loginSessionBinding: <sub>:jti:<origin_jti>). */
+const LOGIN_SESSION = 'c1960000-sub:jti:c1960000-origin';
 /** The expected pre-state: the table, the policy and the five functions absent. */
 const ABSENT = releaseStateHash(KEY, {});
 const STAGING_REF = 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/0000000000';
@@ -82,23 +95,38 @@ const UNKNOWN = 'c1960000-0000-4000-8000-0000000000ff';
 // Checks: A1 $1,000.00 (two stakeholders: 10 percent and $250.00 flat, a third with no fee), A2 $500.00 (one, 50
 // percent), A3 $300.00 (one, $100.00 flat; its deposit never clears), A4 with no amount, A5 $100.00 with no
 // stakeholder, A6 $100.00 with one stakeholder and no fee, A7 $100.00 over-allocated, B1 $200.00 (tenant B), C1 $400.00
-// (tenant C).
-const CHECK = Object.freeze(Object.fromEntries(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'b1', 'c1']
+// (tenant C). For the third test, tenant A, $100.00 each with one $10.00 flat stakeholder: A8 (returned), A9
+// (funds_released), AA (disbursed_externally), AB (a payment already sent), AC (a second stakeholder, $20.00 flat, later
+// removed), AD (a deposit of another company), AE and AF (two claims at once); A0 is the rounding check.
+const CHECK = Object.freeze(Object.fromEntries(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'b1', 'c1', 'a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'a0']
   .map((name) => [name, `c1960000-0000-4000-8000-0000000c00${name}`])));
 const ACCOUNT = Object.freeze(Object.fromEntries(['a1', 'a2', 'a3', 'b1', 'c1'].map((name) => [name, `c1960000-0000-4000-8000-0000000acc${name}`])));
-const LINK = Object.freeze(Object.fromEntries(['a1p', 'a1f', 'a1n', 'a2p', 'a3f', 'a6n', 'a7p', 'a7f', 'b1p', 'c1f']
+const LINK = Object.freeze(Object.fromEntries(['a1p', 'a1f', 'a1n', 'a2p', 'a3f', 'a6n', 'a7p', 'a7f', 'b1p', 'c1f', 'a8f', 'a9f', 'aaf', 'abf', 'acf', 'acg', 'adf', 'aef', 'aff', 'a0x']
   .map((name, i) => [name, `c1960000-0000-4000-8000-00000000${String(i + 10).padStart(4, '0')}`])));
 /** No request.app_user_id at all (the job, or a call with no sign-in). */
 const NONE = Symbol('no sign-in');
 
 /**
- * What SQL 196 reads beyond the release fixture: the check amount, SQL 194's fee columns (its own ALTER), the deposits
- * and the check audit log (row security on), an owner of tenant A, tenant C, the checks and their stakeholders, and the
- * step-up log's grants as production had them before SQL 106. Run as the superuser before the handover to
- * checksops_admin.
+ * What SQL 196 reads beyond the release fixture: the check amount, status and stage (the public.check_stage labels of
+ * the real type), SQL 194's fee columns (its own ALTER), the deposits, the send legs and the check audit log (row
+ * security on), an owner of tenant A, tenant C, the checks and their stakeholders, and the step-up log's grants as
+ * production had them before SQL 106. Run as the superuser before the handover to checksops_admin.
  */
 const BASE_SCHEMA = `
-ALTER TABLE public.check_intake_items ADD COLUMN IF NOT EXISTS amount numeric(12,2);
+DO $stage$ BEGIN
+  IF pg_catalog.to_regtype('public.check_stage') IS NULL THEN
+    CREATE TYPE public.check_stage AS ENUM ('review', 'loss_draft', 'endorsing', 'ready_for_deposit', 'deposited',
+      'returned', 'funds_released', 'disbursed_externally');
+  END IF;
+END $stage$;
+ALTER TABLE public.check_intake_items ADD COLUMN IF NOT EXISTS amount numeric(12,2),
+  ADD COLUMN IF NOT EXISTS status text, ADD COLUMN IF NOT EXISTS check_stage public.check_stage;
+CREATE TABLE IF NOT EXISTS public.payment_transfers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, provider text NOT NULL DEFAULT 'moov',
+  environment text NOT NULL DEFAULT 'sandbox', status text NOT NULL DEFAULT 'draft', idempotency_key text,
+  amount_cents bigint NOT NULL, check_id uuid, leg_role text, created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT payment_transfers_amount_positive CHECK (amount_cents > 0));
+ALTER TABLE public.payment_transfers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.check_stakeholders
   ADD COLUMN IF NOT EXISTS fee_type text CONSTRAINT check_stakeholders_fee_type_check
     CHECK (fee_type IN ('percent', 'flat')),
@@ -125,7 +153,8 @@ const SCHEMA = [
    INSERT INTO public.check_intake_items (id, tenant_id, amount) VALUES
      ('${CHECK.a1}', '${TENANT_A}', 1000.00), ('${CHECK.a2}', '${TENANT_A}', 500.00), ('${CHECK.a3}', '${TENANT_A}', 300.00),
      ('${CHECK.a4}', '${TENANT_A}', NULL), ('${CHECK.a5}', '${TENANT_A}', 100.00), ('${CHECK.a6}', '${TENANT_A}', 100.00),
-     ('${CHECK.a7}', '${TENANT_A}', 100.00), ('${CHECK.b1}', '${TENANT_B}', 200.00), ('${CHECK.c1}', '${TENANT_C}', 400.00);
+     ('${CHECK.a7}', '${TENANT_A}', 100.00), ('${CHECK.b1}', '${TENANT_B}', 200.00), ('${CHECK.c1}', '${TENANT_C}', 400.00),
+     ${['a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'a0'].map((name) => `('${CHECK[name]}', '${TENANT_A}', 100.00)`).join(', ')};
    INSERT INTO public.stakeholder_accounts (id, tenant_id, name) VALUES
      ('${ACCOUNT.a1}', '${TENANT_A}', 'One'), ('${ACCOUNT.a2}', '${TENANT_A}', 'Two'), ('${ACCOUNT.a3}', '${TENANT_A}', 'Three'),
      ('${ACCOUNT.b1}', '${TENANT_B}', 'B'), ('${ACCOUNT.c1}', '${TENANT_C}', 'C');
@@ -139,7 +168,9 @@ const SCHEMA = [
      ('${LINK.a7p}', '${CHECK.a7}', '${ACCOUNT.a1}', '${TENANT_A}', 'percent', 60, NULL),
      ('${LINK.a7f}', '${CHECK.a7}', '${ACCOUNT.a2}', '${TENANT_A}', 'flat', NULL, 40.01),
      ('${LINK.b1p}', '${CHECK.b1}', '${ACCOUNT.b1}', '${TENANT_B}', 'percent', 33.3333, NULL),
-     ('${LINK.c1f}', '${CHECK.c1}', '${ACCOUNT.c1}', '${TENANT_C}', 'flat', NULL, 400.00);`,
+     ('${LINK.c1f}', '${CHECK.c1}', '${ACCOUNT.c1}', '${TENANT_C}', 'flat', NULL, 400.00),
+     ${['a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'a0'].map((name) => `('${LINK[`${name}${name === 'a0' ? 'x' : 'f'}`]}', '${CHECK[name]}', '${ACCOUNT.a1}', '${TENANT_A}', 'flat', NULL, 10.00)`).join(', ')},
+     ('${LINK.acg}', '${CHECK.ac}', '${ACCOUNT.a2}', '${TENANT_A}', 'flat', NULL, 20.00);`,
 ];
 /** Default privileges that grant new tables to the API roles: the file must leave only its own SELECT grants. */
 const DEFAULT_PRIVILEGES = 'ALTER DEFAULT PRIVILEGES FOR ROLE checksops_admin IN SCHEMA public GRANT ALL ON TABLES TO checksops, authenticated;';
@@ -242,13 +273,13 @@ const PAYOUT_COLUMNS = ['check_id', 'tenant_id', 'enabled', 'enabled_by', 'enabl
  * A step-up row as the server writes it (SQL 97: app.stepup_writer set in the inserting transaction), `age` seconds
  * old; returns its id.
  */
-async function stepUp(admin, { user, tenant = TENANT_A, action = ACTION, factor = 'totp', succeeded = true, source = 'app_financial_totp', age = 5 }) {
+async function stepUp(admin, { user, tenant = TENANT_A, action = ACTION, factor = 'totp', succeeded = true, source = 'app_financial_totp', session = LOGIN_SESSION, age = 5 }) {
   await admin.query('BEGIN');
   try {
     await admin.query("SELECT set_config('app.stepup_writer', '1', true)");
     const { rows } = await admin.query(`INSERT INTO public.financial_stepup_log (user_id, tenant_id, action_key, factor_type, succeeded, metadata, created_at)
       VALUES ($1, $2, $3, $4, $5, $6::jsonb, clock_timestamp() - make_interval(secs => $7)) RETURNING id::text`,
-    [user, tenant, action, factor, succeeded, JSON.stringify(source == null ? {} : { source }), age]);
+    [user, tenant, action, factor, succeeded, JSON.stringify({ ...(source == null ? {} : { source }), ...(session == null ? {} : { login_session: session }) }), age]);
     await admin.query('COMMIT');
     return rows[0].id;
   } catch (error) {
@@ -262,6 +293,60 @@ const A1_SHARES = Object.freeze({
   total_cents: 35000,
   stakeholders: [share(LINK.a1p, ACCOUNT.a1, 10000), share(LINK.a1f, ACCOUNT.a2, 25000), share(LINK.a1n, ACCOUNT.a3, 0)],
 });
+
+/**
+ * The API login, one transaction per call (as the API runs them), for an application user (or none, as the job), and
+ * the calls the tests make through it.
+ */
+async function openApi(connectAs, admin) {
+  const api = await connectAs('checksops');
+  const as = async (user, sql, params = []) => {
+    await api.query('BEGIN');
+    try {
+      if (user !== undefined && user !== NONE) await api.query("SELECT set_config('request.app_user_id', $1, true)", [user]);
+      const res = await api.query(sql, params);
+      await api.query('COMMIT');
+      return { rows: res.rows, error: null };
+    } catch (error) {
+      await api.query('ROLLBACK');
+      return { rows: null, error };
+    }
+  };
+  const set = async (user, check, enabled, stepup = null) => {
+    const r = await as(user, 'SELECT public.aws_set_check_auto_payout($1, $2, $3) AS result', [check, enabled, stepup]);
+    return r.error ? { error: r.error } : r.rows[0].result;
+  };
+  const get = async (user, check) => {
+    const r = await as(user, 'SELECT public.aws_check_auto_payout($1) AS result', [check]);
+    return r.error ? { error: r.error } : r.rows[0].result;
+  };
+  const claim = async (tenants, limit = null) => {
+    const r = await as(NONE, 'SELECT check_id::text, tenant_id::text, send_key::text, snapshot, enabled_by::text, stepup_log_id::text, claimed_at FROM public.aws_auto_payouts_claim($1, $2, $3::uuid[])',
+      ['2026-12-15T15:00:00.000Z', limit, tenants]);
+    assert.equal(r.error, null, r.error?.message);
+    return r.rows;
+  };
+  const finish = async (check, status, error = null) => {
+    const r = await as(NONE, 'SELECT public.aws_auto_payout_finish($1, $2, $3) AS result', [check, status, error]);
+    return r.error ? { error: r.error } : r.rows[0].result;
+  };
+  /**
+   * A Check Alt deposit row for the check. A cleared one of the check's own company also moves the check to Deposited,
+   * as SQL 123's trigger on checkalt_deposits does in the real database.
+   */
+  const clear = async (check, tenant, status = 'cleared', { move = true } = {}) => {
+    await admin.query('INSERT INTO public.checkalt_deposits (check_intake_item_id, tenant_id, status) VALUES ($1, $2, $3)', [check, tenant, status]);
+    if (move && status === 'cleared') {
+      await admin.query("UPDATE public.check_intake_items SET check_stage = 'deposited', status = 'deposited' WHERE id = $1 AND tenant_id = $2", [check, tenant]);
+    }
+  };
+  const refused = (r, code, message) => {
+    assert.ok(r.error, `expected ${code} ${message}`);
+    assert.equal(r.error.code, code, r.error.message);
+    assert.equal(r.error.message, message);
+  };
+  return { api, as, set, get, claim, finish, clear, refused };
+}
 
 test('PostgreSQL 16: SQL 196 through its production tool: the table, policy and functions as intended; a member arms a check only with a fresh step-up of their own and shares that fit the check; the job claims only armed checks of the listed companies whose deposit cleared, once; a changed share is stale; the finish moves claimed to paid, partial or failed only; re-run a no-op', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql196-', 62560, SCHEMA, async ({ admin, connectAs }) => {
   const connect = () => connectAs('checksops_admin');
@@ -297,50 +382,13 @@ test('PostgreSQL 16: SQL 196 through its production tool: the table, policy and 
     assert.deepEqual(f, { owner: 'checksops_admin', definer: true, config: ['search_path=public', 'row_security=off'], grantees, authenticated, anon: false }, fn);
   }
 
-  // The API login, one transaction per call (as the API runs them), for an application user (or none, as the job).
-  const api = await connectAs('checksops');
-  const as = async (user, sql, params = []) => {
-    await api.query('BEGIN');
-    try {
-      if (user !== undefined && user !== NONE) await api.query("SELECT set_config('request.app_user_id', $1, true)", [user]);
-      const res = await api.query(sql, params);
-      await api.query('COMMIT');
-      return { rows: res.rows, error: null };
-    } catch (error) {
-      await api.query('ROLLBACK');
-      return { rows: null, error };
-    }
-  };
-  const set = async (user, check, enabled, stepup = null) => {
-    const r = await as(user, 'SELECT public.aws_set_check_auto_payout($1, $2, $3) AS result', [check, enabled, stepup]);
-    return r.error ? { error: r.error } : r.rows[0].result;
-  };
-  const get = async (user, check) => {
-    const r = await as(user, 'SELECT public.aws_check_auto_payout($1) AS result', [check]);
-    return r.error ? { error: r.error } : r.rows[0].result;
-  };
-  const claim = async (tenants, limit = null) => {
-    const r = await as(NONE, 'SELECT check_id::text, tenant_id::text, send_key::text, snapshot, enabled_by::text, stepup_log_id::text, claimed_at FROM public.aws_auto_payouts_claim($1, $2, $3::uuid[])',
-      ['2026-12-15T15:00:00.000Z', limit, tenants]);
-    assert.equal(r.error, null, r.error?.message);
-    return r.rows;
-  };
-  const finish = async (check, status, error = null) => {
-    const r = await as(NONE, 'SELECT public.aws_auto_payout_finish($1, $2, $3) AS result', [check, status, error]);
-    return r.error ? { error: r.error } : r.rows[0].result;
-  };
-  const clear = (check, tenant, status = 'cleared') => admin.query('INSERT INTO public.checkalt_deposits (check_intake_item_id, tenant_id, status) VALUES ($1, $2, $3)', [check, tenant, status]);
-  const refused = (r, code, message) => {
-    assert.ok(r.error, `expected ${code} ${message}`);
-    assert.equal(r.error.code, code, r.error.message);
-    assert.equal(r.error.message, message);
-  };
+  const { api, as, set, get, claim, finish, clear, refused } = await openApi(connectAs, admin);
   const log = [];
   try {
     // No row yet: the reader answers off, with the shares as they stand, for a member and for the platform owner.
     const none = await get(MEMBER_A, CHECK.a1);
     assert.deepEqual(none, { check_id: CHECK.a1, tenant_id: TENANT_A, enabled: false, status: 'off', snapshot: null, current: A1_SHARES,
-      matches_snapshot: null, over_allocated: false, enabled_by: null, enabled_at: null, stepup_log_id: null, claimed_at: null, finished_at: null, last_error: null });
+      matches_snapshot: null, over_allocated: false, check_payable: false, prior_payout: false, enabled_by: null, enabled_at: null, stepup_log_id: null, claimed_at: null, finished_at: null, last_error: null });
     assert.deepEqual((await get(PLATFORM_OWNER, CHECK.a1)).current, A1_SHARES);
     assert.equal((await get(OWNER_A, CHECK.a7)).over_allocated, true);
     refused(await get(MEMBER_B, CHECK.a1), '42501', 'auto_payout_forbidden');
@@ -372,6 +420,10 @@ test('PostgreSQL 16: SQL 196 through its production tool: the table, policy and 
     refused(await set(OWNER_A, CHECK.a1, true, UNKNOWN), '42501', 'auto_payout_stepup_required'); // no such row
     for (const [why, row] of [
       ['another action', { user: OWNER_A, action: 'deposit.submit' }],
+      ['the action a send needs', { user: OWNER_A, action: 'wallet.fund' }],
+      ['the company opt-in action', { user: OWNER_A, action: 'deposit.auto_optin' }],
+      ['no login session', { user: OWNER_A, session: null }],
+      ['an empty login session', { user: OWNER_A, session: '  ' }],
       ['another company', { user: OWNER_A, tenant: TENANT_B }],
       ['no company', { user: OWNER_A, tenant: null }],
       ['another user', { user: MEMBER_A }],
@@ -438,7 +490,7 @@ test('PostgreSQL 16: SQL 196 through its production tool: the table, policy and 
     }
     const forB = await stepUp(admin, { user: MEMBER_B, tenant: TENANT_B });
     const armedB = await set(MEMBER_B, CHECK.b1, true, forB);
-    // 33.3333 percent of $200.00 is $66.67 (rounded to the cent).
+    // 33.3333 percent of $200.00 is $66.67 (rounded to the cent, as the browser rounds).
     assert.deepEqual(armedB.snapshot, { check_amount_cents: 20000, total_cents: 6667, stakeholders: [share(LINK.b1p, ACCOUNT.b1, 6667)] });
     log.push(`${CHECK.b1} ${MEMBER_B} auto_payout_enabled`);
     const forC = await stepUp(admin, { user: OWNER_C, tenant: TENANT_C });
@@ -517,11 +569,13 @@ test('PostgreSQL 16: SQL 196 through its production tool: the table, policy and 
     assert.deepEqual(await claim([TENANT_A, TENANT_B]), []);
     assert.equal((await events(admin)).length, log.length);
 
-    // A check the job has taken cannot be armed again (it is paid at most once); turning it off keeps its status.
+    // A check the job has taken cannot be armed again (it is paid at most once). While the job holds it, turning it off
+    // is refused, for a member and for the platform owner: the payout is being sent, and nothing changes.
     refused(await set(OWNER_A, CHECK.a1, true, fresh), '55000', 'auto_payout_already_processed');
-    const offB = await set(MEMBER_B, CHECK.b1, false);
-    assert.deepEqual([offB.enabled, offB.status], [false, 'claimed']);
-    log.push(`${CHECK.b1} ${MEMBER_B} auto_payout_disabled`);
+    refused(await set(MEMBER_B, CHECK.b1, false), '55000', 'auto_payout_in_progress');
+    refused(await set(PLATFORM_OWNER, CHECK.b1, false), '55000', 'auto_payout_in_progress');
+    assert.deepEqual([(await payout(admin, CHECK.b1)).enabled, (await payout(admin, CHECK.b1)).status], [true, 'claimed']);
+    assert.deepEqual((await events(admin)).sort(), [...log].sort());
 
     // The finish: only paid, partial or failed, only for a check there is a row for, only from claimed.
     refused(await finish(CHECK.a1, 'claimed'), '22023', 'auto_payout_finish_invalid');
@@ -534,11 +588,15 @@ test('PostgreSQL 16: SQL 196 through its production tool: the table, policy and 
     assert.equal(await finish(CHECK.a1, 'paid', 'ignored for paid'), 'paid');
     assert.deepEqual(await payout(admin, CHECK.a1), { ...armed, status: 'paid', send_key: true, claimed: true, finished: true });
     log.push(`${CHECK.a1} - auto_payout_paid`);
-    // The turned-off, claimed check still records its outcome, with the error (at most 500 characters).
+    // The outcome is recorded with the error (at most 500 characters). Once finished, a turn-off is accepted and keeps
+    // the status.
     assert.equal(await finish(CHECK.b1, 'partial', `  ${'e'.repeat(600)}  `), 'partial');
     const partial = await payout(admin, CHECK.b1);
-    assert.deepEqual([partial.enabled, partial.status, partial.finished, partial.last_error], [false, 'partial', true, 'e'.repeat(500)]);
+    assert.deepEqual([partial.enabled, partial.status, partial.finished, partial.last_error], [true, 'partial', true, 'e'.repeat(500)]);
     log.push(`${CHECK.b1} - auto_payout_partial`);
+    const offB = await set(MEMBER_B, CHECK.b1, false);
+    assert.deepEqual([offB.enabled, offB.status], [false, 'partial']);
+    log.push(`${CHECK.b1} ${MEMBER_B} auto_payout_disabled`);
     // A finished check is finished once, is never claimed again and cannot be armed again.
     for (const status of ['paid', 'partial', 'failed']) {
       refused(await finish(CHECK.a1, status), '55000', 'auto_payout_not_claimed');
@@ -661,6 +719,11 @@ test('PostgreSQL 16: the engine refuses without SQL 97 and SQL 106; the file ref
     ['ALTER TABLE public.check_stakeholders RENAME COLUMN fee_type TO fee_type_sql196_test', 'ALTER TABLE public.check_stakeholders RENAME COLUMN fee_type_sql196_test TO fee_type', 'column public.check_stakeholders.fee_type'],
     ['ALTER TABLE public.check_intake_items RENAME COLUMN amount TO amount_sql196_test', 'ALTER TABLE public.check_intake_items RENAME COLUMN amount_sql196_test TO amount', 'column public.check_intake_items.amount'],
     ['ALTER TABLE public.checkalt_deposits RENAME COLUMN status TO status_sql196_test', 'ALTER TABLE public.checkalt_deposits RENAME COLUMN status_sql196_test TO status', 'column public.checkalt_deposits.status'],
+    ['ALTER TABLE public.checkalt_deposits RENAME COLUMN tenant_id TO tenant_id_sql196_test', 'ALTER TABLE public.checkalt_deposits RENAME COLUMN tenant_id_sql196_test TO tenant_id', 'column public.checkalt_deposits.tenant_id'],
+    ['ALTER TABLE public.check_intake_items RENAME COLUMN check_stage TO check_stage_sql196_test', 'ALTER TABLE public.check_intake_items RENAME COLUMN check_stage_sql196_test TO check_stage', 'column public.check_intake_items.check_stage'],
+    ['ALTER TABLE public.check_intake_items RENAME COLUMN status TO status_sql196_test', 'ALTER TABLE public.check_intake_items RENAME COLUMN status_sql196_test TO status', 'column public.check_intake_items.status'],
+    ['ALTER TABLE public.payment_transfers RENAME TO payment_transfers_sql196_test', 'ALTER TABLE public.payment_transfers_sql196_test RENAME TO payment_transfers', 'public.payment_transfers'],
+    ['ALTER TABLE public.payment_transfers RENAME COLUMN check_id TO check_id_sql196_test', 'ALTER TABLE public.payment_transfers RENAME COLUMN check_id_sql196_test TO check_id', 'column public.payment_transfers.check_id'],
     ['ALTER TABLE public.financial_stepup_log RENAME COLUMN action_key TO action_key_sql196_test', 'ALTER TABLE public.financial_stepup_log RENAME COLUMN action_key_sql196_test TO action_key', 'column public.financial_stepup_log.action_key'],
     ['ALTER FUNCTION public.is_platform_owner() RENAME TO is_platform_owner_sql196_test', 'ALTER FUNCTION public.is_platform_owner_sql196_test() RENAME TO is_platform_owner', 'public.is_platform_owner()'],
     ['ALTER TABLE public.financial_stepup_log DISABLE TRIGGER aws_financial_stepup_log_writer_guard', 'ALTER TABLE public.financial_stepup_log ENABLE TRIGGER aws_financial_stepup_log_writer_guard', 'trigger public.financial_stepup_log aws_financial_stepup_log_writer_guard'],
@@ -677,7 +740,7 @@ test('PostgreSQL 16: the engine refuses without SQL 97 and SQL 106; the file ref
     }
   }
   // The applying login does not own a table the functions read: a DEFINER filtered by row security could not read it.
-  for (const name of ['financial_stepup_log', 'check_stakeholders', 'checkalt_deposits', 'check_audit_log']) {
+  for (const name of ['financial_stepup_log', 'check_stakeholders', 'checkalt_deposits', 'check_audit_log', 'payment_transfers']) {
     await admin.query(`ALTER TABLE public.${name} OWNER TO other_owner`);
     try {
       const r = await runFile(connectAs);
@@ -701,4 +764,209 @@ test('PostgreSQL 16: the engine refuses without SQL 97 and SQL 106; the file ref
   const after = (await inspectReleaseProduction(KEY, { connect, pin: PIN, root: ROOT })).details;
   assert.equal(after.live_definition_sha256, PIN.intended_replacement_sha256);
   assert.equal(after.already_applied, true);
+}));
+
+test('PostgreSQL 16: only a payable check nothing was sent from is paid: a returned, funds_released or disbursed_externally check, a check with a prior payout, a removed stakeholder and another company\'s deposit are never claimed; a turn-off while claimed is refused; two claims at once take different checks; the shares equal the browser\'s arithmetic', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql196-guards-', 62620, SCHEMA, async ({ admin, connectAs }) => {
+  await applyPredecessors(connectAs);
+  const ran = await runFile(connectAs);
+  assert.equal(ran.error, null, ran.error?.message);
+  const { api, set, get, claim, clear, refused } = await openApi(connectAs, admin);
+  const stage = (check, value, status = value) => admin.query('UPDATE public.check_intake_items SET check_stage = $2::public.check_stage, status = $3 WHERE id = $1', [check, value, status]);
+  const leg = async (check, status) => (await admin.query(`INSERT INTO public.payment_transfers (tenant_id, check_id, status, amount_cents, leg_role)
+    VALUES ($1, $2, $3, 1000, 'send_wallet') RETURNING id::text`, [TENANT_A, check, status])).rows[0].id;
+  const row = async (check) => {
+    const r = await payout(admin, check);
+    return r ? [r.enabled, r.status, r.last_error, r.send_key] : null;
+  };
+  const reasons = async (check) => (await admin.query(`SELECT event_type, event_data->>'reason' AS reason FROM public.check_audit_log
+    WHERE check_id = $1 AND event_type IN ('auto_payout_stale', 'auto_payout_claimed', 'auto_payout_over_allocated') ORDER BY created_at, id`, [check])).rows
+    .map((r) => `${r.event_type}${r.reason ? ` ${r.reason}` : ''}`);
+  try {
+    const fresh = await stepUp(admin, { user: OWNER_A });
+    const arm = async (check) => {
+      const r = await set(OWNER_A, check, true, fresh);
+      assert.equal(r.status, 'armed', r.error?.message);
+    };
+
+    // The step-up a send needs (wallet.fund) does not turn automatic payout on; the row needs its own key.
+    refused(await set(OWNER_A, CHECK.a8, true, await stepUp(admin, { user: OWNER_A, action: 'wallet.fund' })), '42501', 'auto_payout_stepup_required');
+    assert.equal(await row(CHECK.a8), null);
+
+    // 1) The check itself. Armed before the deposit (any stage on the way to it), then a cleared deposit, then a return,
+    // a release of the funds or an outside disbursement: with the deposit row still 'cleared' the job does not take it.
+    for (const before of [null, 'review', 'loss_draft', 'endorsing', 'ready_for_deposit', 'deposited']) {
+      await stage(CHECK.a8, before);
+      await arm(CHECK.a8);
+      assert.equal((await set(OWNER_A, CHECK.a8, false)).status, 'off');
+    }
+    for (const [check, value] of [[CHECK.a8, 'returned'], [CHECK.a9, 'funds_released'], [CHECK.aa, 'disbursed_externally']]) {
+      await arm(check);
+      await clear(check, TENANT_A);
+      assert.equal((await get(OWNER_A, check)).check_payable, true);
+      await stage(check, value);
+      assert.equal((await get(OWNER_A, check)).check_payable, false);
+    }
+    assert.deepEqual(await claim([TENANT_A]), []);
+    for (const check of [CHECK.a8, CHECK.a9, CHECK.aa]) {
+      assert.deepEqual(await row(check), [true, 'stale', 'check_not_payable', false], check);
+      assert.deepEqual(await reasons(check), ['auto_payout_stale check_not_payable']);
+      // And it cannot be armed again while it is in that state.
+      refused(await set(OWNER_A, check, true, fresh), '55000', 'auto_payout_check_not_payable');
+      assert.deepEqual(await row(check), [true, 'stale', 'check_not_payable', false], check);
+    }
+    // A return recorded on the status alone (the stage still Deposited) is not payable either.
+    await stage(CHECK.a9, 'deposited', 'returned');
+    refused(await set(OWNER_A, CHECK.a9, true, fresh), '55000', 'auto_payout_check_not_payable');
+    await stage(CHECK.a9, 'deposited', 'Returned');
+    refused(await set(OWNER_A, CHECK.a9, true, fresh), '55000', 'auto_payout_check_not_payable');
+    // A cleared deposit on a check that is not in the Deposited stage (here still ready_for_deposit): not taken.
+    await stage(CHECK.aa, 'ready_for_deposit');
+    await arm(CHECK.aa);
+    assert.deepEqual(await claim([TENANT_A]), []);
+    assert.deepEqual(await row(CHECK.aa), [true, 'stale', 'check_not_payable', false]);
+    assert.equal((await set(OWNER_A, CHECK.aa, false)).status, 'off');
+    assert.deepEqual(await claim([TENANT_A]), []);
+
+    // 2) No prior money out. Failed and canceled legs do not count; every other leg of the check does.
+    for (const status of ['failed', 'canceled', 'cancelled', 'Failed']) await leg(CHECK.ab, status);
+    await leg(CHECK.ac, 'completed'); // another check's leg is not this check's
+    assert.equal((await get(OWNER_A, CHECK.ab)).prior_payout, false);
+    await arm(CHECK.ab);
+    assert.equal((await set(OWNER_A, CHECK.ab, false)).status, 'off');
+    for (const status of ['draft', 'ready', 'submitting', 'submitted', 'pending', 'processing', 'completed', 'returned', 'unknown']) {
+      const id = await leg(CHECK.ab, status);
+      assert.equal((await get(OWNER_A, CHECK.ab)).prior_payout, true, status);
+      refused(await set(OWNER_A, CHECK.ab, true, fresh), '55000', 'auto_payout_prior_payout');
+      await admin.query('DELETE FROM public.payment_transfers WHERE id = $1', [id]);
+    }
+    assert.deepEqual(await row(CHECK.ab), [false, 'off', null, false]);
+    // Armed while nothing was sent; then someone pays a stakeholder by hand; then the deposit clears: stale, not taken.
+    await admin.query('DELETE FROM public.payment_transfers WHERE check_id = $1', [CHECK.ac]);
+    await arm(CHECK.ab);
+    await leg(CHECK.ab, 'pending');
+    await clear(CHECK.ab, TENANT_A);
+    assert.deepEqual(await claim([TENANT_A]), []);
+    assert.deepEqual(await row(CHECK.ab), [true, 'stale', 'prior_payout', false]);
+    assert.deepEqual(await reasons(CHECK.ab), ['auto_payout_stale prior_payout']);
+    refused(await set(OWNER_A, CHECK.ab, true, fresh), '55000', 'auto_payout_prior_payout');
+    assert.deepEqual(await claim([TENANT_A]), []);
+
+    // A stakeholder removed after the turn-on: the shares no longer match, stale.
+    await arm(CHECK.ac);
+    assert.equal((await payout(admin, CHECK.ac)).status, 'armed');
+    await clear(CHECK.ac, TENANT_A);
+    await admin.query('DELETE FROM public.check_stakeholders WHERE id = $1', [LINK.acg]);
+    assert.equal((await get(OWNER_A, CHECK.ac)).matches_snapshot, false);
+    assert.deepEqual(await claim([TENANT_A]), []);
+    assert.deepEqual(await row(CHECK.ac), [true, 'stale', 'shares_changed_since_enabled', false]);
+    assert.deepEqual(await reasons(CHECK.ac), ['auto_payout_stale shares_changed_since_enabled']);
+
+    // 6) A cleared deposit row of another company naming this check does not count, whichever companies are asked for.
+    await arm(CHECK.ad);
+    await stage(CHECK.ad, 'deposited');
+    await clear(CHECK.ad, TENANT_B, 'cleared', { move: false });
+    await clear(CHECK.ad, TENANT_A, 'submitted');
+    assert.deepEqual(await claim([TENANT_A, TENANT_B]), []);
+    assert.deepEqual(await row(CHECK.ad), [true, 'armed', null, false]);
+    // Its own company's deposit, cleared in another letter case (lower(status), as SQL 123): taken.
+    await clear(CHECK.ad, TENANT_A, 'Cleared', { move: false });
+    assert.deepEqual((await claim([TENANT_A, TENANT_B])).map((r) => r.check_id), [CHECK.ad]);
+    assert.deepEqual(await reasons(CHECK.ad), ['auto_payout_claimed']);
+
+    // 5) While the job holds the check, a turn-off is refused and changes nothing.
+    refused(await set(OWNER_A, CHECK.ad, false), '55000', 'auto_payout_in_progress');
+    refused(await set(PLATFORM_OWNER, CHECK.ad, false), '55000', 'auto_payout_in_progress');
+    assert.deepEqual(await row(CHECK.ad), [true, 'claimed', null, true]);
+
+    // Two claims at once, on two connections: the second skips the row the first holds (SKIP LOCKED) instead of waiting
+    // for it or taking it too.
+    await arm(CHECK.ae);
+    await arm(CHECK.af);
+    await clear(CHECK.ae, TENANT_A);
+    await clear(CHECK.af, TENANT_A);
+    const one = await connectAs('checksops');
+    const two = await connectAs('checksops');
+    try {
+      const CLAIM_SQL = 'SELECT check_id::text FROM public.aws_auto_payouts_claim(now(), $1, $2::uuid[])';
+      await one.query('BEGIN');
+      await two.query('BEGIN');
+      await two.query("SET LOCAL lock_timeout = '5s'"); // a wait for the first connection's row would fail the test
+      const took1 = (await one.query(CLAIM_SQL, [1, [TENANT_A]])).rows.map((r) => r.check_id);
+      const took2 = (await two.query(CLAIM_SQL, [10, [TENANT_A]])).rows.map((r) => r.check_id);
+      const took3 = (await two.query(CLAIM_SQL, [10, [TENANT_A]])).rows.map((r) => r.check_id);
+      await one.query('COMMIT');
+      await two.query('COMMIT');
+      assert.equal(took1.length, 1);
+      assert.equal(took2.length, 1);
+      assert.deepEqual(took3, []);
+      assert.deepEqual([...took1, ...took2].sort(), [CHECK.ae, CHECK.af].sort());
+    } finally {
+      await one.end();
+      await two.end();
+    }
+    assert.deepEqual([await row(CHECK.ae), await row(CHECK.af)], [[true, 'claimed', null, true], [true, 'claimed', null, true]]);
+    assert.deepEqual(await claim([TENANT_A]), []);
+
+    // 3) The shares in cents are the browser's: feePayoutDollars for the same row and check amount, case by case.
+    const browserCents = (record, amount) => {
+      const dollars = feePayoutDollars(feeFromRecord(record), Number(amount));
+      return dollars === '' ? 0 : Math.round(Number(dollars) * 100);
+    };
+    const sqlCents = async (record, amount) => {
+      await admin.query('UPDATE public.check_intake_items SET amount = $2 WHERE id = $1', [CHECK.a0, amount]);
+      await admin.query('UPDATE public.check_stakeholders SET fee_type = $2, fee_percent = $3, fee_amount = $4 WHERE id = $1',
+        [LINK.a0x, record.fee_type, record.fee_percent, record.fee_amount]);
+      // The row as the API returns it to the browser (numeric as text), and the function's answer.
+      const read = (await admin.query(`SELECT s.fee_type, s.fee_percent::text AS fee_percent, s.fee_amount::text AS fee_amount, c.amount::text AS amount,
+        public.aws_check_auto_payout_shares(c.id) AS shares
+        FROM public.check_stakeholders s JOIN public.check_intake_items c ON c.id = s.check_intake_item_id WHERE s.id = $1`, [LINK.a0x])).rows[0];
+      assert.equal(read.shares.stakeholders.length, 1);
+      assert.equal(read.shares.total_cents, read.shares.stakeholders[0].cents);
+      return { cents: read.shares.stakeholders[0].cents, browser: browserCents(read, read.amount) };
+    };
+    const percent = (value) => ({ fee_type: 'percent', fee_percent: value, fee_amount: null });
+    const flat = (value) => ({ fee_type: 'flat', fee_percent: null, fee_amount: value });
+    // The named cases, with the cents the browser shows: half cents and products that fall just under or over a half
+    // in double precision.
+    for (const [record, amount, cents] of [
+      [percent('50'), '1.13', 56], // 56.49999999999999 in double precision: 56, where exact decimals would give 57
+      [percent('35'), '0.70', 24], // 24.499999999999996
+      [percent('15'), '4.30', 64], // 64.49999999999999
+      [percent('33.3333'), '200.00', 6667],
+      [percent('100'), '123.45', 12345],
+      [percent('0'), '500.00', 0],
+      [percent('50'), '0.01', 1], // 0.5: a half rounds up (round(float8) would give 0)
+      [percent('50'), '0.03', 2],
+      [percent('2.5'), '1.00', 3], // 2.5: up (round(float8) would give 2)
+      [percent('10'), '1000.00', 10000],
+      [flat('250.00'), '1000.00', 25000],
+      [flat('1.15'), '1000.00', 115], // 114.99999999999999
+      [flat('0.00'), '1000.00', 0],
+      [{ fee_type: null, fee_percent: null, fee_amount: null }, '1000.00', 0],
+      [percent('50'), '0.00', 0],
+    ]) {
+      const got = await sqlCents(record, amount);
+      const label = `${JSON.stringify(record)} of ${amount}`;
+      assert.equal(got.browser, cents, `the browser: ${label}`);
+      assert.equal(got.cents, cents, `SQL: ${label}`);
+    }
+    // A sweep: every pair agrees with the browser.
+    let compared = 0;
+    for (const p of ['0.0001', '0.5', '1', '2.5', '7.5', '12.5', '15', '17.5', '33.3333', '35', '37.5', '50', '66.6667', '87.5', '99.9999', '100']) {
+      for (const amount of ['0.01', '0.03', '0.05', '0.70', '1.00', '1.13', '1.15', '2.30', '4.30', '10.05', '200.00', '999.99', '1234.56', '1005.35', '9999999.99']) {
+        const got = await sqlCents(percent(p), amount);
+        assert.equal(got.cents, got.browser, `${p} percent of ${amount}`);
+        compared += 1;
+      }
+    }
+    for (const value of ['0.01', '0.29', '0.57', '1.10', '1.15', '4.35', '8.20', '19.99', '1005.35', '9999999.99']) {
+      const got = await sqlCents(flat(value), '100.00');
+      assert.equal(got.cents, got.browser, `flat ${value}`);
+      assert.equal(got.cents, Math.round(Number(value) * 100));
+      compared += 1;
+    }
+    assert.equal(compared, 250);
+  } finally {
+    await api.end();
+  }
 }));

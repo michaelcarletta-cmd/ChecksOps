@@ -68,7 +68,7 @@ const IDENTITIES = Object.freeze([SHARES, SET, GET, CLAIM, FINISH]);
 const NAMES = Object.freeze(['aws_check_auto_payout_shares', 'aws_set_check_auto_payout', 'aws_check_auto_payout', 'aws_auto_payouts_claim', 'aws_auto_payout_finish']);
 const CLAIM_RESULT = 'TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone)';
 const RELATIONS = Object.freeze(['public.tenants', 'public.tenant_users', 'public.financial_stepup_log', 'public.check_intake_items',
-  'public.check_stakeholders', 'public.checkalt_deposits', 'public.check_audit_log']);
+  'public.check_stakeholders', 'public.checkalt_deposits', 'public.check_audit_log', 'public.payment_transfers']);
 const OWNER_ACL = Object.freeze(['owner EXECUTE']);
 const API_ACL = Object.freeze(['authenticated EXECUTE', 'checksops EXECUTE', 'owner EXECUTE']);
 const JOB_ACL = Object.freeze(['checksops EXECUTE', 'owner EXECUTE']);
@@ -77,6 +77,10 @@ const REVOKES_API = Object.freeze(['PUBLIC EXECUTE', 'anon EXECUTE', 'service_ro
 const TABLE_ACL = Object.freeze(['authenticated SELECT', 'checksops SELECT']);
 const POLICY_QUAL = '(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))';
 const sha = (text) => createHash('sha256').update(text).digest('hex');
+/** A send leg of the check that counts as money already sent: every status but failed and canceled. */
+const PRIOR_PAYOUT = `SELECT 1 FROM public.payment_transfers t
+       WHERE t.check_id = p_check_id
+         AND lower(COALESCE(t.status, '')) NOT IN ('failed', 'canceled', 'cancelled')`;
 const TEXT = fs.readFileSync(path.join(ROOT, PINS[KEY].filename), 'utf8');
 const SQL97 = fs.readFileSync(path.join(ROOT, PINS.sql97.filename), 'utf8');
 const SQL106 = fs.readFileSync(path.join(ROOT, PINS.sql106.filename), 'utf8');
@@ -93,12 +97,25 @@ const ABSENT_LINES = Object.freeze([
 
 /**
  * The step-up log's grants as production had them before SQL 106, and what SQL 196 reads beyond the release fixture (as
- * aws/tests/sql196-check-auto-payouts-pg.test.mjs builds it: the check amount, SQL 194's fee columns, the deposits and
- * the check audit log, row security on); run as the superuser before the handover.
+ * aws/tests/sql196-check-auto-payouts-pg.test.mjs builds it: the check amount, status and stage, SQL 194's fee columns,
+ * the deposits, the send legs and the check audit log, row security on); run as the superuser before the handover.
  */
 const SCHEMA = `
 GRANT UPDATE, DELETE ON TABLE public.financial_stepup_log TO checksops;
-ALTER TABLE public.check_intake_items ADD COLUMN IF NOT EXISTS amount numeric(12,2);
+DO $stage$ BEGIN
+  IF pg_catalog.to_regtype('public.check_stage') IS NULL THEN
+    CREATE TYPE public.check_stage AS ENUM ('review', 'loss_draft', 'endorsing', 'ready_for_deposit', 'deposited',
+      'returned', 'funds_released', 'disbursed_externally');
+  END IF;
+END $stage$;
+ALTER TABLE public.check_intake_items ADD COLUMN IF NOT EXISTS amount numeric(12,2),
+  ADD COLUMN IF NOT EXISTS status text, ADD COLUMN IF NOT EXISTS check_stage public.check_stage;
+CREATE TABLE IF NOT EXISTS public.payment_transfers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, provider text NOT NULL DEFAULT 'moov',
+  environment text NOT NULL DEFAULT 'sandbox', status text NOT NULL DEFAULT 'draft', idempotency_key text,
+  amount_cents bigint NOT NULL, check_id uuid, leg_role text, created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT payment_transfers_amount_positive CHECK (amount_cents > 0));
+ALTER TABLE public.payment_transfers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.check_stakeholders
   ADD COLUMN IF NOT EXISTS fee_type text CONSTRAINT check_stakeholders_fee_type_check
     CHECK (fee_type IN ('percent', 'flat')),
@@ -268,13 +285,16 @@ test('reviewed file and spec: one new table with RLS, one SELECT policy and SELE
   assert.deepEqual(intended.functions[GET].acl, [...API_ACL]);
   assert.deepEqual(intended.functions[CLAIM].acl, [...JOB_ACL]);
   assert.deepEqual(intended.functions[FINISH].acl, [...JOB_ACL]);
-  // The setter's rules are in its body: who may call it, the step-up a turn-on needs, the shares that must fit, and no
-  // step-up for a turn-off.
+  // The setter's rules are in its body: who may call it, the step-up a turn-on needs (its own action key, with a login
+  // session recorded), the check's stage, nothing sent from the check, the shares that must fit, no step-up for a
+  // turn-off, and no turn-off while the job holds the check.
   const setter = defs.aws_set_check_auto_payout.prosrc;
   for (const text of ['auth.uid()', 'NOT p_enabled AND COALESCE(public.is_platform_owner(), false)', 'tu.tenant_id = v_tenant', 'tu.user_id = v_user', 's.id = p_stepup_log_id',
-    "s.action_key = 'wallet.fund'", "s.factor_type = 'totp'", 's.succeeded IS TRUE', "(s.metadata->>'source') = 'app_financial_totp'", 'make_interval(secs => 900)',
+    "s.action_key = 'payout.auto_arm'", "NULLIF(btrim(s.metadata->>'login_session'), '') IS NOT NULL", "s.factor_type = 'totp'", 's.succeeded IS TRUE', "(s.metadata->>'source') = 'app_financial_totp'", 'make_interval(secs => 900)',
     's.user_id = v_user', 's.tenant_id = v_tenant', 'auto_payout_forbidden', 'auto_payout_stepup_required', 'auto_payout_over_allocated', 'auto_payout_no_stakeholders',
-    'auto_payout_already_processed', 'public.aws_check_auto_payout_shares(p_check_id)', 'IF v_total > v_amount THEN']) {
+    'auto_payout_already_processed', 'public.aws_check_auto_payout_shares(p_check_id)', 'IF v_total > v_amount THEN',
+    "v_stage IN ('review', 'loss_draft', 'endorsing', 'ready_for_deposit', 'deposited')", "v_status IS NOT DISTINCT FROM 'returned'",
+    'auto_payout_check_not_payable', 'auto_payout_prior_payout', 'auto_payout_in_progress', "IF v_row.status = 'claimed' THEN", PRIOR_PAYOUT]) {
     assert.ok(setter.includes(text), text);
   }
   assert.ok(setter.indexOf('auto_payout_forbidden') < setter.indexOf('IF p_enabled THEN'), 'the caller check comes before either branch');
@@ -284,17 +304,35 @@ test('reviewed file and spec: one new table with RLS, one SELECT policy and SELE
   const offBranch = setter.slice(setter.indexOf('\n  ELSIF v_found AND v_row.enabled THEN\n'));
   assert.ok(offBranch.length > 0 && offBranch.length < setter.length);
   assert.doesNotMatch(offBranch, /financial_stepup_log|stepup_required/, 'turning off reads no step-up');
-  // The wallet.fund step-up is the one every send needs today.
+  // Not the step-up a send needs: wallet.fund appears in no function body.
   assert.match(fs.readFileSync(path.join(ROOT, 'aws/functions/api/providers/production/moov-fund-authz.mjs'), 'utf8'), /export const WALLET_FUND_TOTP_ACTION = 'wallet\.fund';/);
+  for (const def of Object.values(defs)) assert.doesNotMatch(def.prosrc, /wallet\.fund/);
+  // The statuses of a send leg that do not count as money sent are the two the send path writes for a leg that did not
+  // go out (moov-send.mjs 'failed', 'canceled'; normalizeTransferStatus maps Moov's failed and canceled to them).
+  const client = fs.readFileSync(path.join(ROOT, 'aws/functions/api/providers/parity/moov-client.mjs'), 'utf8');
+  for (const text of ["return 'failed';", "return 'canceled';"]) assert.ok(client.includes(text), text);
+  // The shares: float8, the browser's operations in the browser's order, a half rounded up.
+  const shares = defs.aws_check_auto_payout_shares.prosrc;
+  for (const text of ['(s.fee_percent::float8 / 100::float8) * c.amount::float8 * 100::float8', 's.fee_amount::float8 * 100::float8',
+    'floor(f.x) + CASE WHEN f.x - floor(f.x) >= 0.5::float8 THEN 1::float8 ELSE 0::float8 END', "s.fee_type = 'percent' AND c.amount > 0 AND s.fee_percent > 0",
+    "s.fee_type = 'flat' AND s.fee_amount > 0"]) {
+    assert.ok(shares.includes(text), text);
+  }
+  assert.doesNotMatch(shares.replace(/--[^\n]*/g, '').replace(/round\(c\.amount \* 100\)/, ''), /\bround\(/, 'no round(): it rounds a float8 half to even');
+  assert.match(fs.readFileSync(path.join(ROOT, 'src/lib/payments/stakeholderFeeMath.ts'), 'utf8'), /Math\.round\(\(fee\.value \/ 100\) \* checkAmount \* 100\) \/ 100/);
   // The claim: armed and enabled rows of the given companies whose deposit is cleared, locked and skipped when taken;
   // the key is kept when there is one; no company is named in the file.
   const claim = defs.aws_auto_payouts_claim.prosrc;
-  for (const text of ["a.status = 'armed'", 'a.enabled', 'a.tenant_id = ANY (p_tenant_ids)', "d.status = 'cleared'", 'd.check_intake_item_id = a.check_id',
+  for (const text of ["a.status = 'armed'", 'a.enabled', 'a.tenant_id = ANY (p_tenant_ids)', "lower(d.status) = 'cleared'", 'd.tenant_id = c.tenant_id', 'd.check_intake_item_id = a.check_id',
+    "v_stage IS DISTINCT FROM 'deposited' OR v_status IS NOT DISTINCT FROM 'returned'", "last_error = 'check_not_payable'", "last_error = 'prior_payout'", PRIOR_PAYOUT.replace('p_check_id', 'r.check_id'),
     'FOR UPDATE OF a SKIP LOCKED', 'COALESCE(r.send_key, gen_random_uuid())', "SET status = 'stale'", "SET status = 'over_allocated'", "SET status = 'claimed'",
     'v_live IS DISTINCT FROM r.snapshot']) {
     assert.ok(claim.includes(text), text);
   }
   assert.equal(claim.split('RETURN NEXT').length, 2, 'only a claimed row is returned');
+  // The order: the check's state, then money already sent, then the shares, then the claim.
+  const order = ["last_error = 'check_not_payable'", "last_error = 'prior_payout'", "SET status = 'over_allocated'", "last_error = 'shares_changed_since_enabled'", "SET status = 'claimed'"].map((text) => claim.indexOf(text));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), JSON.stringify(order));
   assert.ok(claim.indexOf("SET status = 'claimed'") < claim.indexOf('RETURN NEXT'), 'stamped before it is returned');
   assert.doesNotMatch(TEXT.replace(/--[^\n]*/g, ''), /'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'/i, 'no company or check id in the file');
   const finish = defs.aws_auto_payout_finish.prosrc;
@@ -328,11 +366,15 @@ test('reviewed file and spec: one new table with RLS, one SELECT policy and SELE
   const block = TEXT.slice(TEXT.indexOf('DO $sql196_prereq$'), TEXT.indexOf('$sql196_prereq$;'));
   const objects = [...block.matchAll(/^\s+\('([^']+)', (?:pg_catalog\.to_reg|\(SELECT r\.oid)/gm)].map((m) => m[1]);
   const pairs = [...block.matchAll(/\('([a-z_]+)', '([a-z_]+)'\)/g)].map((m) => [m[1], m[2]]);
-  assert.equal(objects.length, 15);
-  assert.equal(pairs.length, 29);
+  assert.equal(objects.length, 16);
+  assert.equal(pairs.length, 34);
   assert.deepEqual(spec.prerequisites, [...objects, ...pairs.map(([table, column]) => `column public.${table}.${column}`)]);
   // SQL 194's fee columns are prerequisites (columns), not an engine predecessor.
   for (const column of ['fee_type', 'fee_percent', 'fee_amount']) assert.ok(spec.prerequisites.includes(`column public.check_stakeholders.${column}`), column);
+  for (const name of ['public.payment_transfers', 'column public.payment_transfers.check_id', 'column public.payment_transfers.status',
+    'column public.check_intake_items.check_stage', 'column public.check_intake_items.status', 'column public.checkalt_deposits.tenant_id']) {
+    assert.ok(spec.prerequisites.includes(name), name);
+  }
   for (const absent of ['views', 'column_acl', 'indexes', 'unique_covers', 'whole_tables', 'counts', 'dropped_functions', 'table_privileges',
     'acl_functions', 'render', 'production_noop', 'added_columns', 'altered_columns', 'altered_relations', 'dropped_triggers', 'dropped_policies',
     'constraints', 'extra_preconditions', 'triggers']) {
