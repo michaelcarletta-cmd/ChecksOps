@@ -1,0 +1,75 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InspectExactAutoDepositDryRunScheduleStack",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeStackResources",
+        "cloudformation:GetTemplate"
+      ],
+      "Resource": "arn:aws:cloudformation:us-east-1:806168576068:stack/checksops-staging-auto-deposit-dry-run-schedule/*"
+    },
+    {
+      "Sid": "CreateExactAutoDepositDryRunScheduleStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateStack",
+      "Resource": "arn:aws:cloudformation:us-east-1:806168576068:stack/checksops-staging-auto-deposit-dry-run-schedule/*"
+    },
+    {
+      "Sid": "UpdateExactAutoDepositDryRunScheduleStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:UpdateStack",
+      "Resource": "arn:aws:cloudformation:us-east-1:806168576068:stack/checksops-staging-auto-deposit-dry-run-schedule/*"
+    },
+    {
+      "Sid": "InspectExactAutoDepositDryRunScheduleRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::806168576068:role/checksops-staging-auto-deposit-dry-run-schedule"
+    },
+    {
+      "Sid": "CreateExactAutoDepositDryRunScheduleRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:TagRole"
+      ],
+      "Resource": "arn:aws:iam::806168576068:role/checksops-staging-auto-deposit-dry-run-schedule"
+    },
+    {
+      "Sid": "PassAutoDepositDryRunScheduleRoleToSchedulerOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::806168576068:role/checksops-staging-auto-deposit-dry-run-schedule",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "scheduler.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "InspectExactAutoDepositDryRunSchedule",
+      "Effect": "Allow",
+      "Action": "scheduler:GetSchedule",
+      "Resource": "arn:aws:scheduler:us-east-1:806168576068:schedule/default/checksops-staging-auto-deposit-dry-run"
+    },
+    {
+      "Sid": "CreateUpdateExactAutoDepositDryRunSchedule",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:CreateSchedule",
+        "scheduler:UpdateSchedule"
+      ],
+      "Resource": "arn:aws:scheduler:us-east-1:806168576068:schedule/default/checksops-staging-auto-deposit-dry-run"
+    }
+  ]
+}
