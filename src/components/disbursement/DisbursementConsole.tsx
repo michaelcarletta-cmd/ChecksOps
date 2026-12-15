@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useFinancialGuard } from "@/hooks/useFinancialGuard";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +16,7 @@ import { AlertTriangle, CheckCircle2, Send, Building2, Loader2, RefreshCw, Zap, 
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { CheckStakeholdersManager } from "./CheckStakeholdersManager";
+import { feePayoutDollars, useCheckStakeholderFees } from "@/lib/payments/stakeholderFees";
 
 import { usePaymentProviderEligibility } from "@/hooks/usePaymentProviderEligibility";
 import { useWallet } from "@/hooks/useWallet";
@@ -271,6 +272,37 @@ export function DisbursementConsole({
   }, []);
 
   const partnersNeedingSetup: any[] = [];
+
+  // SQL 194 (owner 2026-12-14, "Pre-fill payouts"): a stakeholder's fee set in Review fills in their amount once,
+  // while nothing is typed for them yet; it stays editable and nothing is sent until the normal confirmation.
+  const fees = useCheckStakeholderFees(checkIntakeItemId);
+  const prefilled = useRef(new Set<string>());
+  useEffect(() => {
+    if (!fees.byKey.size) return;
+    const updates: Record<string, string> = {};
+    const pctUpdates: Record<string, string> = {};
+    for (const a of accounts as Array<{ id: string | number }>) {
+      const id = String(a.id);
+      const key = id.toLowerCase();
+      if (prefilled.current.has(key)) continue;
+      const fee = fees.byKey.get(key);
+      if (!fee) continue;
+      prefilled.current.add(key);
+      if ((allocations[id] ?? "").trim()) continue;
+      const dollars = feePayoutDollars(fee, checkAmount);
+      if (!dollars) continue;
+      updates[id] = dollars;
+      if (fee.type === "percent") pctUpdates[id] = String(fee.value);
+    }
+    if (Object.keys(updates).length) {
+      setAllocations((prev) => {
+        const next = { ...prev };
+        for (const [id, v] of Object.entries(updates)) if (!(prev[id] ?? "").trim()) next[id] = v;
+        return next;
+      });
+      setPctDrafts((prev) => ({ ...pctUpdates, ...prev }));
+    }
+  }, [accounts, fees.byKey, checkAmount, allocations]);
 
 
 

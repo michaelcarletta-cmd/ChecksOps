@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -67,6 +68,8 @@ interface CheckEndorsement extends EndorsementEmailFields {
   contact_email: string | null;
   contact_phone: string | null;
   notes: string | null;
+  /** SQL 194: the company's own words in this payee's email, resends and daily reminders. */
+  email_message?: string | null;
   loss_draft_task_created: boolean;
   created_at: string;
 }
@@ -747,6 +750,14 @@ function EndorsementCard({
     }
   }, [defaultContractorCc]);
   const [sending, setSending] = useState(false);
+  // Owner 2026-12-14: the email can be edited and resent sooner than the next daily reminder.
+  const savedMessage = endorsement.email_message ?? "";
+  const [editingMessage, setEditingMessage] = useState(false);
+  const [message, setMessage] = useState(savedMessage);
+  useEffect(() => {
+    if (!editingMessage) setMessage(endorsement.email_message ?? "");
+  }, [endorsement.email_message, editingMessage]);
+  const MESSAGE_MAX = 2000;
   const [markingInternal, setMarkingInternal] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [inPersonOpen, setInPersonOpen] = useState(false);
@@ -784,6 +795,8 @@ function EndorsementCard({
           method: "email",
           email: email || undefined,
           cc: ccEmail ? [ccEmail] : undefined,
+          // Only an edited message is sent (empty clears it); otherwise the saved one is used.
+          message: editingMessage ? message.trim() : undefined,
         },
         headers: { Authorization: `Bearer ${session.session.access_token}` },
       });
@@ -798,6 +811,7 @@ function EndorsementCard({
       }
 
       toast({ title: `Endorsement request ${isResend ? "resent" : "sent"} via email` });
+      setEditingMessage(false);
       onRefresh();
 
     } catch (e: unknown) {
@@ -1137,6 +1151,42 @@ function EndorsementCard({
               />
             )}
           </div>
+          {/* The company's own words in the email (saved for resends and the daily reminders). */}
+          {editingMessage ? (
+            <div className="space-y-1">
+              <Textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value.slice(0, MESSAGE_MAX))}
+                placeholder="Add a message to this payee (optional). It goes in this email and the daily reminders."
+                className="min-h-[72px] text-xs"
+                aria-label="Message in the endorsement email"
+              />
+              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                <span>{message.length}/{MESSAGE_MAX}</span>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => { setEditingMessage(false); setMessage(savedMessage); }}
+                >
+                  Cancel edit
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-start justify-between gap-2 text-[10px] text-muted-foreground">
+              <span className="min-w-0 break-words">
+                {savedMessage ? <>Message: “{savedMessage}”</> : "No custom message"}
+              </span>
+              <button type="button" className="shrink-0 underline" onClick={() => setEditingMessage(true)}>
+                {savedMessage ? "Edit message" : "Add message"}
+              </button>
+            </div>
+          )}
+          {isResend && (
+            <p className="text-[10px] text-muted-foreground">
+              A reminder goes out automatically every 24 hours until they sign. Resend now to send it sooner.
+            </p>
+          )}
           <div className="flex gap-1">
             <Button
               size="sm"
