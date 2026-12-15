@@ -16,6 +16,10 @@
  * application user id written into its schedule definition, bound for identity only (request.financial_execution 0),
  * and refuses to read anything unless public.is_platform_owner() is true for that id.
  *
+ * Which companies: only the ones its schedule definition lists (tenant_ids). Owner 2026-12-15: "Temporarily until it
+ * works I want those two companies to get the automation" (Freedom Adjustment and Property Pros Consulting). The job
+ * looks at no check of any other company, and with no list it refuses to read at all.
+ *
  * Off by default: AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED must be exactly "true". No schedule calls it yet.
  */
 import pg from 'pg';
@@ -43,6 +47,8 @@ export const AUTO_DEPOSIT_DRY_RUN_DEFAULT_LIMIT = 50;
 export const AUTO_DEPOSIT_DRY_RUN_MAX_LIMIT = 200;
 /** No new check is evaluated after this (the API Lambda's timeout is 29 seconds). */
 export const AUTO_DEPOSIT_DRY_RUN_DEADLINE_MS = 18000;
+/** The most companies one schedule may list. */
+export const AUTO_DEPOSIT_DRY_RUN_MAX_TENANTS = 25;
 /** The states the endorsement auto-advance leaves a fully signed check in (check-endorsement.mjs applyAutoAdvanceIfEligible). */
 export const AUTO_DEPOSIT_READY_STATUS = 'approved_for_deposit';
 export const AUTO_DEPOSIT_READY_STAGE = 'ready_for_deposit';
@@ -85,6 +91,18 @@ export const dryRunActorOf = (event = {}) => {
   return typeof raw === 'string' && UUID_RE.test(raw) ? raw : null;
 };
 
+/**
+ * The companies the schedule definition opts in: a non-empty list of tenant ids, each a UUID, no more than
+ * AUTO_DEPOSIT_DRY_RUN_MAX_TENANTS. Anything else (missing, empty, too long, one bad entry) is no list at all, so a
+ * malformed schedule reads nothing instead of reading everyone.
+ */
+export const dryRunTenantsOf = (event = {}) => {
+  const raw = event?.tenant_ids;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > AUTO_DEPOSIT_DRY_RUN_MAX_TENANTS) return null;
+  if (!raw.every((id) => typeof id === 'string' && UUID_RE.test(id))) return null;
+  return [...new Set(raw.map((id) => id.toLowerCase()))];
+};
+
 const clampLimit = (value) => {
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n)
@@ -97,6 +115,7 @@ export const CANDIDATES_SQL = `SELECT ${CHECK_ELIGIBILITY_SELECT}
        FROM public.check_intake_items
       WHERE (status = $1 OR check_stage = $2)
         AND deposited_at IS NULL
+        AND tenant_id = ANY($4::uuid[])
       ORDER BY created_at ASC NULLS LAST, id ASC
       LIMIT $3`;
 
@@ -126,7 +145,7 @@ export async function evaluateDryRunCheck(client, check) {
 }
 
 export async function runAutoDepositDryRun({
-  client, actorId = null, limit = AUTO_DEPOSIT_DRY_RUN_DEFAULT_LIMIT, deps = {},
+  client, actorId = null, tenantIds = null, limit = AUTO_DEPOSIT_DRY_RUN_DEFAULT_LIMIT, deps = {},
   deadlineMs = AUTO_DEPOSIT_DRY_RUN_DEADLINE_MS,
 } = {}) {
   const now = typeof deps.now === 'function' ? deps.now : Date.now;
@@ -140,10 +159,14 @@ export async function runAutoDepositDryRun({
     wouldSubmit: 0,
     skipped: 0,
     stopped: null,
+    tenants: Array.isArray(tenantIds) ? tenantIds.length : 0,
     checks: [],
   };
   if (!actorId) {
     return { ...summary, ok: false, statusCode: 403, error: 'scheduled_actor_required' };
+  }
+  if (!Array.isArray(tenantIds) || tenantIds.length === 0) {
+    return { ...summary, ok: false, statusCode: 403, error: 'scheduled_tenants_required' };
   }
   // PostgreSQL refuses every write in this transaction; it is rolled back whatever happens.
   await client.query('BEGIN');
@@ -155,9 +178,11 @@ export async function runAutoDepositDryRun({
       return { ...summary, ok: false, statusCode: 403, error: 'scheduled_actor_not_platform_owner' };
     }
     const candidates = (await client.query(CANDIDATES_SQL, [
-      AUTO_DEPOSIT_READY_STATUS, AUTO_DEPOSIT_READY_STAGE, clampLimit(limit),
+      AUTO_DEPOSIT_READY_STATUS, AUTO_DEPOSIT_READY_STAGE, clampLimit(limit), tenantIds,
     ])).rows;
     for (const check of candidates) {
+      // Belt and braces: a row of a company the schedule did not list is never evaluated.
+      if (!tenantIds.includes(String(check.tenant_id).toLowerCase())) continue;
       if (now() - started > deadlineMs) {
         summary.stopped = 'deadline';
         break;
@@ -179,11 +204,13 @@ export async function handleAutoDepositDryRunJob(event, deps = {}) {
   const spoof = ignoredSpoof(event, body);
   const refused = (statusCode, error, extra = {}) => ({
     ok: false, statusCode, error, job: AUTO_DEPOSIT_DRY_RUN_JOB, ...NOTHING_MOVED,
-    evaluated: 0, wouldSubmit: 0, skipped: 0, checks: [], spoofFieldsIgnored: spoof, ...extra,
+    evaluated: 0, wouldSubmit: 0, skipped: 0, tenants: 0, checks: [], spoofFieldsIgnored: spoof, ...extra,
   });
   if (!autoDepositDryRunEnabled()) return refused(403, 'auto_deposit_dry_run_disabled');
   const actorId = dryRunActorOf(event);
   if (!actorId) return refused(403, 'scheduled_actor_required');
+  const tenantIds = dryRunTenantsOf(event);
+  if (!tenantIds) return refused(403, 'scheduled_tenants_required');
   const createClient = deps.createClient || ((config) => new Client(config));
   const loadCredentials = deps.loadDatabaseCredentials || loadDatabaseCredentials;
   let client;
@@ -192,7 +219,7 @@ export async function handleAutoDepositDryRunJob(event, deps = {}) {
       ? createClient({})
       : createClient(buildWriteClientConfig(await loadCredentials(), { queryTimeoutMillis: 15000 }));
     if (client.connect) await client.connect();
-    const result = await runAutoDepositDryRun({ client, actorId, limit: event?.limit, deps });
+    const result = await runAutoDepositDryRun({ client, actorId, tenantIds, limit: event?.limit, deps });
     return { ...result, spoofFieldsIgnored: spoof };
   } catch (error) {
     return refused(503, 'auto_deposit_dry_run_failed', { message: sanitizePublicError(error) });
