@@ -4,13 +4,8 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
-      "set": {
-        "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "49607748729",
@@ -329,7 +324,36 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49611429093",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49611429093",
+        "main_commit": "c34b839b011b67b66e27bbf8dfbcd64fe8fad31e",
+        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+        "change_sha256": "eab197c0e69070602f35badb6c1fe66266a97c390449eb7f3423f3b66622cc1a",
+        "revision_id_before": "f1d5a6ed-7710-4433-9f5a-cff26da51364",
+        "revision_id_after": "6fc296fe-f163-4a62-a244-268e90520fe4",
+        "configuration_sha256_before": "e5ccbc0b2dcbe07e4404df812dc70ea5ca43f1f77cc2cd91dfe497b21b417ce4",
+        "configuration_sha256_after": "111bed35e516c0950a8b539870526112d67705c95edbc1ce27df8a38940ed406",
+        "applied_at": "2026-12-15T18:10:08.119Z",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "code_sha256": "al+NGDSPSbvfFjG9gGxy8t5Qff0YwDOiq9/rCNxQugA=",
+        "state": "VERIFIED",
+        "notes": "Owner approval, 2026-12-15, given after the plan was written: \"Yes to merging the flag plan Pr and APPLY API CONFIGURATION TO STAGING\" (#2443 merged as c34b839 with 8 of 8 checks green on 7c09576). A fresh read-only inspect on main c34b839 (run 49611263095, job 152780927834, mutation false) read READY on RevisionId f1d5a6ed-7710-4433-9f5a-cff26da51364, configuration e5ccbc0b..., 49 variables, change sha256 eab197c0.... Apply run 49611429093 (job 152781529238, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49611429093 (acquired 2026-12-15T18:10:06.446Z), receipt MAC ba131080936b3c3de8ecd412a31ceddbaf885471304ec7908680c8bb1c747e4e consumed, the same RevisionId re-read immediately before the write, update RevisionId ced83e66-4f24-4bff-8cde-2d22b46508e4 while the update was still in progress. Verify step VERIFIED (50 variables: 49 + 1 set; the key reads live \"true\", already_accepted), RevisionId 6fc296fe-f163-4a62-a244-268e90520fe4, configuration 111bed35.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Not verified by this record: no read-back outside the run's own verify step; the job has not yet been seen to run with the flag on (its schedule, cron(0/30 * * * ? *), next fires at 18:30 UTC; that run's log line is the staging acceptance of ops/auto-payout-dry-run-schedule.md step 4); the schedule's state was not re-read for this record. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_payout_dry_run_disabled again at once; no data changes).",
+        "applied_change": {
+          "set": {
+            "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
