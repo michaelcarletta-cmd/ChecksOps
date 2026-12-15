@@ -4,13 +4,8 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
-      "set": {
-        "AWS_AUTO_DEPOSIT_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "49635660460",
@@ -370,7 +365,36 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49646007170",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49646007170",
+        "main_commit": "3891611eabc8c4f915f40a752b7dd299269852c4",
+        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+        "change_sha256": "e96114e8fbc2b1fa0c7311a92b29e06584d5e44973b7ba5e43742d4df9a7d9a1",
+        "revision_id_before": "4d147efd-bf9b-4d67-b94c-58f8fedecd86",
+        "revision_id_after": "5419df5c-b98c-4caf-91d4-3e8a8f195832",
+        "configuration_sha256_before": "e291e0c36f456029d93aeb9c10f51cd4360ad42c2c9e668f5f02bac3cd14bb56",
+        "configuration_sha256_after": "e3ca01c973d3fe9816f4fe50c11b10239359d3b21394b9561b469a955c6a2fc4",
+        "applied_at": "2026-12-15T20:59:50.270Z",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "code_sha256": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
+        "state": "VERIFIED",
+        "notes": "Owner approval, 2026-12-15: \"APPLY API CONFIGURATION TO STAGING\" and \"Yes, merge the switch plan and record PRs when green\" (#2451 merged as 3891611 with 9 of 9 checks green on 44723df). A fresh read-only inspect on main 3891611 (run 49645868792, job 152905070594, mutation false) read READY on RevisionId 4d147efd-bf9b-4d67-b94c-58f8fedecd86, configuration e291e0c3..., 50 variables, change sha256 e96114e8.... Apply run 49646007170 (job 152905575925, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49646007170 (acquired 2026-12-15T20:59:48.646Z), receipt MAC f3607f2e6fda4960d8d3c58689ea8d4e10f4c24d71872326a1551998b14082d5 consumed, the same RevisionId re-read immediately before the write, update RevisionId 297bb11e-8406-4379-9e4f-1bbad2da1252 while the update was still in progress. Verify step VERIFIED (51 variables: 50 + 1 set; the key reads live \"true\", already_accepted), RevisionId 5419df5c-b98c-4caf-91d4-3e8a8f195832, configuration e3ca01c9.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. With the flag on the live automatic check deposit job runs when its schedule fires (cron(0/10 * * * ? *)): it submits check deposits for the listed company when that company's opt-in is on and a member entered the per-check authenticator code, at most one per run. The kill switches are this flag and pausing the schedule. Not verified by this record: no read-back outside the run's own verify step; the job's first run with the flag on is reported from CloudWatch (2026-12-15T21:00:18Z: event auto_deposit, ok true, mode sandbox, evaluated 0, submitted 0, tenant 2eff5f1a-929d-4ce3-9a8b-cd96b98df42a not_opted_in), a log line that was not read for this record; no check has been taken through the job on purpose yet, which is the staging acceptance of ops/auto-deposit-schedule.md step 4; the schedule's state was not re-read for this record. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_deposit_disabled again from the next run; a deposit already submitted is not recalled), or pausing the schedule.",
+        "applied_change": {
+          "set": {
+            "AWS_AUTO_DEPOSIT_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
