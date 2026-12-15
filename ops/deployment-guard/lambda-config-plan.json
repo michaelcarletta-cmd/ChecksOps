@@ -4,13 +4,8 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
-      "set": {
-        "AWS_AUTO_PAYOUT_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "49651649489",
@@ -411,7 +406,36 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49661153022",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49661153022",
+        "main_commit": "d8d1219c23552f09876398f800abe61081e9917f",
+        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+        "change_sha256": "bf63b988ea607070b03d7d06ce10983463d4cf13cb9356c6ab5621d2096daf42",
+        "revision_id_before": "7e3ee9cb-daab-45a3-8999-596c19bf0285",
+        "revision_id_after": "04dfb66d-ca30-46b8-840a-b15a4e71fbee",
+        "configuration_sha256_before": "30eba6a39c8bd87e2c275b9c5f205674b6d21aaa43b80ef39367b9427957b150",
+        "configuration_sha256_after": "1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267",
+        "applied_at": "2026-12-15T22:16:31.093Z",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+        "state": "VERIFIED",
+        "notes": "Owner, 2026-12-15: \"Yes, build the timer and switch for the auto payout job\", \"Yes\" when asked whether to merge the switch plan and record PRs when green, and the phrase \"APPLY API CONFIGURATION TO STAGING\" for this change (#2457 merged as d8d1219 with 9 of 9 checks green on bcbb05e). A fresh read-only inspect on main d8d1219 (run 49661023465, job 152959372011, mutation false) read READY with no problems on RevisionId 7e3ee9cb-daab-45a3-8999-596c19bf0285, configuration 30eba6a3..., 51 variables, change sha256 bf63b988...: the values the plan's inspect 49651649489 recorded. Apply run 49661153022 (job 152959809529, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49661153022 (acquired 2026-12-15T22:16:29.362Z), receipt MAC 3c61d525e156f29fe217ebb8c13eca12253b57bb1d76f1eae764613e2b014635 consumed, the same RevisionId re-read immediately before the write, update RevisionId e99132e8-17b5-4e7d-a356-2756d86b29fa while the update was still in progress. Verify step VERIFIED (52 variables: 51 + 1 set; the key reads live \"true\", already_accepted), RevisionId 04dfb66d-ca30-46b8-840a-b15a4e71fbee, configuration 1b2a948c.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. With the flag on the live automatic payout job is on, and this one pays: each run claims at most one check whose automatic payout a member turned on with their authenticator code and whose deposit has cleared, and pays its stakeholders through the send the Disbursement button uses. The kill switches are this flag and pausing the schedule (ops/auto-payout-schedule.md); neither recalls a payment already sent. Reported, not read for this record: the schedule for the live job exists on staging since create run 49658717353 (CREATE_COMPLETE, ENABLED, cron(5/10 * * * ? *), one tenant), deployed with the rights of the customer-managed policy ChecksOpsStagingAutoPayoutScheduleDeploy (#2459), so with the flag on the job now runs every 10 minutes, in sandbox mode on staging. Not verified by this record: no read-back outside the run's own verify step; the schedule and its state were not read; no run of the job with the flag on was read (no log line), so that it runs and that it takes the sandbox send is not shown here (the runs print variable names and hashes, not values); whether any check on staging has automatic payout turned on was not read; no check has been taken through the job on purpose yet, which is the staging acceptance of ops/auto-payout-schedule.md step 4. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_payout_disabled again from the next run; a payment already sent is not recalled), or pausing the schedule.",
+        "applied_change": {
+          "set": {
+            "AWS_AUTO_PAYOUT_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
