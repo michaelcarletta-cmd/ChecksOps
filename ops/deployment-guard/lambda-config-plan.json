@@ -4,18 +4,23 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
-      "set": {},
+      "status": "accepted",
+      "set": {
+        "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "49440808476",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49440808476",
-        "main_commit": "e1ca97d5f84720bfd3282eb728e13240c2d6def8",
-        "live_code_sha256": "ogVqa7faVpxOPKXDg95iQneGMsYwK3OmP8IPYF4NYYY=",
-        "live_revision_id": "1f377329-1b55-4a94-99a3-f59be6fa0828",
-        "live_configuration_sha256": "7b467c68c1a12c464059000ba83157d823b3fce52224f864511403d81923ada4",
-        "live_variable_count": 48,
-        "notes": "Owner, 2026-12-15: \"Yes build dry-run auto-deposit job next\"; after the twentieth staging rebuild (apply 49439797541) put the job live but off: \"Then turn on the dry-run job on staging\". auto-deposit-dry-run.mjs answers 403 auto_deposit_dry_run_disabled unless AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED is \"true\" (autoDepositDryRunEnabled: trimmed, lower-cased, exactly true). The key is not credential-like: it is a flag. The job only reports which checks an automatic deposit would submit: one READ ONLY transaction, always rolled back, no Check Alt call, no write. Inspect run 49440808476 (job 152189470753, main e1ca97d, read-only, mutation false) read PENDING_PLAN with 48 live variable names and this key not among them, so from is null; the live package is the twentieth rebuild's own (CodeSha256 ogVqa7fa..., RevisionId 1f377329-1b55-4a94-99a3-f59be6fa0828, the after values its apply run printed). The live configuration hash (7b467c68..., 48 variables) is not the one the previous section's apply left (37d4adc4..., also 48 variables): staging's configuration hash moved in between (four full-package rebuilds ran since) by means this record does not trace; no listed key is involved. With the key set the job still does nothing by itself: nothing invokes /scheduled/auto-deposit-dry-run until a schedule exists, an HTTP request cannot produce the scheduler's event, and the job refuses to read unless that event names a platform-owner actor. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the job has not been invoked. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 again at once; no data changes). The previous section (partner webhook sender flags on, inspect 48411665091, apply 48415859001) is history[5], verbatim."
+        "run_id": "49607748729",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49607748729",
+        "main_commit": "a1a9bfb97935734f20227ed18b17c08a02d61518",
+        "live_code_sha256": "al+NGDSPSbvfFjG9gGxy8t5Qff0YwDOiq9/rCNxQugA=",
+        "live_revision_id": "f1d5a6ed-7710-4433-9f5a-cff26da51364",
+        "live_configuration_sha256": "e5ccbc0b2dcbe07e4404df812dc70ea5ca43f1f77cc2cd91dfe497b21b417ce4",
+        "live_variable_count": 49,
+        "notes": "Owner, 2026-12-15: \"Then deploy the practice-mode job to staging\"; the twenty-fifth staging rebuild (apply 49606788394) put the job live but off, and the guarded schedule create (run 49607252640, on the owner's \"CREATE AUTO PAYOUT DRY RUN SCHEDULE IN STAGING\") made its schedule. This flag is step 4 of ops/auto-payout-dry-run-schedule.md. The owner has not yet given the apply phrase APPLY API CONFIGURATION TO STAGING for this change: this plan is planning only and the apply waits for it. auto-payout-dry-run.mjs answers 403 auto_payout_dry_run_disabled unless AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is \"true\" (autoPayoutDryRunEnabled: exactly the string true, no trimming and no lower-casing). The key is not credential-like: it is a flag. The job only reports which checks the automatic stakeholder payout (SQL 196) would pay and what each stakeholder would get: one READ ONLY transaction, always rolled back, no call of public.aws_auto_payouts_claim, no payment code, no write. Inspect run 49607748729 (job 152768304085, main a1a9bfb, read-only, mutation false) read PENDING_PLAN with 49 live variable names and this key not among them, so from is null (AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED, the previous section's key, is among them); the live package is the twenty-fifth rebuild's own (CodeSha256 al+NGDSP..., RevisionId f1d5a6ed-7710-4433-9f5a-cff26da51364, the after values its apply run printed). The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. The live configuration hash (e5ccbc0b..., 49 variables) is not the one the previous section's apply left (6d279d61..., also 49 variables): staging's configuration hash moved in between (five full-package rebuilds ran since) by means this record does not trace; no listed key is involved. With the key set the job runs when its schedule fires: the schedule exists (stack checksops-staging-auto-payout-dry-run-schedule, CREATE_COMPLETE, ENABLED, cron(0/30 * * * ? *), VERIFIED by create run 49607252640) and names one company only (tenant 2eff5f1a-929d-4ce3-9a8b-cd96b98df42a); an HTTP request cannot produce the scheduler's event, and the job refuses to read unless that event names a platform-owner actor and lists its companies. Until the key is set every scheduled run answers 403 auto_payout_dry_run_disabled. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the job has not been seen to run; the schedule's state was not re-read for this record (the values above are the create run's). Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 again at once; no data changes). The previous section (auto-deposit dry run flag on, inspect 49440808476, apply 49445452196) is history[6], verbatim."
       },
       "history": [
         {
@@ -282,37 +287,49 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49445452196",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49445452196",
-        "main_commit": "3514de6b6c3fefa11621b0e4c3a348416027f65b",
-        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "debeacc1831bb3122ef1d1d7bb01698a452e4114c6b0b7698a8b752c8b182df8",
-        "revision_id_before": "1f377329-1b55-4a94-99a3-f59be6fa0828",
-        "revision_id_after": "954daf6e-b3c8-4492-869d-5f10557ef31d",
-        "configuration_sha256_before": "7b467c68c1a12c464059000ba83157d823b3fce52224f864511403d81923ada4",
-        "configuration_sha256_after": "6d279d61b589556624d5fce31d5ac404ea31dae7de612737affc350319889ff6",
-        "applied_at": "2026-12-15T02:17:40.549Z",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "code_sha256": "ogVqa7faVpxOPKXDg95iQneGMsYwK3OmP8IPYF4NYYY=",
-        "state": "VERIFIED",
-        "notes": "Owner approval, 2026-12-15: \"I want freedom adjustment and property pros consulting to run it. APPLY API CONFIGURATION TO STAGING\", given before the plan PR existed and held until the owner named it: \"Merge 2412 when green\" (#2412 merged as 3514de6b6 with 8 of 8 checks green on its head). A fresh read-only inspect on main 3514de6b6 (run 49445358921, job 152204994557, mutation false) read READY on RevisionId 1f377329-1b55-4a94-99a3-f59be6fa0828, configuration 7b467c68..., 48 variables, change sha256 debeacc1.... Apply run 49445452196 (job 152205318191, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, receipt MAC 1ce98f56251f3b335fc2b8306fda94d89eecd328aeff7118d3ec912cb7922fdf consumed, the same RevisionId re-read immediately before the write, update RevisionId d0a7a19d-5d00-449c-a3b2-6167eab7c8d8. Verify step VERIFIED (49 variables: 48 + 1 set; the key reads live \"true\", already_accepted). CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Not verified by this record: no read-back outside the run's own verify step; the job has not been invoked, and no schedule exists, so nothing calls /scheduled/auto-deposit-dry-run yet; the job as live reads every company, the list of companies the schedule may name is a later code change. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_deposit_dry_run_disabled again at once; no data changes).",
-        "applied_change": {
-          "set": {
-            "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49440808476",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49440808476",
+            "main_commit": "e1ca97d5f84720bfd3282eb728e13240c2d6def8",
+            "live_code_sha256": "ogVqa7faVpxOPKXDg95iQneGMsYwK3OmP8IPYF4NYYY=",
+            "live_revision_id": "1f377329-1b55-4a94-99a3-f59be6fa0828",
+            "live_configuration_sha256": "7b467c68c1a12c464059000ba83157d823b3fce52224f864511403d81923ada4",
+            "live_variable_count": 48,
+            "notes": "Owner, 2026-12-15: \"Yes build dry-run auto-deposit job next\"; after the twentieth staging rebuild (apply 49439797541) put the job live but off: \"Then turn on the dry-run job on staging\". auto-deposit-dry-run.mjs answers 403 auto_deposit_dry_run_disabled unless AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED is \"true\" (autoDepositDryRunEnabled: trimmed, lower-cased, exactly true). The key is not credential-like: it is a flag. The job only reports which checks an automatic deposit would submit: one READ ONLY transaction, always rolled back, no Check Alt call, no write. Inspect run 49440808476 (job 152189470753, main e1ca97d, read-only, mutation false) read PENDING_PLAN with 48 live variable names and this key not among them, so from is null; the live package is the twentieth rebuild's own (CodeSha256 ogVqa7fa..., RevisionId 1f377329-1b55-4a94-99a3-f59be6fa0828, the after values its apply run printed). The live configuration hash (7b467c68..., 48 variables) is not the one the previous section's apply left (37d4adc4..., also 48 variables): staging's configuration hash moved in between (four full-package rebuilds ran since) by means this record does not trace; no listed key is involved. With the key set the job still does nothing by itself: nothing invokes /scheduled/auto-deposit-dry-run until a schedule exists, an HTTP request cannot produce the scheduler's event, and the job refuses to read unless that event names a platform-owner actor. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the job has not been invoked. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 again at once; no data changes). The previous section (partner webhook sender flags on, inspect 48411665091, apply 48415859001) is history[5], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49445452196",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49445452196",
+            "main_commit": "3514de6b6c3fefa11621b0e4c3a348416027f65b",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "debeacc1831bb3122ef1d1d7bb01698a452e4114c6b0b7698a8b752c8b182df8",
+            "revision_id_before": "1f377329-1b55-4a94-99a3-f59be6fa0828",
+            "revision_id_after": "954daf6e-b3c8-4492-869d-5f10557ef31d",
+            "configuration_sha256_before": "7b467c68c1a12c464059000ba83157d823b3fce52224f864511403d81923ada4",
+            "configuration_sha256_after": "6d279d61b589556624d5fce31d5ac404ea31dae7de612737affc350319889ff6",
+            "applied_at": "2026-12-15T02:17:40.549Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "ogVqa7faVpxOPKXDg95iQneGMsYwK3OmP8IPYF4NYYY=",
+            "state": "VERIFIED",
+            "notes": "Owner approval, 2026-12-15: \"I want freedom adjustment and property pros consulting to run it. APPLY API CONFIGURATION TO STAGING\", given before the plan PR existed and held until the owner named it: \"Merge 2412 when green\" (#2412 merged as 3514de6b6 with 8 of 8 checks green on its head). A fresh read-only inspect on main 3514de6b6 (run 49445358921, job 152204994557, mutation false) read READY on RevisionId 1f377329-1b55-4a94-99a3-f59be6fa0828, configuration 7b467c68..., 48 variables, change sha256 debeacc1.... Apply run 49445452196 (job 152205318191, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, receipt MAC 1ce98f56251f3b335fc2b8306fda94d89eecd328aeff7118d3ec912cb7922fdf consumed, the same RevisionId re-read immediately before the write, update RevisionId d0a7a19d-5d00-449c-a3b2-6167eab7c8d8. Verify step VERIFIED (49 variables: 48 + 1 set; the key reads live \"true\", already_accepted). CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Not verified by this record: no read-back outside the run's own verify step; the job has not been invoked, and no schedule exists, so nothing calls /scheduled/auto-deposit-dry-run yet; the job as live reads every company, the list of companies the schedule may name is a later code change. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_deposit_dry_run_disabled again at once; no data changes).",
+            "applied_change": {
+              "set": {
+                "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
