@@ -205,13 +205,21 @@ test('the box moves only on screens that save it with the photo; there the back 
     }
   };
   walk('src');
-  // Not here: Check Command Center (a protected file) and the two homeowner pages, which save through other paths.
+  // Check Command Center's upload is here too (owner 2026-12-15: "Yes, make the box draggable on the main upload
+  // screen"; a protected file, changed with its release-lock update). Not here: the two homeowner pages, which save
+  // through other paths.
   assert.deepEqual(movable.sort(), [
     'src/components/cash-jobs/CashJobCheckUpload.tsx',
     'src/components/check-review/EndorsementChecklist.tsx',
     'src/components/checks/ReuploadCheckImageButton.tsx',
     'src/components/loss-draft/detail/LossDraftActionsTab.tsx',
+    'src/pages/CheckCommandCenter.tsx',
   ]);
+  // The main upload passes the side and keeps the box the person placed until the check is saved.
+  const center = read('src/pages/CheckCommandCenter.tsx');
+  assert.match(center, /side=\{pendingCrop\?\.side\}\s*movableEndorsementGuide/);
+  assert.match(center, /setBackFile\(cropped\);\s*setBackGuideBox\(placement\?\.endorsementBox \?\? null\);/);
+  assert.equal((center.match(/endorsementOverrideAtGuide\(null, backGuideBox\)/g) || []).length, 2, 'both save paths write the box');
   // Each of them writes endorsement_override in the same update as the new back photo.
   for (const rel of movable) {
     const src = read(rel);
