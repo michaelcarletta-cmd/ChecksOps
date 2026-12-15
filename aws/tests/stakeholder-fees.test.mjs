@@ -62,9 +62,11 @@ test('screens: fees read on their own (no fee editor before SQL 194); pre-fill o
   assert.match(pay, /prefilled\.current\.has\(key\)/);
   assert.match(pay, /if \(\(allocations\[id\] \?\? ""\)\.trim\(\)\) continue;/);
   assert.match(pay, /feePayoutDollars\(fee, checkAmount\)/);
-  // Review lists the check's stakeholders; the link days input appears once the column exists.
+  // The Claim Ledger (Settlement tab) lists the check's stakeholders (owner 2026-12-15, moved from
+  // Review); the link days input appears once the column exists.
+  assert.match(read('src/components/check-review/ReviewSettlementTab.tsx'), /<CheckStakeholdersManager checkIntakeItemId=\{checkId\} \/>/);
   const review = read('src/components/check-review/CheckReviewConsole.tsx');
-  assert.match(review, /<CheckStakeholdersManager checkIntakeItemId=\{checkId\} \/>/);
+  assert.doesNotMatch(review, /<CheckStakeholdersManager/);
   assert.match(review, /"endorsement_link_days" in check/);
   assert.match(review, /contact_email: parsed\.email/);
   const endorse = read('src/components/check-review/EndorsementChecklist.tsx');

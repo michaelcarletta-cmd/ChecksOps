@@ -1,4 +1,3 @@
-import { CheckStakeholdersManager } from "@/components/disbursement/CheckStakeholdersManager";
 import { Fragment, memo, useState, useEffect, useRef, useCallback, useMemo } from "react";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1407,11 +1406,8 @@ export function ReviewDecisionPanel({
 
         <Separator />
 
-        {/* Owner 2026-12-14: add stakeholders and their fee in Review. */}
-        <div className="space-y-1">
-          <h4 className="text-xs font-medium text-muted-foreground tracking-wider">Stakeholders</h4>
-          <CheckStakeholdersManager checkIntakeItemId={checkId} />
-        </div>
+        {/* Owner 2026-12-15: stakeholders and their shares moved to the Claim Ledger (Settlement tab). */}
+        <p className="text-xs text-muted-foreground">Stakeholders are in the Claim Ledger, on the Settlement tab.</p>
 
         <Separator />
 
