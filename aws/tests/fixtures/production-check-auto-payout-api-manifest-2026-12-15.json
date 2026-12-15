@@ -1,0 +1,32 @@
+{
+  "workstream_id": "check-auto-payout-api",
+  "authorization": "Pending owner review (2026-12-15). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Automatic payout for one check API (2026-12-15, planning only). A member of a check's company turns automatic stakeholder payout on or off for one check; the database side is SQL 196 (aws/workflows/sql/196_check_auto_payouts.sql), recorded as applied in neither staging nor production (its staging pin is execute-authorized, wave 88). ADD check-auto-payout.mjs 6e0fbdf0 (the Class A route check-auto-payout: action get reads public.aws_check_auto_payout(uuid) as the signed-in user; action set calls public.aws_set_check_auto_payout(uuid, boolean, uuid) as the signed-in user inside a savepoint; for a turn-on it first reads the check's company through the reader, then looks up the caller's most recent server-written payout.auto_arm step-up row for that company and this login in public.financial_stepup_log, within 900 seconds, and passes that row's id, answering 401 totp_required with actionKey payout.auto_arm when there is none; a turn-off passes no row; it maps each refusal the two functions raise to its own answer; the route writes no table and no step-up row itself, sends no money and names no company; where SQL 196 is not applied (42883 or 42P01) it answers 503 check_auto_payout_not_ready and writes nothing, so it is not held on SQL 196), then REPLACE app-services.mjs 31841d2d -> 29f7b8d9 (the Class A names tenant-auto-deposit-optin and check-auto-payout, each dispatched to its module, both imported statically: both ADDs, auto-deposit-optin.mjs and check-auto-payout.mjs, come first). REPLACE auth-financial-totp.mjs 18907fbf -> fef4d1f0 (POST /auth/mfa/step-up accepts the actions deposit.auto_optin and payout.auto_arm, each bound to the company and this login like team.reset_totp, for any member of the company; both keys are the file's own constants, so it imports nothing new and can go first or alone; an unknown action still answers 409 action_mismatch). Its hold stays SQL 132. Both REPLACE members supersede the automatic check deposits opt-in API plan's bytes (app-services.mjs 2a555e32, auth-financial-totp.mjs aa2373ac; aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json), which were never applied to production: the live bytes each row expects are unchanged (31841d2d, the partner API router applied 2026-12-09; 18907fbf, the SQL 177 bank numbers API bytes the thirteenth production rebuild section recorded, inspect 47383818208, apply 47387423274), and the new bytes carry the opt-in change as well. The opt-in plan's ADD row (auto-deposit-optin.mjs) is unchanged. A read-only production inspect must confirm the live bytes of both REPLACE members before any apply; any other bytes stop as SOURCE_RECONCILIATION_REQUIRED. check-auto-payout.mjs imports only data.mjs and providers/production/moov-fund-authz.mjs (loginSessionBinding), both in the package. No new dependency. No IAM, schedule, secret, configuration or release-lock change. This manifest changes no SQL and records none in sql_prerequisites. No rebuild section lists the new bytes yet: the staging rebuild section accepted from inspect run 49570309367 lists the opt-in plan's bytes of app-services.mjs and auth-financial-totp.mjs, so a staging rebuild of a main that carries this change needs its own inspect. Not accepted on staging yet. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "check-auto-payout.mjs": {
+      "live_sha256": null,
+      "accepted_sha256": "6e0fbdf0e4c3287a833b399788bfc5a56886acc4f356653e6b0613c5f35f87d0",
+      "operation": "add",
+      "required_imports": [
+        "data.mjs",
+        "providers/production/moov-fund-authz.mjs"
+      ]
+    },
+    "app-services.mjs": {
+      "live_sha256": "31841d2da037d1cbf88bc8196b8098cac0ac8aebf61c04f368024e15f1c7f5e8",
+      "accepted_sha256": "29f7b8d902041bf55187cb4280eaf735e0a2e3a95f25a4a136c08dc7b7ca11fb",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-partner-api-routes-applied-manifest-2026-12-09.json",
+      "supersedes_unapplied_manifest": "aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json"
+    },
+    "auth-financial-totp.mjs": {
+      "live_sha256": "18907fbfb41cd375665c28b761caa46a23f771787b4b40212ff1f6e9dbef68f0",
+      "accepted_sha256": "fef4d1f0514b4ac275464382a49dad8e366175912bb4b58e1b31720518635b9e",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json",
+      "supersedes_unapplied_manifest": "aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json"
+    }
+  }
+}
