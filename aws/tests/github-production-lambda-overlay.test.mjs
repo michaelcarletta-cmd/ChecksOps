@@ -33,19 +33,59 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-validate.mjs REPLACEs the SQL 187 validator bytes
+// (a3e16399, which the fifteenth production rebuild section recorded live) with main's (the named 200-set), held on SQL 195,
+// recorded live in staging (apply run 49550379507) and not in production; its own test is at the end. It is the newest layer:
+// validatorSql195Main is a member's bytes before that plan (the SQL 187 validator bytes for the validator, else main's),
+// validatorSql195Pre restates its row as it stood before it (the SQL 187 validator plan's row, held on SQL 187) and the notes
+// without its sentence, and validatorSql195MainStandsIn lets a replay of an older plan accept main's bytes where it accepted
+// the ones this plan moved on from. autoOptinPre applies validatorSql195Pre first, so every older read-back goes through it.
+const VALIDATOR_SQL195_REL = 'aws/tests/fixtures/production-db-validator-sql195-trigger-manifest-2026-12-15.json';
+const VALIDATOR_SQL195 = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL195_REL), 'utf8'));
+const SQL195_FILE = 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql';
+const VALIDATOR_SQL195_NOTE = ' DB validator SQL 195 trigger (2026-12-15, planning only)';
+const validatorSql195Main = (member) => VALIDATOR_SQL195.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const validatorSql195Pre = (plan) => {
+  for (const [name, entry] of Object.entries(VALIDATOR_SQL195.members)) {
+    if (plan.members[name]?.manifest !== VALIDATOR_SQL195_REL) continue;
+    // The row as the previous manifest (the SQL 187 validator plan) states it: its accepted bytes are this plan's starting point.
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = {
+      operation: 'replace', accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256,
+      sql_before: 'aws/workflows/sql/187_partner_api_connections.sql', manifest: entry.previous_manifest,
+    };
+  }
+  const at = plan.notes.indexOf(VALIDATOR_SQL195_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_VALIDATOR_SQL195 = validatorSql195Pre(structuredClone(PLAN));
+/** A replay of a plan before the SQL 195 validator plan: main's bytes stand in for the SQL 187 validator ones it accepted. */
+const validatorSql195MainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(VALIDATOR_SQL195.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Automatic check deposits opt-in API (2026-12-15, planning only, owner 2026-12-15): ADD auto-deposit-optin.mjs (no hold: it
 // answers 503 where SQL 195 is not applied), then app-services.mjs REPLACE from the bytes its 2026-12-09 applied record put
 // live, and auth-financial-totp.mjs REPLACE from the SQL 177 bank numbers API bytes; its own test is at the end. It is the
-// newest layer: autoOptinMain is a member's bytes before that plan (its live_sha256 for a REPLACE, else main's), autoOptinPre
+// newest layer but the SQL 195 validator plan's: autoOptinMain is a member's bytes before that plan (its live_sha256 for a REPLACE, else main's), autoOptinPre
 // restates the plan as it stood before it (the ADD row absent, each REPLACE row back on the row its previous manifest states,
 // and the notes without its sentence), and autoOptinMainStandsIn lets a replay of an older plan accept main's bytes where it
 // accepted the ones this plan moved on from. stampBoxPre applies autoOptinPre first, so every older read-back goes through it.
 const AUTO_OPTIN_REL = 'aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json';
 const AUTO_OPTIN = JSON.parse(fs.readFileSync(path.join(ROOT, AUTO_OPTIN_REL), 'utf8'));
 const AUTO_OPTIN_ADD = 'auto-deposit-optin.mjs';
-const autoOptinMain = (member) => (AUTO_OPTIN.members[member]?.operation === 'replace' ? AUTO_OPTIN.members[member].live_sha256 : sha(`aws/functions/api/${member}`));
+// (Main's bytes, read before the SQL 195 validator plan, 2026-12-15, which moved db-readonly-validate.mjs on.)
+const autoOptinMain = (member) => (AUTO_OPTIN.members[member]?.operation === 'replace' ? AUTO_OPTIN.members[member].live_sha256 : validatorSql195Main(member));
 const AUTO_OPTIN_NOTE = ' Automatic check deposits opt-in API (owner 2026-12-15, planning only)';
 const autoOptinPre = (plan) => {
+  // (The SQL 195 validator plan, which came later, is read back first.)
+  validatorSql195Pre(plan);
   for (const [name, entry] of Object.entries(AUTO_OPTIN.members)) {
     if (plan.members[name]?.manifest !== AUTO_OPTIN_REL) continue;
     if (entry.operation === 'add') {
@@ -787,6 +827,8 @@ function validatorSql187Applied(member) {
   return entry.live_sha256;
 }
 const validatorSql187Pre = (plan) => {
+  // (The SQL 195 validator plan, 2026-12-15, which moved the row on from this plan's, is read back first.)
+  validatorSql195Pre(plan);
   for (const [name, entry] of Object.entries(VALIDATOR_SQL187.members)) {
     if (plan.members[name]?.manifest !== VALIDATOR_SQL187_REL) continue;
     plan.members[name] = {
@@ -806,7 +848,8 @@ const validatorSql187MainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the SQL 187 validator ones, which the SQL 195 validator plan, 2026-12-15, moved on from.)
+  return validatorSql195MainStandsIn(plan);
 };
 // Production record (2026-12-07): ten members applied by guarded overlay runs from main 30350f06 (the tenant FI key ADD
 // and six Check Alt REPLACEs, two Monitored Claims REPLACEs, check-endorsement.mjs); its own test is at the end. Each REPLACE
@@ -6283,11 +6326,11 @@ test('DB validator SQL 154 triggers and SQL 155 trigger (2026-11-11): db-readonl
   const superseded = VALIDATOR_SQL154.members[MEMBER].accepted_sha256;
   assert.equal(superseded, '25d0ee50b7b204504f87b9bc5c8d868a8a4536f9e66017afd6fbb59e8d6e3a77');
   assert.notEqual(accepted, superseded);
-  // Main's bytes (the SQL 187 validator plan's, 2026-12-08) still justify SQL 154's two triggers and SQL 155's trigger by
-  // name; with SQL 168's two, SQL 176's five, SQL 180's one and SQL 187's one they expect 199 public triggers (the SQL 155
-  // bytes expected 190).
+  // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still justify SQL 154's two triggers and SQL 155's trigger by
+  // name; with SQL 168's two, SQL 176's five, SQL 180's one, SQL 187's one and SQL 195's one they expect 200 public triggers
+  // (the SQL 155 bytes expected 190).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 199;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
   assert.match(bytes, /table: 'claims',\n\s+trigger: 'trg_aws_stamp_claim_org_id',\n\s+functionName: 'aws_stamp_claim_org_id'/);
   assert.match(bytes, /table: 'check_billing_events',\n\s+trigger: 'aws_check_billing_event_starter_package',\n\s+functionName: 'aws_apply_starter_package_to_event'/);
   assert.match(bytes, /table: 'tenants',\n\s+trigger: 'aws_tenant_starter_package_audit',\n\s+functionName: 'aws_tenant_starter_package_audit_row'/);
@@ -12352,11 +12395,11 @@ test('DB validator SQL 168 triggers (2026-11-16): db-readonly-validate.mjs REPLA
   // The previous manifest is the SQL 155 applied record (production run 43101262577): its bytes are this plan's live bytes.
   const previous = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL155_APPLIED_REL), 'utf8')).members[MEMBER];
   assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [LIVE, LIVE]);
-  // Main's bytes (the SQL 187 validator plan's, 2026-12-08) still name SQL 168's two triggers (both run
-  // aws_mortgage_desk_route_same_agent_trigger); with SQL 176's five, SQL 180's one and SQL 187's one they expect 199 (the SQL
-  // 168 bytes expected 192).
+  // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still name SQL 168's two triggers (both run
+  // aws_mortgage_desk_route_same_agent_trigger); with SQL 176's five, SQL 180's one, SQL 187's one and SQL 195's one they
+  // expect 200 (the SQL 168 bytes expected 192).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 199;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
   assert.match(bytes, /table: 'loss_draft_tracking',\n\s+trigger: 'aws_loss_draft_route_same_agent',\n\s+functionName: 'aws_mortgage_desk_route_same_agent_trigger'/);
   assert.match(bytes, /table: 'check_intake_items',\n\s+trigger: 'aws_check_claim_route_same_agent',\n\s+functionName: 'aws_mortgage_desk_route_same_agent_trigger'/);
   const manifest = VALIDATOR_SQL168;
@@ -13373,10 +13416,10 @@ test('DB validator SQL 176 triggers (2026-12-03): db-readonly-validate.mjs REPLA
   // The previous manifest is the SQL 168 applied record (production run 43966510078): its bytes are this plan's live bytes.
   const previous = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL168_APPLIED_REL), 'utf8')).members[MEMBER];
   assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [LIVE, LIVE]);
-  // Main's bytes (the SQL 187 validator plan's, 2026-12-08) still name SQL 176's five triggers; with SQL 180's one and SQL
-  // 187's one they expect 199 (the SQL 176 bytes expected 197).
+  // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still name SQL 176's five triggers; with SQL 180's one, SQL
+  // 187's one and SQL 195's one they expect 200 (the SQL 176 bytes expected 197).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 199;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
   for (const [table, name, fn] of [['check_endorsements', 'aws_push_endorsement_signed', 'aws_push_on_endorsement_signed'],
     ['signature_signers', 'aws_push_signer_signed', 'aws_push_on_signer_signed'], ['payment_transfers', 'aws_push_transfer_status', 'aws_push_on_transfer_status'],
     ['check_messages', 'aws_push_check_message', 'aws_push_on_check_message'], ['shared_check_messages', 'aws_push_shared_check_message', 'aws_push_on_shared_check_message']]) {
@@ -13896,10 +13939,10 @@ test('DB validator SQL 180 trigger (2026-12-06): db-readonly-validate.mjs REPLAC
   // The previous manifest is the SQL 176 applied record (production run 47201100245): its bytes are this plan's live bytes.
   const previous = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL176_APPLIED_REL), 'utf8')).members[MEMBER];
   assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [LIVE, LIVE]);
-  // Main's bytes (the SQL 187 validator plan's, 2026-12-08) still name SQL 180's trigger; with SQL 187's one they expect 199
-  // (the SQL 180 bytes expected 198).
+  // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still name SQL 180's trigger; with SQL 187's one and SQL 195's
+  // one they expect 200 (the SQL 180 bytes expected 198).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 199;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
   assert.match(bytes, /table: 'moov_invoices',\n\s+trigger: 'aws_push_invoice_paid',\n\s+functionName: 'aws_push_on_invoice_paid'/);
   const manifest = VALIDATOR_SQL180;
   assert.equal(manifest.workstream_id, 'production-db-validator-sql180-trigger');
@@ -14397,16 +14440,20 @@ test('Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.m
 test('DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-validate.mjs REPLACE from the SQL 180 applied bytes; held on SQL 187, recorded live in staging and not in production', async () => {
   const MEMBER = 'db-readonly-validate.mjs';
   const SQL180_APPLIED_REL = 'aws/tests/fixtures/production-db-validator-sql180-trigger-applied-manifest-2026-12-07.json';
-  const accepted = sha(`aws/functions/api/${MEMBER}`);
+  // The SQL 187 validator bytes (live in production since the fifteenth production rebuild); main has moved on to the SQL 195
+  // validator plan's.
+  const accepted = validatorSql195Main(MEMBER);
+  assert.equal(accepted, 'a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6');
   const LIVE = validatorSql187Applied(MEMBER);
   assert.equal(LIVE, '56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4');
   assert.notEqual(accepted, LIVE);
   // The previous manifest is the SQL 180 applied record (production run 47937712610): its bytes are this plan's live bytes.
   const previous = JSON.parse(fs.readFileSync(path.join(ROOT, SQL180_APPLIED_REL), 'utf8')).members[MEMBER];
   assert.deepEqual([previous.live_sha256, previous.accepted_sha256], [LIVE, LIVE]);
-  // Main's bytes name SQL 187's trigger and expect 199.
+  // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still name SQL 187's trigger; with SQL 195's one they expect 200
+  // (the SQL 187 bytes expected 199).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 199;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
   assert.match(bytes, /table: 'check_intake_items',\n\s+trigger: 'aws_partner_api_check_change',\n\s+functionName: 'aws_partner_api_on_check_change'/);
   const manifest = VALIDATOR_SQL187;
   assert.equal(manifest.workstream_id, 'production-db-validator-sql187-trigger');
@@ -14423,12 +14470,13 @@ test('DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-val
   assert.ok(PLAN.notes.includes(`DB validator SQL 187 trigger (2026-12-08, owner \"Fix it\"): REPLACE ${MEMBER} ${LIVE.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
   // (The second loss draft production record's sentence follows it; read before that record, the notes end with this one.)
   assert.ok(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD.notes.endsWith(`Manifest ${VALIDATOR_SQL187_REL}. Nothing deployed.`));
-  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: accepted, expected_live_sha256: LIVE, sql_before: SQL187_FILE, manifest: VALIDATOR_SQL187_REL });
+  // (Read before the SQL 195 validator plan, 2026-12-15, which moved the row on to its own manifest and to SQL 195.)
+  assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.members[MEMBER], { operation: 'replace', accepted_sha256: accepted, expected_live_sha256: LIVE, sql_before: SQL187_FILE, manifest: VALIDATOR_SQL187_REL });
   // Read back: the SQL 180 applied row, held on SQL 180; nothing else in the plan moves.
   assert.deepEqual(PLAN_PRE_VALIDATOR_SQL187.members[MEMBER], { operation: 'replace', accepted_sha256: LIVE, expected_live_sha256: LIVE, sql_before: SQL180_FILE, manifest: SQL180_APPLIED_REL });
   const others = structuredClone(PLAN_PRE_VALIDATOR_SQL187);
-  others.members[MEMBER] = PLAN.members[MEMBER];
-  assert.deepEqual(others.members, PLAN.members);
+  others.members[MEMBER] = PLAN_PRE_VALIDATOR_SQL195.members[MEMBER];
+  assert.deepEqual(others.members, PLAN_PRE_VALIDATOR_SQL195.members);
   assert.deepEqual(PLAN_PRE_VALIDATOR_SQL187.order, PLAN.order);
   assert.equal(PLAN.order.indexOf(MEMBER), PLAN.order.indexOf('tenant-billing-handlers.mjs') + 1);
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
@@ -14441,18 +14489,22 @@ test('DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-val
   assert.equal(PLAN.sql_prerequisites[SQL187_FILE].verified_live, true);
   assert.match(PLAN.sql_prerequisites[SQL187_FILE].evidence, /SSM 5c3d07ea-0973-4057-b751-5dba1dbea099/);
   // Inspect: READY on the SQL 180 applied bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  // (Replayed on the plan as it stood before the SQL 195 validator plan, with main's bytes standing in for the SQL 187
+  // validator bytes this plan accepted.)
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: LIVE }) })).state, 'READY');
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: accepted }) })).state, 'ALREADY_ACCEPTED');
+  const pre195Main = validatorSql195MainStandsIn(PLAN_PRE_VALIDATOR_SQL195);
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal((await run(inspect, { root: ROOT, plan: pre195Main, inspectLive: liveFor(MEMBER, { sha256: LIVE, plan: pre195Main }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, plan: pre195Main, inspectLive: liveFor(MEMBER, { sha256: onMain, plan: pre195Main }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [VALIDATOR_SQL180.members[MEMBER].live_sha256, 'c'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      run(inspect, { root: ROOT, plan: pre195Main, inspectLive: liveFor(MEMBER, { sha256: other, plan: pre195Main }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
   // Held: without SQL 187's production record (a copy without the entry, as before its record change), the production
   // apply is refused before any write or receipt.
-  const notLive187 = structuredClone(PLAN);
+  const notLive187 = structuredClone(pre195Main);
   delete notLive187.sql_prerequisites[SQL187_FILE];
   const held = applyDeps(MEMBER, { plan: notLive187 });
   await assert.rejects(
@@ -14462,7 +14514,7 @@ test('DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-val
   );
   assert.equal(held.calls.receipt, undefined);
   // With the production record (as committed), the apply is ready: a receipt for this one member, no write.
-  const recorded = structuredClone(PLAN);
+  const recorded = structuredClone(pre195Main);
   const { deps, calls } = applyDeps(MEMBER, { plan: recorded });
   const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), deps);
   assert.equal(result.mutation, false);
@@ -16241,14 +16293,16 @@ test('Automatic check deposits opt-in API (owner 2026-12-15, planning only): ADD
   assert.ok(WORKFLOW.includes(`          - ach-authorization.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
   assert.equal(WORKFLOW_PRE_AUTO_OPTIN.length + `          - ${ADD}\n`.length, WORKFLOW.length);
   // Nothing else in the plan moves.
+  // (Compared with the plan before the SQL 195 validator plan, 2026-12-15, which moved db-readonly-validate.mjs on after it.)
   const others = structuredClone(PLAN_PRE_AUTO_OPTIN);
   for (const name of [ADD, ROUTER, TOTP]) others.members[name] = PLAN.members[name];
-  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(others.members, PLAN_PRE_VALIDATOR_SQL195.members);
   assert.deepEqual(PLAN_PRE_AUTO_OPTIN.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_AUTO_OPTIN.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_AUTO_OPTIN.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_AUTO_OPTIN.notes.length).startsWith(AUTO_OPTIN_NOTE));
-  assert.ok(PLAN.notes.endsWith(`One new member, placed just before app-services.mjs; no sql_prerequisites entry. Manifest ${AUTO_OPTIN_REL}. Nothing deployed.`));
+  // (The SQL 195 validator plan's sentence follows it; read before that plan, the notes end with this one.)
+  assert.ok(PLAN_PRE_VALIDATOR_SQL195.notes.endsWith(`One new member, placed just before app-services.mjs; no sql_prerequisites entry. Manifest ${AUTO_OPTIN_REL}. Nothing deployed.`));
   // The step-up endpoint imports nothing new (the action key is its own constant); the router imports the ADD statically.
   const totpSource = fs.readFileSync(path.join(API, TOTP), 'utf8');
   assert.ok(!localImports(totpSource, TOTP).includes(ADD));
@@ -16292,4 +16346,93 @@ test('Automatic check deposits opt-in API (owner 2026-12-15, planning only): ADD
     assert.equal(planned.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
   }
+});
+
+test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-validate.mjs REPLACE from the SQL 187 validator bytes the fifteenth production rebuild recorded live; held on SQL 195, recorded live in staging and not in production', async () => {
+  const MEMBER = 'db-readonly-validate.mjs';
+  const accepted = sha(`aws/functions/api/${MEMBER}`);
+  const LIVE = validatorSql195Main(MEMBER);
+  assert.equal(LIVE, 'a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6');
+  assert.notEqual(accepted, LIVE);
+  // The previous manifest is the SQL 187 validator plan: the bytes it accepted are this plan's live bytes. No overlay run
+  // applied them: the fifteenth production rebuild section records them live (56e4c631 -> a3e16399, status applied).
+  const previous = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL187_REL), 'utf8')).members[MEMBER];
+  assert.equal(previous.accepted_sha256, LIVE);
+  const rebuildProduction = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  const rebuilt = [rebuildProduction, ...(rebuildProduction.history || [])].find((section) => section.members?.[MEMBER]?.accepted_sha256 === LIVE);
+  assert.ok(rebuilt, 'a production rebuild section records the SQL 187 validator bytes');
+  assert.match(rebuilt.applied.notes, /^Fifteenth production rebuild /);
+  assert.deepEqual(rebuilt.members[MEMBER], { live_sha256: previous.live_sha256, accepted_sha256: LIVE });
+  // Main's bytes name SQL 195's trigger and expect 200.
+  const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
+  assert.match(bytes, /table: 'tenant_auto_deposit_optins',\n\s+trigger: 'aws_tenant_auto_deposit_optin_audit',\n\s+functionName: 'aws_tenant_auto_deposit_optin_audit_row'/);
+  // SQL 195 creates that one trigger and no other; no migration between SQL 187 and SQL 195 creates or drops one.
+  const sqlDir = path.join(ROOT, 'aws/workflows/sql');
+  const triggerStatements = (file) => fs.readFileSync(path.join(sqlDir, file), 'utf8').split('\n').filter((line) => /^\s*(CREATE|DROP)\s+TRIGGER\b/i.test(line));
+  assert.deepEqual(triggerStatements('195_tenant_auto_deposit_optin.sql'), [
+    'DROP TRIGGER IF EXISTS aws_tenant_auto_deposit_optin_audit ON public.tenant_auto_deposit_optins;',
+    'CREATE TRIGGER aws_tenant_auto_deposit_optin_audit',
+  ]);
+  const between = fs.readdirSync(sqlDir).filter((file) => /^(18[89]|19[0-4])_.*\.sql$/.test(file)).sort();
+  assert.deepEqual(between.map((file) => file.slice(0, 3)), ['188', '189', '190', '191', '192', '193', '194']);
+  for (const file of between) assert.doesNotMatch(fs.readFileSync(path.join(sqlDir, file), 'utf8'), /\b(CREATE|DROP)\s+(CONSTRAINT\s+)?TRIGGER\b/i, file);
+  const manifest = VALIDATOR_SQL195;
+  assert.equal(manifest.workstream_id, 'production-db-validator-sql195-trigger');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-15\)\. Planning only/);
+  for (const evidence of ['apply run 49550379507', 'wave 87', 'run 49535596847', '/db-readonly-validate 200 ok', 'run 49563204271', '/db-readonly-validate 503 unhealthy',
+    'inferred, not observed', 'SQL 188 to 194 add none', '#2422', 'fifteenth production rebuild section', 'is not verified']) {
+    assert.ok(manifest.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(manifest.members, { [MEMBER]: { live_sha256: LIVE, accepted_sha256: accepted, operation: 'replace', previous_manifest: VALIDATOR_SQL187_REL } });
+  assert.ok(manifest.notes.includes(`${MEMBER} ${LIVE.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
+  assert.ok(PLAN.notes.includes(`DB validator SQL 195 trigger (2026-12-15, planning only): REPLACE ${MEMBER} ${LIVE.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`No new member, no order change. Manifest ${VALIDATOR_SQL195_REL}. Nothing deployed.`));
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_VALIDATOR_SQL195.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_VALIDATOR_SQL195.notes.length).startsWith(VALIDATOR_SQL195_NOTE));
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: accepted, expected_live_sha256: LIVE, sql_before: SQL195_FILE, manifest: VALIDATOR_SQL195_REL });
+  // Read back: the SQL 187 validator plan's row, held on SQL 187; nothing else in the plan moves.
+  assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.members[MEMBER], { operation: 'replace', accepted_sha256: LIVE, expected_live_sha256: previous.live_sha256, sql_before: SQL187_FILE, manifest: VALIDATOR_SQL187_REL });
+  const others = structuredClone(PLAN_PRE_VALIDATOR_SQL195);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.do_not_overlay, PLAN.do_not_overlay);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
+  // SQL 195 is recorded live in staging (apply run 49550379507) and not in production; only the validator waits on it.
+  const staging195 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL195_FILE];
+  assert.equal(staging195.verified_live, true);
+  assert.match(staging195.evidence, /run 49550379507/);
+  assert.equal(PLAN.sql_prerequisites[SQL195_FILE], undefined);
+  assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL195_FILE), [MEMBER]);
+  // Inspect: READY on the SQL 187 validator bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: LIVE }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: accepted }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [previous.live_sha256, 'c'.repeat(64)]) {
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+    );
+  }
+  // Held: without SQL 195's production record, the production apply is refused before any write or receipt.
+  const held = applyDeps(MEMBER, { plan: structuredClone(PLAN) });
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), held.deps),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && /required production SQL is not recorded as verified live/.test(error.message)
+      && error.details?.sql_before === SQL195_FILE,
+  );
+  assert.equal(held.calls.receipt, undefined);
+  // With a production record (replayed here, not recorded), the apply is ready: a receipt for this one member, no write.
+  const recorded = structuredClone(PLAN);
+  recorded.sql_prerequisites[SQL195_FILE] = { verified_live: true, evidence: 'replayed in this test only' };
+  const { deps, calls } = applyDeps(MEMBER, { plan: recorded });
+  const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), deps);
+  assert.equal(result.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
 });
