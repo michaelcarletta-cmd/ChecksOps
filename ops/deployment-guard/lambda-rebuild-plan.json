@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "index.mjs": {
           "live_sha256": "d8e21c854b7edeceea5c78b9cd31ec6879880bdd848a0add7d748b17a61c0f2b",
@@ -38,6 +38,25 @@
           "candidate": 59
         },
         "notes": "Twentieth staging rebuild, for the auto-deposit dry run job (#2408 \"Auto-deposit dry run job (read-only, off by default, not deployed)\", merge ef71e36: index.mjs routes the scheduler-direct job auto-deposit-dry-run to the new auto-deposit-dry-run.mjs). Why: owner 2026-12-15, \"Yes build dry-run auto-deposit job next\", then \"Merge 2408 when it's green\" and \"Then deploy the dry-run job to staging\" (this inspect), and \"Open the plan PR when the inspect finishes\" (this plan PR). Neither file is an overlay member, so a full-package rebuild carries them. The job only reports which checks an automatic deposit would submit: one READ ONLY transaction, always rolled back, no Check Alt call, no write; it is off unless AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED is exactly true, which this rebuild does not set, and no schedule invokes it. Inspect run 49437482411 (job 152178110576, main ef71e36, read-only, mutation false) read BLOCKED with 2 problems, both of them this section, each SOURCE_RECONCILIATION_REQUIRED: unlisted_change index.mjs d8e21c85... -> 23d65e31... and unlisted_add auto-deposit-dry-run.mjs c46a7c0a.... 1 changed, 1 added, 0 removed, 226 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7063 live and 7064 candidate members; candidate ZIP a2056a6b.... Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at ef71e36, computed for this record; index.mjs live is the eighteenth section's accepted hash and the auto-deposit dry run route manifest's live_sha256. The live package the inspect read is CodeSha256 fQwdgtEm... (RevisionId 6dad4820-2ed1-48ea-bf6b-c519f4a148ff), the nineteenth apply's own after state: nothing moved it in between. The nineteenth section, with its apply record unchanged, is history[18]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 fQwdgtEmeYI8P98KYAT736VYPremISfu3/TiHq933PQ=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); the job has not run on staging and has no schedule or environment flag there. No production rebuild section lists these bytes, so production does not have them."
+      },
+      "applied": {
+        "run_id": "49439797541",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49439797541",
+        "main_commit": "e1ca97d5f84720bfd3282eb728e13240c2d6def8",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "fQwdgtEmeYI8P98KYAT736VYPremISfu3/TiHq933PQ=",
+        "revision_id_before": "6dad4820-2ed1-48ea-bf6b-c519f4a148ff",
+        "code_sha256_after": "ogVqa7faVpxOPKXDg95iQneGMsYwK3OmP8IPYF4NYYY=",
+        "revision_id_after": "1f377329-1b55-4a94-99a3-f59be6fa0828",
+        "candidate_zip_sha256": "a2056a6bb7da569c4e3ca5c383de6242778632c6302b73a63fc20f605e0d6186",
+        "applied_at": "2026-12-15T01:37:37.392Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Twentieth staging rebuild (the auto-deposit dry run job: index.mjs and the new auto-deposit-dry-run.mjs, #2408), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, in \"Merge 2409 when green, DEPLOY FULL API PACKAGE TO STAGING\") from main e1ca97d (the merged plan #2409), with expected_live_code_sha256 fQwdgtEm... (inspect 49437482411). Apply run 49439797541 (job 152186002563): every step success. The job's own inspect step read READY (1 changed, 1 added, 0 removed, 226 same; live CodeSha256 fQwdgtEm..., 7063 live members, candidate a2056a6b..., 7064 candidate members) and took the lease of workstream github-staging-rebuild-49439797541 (acquired 2026-12-15T01:37:35.254Z). The receipt-gated writer consumed the receipt (MAC 70b4777a6cb7009d1c884cee8a0aa2c614c2ace913c3ccd30585526ad61e9432); its update returned CodeSha256 ogVqa7fa... with RevisionId c4e36a5d-0acc-4f40-aeeb-9313dfef8fa7. variables_sha256 was 6a84042790cebeafcde7988655a698c099d7084a3edca4d4aafa9d25339692a7 before and after (names and a hash only; no value was printed), so AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED was not added: the job is on staging and off. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 ogVqa7fa... (the base64 of the candidate ZIP's sha256 a2056a6b...), RevisionId 1f377329-1b55-4a94-99a3-f59be6fa0828, the one this record keeps, 7064 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value here is copied from the run log and checked by script. Not verified by this record: the job has not been invoked on staging (no schedule, no environment flag); production does not have these bytes."
       },
       "history": [
         {
