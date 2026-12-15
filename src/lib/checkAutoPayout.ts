@@ -18,6 +18,15 @@ export const CHECK_AUTO_PAYOUT_TOTP_ACTION = "payout.auto_arm";
 export const CHECK_AUTO_PAYOUT_TITLE = "Automatic payout";
 export const CHECK_AUTO_PAYOUT_DESCRIPTION =
   "When this is on, each stakeholder is paid their share as soon as the deposit clears. You can turn it off any time before then.";
+/** The label of the On/Off switch. */
+export const CHECK_AUTO_PAYOUT_SWITCH_LABEL = "Pay stakeholders automatically after the check clears";
+/** What a payout costs: one line, the same wording as a payment sent by hand. */
+export const CHECK_AUTO_PAYOUT_FEE_LINE = "$0.75 Disbursement per payout.";
+/** The status line while it is off (checkAutoPayoutStatusLine says where it stands once it is on). */
+export const CHECK_AUTO_PAYOUT_OFF_LINE = "Off. Stakeholders are not paid automatically.";
+
+/** The query key of one check's automatic payout: a changed share or stakeholder invalidates it. */
+export const checkAutoPayoutQueryKey = (checkId: string) => ["check-auto-payout", checkId] as const;
 
 /** Where the scheduled job is with a check, as the server names it. */
 export type CheckAutoPayoutStatus =
@@ -168,6 +177,29 @@ export const checkAutoPayoutFromReply = (reply: CheckAutoPayoutReply | null, che
 /** "$1,234.56" for an amount in cents. */
 export const checkAutoPayoutDollars = (amountCents: number): string =>
   (amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/**
+ * True when automatic payout was turned on but will not pay as it stands (the shares, the stakeholders
+ * or the check amount changed, or the shares exceed the check): the screen says it stopped and offers
+ * turning it on again.
+ */
+export const checkAutoPayoutStopped = (payout: CheckAutoPayout | null | undefined): boolean =>
+  !!payout && (
+    payout.status === "stale"
+    || payout.status === "over_allocated"
+    || (payout.status === "armed" && payout.matches_snapshot === false)
+  );
+
+/**
+ * The shares the screen lists: what was recorded at the turn-on while that is what will be (or was)
+ * paid, otherwise the shares as they stand now. Always the server's own cents.
+ */
+export function checkAutoPayoutShownShares(payout: CheckAutoPayout | null | undefined): CheckAutoPayoutShares | null {
+  if (!payout) return null;
+  const recordedIsPaid = ["claimed", "paid", "partial", "failed"].includes(payout.status)
+    || (payout.status === "armed" && payout.matches_snapshot !== false);
+  return (recordedIsPaid && payout.snapshot) || payout.current || payout.snapshot;
+}
 
 /** True while the automatic payout can still be turned on or off from the screen (the job has not taken the check). */
 export const checkAutoPayoutCanChange = (payout: CheckAutoPayout | null | undefined): boolean =>
