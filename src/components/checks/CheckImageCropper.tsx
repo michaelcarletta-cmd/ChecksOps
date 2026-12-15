@@ -62,6 +62,9 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
   const [busy, setBusy] = useState(false);
   const [passthrough, setPassthrough] = useState(false); // true for PDFs etc.
   const [srcFile, setSrcFile] = useState<File | null>(null);
+  // Whether this photo was already stood up tall automatically, and whether to say so.
+  const autoTurned = useRef(false);
+  const [autoTurnedNote, setAutoTurnedNote] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -86,6 +89,8 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     setRect(null);
     setNatural(null);
     setMovedGuideBox(DEFAULT_TALL_ENDORSEMENT_BOX);
+    autoTurned.current = false;
+    setAutoTurnedNote(false);
 
     (async () => {
       try {
@@ -137,7 +142,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
   }, [imgUrl, natural]);
 
   // Turn the photo: upside down so the "endorse here" lines sit at the box's end, or sideways to stand it up tall.
-  const rotatePhoto = useCallback(async (quarterTurns: 1 | 2) => {
+  const rotatePhoto = useCallback(async (quarterTurns: 1 | 2 | 3) => {
     if (!imgUrl || !srcFile) return;
     setBusy(true);
     try {
@@ -153,16 +158,34 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     }
   }, [imgUrl, srcFile]);
 
+  // A turn the person asked for: after it, the screen no longer turns this photo by itself.
+  const manualRotate = (quarterTurns: 1 | 2 | 3) => {
+    autoTurned.current = true;
+    setAutoTurnedNote(false);
+    void rotatePhoto(quarterTurns);
+  };
+
   const handleImgLoad = () => {
     const img = imgRef.current;
     if (!img) return;
     const nat = { w: img.naturalWidth, h: img.naturalHeight };
     setNatural(nat);
+    // A check photographed long ways is stood up tall for the person, once per photo (owner 2026-12-15:
+    // "If someone takes a photo of the check long ways instead of tall it doesn't correct the box").
+    const acceptOrTurn = (r: Rect) => {
+      if (guideMovable && r.w > r.h && !autoTurned.current) {
+        autoTurned.current = true;
+        setAutoTurnedNote(true);
+        void rotatePhoto(1);
+        return;
+      }
+      setRect(r);
+    };
     // Auto-detect right away
     detectCheckBBox(img.src, nat.w, nat.h)
-      .then((r) => setRect(r))
+      .then(acceptOrTurn)
       .catch(() => {
-        setRect({ x: nat.w * 0.05, y: nat.h * 0.15, w: nat.w * 0.9, h: nat.h * 0.7 });
+        acceptOrTurn({ x: nat.w * 0.05, y: nat.h * 0.15, w: nat.w * 0.9, h: nat.h * 0.7 });
       });
   };
 
@@ -273,6 +296,21 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
+        {!passthrough && guideMovable && (
+          // Always in view, above the photo: the person turns the check until it stands tall with the lines at the top.
+          <div data-back-photo-rotate className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">Rotate the check:</span>
+            <Button size="sm" variant="outline" onClick={() => manualRotate(3)} disabled={busy || !imgUrl}>
+              <RotateCcw className="h-4 w-4 mr-1.5" /> Left
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => manualRotate(1)} disabled={busy || !imgUrl}>
+              <RotateCw className="h-4 w-4 mr-1.5" /> Right
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => manualRotate(2)} disabled={busy || !imgUrl}>
+              <RotateCw className="h-4 w-4 mr-1.5" /> Upside down
+            </Button>
+          </div>
+        )}
         {passthrough ? (
           <div className="p-4 text-sm text-muted-foreground">
             This file type can't be cropped — it will be uploaded as-is.
@@ -404,15 +442,21 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           <div data-back-photo-sample className="flex items-center gap-3 rounded-md border px-3 py-2 text-xs">
             <BackPhotoSample />
             <span>
-              <span className="font-semibold">Take the photo with the check standing up tall</span>, like the sample:
-              the whole back of the check, taller than it is wide, with the endorsement end at the top.
+              <span className="font-semibold">The check should stand up tall</span>, like the sample, with the
+              &quot;Endorse here&quot; lines at the top. A photo taken long ways is turned for you.
             </span>
+          </div>
+        )}
+        {!passthrough && guideMovable && autoTurnedNote && !backCropIsWide && (
+          <div data-back-photo-auto-turned className="rounded-md border border-sky-400/60 bg-sky-50 px-3 py-2 text-sm font-medium text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+            We turned your photo so the check stands up tall. Are the &quot;Endorse here&quot; lines at the top? If they
+            are at the bottom, press <span className="font-bold">Upside down</span> above the photo.
           </div>
         )}
         {!passthrough && backCropIsWide && (
           <div data-back-photo-wide className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             This photo is wider than it is tall. The back of the check must stand up tall. Press{" "}
-            <span className="font-semibold">Turn sideways</span>, or retake the photo with the check standing up.
+            <span className="font-semibold">Rotate: Left</span> or <span className="font-semibold">Right</span> above the photo.
           </div>
         )}
         {!passthrough && showEndorsementGuide && (
@@ -429,7 +473,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
               </>
             )}
             If the lines are on the other end, press{" "}
-            <span className="font-semibold">Turn upside down</span>, then adjust the crop.
+            <span className="font-semibold">{guideMovable ? "Upside down" : "Turn upside down"}</span>, then adjust the crop.
           </div>
         )}
         {!passthrough && rect && (
@@ -455,14 +499,9 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
               >
                 <RotateCcw className="h-4 w-4 mr-1.5" /> Reset
               </Button>
-              {showEndorsementGuide && (
+              {showEndorsementGuide && !guideMovable && (
                 <Button variant="outline" onClick={() => rotatePhoto(2)} disabled={busy || !imgUrl}>
                   <RotateCw className="h-4 w-4 mr-1.5" /> Turn upside down
-                </Button>
-              )}
-              {guideMovable && (
-                <Button variant="outline" onClick={() => rotatePhoto(1)} disabled={busy || !imgUrl}>
-                  <RotateCw className="h-4 w-4 mr-1.5" /> Turn sideways
                 </Button>
               )}
             </>
@@ -670,17 +709,20 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /*  Crop → File                                                        */
 /* ------------------------------------------------------------------ */
 
-/** Turns the photo clockwise by quarter turns: 1 lays a tall photo long ways, 2 turns it upside down. */
-async function rotateImageFile(originalFile: File, url: string, quarterTurns: 1 | 2): Promise<File> {
+/** Turns the photo clockwise by quarter turns: 1 is a quarter turn right, 2 upside down, 3 a quarter turn left. */
+async function rotateImageFile(originalFile: File, url: string, quarterTurns: 1 | 2 | 3): Promise<File> {
   const img = await loadImage(url);
   const canvas = document.createElement("canvas");
-  canvas.width = quarterTurns === 1 ? img.naturalHeight : img.naturalWidth;
-  canvas.height = quarterTurns === 1 ? img.naturalWidth : img.naturalHeight;
+  canvas.width = quarterTurns === 2 ? img.naturalWidth : img.naturalHeight;
+  canvas.height = quarterTurns === 2 ? img.naturalHeight : img.naturalWidth;
   const ctx = canvas.getContext("2d");
   if (!ctx) return originalFile;
   if (quarterTurns === 1) {
     ctx.translate(canvas.width, 0);
     ctx.rotate(Math.PI / 2);
+  } else if (quarterTurns === 3) {
+    ctx.translate(0, canvas.height);
+    ctx.rotate(-Math.PI / 2);
   } else {
     ctx.translate(canvas.width, canvas.height);
     ctx.rotate(Math.PI);
