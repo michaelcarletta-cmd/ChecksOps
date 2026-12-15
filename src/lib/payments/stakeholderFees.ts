@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { checkAutoPayoutQueryKey } from "@/lib/checkAutoPayout";
 import {
   feeFromRecord,
   feeRowKey,
@@ -73,5 +74,7 @@ export function useSaveStakeholderFee(checkId: string) {
       .eq("id", checkStakeholderId);
     if (error) throw error;
     await qc.invalidateQueries({ queryKey: stakeholderFeesQueryKey(checkId) });
+    // A changed share changes what automatic payout would pay (and stops one that was turned on).
+    void qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkId) });
   };
 }

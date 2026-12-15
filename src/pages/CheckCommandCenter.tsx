@@ -98,6 +98,7 @@ import { PartnerPaidOutBadge } from "@/components/check-review/PartnerPaidOutBad
 import { DepositStatusPanel } from "@/components/check-review/DepositStatusPanel";
 import { SignatureStatusPanel } from "@/components/check-review/SignatureStatusPanel";
 import { ReviewSettlementTab } from "@/components/check-review/ReviewSettlementTab";
+import { confirmDepositWithSharesOverCheck } from "@/lib/payments/depositShareWarning";
 import { PostHomeownerUpdateCard } from "@/components/homeowner-ledger/PostHomeownerUpdateCard";
 import { Share2, CalendarRange, Scale } from "lucide-react";
 import { CheckProjectScheduleTab } from "@/components/homeowner-ledger/CheckProjectScheduleTab";
@@ -705,6 +706,7 @@ export default function CheckCommandCenter() {
     setBulkRunning(true);
     const labels = new Map(checks.map((c) => [c.id, c.label]));
     try {
+      if (!(await confirmDepositWithSharesOverCheck(checks.map((c) => c.id)))) return;
       const summary = await depositChecksInSequence(
         checks,
         (checkId) => runCheckAltDepositClick(checkId, { apiBaseUrl: awsApiBaseUrl(), requireStepUp: requireBulkStepUp }),
@@ -3838,6 +3840,7 @@ function CheckDetailPanel({
     setDepositingWithCheckAlt(true);
     setDepositPhase("preparing");
     try {
+      if (!(await confirmDepositWithSharesOverCheck([checkId]))) return;
       const result = await runCheckAltDepositClick(checkId, {
         apiBaseUrl: awsApiBaseUrl(),
         requireStepUp,

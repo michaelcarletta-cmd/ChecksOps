@@ -29,6 +29,7 @@ import { useCheckStakeholderList } from "@/hooks/useCheckStakeholderList";
 import { formatUsdCents, releasedForRow, type CheckStakeholderRow } from "@/lib/payments/checkStakeholderList";
 import { useCheckStakeholderFees } from "@/lib/payments/stakeholderFees";
 import { StakeholderFeeEditor } from "./StakeholderFeeEditor";
+import { checkAutoPayoutQueryKey } from "@/lib/checkAutoPayout";
 
 
 interface Props {
@@ -187,6 +188,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["check-stakeholders", checkIntakeItemId] });
       qc.invalidateQueries({ queryKey: ["disbursement-accounts", checkIntakeItemId] });
+      qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
       setPickerOpen(false);
     },
     onError: (e: any) => toast({ title: "Couldn't add stakeholder", description: e.message, variant: "destructive" }),
@@ -200,6 +202,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["check-stakeholders", checkIntakeItemId] });
       qc.invalidateQueries({ queryKey: ["disbursement-accounts", checkIntakeItemId] });
+      qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
     },
     onError: (e: any) => toast({ title: "Couldn't remove", description: e.message, variant: "destructive" }),
   });
