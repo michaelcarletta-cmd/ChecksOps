@@ -679,6 +679,8 @@ const resolveLoginSessionBinding = async ({ claims, spoof }) => {
  * an amount: one code per login covers every funding request in that login.
  * A teammate 2FA reset (team.reset_totp) uses the same tenant + login binding;
  * admin-reset-totp also requires it to be recent.
+ * So does a company's opt-in to automatic check deposits (deposit.auto_optin,
+ * auto-deposit-optin.mjs); SQL 195's setter requires it to be recent.
  */
 const resolveWalletFundStepUpBinding = async ({ client, mapping, claims, body, spoof }, boundActionKey = null) => {
   const { TENANT_MEMBERSHIP_SQL } = await import('./identity.mjs');
@@ -703,6 +705,14 @@ const resolveWalletFundStepUpBinding = async ({ client, mapping, claims, body, s
  * that module's live state; aws/tests/moov-onboarding.test.mjs asserts the two are equal.
  */
 export const PLATFORM_CHECKALT_REVEAL_TOTP_ACTION = 'platform.checkalt_bank_reveal';
+
+/**
+ * The action key of a company's opt-in to automatic check deposits (SQL 195's setter looks for it).
+ * Kept here rather than imported from auto-deposit-optin.mjs, for the same reason as the key above:
+ * every other step-up keeps working whatever that module's live state.
+ * aws/tests/auto-deposit-optin.test.mjs asserts the two are equal.
+ */
+export const AUTO_DEPOSIT_OPTIN_TOTP_ACTION = 'deposit.auto_optin';
 
 /**
  * The platform owner's CheckAlt bank-details reveal (providers/onboarding/checkalt-reveal.mjs): bound
@@ -752,6 +762,11 @@ export const resolveFinancialStepUpBinding = async ({ client, mapping, claims, b
   const { TEAM_RESET_TOTP_ACTION } = await import('./admin-reset-totp.mjs');
   if (actionKey === TEAM_RESET_TOTP_ACTION) {
     return resolveWalletFundStepUpBinding({ client, mapping, claims, body, spoof }, TEAM_RESET_TOTP_ACTION);
+  }
+  // A company's opt-in to automatic check deposits (SQL 195): the same tenant + login binding; any
+  // member of the company. The setter itself requires the row to be recent (900 seconds).
+  if (actionKey === AUTO_DEPOSIT_OPTIN_TOTP_ACTION) {
+    return resolveWalletFundStepUpBinding({ client, mapping, claims, body, spoof }, AUTO_DEPOSIT_OPTIN_TOTP_ACTION);
   }
   if (actionKey === PLATFORM_CHECKALT_REVEAL_TOTP_ACTION) {
     return resolvePlatformCheckAltRevealBinding({ client, claims, body, spoof });

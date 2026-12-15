@@ -98,6 +98,7 @@ on:
           - mortgage-desk-esign.mjs
           - tenant-management-v2.mjs
           - ach-authorization.mjs
+          - auto-deposit-optin.mjs
           - app-services.mjs
           - mortgage-agent-compensation.mjs
           - ingest-shared-check.mjs
