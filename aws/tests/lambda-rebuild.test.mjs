@@ -3671,7 +3671,10 @@ test('the staging history keeps the twenty-first section (inspect 49449472355, a
   // The live package is the twentieth apply's own; the RevisionId is the one the staging configuration apply 49445452196
   // left (it set the dry run flag and changed no code).
   assert.equal(staging.inspect.live_code_sha256, twentieth.applied.code_sha256_after);
-  const config = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.staging;
+  // (That apply's record is in the configuration plan's staging history since the auto-payout dry run flag plan, inspect
+  // 49607748729: it is found by its run id.)
+  const configStaging = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.staging;
+  const config = [configStaging, ...configStaging.history].find((entry) => entry.applied?.run_id === '49445452196');
   assert.equal(config.applied.run_id, '49445452196');
   assert.equal(config.applied.revision_id_before, twentieth.applied.revision_id_after);
   assert.equal(config.applied.code_sha256, staging.inspect.live_code_sha256);
