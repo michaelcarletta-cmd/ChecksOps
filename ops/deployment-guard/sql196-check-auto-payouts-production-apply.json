@@ -1,0 +1,71 @@
+{
+  "id": "sql196-check-auto-payouts-production-apply",
+  "migration": "sql196",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/196_check_auto_payouts.sql",
+  "migration_id": "196_check_auto_payouts",
+  "staging_pin_commit": "c1efa8863d5f67b9b50610cd8dec6cc5be014efc",
+  "source_sha256": "60307d0f8dbb9d56f989a418a55dc9423acfb276ffe3e3dfcf603da295f48224",
+  "function_identities": [
+    "public.aws_check_auto_payout_shares(uuid)",
+    "public.aws_set_check_auto_payout(uuid, boolean, uuid)",
+    "public.aws_check_auto_payout(uuid)",
+    "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+    "public.aws_auto_payout_finish(uuid, text, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa",
+  "authorization_phrase": "APPLY_CHECK_AUTO_PAYOUTS",
+  "predecessors": [
+    "sql97",
+    "sql106"
+  ],
+  "order_note": "After SQL 97 and SQL 106, both applied to production on 2026-10-21 (2026-12-15: once a check's deposit has cleared, a scheduled job with no signed-in user is to send each stakeholder the share set on the check; paid as soon as the deposit is cleared, no dollar limit, the companies come from the job's input, a check is paid at most once, only a check in the Deposited stage that nothing was sent from). SQL 196 is the database side of automatic stakeholder payouts for one check. It creates one table, public.check_auto_payouts (one row per check: enabled, who turned it on, when and with which public.financial_stepup_log row, the shares recorded at that moment as snapshot, status off, armed, claimed, paid, partial, failed, over_allocated or stale, the job's send_key, claimed_at, finished_at, last_error; a foreign key to check_intake_items ON DELETE CASCADE, one to tenants ON DELETE CASCADE and one to financial_stepup_log; one index on (tenant_id, status)), with ROW LEVEL SECURITY on, one SELECT policy TO authenticated (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)) and SELECT only for checksops and authenticated; and five SECURITY DEFINER functions (search_path = public, row_security = off): public.aws_check_auto_payout_shares(uuid) (the check's shares now in cents, from SQL 194's check_stakeholders fee columns, in float8 with the operations of src/lib/payments/stakeholderFeeMath.ts feePayoutDollars and a half rounded up as Math.round; EXECUTE for the owner only), public.aws_set_check_auto_payout(uuid, boolean, uuid) (any member of the check's company, the role ignored as in SQL 90; turning on needs the caller's own financial_stepup_log row for the company with action_key payout.auto_arm (its own key; a wallet.fund row does not turn it on), factor totp, source app_financial_totp and a recorded login session from the last 900 seconds, named by its id; a check whose check_stage is NULL, review, loss_draft, endorsing, ready_for_deposit or deposited and whose status is not returned, else auto_payout_check_not_payable; no payment_transfers row of the check with a status other than failed, canceled or cancelled, else auto_payout_prior_payout; and shares that fit the check, else auto_payout_over_allocated, auto_payout_no_stakeholders, auto_payout_no_shares or auto_payout_check_amount_missing; turning off needs none, is refused with auto_payout_in_progress while the job holds the row as claimed, and is also open to the platform owner, who cannot turn it on) and public.aws_check_auto_payout(uuid) (the read, with whether the shares still match the snapshot), these two with EXECUTE for checksops, authenticated and the owner; public.aws_auto_payouts_claim(timestamptz, integer, uuid[]) (the job takes the armed checks of the given companies whose own company's checkalt_deposits row is cleared, lower(status) as SQL 123, FOR UPDATE SKIP LOCKED; a check not in the Deposited stage becomes stale with check_not_payable, one a payment was already sent from stale with prior_payout, changed shares stale, shares above the check over_allocated, the rest claimed with a send_key set once; a check is never returned twice) and public.aws_auto_payout_finish(uuid, text, text) (claimed to paid, partial or failed; claimed and failed are final in this file), these two with EXECUTE for checksops and the owner only. Each change writes a check_audit_log row. The file refuses (55000) sql196_prerequisite_missing, sql196_definer_cannot_read and sql196_unexpected_table; the engine refuses on prerequisites_present, predecessors_applied (SQL 97: only the server writes an app_financial_totp step-up row; SQL 106: the step-up log is append-only), functions_owned_by_login, function_acl_replaceable, the created table absent or as intended and definer_can_write_relations (tenants, tenant_users, financial_stepup_log, check_intake_items, check_stakeholders, checkalt_deposits, check_audit_log, payment_transfers). No change to any existing table, column, constraint, policy, RLS setting, grant, trigger, function or row. Expected pre-state in both environments: the table, the policy and the five functions absent (release sql196 v1: 3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3, releaseStateHash('sql196', {})). Nothing calls the functions yet and the server's step-up allow-list does not know payout.auto_arm yet: the API route that turns a check's automatic payout on, the scheduled job, its schedule, its switch and the list of companies it runs for are separate reviewed steps; no API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql196-check-auto-payouts-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql196-check-auto-payouts",
+    "one_shot_migration": "sql196",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-196-apply.md",
+    "tests": [
+      "aws/tests/release-sql196-executor.test.mjs",
+      "aws/tests/release-sql196-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql196-check-auto-payouts-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 196: sql196-check-auto-payouts-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql196-check-auto-payouts); production-sql-one-shot.mjs --migration sql196. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the table with its columns, constraints, indexes, policy and grants, and the five functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 196 yet. Expected: prerequisites_missing [], predecessors { sql97: true, sql106: true }, the table, the policy and the five functions absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql196: 3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3 (releaseStateHash('sql196', {}), read back on PostgreSQL 16 by aws/tests/release-sql196-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (the table, the policy or a function present), prerequisites_missing is not [] (SQL 194's fee columns on check_stakeholders included), a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa",
+    "note": "public.check_auto_payouts as the file creates it (ROW LEVEL SECURITY on, not forced; one SELECT policy TO authenticated; SELECT only for checksops and authenticated; no trigger), and aws_check_auto_payout_shares(uuid) RETURNS jsonb (EXECUTE the owner), aws_set_check_auto_payout(uuid, boolean, uuid) RETURNS jsonb and aws_check_auto_payout(uuid) RETURNS jsonb (EXECUTE checksops, authenticated and the owner), aws_auto_payouts_claim(timestamptz, integer, uuid[]) RETURNS TABLE and aws_auto_payout_finish(uuid, text, text) RETURNS text (EXECUTE checksops and the owner), all SECURITY DEFINER, search_path public, row_security off, owned by the applying login. No change to any existing table, column, constraint, policy, RLS setting, grant, trigger or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql196', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 196 (choice sql196-check-auto-payouts) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql196-check-auto-payouts-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

@@ -14044,6 +14044,222 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.financial_stepup_log"
     ]
   },
+  // SQL 196 (2026-12-15: once a check's deposit has cleared, a scheduled job with no signed-in user is to send each
+  // stakeholder the share set on the check; the payout goes out as soon as the deposit is cleared, no dollar limit, the
+  // companies come from the job's input, a check is paid at most once): the database side. One new table,
+  // public.check_auto_payouts (one row per check; check_id the primary key and a foreign key to check_intake_items ON
+  // DELETE CASCADE, tenant_id a foreign key to tenants ON DELETE CASCADE, stepup_log_id a foreign key to
+  // financial_stepup_log, the CHECKs on the eight statuses, that an enabled row names who, when, the step-up row and
+  // the snapshot, and that an armed row is enabled; one index on (tenant_id, status)): RLS on, not forced, one SELECT
+  // policy TO authenticated in the form of aws/rls/sql/12_final_select_policies.sql (aws_is_cross_tenant_reader() OR
+  // aws_can_access_tenant(tenant_id)), no write policy, table ACL exactly SELECT for checksops and authenticated (every
+  // other non-owner grant revoked, default privileges included, as SQL 141, SQL 173 and SQL 195). Five SECURITY
+  // DEFINER functions (search_path public, row_security off): aws_check_auto_payout_shares(uuid) (the shares now, in
+  // cents; EXECUTE for the owner only), aws_set_check_auto_payout(uuid, boolean, uuid) (any member of the check's
+  // company, the role ignored as in SQL 90; turning on needs the caller's own financial_stepup_log row for the company,
+  // action payout.auto_arm, factor totp, source app_financial_totp, a login session recorded, from the last 900
+  // seconds, shares that fit the check, a check that is deposited or on its way to a deposit, and no payment_transfers
+  // row of the check that is not failed or canceled; turning off needs none, is refused while the job holds the check
+  // as claimed, and is also open to the platform owner, who cannot turn it on) and
+  // aws_check_auto_payout(uuid) (the read, with whether the shares still match the snapshot), both EXECUTE checksops,
+  // authenticated and the owner as SQL 195's setter and reader; aws_auto_payouts_claim(timestamptz, integer, uuid[])
+  // and aws_auto_payout_finish(uuid, text, text) (the job's take, only of a check in the Deposited stage that nothing
+  // was sent from and whose own company's deposit is cleared, and its outcome), EXECUTE checksops and the owner only
+  // as SQL 193's job functions. Predecessors SQL 97 (only the server writes an app_financial_totp step-up row) and
+  // SQL 106 (the step-up log is append-only): the turn-on rests on both. Supersedes nothing. Prerequisites: the file's
+  // own sql196_prerequisite_missing list (SQL 194's fee columns included, as columns). definer_writes: the existing
+  // relations the DEFINER functions read past RLS as their owner, and check_audit_log, which they write (the table
+  // written besides is the file's own, which the login owns). The foreign keys add only PostgreSQL's internal
+  // referential triggers on check_intake_items, tenants and financial_stepup_log (no altered_relations, as SQL 141's,
+  // SQL 173's and SQL 195's). No column, policy, grant or row change on any existing table.
+  sql196: {
+    "key": "sql196",
+    "label": "SQL 196",
+    "choice": "sql196-check-auto-payouts",
+    "production_pin_rel": "ops/deployment-guard/sql196-check-auto-payouts-production-apply.json",
+    "script": "sql196-check-auto-payouts-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.check_intake_items",
+      "public.check_stakeholders",
+      "public.checkalt_deposits",
+      "public.check_audit_log",
+      "public.payment_transfers",
+      "public.is_platform_owner()",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "public.aws_financial_stepup_log_writer_guard()",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_audit_log.actor_id",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.event_data",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.tenant_id",
+      "column public.check_intake_items.amount",
+      "column public.check_intake_items.check_stage",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_stakeholders.check_intake_item_id",
+      "column public.check_stakeholders.fee_amount",
+      "column public.check_stakeholders.fee_percent",
+      "column public.check_stakeholders.fee_type",
+      "column public.check_stakeholders.id",
+      "column public.check_stakeholders.partner_tenant_id",
+      "column public.check_stakeholders.stakeholder_account_id",
+      "column public.checkalt_deposits.check_intake_item_id",
+      "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.tenant_id",
+      "column public.financial_stepup_log.action_key",
+      "column public.financial_stepup_log.created_at",
+      "column public.financial_stepup_log.factor_type",
+      "column public.financial_stepup_log.id",
+      "column public.financial_stepup_log.metadata",
+      "column public.financial_stepup_log.succeeded",
+      "column public.financial_stepup_log.tenant_id",
+      "column public.financial_stepup_log.user_id",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.status",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql97",
+      "sql106"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_check_auto_payout_shares(uuid)",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_set_check_auto_payout(uuid, boolean, uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_check_auto_payout(uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone)",
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_auto_payout_finish(uuid, text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.check_auto_payouts",
+        "name": "aws_select_check_auto_payouts",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.check_auto_payouts",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["check_id", "uuid", true, null],
+          ["tenant_id", "uuid", true, null],
+          ["enabled", "boolean", true, null],
+          ["enabled_by", "uuid", false, null],
+          ["enabled_at", "timestamp with time zone", false, null],
+          ["stepup_log_id", "uuid", false, null],
+          ["snapshot", "jsonb", false, null],
+          ["status", "text", true, "'off'::text"],
+          ["send_key", "uuid", false, null],
+          ["claimed_at", "timestamp with time zone", false, null],
+          ["finished_at", "timestamp with time zone", false, null],
+          ["last_error", "text", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["check_auto_payouts_armed_enabled", "CHECK (((status <> 'armed'::text) OR enabled))"],
+          ["check_auto_payouts_check_id_fkey", "FOREIGN KEY (check_id) REFERENCES public.check_intake_items(id) ON DELETE CASCADE"],
+          ["check_auto_payouts_enabled_authorized", "CHECK (((NOT enabled) OR ((enabled_by IS NOT NULL) AND (enabled_at IS NOT NULL) AND (stepup_log_id IS NOT NULL) AND (snapshot IS NOT NULL))))"],
+          ["check_auto_payouts_pkey", "PRIMARY KEY (check_id)"],
+          ["check_auto_payouts_status_check", "CHECK ((status = ANY (ARRAY['off'::text, 'armed'::text, 'claimed'::text, 'paid'::text, 'partial'::text, 'failed'::text, 'over_allocated'::text, 'stale'::text])))"],
+          ["check_auto_payouts_stepup_log_id_fkey", "FOREIGN KEY (stepup_log_id) REFERENCES public.financial_stepup_log(id)"],
+          ["check_auto_payouts_tenant_id_fkey", "FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE"]
+        ],
+        "indexes": [
+          ["check_auto_payouts_pkey", "CREATE UNIQUE INDEX check_auto_payouts_pkey ON public.check_auto_payouts USING btree (check_id)"],
+          ["check_auto_payouts_tenant_status_idx", "CREATE INDEX check_auto_payouts_tenant_status_idx ON public.check_auto_payouts USING btree (tenant_id, status)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "definer_writes": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.check_intake_items",
+      "public.check_stakeholders",
+      "public.checkalt_deposits",
+      "public.check_audit_log",
+      "public.payment_transfers"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
