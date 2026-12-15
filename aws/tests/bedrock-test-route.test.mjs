@@ -173,9 +173,13 @@ test('the route is planning only: index.mjs moves from the applied rebuild bytes
   const dryRun = JSON.parse(read('aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json'));
   // And again with the auto-payout dry run route plan (2026-12-15, planning only), newer still.
   const payoutDryRun = JSON.parse(read('aws/tests/fixtures/auto-payout-dry-run-route-manifest-2026-12-15.json'));
-  // And again with the automatic check deposit job route plan (2026-12-15, planning only), the newest.
+  // And again with the automatic check deposit job route plan (2026-12-15, planning only), newer still.
   const autoDeposit = JSON.parse(read('aws/tests/fixtures/auto-deposit-route-manifest-2026-12-15.json'));
-  assert.equal(autoDeposit.members['index.mjs'].accepted_sha256, crypto.createHash('sha256').update(read('aws/functions/api/index.mjs')).digest('hex'));
+  // And again with the automatic payout job route plan (2026-12-15, planning only), the newest.
+  const autoPayout = JSON.parse(read('aws/tests/fixtures/auto-payout-route-manifest-2026-12-15.json'));
+  assert.equal(autoPayout.members['index.mjs'].accepted_sha256, crypto.createHash('sha256').update(read('aws/functions/api/index.mjs')).digest('hex'));
+  assert.equal(autoPayout.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/auto-deposit-route-manifest-2026-12-15.json');
+  assert.equal(autoDeposit.members['index.mjs'].accepted_sha256, autoPayout.members['index.mjs'].live_sha256);
   assert.equal(autoDeposit.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/auto-payout-dry-run-route-manifest-2026-12-15.json');
   assert.equal(payoutDryRun.members['index.mjs'].accepted_sha256, autoDeposit.members['index.mjs'].live_sha256);
   assert.equal(payoutDryRun.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json');

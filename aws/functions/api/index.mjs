@@ -623,6 +623,20 @@ export const handler = async (event) => {
     }
   }
 
+  // Auto-payout (auto-payout.mjs): EventBridge Scheduler direct invocation of job 'auto-payout' only. It pays the
+  // stakeholders of armed checks whose deposit has cleared; off unless AWS_AUTO_PAYOUT_ENABLED is exactly 'true'.
+  if (path === '/scheduled/auto-payout') {
+    const { handleAutoPayoutJob, isAutoPayoutInvocation } = await import('./auto-payout.mjs');
+    if (isAutoPayoutInvocation(event)) {
+      const report = await handleAutoPayoutJob(event);
+      return json(report.statusCode || (report.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...report,
+      });
+    }
+  }
+
   // Daily endorsement reminders (endorsement-reminder-sender.mjs): EventBridge Scheduler direct invocation of job
   // 'endorsement-reminders' only.
   if (path === '/scheduled/endorsement-reminders') {

@@ -399,14 +399,39 @@ const payoutApiSuperseded = (name) => JSON.parse(fs.readFileSync(path.join(REPO_
 // production section does. autoDepositJobBefore is a file's bytes before
 // that plan (the superseded plan's accepted bytes, else the plan's live bytes, when main's are this plan's);
 // autoDepositJobRowPre reads such a row as it stood before that plan (the superseded plan's row, else the row its previous
-// manifest records). It is the newest plan, so it is read back first: payoutApiBefore and payoutApiRowPre apply it.
+// manifest records). payoutApiBefore and payoutApiRowPre apply it first (and, through it, the automatic payout job plan's).
 const AUTO_DEPOSIT_JOB_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json';
 const AUTO_DEPOSIT_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_DEPOSIT_JOB_MANIFEST), 'utf8'));
 const autoDepositJobSuperseded = (name) => {
   const entry = AUTO_DEPOSIT_JOB.members[name];
   return entry.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
-const autoDepositJobBefore = (name, onMain) => {
+// Automatic payout job (2026-12-15, planning only): providers/production/moov-send.mjs REPLACEs the bytes its row accepted
+// (the vendor payments API applied record's). No rebuild section lists the new bytes. autoPayoutJobBefore is a file's bytes
+// before that plan (its live_sha256, when main's are this plan's); autoPayoutJobRowPre reads such a row as it stood before
+// that plan (the row its previous manifest records). It is the newest plan, so it is read back first: autoDepositJobBefore
+// and autoDepositJobRowPre apply it.
+const AUTO_PAYOUT_JOB_MANIFEST = 'aws/tests/fixtures/production-auto-payout-job-manifest-2026-12-15.json';
+const AUTO_PAYOUT_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_PAYOUT_JOB_MANIFEST), 'utf8'));
+const autoPayoutJobBefore = (name, onMain) => {
+  const entry = AUTO_PAYOUT_JOB.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic payout job plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const autoPayoutJobRowPre = (row) => {
+  if (!row || row.manifest !== AUTO_PAYOUT_JOB_MANIFEST) return row;
+  const found = Object.entries(AUTO_PAYOUT_JOB.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an automatic payout job row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
+const autoDepositJobBefore = (name, onMain0) => {
+  // (The automatic payout job plan, which came later, is read back first.)
+  const onMain = autoPayoutJobBefore(name, onMain0);
   const entry = AUTO_DEPOSIT_JOB.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -416,7 +441,9 @@ const autoDepositJobBefore = (name, onMain) => {
   assert.equal(superseded.live_sha256, entry.live_sha256, `${name}: the automatic check deposit job plan starts from the live bytes the plan it supersedes started from`);
   return superseded.accepted_sha256;
 };
-const autoDepositJobRowPre = (row) => {
+const autoDepositJobRowPre = (row0) => {
+  // (The automatic payout job plan, which came later, is read back first.)
+  const row = autoPayoutJobRowPre(row0);
   if (!row || row.manifest !== AUTO_DEPOSIT_JOB_MANIFEST) return row;
   const found = Object.entries(AUTO_DEPOSIT_JOB.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'an automatic check deposit job row names its manifest entry');
@@ -610,11 +637,26 @@ const PAYOUT_DRY_RUN_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-payout-dry-run-ro
 const PAYOUT_DRY_RUN_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAYOUT_DRY_RUN_ROUTE_MANIFEST), 'utf8'));
 // Automatic check deposit job route (2026-12-15, planning only): index.mjs REPLACEs the bytes the auto-payout dry run route
 // plan accepted to route the scheduler-direct job auto-deposit. index.mjs is not an overlay member; the twenty-sixth staging
-// section (inspect 49629913566) lists the new bytes. autoDepositRouteBefore is a file's bytes before that plan (its live_sha256, else main's). It is the
-// newest plan that moves index.mjs, so payoutDryRunRouteBefore reads it back first.
+// section (inspect 49629913566) lists the new bytes. autoDepositRouteBefore is a file's bytes before that plan (its live_sha256, else main's). It was the
+// newest plan that moves index.mjs until the automatic payout job route plan; payoutDryRunRouteBefore reads it back first.
 const AUTO_DEPOSIT_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-deposit-route-manifest-2026-12-15.json';
 const AUTO_DEPOSIT_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_DEPOSIT_ROUTE_MANIFEST), 'utf8'));
-const autoDepositRouteBefore = (name, onMain) => {
+// Automatic payout job route (2026-12-15, planning only): index.mjs REPLACEs the bytes the automatic check deposit job route
+// plan accepted (applied by the twenty-sixth staging section) to route the scheduler-direct job auto-payout. index.mjs is
+// not an overlay member; no rebuild section lists the new bytes yet. autoPayoutRouteBefore is a file's bytes before that
+// plan (its live_sha256, else main's). It is the newest plan that moves index.mjs, so autoDepositRouteBefore reads it back
+// first.
+const AUTO_PAYOUT_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-payout-route-manifest-2026-12-15.json';
+const AUTO_PAYOUT_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_PAYOUT_ROUTE_MANIFEST), 'utf8'));
+const autoPayoutRouteBefore = (name, onMain) => {
+  const entry = AUTO_PAYOUT_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic payout job route plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const autoDepositRouteBefore = (name, onMain0) => {
+  // (The automatic payout job route plan, which came later, is read back first.)
+  const onMain = autoPayoutRouteBefore(name, onMain0);
   const entry = AUTO_DEPOSIT_ROUTE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic check deposit job route plan's accepted bytes`);
@@ -3255,7 +3297,17 @@ test('the staging plan section accepts inspect run 49629913566 and records apply
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   // Accepted and added are main's bytes, and the bytes the two 2026-12-15 plans of the job accepted.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  // (The automatic payout job route plan, 2026-12-15, planning only, moved index.mjs on from the bytes this section
+  // applied: onMain is a file's bytes before that plan. This section does not cover a main that carries that plan.)
+  const mainNow = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  const onMain = (name) => autoPayoutRouteBefore(name, mainNow(name));
+  assert.equal(AUTO_PAYOUT_ROUTE.deploy_authorized, false);
+  assert.equal(AUTO_PAYOUT_ROUTE.members['index.mjs'].previous_manifest, AUTO_DEPOSIT_ROUTE_MANIFEST);
+  assert.equal(AUTO_PAYOUT_ROUTE.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
+  assert.equal(AUTO_PAYOUT_ROUTE.members['index.mjs'].accepted_sha256, mainNow('index.mjs'));
+  assert.notEqual(mainNow('index.mjs'), section.members['index.mjs'].accepted_sha256);
+  assert.equal(AUTO_PAYOUT_JOB.deploy_authorized, false);
+  for (const name of CHANGED) assert.equal(AUTO_PAYOUT_JOB.members[name], undefined, name);
   for (const name of CHANGED) {
     assert.equal(section.members[name].accepted_sha256, onMain(name), name);
     assert.notEqual(section.members[name].live_sha256, section.members[name].accepted_sha256, name);
@@ -3408,8 +3460,10 @@ test('the staging history keeps the twenty-fifth section (inspect 49603094722, a
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (The automatic check deposit job route plan, 2026-12-15, moved index.mjs on from the bytes this section applied:
   // onMain is a file's bytes before that plan. The twenty-sixth section lists the bytes of a main that carries it.)
-  const mainNow = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
-  const onMain = (name) => autoDepositRouteBefore(name, mainNow(name));
+  // (And the automatic payout job route plan, 2026-12-15, planning only, moved it on again: mainNow is a file's bytes
+  // before that plan.)
+  const mainNow = (name) => autoPayoutRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
+  const onMain = (name) => autoDepositRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
   assert.equal(AUTO_DEPOSIT_ROUTE.deploy_authorized, false);
   assert.equal(AUTO_DEPOSIT_ROUTE.members['index.mjs'].previous_manifest, PAYOUT_DRY_RUN_ROUTE_MANIFEST);
   assert.equal(AUTO_DEPOSIT_ROUTE.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
@@ -5704,12 +5758,17 @@ test('vendor payments API (2026-11-13): its three REPLACEs went through the prod
     const relinkEntry = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, RELINK_API_MANIFEST), 'utf8')).members[name];
     const companyTypeEntry = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_TYPE_API_MANIFEST), 'utf8')).members[name];
     if (companyTypeEntry) assert.equal(companyTypeEntry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), `${name}: main's bytes are the company type plan's accepted bytes`);
-    assert.equal(deskMonitoring[name]?.live_sha256 ?? relinkEntry?.live_sha256 ?? companyTypeEntry?.live_sha256 ?? sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
+    // (For moov-send.mjs, until the automatic payout job plan, 2026-12-15, planning only, moved it on: the applied bytes
+    // that plan starts from.)
+    const payoutJobEntry = AUTO_PAYOUT_JOB.members[name];
+    if (payoutJobEntry) assert.equal(payoutJobEntry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), `${name}: main's bytes are the automatic payout job plan's accepted bytes`);
+    assert.equal(deskMonitoring[name]?.live_sha256 ?? relinkEntry?.live_sha256 ?? companyTypeEntry?.live_sha256 ?? payoutJobEntry?.live_sha256 ?? sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
     assert.equal(entry.operation, 'replace', name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     // Applied 2026-11-14: the row expects main's bytes and names the applied record; read before the applies, it is the
     // planning row (the bytes it recorded live expected, the planning manifest named).
-    const row = relinkPre(overlay.members[name]);
+    // (The automatic payout job plan's row for moov-send.mjs is read back to the row its previous manifest records.)
+    const row = relinkPre(autoPayoutJobRowPre(overlay.members[name]));
     assert.deepEqual([row.accepted_sha256, row.expected_live_sha256, row.manifest], [entry.accepted_sha256, entry.accepted_sha256, VENDOR_API_APPLIED_MANIFEST], name);
     const planningRow = vendorApiRecordPre(row);
     assert.deepEqual([planningRow.accepted_sha256, planningRow.expected_live_sha256, planningRow.manifest], [entry.accepted_sha256, entry.live_sha256, VENDOR_API_MANIFEST], name);
