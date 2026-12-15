@@ -40,8 +40,9 @@
  *     armed one goes stale (prior_payout), failed and canceled legs aside; a removed stakeholder is stale; a cleared
  *     deposit of another company is ignored and 'Cleared' in another letter case counts; two claims at once on two
  *     connections return different checks;
- *   - the shares in cents equal the browser's feePayoutDollars (src/lib/payments/stakeholderFeeMath.ts) case by case,
- *     half cents included;
+ *   - that the shares in cents equal the browser's feePayoutDollars case by case is
+ *     aws/tests/sql196-fee-rounding-parity-pg.test.mjs (it imports the TypeScript function, so it runs only where the
+ *     suite runs with --experimental-strip-types; this file imports no TypeScript);
  *   - the engine refuses without SQL 97 and SQL 106; the file refuses (55000), and changes nothing, with
  *     sql196_unexpected_table, sql196_prerequisite_missing (SQL 194's fee columns and SQL 97's trigger included) and
  *     sql196_definer_cannot_read; once applied a re-run notices sql196_already_current.
@@ -64,8 +65,6 @@ import {
 } from '../../scripts/deployment-guard/lib/release-sql-production-apply.mjs';
 import { releaseStateHash } from '../../scripts/deployment-guard/lib/release-sql-state.mjs';
 import { MEMBER_A, MEMBER_B, PLATFORM_OWNER, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
-// The browser's own fee arithmetic (the suite runs with --experimental-strip-types).
-import { feeFromRecord, feePayoutDollars } from '../../src/lib/payments/stakeholderFeeMath.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const KEY = 'sql196';
@@ -97,11 +96,11 @@ const UNKNOWN = 'c1960000-0000-4000-8000-0000000000ff';
 // stakeholder, A6 $100.00 with one stakeholder and no fee, A7 $100.00 over-allocated, B1 $200.00 (tenant B), C1 $400.00
 // (tenant C). For the third test, tenant A, $100.00 each with one $10.00 flat stakeholder: A8 (returned), A9
 // (funds_released), AA (disbursed_externally), AB (a payment already sent), AC (a second stakeholder, $20.00 flat, later
-// removed), AD (a deposit of another company), AE and AF (two claims at once); A0 is the rounding check.
-const CHECK = Object.freeze(Object.fromEntries(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'b1', 'c1', 'a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'a0']
+// removed), AD (a deposit of another company), AE and AF (two claims at once).
+const CHECK = Object.freeze(Object.fromEntries(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'b1', 'c1', 'a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af']
   .map((name) => [name, `c1960000-0000-4000-8000-0000000c00${name}`])));
 const ACCOUNT = Object.freeze(Object.fromEntries(['a1', 'a2', 'a3', 'b1', 'c1'].map((name) => [name, `c1960000-0000-4000-8000-0000000acc${name}`])));
-const LINK = Object.freeze(Object.fromEntries(['a1p', 'a1f', 'a1n', 'a2p', 'a3f', 'a6n', 'a7p', 'a7f', 'b1p', 'c1f', 'a8f', 'a9f', 'aaf', 'abf', 'acf', 'acg', 'adf', 'aef', 'aff', 'a0x']
+const LINK = Object.freeze(Object.fromEntries(['a1p', 'a1f', 'a1n', 'a2p', 'a3f', 'a6n', 'a7p', 'a7f', 'b1p', 'c1f', 'a8f', 'a9f', 'aaf', 'abf', 'acf', 'acg', 'adf', 'aef', 'aff']
   .map((name, i) => [name, `c1960000-0000-4000-8000-00000000${String(i + 10).padStart(4, '0')}`])));
 /** No request.app_user_id at all (the job, or a call with no sign-in). */
 const NONE = Symbol('no sign-in');
@@ -154,7 +153,7 @@ const SCHEMA = [
      ('${CHECK.a1}', '${TENANT_A}', 1000.00), ('${CHECK.a2}', '${TENANT_A}', 500.00), ('${CHECK.a3}', '${TENANT_A}', 300.00),
      ('${CHECK.a4}', '${TENANT_A}', NULL), ('${CHECK.a5}', '${TENANT_A}', 100.00), ('${CHECK.a6}', '${TENANT_A}', 100.00),
      ('${CHECK.a7}', '${TENANT_A}', 100.00), ('${CHECK.b1}', '${TENANT_B}', 200.00), ('${CHECK.c1}', '${TENANT_C}', 400.00),
-     ${['a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'a0'].map((name) => `('${CHECK[name]}', '${TENANT_A}', 100.00)`).join(', ')};
+     ${['a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af'].map((name) => `('${CHECK[name]}', '${TENANT_A}', 100.00)`).join(', ')};
    INSERT INTO public.stakeholder_accounts (id, tenant_id, name) VALUES
      ('${ACCOUNT.a1}', '${TENANT_A}', 'One'), ('${ACCOUNT.a2}', '${TENANT_A}', 'Two'), ('${ACCOUNT.a3}', '${TENANT_A}', 'Three'),
      ('${ACCOUNT.b1}', '${TENANT_B}', 'B'), ('${ACCOUNT.c1}', '${TENANT_C}', 'C');
@@ -169,7 +168,7 @@ const SCHEMA = [
      ('${LINK.a7f}', '${CHECK.a7}', '${ACCOUNT.a2}', '${TENANT_A}', 'flat', NULL, 40.01),
      ('${LINK.b1p}', '${CHECK.b1}', '${ACCOUNT.b1}', '${TENANT_B}', 'percent', 33.3333, NULL),
      ('${LINK.c1f}', '${CHECK.c1}', '${ACCOUNT.c1}', '${TENANT_C}', 'flat', NULL, 400.00),
-     ${['a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'a0'].map((name) => `('${LINK[`${name}${name === 'a0' ? 'x' : 'f'}`]}', '${CHECK[name]}', '${ACCOUNT.a1}', '${TENANT_A}', 'flat', NULL, 10.00)`).join(', ')},
+     ${['a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af'].map((name) => `('${LINK[`${name}f`]}', '${CHECK[name]}', '${ACCOUNT.a1}', '${TENANT_A}', 'flat', NULL, 10.00)`).join(', ')},
      ('${LINK.acg}', '${CHECK.ac}', '${ACCOUNT.a2}', '${TENANT_A}', 'flat', NULL, 20.00);`,
 ];
 /** Default privileges that grant new tables to the API roles: the file must leave only its own SELECT grants. */
@@ -766,7 +765,7 @@ test('PostgreSQL 16: the engine refuses without SQL 97 and SQL 106; the file ref
   assert.equal(after.already_applied, true);
 }));
 
-test('PostgreSQL 16: only a payable check nothing was sent from is paid: a returned, funds_released or disbursed_externally check, a check with a prior payout, a removed stakeholder and another company\'s deposit are never claimed; a turn-off while claimed is refused; two claims at once take different checks; the shares equal the browser\'s arithmetic', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql196-guards-', 62620, SCHEMA, async ({ admin, connectAs }) => {
+test('PostgreSQL 16: only a payable check nothing was sent from is paid: a returned, funds_released or disbursed_externally check, a check with a prior payout, a removed stakeholder and another company\'s deposit are never claimed; a turn-off while claimed is refused; two claims at once take different checks', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql196-guards-', 62620, SCHEMA, async ({ admin, connectAs }) => {
   await applyPredecessors(connectAs);
   const ran = await runFile(connectAs);
   assert.equal(ran.error, null, ran.error?.message);
@@ -907,65 +906,6 @@ test('PostgreSQL 16: only a payable check nothing was sent from is paid: a retur
     assert.deepEqual([await row(CHECK.ae), await row(CHECK.af)], [[true, 'claimed', null, true], [true, 'claimed', null, true]]);
     assert.deepEqual(await claim([TENANT_A]), []);
 
-    // 3) The shares in cents are the browser's: feePayoutDollars for the same row and check amount, case by case.
-    const browserCents = (record, amount) => {
-      const dollars = feePayoutDollars(feeFromRecord(record), Number(amount));
-      return dollars === '' ? 0 : Math.round(Number(dollars) * 100);
-    };
-    const sqlCents = async (record, amount) => {
-      await admin.query('UPDATE public.check_intake_items SET amount = $2 WHERE id = $1', [CHECK.a0, amount]);
-      await admin.query('UPDATE public.check_stakeholders SET fee_type = $2, fee_percent = $3, fee_amount = $4 WHERE id = $1',
-        [LINK.a0x, record.fee_type, record.fee_percent, record.fee_amount]);
-      // The row as the API returns it to the browser (numeric as text), and the function's answer.
-      const read = (await admin.query(`SELECT s.fee_type, s.fee_percent::text AS fee_percent, s.fee_amount::text AS fee_amount, c.amount::text AS amount,
-        public.aws_check_auto_payout_shares(c.id) AS shares
-        FROM public.check_stakeholders s JOIN public.check_intake_items c ON c.id = s.check_intake_item_id WHERE s.id = $1`, [LINK.a0x])).rows[0];
-      assert.equal(read.shares.stakeholders.length, 1);
-      assert.equal(read.shares.total_cents, read.shares.stakeholders[0].cents);
-      return { cents: read.shares.stakeholders[0].cents, browser: browserCents(read, read.amount) };
-    };
-    const percent = (value) => ({ fee_type: 'percent', fee_percent: value, fee_amount: null });
-    const flat = (value) => ({ fee_type: 'flat', fee_percent: null, fee_amount: value });
-    // The named cases, with the cents the browser shows: half cents and products that fall just under or over a half
-    // in double precision.
-    for (const [record, amount, cents] of [
-      [percent('50'), '1.13', 56], // 56.49999999999999 in double precision: 56, where exact decimals would give 57
-      [percent('35'), '0.70', 24], // 24.499999999999996
-      [percent('15'), '4.30', 64], // 64.49999999999999
-      [percent('33.3333'), '200.00', 6667],
-      [percent('100'), '123.45', 12345],
-      [percent('0'), '500.00', 0],
-      [percent('50'), '0.01', 1], // 0.5: a half rounds up (round(float8) would give 0)
-      [percent('50'), '0.03', 2],
-      [percent('2.5'), '1.00', 3], // 2.5: up (round(float8) would give 2)
-      [percent('10'), '1000.00', 10000],
-      [flat('250.00'), '1000.00', 25000],
-      [flat('1.15'), '1000.00', 115], // 114.99999999999999
-      [flat('0.00'), '1000.00', 0],
-      [{ fee_type: null, fee_percent: null, fee_amount: null }, '1000.00', 0],
-      [percent('50'), '0.00', 0],
-    ]) {
-      const got = await sqlCents(record, amount);
-      const label = `${JSON.stringify(record)} of ${amount}`;
-      assert.equal(got.browser, cents, `the browser: ${label}`);
-      assert.equal(got.cents, cents, `SQL: ${label}`);
-    }
-    // A sweep: every pair agrees with the browser.
-    let compared = 0;
-    for (const p of ['0.0001', '0.5', '1', '2.5', '7.5', '12.5', '15', '17.5', '33.3333', '35', '37.5', '50', '66.6667', '87.5', '99.9999', '100']) {
-      for (const amount of ['0.01', '0.03', '0.05', '0.70', '1.00', '1.13', '1.15', '2.30', '4.30', '10.05', '200.00', '999.99', '1234.56', '1005.35', '9999999.99']) {
-        const got = await sqlCents(percent(p), amount);
-        assert.equal(got.cents, got.browser, `${p} percent of ${amount}`);
-        compared += 1;
-      }
-    }
-    for (const value of ['0.01', '0.29', '0.57', '1.10', '1.15', '4.35', '8.20', '19.99', '1005.35', '9999999.99']) {
-      const got = await sqlCents(flat(value), '100.00');
-      assert.equal(got.cents, got.browser, `flat ${value}`);
-      assert.equal(got.cents, Math.round(Number(value) * 100));
-      compared += 1;
-    }
-    assert.equal(compared, 250);
   } finally {
     await api.end();
   }
