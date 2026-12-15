@@ -169,7 +169,11 @@ test('the route is planning only: index.mjs moves from the applied rebuild bytes
   // index.mjs moved on with the endorsement reminders route plan (2026-12-14, planning only): main's bytes are that plan's
   // accepted bytes, and it starts from the bytes this manifest accepted.
   const reminders = JSON.parse(read('aws/tests/fixtures/endorsement-reminders-route-manifest-2026-12-14.json'));
-  assert.equal(reminders.members['index.mjs'].accepted_sha256, crypto.createHash('sha256').update(read('aws/functions/api/index.mjs')).digest('hex'));
+  // And again with the auto-deposit dry run route plan (2026-12-15, planning only), newer still.
+  const dryRun = JSON.parse(read('aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json'));
+  assert.equal(dryRun.members['index.mjs'].accepted_sha256, crypto.createHash('sha256').update(read('aws/functions/api/index.mjs')).digest('hex'));
+  assert.equal(dryRun.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/endorsement-reminders-route-manifest-2026-12-14.json');
+  assert.equal(reminders.members['index.mjs'].accepted_sha256, dryRun.members['index.mjs'].live_sha256);
   assert.equal(reminders.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/bedrock-test-route-manifest-2026-12-14.json');
   assert.equal(entry.accepted_sha256, reminders.members['index.mjs'].live_sha256);
   const plan = JSON.parse(read('ops/deployment-guard/lambda-rebuild-plan.json'));

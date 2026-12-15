@@ -470,6 +470,18 @@ const reminderRouteBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the endorsement reminders route plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Auto-deposit dry run (2026-12-15, planning only): index.mjs REPLACEs the bytes the endorsement reminders route plan accepted
+// (applied by the eighteenth staging section) to route the scheduler-direct job auto-deposit-dry-run. index.mjs is not an
+// overlay member; no rebuild section lists the new bytes yet. dryRunRouteBefore is a file's bytes before that plan (its
+// live_sha256, else main's); the sections keep the hashes they recorded as evidence.
+const DRY_RUN_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json';
+const DRY_RUN_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, DRY_RUN_ROUTE_MANIFEST), 'utf8'));
+const dryRunRouteBefore = (name, onMain) => {
+  const entry = DRY_RUN_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit dry run route plan's accepted bytes`);
+  return entry.live_sha256;
+};
 // Production record (2026-12-09): partner-api.mjs and partner-connections.mjs (ADD) and app-services.mjs (REPLACE) applied by
 // production runs 48371038673, 48372293414 and 48372985805; providers/onboarding/handlers.mjs and providers/catalog.mjs (REPLACE)
 // by 48374428942 and 48375680680. Each REPLACE row now expects the applied bytes and names its applied record; main's bytes do
@@ -3154,7 +3166,8 @@ test('the staging history keeps the eighteenth section (inspect 49390174765, app
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   // Accepted and added are main's bytes; index.mjs live is the bytes the seventeenth section applied.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => reviewEndorseBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
+  // (index.mjs moved on with the auto-deposit dry run route plan, 2026-12-15, planning only: onMain reads through it.)
+  const onMain = (name) => reviewEndorseBefore(name, dryRunRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
   assert.equal(section.members['index.mjs'].accepted_sha256, onMain('index.mjs'));
   assert.equal(section.added['endorsement-reminder-sender.mjs'], onMain('endorsement-reminder-sender.mjs'));
   assert.equal(section.members['index.mjs'].live_sha256, seventeenth.members['index.mjs'].accepted_sha256);
@@ -3240,7 +3253,7 @@ test('the staging history keeps the seventeenth section (inspect 49187725360, ap
   // manifest's live); package.json and package-lock.json live are the bytes the inspect printed (main before #2373).
   // (index.mjs moved on with the endorsement reminders route plan, 2026-12-14, planning only: onMain reads through it.)
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => reminderRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
+  const onMain = (name) => reminderRouteBefore(name, dryRunRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
@@ -3361,7 +3374,7 @@ test('the staging history keeps the sixteenth section (inspect 48377463103, appl
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: read through it.)
   // (And through the endorsement reminders route plan, 2026-12-14, newer still: reminderRouteBefore.)
-  const accepted = bedrockRouteBefore('index.mjs', reminderRouteBefore('index.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'index.mjs')))));
+  const accepted = bedrockRouteBefore('index.mjs', reminderRouteBefore('index.mjs', dryRunRouteBefore('index.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'index.mjs'))))));
   assert.equal(section.members['index.mjs'].accepted_sha256, accepted);
   assert.equal(section.members['index.mjs'].live_sha256, partnerWebhookRouteBefore('index.mjs', accepted));
   assert.notEqual(section.members['index.mjs'].live_sha256, accepted);
@@ -3975,7 +3988,7 @@ test('the production history keeps the twelfth section (inspect 47207508363, app
     // (index.mjs moved on with the partner webhook sender route plan, 2026-12-09, planning only: read through it.)
     // (And through the Bedrock test route plan, 2026-12-14, newer still: bedrockRouteBefore.)
     // (And through the endorsement reminders route plan, 2026-12-14, newest: reminderRouteBefore.)
-    assert.equal(partnerWebhookRouteBefore(name, bedrockRouteBefore(name, reminderRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))), accepted, name);
+    assert.equal(partnerWebhookRouteBefore(name, bedrockRouteBefore(name, reminderRouteBefore(name, dryRunRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
   }
   assert.equal(section.added['apns.mjs'], 'b7a0f9c46dadd05b8c106735509cb64af5fcb0ea5488ccc17522ebc8c3ee4aa8');
@@ -4256,7 +4269,7 @@ test('the production plan section accepts inspect run 48584011141 and records ap
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: onMain reads through it.)
   // (And through the endorsement reminders route plan, 2026-12-14, newer still.)
-  const onMain = (name) => bedrockRouteBefore(name, reminderRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
+  const onMain = (name) => bedrockRouteBefore(name, reminderRouteBefore(name, dryRunRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))));
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
