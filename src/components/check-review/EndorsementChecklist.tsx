@@ -7,6 +7,7 @@ import {
   selectOwnerThenPartner,
 } from "@/lib/partnerSafeReads";
 import { compressCheckImage } from "@/lib/compressCheckImage";
+import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
 import { displayCase } from "@/lib/displayCase";
 import { getFunctionErrorDetails, getFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { useToast } from "@/hooks/use-toast";
@@ -760,6 +761,8 @@ function EndorsementCard({
   const MESSAGE_MAX = 2000;
   const [markingInternal, setMarkingInternal] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // The back photo goes through the crop screen first, so its endorsement area lines up with the guide box every time.
+  const [pendingBackCrop, setPendingBackCrop] = useState<File | null>(null);
   const [inPersonOpen, setInPersonOpen] = useState(false);
 
 
@@ -1004,6 +1007,14 @@ function EndorsementCard({
           </div>
           {!readOnly && !partnerMode && (
             <div className="pt-0.5">
+              <CheckImageCropper
+                open={!!pendingBackCrop}
+                file={pendingBackCrop}
+                title="Crop back of check"
+                side="back"
+                onCancel={() => setPendingBackCrop(null)}
+                onConfirm={(cropped) => { setPendingBackCrop(null); handleBackImageUpload(cropped); }}
+              />
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1011,7 +1022,9 @@ function EndorsementCard({
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) handleBackImageUpload(f);
+                  // PDFs cannot be cropped; photos go through the crop screen and its endorsement guide.
+                  if (f && f.type === "application/pdf") handleBackImageUpload(f);
+                  else if (f) setPendingBackCrop(f);
                   e.target.value = "";
                 }}
               />

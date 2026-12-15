@@ -76,3 +76,39 @@ test('every back-photo crop passes its side, or titles it "back" (Check Command 
     assert.match(read(rel), pattern, rel);
   }
 });
+
+test('every screen that saves a new back photo sends it through the crop screen and its guide first (owner 2026-12-15: "every time")', () => {
+  // Every src file that writes back_image_original_path from the browser (a new back photo).
+  const writers = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.tsx$/.test(entry.name) && /back_image_original_path(: | = )\w/.test(read(rel))) writers.push(rel);
+    }
+  };
+  walk('src');
+  assert.deepEqual(writers.sort(), [
+    'src/components/cash-jobs/CashJobCheckUpload.tsx',
+    'src/components/check-review/EndorsementChecklist.tsx',
+    'src/components/checks/ReuploadCheckImageButton.tsx',
+    'src/components/loss-draft/detail/LossDraftActionsTab.tsx',
+    'src/pages/CheckCommandCenter.tsx',
+  ]);
+  for (const rel of writers) assert.match(read(rel), /<CheckImageCropper\n/, rel);
+  // Known gap, not closed here: Check Command Center (a protected file) also has an inline "Back - No image uploaded"
+  // upload in its detail panel that saves the photo without the crop screen. Its main upload does crop.
+  assert.match(read('src/pages/CheckCommandCenter.tsx'), /Back — No image uploaded/);
+  // The two mortgage-returned uploads: a photo opens the back crop; only a PDF (which cannot be cropped) skips it.
+  for (const [rel, upload, pending] of [
+    ['src/components/check-review/EndorsementChecklist.tsx', 'handleBackImageUpload', 'setPendingBackCrop'],
+    ['src/components/loss-draft/detail/LossDraftActionsTab.tsx', 'handleFile', 'setPendingCrop'],
+  ]) {
+    const src = read(rel);
+    assert.match(src, /title="Crop back of check"\n\s+side="back"/, rel);
+    assert.ok(src.includes(`if (f && f.type === "application/pdf") ${upload}(f);`), rel);
+    assert.ok(src.includes(`else if (f) ${pending}(f);`), rel);
+    assert.ok(src.includes(`${pending}(null); ${upload}(cropped); }}`), rel);
+    assert.equal(src.includes(`if (f) ${upload}(f);`), false, rel);
+  }
+});
