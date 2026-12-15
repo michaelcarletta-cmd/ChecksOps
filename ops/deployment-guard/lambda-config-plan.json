@@ -4,18 +4,23 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
-      "set": {},
+      "status": "accepted",
+      "set": {
+        "AWS_AUTO_PAYOUT_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "49635660460",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49635660460",
-        "main_commit": "5a6b86f24ea2d595005263237ecb3ebbb4cfd9bc",
-        "live_code_sha256": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
-        "live_revision_id": "4d147efd-bf9b-4d67-b94c-58f8fedecd86",
-        "live_configuration_sha256": "e291e0c36f456029d93aeb9c10f51cd4360ad42c2c9e668f5f02bac3cd14bb56",
-        "live_variable_count": 50,
-        "notes": "Owner, 2026-12-15: \"Then build the switch and timer for the auto-deposit job\", the apply phrase \"APPLY API CONFIGURATION TO STAGING\" for this change, and \"Yes, merge the switch plan and record PRs when green\". This flag is step 4 of ops/auto-deposit-schedule.md, the last one: the twenty-sixth staging rebuild (apply 49634774076) put the job live but off, and the guarded schedule create (run 49639336154, job 152881643104, main c4e8610, on the owner's \"CREATE AUTO DEPOSIT SCHEDULE IN STAGING\") made its schedule. What the flag does: AWS_AUTO_DEPOSIT_ENABLED turns the live automatic check deposit job on (auto-deposit.mjs, #2446). This is not a practice job. With the flag on, each scheduled run submits check deposits with no person pressing the Deposit button, for the company the schedule lists, only when that company's opt-in is on (SQL 195) and a member of that company entered their own authenticator code for that check (deposit.auto_authorize, at the check's current amount); at most one submit that reached the provider per run; a check that already has a deposit attempt is skipped. On staging the deposit goes to the provider sandbox when sandbox execution is on and production Check Alt execution is not; if both are on the job answers ambiguous_execution_mode and submits nothing. The two kill switches are this flag (any value but true: the job answers 403 auto_deposit_disabled and opens no database connection) and pausing the schedule (set-state DISABLED). Neither recalls a deposit already submitted. autoDepositEnabled reads the value trimmed and lower-cased and accepts only true. The key is not credential-like: it is a flag. Inspect run 49635660460 (job 152868499131, main 5a6b86f, read-only, mutation false) read PENDING_PLAN with 50 live variable names and this key not among them, so from is null (AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED and AWS_AUTO_PAYOUT_DRY_RUN_ENABLED, the two previous sections' keys, are among them, as are AWS_PROVIDER_SANDBOX_EXECUTION_ENABLED, AWS_PROVIDER_EXECUTION_ENABLED and AWS_CHECKALT_ENABLED, by name only); the live package is the twenty-sixth rebuild's own (CodeSha256 c3Jbj1c4..., RevisionId 4d147efd-bf9b-4d67-b94c-58f8fedecd86, the after values its apply run printed). The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. The inspect ran on main 5a6b86f, before the schedule existed and two merges before this plan's base (89f4b17): neither merge changed the function, and the apply starts from a fresh inspect anyway. The live configuration hash (e291e0c3..., 50 variables) is not the one the previous section's apply left (111bed35..., also 50 variables): the twenty-sixth full-package rebuild ran in between, and its apply printed the same 50 variable names and the same variables hash before and after; what else the configuration hash covers this record does not trace. No listed key is involved. With the key set the job runs when its schedule fires: the schedule exists (stack checksops-staging-auto-deposit-schedule, CREATE_COMPLETE, ENABLED, cron(0/10 * * * ? *), VERIFIED by create run 49639336154) and names one company only (tenant 2eff5f1a-929d-4ce3-9a8b-cd96b98df42a); an HTTP request cannot produce the scheduler's event. Until the key is set every scheduled run answers 403 auto_deposit_disabled. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the job has not been seen to run; the schedule's state was not re-read for this record (the values above are the create run's, and that create is not yet recorded on main); which submit path staging takes was not read (the inspect prints variable names, not values, so that sandbox execution is on and production Check Alt execution is off is not shown here); whether the listed company's opt-in is on and whether any check there has a member's code was not read. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 again from the next run; a deposit already submitted is not recalled), or pausing the schedule. The previous section (auto-payout dry run flag on, inspect 49607748729, apply 49611429093) is history[7], verbatim."
+        "run_id": "49651649489",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49651649489",
+        "main_commit": "ddea20f0fff772d9ae94eeb5a8c4270226b4a299",
+        "live_code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+        "live_revision_id": "7e3ee9cb-daab-45a3-8999-596c19bf0285",
+        "live_configuration_sha256": "30eba6a39c8bd87e2c275b9c5f205674b6d21aaa43b80ef39367b9427957b150",
+        "live_variable_count": 51,
+        "notes": "Owner, 2026-12-15: \"Yes, build the timer and switch for the auto payout job\", and \"Yes\" when asked whether to merge the switch plan and record PRs when green. The owner gave the apply phrase APPLY API CONFIGURATION TO STAGING for this change on 2026-12-15: this plan is planning only and the apply waits for this plan to merge and a fresh READY inspect. The twenty-seventh staging rebuild (apply 49651323633) put the job live but off. What the flag does: AWS_AUTO_PAYOUT_ENABLED turns the live automatic payout job on (auto-payout.mjs, #2452). This is not the practice job (auto-payout-dry-run, which only reports): this one pays. With the flag on, each run of the job claims at most one check whose automatic payout a member turned on with their authenticator code (SQL 196: armed, its own deposit cleared, in the Deposited stage, nothing sent from it yet, shares still equal to the snapshot and not above the check) and pays its stakeholders through the same send the Disbursement button uses, with the amounts of the claimed snapshot only and the claim's send key as the idempotency key; the wallet pays first and the company's bank the rest. One check claimed and one payment that reached the provider per run. On staging the job takes the sandbox send when only sandbox execution is on; with production and sandbox execution both on it answers 409 ambiguous_execution_mode and with neither 403 auto_payout_no_execution_mode, before anything is claimed. The flag alone runs nothing: the job is invoked only by a scheduler event that names a platform-owner actor and lists its companies, which an HTTP request cannot produce, and no schedule for the live job existed on main when this plan was written (ddea20f: only the practice job has a template and a workflow); the timer is its own change and its own approval. Until a schedule exists, this flag changes no behaviour. Kill switch: this flag (any value but exactly true: the job answers 403 auto_payout_disabled), and, once a schedule exists, pausing it. Neither recalls a payment already sent. autoPayoutEnabled accepts exactly the string true, no trimming and no lower-casing. The key is not credential-like: it is a flag. Inspect run 49651649489 (job 152925796749, main ddea20f, read-only, mutation false) read PENDING_PLAN with 51 live variable names and this key not among them, so from is null (AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED, AWS_AUTO_PAYOUT_DRY_RUN_ENABLED and AWS_AUTO_DEPOSIT_ENABLED, the three previous sections' keys, are among them, as are AWS_PROVIDER_SANDBOX_EXECUTION_ENABLED, AWS_PROVIDER_EXECUTION_ENABLED and AWS_MOOV_ENABLED, by name only); the live package is the twenty-seventh rebuild's own (CodeSha256 8C9LpSkU..., RevisionId 7e3ee9cb-daab-45a3-8999-596c19bf0285, the after values its apply run 49651323633 printed; the record of that apply was not on main when this plan was written). The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. The live configuration hash (30eba6a3..., 51 variables) is not the one the previous section's apply left (e3ca01c9..., also 51 variables): the twenty-seventh full-package rebuild ran in between, and its apply printed the same 51 variable names and the same variables hash before and after; what else the configuration hash covers this record does not trace. No listed key is involved. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the job has not run on staging; that no schedule invokes the job on staging was not read (the inspect prints no schedule); which send path staging takes was not read (the inspect prints variable names, not values, so that sandbox execution is on and production execution is off is not shown here); SQL 196 is reported applied on staging, which was not read for this record (without it the job refuses before claiming); whether any check on staging has automatic payout turned on was not read. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_payout_disabled again from the next run; a payment already sent is not recalled). The previous section (automatic check deposit flag on, inspect 49635660460, apply 49646007170) is history[8], verbatim."
       },
       "history": [
         {
@@ -364,37 +369,49 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49646007170",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49646007170",
-        "main_commit": "3891611eabc8c4f915f40a752b7dd299269852c4",
-        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "e96114e8fbc2b1fa0c7311a92b29e06584d5e44973b7ba5e43742d4df9a7d9a1",
-        "revision_id_before": "4d147efd-bf9b-4d67-b94c-58f8fedecd86",
-        "revision_id_after": "5419df5c-b98c-4caf-91d4-3e8a8f195832",
-        "configuration_sha256_before": "e291e0c36f456029d93aeb9c10f51cd4360ad42c2c9e668f5f02bac3cd14bb56",
-        "configuration_sha256_after": "e3ca01c973d3fe9816f4fe50c11b10239359d3b21394b9561b469a955c6a2fc4",
-        "applied_at": "2026-12-15T20:59:50.270Z",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "code_sha256": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
-        "state": "VERIFIED",
-        "notes": "Owner approval, 2026-12-15: \"APPLY API CONFIGURATION TO STAGING\" and \"Yes, merge the switch plan and record PRs when green\" (#2451 merged as 3891611 with 9 of 9 checks green on 44723df). A fresh read-only inspect on main 3891611 (run 49645868792, job 152905070594, mutation false) read READY on RevisionId 4d147efd-bf9b-4d67-b94c-58f8fedecd86, configuration e291e0c3..., 50 variables, change sha256 e96114e8.... Apply run 49646007170 (job 152905575925, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49646007170 (acquired 2026-12-15T20:59:48.646Z), receipt MAC f3607f2e6fda4960d8d3c58689ea8d4e10f4c24d71872326a1551998b14082d5 consumed, the same RevisionId re-read immediately before the write, update RevisionId 297bb11e-8406-4379-9e4f-1bbad2da1252 while the update was still in progress. Verify step VERIFIED (51 variables: 50 + 1 set; the key reads live \"true\", already_accepted), RevisionId 5419df5c-b98c-4caf-91d4-3e8a8f195832, configuration e3ca01c9.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. With the flag on the live automatic check deposit job runs when its schedule fires (cron(0/10 * * * ? *)): it submits check deposits for the listed company when that company's opt-in is on and a member entered the per-check authenticator code, at most one per run. The kill switches are this flag and pausing the schedule. Not verified by this record: no read-back outside the run's own verify step; the job's first run with the flag on is reported from CloudWatch (2026-12-15T21:00:18Z: event auto_deposit, ok true, mode sandbox, evaluated 0, submitted 0, tenant 2eff5f1a-929d-4ce3-9a8b-cd96b98df42a not_opted_in), a log line that was not read for this record; no check has been taken through the job on purpose yet, which is the staging acceptance of ops/auto-deposit-schedule.md step 4; the schedule's state was not re-read for this record. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_deposit_disabled again from the next run; a deposit already submitted is not recalled), or pausing the schedule.",
-        "applied_change": {
-          "set": {
-            "AWS_AUTO_DEPOSIT_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49635660460",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49635660460",
+            "main_commit": "5a6b86f24ea2d595005263237ecb3ebbb4cfd9bc",
+            "live_code_sha256": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
+            "live_revision_id": "4d147efd-bf9b-4d67-b94c-58f8fedecd86",
+            "live_configuration_sha256": "e291e0c36f456029d93aeb9c10f51cd4360ad42c2c9e668f5f02bac3cd14bb56",
+            "live_variable_count": 50,
+            "notes": "Owner, 2026-12-15: \"Then build the switch and timer for the auto-deposit job\", the apply phrase \"APPLY API CONFIGURATION TO STAGING\" for this change, and \"Yes, merge the switch plan and record PRs when green\". This flag is step 4 of ops/auto-deposit-schedule.md, the last one: the twenty-sixth staging rebuild (apply 49634774076) put the job live but off, and the guarded schedule create (run 49639336154, job 152881643104, main c4e8610, on the owner's \"CREATE AUTO DEPOSIT SCHEDULE IN STAGING\") made its schedule. What the flag does: AWS_AUTO_DEPOSIT_ENABLED turns the live automatic check deposit job on (auto-deposit.mjs, #2446). This is not a practice job. With the flag on, each scheduled run submits check deposits with no person pressing the Deposit button, for the company the schedule lists, only when that company's opt-in is on (SQL 195) and a member of that company entered their own authenticator code for that check (deposit.auto_authorize, at the check's current amount); at most one submit that reached the provider per run; a check that already has a deposit attempt is skipped. On staging the deposit goes to the provider sandbox when sandbox execution is on and production Check Alt execution is not; if both are on the job answers ambiguous_execution_mode and submits nothing. The two kill switches are this flag (any value but true: the job answers 403 auto_deposit_disabled and opens no database connection) and pausing the schedule (set-state DISABLED). Neither recalls a deposit already submitted. autoDepositEnabled reads the value trimmed and lower-cased and accepts only true. The key is not credential-like: it is a flag. Inspect run 49635660460 (job 152868499131, main 5a6b86f, read-only, mutation false) read PENDING_PLAN with 50 live variable names and this key not among them, so from is null (AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED and AWS_AUTO_PAYOUT_DRY_RUN_ENABLED, the two previous sections' keys, are among them, as are AWS_PROVIDER_SANDBOX_EXECUTION_ENABLED, AWS_PROVIDER_EXECUTION_ENABLED and AWS_CHECKALT_ENABLED, by name only); the live package is the twenty-sixth rebuild's own (CodeSha256 c3Jbj1c4..., RevisionId 4d147efd-bf9b-4d67-b94c-58f8fedecd86, the after values its apply run printed). The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. The inspect ran on main 5a6b86f, before the schedule existed and two merges before this plan's base (89f4b17): neither merge changed the function, and the apply starts from a fresh inspect anyway. The live configuration hash (e291e0c3..., 50 variables) is not the one the previous section's apply left (111bed35..., also 50 variables): the twenty-sixth full-package rebuild ran in between, and its apply printed the same 50 variable names and the same variables hash before and after; what else the configuration hash covers this record does not trace. No listed key is involved. With the key set the job runs when its schedule fires: the schedule exists (stack checksops-staging-auto-deposit-schedule, CREATE_COMPLETE, ENABLED, cron(0/10 * * * ? *), VERIFIED by create run 49639336154) and names one company only (tenant 2eff5f1a-929d-4ce3-9a8b-cd96b98df42a); an HTTP request cannot produce the scheduler's event. Until the key is set every scheduled run answers 403 auto_deposit_disabled. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the job has not been seen to run; the schedule's state was not re-read for this record (the values above are the create run's, and that create is not yet recorded on main); which submit path staging takes was not read (the inspect prints variable names, not values, so that sandbox execution is on and production Check Alt execution is off is not shown here); whether the listed company's opt-in is on and whether any check there has a member's code was not read. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 again from the next run; a deposit already submitted is not recalled), or pausing the schedule. The previous section (auto-payout dry run flag on, inspect 49607748729, apply 49611429093) is history[7], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49646007170",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49646007170",
+            "main_commit": "3891611eabc8c4f915f40a752b7dd299269852c4",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "e96114e8fbc2b1fa0c7311a92b29e06584d5e44973b7ba5e43742d4df9a7d9a1",
+            "revision_id_before": "4d147efd-bf9b-4d67-b94c-58f8fedecd86",
+            "revision_id_after": "5419df5c-b98c-4caf-91d4-3e8a8f195832",
+            "configuration_sha256_before": "e291e0c36f456029d93aeb9c10f51cd4360ad42c2c9e668f5f02bac3cd14bb56",
+            "configuration_sha256_after": "e3ca01c973d3fe9816f4fe50c11b10239359d3b21394b9561b469a955c6a2fc4",
+            "applied_at": "2026-12-15T20:59:50.270Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
+            "state": "VERIFIED",
+            "notes": "Owner approval, 2026-12-15: \"APPLY API CONFIGURATION TO STAGING\" and \"Yes, merge the switch plan and record PRs when green\" (#2451 merged as 3891611 with 9 of 9 checks green on 44723df). A fresh read-only inspect on main 3891611 (run 49645868792, job 152905070594, mutation false) read READY on RevisionId 4d147efd-bf9b-4d67-b94c-58f8fedecd86, configuration e291e0c3..., 50 variables, change sha256 e96114e8.... Apply run 49646007170 (job 152905575925, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49646007170 (acquired 2026-12-15T20:59:48.646Z), receipt MAC f3607f2e6fda4960d8d3c58689ea8d4e10f4c24d71872326a1551998b14082d5 consumed, the same RevisionId re-read immediately before the write, update RevisionId 297bb11e-8406-4379-9e4f-1bbad2da1252 while the update was still in progress. Verify step VERIFIED (51 variables: 50 + 1 set; the key reads live \"true\", already_accepted), RevisionId 5419df5c-b98c-4caf-91d4-3e8a8f195832, configuration e3ca01c9.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. With the flag on the live automatic check deposit job runs when its schedule fires (cron(0/10 * * * ? *)): it submits check deposits for the listed company when that company's opt-in is on and a member entered the per-check authenticator code, at most one per run. The kill switches are this flag and pausing the schedule. Not verified by this record: no read-back outside the run's own verify step; the job's first run with the flag on is reported from CloudWatch (2026-12-15T21:00:18Z: event auto_deposit, ok true, mode sandbox, evaluated 0, submitted 0, tenant 2eff5f1a-929d-4ce3-9a8b-cd96b98df42a not_opted_in), a log line that was not read for this record; no check has been taken through the job on purpose yet, which is the staging acceptance of ops/auto-deposit-schedule.md step 4; the schedule's state was not re-read for this record. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 auto_deposit_disabled again from the next run; a deposit already submitted is not recalled), or pausing the schedule.",
+            "applied_change": {
+              "set": {
+                "AWS_AUTO_DEPOSIT_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
