@@ -9,6 +9,7 @@ import {
 import { compressCheckImage } from "@/lib/compressCheckImage";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
 import { endorsementOverrideForNewBackPhoto } from "@/lib/endorsementGuideSave";
+import type { EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import { displayCase } from "@/lib/displayCase";
 import { getFunctionErrorDetails, getFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { useToast } from "@/hooks/use-toast";
@@ -885,7 +886,7 @@ function EndorsementCard({
   };
 
 
-  const handleBackImageUpload = async (file: File, placement?: { endorsementXPct: number }) => {
+  const handleBackImageUpload = async (file: File, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
     setUploading(true);
     try {
       // Where the person put the endorsement box on the crop screen; the stamp follows it.

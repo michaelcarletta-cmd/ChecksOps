@@ -37,6 +37,7 @@ import { awsAuthUserId } from "@/lib/awsMfa";
 import { queryKeys } from "@/lib/queryKeys";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
 import { endorsementOverrideForNewBackPhoto } from "@/lib/endorsementGuideSave";
+import type { EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import {
   monitoringTypeOf,
   resolveLossDraftActorId,
@@ -588,7 +589,7 @@ function EndorsedCheckUpload({
   // The back photo goes through the crop screen first, so its endorsement area lines up with the guide box every time.
   const [pendingCrop, setPendingCrop] = useState<File | null>(null);
 
-  const handleFile = async (file: File, placement?: { endorsementXPct: number }) => {
+  const handleFile = async (file: File, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
     setUploading(true);
     try {
       // Where the person put the endorsement box on the crop screen; the stamp follows it.

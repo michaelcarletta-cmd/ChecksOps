@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Upload, X, Image, RefreshCw, CheckCircle2, Clock, Eye } from "lucide-react";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
-import { endorsementOverrideAtGuide } from "@/lib/endorsementPhotoGuide";
+import { endorsementOverrideAtGuide, type EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import { refreshCheckQueues } from "@/lib/checkQueueRefresh";
 import { isAwsStaging } from "@/lib/awsStaging";
 
@@ -67,7 +67,7 @@ export function CashJobCheckUpload({
   const [frontFile, setFrontFile] = useState<File | null>(null);
   const [backFile, setBackFile] = useState<File | null>(null);
   // Where the person put the endorsement box when cropping the back photo; the stamp follows it.
-  const [backGuideXPct, setBackGuideXPct] = useState<number | null>(null);
+  const [backGuideBox, setBackGuideBox] = useState<EndorsementPhotoGuideBox | null>(null);
   const [pendingCrop, setPendingCrop] = useState<{ file: File; side: "front" | "back" } | null>(null);
   const [paymentClass, setPaymentClass] = useState("initial_deposit");
   const [uploading, setUploading] = useState(false);
@@ -153,8 +153,8 @@ export function CashJobCheckUpload({
             endorsement_render_status: "idle",
             endorsement_render_meta: null,
             // A new check has no saved placement yet, so the box position starts from the default.
-            ...(backPath && backGuideXPct !== null
-              ? { endorsement_override: { ...endorsementOverrideAtGuide(null, backGuideXPct) } }
+            ...(backPath && backGuideBox !== null
+              ? { endorsement_override: { ...endorsementOverrideAtGuide(null, backGuideBox) } }
               : {}),
           })
           .eq("id", checkId);
@@ -220,7 +220,7 @@ export function CashJobCheckUpload({
 
       setFrontFile(null);
       setBackFile(null);
-      setBackGuideXPct(null);
+      setBackGuideBox(null);
       setPaymentClass("initial_deposit");
       setShowForm(false);
       qc.invalidateQueries({ queryKey: ["cash-job-checks", cashJobId] });
@@ -248,7 +248,7 @@ export function CashJobCheckUpload({
           if (pendingCrop?.side === "front") setFrontFile(cropped);
           else if (pendingCrop?.side === "back") {
             setBackFile(cropped);
-            setBackGuideXPct(placement?.endorsementXPct ?? null);
+            setBackGuideBox(placement?.endorsementBox ?? null);
           }
           setPendingCrop(null);
         }}
@@ -392,7 +392,7 @@ export function CashJobCheckUpload({
                       variant="ghost"
                       size="icon"
                       className="h-5 w-5"
-                      onClick={(e) => { e.stopPropagation(); setBackFile(null); setBackGuideXPct(null); }}
+                      onClick={(e) => { e.stopPropagation(); setBackFile(null); setBackGuideBox(null); }}
                     >
                       <X className="h-3 w-3" />
                     </Button>

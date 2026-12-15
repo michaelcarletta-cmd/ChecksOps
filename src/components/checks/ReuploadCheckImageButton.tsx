@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
 import { endorsementOverrideForNewBackPhoto } from "@/lib/endorsementGuideSave";
+import type { EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 
 /**
  * Tenant-user "Reupload Front/Back Image" button. Uploads a new image to the
@@ -59,7 +60,7 @@ export function ReuploadCheckImageButton({
   const sideLabel = side === "front" ? "Front" : "Back";
   const label = pathIsUsable ? `Replace ${sideLabel}` : `Upload ${sideLabel}`;
 
-  const handleFile = async (rawFile: File | null, placement?: { endorsementXPct: number }) => {
+  const handleFile = async (rawFile: File | null, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
     if (!rawFile) return;
     setUploading(true);
     try {
