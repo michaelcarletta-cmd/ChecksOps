@@ -234,7 +234,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-03
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql176-push-notification-outbox-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql176-production-apply"\]/);
-  assert.match(rows, /sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195\)/);
+  assert.match(rows, /sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql176-executor.test.mjs', 'aws/tests/release-sql176-production-apply.test.mjs', 'aws/tests/sql176-push-notification-outbox-pg.test.mjs']) {
@@ -294,15 +294,15 @@ test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one t
   }
   // The sender is a later step. Only the DB validator waited on SQL 176 (2026-12-03, owner "Yes step 1"): its bytes justify
   // the five triggers by name (197); SQL 176 is recorded live in production (#2160) and in staging (staging-sql-live.json).
-  // Since the SQL 180 validator plan (2026-12-06) the validator's row waits on SQL 180 instead (198; on SQL 187 since the SQL 187 validator plan, 2026-12-08, 199), and nothing waits on SQL 176.
+  // Since the SQL 180 validator plan (2026-12-06) the validator's row waits on SQL 180 instead (198; on SQL 187 since the SQL 187 validator plan, 2026-12-08, 199; on SQL 195 since the SQL 195 validator plan, 2026-12-15, 200), and nothing waits on SQL 176.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL176_FILE]?.verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL176_FILE].evidence.includes('d9476ad4-0f1e-4b83-afb0-b15ea99891b6'));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL176_FILE), []);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/187_partner_api_connections.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL176_FILE].verified_live, true);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 199;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
   for (const [table, name, fn] of [['check_endorsements', 'aws_push_endorsement_signed', 'aws_push_on_endorsement_signed'],
     ['signature_signers', 'aws_push_signer_signed', 'aws_push_on_signer_signed'], ['payment_transfers', 'aws_push_transfer_status', 'aws_push_on_transfer_status'],
     ['check_messages', 'aws_push_check_message', 'aws_push_on_check_message'], ['shared_check_messages', 'aws_push_shared_check_message', 'aws_push_on_shared_check_message']]) {
@@ -318,7 +318,7 @@ test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one t
   assert.match(runbook, /the tool's own read-only inspect on the runner\n\s+\(`node scripts\/deployment-guard\/sql176-push-notification-outbox-production-apply\.mjs --inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql176` \|/);
-  assert.match(oneShot, /`sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`\) \|/);
+  assert.match(oneShot, /`sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql176-push-notification-outbox-production-apply\.mjs --inspect/);
 });
 

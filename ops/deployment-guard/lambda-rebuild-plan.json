@@ -6,12 +6,18 @@
       "function_name": "checksops-staging-api",
       "status": "applied",
       "members": {
-        "endorsement-composite.mjs": {
-          "live_sha256": "15e3f691c547b70da9790872944da67664649bce4b07a3265d020a52e6c6623b",
-          "accepted_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9"
+        "index.mjs": {
+          "live_sha256": "943c474732906b341aec42660f0a6c74239f5e6d40af28a2cb2c781f06fdf2da",
+          "accepted_sha256": "7e22ad7de9bec3bee8c44ff5c6f29a518606be49b4532de1df26c94c87e229ab"
+        },
+        "providers/production/moov-send.mjs": {
+          "live_sha256": "8b2d006e4e530301f1c9fcf27e4b7838fb6d5c3f4430afd2ab7653cb0fdcd852",
+          "accepted_sha256": "e01a70336af3beb2c1e78634d8cac83181cffbaa91483b3a3aa91b070e24e421"
         }
       },
-      "added": {},
+      "added": {
+        "auto-payout.mjs": "b135f5ea6987e6d8fd2e60aeb63841ac56dfd2e0060f045defbfb896a7de58a0"
+      },
       "removed": {},
       "dependencies": {
         "added": {},
@@ -19,42 +25,42 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "49507335695",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49507335695",
-        "main_commit": "1a979779ad6e37901611e732adfee4577b402740",
-        "live_code_sha256": "cUNMChqF2cQG0r4ml2IofFkvXV8G+CkawjZYJFzzKtk=",
-        "live_revision_id": "d2bcc4cc-34c4-4c93-a510-06e9bef374eb",
-        "live_member_count": 7064,
-        "candidate_zip_sha256": "84566b7deb1fd735832de7b77adb68d8a7ea0c889b640deaf33ba7ee63e94dce",
-        "candidate_member_count": 7064,
-        "same": 227,
-        "changed": 1,
-        "added": 0,
+        "run_id": "49648041013",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49648041013",
+        "main_commit": "08049cb10ecdc98a7bfc1c59fd136200f8aa23b6",
+        "live_code_sha256": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
+        "live_revision_id": "5419df5c-b98c-4caf-91d4-3e8a8f195832",
+        "live_member_count": 7068,
+        "candidate_zip_sha256": "f02f4ba5291402a69ed773d969033c9fa4e35e5d1996d871e95197440cb1ad03",
+        "candidate_member_count": 7069,
+        "same": 230,
+        "changed": 2,
+        "added": 1,
         "removed": 0,
         "dependency_counts": {
           "live": 59,
           "candidate": 59
         },
-        "notes": "Twenty-second staging rebuild, for the endorsement stamp that fits the saved box (#2421 \"Endorsement stamp fits inside the saved box (planning only for production)\", merge 19340d7: endorsement-composite.mjs fits the signatures inside endorsement_override.box when a box is saved; a check without a box is stamped exactly as before). Why: owner 2026-12-15, \"Build the stamp fits the box now\", then \"Merge 2421, 2422 and 2423\" and \"Then deploy the stamp and crop screen to staging\" (this inspect and this plan PR). The file is an overlay member (production-api-overlay-plan.json lists it in its order and members); a full-package rebuild replaces every member with main's bytes, so it carries this one, and no earlier rebuild section in either environment lists the file. Inspect run 49507335695 (job 152412794129, main 1a97977, read-only, mutation false) read BLOCKED with 1 problem, this section, SOURCE_RECONCILIATION_REQUIRED: unlisted_change endorsement-composite.mjs 15e3f691... -> 33f0a40c.... 1 changed, 0 added, 0 removed, 227 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7064 live and 7064 candidate members; candidate ZIP 84566b7d.... Every hash here is the inspect's printed value; the candidate hash equals the sha256 of main's file at 1a97977, computed for this record; the live hash is the stamp-fits-box manifest's live_sha256 (aws/tests/fixtures/production-endorsement-stamp-fits-box-manifest-2026-12-15.json) and the production overlay plan's expected_live_sha256 for the file. The live package the inspect read is CodeSha256 cUNMChqF... with RevisionId d2bcc4cc-34c4-4c93-a510-06e9bef374eb, the twenty-first apply's own after state (its code_sha256_after and its revision_id_after): the RevisionId did not move in between. The twenty-first section, with its apply record unchanged, is history[20]. The run's public staging smoke did not pass: /health answered 200 ok, /db-health answered 503 unhealthy, the smoke step stopped there with exit code 1 and /db-readonly-validate was not requested; the inspect step itself had already answered ok with the values above. The smoke ran at 2026-12-15T09:25Z, inside the staging database's scheduled 06:00-12:00 UTC stop that the fifteenth section's notes record for inspect 47646249056; that is the likely cause and it is not verified by this record. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 cUNMChqF2cQG0r4ml2IofFkvXV8G+CkawjZYJFzzKtk=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); /db-health and /db-readonly-validate on staging were not seen healthy by this inspect; no check on staging has a saved box yet, because the crop screen that saves one (#2423, merge 3cb18dd) reached staging only after this inspect, by guarded staging SPA upload run 49508395276, and no back photo has been cropped with it yet, so on staging the new placement has not been exercised. Production does not have these bytes: no production rebuild section lists them, and the production overlay plan lists the accepted bytes for this file as planning only (the 2026-12-15 stamp-fits-box manifest, deploy_authorized false, not accepted on staging, nothing deployed)."
+        "notes": "Twenty-seventh staging rebuild, for the automatic payout job (#2452 \"Auto-payout job: pays a cleared check's stakeholders from the recorded shares (off, not deployed)\", merge 08049cb: index.mjs routes the scheduler-direct job auto-payout to the new auto-payout.mjs, and providers/production/moov-send.mjs gets handleAutoPayoutMoovSend, the one more way into the same send that only the job calls). Why: owner 2026-12-15, \"Then deploy the auto payout job to staging\" (this inspect and this plan PR) and \"Yes, merge the payout plan and record PRs when green\". providers/production/moov-send.mjs is an overlay member (production-api-overlay-plan.json lists it as a replace from the bytes production has; aws/tests/fixtures/production-auto-payout-job-manifest-2026-12-15.json); index.mjs is on the overlay plan's do_not_overlay list and auto-payout.mjs is in no overlay plan (aws/tests/fixtures/auto-payout-route-manifest-2026-12-15.json); a full-package rebuild replaces every member with main's bytes, so it carries all three. This is not the practice job (auto-payout-dry-run, which only reports). The job claims at most one armed check per run through SQL 196 (aws_auto_payouts_claim, committed before any provider call) and pays its stakeholders through the same send code the Send button uses, with the amounts of the claimed snapshot only and the claim's send key as the idempotency key; it is off unless AWS_AUTO_PAYOUT_ENABLED is exactly true, which this rebuild does not set, and no schedule invokes it. Inspect run 49648041013 (job 152912833546, main 08049cb, read-only, mutation false) read BLOCKED with 3 problems, all of them this section: DEPLOYMENT_COLLISION live_mismatch index.mjs 943c4747... -> 7e22ad7d... (expected live 89a21129...), SOURCE_RECONCILIATION_REQUIRED unlisted_change providers/production/moov-send.mjs 8b2d006e... -> e01a7033... and SOURCE_RECONCILIATION_REQUIRED unlisted_add auto-payout.mjs b135f5ea.... 2 changed, 1 added, 0 removed, 230 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7068 live and 7069 candidate members; candidate ZIP f02f4ba5.... Why live_mismatch for index.mjs and not unlisted_change: the plan the inspect read still held the applied twenty-sixth section, which lists index.mjs with the live bytes from before its own apply (89a21129...); the evaluator reports a changed file that the section lists, whose live bytes are not the section's live_sha256, as live_mismatch. The live bytes the inspect read are exactly the twenty-sixth section's accepted bytes (943c4747...), the ones its apply 49634774076 put there, so this is the applied section meeting a newer main and not drift, the same shape as before the twenty-sixth section. The other four files that section changed and the file it added, auto-deposit.mjs, are among the 230 same. providers/production/moov-send.mjs is not listed by the twenty-sixth section, so it reads unlisted_change. Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at 08049cb, computed for this record, and each live hash equals the sha256 of main's file before #2452 (08049cb^1), computed for this record: index.mjs live is the twenty-sixth section's accepted hash (history[25]); providers/production/moov-send.mjs is listed by no rebuild section in either environment, and its live hash is the one the production overlay plan's row expects live (the vendor payments API applied record, aws/tests/fixtures/production-vendor-payments-api-applied-manifest-2026-11-14.json); no staging run on record names it. The live package the inspect read is CodeSha256 c3Jbj1c4..., the twenty-sixth apply's code_sha256_after, with RevisionId 5419df5c-b98c-4caf-91d4-3e8a8f195832, which is not that apply's revision_id_after (4d147efd-bf9b-4d67-b94c-58f8fedecd86) but the RevisionId the staging configuration apply 49646007170 printed after it set AWS_AUTO_DEPOSIT_ENABLED to true (lambda-config-plan.json holds that change as its accepted staging section, starting from 4d147efd...; the record of that apply was not on main when this plan was written): the code did not move in between, the configuration did, once. The twenty-sixth section, with its apply record unchanged, is history[25]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=, approval phrase DEPLOY FULL API PACKAGE TO STAGING, which the owner gave for this rebuild on 2026-12-15. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); the job has not run on staging; that AWS_AUTO_PAYOUT_ENABLED is not set on staging and that no schedule invokes the job were not read by this inspect (it prints no configuration and no schedule); SQL 196 is reported applied on staging, which was not read for this record (without it the job refuses before claiming). Production does not have these bytes: no production rebuild section lists them, and the production overlay plan lists the accepted bytes of providers/production/moov-send.mjs as planning only (the 2026-12-15 job manifest, deploy_authorized false)."
       },
       "applied": {
-        "run_id": "49535596847",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49535596847",
-        "main_commit": "1a6ba67bfd786f5b2300387e03501dada63804bf",
+        "run_id": "49651323633",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49651323633",
+        "main_commit": "ddea20f0fff772d9ae94eeb5a8c4270226b4a299",
         "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "cUNMChqF2cQG0r4ml2IofFkvXV8G+CkawjZYJFzzKtk=",
-        "revision_id_before": "d2bcc4cc-34c4-4c93-a510-06e9bef374eb",
-        "code_sha256_after": "hFZrfesf1zWDLee3etto2KfqDIibZA3q8zun7mPpTc4=",
-        "revision_id_after": "d9efa77d-d51d-4fd8-9db9-c9b4d98caff9",
-        "candidate_zip_sha256": "84566b7deb1fd735832de7b77adb68d8a7ea0c889b640deaf33ba7ee63e94dce",
-        "applied_at": "2026-12-15T12:03:57.959Z",
+        "code_sha256_before": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
+        "revision_id_before": "5419df5c-b98c-4caf-91d4-3e8a8f195832",
+        "code_sha256_after": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+        "revision_id_after": "7e3ee9cb-daab-45a3-8999-596c19bf0285",
+        "candidate_zip_sha256": "f02f4ba5291402a69ed773d969033c9fa4e35e5d1996d871e95197440cb1ad03",
+        "applied_at": "2026-12-15T21:26:26.778Z",
         "state": "VERIFIED",
         "smoke": [
           "/health",
           "/db-health",
           "/db-readonly-validate"
         ],
-        "notes": "Twenty-second staging rebuild (the endorsement stamp that fits the saved box: endorsement-composite.mjs, #2421), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, in \"Merge 2424 when it's green, DEPLOY FULL API PACKAGE TO STAGING\", after \"Then deploy the stamp and crop screen to staging\") from main 1a6ba67 (the merged plan #2424, 8 of 8 checks green on dbfd53f), with expected_live_code_sha256 cUNMChqF... (inspect 49507335695). Apply run 49535596847 (job 152510947418): every step success. The job's own inspect step read READY (1 changed, 0 added, 0 removed, 227 same; live CodeSha256 cUNMChqF..., 7064 live members, candidate 84566b7d..., 7064 candidate members) and took the lease of workstream github-staging-rebuild-49535596847 (acquired 2026-12-15T12:03:56.557Z). The receipt-gated writer consumed the receipt (MAC 87f6bbdf375bdf784e26ae26e453b2b8cb382db2d10c46cd6760bfe0294f2fd3); its update returned CodeSha256 hFZrfesf... with RevisionId 45c969d2-15c2-4d21-9726-13a74f0e3cf1 while the update was still in progress, and its own after read printed RevisionId d9efa77d-d51d-4fd8-9db9-c9b4d98caff9. variables_sha256 was 718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply. It is the value the twenty-first apply record prints, and not the 6a840427... the seventeenth to twentieth records print: the staging configuration apply 49445452196 (AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED set to true, as the twenty-first section's notes record) lies between them; that it is the cause of the different hash is not verified by this record. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 hFZrfesf... (the base64 of the candidate ZIP's sha256 84566b7d...), RevisionId d9efa77d-d51d-4fd8-9db9-c9b4d98caff9, the one this record keeps, 7064 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Operator observation, not in the run log: the apply was dispatched at 12:03 UTC, after the staging database's daily stop ended; a /db-health probe read by the operator before the dispatch answered 503 until 12:03:05 UTC and 200 at 12:03:26 UTC. The staging SPA with the crop screen that saves a box (#2423) was uploaded by guarded staging SPA upload run 49508395276 from main 3cb18dd. Every value from the run is copied from the run log and checked by script. Not verified by this record: no back photo has been cropped with a box on staging and no stamp has been rendered into a box there, so the new placement has not been exercised; production does not have these bytes."
+        "notes": "Twenty-seventh staging rebuild (the automatic payout job: index.mjs, providers/production/moov-send.mjs and the new auto-payout.mjs, #2452), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, given by the owner for this rebuild, on the owner's \"Then deploy the auto payout job to staging\") from main ddea20f (the merged plan #2454, merged on the owner's \"Yes, merge the payout plan and record PRs when green\", 9 of 9 checks green on 7c5a50b), with expected_live_code_sha256 c3Jbj1c4... (inspect 49648041013). A fresh inspect of main ddea20f before the apply, run 49651105211 (job 152923842612, read-only, mutation false), read READY with no problems on the same live package (CodeSha256 c3Jbj1c4..., RevisionId 5419df5c-b98c-4caf-91d4-3e8a8f195832, 7068 members) and the same candidate (f02f4ba5..., 7069 members). Apply run 49651323633 (job 152924628487): every step success. The job's own inspect step read READY (2 changed, 1 added, 0 removed, 230 same; live CodeSha256 c3Jbj1c4..., 7068 live members, candidate f02f4ba5..., 7069 candidate members) and took the lease of workstream github-staging-rebuild-49651323633 (acquired 2026-12-15T21:26:24.915Z). The receipt-gated writer consumed the receipt (MAC 9c3611bc69cceda09c14b0962929b273a53a15911d85978f994391c6433a91e2); its update returned CodeSha256 8C9LpSkU... with RevisionId fa173126-d7c6-4170-a2aa-0fdc4fc08dd1 while the update was still in progress, and its own after read printed RevisionId 7e3ee9cb-daab-45a3-8999-596c19bf0285. variables_sha256 was 8326668ef8419f47886a8b3742319acfe1973be3a42cc858440bda9fcbad41b9 before and after, with the same 51 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The hash is not the fccfb1e4... the twenty-sixth apply record prints: the staging configuration apply 49646007170 added AWS_AUTO_DEPOSIT_ENABLED in between (50 to 51 variables). AWS_AUTO_PAYOUT_ENABLED is not among the 51 names, before or after: the job is on staging and off. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 8C9LpSkU... (the base64 of the candidate ZIP's sha256 f02f4ba5...), RevisionId 7e3ee9cb-daab-45a3-8999-596c19bf0285, the one this record keeps, 7069 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Not verified by this record: the job has not run on staging and does nothing there yet (its flag is not set, and neither the flag nor a schedule has been requested yet); no schedule for the job was created by this apply, and whether one exists was not read for this record; production does not have these bytes."
       },
       "history": [
         {
@@ -1919,6 +1925,317 @@
               "/db-readonly-validate"
             ],
             "notes": "Twenty-first staging rebuild (the auto-deposit dry run's listed companies: auto-deposit-dry-run.mjs, #2414), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, typed after \"Then deploy 2414 to staging\"; the plan PR on \"Merge the plan PR when it's green\") from main 1c8232d (the merged plan #2417, 8 of 8 checks green on 2d523aa), with expected_live_code_sha256 ogVqa7fa... (inspect 49449472355). Apply run 49453095067 (job 152231203401): every step success. The job's own inspect step read READY (1 changed, 0 added, 0 removed, 227 same; live CodeSha256 ogVqa7fa..., 7064 live members, candidate 71434c0a..., 7064 candidate members) and took the lease of workstream github-staging-rebuild-49453095067 (acquired 2026-12-15T03:12:51.663Z). The receipt-gated writer consumed the receipt (MAC aee8ba5665f2c04bb0b923dc78d5078347aaecac92ce8140d98d3ab5fd42e272); its update returned CodeSha256 cUNMChqF... with RevisionId 175152ae-7379-4d3a-8c64-4a000b6f15d5. variables_sha256 was 718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9 before and after (names and a hash only; no value was printed), so the configuration, AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED included, did not change. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 cUNMChqF... (the base64 of the candidate ZIP's sha256 71434c0a...), RevisionId d2bcc4cc-34c4-4c93-a510-06e9bef374eb, the one this record keeps, 7064 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value here is copied from the run log and checked by script. Not verified by this record: the job has not been invoked on staging (no schedule exists); production does not have these bytes."
+          }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "endorsement-composite.mjs": {
+              "live_sha256": "15e3f691c547b70da9790872944da67664649bce4b07a3265d020a52e6c6623b",
+              "accepted_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9"
+            }
+          },
+          "added": {},
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "49507335695",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49507335695",
+            "main_commit": "1a979779ad6e37901611e732adfee4577b402740",
+            "live_code_sha256": "cUNMChqF2cQG0r4ml2IofFkvXV8G+CkawjZYJFzzKtk=",
+            "live_revision_id": "d2bcc4cc-34c4-4c93-a510-06e9bef374eb",
+            "live_member_count": 7064,
+            "candidate_zip_sha256": "84566b7deb1fd735832de7b77adb68d8a7ea0c889b640deaf33ba7ee63e94dce",
+            "candidate_member_count": 7064,
+            "same": 227,
+            "changed": 1,
+            "added": 0,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 59,
+              "candidate": 59
+            },
+            "notes": "Twenty-second staging rebuild, for the endorsement stamp that fits the saved box (#2421 \"Endorsement stamp fits inside the saved box (planning only for production)\", merge 19340d7: endorsement-composite.mjs fits the signatures inside endorsement_override.box when a box is saved; a check without a box is stamped exactly as before). Why: owner 2026-12-15, \"Build the stamp fits the box now\", then \"Merge 2421, 2422 and 2423\" and \"Then deploy the stamp and crop screen to staging\" (this inspect and this plan PR). The file is an overlay member (production-api-overlay-plan.json lists it in its order and members); a full-package rebuild replaces every member with main's bytes, so it carries this one, and no earlier rebuild section in either environment lists the file. Inspect run 49507335695 (job 152412794129, main 1a97977, read-only, mutation false) read BLOCKED with 1 problem, this section, SOURCE_RECONCILIATION_REQUIRED: unlisted_change endorsement-composite.mjs 15e3f691... -> 33f0a40c.... 1 changed, 0 added, 0 removed, 227 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7064 live and 7064 candidate members; candidate ZIP 84566b7d.... Every hash here is the inspect's printed value; the candidate hash equals the sha256 of main's file at 1a97977, computed for this record; the live hash is the stamp-fits-box manifest's live_sha256 (aws/tests/fixtures/production-endorsement-stamp-fits-box-manifest-2026-12-15.json) and the production overlay plan's expected_live_sha256 for the file. The live package the inspect read is CodeSha256 cUNMChqF... with RevisionId d2bcc4cc-34c4-4c93-a510-06e9bef374eb, the twenty-first apply's own after state (its code_sha256_after and its revision_id_after): the RevisionId did not move in between. The twenty-first section, with its apply record unchanged, is history[20]. The run's public staging smoke did not pass: /health answered 200 ok, /db-health answered 503 unhealthy, the smoke step stopped there with exit code 1 and /db-readonly-validate was not requested; the inspect step itself had already answered ok with the values above. The smoke ran at 2026-12-15T09:25Z, inside the staging database's scheduled 06:00-12:00 UTC stop that the fifteenth section's notes record for inspect 47646249056; that is the likely cause and it is not verified by this record. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 cUNMChqF2cQG0r4ml2IofFkvXV8G+CkawjZYJFzzKtk=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); /db-health and /db-readonly-validate on staging were not seen healthy by this inspect; no check on staging has a saved box yet, because the crop screen that saves one (#2423, merge 3cb18dd) reached staging only after this inspect, by guarded staging SPA upload run 49508395276, and no back photo has been cropped with it yet, so on staging the new placement has not been exercised. Production does not have these bytes: no production rebuild section lists them, and the production overlay plan lists the accepted bytes for this file as planning only (the 2026-12-15 stamp-fits-box manifest, deploy_authorized false, not accepted on staging, nothing deployed)."
+          },
+          "applied": {
+            "run_id": "49535596847",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49535596847",
+            "main_commit": "1a6ba67bfd786f5b2300387e03501dada63804bf",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "cUNMChqF2cQG0r4ml2IofFkvXV8G+CkawjZYJFzzKtk=",
+            "revision_id_before": "d2bcc4cc-34c4-4c93-a510-06e9bef374eb",
+            "code_sha256_after": "hFZrfesf1zWDLee3etto2KfqDIibZA3q8zun7mPpTc4=",
+            "revision_id_after": "d9efa77d-d51d-4fd8-9db9-c9b4d98caff9",
+            "candidate_zip_sha256": "84566b7deb1fd735832de7b77adb68d8a7ea0c889b640deaf33ba7ee63e94dce",
+            "applied_at": "2026-12-15T12:03:57.959Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Twenty-second staging rebuild (the endorsement stamp that fits the saved box: endorsement-composite.mjs, #2421), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, in \"Merge 2424 when it's green, DEPLOY FULL API PACKAGE TO STAGING\", after \"Then deploy the stamp and crop screen to staging\") from main 1a6ba67 (the merged plan #2424, 8 of 8 checks green on dbfd53f), with expected_live_code_sha256 cUNMChqF... (inspect 49507335695). Apply run 49535596847 (job 152510947418): every step success. The job's own inspect step read READY (1 changed, 0 added, 0 removed, 227 same; live CodeSha256 cUNMChqF..., 7064 live members, candidate 84566b7d..., 7064 candidate members) and took the lease of workstream github-staging-rebuild-49535596847 (acquired 2026-12-15T12:03:56.557Z). The receipt-gated writer consumed the receipt (MAC 87f6bbdf375bdf784e26ae26e453b2b8cb382db2d10c46cd6760bfe0294f2fd3); its update returned CodeSha256 hFZrfesf... with RevisionId 45c969d2-15c2-4d21-9726-13a74f0e3cf1 while the update was still in progress, and its own after read printed RevisionId d9efa77d-d51d-4fd8-9db9-c9b4d98caff9. variables_sha256 was 718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply. It is the value the twenty-first apply record prints, and not the 6a840427... the seventeenth to twentieth records print: the staging configuration apply 49445452196 (AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED set to true, as the twenty-first section's notes record) lies between them; that it is the cause of the different hash is not verified by this record. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 hFZrfesf... (the base64 of the candidate ZIP's sha256 84566b7d...), RevisionId d9efa77d-d51d-4fd8-9db9-c9b4d98caff9, the one this record keeps, 7064 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Operator observation, not in the run log: the apply was dispatched at 12:03 UTC, after the staging database's daily stop ended; a /db-health probe read by the operator before the dispatch answered 503 until 12:03:05 UTC and 200 at 12:03:26 UTC. The staging SPA with the crop screen that saves a box (#2423) was uploaded by guarded staging SPA upload run 49508395276 from main 3cb18dd. Every value from the run is copied from the run log and checked by script. Not verified by this record: no back photo has been cropped with a box on staging and no stamp has been rendered into a box there, so the new placement has not been exercised; production does not have these bytes."
+          }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "app-services.mjs": {
+              "live_sha256": "31841d2da037d1cbf88bc8196b8098cac0ac8aebf61c04f368024e15f1c7f5e8",
+              "accepted_sha256": "2a555e320f7c28d1f9be11ce3340f9c84551627118827774079f0389118452aa"
+            },
+            "auth-financial-totp.mjs": {
+              "live_sha256": "18907fbfb41cd375665c28b761caa46a23f771787b4b40212ff1f6e9dbef68f0",
+              "accepted_sha256": "aa2373ac650fb8e060ac5b862f2df37380399744a6a6e7018f199641f83d78ce"
+            },
+            "db-readonly-validate.mjs": {
+              "live_sha256": "a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6",
+              "accepted_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad"
+            }
+          },
+          "added": {
+            "auto-deposit-optin.mjs": "9bb8527a2e420f2848d404faf5a9c22ea09a60b47af06a1a8af7abe85c6a46a6"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "49570309367",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49570309367",
+            "main_commit": "f076e95ad0d38fc7ebd0ed99ee1549d41166a6f4",
+            "live_code_sha256": "hFZrfesf1zWDLee3etto2KfqDIibZA3q8zun7mPpTc4=",
+            "live_revision_id": "d9efa77d-d51d-4fd8-9db9-c9b4d98caff9",
+            "live_member_count": 7064,
+            "candidate_zip_sha256": "fa3485c534429416ee4813015b77db45d6af9655dad4f20d3f409d64a5b8fc85",
+            "candidate_member_count": 7065,
+            "same": 225,
+            "changed": 3,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 59,
+              "candidate": 59
+            },
+            "notes": "Twenty-third staging rebuild, for the automatic check deposits opt-in API and the DB validator that counts SQL 195's trigger (#2430 \"Automatic check deposits: a company's On/Off switch (API route and Settings card)\", merge c970794: app-services.mjs dispatches the new Class A route tenant-auto-deposit-optin to the new auto-deposit-optin.mjs, and auth-financial-totp.mjs lets POST /auth/mfa/step-up accept the action deposit.auto_optin; #2432 \"DB validator: count SQL 195's audit trigger (199 to 200), staging check is 503 since the SQL 195 apply\", merge f076e95: db-readonly-validate.mjs adds SQL 195's trigger to the justified set and expects 200 public triggers; the database side is SQL 195, aws/workflows/sql/195_tenant_auto_deposit_optin.sql, recorded verified live in staging by ops/deployment-guard/staging-sql-live.json, apply run 49550379507). Why: owner 2026-12-15, \"Then deploy the opt-in card to staging\" (the inspects and this plan PR), \"Merge fix when green\" (#2432) and \"Merge plan PR when green\" (this plan PR). All four files are overlay members (production-api-overlay-plan.json lists them in its order and members: auto-deposit-optin.mjs as an add, the other three as replaces); a full-package rebuild replaces every member with main's bytes, so it carries them. Inspect run 49570309367 (job 152633738187, main f076e95, read-only, mutation false) read BLOCKED with 4 problems, all of them this section, each SOURCE_RECONCILIATION_REQUIRED: unlisted_change app-services.mjs 31841d2d... -> 2a555e32..., unlisted_change auth-financial-totp.mjs 18907fbf... -> aa2373ac..., unlisted_change db-readonly-validate.mjs a3e16399... -> 3d85465f... and unlisted_add auto-deposit-optin.mjs 9bb8527a.... 3 changed, 1 added, 0 removed, 225 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7064 live and 7065 candidate members; candidate ZIP fa3485c5.... An earlier inspect, run 49563204271 from main c970794 (before #2432), read the same live package and the first three differences; this section is written from run 49570309367 only. Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at f076e95, computed for this record; each live hash is its planning manifest's live_sha256 (aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json, and aws/tests/fixtures/production-db-validator-sql195-trigger-manifest-2026-12-15.json for the validator) and the production overlay plan's expected_live_sha256 for the file. auth-financial-totp.mjs live is also the thirteenth staging section's accepted hash (history[12]). No staging rebuild section accepted the app-services.mjs or db-readonly-validate.mjs live bytes: the partner API applied manifest (aws/tests/fixtures/production-partner-api-routes-applied-manifest-2026-12-09.json) records that the router bytes reached staging by staging overlay apply run 48196972350, and the sixteenth staging section's notes (history[15]) record the validator bytes a3e16399... live on staging at its inspect. The live package the inspect read is CodeSha256 hFZrfesf... with RevisionId d9efa77d-d51d-4fd8-9db9-c9b4d98caff9, the twenty-second apply's own after state (its code_sha256_after and its revision_id_after): the RevisionId did not move in between. The twenty-second section, with its apply record unchanged, is history[21]. The run's public staging smoke did not pass: /health answered 200 ok, /db-health answered 200 ok, /db-readonly-validate answered 503 unhealthy and the smoke step stopped there with exit code 1 (2026-12-15T15:01Z); the inspect step itself had already answered ok with the values above. Observed: the twenty-second apply's smoke (run 49535596847, 12:04 UTC, before SQL 195's staging apply) answered 200 ok for /db-readonly-validate, and both inspects after that apply (49563204271 at 14:28 UTC and this one) answered 503. The cause is inferred, not observed: the smoke withholds the response body, so the count the validator read was not seen; the live validator bytes (a3e16399...) expect 199 public triggers and SQL 195 adds one in staging. The candidate validator expects 200, so the check is expected to answer 200 after this rebuild; that is not verified by this record, and the apply's own smoke is the proof either way. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 hFZrfesf1zWDLee3etto2KfqDIibZA3q8zun7mPpTc4=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); /db-readonly-validate on staging was not seen healthy by this inspect and the public trigger count in staging was not observed; the SQL 195 staging apply run was not re-read for this record; the route has not been called on staging and no company has turned automatic check deposits on or off there. Production does not have these bytes: no production rebuild section lists them, and the production overlay plan lists the accepted bytes for these files as planning only (the two 2026-12-15 manifests, deploy_authorized false, not accepted on staging, nothing deployed; the validator row is held on SQL 195, which is not applied to production)."
+          },
+          "applied": {
+            "run_id": "49574604454",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49574604454",
+            "main_commit": "daca822cbb1f70ec3a9a5ed4f9394a373167192b",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "hFZrfesf1zWDLee3etto2KfqDIibZA3q8zun7mPpTc4=",
+            "revision_id_before": "d9efa77d-d51d-4fd8-9db9-c9b4d98caff9",
+            "code_sha256_after": "+jSFxTRClBbuSBMBW3fbRdavllXa1PINP0CdZKW4/IU=",
+            "revision_id_after": "5f7d7092-89ed-401f-a205-9d5407666621",
+            "candidate_zip_sha256": "fa3485c534429416ee4813015b77db45d6af9655dad4f20d3f409d64a5b8fc85",
+            "applied_at": "2026-12-15T15:21:22.086Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Twenty-third staging rebuild (the automatic check deposits opt-in API: app-services.mjs, auth-financial-totp.mjs and the new auto-deposit-optin.mjs, #2430; and the DB validator that counts SQL 195's trigger: db-readonly-validate.mjs, #2432), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, given on \"Then deploy the opt-in card to staging\" and \"Merge plan PR when green\") from main daca822 (the merged plan #2433, 8 of 8 checks green on 1522723), with expected_live_code_sha256 hFZrfesf... (inspect 49570309367). Apply run 49574604454 (job 152649104135): every step success. The job's own inspect step read READY (3 changed, 1 added, 0 removed, 225 same; live CodeSha256 hFZrfesf..., 7064 live members, candidate fa3485c5..., 7065 candidate members) and took the lease of workstream github-staging-rebuild-49574604454 (acquired 2026-12-15T15:21:20.122Z). The receipt-gated writer consumed the receipt (MAC cc31d9c001b51635ea66f7664574371b7f6f7408aa699f508d64c0ebfd4a21f9); its update returned CodeSha256 +jSFxTRC... with RevisionId be555310-ad58-4937-9f5d-92f07f1e81f7 while the update was still in progress, and its own after read printed RevisionId 5f7d7092-89ed-401f-a205-9d5407666621. variables_sha256 was 718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply; it is the value the twenty-first and twenty-second apply records print. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 +jSFxTRC... (the base64 of the candidate ZIP's sha256 fa3485c5...), RevisionId 5f7d7092-89ed-401f-a205-9d5407666621, the one this record keeps, 7065 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. /db-readonly-validate turned green with this apply: it answered 503 unhealthy in both inspects after SQL 195's staging apply (49563204271 and 49570309367) and 200 ok here, with the validator that expects 200 public triggers live. That is consistent with the inferred trigger-count cause; the smoke withholds the response body, so the count itself was still not observed and the cause is not verified by this record. Reported by the operator, not in the run log and not read for this record: the staging SPA with the opt-in card was uploaded afterwards by the guarded staging SPA upload (inspect run 49574825233, apply run 49574947533; entry bundle index-Bg51w-SR.js -> index-CY8P1F2E.js). Every value from the run is copied from the run log and checked by script. Not verified by this record: the route tenant-auto-deposit-optin has not been called on staging, no deposit.auto_optin step-up has been made there and no company has turned automatic check deposits on or off; production does not have these bytes."
+          }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "app-services.mjs": {
+              "live_sha256": "2a555e320f7c28d1f9be11ce3340f9c84551627118827774079f0389118452aa",
+              "accepted_sha256": "29f7b8d902041bf55187cb4280eaf735e0a2e3a95f25a4a136c08dc7b7ca11fb"
+            },
+            "auth-financial-totp.mjs": {
+              "live_sha256": "aa2373ac650fb8e060ac5b862f2df37380399744a6a6e7018f199641f83d78ce",
+              "accepted_sha256": "fef4d1f0514b4ac275464382a49dad8e366175912bb4b58e1b31720518635b9e"
+            }
+          },
+          "added": {
+            "check-auto-payout.mjs": "6e0fbdf0e4c3287a833b399788bfc5a56886acc4f356653e6b0613c5f35f87d0"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "49594479345",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49594479345",
+            "main_commit": "6c2d2107c570f99ea8a2be474405edea589065e2",
+            "live_code_sha256": "+jSFxTRClBbuSBMBW3fbRdavllXa1PINP0CdZKW4/IU=",
+            "live_revision_id": "5f7d7092-89ed-401f-a205-9d5407666621",
+            "live_member_count": 7065,
+            "candidate_zip_sha256": "661248b5c393571604cbcb3aa22f28a33ddc1880b6cd6f32e2f12043e3601386",
+            "candidate_member_count": 7066,
+            "same": 227,
+            "changed": 2,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 59,
+              "candidate": 59
+            },
+            "notes": "Twenty-fourth staging rebuild, for the automatic payout API for one check (#2436 \"Automatic payout for one check: the API route and its step-up (SQL 196)\", merge 6c2d210: app-services.mjs dispatches the new Class A route check-auto-payout to the new check-auto-payout.mjs, and auth-financial-totp.mjs lets POST /auth/mfa/step-up accept the action payout.auto_arm; the database side is SQL 196, aws/workflows/sql/196_check_auto_payouts.sql). Why: owner 2026-12-15, \"Then deploy the auto payout API to staging\" (this inspect and this plan PR) and \"Yes, merge the plan and record PRs when green\". All three files are overlay members (production-api-overlay-plan.json lists them in its order and members: check-auto-payout.mjs as an add, the other two as replaces from the bytes production has, which are not the bytes staging has); a full-package rebuild replaces every member with main's bytes, so it carries them. Inspect run 49594479345 (job 152720602488, main 6c2d210, read-only, mutation false) read BLOCKED with 3 problems, all of them this section: DEPLOYMENT_COLLISION live_mismatch app-services.mjs 2a555e32... -> 29f7b8d9... (expected live 31841d2d...), DEPLOYMENT_COLLISION live_mismatch auth-financial-totp.mjs aa2373ac... -> fef4d1f0... (expected live 18907fbf...) and SOURCE_RECONCILIATION_REQUIRED unlisted_add check-auto-payout.mjs 6e0fbdf0.... 2 changed, 1 added, 0 removed, 227 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7065 live and 7066 candidate members; candidate ZIP 661248b5.... Why live_mismatch and not unlisted_change: the plan the inspect read still held the applied twenty-third section, which lists both files with the live bytes from before its own apply (31841d2d..., 18907fbf...); the evaluator reports a changed file that the section lists, whose live bytes are not the section's live_sha256, as live_mismatch. The live bytes the inspect read are exactly the twenty-third section's accepted bytes (2a555e32..., aa2373ac...), the ones its apply 49574604454 put there, so this is the applied section meeting a newer main and not drift: nothing on staging differs from what the twenty-third apply verified. The third file that section lists, db-readonly-validate.mjs, and its added auto-deposit-optin.mjs are among the 227 same. Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at 6c2d210, computed for this record, and the payout manifest's accepted_sha256 (aws/tests/fixtures/production-check-auto-payout-api-manifest-2026-12-15.json); each live hash is the twenty-third section's accepted hash. The live package the inspect read is CodeSha256 +jSFxTRC... with RevisionId 5f7d7092-89ed-401f-a205-9d5407666621, the twenty-third apply's own after state (its code_sha256_after and its revision_id_after): the RevisionId did not move in between. The twenty-third section, with its apply record unchanged, is history[22]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 +jSFxTRClBbuSBMBW3fbRdavllXa1PINP0CdZKW4/IU=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); SQL 196 is reported applied on staging (apply run 49583948109, read-live run 49584705754 already_applied true), which is not recorded on main and was not read for this record (where SQL 196 is not applied the route answers 503 check_auto_payout_not_ready and writes nothing); the route has not been called on staging, no payout.auto_arm step-up has been made there and no check has had automatic payout turned on or off. The route sends no money. Production does not have these bytes: no production rebuild section lists them, and the production overlay plan lists the accepted bytes for these files as planning only (the 2026-12-15 payout manifest, deploy_authorized false, not accepted on staging, nothing deployed)."
+          },
+          "applied": {
+            "run_id": "49599871283",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49599871283",
+            "main_commit": "696b1c1a148227ab5a2dec5782951a2066fbb69c",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "+jSFxTRClBbuSBMBW3fbRdavllXa1PINP0CdZKW4/IU=",
+            "revision_id_before": "5f7d7092-89ed-401f-a205-9d5407666621",
+            "code_sha256_after": "ZhJItcOTVxYEy8s6oi8ooz3cGIC2zW8y4vEgQ+NgE4Y=",
+            "revision_id_after": "ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6",
+            "candidate_zip_sha256": "661248b5c393571604cbcb3aa22f28a33ddc1880b6cd6f32e2f12043e3601386",
+            "applied_at": "2026-12-15T17:15:25.721Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Twenty-fourth staging rebuild (the automatic payout API for one check: app-services.mjs, auth-financial-totp.mjs and the new check-auto-payout.mjs, #2436), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, on the owner's \"Then deploy the auto payout API to staging\" and \"Yes, merge the plan and record PRs when green\") from main 696b1c1 (the merged plan #2438, 8 of 8 checks green on 5f4dbe2), with expected_live_code_sha256 +jSFxTRC... (inspect 49594479345). Apply run 49599871283 (job 152739926610): every step success. The job's own inspect step read READY (2 changed, 1 added, 0 removed, 227 same; live CodeSha256 +jSFxTRC..., 7065 live members, candidate 661248b5..., 7066 candidate members): the two files the plan inspect had reported as live_mismatch against the applied twenty-third section were read as listed changes from that section's accepted bytes, as the twenty-fourth section lists them. It took the lease of workstream github-staging-rebuild-49599871283 (acquired 2026-12-15T17:15:23.901Z). The receipt-gated writer consumed the receipt (MAC 907269c745d931a8b459592ee76edbdc75c378361cae3f445c253cfa4a5c7c26); its update returned CodeSha256 ZhJItcOT... with RevisionId cbe725f2-6f3f-4e6a-b1b8-3465c61aa750 while the update was still in progress, and its own after read printed RevisionId ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6. variables_sha256 was 718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply; it is the value the twenty-first to twenty-third apply records print. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 ZhJItcOT... (the base64 of the candidate ZIP's sha256 661248b5...), RevisionId ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6, the one this record keeps, 7066 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Not verified by this record: the route check-auto-payout has not been called on staging, no payout.auto_arm step-up has been made there and no check has had automatic payout turned on or off; SQL 196's staging apply was not read for this record; whether the staging SPA with the Claim Ledger screen (#2437) has been uploaded was not read for this record; production does not have these bytes."
+          }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "index.mjs": {
+              "live_sha256": "23d65e316484fdac2c6b847093733e6546f33ca3b884260e5d7a8417b4a01f4d",
+              "accepted_sha256": "89a211290b2580f90fe5b11d9e13f51fb0597aeed07640b46bb6376454f0df85"
+            }
+          },
+          "added": {
+            "auto-payout-dry-run.mjs": "64b04a65615dc5f0a180516625a3742454e9e0069cdd6578a2e5dcda8b50fbc4"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "49603094722",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49603094722",
+            "main_commit": "cf826c02491b69fa3ddd1e2bcf595d88a7dddcc5",
+            "live_code_sha256": "ZhJItcOTVxYEy8s6oi8ooz3cGIC2zW8y4vEgQ+NgE4Y=",
+            "live_revision_id": "ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6",
+            "live_member_count": 7066,
+            "candidate_zip_sha256": "6a5f8d18348f49bbdf1631bd806c72f2de507dfd18c033a2abdfeb08dc50ba00",
+            "candidate_member_count": 7067,
+            "same": 229,
+            "changed": 1,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 59,
+              "candidate": 59
+            },
+            "notes": "Twenty-fifth staging rebuild, for the practice-mode automatic payout job (#2439 \"Practice-mode automatic payout job: reads what would be paid, pays nothing (not deployed)\", merge 56db060: index.mjs routes the scheduler-direct job auto-payout-dry-run to the new auto-payout-dry-run.mjs). Why: owner 2026-12-15, \"Then deploy the practice-mode job to staging\" (this inspect and this plan PR). Neither file is an overlay member (index.mjs is on the overlay plan's do_not_overlay list), so a full-package rebuild carries them. The job only reports which checks the automatic stakeholder payout (SQL 196) would pay and what each stakeholder would get: one READ ONLY transaction, always rolled back, no call of public.aws_auto_payouts_claim, no payment code, no write; it is off unless AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is exactly true, which this rebuild does not set, and no schedule invokes it. Inspect run 49603094722 (job 152751532885, main cf826c0, read-only, mutation false) read BLOCKED with 2 problems, both of them this section, each SOURCE_RECONCILIATION_REQUIRED: unlisted_change index.mjs 23d65e31... -> 89a21129... and unlisted_add auto-payout-dry-run.mjs 64b04a65.... 1 changed, 1 added, 0 removed, 229 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7066 live and 7067 candidate members; candidate ZIP 6a5f8d18.... Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at cf826c0, computed for this record; index.mjs live is the twentieth section's accepted hash (history[19]) and the auto-payout dry run route manifest's live_sha256 (aws/tests/fixtures/auto-payout-dry-run-route-manifest-2026-12-15.json). The live package the inspect read is CodeSha256 ZhJItcOT... with RevisionId ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6, the twenty-fourth apply's own after state (its code_sha256_after and its revision_id_after): the RevisionId did not move in between. The twenty-fourth section, with its apply record unchanged, is history[23]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 ZhJItcOTVxYEy8s6oi8ooz3cGIC2zW8y4vEgQ+NgE4Y=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); the job has not run on staging and has no schedule or environment flag there; that AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is not set on staging was not read by this inspect (it prints no configuration). No production rebuild section lists these bytes, so production does not have them."
+          },
+          "applied": {
+            "run_id": "49606788394",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49606788394",
+            "main_commit": "a1a9bfb97935734f20227ed18b17c08a02d61518",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "ZhJItcOTVxYEy8s6oi8ooz3cGIC2zW8y4vEgQ+NgE4Y=",
+            "revision_id_before": "ab91b9f2-ce41-4bd7-9f8b-427ad2c2f7c6",
+            "code_sha256_after": "al+NGDSPSbvfFjG9gGxy8t5Qff0YwDOiq9/rCNxQugA=",
+            "revision_id_after": "f1d5a6ed-7710-4433-9f5a-cff26da51364",
+            "candidate_zip_sha256": "6a5f8d18348f49bbdf1631bd806c72f2de507dfd18c033a2abdfeb08dc50ba00",
+            "applied_at": "2026-12-15T17:48:00.657Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Twenty-fifth staging rebuild (the practice-mode automatic payout job: index.mjs and the new auto-payout-dry-run.mjs, #2439), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, on the owner's \"Then deploy the practice-mode job to staging\" and \"Yes, merge the plan and record PRs when green\") from main a1a9bfb (the merged plan #2441, 8 of 8 checks green on 3c632e4), with expected_live_code_sha256 ZhJItcOT... (inspect 49603094722). Apply run 49606788394 (job 152764827338): every step success. The job's own inspect step read READY (1 changed, 1 added, 0 removed, 229 same; live CodeSha256 ZhJItcOT..., 7066 live members, candidate 6a5f8d18..., 7067 candidate members) and took the lease of workstream github-staging-rebuild-49606788394 (acquired 2026-12-15T17:47:58.589Z). The receipt-gated writer consumed the receipt (MAC f11bfcebddfa241c86c52a1ba52b341f535b2002ec874fa4c9b947f922d6177d); its update returned CodeSha256 al+NGDSP... with RevisionId 50af23bd-d9df-4161-ad47-dc2f5707120a while the update was still in progress, and its own after read printed RevisionId f1d5a6ed-7710-4433-9f5a-cff26da51364. variables_sha256 was 718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply: it set no AWS_AUTO_PAYOUT_DRY_RUN_ENABLED. It is the value the twenty-first to twenty-fourth apply records print. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 al+NGDSP... (the base64 of the candidate ZIP's sha256 6a5f8d18...), RevisionId f1d5a6ed-7710-4433-9f5a-cff26da51364, the one this record keeps, 7067 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Not verified by this record: the job has not run on staging; whether AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is among the variable names on staging was not checked for this record (the apply shows only that the configuration did not change); no schedule for the job was created by this apply, and whether one exists was not read for this record; production does not have these bytes."
+          }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "auth-financial-totp.mjs": {
+              "live_sha256": "fef4d1f0514b4ac275464382a49dad8e366175912bb4b58e1b31720518635b9e",
+              "accepted_sha256": "7a0a63406bede19c8dc2b25eb0cb96ad1c3b8e6beeb0541b14be8d8facaea007"
+            },
+            "index.mjs": {
+              "live_sha256": "89a211290b2580f90fe5b11d9e13f51fb0597aeed07640b46bb6376454f0df85",
+              "accepted_sha256": "943c474732906b341aec42660f0a6c74239f5e6d40af28a2cb2c781f06fdf2da"
+            },
+            "providers/parity/checkalt-functions.mjs": {
+              "live_sha256": "c54a58c921426f06dd5b8eee4e84ed2bfedf79eca2bedf5385abeb04be111fde",
+              "accepted_sha256": "43bfba040aeb068e057ff92431100fe46c763afbd40c88fbdde3c8511df41fd1"
+            },
+            "providers/production/checkalt-authz.mjs": {
+              "live_sha256": "b5e0dc3d2446a7d7cc8d8965d39940fc25f3a8974b823488f5fbb3408b878fc2",
+              "accepted_sha256": "ebad536f48fe533453bd6360dcb293b429e29230e234b131c674ca9c99f1acfa"
+            },
+            "providers/production/checkalt-submit.mjs": {
+              "live_sha256": "a5bf54665541f7e6d590240c9980553e1f79007fba87ebcec0b9169324e80ff5",
+              "accepted_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b"
+            }
+          },
+          "added": {
+            "auto-deposit.mjs": "af66a2369c991915e6f19546bae3d3d5ce1bc32adceb42de58b458cbb4572220"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "49629913566",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49629913566",
+            "main_commit": "aaecee3edfb46f1444bb509767cce029fc81ab72",
+            "live_code_sha256": "al+NGDSPSbvfFjG9gGxy8t5Qff0YwDOiq9/rCNxQugA=",
+            "live_revision_id": "6fc296fe-f163-4a62-a244-268e90520fe4",
+            "live_member_count": 7067,
+            "candidate_zip_sha256": "73725b8f573835eba85d7da710d0f7716bc47b3aecfc731f2ea9d0b181b96293",
+            "candidate_member_count": 7068,
+            "same": 226,
+            "changed": 5,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 59,
+              "candidate": 59
+            },
+            "notes": "Twenty-sixth staging rebuild, for the automatic check deposit job (#2446 \"Auto-deposit job: submits a signed check for an opted-in company with a per-check code (off, not deployed)\", merge aaecee3: index.mjs routes the scheduler-direct job auto-deposit to the new auto-deposit.mjs; auth-financial-totp.mjs lets POST /auth/mfa/step-up accept the action deposit.auto_authorize; providers/production/checkalt-authz.mjs and providers/production/checkalt-submit.mjs take the optional automation argument; providers/parity/checkalt-functions.mjs gets the job's sandbox entry). Why: owner 2026-12-15, \"Then deploy the auto-deposit job to staging\" (this inspect and this plan PR); the owner has also given the apply phrase \"DEPLOY FULL API PACKAGE TO STAGING\". The owner has not yet said to merge this plan PR. auth-financial-totp.mjs and the three providers files are overlay members (production-api-overlay-plan.json lists them as replaces from the bytes production has; aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json); index.mjs is on the overlay plan's do_not_overlay list and auto-deposit.mjs is in no overlay plan (aws/tests/fixtures/auto-deposit-route-manifest-2026-12-15.json); a full-package rebuild replaces every member with main's bytes, so it carries all six. The job submits at most one signed check per run through the Check Alt submit code the Deposit button uses, only for a company whose opt-in is on (SQL 195) and only for a check a member of that company entered an authenticator code for; it is off unless AWS_AUTO_DEPOSIT_ENABLED is exactly true, which this rebuild does not set, and no schedule invokes it. Inspect run 49629913566 (job 152847879901, main aaecee3, read-only, mutation false) read BLOCKED with 6 problems, all of them this section: SOURCE_RECONCILIATION_REQUIRED unlisted_change auth-financial-totp.mjs fef4d1f0... -> 7a0a6340..., DEPLOYMENT_COLLISION live_mismatch index.mjs 89a21129... -> 943c4747... (expected live 23d65e31...), SOURCE_RECONCILIATION_REQUIRED unlisted_change providers/parity/checkalt-functions.mjs c54a58c9... -> 43bfba04..., providers/production/checkalt-authz.mjs b5e0dc3d... -> ebad536f... and providers/production/checkalt-submit.mjs a5bf5466... -> 4d6b6234..., and SOURCE_RECONCILIATION_REQUIRED unlisted_add auto-deposit.mjs af66a236.... 5 changed, 1 added, 0 removed, 226 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7067 live and 7068 candidate members; candidate ZIP 73725b8f.... Why live_mismatch for index.mjs and not unlisted_change: the plan the inspect read still held the applied twenty-fifth section, which lists index.mjs with the live bytes from before its own apply (23d65e31...); the evaluator reports a changed file that the section lists, whose live bytes are not the section's live_sha256, as live_mismatch. The live bytes the inspect read are exactly the twenty-fifth section's accepted bytes (89a21129...), the ones its apply 49606788394 put there, so this is the applied section meeting a newer main and not drift, the same shape as the two live_mismatch findings before the twenty-fourth section. The file that section added, auto-payout-dry-run.mjs, is among the 226 same. The other four changed files are not listed by the twenty-fifth section, so they read unlisted_change. Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at aaecee3, computed for this record, and each live hash equals the sha256 of main's file before #2446 (aaecee3^1), computed for this record: auth-financial-totp.mjs live is the twenty-fourth section's accepted hash (history[23]); index.mjs live is the twenty-fifth section's accepted hash (history[24]); providers/parity/checkalt-functions.mjs live is the fifteenth section's accepted hash (history[14]); providers/production/checkalt-submit.mjs live is the bytes the 2026-12-11 staging overlay left (aws/tests/fixtures/production-checkalt-require-own-fi-key-applied-manifest-2026-12-11.json: staging apply run 48869981754, re-inspect run 48870377655); providers/production/checkalt-authz.mjs is listed by no staging rebuild section, and its live hash is the one the fourth production rebuild section accepted, with staging then already on the same candidate. The live package the inspect read is CodeSha256 al+NGDSP..., the twenty-fifth apply's code_sha256_after, with RevisionId 6fc296fe-f163-4a62-a244-268e90520fe4, which is not that apply's revision_id_after (f1d5a6ed-7710-4433-9f5a-cff26da51364) but the revision_id_after of the staging configuration apply 49611429093 (lambda-config-plan.json: AWS_AUTO_PAYOUT_DRY_RUN_ENABLED set to true, code unchanged): the code did not move in between, the configuration did, once, by that recorded apply. The twenty-fifth section, with its apply record unchanged, is history[24]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 al+NGDSPSbvfFjG9gGxy8t5Qff0YwDOiq9/rCNxQugA=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); the job has not run on staging and no deposit.auto_authorize step-up has been made there; that AWS_AUTO_DEPOSIT_ENABLED is not set on staging and that no schedule invokes the job were not read by this inspect (it prints no configuration and no schedule). Production does not have these bytes: no production rebuild section lists them, and the production overlay plan lists the accepted bytes of the four overlay members as planning only (the 2026-12-15 job manifest, deploy_authorized false)."
+          },
+          "applied": {
+            "run_id": "49634774076",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49634774076",
+            "main_commit": "5a6b86f24ea2d595005263237ecb3ebbb4cfd9bc",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "al+NGDSPSbvfFjG9gGxy8t5Qff0YwDOiq9/rCNxQugA=",
+            "revision_id_before": "6fc296fe-f163-4a62-a244-268e90520fe4",
+            "code_sha256_after": "c3Jbj1c4NeuoXX2nEND3cWvEezrs/HMfLqnQsYG5YpM=",
+            "revision_id_after": "4d147efd-bf9b-4d67-b94c-58f8fedecd86",
+            "candidate_zip_sha256": "73725b8f573835eba85d7da710d0f7716bc47b3aecfc731f2ea9d0b181b96293",
+            "applied_at": "2026-12-15T20:04:13.549Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Twenty-sixth staging rebuild (the automatic check deposit job: auth-financial-totp.mjs, index.mjs, providers/parity/checkalt-functions.mjs, providers/production/checkalt-authz.mjs, providers/production/checkalt-submit.mjs and the new auto-deposit.mjs, #2446), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, typed by the owner after \"Then deploy the auto-deposit job to staging\") from main 5a6b86f (the merged plan #2448, merged on the owner's \"Yes, merge the plan and record PRs when green\", 9 of 9 checks green on 2290568), with expected_live_code_sha256 al+NGDSP... (inspect 49629913566). A fresh inspect of main 5a6b86f before the apply, run 49634570011 (job 152864577796, read-only, mutation false), read READY with no problems on the same live package (CodeSha256 al+NGDSP..., RevisionId 6fc296fe-f163-4a62-a244-268e90520fe4, 7067 members) and the same candidate (73725b8f..., 7068 members). Apply run 49634774076 (job 152865321395): every step success. The job's own inspect step read READY (5 changed, 1 added, 0 removed, 226 same; live CodeSha256 al+NGDSP..., 7067 live members, candidate 73725b8f..., 7068 candidate members) and took the lease of workstream github-staging-rebuild-49634774076 (acquired 2026-12-15T20:04:11.437Z). The receipt-gated writer consumed the receipt (MAC a74fd98517bae107e2a29530f3a73bf3b26a2b28b8e49fac8b2a2a07da5c098d); its update returned CodeSha256 c3Jbj1c4... with RevisionId 2d0bdefd-bba1-4c6d-b0be-6ff60b650a61 while the update was still in progress, and its own after read printed RevisionId 4d147efd-bf9b-4d67-b94c-58f8fedecd86. variables_sha256 was fccfb1e462d87e7c8cb8c487d9b80efc3d6a278d739ad670808971b90ed1805d before and after, with the same 50 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The hash is not the 718b0a83... the twenty-first to twenty-fifth apply records print: the staging configuration apply 49611429093 added AWS_AUTO_PAYOUT_DRY_RUN_ENABLED in between (49 to 50 variables). AWS_AUTO_DEPOSIT_ENABLED is not among the 50 names, before or after: the job is on staging and off. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 c3Jbj1c4... (the base64 of the candidate ZIP's sha256 73725b8f...), RevisionId 4d147efd-bf9b-4d67-b94c-58f8fedecd86, the one this record keeps, 7068 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Not verified by this record: the job has not run on staging and does nothing there yet (its flag is not set); no schedule for the job was created by this apply, and whether one exists was not read for this record; no deposit.auto_authorize step-up has been made on staging; production does not have these bytes."
           }
         }
       ]

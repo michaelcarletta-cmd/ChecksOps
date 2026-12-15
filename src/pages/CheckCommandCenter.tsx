@@ -83,6 +83,7 @@ import { AdminDeleteCheckButton } from "@/components/checks/AdminDeleteCheckButt
 import { ReuploadCheckImageButton } from "@/components/checks/ReuploadCheckImageButton";
 import { MORTGAGE_COMPANY_PAYEE_TYPE, mortgageCompanyNamesToSave } from "@/lib/mortgageCompaniesOnCheck";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
+import { endorsementOverrideAtGuide, type EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import { EndorsementOverride } from "@/lib/endorsementLayout";
 import { LossDraftDetailPanel } from "@/components/loss-draft/LossDraftDetailPanel";
 import { ArrowDownToLine, FileBarChart, Loader2 } from "lucide-react";
@@ -97,6 +98,7 @@ import { PartnerPaidOutBadge } from "@/components/check-review/PartnerPaidOutBad
 import { DepositStatusPanel } from "@/components/check-review/DepositStatusPanel";
 import { SignatureStatusPanel } from "@/components/check-review/SignatureStatusPanel";
 import { ReviewSettlementTab } from "@/components/check-review/ReviewSettlementTab";
+import { confirmDepositWithSharesOverCheck } from "@/lib/payments/depositShareWarning";
 import { PostHomeownerUpdateCard } from "@/components/homeowner-ledger/PostHomeownerUpdateCard";
 import { Share2, CalendarRange, Scale } from "lucide-react";
 import { CheckProjectScheduleTab } from "@/components/homeowner-ledger/CheckProjectScheduleTab";
@@ -704,6 +706,7 @@ export default function CheckCommandCenter() {
     setBulkRunning(true);
     const labels = new Map(checks.map((c) => [c.id, c.label]));
     try {
+      if (!(await confirmDepositWithSharesOverCheck(checks.map((c) => c.id)))) return;
       const summary = await depositChecksInSequence(
         checks,
         (checkId) => runCheckAltDepositClick(checkId, { apiBaseUrl: awsApiBaseUrl(), requireStepUp: requireBulkStepUp }),
@@ -2771,6 +2774,8 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
   
   const [frontFile, setFrontFile] = useState<File | null>(null);
   const [backFile, setBackFile] = useState<File | null>(null);
+  // Where the person put the endorsement box when cropping the back photo; the stamp follows it.
+  const [backGuideBox, setBackGuideBox] = useState<EndorsementPhotoGuideBox | null>(null);
   const [pendingCrop, setPendingCrop] = useState<{ file: File; side: "front" | "back" } | null>(null);
   const [claimId, setClaimId] = useState<string>("");
   const [claimSearch, setClaimSearch] = useState("");
@@ -2870,6 +2875,10 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
             back_image_deposit_path: null,
             endorsement_render_status: "idle",
             endorsement_render_meta: null,
+            // A new check has no saved placement yet, so the box position starts from the default.
+            ...(backPath && backGuideBox !== null
+              ? { endorsement_override: { ...endorsementOverrideAtGuide(null, backGuideBox) } }
+              : {}),
           })
           .eq("id", check.id);
         if (pathErr) throw new Error(pathErr.message);
@@ -2883,6 +2892,9 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
           back_image_deposit_path: null,
           endorsement_render_status: "idle",
           endorsement_render_meta: null,
+          ...(backPath && backGuideBox !== null
+            ? { endorsement_override: { ...endorsementOverrideAtGuide(null, backGuideBox) } }
+            : {}),
           claim_id: claimId || null,
           uploaded_by: user.id,
           ...(tenantId ? { tenant_id: tenantId } : {}),
@@ -2990,10 +3002,15 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
         open={!!pendingCrop}
         file={pendingCrop?.file ?? null}
         title={pendingCrop?.side === "back" ? "Crop back of check" : "Crop front of check"}
+        side={pendingCrop?.side}
+        movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped) => {
+        onConfirm={(cropped, placement) => {
           if (pendingCrop?.side === "front") setFrontFile(cropped);
-          else if (pendingCrop?.side === "back") setBackFile(cropped);
+          else if (pendingCrop?.side === "back") {
+            setBackFile(cropped);
+            setBackGuideBox(placement?.endorsementBox ?? null);
+          }
           setPendingCrop(null);
         }}
       />
@@ -3823,6 +3840,7 @@ function CheckDetailPanel({
     setDepositingWithCheckAlt(true);
     setDepositPhase("preparing");
     try {
+      if (!(await confirmDepositWithSharesOverCheck([checkId]))) return;
       const result = await runCheckAltDepositClick(checkId, {
         apiBaseUrl: awsApiBaseUrl(),
         requireStepUp,

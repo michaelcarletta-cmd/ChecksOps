@@ -418,7 +418,7 @@ test('PostgreSQL 16: SQL 195 through the executor: refused without SQL 97 and SQ
     t.skip('pg module is not installed');
     return;
   }
-  const fx = await releaseFixture(pg, 'pg-sql195-exec-', 64540, { extra: [SCHEMA] });
+  const fx = await releaseFixture(pg, 'pg-sql195-exec-', 64320, { extra: [SCHEMA] });
   const { admin, connectAs } = fx;
   try {
     const seen = [];

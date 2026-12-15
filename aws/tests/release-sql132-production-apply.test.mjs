@@ -249,7 +249,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-10-30
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql132-financial-totp-code-check-lockout-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql132-production-apply"\]/);
-  assert.match(rows, /sql128, sql129, sql130, sql131, sql132, sql133, sql134, sql135, sql136, sql137, sql138, sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195\)/);
+  assert.match(rows, /sql128, sql129, sql130, sql131, sql132, sql133, sql134, sql135, sql136, sql137, sql138, sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql132-executor.test.mjs', 'aws/tests/release-sql132-production-apply.test.mjs', 'aws/tests/sql132-financial-totp-lockout-pg.test.mjs']) {
@@ -324,8 +324,38 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       assert.equal(loginMfa.live_sha256, enroll.accepted_sha256, `${member}: the login MFA REPLACE started from the finding 8 bytes`);
       const sql177 = readJson('aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json').members[member];
       assert.deepEqual([sql177.live_sha256, sql177.previous_manifest], [loginMfa.accepted_sha256, 'aws/tests/fixtures/production-login-mfa-manifest-2026-11-06.json'], member);
-      assert.equal(plan.members[member].expected_live_sha256, loginMfa.accepted_sha256, `${member} expects the login MFA bytes live`);
-      assert.equal(plan.members[member].manifest, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json', member);
+      // The automatic check deposits opt-in API plan (2026-12-15, planning only) has since moved the row on again, from the
+      // SQL 177 bytes (which the thirteenth production rebuild, apply run 47387423274, put live); it names that plan's
+      // manifest, which chains back to the SQL 177 one. The hold on SQL 132 stays (asserted above).
+      const AUTO_OPTIN_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json';
+      const autoOptin = readJson(AUTO_OPTIN_MANIFEST).members[member];
+      assert.deepEqual([autoOptin.live_sha256, autoOptin.previous_manifest], [sql177.accepted_sha256, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json'], member);
+      // The automatic payout API plan (2026-12-15, planning only) supersedes the opt-in plan's bytes, which were never applied
+      // to production: the row still expects the SQL 177 bytes live and accepts that plan's bytes, naming its manifest, which
+      // names the opt-in plan as superseded and the same SQL 177 manifest as previous. The hold on SQL 132 stays.
+      const PAYOUT_API_MANIFEST = 'aws/tests/fixtures/production-check-auto-payout-api-manifest-2026-12-15.json';
+      const payoutApi = readJson(PAYOUT_API_MANIFEST).members[member];
+      assert.deepEqual(
+        [payoutApi.live_sha256, payoutApi.previous_manifest, payoutApi.supersedes_unapplied_manifest],
+        [autoOptin.live_sha256, autoOptin.previous_manifest, AUTO_OPTIN_MANIFEST],
+        member,
+      );
+      assert.notEqual(payoutApi.accepted_sha256, autoOptin.accepted_sha256, member);
+      // The automatic check deposit job plan (2026-12-15, planning only) supersedes the payout plan's bytes in turn, which
+      // were never applied to production either: the row still expects the SQL 177 bytes live and accepts that plan's bytes,
+      // naming its manifest, which names the payout plan as superseded and the same SQL 177 manifest as previous. The hold on
+      // SQL 132 stays.
+      const AUTO_DEPOSIT_JOB_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json';
+      const autoDepositJob = readJson(AUTO_DEPOSIT_JOB_MANIFEST).members[member];
+      assert.deepEqual(
+        [autoDepositJob.live_sha256, autoDepositJob.previous_manifest, autoDepositJob.supersedes_unapplied_manifest],
+        [payoutApi.live_sha256, payoutApi.previous_manifest, PAYOUT_API_MANIFEST],
+        member,
+      );
+      assert.notEqual(autoDepositJob.accepted_sha256, payoutApi.accepted_sha256, member);
+      assert.equal(plan.members[member].expected_live_sha256, sql177.accepted_sha256, `${member} expects the SQL 177 bytes live`);
+      assert.equal(plan.members[member].accepted_sha256, autoDepositJob.accepted_sha256, member);
+      assert.equal(plan.members[member].manifest, AUTO_DEPOSIT_JOB_MANIFEST, member);
     } else if (lockoutApplied[member]) {
       // The Check Alt business unit API plan (2026-12-04, planning only) has since moved the row on from the applied lockout
       // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.
@@ -408,7 +438,7 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
   assert.match(runbook, /APPLY_FINANCIAL_TOTP_LOCKOUT/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql132` \|/);
-  assert.match(oneShot, /`sql129`, `sql130`, `sql131`, `sql132`, `sql133`, `sql134`, `sql135`, `sql136`, `sql137`, `sql138`, `sql139`, `sql140`, `sql141`, `sql142`, `sql143`, `sql144`, `sql145`, `sql146`, `sql147`, `sql148`, `sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`\) \|/);
+  assert.match(oneShot, /`sql129`, `sql130`, `sql131`, `sql132`, `sql133`, `sql134`, `sql135`, `sql136`, `sql137`, `sql138`, `sql139`, `sql140`, `sql141`, `sql142`, `sql143`, `sql144`, `sql145`, `sql146`, `sql147`, `sql148`, `sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql132-financial-totp-code-check-lockout-production-apply\.mjs --inspect/);
 });
 

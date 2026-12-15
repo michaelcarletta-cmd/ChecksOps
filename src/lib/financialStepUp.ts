@@ -11,9 +11,17 @@
  * never authorization.
  */
 
+/**
+ * One check's authorization for the scheduled automatic deposit ("Code per check"): entered when a
+ * member pushes the check forward after review. Bound to a check like deposit.submit, but it is not
+ * a Check Alt login step-up: it is asked for every check and never saves a Deposit prompt.
+ */
+export const AUTO_DEPOSIT_CHECK_ACTION = "deposit.auto_authorize";
+
 export const CHECK_BOUND_ACTIONS = Object.freeze([
   "deposit.submit",
   "deposit.approve",
+  AUTO_DEPOSIT_CHECK_ACTION,
 ] as const);
 
 export type CheckBoundAction = (typeof CHECK_BOUND_ACTIONS)[number];
@@ -91,6 +99,8 @@ export const buildFinancialStepUpRequest = (input: {
 /**
  * The browser's per-login cache key. Check Alt actions share one key per
  * user (not per check or amount); other actions keep their own session key.
+ * The automatic-deposit code has a key of its own per check, so it never
+ * stands in for the Check Alt one (the server keeps them apart too).
  * The cache only saves a prompt: the server still decides.
  */
 export const stepUpCacheKey = (
@@ -99,6 +109,9 @@ export const stepUpCacheKey = (
   checkId: string | null,
 ): string | null => {
   if (!userId) return null;
+  if (actionKey === AUTO_DEPOSIT_CHECK_ACTION) {
+    return checkId ? `${userId}|auto_deposit|${checkId}` : null;
+  }
   if (isCheckBoundAction(actionKey)) {
     if (!checkId) return null;
     return `${userId}|checkalt|session`;

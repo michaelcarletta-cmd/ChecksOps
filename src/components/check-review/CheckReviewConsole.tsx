@@ -1,4 +1,3 @@
-import { CheckStakeholdersManager } from "@/components/disbursement/CheckStakeholdersManager";
 import { Fragment, memo, useState, useEffect, useRef, useCallback, useMemo } from "react";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +25,13 @@ import {
   Trash2, Plus, FileImage, Share2, ShieldAlert,
 } from "lucide-react";
 import { useCanMoveChecks } from "@/hooks/useCanMoveChecks";
+import { useAutoDepositOptin } from "@/hooks/useAutoDepositOptin";
+import { useStepUp } from "@/hooks/useStepUp";
+import {
+  autoDepositCodeOutcome,
+  autoDepositCodeStepUpRequest,
+  shouldAskAutoDepositCode,
+} from "@/lib/autoDepositCheckCode";
 import { DepositImageViewer } from "@/components/checks/DepositImageViewer";
 import { checkValidityWarning } from "@/lib/checkValidity";
 import { CashJobReviewLink } from "@/components/cash-jobs/CashJobReviewLink";
@@ -756,6 +762,12 @@ export function ReviewDecisionPanel({
     refetchOnWindowFocus: false,
   });
 
+  // Automatic deposits (owner 2026-12-15, "Code per check"): the opt-in of the check's own company.
+  // Off, or not readable (another company's check, route not live): nothing below changes.
+  const checkTenantId = ((check as { tenant_id?: string | null } | undefined)?.tenant_id) ?? null;
+  const { optin: autoDepositOptin } = useAutoDepositOptin(checkTenantId);
+  const { requireStepUp } = useStepUp();
+
   const [editing, setEditing] = useState(false);
   const [carrierName, setCarrierName] = useState("");
   const [checkNumber, setCheckNumber] = useState("");
@@ -951,7 +963,7 @@ export function ReviewDecisionPanel({
           message: err instanceof Error ? err.message : "Nothing was saved.",
         }))
         : { kind: "not_needed" as const };
-      return { ...result, secondLossDraft };
+      return { ...result, secondLossDraft, decidedPath: depositPath };
     },
     onSuccess: (data) => {
       formDirtyRef.current = false;
@@ -993,6 +1005,23 @@ export function ReviewDecisionPanel({
       qc.invalidateQueries({ queryKey: ["check-intake-items"] });
       qc.invalidateQueries({ queryKey: ["check-dashboard-counts"] });
       onComplete();
+      // The decision is saved and the check has moved; the code is asked for afterwards and never
+      // undoes it. Always asked (force): the server takes one code per check. A cancelled dialog
+      // or a refused code only means this check is not deposited automatically.
+      if (
+        checkTenantId
+        && shouldAskAutoDepositCode({
+          depositPath: data?.decidedPath,
+          newStage: data?.new_stage,
+          checkId,
+          checkTenantId,
+          optin: autoDepositOptin.data,
+        })
+      ) {
+        void requireStepUp(autoDepositCodeStepUpRequest(checkId, checkTenantId), { force: true })
+          .catch(() => false)
+          .then((accepted) => toast(autoDepositCodeOutcome(accepted)));
+      }
     },
     onError: (err) => {
       toast({ title: "Failed to save decision", description: err.message, variant: "destructive" });
@@ -1407,11 +1436,8 @@ export function ReviewDecisionPanel({
 
         <Separator />
 
-        {/* Owner 2026-12-14: add stakeholders and their fee in Review. */}
-        <div className="space-y-1">
-          <h4 className="text-xs font-medium text-muted-foreground tracking-wider">Stakeholders</h4>
-          <CheckStakeholdersManager checkIntakeItemId={checkId} />
-        </div>
+        {/* Owner 2026-12-15: stakeholders and their shares moved to the Claim Ledger (Settlement tab). */}
+        <p className="text-xs text-muted-foreground">Stakeholders are in the Claim Ledger, on the Settlement tab.</p>
 
         <Separator />
 

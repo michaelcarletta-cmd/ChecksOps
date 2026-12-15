@@ -25,6 +25,25 @@ export const FINANCIAL_CHECKALT_STEPUP_ACTIONS = Object.freeze([
   CHECKALT_APPROVE_ACTION,
 ]);
 /**
+ * Automatic check deposits (owner 2026-12-15: "Code per check"). A member of the check's company enters their own
+ * authenticator code for one check when they push it forward after review; the step-up endpoint records it under this
+ * action key with the check id and the server-derived amount. It is deliberately not one of
+ * FINANCIAL_CHECKALT_STEPUP_ACTIONS: a code entered for the Deposit button never authorizes the scheduled job, and this
+ * one never counts as a button step-up.
+ */
+export const AUTO_DEPOSIT_CHECK_TOTP_ACTION = 'deposit.auto_authorize';
+/** The only automation the submit accepts, and only as a handler argument a scheduled job passes (never from a request). */
+export const AUTO_DEPOSIT_AUTOMATION_KIND = 'auto_deposit';
+export const isAutoDepositAutomation = (automation) => (
+  automation !== null && typeof automation === 'object' && !Array.isArray(automation)
+  && automation.kind === AUTO_DEPOSIT_AUTOMATION_KIND
+);
+export const AUTO_DEPOSIT_OPTIN_SQL = 'SELECT public.aws_tenant_auto_deposit_optin($1::uuid) AS enabled';
+export const ERROR_AUTO_DEPOSIT_NOT_OPTED_IN = 'not_opted_in';
+export const ERROR_CHECK_NOT_AUTHORIZED = 'check_not_authorized';
+export const ERROR_CHECK_AUTHORIZATION_AMOUNT_CHANGED = 'check_authorization_amount_changed';
+
+/**
  * Removed feature: Check Alt dual control (second-person approval) no longer
  * authorizes anything. Rows with this action_key are never read. The constant
  * stays exported only so a live checkalt-dual-control.mjs that still imports
@@ -106,6 +125,56 @@ export async function loadSessionCheckAltStepUp(client, { userId, tenantId, logi
 }
 
 /**
+ * The newest per-check authorization for one check: a row the server wrote after a verified app TOTP
+ * (insertAppStepUpLog; SQL 97 lets only the server write it, SQL 106 makes it append-only) under
+ * AUTO_DEPOSIT_CHECK_TOTP_ACTION, for the check's tenant and this check id. With userId, only that user's rows.
+ * Unlike the button's step-up it has no 15-minute window and no login binding: payees may take days to sign. It is
+ * bound to the check and its amount instead (authorizeAutoDepositAutomation).
+ */
+export async function loadAutoDepositCheckAuthorization(client, { tenantId, checkId, userId = null } = {}) {
+  if (!tenantId || !checkId) return null;
+  return (await client.query(
+    `SELECT id, user_id, tenant_id, action_key, metadata, created_at
+     FROM public.financial_stepup_log
+     WHERE tenant_id = $1::uuid
+       AND action_key = $2
+       AND succeeded IS TRUE
+       AND factor_type = 'totp'
+       AND (metadata->>'source') = 'app_financial_totp'
+       AND (metadata->>'check_id') = $3
+       AND ($4::uuid IS NULL OR user_id = $4::uuid)
+     ORDER BY created_at DESC, id DESC
+     LIMIT 1`,
+    [tenantId, AUTO_DEPOSIT_CHECK_TOTP_ACTION, String(checkId), userId || null],
+  )).rows[0] || null;
+}
+
+/** The amount a per-check authorization row was entered for, in integer cents, or null. */
+export const autoDepositAuthorizedCents = (row) => {
+  const raw = row?.metadata?.amount_cents;
+  if (typeof raw !== 'number' && typeof raw !== 'string') return null;
+  const cents = Number(raw);
+  return Number.isInteger(cents) && cents > 0 ? cents : null;
+};
+
+/**
+ * What stands in for the caller's fresh step-up when the scheduled auto-deposit job submits: the company's opt-in is on
+ * (SQL 195's reader) AND this user's newest per-check code is for this check at the check's current server amount (a
+ * changed amount voids the code). Membership of the check's tenant is checked by the caller, as for every submit.
+ */
+export async function authorizeAutoDepositAutomation(client, { userId, check, amountCents } = {}) {
+  if (!userId || !check?.id || !check.tenant_id) return { ok: false, error: ERROR_CHECK_NOT_AUTHORIZED };
+  const optedIn = (await client.query(AUTO_DEPOSIT_OPTIN_SQL, [check.tenant_id])).rows[0]?.enabled === true;
+  if (!optedIn) return { ok: false, error: ERROR_AUTO_DEPOSIT_NOT_OPTED_IN };
+  const row = await loadAutoDepositCheckAuthorization(client, { tenantId: check.tenant_id, checkId: check.id, userId });
+  if (!row || String(row.user_id) !== String(userId)) return { ok: false, error: ERROR_CHECK_NOT_AUTHORIZED };
+  if (!Number.isInteger(amountCents) || autoDepositAuthorizedCents(row) !== amountCents) {
+    return { ok: false, error: ERROR_CHECK_AUTHORIZATION_AMOUNT_CHANGED };
+  }
+  return { ok: true, row };
+}
+
+/**
  * Owner policy: every member of the tenant is a user with the same rights; partners and other tenants do not act.
  * `roles` holds one entry per tenant_users row of the caller for the check's
  * tenant (loadCheckAltTenantRoles); any row allows, whatever the role value.
@@ -165,9 +234,13 @@ export async function authorizeCheckAltProduction({
   memberships,
   check,
   requireStepUp = true,
+  automation = null,
 } = {}) {
   const userId = mapping?.application_user_id;
   if (!userId) return denyCheckAltAuthz('identity_required', { statusCode: 401 });
+  // Anything other than no automation or the one known kind is refused, never read as "no step-up needed".
+  const automated = isAutoDepositAutomation(automation);
+  if (automation != null && !automated) return denyCheckAltAuthz('automation_unsupported');
   const ownership = membershipForTenant(memberships, check?.tenant_id);
   if (!check?.id || !check.tenant_id || !ownership) {
     return denyCheckAltAuthz('cross_tenant_denied', {
@@ -189,7 +262,17 @@ export async function authorizeCheckAltProduction({
   // never substitutes for it.
   let totpOk = false;
   let totpRow = null;
-  if (requireStepUp) {
+  let automationError = null;
+  if (requireStepUp && automated) {
+    // The scheduled auto-deposit job: no one is signed in, so the per-check code and the company's opt-in stand in
+    // for the fresh step-up. Read only for a member; a non-member is refused below whatever the log holds.
+    if (roleAllowsCheckAlt(roles)) {
+      const authority = await authorizeAutoDepositAutomation(client, { userId, check, amountCents });
+      totpOk = authority.ok === true;
+      totpRow = authority.row || null;
+      automationError = authority.ok ? null : authority.error;
+    }
+  } else if (requireStepUp) {
     totpRow = await loadSessionCheckAltStepUp(client, {
       userId,
       tenantId: check.tenant_id,
@@ -209,7 +292,9 @@ export async function authorizeCheckAltProduction({
       : !evaluation.stepUpOk
         ? 'step_up_required'
         : 'production_execution_blocked';
-    return denyCheckAltAuthz(error, {
+    // The job has no one to ask for a code: it reports why the opt-in or the per-check code did not hold.
+    const jobError = automated && error === 'step_up_required' ? (automationError || ERROR_CHECK_NOT_AUTHORIZED) : error;
+    return denyCheckAltAuthz(jobError, {
       evaluation,
       tenantRole: ownership.role,
     });

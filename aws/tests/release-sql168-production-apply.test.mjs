@@ -213,7 +213,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-11-16
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql168-mortgage-desk-same-agent-new-check-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql168-production-apply"\]/);
-  assert.match(rows, /sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195\)/);
+  assert.match(rows, /sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql168-executor.test.mjs', 'aws/tests/release-sql168-production-apply.test.mjs', 'aws/tests/sql168-mortgage-desk-same-agent-new-check-pg.test.mjs']) {
@@ -257,16 +257,16 @@ test('order: no predecessor; two new SECURITY DEFINER functions with their ACL a
   // bytes justify the two triggers by name (192), so its production REPLACE follows SQL 168's production record. SQL 168
   // is recorded live in production by its record-and-retire change (SSM 6781f116, 2026-11-16), so the validator is no longer
   // held; in staging it is live too (staging-sql-live.json). Production run 43966510078 applied those bytes; since the SQL 176
-  // validator plan (2026-12-03) the validator's row waits on SQL 176 instead (on SQL 180 since the SQL 180 validator plan, 2026-12-06; on SQL 187 since the SQL 187 validator plan, 2026-12-08),
+  // validator plan (2026-12-03) the validator's row waits on SQL 176 instead (on SQL 180 since the SQL 180 validator plan, 2026-12-06; on SQL 187 since the SQL 187 validator plan, 2026-12-08; on SQL 195 since the SQL 195 validator plan, 2026-12-15),
   // and nothing waits on SQL 168.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL168_FILE]?.verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL168_FILE].evidence.includes('6781f116-8801-4164-a110-80ccbcb8f437'));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL168_FILE), []);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/187_partner_api_connections.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL168_FILE].verified_live, true);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 199;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
   for (const [table, name] of TRIGGERS) {
     assert.match(validator, new RegExp(`table: '${table.replace(/^public\./, '')}',\\n\\s+trigger: '${name}',\\n\\s+functionName: 'aws_mortgage_desk_route_same_agent_trigger'`));
   }
@@ -293,7 +293,7 @@ test('order: no predecessor; two new SECURITY DEFINER functions with their ACL a
   assert.match(runbook, /\*\*Production inspect \(2026-11-16\)\.\*\* Read-only `--inspect` through SSM `64f2c1ff-e883-47b9-b50b-cf2a11b0a7f2`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql168` \|/);
-  assert.match(oneShot, /`sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`\) \|/);
+  assert.match(oneShot, /`sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql168-mortgage-desk-same-agent-new-check-production-apply\.mjs --inspect/);
 });
 

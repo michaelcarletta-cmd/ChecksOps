@@ -14,7 +14,7 @@
  *     bypass inventory and the test lists;
  *   - predecessor SQL 176, whose five push trigger functions the file replaces in place (supersedes SQL 176); three
  *     invoker helpers and one new trigger function with its trigger on moov_invoices; the overlay plan held only the DB
- *     validator on it (on SQL 187 since the SQL 187 validator plan, 2026-12-08); the runbook, one-shot doc and README name it;
+ *     validator on it (on SQL 187 since the SQL 187 validator plan, 2026-12-08, and on SQL 195 since the SQL 195 one, 2026-12-15); the runbook, one-shot doc and README name it;
  *   - the pending (pre-authorization) pin refuses before connecting; the committed pin allows only the manifest bound
  *     to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
  *     and refuses with execute false, another live hash, another staging reference or a wrong phrase; the CLI spends no
@@ -239,7 +239,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-05
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql180-push-notification-names-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql180-production-apply"\]/);
-  assert.match(rows, /sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195\)/);
+  assert.match(rows, /sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql180-executor.test.mjs', 'aws/tests/release-sql180-production-apply.test.mjs', 'aws/tests/sql180-push-notification-names-pg.test.mjs']) {
@@ -286,15 +286,15 @@ test('order: predecessor SQL 176, whose five push trigger functions are replaced
   }
   // Only the DB validator waited on SQL 180 (2026-12-06, owner "Yes start fix"): its bytes justify the trigger on moov_invoices
   // by name (198); SQL 180 is recorded live in production (#2210) and in staging (staging-sql-live.json). Since the SQL 187
-  // validator plan (2026-12-08) the validator's row waits on SQL 187 instead (199), and nothing waits on SQL 180.
+  // validator plan (2026-12-08) the validator's row waits on SQL 187 instead (199; on SQL 195 since the SQL 195 validator plan, 2026-12-15, 200), and nothing waits on SQL 180.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL180_FILE]?.verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL180_FILE].evidence.includes('e3ec5056-58fd-49a7-b085-6534de0e63ac'));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL180_FILE), []);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/187_partner_api_connections.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL180_FILE].verified_live, true);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 199;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
   assert.match(validator, /table: 'moov_invoices',\n\s+trigger: 'aws_push_invoice_paid',\n\s+functionName: 'aws_push_on_invoice_paid'/);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'NAME_PUSH_NOTIFICATIONS']) {
@@ -306,7 +306,7 @@ test('order: predecessor SQL 176, whose five push trigger functions are replaced
   assert.match(runbook, /\*\*The apply output was not returned whole\.\*\* /);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql180` \|/);
-  assert.match(oneShot, /`sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`\) \|/);
+  assert.match(oneShot, /`sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql180-push-notification-names-production-apply\.mjs --inspect/);
 });
 

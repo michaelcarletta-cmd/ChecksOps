@@ -492,9 +492,15 @@ export const STAGING_WAVE1 = Object.freeze({
   // apply"): SQL 195, the per-company auto-deposit opt-in. Read at main 9d601c6e after executor inspect run 49542482499 and
   // deploy run 49543066506: already_applied false, precondition_failures [], prerequisites_missing [], predecessors
   // { sql97: true, sql106: true }. Equal to the derived pre-state (every object of the file absent).
-  // Applied by run 49550379507 (pin commit c3346c43, executor deploy run 49549614746 at main c3346c43 after inspect run 49548784031;
-  // receipt before 6d0b0b30..., after 76c69553... = intended; read-live run 49551191094 already_applied true).
+  // Applied by run 49550379507 (job 152562735683, pin commit 410cf4aa, at main c3346c43; receipt before 6d0b0b30...,
+  // after 76c69553... = intended, release_sql_inspect prerequisites_missing [], the trigger intended; no post-apply
+  // read-live run). Recorded with the SQL 195 validator plan (2026-12-15), which needs SQL 195's staging record.
   sql195: Object.freeze({ wave: 87, approved: '2026-12-15', run: '49543936734', live: '6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce', apply_run: '49550379507' }),
+  // Wave 88 (owner approved 2026-12-15: "Then apply SQL 196 to staging", and "yes" to merging the SQL 196 staging pin PR when
+  // it is green): SQL 196, automatic stakeholder payouts for one check. Read at main 543d6742 after executor inspect run
+  // 49576447649 and deploy run 49577387028: already_applied false, precondition_failures [], prerequisites_missing [],
+  // predecessors { sql97: true, sql106: true }. Equal to the derived pre-state (every object of the file absent).
+  sql196: Object.freeze({ wave: 88, approved: '2026-12-15', run: '49578297310', live: '3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -506,7 +512,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-87 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-88 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */

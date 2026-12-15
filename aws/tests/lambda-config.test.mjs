@@ -61,7 +61,7 @@ test('lambda-config is a registered deployment type and the component carries th
 });
 
 const PARTNER_WEBHOOK_KEYS = ['AWS_PARTNER_WEBHOOK_ENVIRONMENT', 'AWS_PARTNER_WEBHOOK_SENDER_ENABLED'];
-// Staging's section records the auto-deposit dry run flag apply (run 49445452196) and lists no change: the next one
+// Staging's section records the endorsement auto-advance flag apply (run 49673578343) and lists no change: the next one
 // starts from a fresh inspect.
 const assertStagingStartsTheNextChangeEmpty = () => {
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
@@ -182,7 +182,7 @@ test('the committed plan keeps the dead credential-key removals (runs 3965802303
     assert.equal(row.inspect.live_revision_id, want.revision);
     assert.equal(row.inspect.live_variable_count, want.count);
     // The earlier changes stay in history, oldest first.
-    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934']);
+    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001', '49445452196', '49611429093', '49646007170', '49661153022'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934']);
     assert.equal(row.applied.run_id, want.run);
     assert.equal(row.applied.main_commit, 'fdde89459b5fb3a6669427677141ce955eaa9aac');
     assert.equal(row.applied.state, 'VERIFIED');
@@ -258,7 +258,7 @@ test('the committed plan records the production onboarding keys config (run 4110
   // Both values are production KMS key ARNs, never a staging key.
   for (const arn of [documents, pii]) assert.match(arn, /^arn:aws:kms:us-east-1:806168576068:key\/[0-9a-f-]{36}$/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  // (Staging's section records the endorsement auto-advance flag, apply 49673578343, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -291,7 +291,7 @@ test('the committed plan records production sends on (run 41953736410); producti
   const sendSource = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/production/moov-send.mjs'), 'utf8');
   assert.match(sendSource, /export const sendPostEnabled = \(\) => transferPostEnabled\(\) && flagTrue\('AWS_MOOV_SEND_POST_ENABLED'\);/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  // (Staging's section records the endorsement auto-advance flag, apply 49673578343, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -834,7 +834,7 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
-  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  // (Staging's section records the endorsement auto-advance flag, apply 49673578343, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -903,7 +903,7 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.match(apns, /production: 'checksops\/production\/apns'/);
   // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
   for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  // (Staging's section records the endorsement auto-advance flag, apply 49673578343, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -913,7 +913,7 @@ test('the committed plan records the partner webhook sender flags on in staging 
   const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[5] };
   assert.deepEqual(Object.keys(raw.environments.staging.history[5]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.equal(raw.environments.staging.history.length, 6);
+  assert.equal(raw.environments.staging.history.length, 10);
   assert.equal(row.inspect.run_id, '48411665091');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48411665091');
   assert.equal(row.inspect.main_commit, '338e3d1ef7f1f4a1b3852f899cc39b937c0d9063');
@@ -975,17 +975,15 @@ test('the committed plan records the partner webhook sender flags on in staging 
   assert.deepEqual(Object.keys(production.applied.applied_change.set), PARTNER_WEBHOOK_KEYS);
 });
 
-test('the committed plan records the auto-deposit dry run flag on in staging (inspect 49440808476, apply 49445452196) and starts the next change empty', () => {
+test('the committed plan records the auto-deposit dry run flag on in staging (inspect 49440808476, apply 49445452196); staging keeps it in history', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
-  const section = loadConfigPlan(REPO_ROOT, 'staging');
-  const row = raw.environments.staging;
-  assert.equal(section.status, 'applied');
+  // The auto-payout dry run flag plan (inspect 49607748729) moved it into history[6] verbatim.
+  const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[6] };
+  assert.deepEqual(Object.keys(raw.environments.staging.history[6]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
   assert.doesNotMatch('AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(row.history.length, 6);
-  assert.equal(row.history[5].applied.run_id, '48415859001');
+  assert.equal(raw.environments.staging.history.length, 10);
+  assert.equal(raw.environments.staging.history[5].applied.run_id, '48415859001');
   assert.equal(row.inspect.run_id, '49440808476');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49440808476');
   assert.equal(row.inspect.main_commit, 'e1ca97d5f84720bfd3282eb728e13240c2d6def8');
@@ -1034,6 +1032,291 @@ test('the committed plan records the auto-deposit dry run flag on in staging (in
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
   // Production's section does not list the key.
   assert.equal(raw.environments.production.set.AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED, undefined);
+});
+
+test('the committed plan records the auto-payout dry run flag on in staging (inspect 49607748729, apply 49611429093); staging keeps it in history', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  // The automatic check deposit flag plan (inspect 49635660460) moved it into history[7] verbatim.
+  const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[7] };
+  assert.deepEqual(Object.keys(raw.environments.staging.history[7]), ['inspect', 'applied']);
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.doesNotMatch('AWS_AUTO_PAYOUT_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  assert.equal(raw.environments.staging.history.length, 10);
+  assert.equal(raw.environments.staging.history[6].applied.run_id, '49445452196');
+  assert.equal(row.inspect.run_id, '49607748729');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49607748729');
+  assert.equal(row.inspect.main_commit, 'a1a9bfb97935734f20227ed18b17c08a02d61518');
+  assert.equal(row.inspect.live_revision_id, 'f1d5a6ed-7710-4433-9f5a-cff26da51364');
+  assert.equal(row.inspect.live_configuration_sha256, 'e5ccbc0b2dcbe07e4404df812dc70ea5ca43f1f77cc2cd91dfe497b21b417ce4');
+  assert.equal(row.inspect.live_variable_count, 49);
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '49611429093');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49611429093');
+  assert.equal(row.applied.main_commit, 'c34b839b011b67b66e27bbf8dfbcd64fe8fad31e');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '6fc296fe-f163-4a62-a244-268e90520fe4');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '111bed35e516c0950a8b539870526112d67705c95edbc1ce27df8a38940ed406');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-15T18:10:08.119Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, 'eab197c0e69070602f35badb6c1fe66266a97c390449eb7f3423f3b66622cc1a');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  // The owner's phrase came after the plan was written: the inspect notes keep what was true then, the apply notes say so.
+  for (const evidence of ['Yes to merging the flag plan Pr and APPLY API CONFIGURATION TO STAGING', 'given after the plan was written', '#2443', 'c34b839', '7c09576', '49611263095', '152780927834', '152781529238', 'github-staging-config-49611429093', 'ba131080936b3c3de8ecd412a31ceddbaf885471304ec7908680c8bb1c747e4e', 'ced83e66-4f24-4bff-8cde-2d22b46508e4', '50 variables', 'has not yet been seen to run with the flag on', '18:30 UTC', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  for (const evidence of ['Then deploy the practice-mode job to staging', 'CREATE AUTO PAYOUT DRY RUN SCHEDULE IN STAGING', 'The owner has not yet given the apply phrase APPLY API CONFIGURATION TO STAGING', 'the apply waits for it', '152768304085', 'PENDING_PLAN', '49606788394', '49607252640', 'ops/auto-payout-dry-run-schedule.md', 'auto_payout_dry_run_disabled', 'READ ONLY', 'aws_auto_payouts_claim', 'does not trace', 'platform-owner actor', '2eff5f1a-929d-4ce3-9a8b-cd96b98df42a', 'cron(0/30 * * * ? *)', 'Planning only until applied', 'Not verified by this record', 'Production is not touched', 'Rollback', 'history[6]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The live package is the one the twenty-fifth staging rebuild put live (its plan section's candidate ZIP and its
+  // apply's after state; a Lambda CodeSha256 is the base64 of the package's SHA-256).
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const twentyFifth = [rebuild, ...rebuild.history].find((entry) => entry.inspect?.run_id === '49603094722');
+  assert.equal(Buffer.from(row.inspect.live_code_sha256, 'base64').toString('hex'), twentyFifth.inspect.candidate_zip_sha256);
+  assert.equal(twentyFifth.added['auto-payout-dry-run.mjs'].length, 64);
+  // The switch the job reads: only the exact string "true" turns it on.
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/auto-payout-dry-run.mjs'), 'utf8');
+  assert.match(source, /export const autoPayoutDryRunEnabled = \(\) => process\.env\.AWS_AUTO_PAYOUT_DRY_RUN_ENABLED === 'true';/);
+  assert.match(source, /if \(!autoPayoutDryRunEnabled\(\)\) return refused\(403, 'auto_payout_dry_run_disabled'\);/);
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'true' } });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'true', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+  // Production's section does not list the key.
+  assert.equal(raw.environments.production.set.AWS_AUTO_PAYOUT_DRY_RUN_ENABLED, undefined);
+});
+
+test('the committed plan records the automatic check deposit flag on in staging (inspect 49635660460, apply 49646007170); staging keeps it in history', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  // The automatic payout flag plan (inspect 49651649489) moved it into history[8] verbatim.
+  const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[8] };
+  assert.deepEqual(Object.keys(raw.environments.staging.history[8]), ['inspect', 'applied']);
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.doesNotMatch('AWS_AUTO_DEPOSIT_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  assert.equal(raw.environments.staging.history.length, 10);
+  assert.equal(raw.environments.staging.history[7].applied.run_id, '49611429093');
+  assert.equal(row.inspect.run_id, '49635660460');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49635660460');
+  assert.equal(row.inspect.main_commit, '5a6b86f24ea2d595005263237ecb3ebbb4cfd9bc');
+  assert.equal(row.inspect.live_revision_id, '4d147efd-bf9b-4d67-b94c-58f8fedecd86');
+  assert.equal(row.inspect.live_configuration_sha256, 'e291e0c36f456029d93aeb9c10f51cd4360ad42c2c9e668f5f02bac3cd14bb56');
+  assert.equal(row.inspect.live_variable_count, 50);
+  // One more variable than nothing: the previous section's apply left 50, and this key is not among them.
+  assert.notEqual(row.inspect.live_configuration_sha256, raw.environments.staging.history[7].applied.configuration_sha256_after);
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '49646007170');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49646007170');
+  assert.equal(row.applied.main_commit, '3891611eabc8c4f915f40a752b7dd299269852c4');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '5419df5c-b98c-4caf-91d4-3e8a8f195832');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'e3ca01c973d3fe9816f4fe50c11b10239359d3b21394b9561b469a955c6a2fc4');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-15T20:59:50.270Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_AUTO_DEPOSIT_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, 'e96114e8fbc2b1fa0c7311a92b29e06584d5e44973b7ba5e43742d4df9a7d9a1');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO STAGING" and "Yes, merge the switch plan and record PRs when green"', '#2451', '3891611', '44723df', '49645868792', '152905070594', '152905575925', 'github-staging-config-49646007170', 'f3607f2e6fda4960d8d3c58689ea8d4e10f4c24d71872326a1551998b14082d5', '297bb11e-8406-4379-9e4f-1bbad2da1252', '51 variables', 'at most one per run', 'The kill switches are this flag and pausing the schedule', 'not_opted_in', 'was not read for this record', 'ops/auto-deposit-schedule.md step 4', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  for (const evidence of ['Then build the switch and timer for the auto-deposit job', 'the apply phrase "APPLY API CONFIGURATION TO STAGING"', 'Yes, merge the switch plan and record PRs when green', 'CREATE AUTO DEPOSIT SCHEDULE IN STAGING', '152868499131', 'PENDING_PLAN', '49634774076', '49639336154', '152881643104', 'ops/auto-deposit-schedule.md', 'This is not a practice job', 'submits check deposits with no person pressing the Deposit button', 'opt-in is on (SQL 195)', 'deposit.auto_authorize', 'at most one submit that reached the provider per run', 'provider sandbox', 'two kill switches', 'auto_deposit_disabled', 'does not trace', '2eff5f1a-929d-4ce3-9a8b-cd96b98df42a', 'cron(0/10 * * * ? *)', 'Planning only until applied', 'Not verified by this record', 'not yet recorded on main', 'Production is not touched', 'Rollback', 'history[7]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The live package is the one the twenty-sixth staging rebuild put live (its plan section's candidate ZIP and its
+  // apply's after state; a Lambda CodeSha256 is the base64 of the package's SHA-256), and it carries the job.
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const twentySixth = [rebuild, ...rebuild.history].find((entry) => entry.inspect?.run_id === '49629913566');
+  assert.equal(Buffer.from(row.inspect.live_code_sha256, 'base64').toString('hex'), twentySixth.inspect.candidate_zip_sha256);
+  assert.equal(row.inspect.live_code_sha256, twentySixth.applied.code_sha256_after);
+  assert.equal(row.inspect.live_revision_id, twentySixth.applied.revision_id_after);
+  assert.equal(twentySixth.applied.run_id, '49634774076');
+  assert.equal(twentySixth.added['auto-deposit.mjs'].length, 64);
+  // The switch the job reads: only "true" (trimmed, any letter case) turns it on; off answers 403 before anything else.
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/auto-deposit.mjs'), 'utf8');
+  assert.match(source, /export const autoDepositEnabled = \(\) => \(\n  String\(process\.env\.AWS_AUTO_DEPOSIT_ENABLED \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'true'\n\);/);
+  assert.match(source, /if \(!autoDepositEnabled\(\)\) return refused\(403, 'auto_deposit_disabled'\);/);
+  // The runbook names this flag as its own step and as one of the two kill switches.
+  const runbook = fs.readFileSync(path.join(REPO_ROOT, 'ops/auto-deposit-schedule.md'), 'utf8');
+  assert.match(runbook, /4\. \*\*The flag\*\*: `AWS_AUTO_DEPOSIT_ENABLED=true` on `checksops-staging-api`/);
+  assert.ok(runbook.includes('### The two kill switches'));
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'true', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_AUTO_DEPOSIT_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_AUTO_DEPOSIT_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+  // Production's section does not list the key.
+  assert.equal(raw.environments.production.set.AWS_AUTO_DEPOSIT_ENABLED, undefined);
+  assert.equal(raw.environments.production.unset.AWS_AUTO_DEPOSIT_ENABLED, undefined);
+});
+
+test('the committed plan records the automatic payout flag on in staging (inspect 49651649489, apply 49661153022); staging keeps it in history', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  // The endorsement auto-advance flag plan (inspect 49669505619) moved it into history[9] verbatim.
+  const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[9] };
+  assert.deepEqual(Object.keys(raw.environments.staging.history[9]), ['inspect', 'applied']);
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.doesNotMatch('AWS_AUTO_PAYOUT_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  assert.equal(raw.environments.staging.history.length, 10);
+  assert.equal(raw.environments.staging.history[8].applied.run_id, '49646007170');
+  assert.equal(row.inspect.run_id, '49651649489');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49651649489');
+  assert.equal(row.inspect.main_commit, 'ddea20f0fff772d9ae94eeb5a8c4270226b4a299');
+  assert.equal(row.inspect.live_revision_id, '7e3ee9cb-daab-45a3-8999-596c19bf0285');
+  assert.equal(row.inspect.live_configuration_sha256, '30eba6a39c8bd87e2c275b9c5f205674b6d21aaa43b80ef39367b9427957b150');
+  assert.equal(row.inspect.live_variable_count, 51);
+  // Not the configuration the previous section's apply left: a full-package rebuild ran in between.
+  assert.notEqual(row.inspect.live_configuration_sha256, raw.environments.staging.history[8].applied.configuration_sha256_after);
+  assert.notEqual(row.inspect.live_revision_id, raw.environments.staging.history[8].applied.revision_id_after);
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '49661153022');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49661153022');
+  assert.equal(row.applied.main_commit, 'd8d1219c23552f09876398f800abe61081e9917f');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '04dfb66d-ca30-46b8-840a-b15a4e71fbee');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-15T22:16:31.093Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_AUTO_PAYOUT_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, 'bf63b988ea607070b03d7d06ce10983463d4cf13cb9356c6ab5621d2096daf42');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"Yes, build the timer and switch for the auto payout job"', '"Yes" when asked whether to merge the switch plan and record PRs when green', 'the phrase "APPLY API CONFIGURATION TO STAGING" for this change', '#2457', 'd8d1219', 'bcbb05e', '49661023465', '152959372011', '152959809529', 'github-staging-config-49661153022', '3c61d525e156f29fe217ebb8c13eca12253b57bb1d76f1eae764613e2b014635', 'e99132e8-17b5-4e7d-a356-2756d86b29fa', '52 variables', 'this one pays', 'at most one check', 'The kill switches are this flag and pausing the schedule', 'Reported, not read for this record', '49658717353', 'cron(5/10 * * * ? *)', 'ChecksOpsStagingAutoPayoutScheduleDeploy', 'no run of the job with the flag on was read', 'ops/auto-payout-schedule.md step 4', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  for (const evidence of ['Yes, build the timer and switch for the auto payout job', 'and "Yes" when asked whether to merge the switch plan and record PRs when green', 'The owner gave the apply phrase APPLY API CONFIGURATION TO STAGING for this change on 2026-12-15', 'the apply waits for this plan to merge', '152925796749', 'PENDING_PLAN', '49651323633', 'This is not the practice job', 'this one pays', 'claims at most one check', 'SQL 196', 'One check claimed and one payment that reached the provider per run', 'sandbox send', 'ambiguous_execution_mode', 'The flag alone runs nothing', 'no schedule for the live job existed on main when this plan was written', 'auto_payout_disabled', 'does not trace', 'Planning only until applied', 'Not verified by this record', 'Production is not touched', 'Rollback', 'history[8]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The live package is the candidate of the twenty-seventh staging rebuild section (a Lambda CodeSha256 is the base64 of
+  // the package's SHA-256), which carries the job; once that section's apply is recorded, its after state is this one.
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const twentySeventh = [rebuild, ...rebuild.history].find((entry) => entry.inspect?.run_id === '49648041013');
+  assert.equal(Buffer.from(row.inspect.live_code_sha256, 'base64').toString('hex'), twentySeventh.inspect.candidate_zip_sha256);
+  assert.equal(twentySeventh.added['auto-payout.mjs'].length, 64);
+  if (twentySeventh.applied) {
+    assert.equal(twentySeventh.applied.run_id, '49651323633');
+    assert.equal(twentySeventh.applied.code_sha256_after, row.inspect.live_code_sha256);
+    assert.equal(twentySeventh.applied.revision_id_after, row.inspect.live_revision_id);
+  }
+  // The switch the job reads: only the exact string "true" turns it on; off answers 403 before anything else.
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/auto-payout.mjs'), 'utf8');
+  assert.match(source, /export const autoPayoutEnabled = \(\) => process\.env\.AWS_AUTO_PAYOUT_ENABLED === 'true';/);
+  assert.match(source, /if \(!autoPayoutEnabled\(\)\) return refused\(403, 'auto_payout_disabled'\);/);
+  assert.match(source, /if \(mode === 'ambiguous'\) return refused\(409, 'ambiguous_execution_mode'\);/);
+  assert.match(source, /if \(!mode\) return refused\(403, 'auto_payout_no_execution_mode'\);/);
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_AUTO_DEPOSIT_ENABLED: 'true', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_AUTO_PAYOUT_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_AUTO_PAYOUT_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+  // Production's section does not list the key.
+  assert.equal(raw.environments.production.set.AWS_AUTO_PAYOUT_ENABLED, undefined);
+  assert.equal(raw.environments.production.unset.AWS_AUTO_PAYOUT_ENABLED, undefined);
+});
+
+test('the committed plan records the endorsement auto-advance flag on in staging (inspect 49669505619, apply 49673578343) and starts the next change empty', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'staging');
+  const row = raw.environments.staging;
+  assert.equal(section.status, 'applied');
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.deepEqual(section.set, {});
+  assert.deepEqual(section.unset, {});
+  assert.doesNotMatch('AWS_ENDORSEMENT_AUTO_ADVANCE', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  assert.equal(row.history.length, 10);
+  assert.equal(row.history[9].applied.run_id, '49661153022');
+  assert.equal(row.inspect.run_id, '49669505619');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49669505619');
+  assert.equal(row.inspect.main_commit, '4cbf37bc8410c943a259fda29e9c631d41542d32');
+  assert.equal(row.inspect.live_variable_count, 52);
+  // The live state is the one the previous section's apply left: nothing moved in between.
+  assert.equal(row.inspect.live_revision_id, row.history[9].applied.revision_id_after);
+  assert.equal(row.inspect.live_configuration_sha256, row.history[9].applied.configuration_sha256_after);
+  assert.equal(row.inspect.live_code_sha256, row.history[9].applied.code_sha256);
+  assert.equal(row.inspect.live_revision_id, '04dfb66d-ca30-46b8-840a-b15a4e71fbee');
+  assert.equal(row.inspect.live_configuration_sha256, '1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267');
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '49673578343');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49673578343');
+  assert.equal(row.applied.main_commit, '11c26450f0e155033a2a863a44439036d582c005');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '1b412dcd-d60f-43bf-ae1a-103c21122c08');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'ce5d249748afa279f412294ef630a1c927ee225bfe36f292f1578a052b6b552b');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-15T23:25:49.459Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_ENDORSEMENT_AUTO_ADVANCE: { from: null, to: 'true' } }, unset: {} });
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '5aea57c4f08f1a3280fd81ad894bac2d31eea56469b25552b5a58c940d81152f');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"Yes" when asked whether to open the plan', '"Yes merge it when green, APPLY API CONFIGURATION TO STAGING"', '#2461', '11c2645', '2424e78', '49673464670', '153003487504', '153003889909', 'github-staging-config-49673578343', '27585d794e0dee664967da5adf244bae80dc32ccba1de99f3af1df35db5e3b21', 'e5f31b61-8ade-438f-9064-6b0be0879727', '53 variables', 'for every company on staging', 'deposits nothing and pays nothing', 'does not move a check that finished signing while the flag was off', 'Reported by the owner, not read for this record', 'the owner does not want that changed', 'it has not happened yet', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  for (const evidence of ['"I created a new check and sent it out in staging. Check that it works"', '"Yes" when asked whether to open this plan', 'The owner approved merging this plan and gave the apply phrase for it on 2026-12-15', 'Yes merge it when green, APPLY API CONFIGURATION TO STAGING', '152989529225', 'PENDING_PLAN', 'applyAutoAdvanceIfEligible', 'every company on staging, not only the one the automatic deposit schedule lists', 'approved_for_deposit', 'branch_deposit_required', 'held_loss_draft', 'skipped_ineligible', 'blocked_official_rear_missing', 'does not depend on this flag', 'It deposits nothing and pays nothing by itself', 'trimmed and lower-cased', 'ops/production-check-endorsement-state-inspect.md', 'does not move a check that finished signing while the flag was off', 'Planning only until applied', 'Not verified by this record', 'Production is not touched', 'Rollback', 'history[9]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads, and the one place it gates: a fully signed check returns unmoved while it is off.
+  const parity = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/endorsement-parity.mjs'), 'utf8');
+  assert.ok(parity.includes("export const endorsementAutoAdvanceEnabled = () => (\n  String(process.env.AWS_ENDORSEMENT_AUTO_ADVANCE || '').trim().toLowerCase() === 'true'\n);"));
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/check-endorsement.mjs'), 'utf8');
+  assert.ok(source.includes("  if (!result.allSigned || !endorsementAutoAdvanceEnabled()) {\n    return result;\n  }"));
+  assert.equal(source.split('endorsementAutoAdvanceEnabled()').length - 1, 1);
+  // The rejection path is decided before the flag is read.
+  assert.ok(source.indexOf('if (result.anyRejected) {\n    return applyRejectedWorkflow(client, checkId, result);') < source.indexOf('!endorsementAutoAdvanceEnabled()'));
+  for (const hold of ["'held_loss_draft'", "'skipped_ineligible'", "'blocked_official_rear_missing'", "SET status = 'branch_deposit_required'", "SET status = 'approved_for_deposit',"]) {
+    assert.ok(source.indexOf(hold) > source.indexOf('!endorsementAutoAdvanceEnabled()'), hold);
+  }
+  // The states the advance writes are the ones the automatic deposit jobs select.
+  const dryRun = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/auto-deposit-dry-run.mjs'), 'utf8');
+  assert.match(dryRun, /export const AUTO_DEPOSIT_READY_STATUS = 'approved_for_deposit';/);
+  assert.match(dryRun, /export const AUTO_DEPOSIT_READY_STAGE = 'ready_for_deposit';/);
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_AUTO_DEPOSIT_ENABLED: 'true', AWS_AUTO_PAYOUT_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_ENDORSEMENT_AUTO_ADVANCE: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_ENDORSEMENT_AUTO_ADVANCE: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+  // Production's section does not list the key.
+  assert.equal(raw.environments.production.set.AWS_ENDORSEMENT_AUTO_ADVANCE, undefined);
+  assert.equal(raw.environments.production.unset.AWS_ENDORSEMENT_AUTO_ADVANCE, undefined);
 });
 
 test('the committed plan records the partner webhook sender flags on in production (inspect 48602243307, apply 48606344958) and starts the next change empty', () => {

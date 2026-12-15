@@ -175,6 +175,10 @@
     "aws/workflows/sql/187_partner_api_connections.sql": {
       "verified_live": true,
       "evidence": "Guarded staging SQL executor apply of sql187-partner-api-connections on 2026-12-07 (run 47923346574, job 146992042037, pin commit 333a66e9b, wave 79, executor deploy run 47921913874, staging pin PR #2257; pre-apply read-live run 47922715303 already_applied false; release_sql_inspect live_definition_sha256 501a8a7b…; it adds the public trigger check_intake_items.aws_partner_api_check_change, 198 -> 199 public triggers in staging, which the SQL 187 validator plan names; no post-apply read-live run): receipt before 2148616a…, after 501a8a7b… = the pin's intended_replacement_sha256; precondition_failures [], prerequisites_missing []."
+    },
+    "aws/workflows/sql/195_tenant_auto_deposit_optin.sql": {
+      "verified_live": true,
+      "evidence": "Guarded staging SQL executor apply of sql195-tenant-auto-deposit-optin on 2026-12-15 (run 49550379507, job 152562735683, pin commit 410cf4aa, main c3346c43, wave 87, staging pin PR #2428; pre-apply read-live run 49543936734 already_applied false, precondition_failures [], prerequisites_missing []; release_sql_inspect live_definition_sha256 76c69553…; it adds the public trigger tenant_auto_deposit_optins.aws_tenant_auto_deposit_optin_audit, 199 -> 200 public triggers in staging by the migrations, the count itself not observed, which the SQL 195 validator plan names; no post-apply read-live run): receipt before 6d0b0b30…, after 76c69553… = the pin's intended_replacement_sha256; precondition_failures [], prerequisites_missing []."
     }
   }
 }

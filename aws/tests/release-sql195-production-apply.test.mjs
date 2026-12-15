@@ -10,7 +10,8 @@
  *     staging's) and the staging apply (run 49550379507) as its acceptance; it is in step with the staging pin, the
  *     one-shot, the bypass inventory and the test lists;
  *   - predecessors SQL 97 and SQL 106 (two new tables, one trigger, three new functions); the prerequisites are the
- *     file's own list; no overlay plan entry; the runbook, one-shot doc and README name it;
+ *     file's own list; the overlay plan holds only the DB validator on it (recorded live in staging, not in production); the
+ *     runbook, one-shot doc and README name it;
  *   - the pending (pre-authorization) pin refuses before connecting; the committed pin allows only the manifest bound
  *     to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
  *     and refuses with execute false, another live hash, another staging reference or a wrong phrase; the CLI spends no
@@ -192,7 +193,7 @@ test('pin: the release pin shape, execute-authorized on the staging apply, in st
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql195-tenant-auto-deposit-optin-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql195-production-apply"\]/);
-  assert.match(rows, /sql193, sql194, sql195\)/);
+  assert.match(rows, /sql193, sql194, sql195, sql196\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql195-executor.test.mjs', 'aws/tests/release-sql195-production-apply.test.mjs', 'aws/tests/sql195-tenant-auto-deposit-optin-pg.test.mjs']) {
@@ -201,7 +202,7 @@ test('pin: the release pin shape, execute-authorized on the staging apply, in st
   }
 });
 
-test('order: predecessors SQL 97 and SQL 106, both applied and retired (two new tables, one trigger, three new functions); the prerequisites are the file\'s own list; no overlay plan entry; the runbook, one-shot doc and README name it', () => {
+test('order: predecessors SQL 97 and SQL 106, both applied and retired (two new tables, one trigger, three new functions); the prerequisites are the file\'s own list; the overlay plan holds only the DB validator on it; the runbook, one-shot doc and README name it', () => {
   const spec = RELEASE_SQL_SPECS[KEY];
   assert.deepEqual(spec.predecessors, ['sql97', 'sql106']);
   for (const key of spec.predecessors) {
@@ -238,10 +239,19 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (two new 
     'no API, Lambda or SPA change is part of this pin', DERIVED_PRE]) {
     assert.ok(COMMITTED.order_note.includes(value), value);
   }
-  // Nothing in the overlay plan waits on SQL 195.
+  // Only the DB validator waits on SQL 195 (2026-12-15): its bytes justify the trigger on tenant_auto_deposit_optins by name
+  // (200). SQL 195 is recorded live in staging (staging-sql-live.json, apply run 49550379507) and not in production, so the
+  // validator's production overlay is held until SQL 195's production record. (auto-deposit-optin.mjs answers 503 where SQL
+  // 195 is not applied, so it is not held.)
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL195_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /195_tenant_auto_deposit_optin/);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL195_FILE), ['db-readonly-validate.mjs']);
+  const staging195 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL195_FILE];
+  assert.equal(staging195.verified_live, true);
+  assert.match(staging195.evidence, /run 49550379507/);
+  const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /table: 'tenant_auto_deposit_optins',\n\s+trigger: 'aws_tenant_auto_deposit_optin_audit',\n\s+functionName: 'aws_tenant_auto_deposit_optin_audit_row'/);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'APPLY_TENANT_AUTO_DEPOSIT_OPTIN',
     'executor package refresh through the guarded staging executor\n   `deploy` mode']) {
@@ -251,7 +261,7 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (two new 
   assert.match(runbook, /\*\*Production inspect \(2026-12-15\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql195` \|/);
-  assert.match(oneShot, /`sql193`, `sql194`, `sql195`\) \|/);
+  assert.match(oneShot, /`sql193`, `sql194`, `sql195`, `sql196`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql195-tenant-auto-deposit-optin-production-apply\.mjs --inspect/);
 });
 

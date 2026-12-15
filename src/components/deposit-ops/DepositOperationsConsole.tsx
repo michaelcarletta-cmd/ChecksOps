@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useStepUp } from "@/hooks/useStepUp";
 import { runCheckAltDepositClick } from "@/lib/checkaltDepositOrchestrator";
+import { confirmDepositWithSharesOverCheck } from "@/lib/payments/depositShareWarning";
 import { useTenantDepositsEnabled } from "@/lib/tenantDeposits";
 import { DepositsDisabledNotice } from "./DepositsDisabledNotice";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -261,6 +262,8 @@ export function DepositOperationsConsole({ searchQuery = "" }: DepositOperations
   // manual record_submission dialog used by other providers.
   const checkaltSubmitMutation = useMutation({
     mutationFn: async (checkId: string) => {
+      // Shares above the check: warn, and deposit only if the person still wants to (null = they did not).
+      if (!(await confirmDepositWithSharesOverCheck([checkId]))) return null;
       const result = await runCheckAltDepositClick(checkId, {
         apiBaseUrl: awsApiBaseUrl(),
         requireStepUp,
@@ -269,6 +272,7 @@ export function DepositOperationsConsole({ searchQuery = "" }: DepositOperations
       return result;
     },
     onSuccess: (result) => {
+      if (!result) return;
       toast({
         title: result.held ? "Verification complete" : "Deposit queued",
         description: result.held
