@@ -1,0 +1,162 @@
+# Production SQL 196 (automatic stakeholder payouts for one check, the database side)
+
+| key | file | what it does |
+|---|---|---|
+| `sql196` | `aws/workflows/sql/196_check_auto_payouts.sql` (sha256 `2bdfe21d0ab4d2e047944a6b0d8fe8661d2f36ac4c9a9ea299fe51a45af49a5f`) | Refuses without the objects and columns it reads, SQL 194's fee columns and SQL 97's step-up writer guard included (`55000 sql196_prerequisite_missing`), when the applying login could not read a relation with row security off (`sql196_definer_cannot_read`) or when the table exists with other columns (`sql196_unexpected_table`). Then creates `check_auto_payouts` and `aws_check_auto_payout_shares(uuid)`, `aws_set_check_auto_payout(uuid, boolean, uuid)`, `aws_check_auto_payout(uuid)`, `aws_auto_payouts_claim(timestamptz, integer, uuid[])` and `aws_auto_payout_finish(uuid, text, text)`. |
+
+**Why.** 2026-12-15: once a check's deposit has cleared, a scheduled job with no signed-in user is to send each
+stakeholder the share set on the check (SQL 194's fee on `check_stakeholders`), without anyone pressing Send. A member
+turns automatic payout on for one check, once, with a fresh authenticator-app step-up; the shares as they stand at
+that moment are recorded with it. The payout goes out as soon as the deposit is cleared (no waiting days); there is
+no dollar limit; the companies the job runs for come from the job's input, never from the database; a check is paid
+at most once. This file is only the database side: where that is stored, who may set it, how it is read and how the
+job takes and finishes a check.
+
+**What it changes.**
+- `public.check_auto_payouts`: one row per check (`check_id` primary key, foreign key to `check_intake_items`
+  ON DELETE CASCADE; `tenant_id`, foreign key to `tenants` ON DELETE CASCADE; `enabled`; `enabled_by`, `enabled_at`
+  and `stepup_log_id`, a foreign key to `financial_stepup_log`; `snapshot`; `status`; `send_key`; `claimed_at`,
+  `finished_at`; `last_error`; `created_at`, `updated_at`). `status` is one of `off`, `armed`, `claimed`, `paid`,
+  `partial`, `failed`, `over_allocated`, `stale` (CHECK `check_auto_payouts_status_check`). An enabled row must carry
+  who, when, which step-up and the snapshot (CHECK `check_auto_payouts_enabled_authorized`); an armed row is enabled
+  (CHECK `check_auto_payouts_armed_enabled`). One index on `(tenant_id, status)`.
+- The table: ROW LEVEL SECURITY on (not forced), one SELECT policy TO `authenticated`
+  (`aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)`), SELECT only for `checksops` and
+  `authenticated`. No API role can INSERT, UPDATE, DELETE or TRUNCATE it; every write goes through the functions.
+- `public.aws_check_auto_payout_shares(uuid)` RETURNS jsonb, STABLE: the check's shares now, in cents
+  (`check_amount_cents`, `total_cents`, and one entry per `check_stakeholders` row: a percent fee is the check amount
+  times the percent, rounded to the cent; a flat fee is its amount; no fee is 0), as
+  `src/lib/payments/stakeholderFeeMath.ts` pre-fills a payout. The snapshot is this value.
+- `public.aws_set_check_auto_payout(uuid, boolean, uuid)` RETURNS jsonb: the caller (`auth.uid()`) must be a member
+  of the check's company (any `tenant_users` row; the role is ignored, as in SQL 90) or, for turning off only, the
+  platform owner (`42501 auto_payout_forbidden`). Turning on needs the caller's own `financial_stepup_log` row, named
+  by its id, for that company with `action_key` `wallet.fund` (the step-up every send needs today), `factor_type`
+  `totp`, `succeeded`, source `app_financial_totp`, from the last 900 seconds (`42501 auto_payout_stepup_required`),
+  and records its id with the snapshot. It is refused (`23514`) when the check has no amount
+  (`auto_payout_check_amount_missing`), no stakeholder (`auto_payout_no_stakeholders`), no share above 0
+  (`auto_payout_no_shares`) or shares that add up to more than the check (`auto_payout_over_allocated`), and
+  (`55000 auto_payout_already_processed`) once the job has taken the check. Turning off needs no step-up: it is the
+  stop, for every member of the company and for the platform owner; a row the job has already claimed keeps its status.
+- `public.aws_check_auto_payout(uuid)` RETURNS jsonb, STABLE: for the company's members and the platform owner, the
+  row, the shares now and `matches_snapshot` (whether they still equal the snapshot).
+- `public.aws_auto_payouts_claim(timestamptz, integer, uuid[])` RETURNS TABLE: the job's take. Enabled, armed rows of
+  the given companies whose check has a `checkalt_deposits` row with `status = 'cleared'`
+  (`checkalt_deposits.check_intake_item_id`), oldest turn-on first, at most 200, FOR UPDATE SKIP LOCKED. Shares that
+  add up to more than the check: `over_allocated`, not returned. Shares or check amount that differ from the snapshot:
+  `stale`, not returned. Otherwise `claimed`, `send_key` set once, returned. A row that is claimed, paid, partial or
+  failed is never returned again.
+- `public.aws_auto_payout_finish(uuid, text, text)` RETURNS text: the job records `paid`, `partial` or `failed` for a
+  claimed row (`55000 auto_payout_not_claimed` from any other status).
+- Each of these changes writes one `check_audit_log` row (`auto_payout_enabled`, `auto_payout_disabled`,
+  `auto_payout_claimed`, `auto_payout_stale`, `auto_payout_over_allocated`, `auto_payout_paid`,
+  `auto_payout_partial`, `auto_payout_failed`).
+- The five functions are SECURITY DEFINER, `search_path = public`, `row_security = off`, owned by the applying
+  login, REVOKE ALL FROM PUBLIC; the setter and the reader are EXECUTE for `checksops`, `authenticated` and the owner,
+  the claim and the finish for `checksops` and the owner, the shares function for the owner only.
+
+Not changed: any existing table, column, constraint, policy, RLS setting, grant, trigger or function; no row written
+by the apply. Nothing calls the functions yet: the API route that turns a check's automatic payout on, the scheduled
+job, its schedule, its switch and the list of companies it runs for are separate reviewed steps. This file sends no
+money.
+
+**Predecessors.** SQL 97 (only the server writes an `app_financial_totp` step-up row) and SQL 106 (the step-up log is
+append-only), both applied to production on 2026-10-21. The turn-on rests on both. SQL 194's fee columns are
+prerequisites of the file (columns), not an engine predecessor.
+
+**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql196` in
+`release-sql-specs.mjs`). Intended `5bd91782bec1a27aa7029b8346f24b52a5efa76ffa8968213fa2a116f768bb95`:
+
+```
+release sql196 v1
+function public.aws_check_auto_payout_shares(uuid): lang=sql vol=s parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=901dc7f25446b89093ffaa902c9a460601e04aa39e09981387a439e0c714a284 acl=owner EXECUTE
+function public.aws_set_check_auto_payout(uuid, boolean, uuid): lang=plpgsql vol=v parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=3e1d690143730a7cb79995c716c866b2026ec4c3697d6a2164b51e0a92383707 acl=authenticated EXECUTE;checksops EXECUTE;owner EXECUTE
+function public.aws_check_auto_payout(uuid): lang=plpgsql vol=s parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=dc502650787e90b51f5a47d5afb2b117652a94ef85cb5cc41c5a06f9e61ef653 acl=authenticated EXECUTE;checksops EXECUTE;owner EXECUTE
+function public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]): lang=plpgsql vol=v parallel=u secdef=true result=TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone) config=row_security=off;search_path=public prosrc=bb8b19c4ad3154d6f0aa0750a34772f2b8effd10881d1897e111f03d783b1c1c acl=checksops EXECUTE;owner EXECUTE
+function public.aws_auto_payout_finish(uuid, text, text): lang=plpgsql vol=v parallel=u secdef=true result=text config=row_security=off;search_path=public prosrc=9c82b67b3ec8e1bbf2f1e93a166eb111b5c21030e1d06e74090a7b9a1d32f55a acl=checksops EXECUTE;owner EXECUTE
+policy public.check_auto_payouts aws_select_check_auto_payouts: cmd=SELECT permissive=true roles=authenticated qual=c59d102e8d4c01d657b473808a93f48932923975af10092a79d92ee85e88565c with_check=-
+table public.check_auto_payouts: kind=r rls=true forced=false
+table public.check_auto_payouts column check_id: uuid notnull=true default=- acl=
+table public.check_auto_payouts column tenant_id: uuid notnull=true default=- acl=
+table public.check_auto_payouts column enabled: boolean notnull=true default=- acl=
+table public.check_auto_payouts column enabled_by: uuid notnull=false default=- acl=
+table public.check_auto_payouts column enabled_at: timestamp with time zone notnull=false default=- acl=
+table public.check_auto_payouts column stepup_log_id: uuid notnull=false default=- acl=
+table public.check_auto_payouts column snapshot: jsonb notnull=false default=- acl=
+table public.check_auto_payouts column status: text notnull=true default=ff038d463109c70f0bd879b560684955f8928f3268dae008419e28701b95ca2c acl=
+table public.check_auto_payouts column send_key: uuid notnull=false default=- acl=
+table public.check_auto_payouts column claimed_at: timestamp with time zone notnull=false default=- acl=
+table public.check_auto_payouts column finished_at: timestamp with time zone notnull=false default=- acl=
+table public.check_auto_payouts column last_error: text notnull=false default=- acl=
+table public.check_auto_payouts column created_at: timestamp with time zone notnull=true default=28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f acl=
+table public.check_auto_payouts column updated_at: timestamp with time zone notnull=true default=28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f acl=
+table public.check_auto_payouts constraint check_auto_payouts_armed_enabled: 482571915222d5bcc69685193fe3e8088010c44bf179a81575a92fccb6052d24 validated=true
+table public.check_auto_payouts constraint check_auto_payouts_check_id_fkey: f303cf0a8a9f262c923beb16208f8c84f62c969d283f582f0e045ba82d6767ae validated=true
+table public.check_auto_payouts constraint check_auto_payouts_enabled_authorized: eef94b498676ec84414bff06b686eeac3d851a4464847a9a8fcf0efc207e499d validated=true
+table public.check_auto_payouts constraint check_auto_payouts_pkey: d6a00c521fceb5ae37d0245a5ed884eb1fef848b16d63cfebc5af3da67ddf1c3 validated=true
+table public.check_auto_payouts constraint check_auto_payouts_status_check: c96acde5bd63f41b19972b9dd76f6d55e6f4cfc39b39c6ceb8fe15b6b7f0b93c validated=true
+table public.check_auto_payouts constraint check_auto_payouts_stepup_log_id_fkey: 4f8b28ca091c117daa50179658b7d78efb56c06993338dd650b365b5d29efb24 validated=true
+table public.check_auto_payouts constraint check_auto_payouts_tenant_id_fkey: 7f42781354ada4cba94285eec06e82bfbb8e0b7621579554d57f76324d9a067b validated=true
+table public.check_auto_payouts index check_auto_payouts_pkey: d51df563b3a18c032587454944b08919cc7697fc6c7a65c7f4075b9851de4ed1
+table public.check_auto_payouts index check_auto_payouts_tenant_status_idx: 0650144060181496e1c31211258a84a2a39c54c8d043c1c34e67d25261233b30
+table public.check_auto_payouts policies: aws_select_check_auto_payouts
+table public.check_auto_payouts triggers: 
+table public.check_auto_payouts acl: authenticated SELECT;checksops SELECT
+```
+
+**Expected pre-state (both environments), to be confirmed by each environment's own read.** The table, the policy
+and the five functions absent:
+
+```
+release sql196 v1
+function public.aws_check_auto_payout_shares(uuid): absent
+function public.aws_set_check_auto_payout(uuid, boolean, uuid): absent
+function public.aws_check_auto_payout(uuid): absent
+function public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]): absent
+function public.aws_auto_payout_finish(uuid, text, text): absent
+policy public.check_auto_payouts aws_select_check_auto_payouts: absent
+table public.check_auto_payouts: absent
+```
+
+That is `3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3` (`releaseStateHash('sql196', {})`), read back
+on PostgreSQL 16 by `aws/tests/release-sql196-executor.test.mjs`. Each pin records its own environment's read; neither
+value is written into a pin before a run reads it. A pre-state other than this one is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present` (the objects and columns of the file's prerequisite list); `predecessors_applied` (SQL 97 and
+SQL 106); `functions_owned_by_login`, `function_results_match` and `function_acl_replaceable` (each function absent,
+or owned by the login, with the same result and only the grants the file keeps or revokes);
+`created_tables_absent_or_intended` (the table absent or exactly as the file creates it);
+`definer_can_write_relations` on `tenants`, `tenant_users`, `financial_stepup_log`, `check_intake_items`,
+`check_stakeholders`, `checkalt_deposits` and `check_audit_log` (the login is a superuser or BYPASSRLS, or owns each
+without FORCE ROW LEVEL SECURITY: with `row_security = off` the functions would otherwise fail).
+
+Post-conditions: the intended fingerprint; the five functions owned by the login; everything else in schema `public`
+unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 196 (executor package refresh through the guarded staging executor
+   `deploy` mode, its own reviewed run; the package carries the file and the spec). Then `read-live` for
+   `sql196-check-auto-payouts`. Expected `already_applied` false, `precondition_failures` `[]`,
+   `prerequisites_missing` `[]`, predecessors true, every object of the file absent, live `3736eaae…`. Otherwise stop.
+   Record `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved
+   `authorization`, `execute: true`) in a reviewed change, `apply`, then `read-live` again.
+2. Production: with the owner's OK for that read, the read-only inspect on the runner
+   (`node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql196 … --phase inspect`). Expected
+   `precondition_failures` `[]`, live `3736eaae…`; otherwise stop. Record `production_inspect`, copy
+   `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in
+   `staging_acceptance`, set an owner-approved `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql196
+   --approval-scope sql196 … --phase apply` with the owner's words (authorization phrase
+   `APPLY_CHECK_AUTO_PAYOUTS`).
+4. Record the apply and retire the pin (`execute: false`).
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): turn each check's automatic payout off
+through the setter; a new numbered migration that drops the five functions and the table.

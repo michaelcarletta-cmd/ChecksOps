@@ -4740,6 +4740,38 @@ export const AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN = Object.freeze({
   ]),
 });
 
+// Automatic check payouts staging pin: SQL 196 (2026-12-15: once a check's deposit has cleared, a scheduled job with no
+// signed-in user sends each stakeholder the share set on the check; paid as soon as the deposit is cleared, no dollar
+// limit, the companies come from the job's input, a check is paid at most once). One new table,
+// public.check_auto_payouts (RLS on, one SELECT policy, SELECT only for checksops and authenticated), and five new
+// SECURITY DEFINER functions: aws_check_auto_payout_shares(uuid) (the owner only),
+// aws_set_check_auto_payout(uuid, boolean, uuid) and aws_check_auto_payout(uuid) (EXECUTE checksops, authenticated and
+// the owner), aws_auto_payouts_claim(timestamptz, integer, uuid[]) and aws_auto_payout_finish(uuid, text, text) (EXECUTE
+// checksops and the owner). Predecessors SQL 97 and SQL 106; supersedes nothing; the expected pre-state is the derived
+// absent state (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
+// (ops/production-sql-196-apply.md).
+export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
+  key: 'sql196',
+  filename: 'aws/workflows/sql/196_check_auto_payouts.sql',
+  migration_id: '196_check_auto_payouts',
+  // The commit that last authored the file bytes.
+  commit: 'f45cf06e37f8eb3cb6eb984ce12cf3e7269d45e3',
+  source_sha256: '2bdfe21d0ab4d2e047944a6b0d8fe8661d2f36ac4c9a9ea299fe51a45af49a5f',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql196', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '5bd91782bec1a27aa7029b8346f24b52a5efa76ffa8968213fa2a116f768bb95',
+  // The five functions the file creates.
+  function_identities: Object.freeze([
+    'public.aws_check_auto_payout_shares(uuid)',
+    'public.aws_set_check_auto_payout(uuid, boolean, uuid)',
+    'public.aws_check_auto_payout(uuid)',
+    'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])',
+    'public.aws_auto_payout_finish(uuid, text, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4843,6 +4875,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql193: AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS,
   sql194: AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE,
   sql195: AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN,
+  sql196: AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4859,7 +4892,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

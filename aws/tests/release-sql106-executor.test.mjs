@@ -156,11 +156,11 @@ test('pin: SQL 106 pending in staging (the production pin applied and retired), 
   assert.deepEqual(spec.runs_before, ['sql97']);
   assert.equal(spec.supersedes, undefined);
   assert.equal(spec.refuse_after, undefined);
-  // Nothing in the release refuses after SQL 106 or supersedes it; only SQL 195 (the auto-deposit opt-in, which rests
-  // on an append-only step-up log) lists it as a predecessor.
+  // Nothing in the release refuses after SQL 106 or supersedes it; only SQL 195 (the auto-deposit opt-in) and SQL 196
+  // (automatic payouts for a check), which rest on an append-only step-up log, list it as a predecessor.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql195']);
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql195', 'sql196']);
   // SQL 97 is unchanged by SQL 106: its file, pins and fingerprint, and its spec (no predecessor;
   // its table_privileges entry covers INSERT only, so the two fingerprints never overlap).
   assert.equal(PINS.sql97.source_sha256, 'e3c8fd413f1d60030dd65192bb8696387229a4fd33fc2ae234cd61e52fbb79db');
