@@ -243,6 +243,21 @@ target state. Its deploy-role statements are a separate inline policy,
 `ops/endorsement-reminders-schedule/staging-deploy-policy.json`, attached once by the owner.
 Runbook: `ops/endorsement-reminders-schedule.md`.
 
+The staging stack `checksops-staging-auto-deposit-dry-run-schedule` (the daily, read-only
+auto-deposit dry run, job `auto-deposit-dry-run`, once every morning New York time; template
+`aws/staging/auto-deposit-dry-run-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/staging-auto-deposit-dry-run-schedule.mjs`) is created, paused and
+resumed through `guarded-staging-auto-deposit-dry-run-schedule.yml` the same way, without the
+production gate: `create` needs the stack, role and schedule absent, the platform-owner
+`actor_application_user_id`, 1 to 25 `tenant_ids` (lower-case UUIDs, no duplicates; neither has
+a default or is committed) and `CREATE AUTO DEPOSIT DRY RUN SCHEDULE IN STAGING`; `set-state`
+needs `PAUSE ...` or `RESUME AUTO DEPOSIT DRY RUN SCHEDULE IN STAGING`. The
+`staging-auto-deposit-dry-run-schedule` lease and a KMS-signed `cloudformation` receipt bind the
+whole snapshot and the pinned template with the actor id and tenant ids, or the target state.
+Its deploy-role statements are a separate inline policy,
+`ops/auto-deposit-dry-run-schedule/staging-deploy-policy.json`, attached once by the owner.
+There is no production stack for this job. Runbook: `ops/auto-deposit-dry-run-schedule.md`.
+
 The production stack `checksops-production-endorsement-reminders-schedule` (the same job on the
 prep Lambda; template `aws/production/endorsement-reminders-schedule.yaml`, sha256 pinned in
 `scripts/deployment-guard/production-endorsement-reminders-schedule.mjs`) is created, paused and
