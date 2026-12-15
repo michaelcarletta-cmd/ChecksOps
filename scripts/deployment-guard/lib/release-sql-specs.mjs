@@ -13863,6 +13863,187 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_endorsements"
     ]
   },
+  // SQL 195 (owner 2026-12-15: a scheduled job with no signed-in user is to submit check deposits for the companies that
+  // opted in; no dollar limit per check, a temporary rollout to two companies, every member of an opted-in company
+  // benefits, a kill switch must exist): the database side of the one-time opt-in. Two new tables:
+  // public.tenant_auto_deposit_optins (one row per company; tenant_id the primary key and a foreign key to tenants ON
+  // DELETE CASCADE, stepup_log_id a foreign key to financial_stepup_log, the CHECK that an enabled row names who, when
+  // and the step-up row) and the append-only public.tenant_auto_deposit_optin_audit (no foreign key, one index). Both:
+  // RLS on, not forced, one SELECT policy TO authenticated in the form of aws/rls/sql/12_final_select_policies.sql
+  // (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)), no write policy, table ACL exactly SELECT for
+  // checksops and authenticated (every other non-owner grant revoked, default privileges included, as SQL 141 and
+  // SQL 173); the audit table is protected as SQL 96's tenant_pricing_audit is. One AFTER INSERT OR UPDATE OR DELETE
+  // trigger on the opt-in table, its definition as pg_get_triggerdef prints it, on a SECURITY DEFINER trigger function
+  // (EXECUTE for the owner only). Two more SECURITY DEFINER functions (search_path public, row_security off), EXECUTE
+  // checksops, authenticated and the owner, as SQL 98 grants its switch's reader and setter:
+  // aws_set_tenant_auto_deposit_optin(uuid, boolean) (any member of the company, the role ignored as in SQL 90;
+  // turning on needs the caller's own financial_stepup_log row for the company, action deposit.auto_optin, factor totp,
+  // source app_financial_totp, from the last 900 seconds; turning off needs none and is also open to the platform
+  // owner, who cannot turn it on) and
+  // aws_tenant_auto_deposit_optin(uuid) (the flag, false with no row). Predecessors SQL 97 (only the server writes an
+  // app_financial_totp step-up row) and SQL 106 (the step-up log is append-only): the opt-in rests on both. Supersedes
+  // nothing. Prerequisites: the file's own sql195_prerequisite_missing list. definer_writes: the existing relations the
+  // DEFINER functions read past RLS as their owner (the two tables written are the file's own, which the login owns).
+  // The foreign keys add only PostgreSQL's internal referential triggers on tenants and financial_stepup_log (no
+  // altered_relations, as SQL 141's and SQL 173's). No column, policy, grant or row change on any existing table.
+  sql195: {
+    "key": "sql195",
+    "label": "SQL 195",
+    "choice": "sql195-tenant-auto-deposit-optin",
+    "production_pin_rel": "ops/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.json",
+    "script": "sql195-tenant-auto-deposit-optin-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.is_platform_owner()",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "public.aws_financial_stepup_log_writer_guard()",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.financial_stepup_log.action_key",
+      "column public.financial_stepup_log.created_at",
+      "column public.financial_stepup_log.factor_type",
+      "column public.financial_stepup_log.id",
+      "column public.financial_stepup_log.metadata",
+      "column public.financial_stepup_log.succeeded",
+      "column public.financial_stepup_log.tenant_id",
+      "column public.financial_stepup_log.user_id",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql97",
+      "sql106"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_tenant_auto_deposit_optin_audit_row()",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_tenant_auto_deposit_optin(uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.tenant_auto_deposit_optins",
+        "name": "aws_select_tenant_auto_deposit_optins",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      },
+      {
+        "table": "public.tenant_auto_deposit_optin_audit",
+        "name": "aws_select_tenant_auto_deposit_optin_audit",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.tenant_auto_deposit_optins",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["tenant_id", "uuid", true, null],
+          ["enabled", "boolean", true, null],
+          ["enabled_by", "uuid", false, null],
+          ["enabled_at", "timestamp with time zone", false, null],
+          ["stepup_log_id", "uuid", false, null],
+          ["disabled_by", "uuid", false, null],
+          ["disabled_at", "timestamp with time zone", false, null],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["tenant_auto_deposit_optins_enabled_authorized", "CHECK (((NOT enabled) OR ((enabled_by IS NOT NULL) AND (enabled_at IS NOT NULL) AND (stepup_log_id IS NOT NULL))))"],
+          ["tenant_auto_deposit_optins_pkey", "PRIMARY KEY (tenant_id)"],
+          ["tenant_auto_deposit_optins_stepup_log_id_fkey", "FOREIGN KEY (stepup_log_id) REFERENCES public.financial_stepup_log(id)"],
+          ["tenant_auto_deposit_optins_tenant_id_fkey", "FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE"]
+        ],
+        "indexes": [
+          ["tenant_auto_deposit_optins_pkey", "CREATE UNIQUE INDEX tenant_auto_deposit_optins_pkey ON public.tenant_auto_deposit_optins USING btree (tenant_id)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      },
+      {
+        "name": "public.tenant_auto_deposit_optin_audit",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["actor_id", "uuid", false, null],
+          ["operation", "text", true, null],
+          ["old_enabled", "boolean", false, null],
+          ["new_enabled", "boolean", false, null],
+          ["stepup_log_id", "uuid", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["tenant_auto_deposit_optin_audit_operation", "CHECK ((operation = ANY (ARRAY['INSERT'::text, 'UPDATE'::text, 'DELETE'::text])))"],
+          ["tenant_auto_deposit_optin_audit_pkey", "PRIMARY KEY (id)"]
+        ],
+        "indexes": [
+          ["tenant_auto_deposit_optin_audit_pkey", "CREATE UNIQUE INDEX tenant_auto_deposit_optin_audit_pkey ON public.tenant_auto_deposit_optin_audit USING btree (id)"],
+          ["tenant_auto_deposit_optin_audit_tenant_idx", "CREATE INDEX tenant_auto_deposit_optin_audit_tenant_idx ON public.tenant_auto_deposit_optin_audit USING btree (tenant_id, created_at DESC)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "triggers": [
+      {
+        "table": "public.tenant_auto_deposit_optins",
+        "name": "aws_tenant_auto_deposit_optin_audit",
+        "def": "CREATE TRIGGER aws_tenant_auto_deposit_optin_audit AFTER INSERT OR DELETE OR UPDATE ON public.tenant_auto_deposit_optins FOR EACH ROW EXECUTE FUNCTION public.aws_tenant_auto_deposit_optin_audit_row()"
+      }
+    ],
+    "definer_writes": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
