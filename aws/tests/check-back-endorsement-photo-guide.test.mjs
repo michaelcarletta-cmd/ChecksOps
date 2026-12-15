@@ -17,7 +17,16 @@ import {
   ZONE_BOTTOM_PCT,
   ZONE_TOP_PCT,
 } from '../functions/api/endorsement-composite.mjs';
-import { endorsementPhotoGuideBox } from '../../src/lib/endorsementPhotoGuide.ts';
+import {
+  DEFAULT_TALL_ENDORSEMENT_BOX,
+  ENDORSEMENT_BOX_MIN_PCT,
+  ENDORSEMENT_GUIDE_MIN_HEIGHT_PCT,
+  ENDORSEMENT_GUIDE_MIN_WIDTH_PCT,
+  endorsementGuideBoxAfterDrag,
+  endorsementOverrideAtGuide,
+  endorsementPhotoGuideBox,
+  normalizeEndorsementBox,
+} from '../../src/lib/endorsementPhotoGuide.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -55,6 +64,9 @@ test('the back crop screen draws the guide from those constants and offers a 180
   const src = read('src/components/checks/CheckImageCropper.tsx');
   assert.match(src, /side\?: "front" \| "back";/);
   assert.match(src, /const showEndorsementGuide = side \? side === "back" : \/\\bback\\b\/i\.test\(title\);/);
+  // The fixed guide is drawn from the renderers' own constants; a movable box starts at its default for every new photo.
+  assert.match(src, /const \[movedGuideBox, setMovedGuideBox\] = useState<EndorsementPhotoGuideBox>\(DEFAULT_TALL_ENDORSEMENT_BOX\);/);
+  assert.match(src, /setNatural\(null\);\n    setMovedGuideBox\(DEFAULT_TALL_ENDORSEMENT_BOX\);/);
   assert.match(src, /xPct: DEFAULT_ENDORSEMENT_OVERRIDE\.xPct,\s*widthPct: ENDORSEMENT_WIDTH_PCT,\s*topPct: ZONE_TOP_PCT,\s*bottomPct: ZONE_BOTTOM_PCT,/);
   assert.match(src, /data-endorsement-guide/);
   // The guide is inside the crop box, so its fractions apply to the cropped photo.
@@ -63,7 +75,7 @@ test('the back crop screen draws the guide from those constants and offers a 180
   assert.match(src, /Turn upside down/);
   assert.match(src, /ctx\.rotate\(Math\.PI\);/);
   // The front crop has no guide and no turn button.
-  assert.match(src, /\{showEndorsementGuide && \(\s*<Button variant="outline" onClick=\{rotateHalfTurn\}/);
+  assert.match(src, /\{showEndorsementGuide && \(\s*<Button variant="outline" onClick=\{\(\) => rotatePhoto\(2\)\}/);
 });
 
 test('every back-photo crop passes its side, or titles it "back" (Check Command Center is protected)', () => {
@@ -108,7 +120,93 @@ test('every screen that saves a new back photo sends it through the crop screen 
     assert.match(src, /title="Crop back of check"\n\s+side="back"/, rel);
     assert.ok(src.includes(`if (f && f.type === "application/pdf") ${upload}(f);`), rel);
     assert.ok(src.includes(`else if (f) ${pending}(f);`), rel);
-    assert.ok(src.includes(`${pending}(null); ${upload}(cropped); }}`), rel);
+    assert.ok(src.includes(`${pending}(null); ${upload}(cropped, placement); }}`), rel);
     assert.equal(src.includes(`if (f) ${upload}(f);`), false, rel);
   }
+});
+
+test('the box can be dragged anywhere and resized, stays on the photo, and is saved as the stamp box (owner 2026-12-15: "Tall, box movable anywhere")', () => {
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+  const same = (a, b) => { for (const k of ['left', 'top', 'width', 'height']) close(a[k], b[k]); };
+  const start = { left: 0.1, top: 0.1, width: 0.5, height: 0.2 };
+  // Move: any direction, size kept, never off the photo.
+  same(endorsementGuideBoxAfterDrag(start, 'move', 0.2, 0.3), { left: 0.3, top: 0.4, width: 0.5, height: 0.2 });
+  same(endorsementGuideBoxAfterDrag(start, 'move', 9, 9), { left: 0.5, top: 0.8, width: 0.5, height: 0.2 });
+  same(endorsementGuideBoxAfterDrag(start, 'move', -9, -9), { left: 0, top: 0, width: 0.5, height: 0.2 });
+  // Resize: the opposite corner stays put.
+  same(endorsementGuideBoxAfterDrag(start, 'se', 0.1, 0.1), { left: 0.1, top: 0.1, width: 0.6, height: 0.3 });
+  same(endorsementGuideBoxAfterDrag(start, 'nw', 0.05, 0.05), { left: 0.15, top: 0.15, width: 0.45, height: 0.15 });
+  same(endorsementGuideBoxAfterDrag(start, 'ne', 9, -9), { left: 0.1, top: 0, width: 0.9, height: 0.3 });
+  // Never smaller than the minimum, which the stamp accepts.
+  const tiny = endorsementGuideBoxAfterDrag(start, 'se', -9, -9);
+  same(tiny, { left: 0.1, top: 0.1, width: ENDORSEMENT_GUIDE_MIN_WIDTH_PCT, height: ENDORSEMENT_GUIDE_MIN_HEIGHT_PCT });
+  assert.ok(ENDORSEMENT_GUIDE_MIN_WIDTH_PCT >= ENDORSEMENT_BOX_MIN_PCT && ENDORSEMENT_GUIDE_MIN_HEIGHT_PCT >= ENDORSEMENT_BOX_MIN_PCT);
+  assert.deepEqual(normalizeEndorsementBox(tiny), tiny);
+  assert.deepEqual(normalizeEndorsementBox(DEFAULT_TALL_ENDORSEMENT_BOX), DEFAULT_TALL_ENDORSEMENT_BOX);
+  // The same refusals as the AWS stamp.
+  for (const bad of [null, 'junk', [], { left: 0, top: 0, width: 0.01, height: 0.5 }, { left: '0', top: 0, width: 0.5, height: 0.5 }]) {
+    assert.equal(normalizeEndorsementBox(bad), null);
+  }
+  // Saved with the photo: the box, its centre as x for a stamp that does not know boxes, and the saved pay-to choice.
+  const box = { left: 0.1, top: 0.05, width: 0.8, height: 0.2 };
+  assert.deepEqual(endorsementOverrideAtGuide(null, box), { ...DEFAULT_OVERRIDE, xPct: 0.5, box });
+  assert.deepEqual(
+    endorsementOverrideAtGuide({ xPct: 0.2, yPct: 0.4, scale: 1.5, rotationDeg: 90, showPayToOrder: true }, box),
+    { xPct: 0.5, yPct: 0.4, scale: 1.5, rotationDeg: 90, showPayToOrder: true, box },
+  );
+  assert.deepEqual(endorsementOverrideAtGuide('junk', box), { ...DEFAULT_OVERRIDE, xPct: 0.5, box });
+  // An unusable box saves no box at all.
+  assert.deepEqual(endorsementOverrideAtGuide(null, { left: 0, top: 0, width: 0, height: 0 }), DEFAULT_OVERRIDE);
+});
+
+test('the box moves only on screens that save it with the photo; there the back photo must be tall, with a sample', () => {
+  const cropper = read('src/components/checks/CheckImageCropper.tsx');
+  assert.match(cropper, /const guideMovable = showEndorsementGuide && movableEndorsementGuide;/);
+  assert.match(cropper, /onPointerDown=\{guideMovable \? onPointerDown\("move", "move"\) : undefined\}/);
+  assert.match(cropper, /\{guideMovable && GUIDE_CORNERS\.map\(\(corner\) => \(\s*<div\s+key=\{corner\}\s+data-endorsement-guide-handle=\{corner\}\s+onPointerDown=\{onPointerDown\("move", corner\)\}/);
+  // A drag on the box changes the box inside the crop; the crop itself stays put.
+  assert.match(cropper, /if \(st\.guideMode\) \{[\s\S]*?setMovedGuideBox\(endorsementGuideBoxAfterDrag\(st\.guideBox, st\.guideMode, dx \/ st\.orig\.w, dy \/ st\.orig\.h\)\);\s*return;/);
+  // The box is handed over only when it could be moved.
+  assert.match(cropper, /if \(guideMovable\) onConfirm\(cropped, \{ endorsementBox: movedGuideBox \}\);\s*else onConfirm\(cropped\);/);
+  // Screens that cannot save a box keep the fixed guide and no tall rule.
+  assert.match(cropper, /const guideBox = guideMovable \? movedGuideBox : fixedGuideBox;/);
+  // Tall rule and sample.
+  assert.match(cropper, /\{!passthrough && guideMovable && \(\s*<div data-back-photo-sample[^>]*>\s*<BackPhotoSample \/>/);
+  assert.match(cropper, /Take the photo with the check standing up tall/);
+  assert.match(cropper, /const backCropIsWide = guideMovable && !!rect && rect\.w > rect\.h;/);
+  assert.match(cropper, /\{!passthrough && backCropIsWide && \(\s*<div data-back-photo-wide/);
+  // A wide back crop cannot be confirmed there; a PDF (passthrough) still can.
+  assert.match(cropper, /disabled=\{busy \|\| \(!passthrough && !rect\) \|\| \(!passthrough && backCropIsWide\)\}/);
+  // A quarter turn swaps width and height.
+  assert.match(cropper, /\{guideMovable && \(\s*<Button variant="outline" onClick=\{\(\) => rotatePhoto\(1\)\}[^>]*>\s*<RotateCw[^>]*\/> Turn sideways/);
+  assert.match(cropper, /canvas\.width = quarterTurns === 1 \? img\.naturalHeight : img\.naturalWidth;\s*canvas\.height = quarterTurns === 1 \? img\.naturalWidth : img\.naturalHeight;/);
+  assert.match(cropper, /ctx\.translate\(canvas\.width, 0\);\s*ctx\.rotate\(Math\.PI \/ 2\);/);
+
+  const movable = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.tsx$/.test(entry.name) && /\n\s+movableEndorsementGuide\n/.test(read(rel))) movable.push(rel);
+    }
+  };
+  walk('src');
+  // Not here: Check Command Center (a protected file) and the two homeowner pages, which save through other paths.
+  assert.deepEqual(movable.sort(), [
+    'src/components/cash-jobs/CashJobCheckUpload.tsx',
+    'src/components/check-review/EndorsementChecklist.tsx',
+    'src/components/checks/ReuploadCheckImageButton.tsx',
+    'src/components/loss-draft/detail/LossDraftActionsTab.tsx',
+  ]);
+  // Each of them writes endorsement_override in the same update as the new back photo.
+  for (const rel of movable) {
+    const src = read(rel);
+    assert.match(src, /endorsement_render_meta(: | = )null[,;][\s\S]{0,400}endorsement_override/, rel);
+    assert.match(src, /endorsementOverrideForNewBackPhoto\(|endorsementOverrideAtGuide\(null, backGuideBox\)/, rel);
+  }
+  // The saved placement is read first, so the pay-to choice is kept.
+  const save = read('src/lib/endorsementGuideSave.ts');
+  assert.match(save, /if \(!placement\) return undefined;/);
+  assert.match(save, /\.select\("endorsement_override"\)/);
+  assert.match(save, /return endorsementOverrideAtGuide\(saved, placement\.endorsementBox\);/);
 });
