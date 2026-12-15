@@ -14,14 +14,15 @@ const STACK_ARN = `arn:aws:cloudformation:us-east-1:806168576068:stack/${STACK_N
 const SCHEDULE_ARN = `arn:aws:scheduler:us-east-1:806168576068:schedule/default/${SCHEDULE_NAME}`;
 const arr = (v) => (Array.isArray(v) ? v : [v]);
 
-// A separate inline policy for the staging deploy role ChecksOpsGitHubStagingLambdaOverlay: the owner
-// attaches exactly this file once (ops/auto-payout-schedule.md). The role's existing policy
+// A separate customer-managed policy for the staging deploy role ChecksOpsGitHubStagingLambdaOverlay:
+// the owner attaches exactly this file once (ops/auto-payout-schedule.md). It is managed, not inline,
+// because the role's inline policies are at IAM's 10,240-character total. The role's existing policy
 // (ChecksOpsGitHubStagingLambdaOverlayLeastPrivilege) does not change.
 
-test('the policy is its own document, small enough to attach as one inline policy, and names staging only', () => {
+test('the policy is its own document, small enough to be one managed policy, and names staging only', () => {
   assert.equal(POLICY.Version, '2012-10-17');
   const text = JSON.stringify(POLICY);
-  assert.ok(text.length < 10_240, 'inline role policy size limit');
+  assert.ok(text.length < 6_144, 'managed policy document size limit');
   assert.doesNotMatch(text, /production/i);
 });
 
@@ -98,7 +99,9 @@ test('the runbook and the README document the one-time IAM step and the guarded 
   for (const phrase of ['CREATE AUTO PAYOUT SCHEDULE IN STAGING', 'PAUSE AUTO PAYOUT SCHEDULE IN STAGING', 'RESUME AUTO PAYOUT SCHEDULE IN STAGING']) {
     assert.ok(runbook.includes(phrase), phrase);
   }
-  assert.ok(runbook.includes('AutoPayoutScheduleDeploy'), 'the inline policy name the owner attaches');
+  assert.ok(runbook.includes('ChecksOpsStagingAutoPayoutScheduleDeploy'), 'the managed policy name the owner attaches');
+  assert.ok(runbook.includes('aws iam attach-role-policy'), 'attached as a managed policy');
+  assert.ok(runbook.includes('LimitExceeded'), 'why it is not inline');
   // Staging only: there is no production section, template, workflow or writer for this job.
   assert.doesNotMatch(runbook, /^## Production$/m);
   assert.doesNotMatch(runbook, /IN PRODUCTION/);
@@ -112,7 +115,7 @@ test('the runbook says nothing is created yet and lists the staging prerequisite
   const writer = read('scripts/deployment-guard/staging-auto-payout-schedule.mjs');
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   assert.ok(runbook.includes(pinned), 'the runbook names the pinned template sha256');
-  assert.ok(runbook.includes('Nothing in this runbook has been run yet'));
+  assert.ok(runbook.includes('create run 49658717353'), 'the status names the create run');
   assert.ok(runbook.includes('AWS_AUTO_PAYOUT_ENABLED'));
   const section = runbook.slice(runbook.indexOf('## Staging\n'));
   const order = ['full-package rebuild', 'AutoPayoutScheduleDeploy', 'CREATE AUTO PAYOUT SCHEDULE IN STAGING', 'AWS_AUTO_PAYOUT_ENABLED=true'];
@@ -133,7 +136,7 @@ test('the runbook says plainly that this schedule pays out, what still gates a p
   assert.match(switches, /1\. \*\*Pause the schedule\*\*: `mode: set-state`, `schedule_state: DISABLED`/);
   assert.match(switches, /2\. \*\*The flag\*\*: `AWS_AUTO_PAYOUT_ENABLED`/);
   assert.ok(switches.includes('Neither recalls a payment that was already sent.'));
-  // The new inline policy is attached by the account owner before create, and it is not the dry run's.
+  // The new managed policy is attached by the account owner before create, and it is not the dry run's.
   assert.ok(runbook.includes('The account owner attaches `ops/auto-payout-schedule/staging-deploy-policy.json`'));
   assert.doesNotMatch(runbook, /AutoPayoutDryRunScheduleDeploy/);
   // The policy does not reach the dry-run stack, role or schedule: every resource is one exact name.

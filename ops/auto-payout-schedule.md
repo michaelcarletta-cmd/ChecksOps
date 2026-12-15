@@ -1,8 +1,9 @@
 # Auto-payout schedule (the live job)
 
-Nothing in this runbook has been run yet: no stack, role or schedule exists in staging, and the
-schedule has invoked nothing. This change only adds the template, the guarded workflow, its
-writer and tests. It is staging only: there is no production template, workflow or writer.
+Status, 2026-12-15 (staging): the deploy policy is attached as a customer-managed policy (step 2
+below), and create run 49658717353 made the stack (`CREATE_COMPLETE`, schedule `ENABLED`,
+`cron(5/10 * * * ? *)`, one tenant). The job pays nothing until `AWS_AUTO_PAYOUT_ENABLED` is
+`true`. It is staging only: there is no production template, workflow or writer.
 
 ## What it does
 
@@ -103,15 +104,26 @@ Approval for one step never covers the next.
    `ChecksOpsGitHubStagingLambdaOverlay` has no CloudFormation, IAM or Scheduler rights for this
    stack: the policies attached for the other schedules name their own stacks and do not
    cover this one. The account owner attaches `ops/auto-payout-schedule/staging-deploy-policy.json`
-   once, as its own new inline policy named `AutoPayoutScheduleDeploy` (the role's other
-   policies do not change):
+   once, as its own **customer-managed** policy named `ChecksOpsStagingAutoPayoutScheduleDeploy`
+   attached to that role (the role's other policies do not change).
+
+   It is a managed policy, not an inline one, because the role's inline policies are at IAM's
+   10,240-character total: on 2026-12-15 `put-role-policy` for an inline `AutoPayoutScheduleDeploy`
+   was refused with `LimitExceeded` and nothing changed. The owner chose a managed policy with the
+   same document ("Yes option A", 2026-12-15). It grants exactly what the inline one would have:
 
    ```bash
-   aws iam put-role-policy \
-     --role-name ChecksOpsGitHubStagingLambdaOverlay \
-     --policy-name AutoPayoutScheduleDeploy \
+   aws iam create-policy \
+     --policy-name ChecksOpsStagingAutoPayoutScheduleDeploy \
      --policy-document file://ops/auto-payout-schedule/staging-deploy-policy.json
+   aws iam attach-role-policy \
+     --role-name ChecksOpsGitHubStagingLambdaOverlay \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsStagingAutoPayoutScheduleDeploy
    ```
+
+   Attached on 2026-12-15 as version `v1`; read back from IAM equal to the repository file
+   (sha256 `83350ae1307c350467e37d04dac7aac042fab0c1b99fbfaf51121244a2b5b371`). The role's five
+   inline policies were unchanged.
 
    Each statement is scoped to this stack (`stack/checksops-staging-auto-payout-schedule/*`),
    this IAM role (`role/checksops-staging-auto-payout-schedule`; PassRole only to
@@ -120,9 +132,11 @@ Approval for one step never covers the next.
    attached, inspect fails with `AccessDenied` and nothing changes. Rollback:
 
    ```bash
-   aws iam delete-role-policy \
+   aws iam detach-role-policy \
      --role-name ChecksOpsGitHubStagingLambdaOverlay \
-     --policy-name AutoPayoutScheduleDeploy
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsStagingAutoPayoutScheduleDeploy
+   aws iam delete-policy \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsStagingAutoPayoutScheduleDeploy
    ```
 3. **This stack.** Inspect through `.github/workflows/guarded-staging-auto-payout-schedule.yml`
    (`mode: inspect`). It checks the template bytes (`aws/staging/auto-payout-schedule.yaml`,
