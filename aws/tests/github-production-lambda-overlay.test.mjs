@@ -33,6 +33,47 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Automatic check deposits opt-in API (2026-12-15, planning only, owner 2026-12-15): ADD auto-deposit-optin.mjs (no hold: it
+// answers 503 where SQL 195 is not applied), then app-services.mjs REPLACE from the bytes its 2026-12-09 applied record put
+// live, and auth-financial-totp.mjs REPLACE from the SQL 177 bank numbers API bytes; its own test is at the end. It is the
+// newest layer: autoOptinMain is a member's bytes before that plan (its live_sha256 for a REPLACE, else main's), autoOptinPre
+// restates the plan as it stood before it (the ADD row absent, each REPLACE row back on the row its previous manifest states,
+// and the notes without its sentence), and autoOptinMainStandsIn lets a replay of an older plan accept main's bytes where it
+// accepted the ones this plan moved on from. stampBoxPre applies autoOptinPre first, so every older read-back goes through it.
+const AUTO_OPTIN_REL = 'aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json';
+const AUTO_OPTIN = JSON.parse(fs.readFileSync(path.join(ROOT, AUTO_OPTIN_REL), 'utf8'));
+const AUTO_OPTIN_ADD = 'auto-deposit-optin.mjs';
+const autoOptinMain = (member) => (AUTO_OPTIN.members[member]?.operation === 'replace' ? AUTO_OPTIN.members[member].live_sha256 : sha(`aws/functions/api/${member}`));
+const AUTO_OPTIN_NOTE = ' Automatic check deposits opt-in API (owner 2026-12-15, planning only)';
+const autoOptinPre = (plan) => {
+  for (const [name, entry] of Object.entries(AUTO_OPTIN.members)) {
+    if (plan.members[name]?.manifest !== AUTO_OPTIN_REL) continue;
+    if (entry.operation === 'add') {
+      delete plan.members[name];
+      plan.order = plan.order.filter((member) => member !== name);
+      continue;
+    }
+    // The row as the previous manifest states it: its accepted bytes are this plan's starting point.
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(AUTO_OPTIN_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_AUTO_OPTIN = autoOptinPre(structuredClone(PLAN));
+/** The workflow's member options as they stood before that plan added its ADD. */
+const WORKFLOW_PRE_AUTO_OPTIN = WORKFLOW.replace(`          - ${AUTO_OPTIN_ADD}\n`, '');
+/** A replay of a plan before the automatic check deposits opt-in API plan: main's bytes stand in for the ones it moved on from. */
+const autoOptinMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(AUTO_OPTIN.members)) {
+    const row = plan.members[name];
+    if (entry.operation === 'replace' && row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.mjs REPLACE from the Monitored Claims applied
 // bytes (production run 47919842756); no hold moves; its own test is at the end. It is the newest layer: secondLossDraftMain
 // is a member's bytes before that plan (its live_sha256, else main's), and secondLossDraftPre restates the plan as it stood
@@ -133,7 +174,8 @@ const OCR_STACK_RECORD_NOTE = ' Production record (2026-12-12): ocr-parse.mjs an
 // the ones this plan moved on from. ocrStackRecordPre applies verifyKeyPre first, so every older read-back goes through it.
 const VERIFY_KEY_REL = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-manifest-2026-12-14.json';
 const VERIFY_KEY = JSON.parse(fs.readFileSync(path.join(ROOT, VERIFY_KEY_REL), 'utf8'));
-const verifyKeyMain = (member) => VERIFY_KEY.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which moved app-services.mjs and auth-financial-totp.mjs on.)
+const verifyKeyMain = (member) => VERIFY_KEY.members[member]?.live_sha256 ?? autoOptinMain(member);
 const VERIFY_KEY_NOTE = ' Check Alt verify with the tenant own FI key (owner 2026-12-14, planning only)';
 // Production record (2026-12-14): checkalt-register.mjs applied by production run 49350596347 (VERIFIED, re-inspected
 // ALREADY_ACCEPTED, run 49350865893); its row now expects the applied bytes and names its applied record; its own test is at
@@ -150,9 +192,12 @@ const VERIFY_KEY_RECORD_NOTE = ' Production record (2026-12-14): providers/produ
 // reviewEndorsePre applies stampBoxPre first, so every older read-back goes through it.
 const STAMP_BOX_REL = 'aws/tests/fixtures/production-endorsement-stamp-fits-box-manifest-2026-12-15.json';
 const STAMP_BOX = JSON.parse(fs.readFileSync(path.join(ROOT, STAMP_BOX_REL), 'utf8'));
-const stampBoxMain = (member) => STAMP_BOX.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the automatic check deposits opt-in API plan, 2026-12-15, which moved app-services.mjs and auth-financial-totp.mjs on.)
+const stampBoxMain = (member) => STAMP_BOX.members[member]?.live_sha256 ?? autoOptinMain(member);
 const STAMP_BOX_NOTE = ' Endorsement stamp fits the box (owner 2026-12-15, planning only)';
 const stampBoxPre = (plan) => {
+  // (The automatic check deposits opt-in API plan, which came later, is read back first.)
+  autoOptinPre(plan);
   for (const [name, entry] of Object.entries(STAMP_BOX.members)) {
     if (plan.members[name]?.manifest !== STAMP_BOX_REL) continue;
     const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -167,7 +212,8 @@ const stampBoxPre = (plan) => {
 const PLAN_PRE_STAMP_BOX = stampBoxPre(structuredClone(PLAN));
 /** A replay of a plan before the endorsement stamp fits the box plan: main's bytes stand in for the ones it moved on from. */
 const stampBoxMainStandsIn = (plan0) => {
-  const plan = structuredClone(plan0);
+  // (And main's bytes for the ones the automatic check deposits opt-in API plan, 2026-12-15, moved on from.)
+  const plan = autoOptinMainStandsIn(plan0);
   for (const [name, entry] of Object.entries(STAMP_BOX.members)) {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
@@ -442,7 +488,8 @@ const mortgageLinkMainStandsIn = (plan0) => {
 // record1209Pre applies partnerWebhookSecretPre first, so every older read-back goes through it.
 const PARTNER_WEBHOOK_SECRET_REL = 'aws/tests/fixtures/production-partner-webhook-secret-api-manifest-2026-12-10.json';
 const PARTNER_WEBHOOK_SECRET = JSON.parse(fs.readFileSync(path.join(ROOT, PARTNER_WEBHOOK_SECRET_REL), 'utf8'));
-const partnerWebhookSecretMain = (member) => PARTNER_WEBHOOK_SECRET.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which moved app-services.mjs and auth-financial-totp.mjs on.)
+const partnerWebhookSecretMain = (member) => PARTNER_WEBHOOK_SECRET.members[member]?.live_sha256 ?? autoOptinMain(member);
 const PARTNER_WEBHOOK_SECRET_NOTE = ' Partner webhook screen (owner 2026-12-10, planning only)';
 const partnerWebhookSecretPre = (plan) => {
   mortgageLinkPre(plan);
@@ -616,7 +663,8 @@ const PARTNER_API = JSON.parse(fs.readFileSync(path.join(ROOT, PARTNER_API_REL),
 const PARTNER_API_ADD = 'partner-api.mjs';
 const PARTNER_CONNECTIONS_ADD = 'partner-connections.mjs';
 const PARTNER_API_ADDS = Object.freeze(Object.keys(PARTNER_API.members).filter((name) => PARTNER_API.members[name].operation === 'add'));
-const partnerApiMain = (member) => PARTNER_API.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which moved app-services.mjs and auth-financial-totp.mjs on.)
+const partnerApiMain = (member) => PARTNER_API.members[member]?.live_sha256 ?? autoOptinMain(member);
 const PARTNER_API_NOTE = ' Partner API routes (SQL 187, owner 2026-12-08';
 const partnerApiPre = (plan) => {
   lossDraftAddDocumentPre(plan);
@@ -2359,7 +2407,8 @@ const pushPre = (plan, { replay = false } = {}) => {
 // (Read with the SQL 177 bank numbers API plan, which came later, also undone: sql177Pre.)
 const PLAN_PRE_PUSH = pushPre(sql177Pre(structuredClone(PLAN)));
 // (Read with the partner API routes plan, 2026-12-08, which came later, undone; main's router bytes stand in for the applied ones.)
-const PLAN_PUSH_REPLAY = partnerApiMainStandsIn(pushPre(partnerApiPre(structuredClone(PLAN)), { replay: true }));
+// (And main's bytes for the ones the automatic check deposits opt-in API plan, 2026-12-15, planning only, moved the router on from.)
+const PLAN_PUSH_REPLAY = autoOptinMainStandsIn(partnerApiMainStandsIn(pushPre(partnerApiPre(structuredClone(PLAN)), { replay: true })));
 /** A member's bytes before the ACH authorization route plan: its live_sha256 for a REPLACE it moved on, else main's. */
 // (Read with the SQL 177 bank numbers API plan, which came later, also undone: sql177Main.)
 const achApplied = (member) => (ACH.members[member]?.operation === 'replace' ? ACH.members[member].live_sha256 : sql177Main(member));
@@ -2383,7 +2432,8 @@ const PLAN_PRE_ACH_REPLAY = (() => {
   for (const [name, entry] of Object.entries(ACH.members)) if (entry.operation === 'replace') plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
   return cashJobDeleteMainStandsIn(plan);
 })();
-const WORKFLOW_PRE_ACH = ACH_ADDS.reduce((text, name) => text.replace(`          - ${name}\n`, ''), WORKFLOW);
+// (Read before the automatic check deposits opt-in API plan, 2026-12-15, planning only, whose ADD sits between them.)
+const WORKFLOW_PRE_ACH = ACH_ADDS.reduce((text, name) => text.replace(`          - ${name}\n`, ''), WORKFLOW_PRE_AUTO_OPTIN);
 // (Read with the ACH authorization route plan, which came later, undone: achPre.)
 const PLAN_PRE_T2B = t2bPre(vendorApiPre(achPre(structuredClone(PLAN))));
 const deskOversightApplied = (member) => DESK_OVERSIGHT.members[member]?.live_sha256 ?? monitoredClaimsMain(member);
@@ -9257,10 +9307,13 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
     const ready = await run(inspect(member), { root: ROOT, plan: totpPre, inspectLive: liveFor(member, { sha256: pre, plan: totpPre }) });
     assert.equal(ready.state, 'READY', member);
     assert.equal(ready.mutation, false, member);
-    assert.equal((await run(inspect(member), { root: ROOT, inspectLive: liveFor(member, { sha256: accepted }) })).state, 'READY', member);
-    assert.equal((await run(inspect(member), { root: ROOT, inspectLive: liveFor(member, { sha256: sha(`aws/functions/api/${member}`) }) })).state, 'ALREADY_ACCEPTED', member);
+    // (Replayed before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which moved the row on, with
+    // main's bytes standing in for the SQL 177 ones it moved on from.)
+    const committed = autoOptinMainStandsIn(PLAN_PRE_AUTO_OPTIN);
+    assert.equal((await run(inspect(member), { root: ROOT, plan: committed, inspectLive: liveFor(member, { sha256: accepted, plan: committed }) })).state, 'READY', member);
+    assert.equal((await run(inspect(member), { root: ROOT, plan: committed, inspectLive: liveFor(member, { sha256: sha(`aws/functions/api/${member}`), plan: committed }) })).state, 'ALREADY_ACCEPTED', member);
     await assert.rejects(
-      run(inspect(member), { root: ROOT, inspectLive: liveFor(member, { sha256: 'c'.repeat(64) }) }),
+      run(inspect(member), { root: ROOT, plan: committed, inspectLive: liveFor(member, { sha256: 'c'.repeat(64), plan: committed }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       member,
     );
@@ -12446,13 +12499,15 @@ test('ACH authorization route (owner 2026-11-19, "Go with A"): ADD ach-authoriza
   assert.ok(PLAN.notes.includes(ACH_REL));
   // Order: the ADD immediately before the router, which imports it statically; otherwise the order as it stood before.
   assert.ok(localImports(fs.readFileSync(path.join(API, ROUTER), 'utf8'), ROUTER).includes(ADD));
-  assert.equal(PLAN.order.indexOf(ADD) + 1, PLAN.order.indexOf(ROUTER));
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which puts its ADD between them.)
+  assert.equal(PLAN_PRE_AUTO_OPTIN.order.indexOf(ADD) + 1, PLAN_PRE_AUTO_OPTIN.order.indexOf(ROUTER));
   assert.deepEqual(RECORDED.order.filter((name) => name !== ADD), PLAN_PRE_ACH.order);
   const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD);
   assert.deepEqual([...addImports].sort(), ['data.mjs', 'money-write-flag.mjs', 'tenant-email-domain.mjs']);
   for (const dep of addImports) assert.ok(PLAN.order.indexOf(dep) >= 0 && PLAN.order.indexOf(dep) < PLAN.order.indexOf(ADD), dep);
-  assert.ok(WORKFLOW.includes(`          - tenant-management-v2.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
-  assert.equal(WORKFLOW.replace(`          - ${ADD}\n`, ''), WORKFLOW_PRE_ACH);
+  // (The options as they stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, whose ADD sits between them.)
+  assert.ok(WORKFLOW_PRE_AUTO_OPTIN.includes(`          - tenant-management-v2.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
+  assert.equal(WORKFLOW_PRE_AUTO_OPTIN.replace(`          - ${ADD}\n`, ''), WORKFLOW_PRE_ACH);
   for (const name of [ADD, ROUTER]) {
     assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
     assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLANNED_REPLAY }).ok, true, name);
@@ -12609,13 +12664,15 @@ test('App push registration (2026-11-19, planning only), combined with the ACH r
     assert.ok(localImports(routerSource, ROUTER).includes(added), added);
     assert.ok(PLAN.order.indexOf(added) < PLAN.order.indexOf(ROUTER), added);
   }
-  assert.equal(PLAN.order.indexOf(ACH_ADD) + 1, PLAN.order.indexOf(ROUTER));
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which puts its ADD between them.)
+  assert.equal(PLAN_PRE_AUTO_OPTIN.order.indexOf(ACH_ADD) + 1, PLAN_PRE_AUTO_OPTIN.order.indexOf(ROUTER));
   assert.equal(PLAN.order[PLAN.order.indexOf('external-disbursement.mjs') + 1], PUSH_ADD);
   assert.deepEqual(PLAN_PRE_SQL177.order.filter((name) => name !== PUSH_ADD), PLAN_PRE_PUSH.order);
   assert.ok(WORKFLOW.includes(`          - external-disbursement.mjs\n          - ${PUSH_ADD}\n          - tenant-email-domain.mjs\n`));
   assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
   assert.ok(!fs.readFileSync(path.join(API, 'index.mjs'), 'utf8').includes('push-register-device'));
-  assert.ok(WORKFLOW.includes(`          - tenant-management-v2.mjs\n          - ${ACH_ADD}\n          - ${ROUTER}\n`));
+  // (The options as they stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, whose ADD sits between them.)
+  assert.ok(WORKFLOW_PRE_AUTO_OPTIN.includes(`          - tenant-management-v2.mjs\n          - ${ACH_ADD}\n          - ${ROUTER}\n`));
   for (const name of [PUSH_ADD, ROUTER]) {
     assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
     assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLANNED_REPLAY }).ok, true, name);
@@ -12680,7 +12737,8 @@ test('App push registration (2026-11-19, planning only), combined with the ACH r
   // (The applied router bytes were the partner API routes REPLACE's starting point, 2026-12-08: READY on the plan before its
   // production record of 2026-12-09. Since that record main's bytes are live and expected: ALREADY_ACCEPTED on the committed plan,
   // and the applied router bytes a reconciliation stop there.)
-  const PRE_RECORD = PLAN_PRE_RECORD_1209;
+  // (Main's bytes stand in for the ones the automatic check deposits opt-in API plan, 2026-12-15, planning only, moved the router on from.)
+  const PRE_RECORD = autoOptinMainStandsIn(PLAN_PRE_RECORD_1209);
   assert.equal((await run(inspect(ROUTER), { root: ROOT, plan: PRE_RECORD, inspectLive: liveFor(ROUTER, { sha256: acceptedRouter, plan: PRE_RECORD }) })).state, 'READY');
   assert.equal((await run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: mainRouter }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
@@ -13516,7 +13574,10 @@ test('SQL 177 bank numbers API (2026-12-04, planning only): ADD providers/onboar
   // accepted as other replays are.)
   // (handlers.mjs likewise, as it stood before the fee plan agreement API plan, 2026-12-07, planning only, which REPLACEs
   // the bytes set here in turn.)
-  const todayFor = (name) => (CHECKALT_BU_API.members[name] ? PLAN_PRE_CHECKALT_BU_REPLAY : (FEE_PLAN_API.members[name] ? PLAN_PRE_FEE_PLAN_REPLAY : PLAN));
+  // (auth-financial-totp.mjs likewise, as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning
+  // only, which REPLACEs the bytes set here in turn.)
+  const PLAN_PRE_AUTO_OPTIN_REPLAY = autoOptinMainStandsIn(PLAN_PRE_AUTO_OPTIN);
+  const todayFor = (name) => (CHECKALT_BU_API.members[name] ? PLAN_PRE_CHECKALT_BU_REPLAY : (FEE_PLAN_API.members[name] ? PLAN_PRE_FEE_PLAN_REPLAY : (AUTO_OPTIN.members[name] ? PLAN_PRE_AUTO_OPTIN_REPLAY : PLAN)));
   for (const name of REPLACES) {
     const today = todayFor(name);
     const ready = await run(inspect(name), { root: ROOT, plan: today, inspectLive: liveFor(name, { sha256: manifest.members[name].live_sha256, plan: today }) });
@@ -14585,7 +14646,8 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   const PUSH_APPLIED_REL = 'aws/tests/fixtures/production-push-register-device-applied-manifest-2026-11-20.json';
   const PUSH_APPLIED_ROUTER = JSON.parse(fs.readFileSync(path.join(ROOT, PUSH_APPLIED_REL), 'utf8')).members[ROUTER];
   const acceptedAdd = sha(`aws/functions/api/${ADD}`);
-  const acceptedRouter = sha(`aws/functions/api/${ROUTER}`);
+  // (Main's bytes before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which moved the router on.)
+  const acceptedRouter = autoOptinMain(ROUTER);
   // The manifest: planning only, both members on main's bytes; the router from the bytes the app push registration record
   // applied (production apply run 44748599628, VERIFIED).
   assert.equal(PARTNER_API.workstream_id, 'partner-api-routes');
@@ -14685,7 +14747,8 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   assert.equal(WORKFLOW_PRE_PARTNER_API.length + `          - ${ADD}\n          - ${CONNECTIONS}\n`.length, WORKFLOW.length);
   // (The guard runs read main's files: replayed with main's bytes standing in for the ones the partner webhook screen,
   // 2026-12-10, planning only, moved partner-connections.mjs on from.)
-  const REPLAY = partnerWebhookSecretMainStandsIn(PLANNED);
+  // (And for the ones the automatic check deposits opt-in API plan, 2026-12-15, planning only, moved app-services.mjs on from.)
+  const REPLAY = autoOptinMainStandsIn(partnerWebhookSecretMainStandsIn(PLANNED));
   for (const name of [ADD, CONNECTIONS, ROUTER]) {
     assert.equal(resolvePlannedMember(name, { root: ROOT, plan: REPLAY }).ok, true, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
@@ -14709,16 +14772,19 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   );
   // The router: READY only from the applied app push registration bytes, ALREADY_ACCEPTED at main's; the ACH router bytes it
   // replaced or anything else is a reconciliation stop (a read-only production inspect must confirm the live bytes first).
-  const readyRouter = await run(inspect(ROUTER), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ROUTER, { plan: PLANNED, sha256: PUSH_APPLIED_ROUTER.accepted_sha256 }) });
+  // (The guard runs read main's files: the router replays with main's bytes standing in for the ones the automatic check
+  // deposits opt-in API plan, 2026-12-15, planning only, moved it on from.)
+  const ROUTER_REPLAY = autoOptinMainStandsIn(PLANNED);
+  const readyRouter = await run(inspect(ROUTER), { root: ROOT, plan: ROUTER_REPLAY, inspectLive: liveFor(ROUTER, { plan: ROUTER_REPLAY, sha256: PUSH_APPLIED_ROUTER.accepted_sha256 }) });
   assert.equal(readyRouter.state, 'READY');
   assert.equal(readyRouter.mutation, false);
-  assert.equal((await run(inspect(ROUTER), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ROUTER, { plan: PLANNED, sha256: acceptedRouter }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(ROUTER), { root: ROOT, plan: ROUTER_REPLAY, inspectLive: liveFor(ROUTER, { plan: ROUTER_REPLAY, sha256: sha(`aws/functions/api/${ROUTER}`) }) })).state, 'ALREADY_ACCEPTED');
   // (46163e32 is the router this plan first accepted, #2273, live in staging only: in production it is a stop like any other.)
   const FIRST_PLANNED_ROUTER = '46163e321ceebd28202973ebafff46bae9ecebfe252ed2b67d2ca0973879dd71';
   assert.notEqual(FIRST_PLANNED_ROUTER, acceptedRouter);
   for (const other of [PUSH.members[ROUTER].live_sha256, FIRST_PLANNED_ROUTER, 'c'.repeat(64)]) {
     await assert.rejects(
-      run(inspect(ROUTER), { root: ROOT, plan: PLANNED, inspectLive: liveFor(ROUTER, { plan: PLANNED, sha256: other }) }),
+      run(inspect(ROUTER), { root: ROOT, plan: ROUTER_REPLAY, inspectLive: liveFor(ROUTER, { plan: ROUTER_REPLAY, sha256: other }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       other,
     );
@@ -14739,14 +14805,14 @@ test('Partner API routes and connection management (2026-12-08, SQL 187, plannin
   // The router is refused while either ADD is not live (its imports), and links once both are.
   const routerEnv = applyEnv(ROUTER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: PUSH_APPLIED_ROUTER.accepted_sha256 });
   for (const pending of [ADD, CONNECTIONS]) {
-    const pendingPlan = structuredClone(PLANNED);
+    const pendingPlan = structuredClone(ROUTER_REPLAY);
     await assert.rejects(
       run(routerEnv, { ...applyDeps(ROUTER, { sha256: PUSH_APPLIED_ROUTER.accepted_sha256, pending: [pending], plan: pendingPlan }).deps, plan: pendingPlan }),
       (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(pending),
       pending,
     );
   }
-  const routerPlan = structuredClone(PLANNED);
+  const routerPlan = structuredClone(ROUTER_REPLAY);
   const { deps: routerDeps, calls: routerCalls } = applyDeps(ROUTER, { sha256: PUSH_APPLIED_ROUTER.accepted_sha256, plan: routerPlan });
   const router = await run(routerEnv, { ...routerDeps, plan: routerPlan });
   assert.equal(router.mutation, false);
@@ -14871,7 +14937,8 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main 4cdbd6e
   const others = structuredClone(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD);
   others.members[MEMBER] = PLAN.members[MEMBER];
   assert.deepEqual(others.members, PLAN_PRE_DOC_GENERATOR_FIX.members);
-  assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
   // (The template generator insert fix, 2026-12-09, planning only, appends its own note after this record's.)
   assert.ok(PLAN.notes.includes(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-add-document-api-applied-manifest-2026-12-08.json).${DOC_GENERATOR_FIX_NOTE}`));
   assert.ok(PLAN_PRE_DOC_GENERATOR_FIX.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-add-document-api-applied-manifest-2026-12-08.json).`));
@@ -14980,7 +15047,8 @@ test('Production record (2026-12-09): documents.mjs applied from main 7d0700a4 b
   const others = structuredClone(PLAN_PRE_DOC_GENERATOR_FIX_RECORD);
   others.members[MEMBER] = PLAN.members[MEMBER];
   assert.deepEqual(others.members, PLAN_PRE_BANK_REMOVE.members);
-  assert.deepEqual(PLAN_PRE_DOC_GENERATOR_FIX_RECORD.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_DOC_GENERATOR_FIX_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_DOC_GENERATOR_FIX_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
   // (The remove bank account API, 2026-12-09, planning only, appends its own note after this record's.)
   assert.ok(PLAN.notes.includes(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-checksops-doc-generator-insert-fix-applied-manifest-2026-12-09.json).${BANK_REMOVE_NOTE}`));
@@ -15109,14 +15177,17 @@ test('Production record (2026-12-09): partner-api.mjs, partner-connections.mjs a
         assert.equal(PLAN_PRE_PARTNER_WEBHOOK_SECRET.members[name].manifest, planning[rel], name);
         continue;
       }
-      assert.deepEqual(PLAN.members[name], { ...before, expected_live_sha256: entry.accepted_sha256, manifest: rel }, name);
+      // (Read before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which moved app-services.mjs on.)
+      assert.deepEqual(PLAN_PRE_AUTO_OPTIN.members[name], { ...before, expected_live_sha256: entry.accepted_sha256, manifest: rel }, name);
       assert.equal(before.expected_live_sha256, JSON.parse(fs.readFileSync(path.join(ROOT, planning[rel]), 'utf8')).members[name].live_sha256, name);
     }
   }
   const others = structuredClone(PLAN_PRE_RECORD_1209);
-  for (const name of ['app-services.mjs', 'providers/onboarding/handlers.mjs', 'providers/catalog.mjs']) others.members[name] = PLAN.members[name];
+  // (app-services.mjs read before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which moved it on.)
+  for (const name of ['app-services.mjs', 'providers/onboarding/handlers.mjs', 'providers/catalog.mjs']) others.members[name] = PLAN_PRE_AUTO_OPTIN.members[name];
   assert.deepEqual(others.members, PLAN_PRE_PARTNER_WEBHOOK_SECRET.members);
-  assert.deepEqual(PLAN_PRE_RECORD_1209.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_RECORD_1209.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_RECORD_1209.sql_prerequisites, PLAN.sql_prerequisites);
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_RECORD_1209.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_RECORD_1209.notes.length).startsWith(RECORD_1209_NOTE));
@@ -15130,7 +15201,8 @@ test('Production record (2026-12-09): partner-api.mjs, partner-connections.mjs a
     for (const [name, entry] of Object.entries(manifest.members)) {
       // (partner-connections.mjs: since the partner webhook screen, 2026-12-10, planning only, its applied bytes are what the
       // committed REPLACE row expects live, so the same inspect is READY for that plan.)
-      const movedOn = PLAN.members[name].manifest === PARTNER_WEBHOOK_SECRET_REL;
+      // (app-services.mjs likewise since the automatic check deposits opt-in API plan, 2026-12-15, planning only.)
+      const movedOn = [PARTNER_WEBHOOK_SECRET_REL, AUTO_OPTIN_REL].includes(PLAN.members[name].manifest);
       assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, movedOn ? 'READY' : 'ALREADY_ACCEPTED', name);
       if (entry.operation === 'add') continue;
       for (const other of [PLAN_PRE_RECORD_1209.members[name].expected_live_sha256, 'd'.repeat(64)]) {
@@ -15178,7 +15250,8 @@ test('Partner webhook screen (owner 2026-12-10, planning only): partner-connecti
   assert.deepEqual(PRE.members[NAME], { operation: 'add', accepted_sha256: applied.accepted_sha256, expected_live_sha256: null, sql_before: SQL187_FILE, manifest: applied.previous_manifest });
   // (Every other member read before the mortgage company link fix, 2026-12-10, planning only, which moved write-check-workflow.mjs on.)
   assert.deepEqual({ ...PLAN_PRE_MORTGAGE_LINK.members, [NAME]: PRE.members[NAME] }, PRE.members);
-  assert.deepEqual(PRE.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PRE.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PRE.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PRE.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN.notes.startsWith(PRE.notes));
@@ -15349,7 +15422,8 @@ test('Production record (2026-12-10): write-check-workflow.mjs applied from main
   const others = structuredClone(PLAN_PRE_MORTGAGE_LINK_RECORD);
   others.members[MEMBER] = PLAN_PRE_REVIEW_ENDORSE.members[MEMBER];
   assert.deepEqual(others.members, PLAN_PRE_OCR_UNIT.members);
-  assert.deepEqual(PLAN_PRE_MORTGAGE_LINK_RECORD.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_MORTGAGE_LINK_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_MORTGAGE_LINK_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
   // (The OCR payee unit address fix, 2026-12-11, planning only, appends its own note after this one.)
   assert.ok(PLAN_PRE_OCR_UNIT.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-mortgage-company-link-uuid-applied-manifest-2026-12-10.json).`));
@@ -15479,7 +15553,8 @@ test('Production record (2026-12-11): ocr-parse.mjs applied from main 848e9a49 b
   const others = structuredClone(PLAN_PRE_OCR_UNIT_RECORD);
   others.members[MEMBER] = RECORDED.members[MEMBER];
   assert.deepEqual(others.members, PLAN_PRE_OWN_FI_KEY.members);
-  assert.deepEqual(PLAN_PRE_OCR_UNIT_RECORD.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_OCR_UNIT_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_OCR_UNIT_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_OCR_UNIT_RECORD.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN_PRE_OCR_UNIT_RECORD.notes.endsWith(`Manifest ${OCR_UNIT_REL}. Nothing deployed.`));
@@ -15676,7 +15751,8 @@ test('Production record (2026-12-11): checkalt-tenant-fi-key.mjs, checkalt-regis
   for (const name of MEMBERS) others.members[name] = PLAN_PRE_VERIFY_KEY.members[name];
   // (Read before the OCR stacked payee plan, 2026-12-12, planning only, which moved ocr-parse.mjs and check-ocr-provider.mjs on.)
   assert.deepEqual(others.members, PLAN_PRE_OCR_STACK.members);
-  assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_OWN_FI_KEY_RECORD.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN_PRE_OWN_FI_KEY_RECORD.notes.endsWith(`Manifest ${OWN_FI_KEY_REL}. Nothing deployed.`));
@@ -15815,7 +15891,8 @@ test('Production record (2026-12-12): ocr-parse.mjs and check-ocr-provider.mjs a
   for (const member of MEMBERS) others.members[member] = PLAN.members[member];
   // (Read before the verify-own-FI-key plan, 2026-12-14, planning only, which moved checkalt-register.mjs on.)
   assert.deepEqual(others.members, PLAN_PRE_VERIFY_KEY.members);
-  assert.deepEqual(PLAN_PRE_OCR_STACK_RECORD.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_OCR_STACK_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_OCR_STACK_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_OCR_STACK_RECORD.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN_PRE_OCR_STACK_RECORD.notes.endsWith(`Manifest ${OCR_STACK_REL}. Nothing deployed.`));
@@ -15938,7 +16015,8 @@ test('Production record (2026-12-14): checkalt-register.mjs applied from main 9b
   others.members[MEMBER] = PLAN.members[MEMBER];
   // (Read before the review and endorsing API plan, 2026-12-14, which moved three rows on.)
   assert.deepEqual(others.members, PLAN_PRE_REVIEW_ENDORSE.members);
-  assert.deepEqual(PLAN_PRE_VERIFY_KEY_RECORD.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_VERIFY_KEY_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_VERIFY_KEY_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_VERIFY_KEY_RECORD.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN_PRE_VERIFY_KEY_RECORD.notes.endsWith(`Manifest ${VERIFY_KEY_REL}. Nothing deployed.`));
@@ -15992,7 +16070,8 @@ test('Review and endorsing API (owner 2026-12-14, planning only): check-endorsem
   for (const name of OVERLAY_MEMBERS) others.members[name] = PLAN.members[name];
   // (Read before the endorsement stamp fits the box plan, 2026-12-15, which moved endorsement-composite.mjs on.)
   assert.deepEqual(others.members, PLAN_PRE_STAMP_BOX.members);
-  assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.order, PLAN.order);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_REVIEW_ENDORSE.notes));
@@ -16058,14 +16137,17 @@ test('Endorsement stamp fits the box (owner 2026-12-15, planning only): endorsem
   // Nothing else in the plan moves.
   const others = structuredClone(PLAN_PRE_STAMP_BOX);
   others.members[MEMBER] = PLAN.members[MEMBER];
-  assert.deepEqual(others.members, PLAN.members);
-  assert.deepEqual(PLAN_PRE_STAMP_BOX.order, PLAN.order);
+  // (Read before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which came later.)
+  assert.deepEqual(others.members, PLAN_PRE_AUTO_OPTIN.members);
+  // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
+  assert.deepEqual(PLAN_PRE_STAMP_BOX.order, PLAN_PRE_AUTO_OPTIN.order);
   assert.deepEqual(PLAN_PRE_STAMP_BOX.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_STAMP_BOX.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_STAMP_BOX.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_STAMP_BOX.notes.length).startsWith(STAMP_BOX_NOTE));
   assert.ok(PLAN.notes.includes(`${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
-  assert.ok(PLAN.notes.endsWith(`No SQL, no new member, no order change. Manifest ${STAMP_BOX_REL}. Nothing deployed.`));
+  // (The automatic check deposits opt-in API plan, 2026-12-15, planning only, appends its own note after this one.)
+  assert.ok(PLAN_PRE_AUTO_OPTIN.notes.endsWith(`No SQL, no new member, no order change. Manifest ${STAMP_BOX_REL}. Nothing deployed.`));
   // No new module: the same local imports as the applied bytes had, all in the package.
   const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
   assert.deepEqual(localImports(source, MEMBER).sort(), [
@@ -16097,4 +16179,117 @@ test('Endorsement stamp fits the box (owner 2026-12-15, planning only): endorsem
   const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+});
+
+test('Automatic check deposits opt-in API (owner 2026-12-15, planning only): ADD auto-deposit-optin.mjs with no hold, then app-services.mjs REPLACE from the bytes its 2026-12-09 applied record put live; auth-financial-totp.mjs REPLACE from the SQL 177 bank numbers API bytes, hold SQL 132 unchanged', async () => {
+  const ADD = AUTO_OPTIN_ADD;
+  const ROUTER = 'app-services.mjs';
+  const TOTP = 'auth-financial-totp.mjs';
+  const SQL132 = 'aws/workflows/sql/132_financial_totp_code_check_lockout.sql';
+  const manifest = AUTO_OPTIN;
+  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  assert.equal(manifest.workstream_id, 'auto-deposit-optin-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-15\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(manifest.members), [ADD, ROUTER, TOTP]);
+  // The ADD: main's bytes, absent before; its local imports are all in the package already.
+  const addSource = fs.readFileSync(path.join(API, ADD), 'utf8');
+  const addImports = localImports(addSource, ADD);
+  assert.deepEqual(addImports, ['data.mjs', 'tenant-email-domain.mjs']);
+  assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: onMain(ADD), operation: 'add', required_imports: addImports });
+  for (const dep of addImports) assert.ok(PLAN.order.indexOf(dep) >= 0 && PLAN.order.indexOf(dep) < PLAN.order.indexOf(ADD), dep);
+  // The REPLACEs: main's bytes accepted; each starts from the bytes the row accepted before this plan, as its previous
+  // manifest states them (the router's applied record; the SQL 177 bank numbers API plan for the step-up endpoint).
+  const before = { [ROUTER]: PLAN_PRE_AUTO_OPTIN.members[ROUTER], [TOTP]: PLAN_PRE_AUTO_OPTIN.members[TOTP] };
+  for (const name of [ROUTER, TOTP]) {
+    const entry = manifest.members[name];
+    assert.deepEqual(entry, { live_sha256: before[name].accepted_sha256, accepted_sha256: onMain(name), operation: 'replace', previous_manifest: before[name].manifest }, name);
+    assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name].accepted_sha256, entry.live_sha256, name);
+    assert.equal(autoOptinMain(name), entry.live_sha256, name);
+  }
+  assert.equal(before[ROUTER].manifest, PARTNER_API_APPLIED_REL);
+  assert.equal(before[ROUTER].expected_live_sha256, before[ROUTER].accepted_sha256);
+  assert.equal(before[TOTP].manifest, SQL177_API_REL);
+  assert.deepEqual(before[TOTP], PLAN_PRE_CHECKALT_BU.members[TOTP]);
+  for (const text of [`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`, `REPLACE ${ROUTER} ${before[ROUTER].accepted_sha256.slice(0, 8)} -> ${onMain(ROUTER).slice(0, 8)}`,
+    `REPLACE ${TOTP} ${before[TOTP].accepted_sha256.slice(0, 8)} -> ${onMain(TOTP).slice(0, 8)}`, 'Any user from those companies can use this automation.',
+    'aws/workflows/sql/195_tenant_auto_deposit_optin.sql', 'applied in staging only', '503 auto_deposit_optin_not_ready', 'it is not held on SQL 195',
+    'the ADD comes first', 'it imports nothing new and can go first or alone', '409 action_mismatch', 'inspect 47383818208, apply 47387423274', 'its hold stays SQL 132',
+    'A read-only production inspect must confirm the live bytes of both REPLACE members before any apply', 'No new dependency',
+    'No IAM, schedule, secret, configuration or release-lock change', 'records none in sql_prerequisites', 'No rebuild section lists the new bytes yet',
+    'Not accepted on staging yet', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // The rows: main's bytes accepted, the previous accepted bytes expected live, the holds where they were.
+  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: AUTO_OPTIN_REL });
+  assert.deepEqual(PLAN.members[ROUTER], { operation: 'replace', accepted_sha256: onMain(ROUTER), expected_live_sha256: before[ROUTER].accepted_sha256, sql_before: null, manifest: AUTO_OPTIN_REL });
+  assert.deepEqual(PLAN.members[TOTP], { operation: 'replace', accepted_sha256: onMain(TOTP), expected_live_sha256: before[TOTP].accepted_sha256, sql_before: SQL132, manifest: AUTO_OPTIN_REL });
+  assert.equal(before[TOTP].sql_before, SQL132);
+  assert.equal(PLAN.sql_prerequisites[SQL132].verified_live, true);
+  assert.equal(PLAN.sql_prerequisites['aws/workflows/sql/195_tenant_auto_deposit_optin.sql'], undefined);
+  for (const name of [ADD, ROUTER, TOTP]) {
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
+  }
+  // Order and workflow: the ADD just before the router that imports it statically; no other choice moved.
+  assert.equal(PLAN.order.indexOf(ADD) + 1, PLAN.order.indexOf(ROUTER));
+  assert.deepEqual(PLAN.order.filter((name) => name !== ADD), PLAN_PRE_AUTO_OPTIN.order);
+  assert.equal(PLAN_PRE_AUTO_OPTIN.members[ADD], undefined);
+  assert.ok(WORKFLOW.includes(`          - ach-authorization.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
+  assert.equal(WORKFLOW_PRE_AUTO_OPTIN.length + `          - ${ADD}\n`.length, WORKFLOW.length);
+  // Nothing else in the plan moves.
+  const others = structuredClone(PLAN_PRE_AUTO_OPTIN);
+  for (const name of [ADD, ROUTER, TOTP]) others.members[name] = PLAN.members[name];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_AUTO_OPTIN.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_AUTO_OPTIN.do_not_overlay, PLAN.do_not_overlay);
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_AUTO_OPTIN.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_AUTO_OPTIN.notes.length).startsWith(AUTO_OPTIN_NOTE));
+  assert.ok(PLAN.notes.endsWith(`One new member, placed just before app-services.mjs; no sql_prerequisites entry. Manifest ${AUTO_OPTIN_REL}. Nothing deployed.`));
+  // The step-up endpoint imports nothing new (the action key is its own constant); the router imports the ADD statically.
+  const totpSource = fs.readFileSync(path.join(API, TOTP), 'utf8');
+  assert.ok(!localImports(totpSource, TOTP).includes(ADD));
+  assert.match(totpSource, /export const AUTO_DEPOSIT_OPTIN_TOTP_ACTION = 'deposit\.auto_optin';/);
+  const routerSource = fs.readFileSync(path.join(API, ROUTER), 'utf8');
+  assert.match(routerSource, /^import \{ handleTenantAutoDepositOptin \} from '\.\/auto-deposit-optin\.mjs';$/m);
+  assert.match(routerSource, /case 'tenant-auto-deposit-optin':\n\s+return handleTenantAutoDepositOptin\(event\);/);
+  // Inspect: the ADD READY while absent and ALREADY_ACCEPTED at main's bytes, anything else a collision; each REPLACE READY
+  // on the bytes it starts from, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: onMain(ADD) }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  for (const name of [ROUTER, TOTP]) {
+    const live = manifest.members[name].live_sha256;
+    const ready = await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: live }) });
+    assert.equal(ready.state, 'READY', name);
+    assert.equal(ready.mutation, false, name);
+    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: onMain(name) }) })).state, 'ALREADY_ACCEPTED', name);
+    for (const other of [before[name].expected_live_sha256 === live ? 'd'.repeat(64) : before[name].expected_live_sha256, 'e'.repeat(64)]) {
+      await assert.rejects(run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
+    }
+  }
+  // Apply (dry): the router is refused while the ADD is not live (its import would not link); every member needs this run's
+  // own approval; with it, a dry run plans one operation for that member and writes nothing.
+  const liveOf = (name) => manifest.members[name].live_sha256;
+  const env = (name, extra = {}) => applyEnv(name, { ...(liveOf(name) ? { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: liveOf(name) } : {}), ...extra });
+  const opts = (name, extra = {}) => ({ ...(liveOf(name) ? { sha256: liveOf(name) } : {}), plan: PLAN, ...extra });
+  await assert.rejects(
+    run(env(ROUTER), { ...applyDeps(ROUTER, opts(ROUTER, { pending: [ADD] })).deps, plan: PLAN }),
+    (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(ADD),
+  );
+  for (const name of [ADD, ROUTER, TOTP]) {
+    await assert.rejects(
+      run(env(name, { CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, opts(name)).deps, plan: PLAN }),
+      (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+      name,
+    );
+    const { deps, calls } = applyDeps(name, opts(name));
+    const planned = await run(env(name), { ...deps, plan: PLAN });
+    assert.equal(planned.mutation, false, name);
+    assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
+  }
 });
