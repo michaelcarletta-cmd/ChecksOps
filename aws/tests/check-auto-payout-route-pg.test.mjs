@@ -116,7 +116,7 @@ test('PostgreSQL 16: the route on the real SQL 196: a member arms one check only
   if (reason) { t.skip(reason); return; }
   let pg;
   try { pg = (await import('pg')).default; } catch { t.skip('pg module is not installed'); return; }
-  const fx = await releaseFixture(pg, 'pg-payout-route-', 64580, { extra: SCHEMA });
+  const fx = await releaseFixture(pg, 'pg-payout-route-', 64360, { extra: SCHEMA });
   try {
     const owner = await fx.connectAs('checksops_admin');
     try {

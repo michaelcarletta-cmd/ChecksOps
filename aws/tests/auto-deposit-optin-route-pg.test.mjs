@@ -41,7 +41,7 @@ test('PostgreSQL 16: the route on the real SQL 195: a member turns the opt-in on
   if (reason) { t.skip(reason); return; }
   let pg;
   try { pg = (await import('pg')).default; } catch { t.skip('pg module is not installed'); return; }
-  const fx = await releaseFixture(pg, 'pg-optin-route-', 64560, { extra: SCHEMA });
+  const fx = await releaseFixture(pg, 'pg-optin-route-', 64340, { extra: SCHEMA });
   try {
     const owner = await fx.connectAs('checksops_admin');
     try {
