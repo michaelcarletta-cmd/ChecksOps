@@ -368,7 +368,10 @@ test('the sender matches SQL 187, and only index.mjs routes the job, to the sche
   const bedrock = JSON.parse(read('aws/tests/fixtures/bedrock-test-route-manifest-2026-12-14.json'));
   // And again with the endorsement reminders route plan (2026-12-14, planning only), newer still.
   const reminders = JSON.parse(read('aws/tests/fixtures/endorsement-reminders-route-manifest-2026-12-14.json'));
-  assert.equal(reminders.members['index.mjs'].accepted_sha256, onMain);
+  // And again with the auto-deposit dry run route plan (2026-12-15, planning only), newest.
+  const dryRun = JSON.parse(read('aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json'));
+  assert.equal(dryRun.members['index.mjs'].accepted_sha256, onMain);
+  assert.equal(reminders.members['index.mjs'].accepted_sha256, dryRun.members['index.mjs'].live_sha256);
   assert.equal(bedrock.members['index.mjs'].accepted_sha256, reminders.members['index.mjs'].live_sha256);
   assert.equal(bedrock.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/partner-webhook-sender-route-manifest-2026-12-09.json');
   assert.equal(manifest.members['index.mjs'].accepted_sha256, bedrock.members['index.mjs'].live_sha256);
