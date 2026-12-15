@@ -4714,8 +4714,9 @@ export const AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE = Object.free
 // authenticated), the audit trigger on the first, and three new SECURITY DEFINER functions:
 // aws_tenant_auto_deposit_optin_audit_row() (the owner only), aws_set_tenant_auto_deposit_optin(uuid, boolean) and
 // aws_tenant_auto_deposit_optin(uuid) (EXECUTE checksops, authenticated and the owner). Predecessors SQL 97 and SQL 106;
-// supersedes nothing; the expected pre-state is the derived absent state (release-sql-specs.mjs). Pending until a
-// reviewed pin change records a staging read-live (ops/production-sql-195-apply.md).
+// supersedes nothing; the expected pre-state is the derived absent state (release-sql-specs.mjs). Staging apply
+// authorized (wave 87) from staging read-live run 49543936734: every object of the file absent, equal to the derived
+// pre-state (ops/production-sql-195-apply.md).
 export const AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN = Object.freeze({
   key: 'sql195',
   filename: 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql',
@@ -4723,9 +4724,12 @@ export const AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '410cf4aac0303cf36453e5428796cdd62731567c',
   source_sha256: 'b3176e35415cb2c9fb1aa339d9895291769a15eed61b4c1d73814e340e82f655',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-15: staging apply (wave 87) from staging read-live run 49543936734',
+  execute: true,
+  // Staging read-live run 49543936734 (main 9d601c6e, executor deploy run 49543066506 after inspect run 49542482499):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql97: true, sql106: true }.
+  // Equal to the derived pre-state, releaseStateHash('sql195', {}) (every object of the file absent).
+  expected_live_definition_sha256: '6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce',
   // Code-derived: releaseIntendedHash('sql195', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d',
   // The three functions the file creates.

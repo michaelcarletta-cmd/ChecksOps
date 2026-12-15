@@ -488,6 +488,11 @@ export const STAGING_WAVE1 = Object.freeze({
   // Applied by run 49415249428 (pin commit 8d910a10, executor deploy run 49414372860 at main 8d910a10 after inspect run 49413635251;
   // receipt before 5195b0cd..., after 116cf42a... = intended; read-live run 49415833574 already_applied true).
   sql194: Object.freeze({ wave: 86, approved: '2026-12-14', run: '49408982343', live: '5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38', apply_run: '49415249428' }),
+  // Wave 87 (owner approved 2026-12-15: "Yes deploy runner for SQL 195" and "I approve the SQL 195 staging pin and staging
+  // apply"): SQL 195, the per-company auto-deposit opt-in. Read at main 9d601c6e after executor inspect run 49542482499 and
+  // deploy run 49543066506: already_applied false, precondition_failures [], prerequisites_missing [], predecessors
+  // { sql97: true, sql106: true }. Equal to the derived pre-state (every object of the file absent).
+  sql195: Object.freeze({ wave: 87, approved: '2026-12-15', run: '49543936734', live: '6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -499,7 +504,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-86 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-87 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */
