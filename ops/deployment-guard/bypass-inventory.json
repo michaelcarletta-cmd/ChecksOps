@@ -1065,6 +1065,18 @@
       "note": "Official staging writer for the checksops-staging-auto-deposit-schedule stack, run from guarded-staging-auto-deposit-schedule.yml. Requires a staging-auto-deposit-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
+      "path": "scripts/deployment-guard/github-staging-auto-payout-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-auto-payout-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-auto-payout-schedule (the live auto-payout job, every 10 minutes at minute 5; it pays the stakeholders of cleared checks, through the provider sandbox on staging). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase (the dry-run schedule's phrases are refused), then takes the staging-auto-payout-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; staging-auto-payout-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-auto-payout-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-auto-payout-schedule stack, run from guarded-staging-auto-payout-schedule.yml. Requires a staging-auto-payout-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
       "path": "scripts/deployment-guard/github-production-endorsement-reminders-schedule.mjs",
       "classification": "SAFE",
       "capabilities": ["production-endorsement-reminders-schedule-preflight"],
