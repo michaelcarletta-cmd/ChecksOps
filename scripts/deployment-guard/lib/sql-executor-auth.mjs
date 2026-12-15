@@ -4748,8 +4748,8 @@ export const AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN = Object.freeze({
 // aws_set_check_auto_payout(uuid, boolean, uuid) and aws_check_auto_payout(uuid) (EXECUTE checksops, authenticated and
 // the owner), aws_auto_payouts_claim(timestamptz, integer, uuid[]) and aws_auto_payout_finish(uuid, text, text) (EXECUTE
 // checksops and the owner). Predecessors SQL 97 and SQL 106; supersedes nothing; the expected pre-state is the derived
-// absent state (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
-// (ops/production-sql-196-apply.md).
+// absent state (release-sql-specs.mjs). Staging apply authorized (wave 88) from staging read-live run 49578297310: every
+// object of the file absent, equal to the derived pre-state (ops/production-sql-196-apply.md).
 export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
   key: 'sql196',
   filename: 'aws/workflows/sql/196_check_auto_payouts.sql',
@@ -4757,9 +4757,12 @@ export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'c1efa8863d5f67b9b50610cd8dec6cc5be014efc',
   source_sha256: '60307d0f8dbb9d56f989a418a55dc9423acfb276ffe3e3dfcf603da295f48224',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-15: staging apply (wave 88) from staging read-live run 49578297310',
+  execute: true,
+  // Staging read-live run 49578297310 (main 543d6742, executor deploy run 49577387028 after inspect run 49576447649):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql97: true, sql106: true }.
+  // Equal to the derived pre-state, releaseStateHash('sql196', {}) (every object of the file absent).
+  expected_live_definition_sha256: '3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3',
   // Code-derived: releaseIntendedHash('sql196', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa',
   // The five functions the file creates.
