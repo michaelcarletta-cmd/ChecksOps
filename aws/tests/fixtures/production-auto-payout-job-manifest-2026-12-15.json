@@ -1,0 +1,15 @@
+{
+  "workstream_id": "auto-payout-job",
+  "authorization": "Pending owner review (2026-12-15). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Automatic payout job (2026-12-15, planning only; owner 2026-12-15 \"Then build the real auto payout job\", \"Pay right away\", \"Yes, code once\", \"Pull from Bank\", \"leave all disbursements as $.75 Disbursements\"). The scheduled job auto-payout (auto-payout.mjs, routed by index.mjs; neither is an overlay member, both reach a function only through a full-package rebuild) pays the stakeholders of a check whose automatic payout was turned on with an authenticator code (SQL 196) once the check's deposit has cleared. One member carries the piece that job needs. REPLACE providers/production/moov-send.mjs 8b2d006e -> e01a7033 (the same send, with one more way in: handleAutoPayoutMoovSend, which only the job calls with a transaction it has already bound to the user who turned the payout on. With it the request is built from the claimed check_auto_payouts row's snapshot and send key, never from a body; the row must be 'claimed' with that send key, enabled by that user, and carry that user's succeeded payout.auto_arm authenticator row; a first leg is only planned within five minutes of the claim; legs are marked automation auto_payout. The two HTTP handlers pass no such argument and behave as before: the login-bound wallet.fund step-up, the body's recipients). It imports nothing new. No new member, no order change, no hold moves. The job needs SQL 196 (check_auto_payouts, aws_auto_payouts_claim, aws_auto_payout_finish), which is applied on staging and not on production; without it the job refuses before claiming and the HTTP send is unaffected. No schedule exists for the job and the flag is set nowhere. No IAM, schedule, secret, configuration or SQL change. Not verified by this manifest. Planning only.",
+  "members": {
+    "providers/production/moov-send.mjs": {
+      "live_sha256": "8b2d006e4e530301f1c9fcf27e4b7838fb6d5c3f4430afd2ab7653cb0fdcd852",
+      "accepted_sha256": "e01a70336af3beb2c1e78634d8cac83181cffbaa91483b3a3aa91b070e24e421",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-vendor-payments-api-applied-manifest-2026-11-14.json"
+    }
+  }
+}
