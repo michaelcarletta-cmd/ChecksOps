@@ -145,7 +145,7 @@ export const handleDbReadonlyValidateRequest = async (event, {
   });
 };
 
-export const handler = async (event) => {
+export const handler = async (event, context) => {
   const method = (event?.requestContext?.http?.method || event?.httpMethod || 'GET').toUpperCase();
   const path = requestPath(event);
 
@@ -587,6 +587,23 @@ export const handler = async (event) => {
     const { handleAutoDepositDryRunJob, isAutoDepositDryRunInvocation } = await import('./auto-deposit-dry-run.mjs');
     if (isAutoDepositDryRunInvocation(event)) {
       const report = await handleAutoDepositDryRunJob(event);
+      return json(report.statusCode || (report.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...report,
+      });
+    }
+  }
+
+  // Auto-deposit (auto-deposit.mjs): EventBridge Scheduler direct invocation of job 'auto-deposit' only. It submits
+  // check deposits for opted-in companies; off unless AWS_AUTO_DEPOSIT_ENABLED is exactly 'true'.
+  if (path === '/scheduled/auto-deposit') {
+    const { handleAutoDepositJob, isAutoDepositInvocation } = await import('./auto-deposit.mjs');
+    if (isAutoDepositInvocation(event)) {
+      const remaining = typeof context?.getRemainingTimeInMillis === 'function'
+        ? { getRemainingTimeInMillis: () => context.getRemainingTimeInMillis() }
+        : {};
+      const report = await handleAutoDepositJob(event, remaining);
       return json(report.statusCode || (report.ok ? 200 : 403), {
         service: 'checksops-api',
         environment: process.env.CHECKSOPS_ENV || 'unknown',

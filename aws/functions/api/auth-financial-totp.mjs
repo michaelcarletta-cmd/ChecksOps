@@ -725,6 +725,15 @@ export const AUTO_DEPOSIT_OPTIN_TOTP_ACTION = 'deposit.auto_optin';
 export const CHECK_AUTO_PAYOUT_TOTP_ACTION = 'payout.auto_arm';
 
 /**
+ * The action key of one check's authorization for the scheduled auto-deposit job (owner 2026-12-15: "Code per
+ * check"): a member enters their code for the check when they push it forward after review. It is bound to the check
+ * like deposit.submit, so the row keeps the check id and the server-derived amount; the job accepts only this key
+ * (providers/production/checkalt-authz.mjs authorizeAutoDepositAutomation). Kept here rather than imported, for the
+ * same reason as the keys above. aws/tests/auto-deposit.test.mjs asserts the two are equal.
+ */
+export const AUTO_DEPOSIT_CHECK_TOTP_ACTION = 'deposit.auto_authorize';
+
+/**
  * The platform owner's CheckAlt bank-details reveal (providers/onboarding/checkalt-reveal.mjs): bound
  * to one tenant and this login, recorded for the platform owner only. The platform owner need not be a
  * member of the tenant (that is the point of the reveal), so tenant membership is not checked here;
@@ -792,7 +801,8 @@ export const resolveFinancialStepUpBinding = async ({ client, mapping, claims, b
   const checkAltStepUpActions = Array.isArray(FINANCIAL_CHECKALT_STEPUP_ACTIONS)
     ? FINANCIAL_CHECKALT_STEPUP_ACTIONS
     : [CHECKALT_TOTP_ACTION];
-  if (!checkAltStepUpActions.includes(actionKey)) {
+  // deposit.auto_authorize is bound to a check the same way (member of the check's company, server-derived amount).
+  if (!checkAltStepUpActions.includes(actionKey) && actionKey !== AUTO_DEPOSIT_CHECK_TOTP_ACTION) {
     return {
       ok: false,
       statusCode: 409,
