@@ -416,6 +416,10 @@ export async function handleProductionCheckAltSubmit({
   spoof,
   fetchImpl = fetch,
   deps = {},
+  // Only the scheduled auto-deposit job passes this, as an argument (auto-deposit.mjs). It is never read from body or
+  // deps, and checkalt-dispatch.mjs does not pass it, so no HTTP request can set it. checkalt-authz.mjs then takes the
+  // company's opt-in and the per-check code in place of the caller's fresh step-up; everything else here is unchanged.
+  automation = null,
 } = {}) {
   const now = typeof deps.now === 'function' ? deps.now : Date.now;
   const handlerStartedAt = now();
@@ -481,6 +485,7 @@ export async function handleProductionCheckAltSubmit({
     memberships,
     check,
     requireStepUp: true,
+    automation,
   });
   if (!authz.ok) return { ...authz, spoofFieldsIgnored: spoof };
 

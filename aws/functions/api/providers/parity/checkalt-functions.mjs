@@ -696,8 +696,27 @@ const pollStatus = {
   },
 };
 
+/**
+ * The one row a sandbox submit leaves for a check: aws_provider_sandbox_operations is UNIQUE (tenant_id,
+ * idempotency_key) (financial/sql/70), so a second submit of the same check fails on this key before any provider call.
+ */
+export const sandboxCheckAltSubmitKey = (checkId) => `checkalt-submit-${checkId}`;
+
+/** The sandbox submit already recorded for this check, or null. Needs request.provider_sandbox = '1' (SQL 70 RLS). */
+export async function loadSandboxCheckAltSubmit(client, { tenantId, checkId } = {}) {
+  if (!tenantId || !checkId) return null;
+  return (await client.query(
+    `SELECT id, tenant_id, status, sandbox_http_called, provider_reference
+     FROM public.aws_provider_sandbox_operations
+     WHERE tenant_id = $1::uuid AND idempotency_key = $2 AND provider = 'checkalt'
+     LIMIT 1`,
+    [tenantId, sandboxCheckAltSubmitKey(checkId)],
+  )).rows[0] || null;
+}
+
 const submitDeposit = {
-  run: async ({ client, mapping, body, ctx, fetchImpl, deps = {} }) => {
+  // onQueued is passed only by runSandboxCheckAltSubmitForAutoDeposit (the scheduled job); wrap never passes it.
+  run: async ({ client, mapping, body, ctx, fetchImpl, deps = {}, onQueued = null }) => {
     const checkId = body.check_intake_item_id;
     if (!checkId) return fail('check_intake_item_id is required', 400);
     const check = (await client.query(
@@ -793,7 +812,7 @@ const submitDeposit = {
         tenantId,
         mapping.application_user_id,
         userAmount,
-        `checkalt-submit-${checkId}`,
+        sandboxCheckAltSubmitKey(checkId),
         JSON.stringify({
           check_intake_item_id: checkId,
           userAmount,
@@ -804,6 +823,8 @@ const submitDeposit = {
         }),
       ],
     )).rows[0];
+    // The scheduled job commits the queued row here, so a failure after the provider call cannot erase it.
+    if (typeof onQueued === 'function') await onQueued(queued);
     const cfg = uatCfg(ctx.uat);
     const creds = credentialsOf(ctx.uat);
     const processBody = buildDepositProcessBody({
@@ -1006,6 +1027,65 @@ const prepareImage = {
     );
   },
 };
+
+/**
+ * The sandbox submit for the scheduled auto-deposit job (auto-deposit.mjs), the staging counterpart of the production
+ * submit's `automation` argument. It is an export a job calls with its own database client; it is not in
+ * CHECKALT_PARITY_HANDLERS and takes no event, so no HTTP request reaches it. The caller has already opened the
+ * transaction and bound the acting user's identity.
+ *
+ * It runs the same submitDeposit.run the Deposit button runs on staging, after: sandbox execution is on and
+ * credentials load (checkAltParityContext), the acting user is a member of the check's company, the company's opt-in
+ * is on and that user's per-check code matches the check and its amount (authorizeAutoDepositAutomation), and no
+ * sandbox submit is already recorded for the check. Only the check id is taken from `body`.
+ */
+export async function runSandboxCheckAltSubmitForAutoDeposit({
+  client, mapping, body = {}, automation = null, fetchImpl = fetch, deps = {}, onQueued = null,
+} = {}) {
+  // Loaded here, not at the top: an older checkalt-authz.mjs (deploy order or rollback) must not stop this module, and
+  // with it every sandbox Check Alt request, from linking. Without the authority functions the entry refuses.
+  const {
+    authorizeAutoDepositAutomation, isAutoDepositAutomation, serverAmountCentsFromCheck,
+  } = await import('../production/checkalt-authz.mjs');
+  if (typeof authorizeAutoDepositAutomation !== 'function' || typeof isAutoDepositAutomation !== 'function'
+    || typeof serverAmountCentsFromCheck !== 'function') {
+    return fail('automation_unsupported', 403);
+  }
+  if (!isAutoDepositAutomation(automation)) return fail('automation_unsupported', 403);
+  const checkId = body?.check_intake_item_id;
+  if (!checkId) return fail('check_intake_item_id is required', 400);
+  await client.query('SELECT set_config($1, $2, true)', ['request.provider_sandbox', '1']);
+  const ctx = await checkAltParityContext({
+    client, mapping, body: {}, requireAdmin: false, allowPlatformOwner: false, loadSandbox: deps.loadSandboxCredentials,
+  });
+  if (ctx.error) return ctx;
+  const check = (await client.query(
+    'SELECT id, tenant_id, amount FROM public.check_intake_items WHERE id = $1::uuid',
+    [checkId],
+  )).rows[0];
+  if (!check) return fail('Check not found', 404);
+  const denied = await denyUnlessCheckAltTenantRole(client, mapping.application_user_id, check.tenant_id);
+  if (denied) return denied;
+  const authority = await authorizeAutoDepositAutomation(client, {
+    userId: mapping.application_user_id, check, amountCents: serverAmountCentsFromCheck(check),
+  });
+  if (!authority.ok) return fail(authority.error, 403);
+  const already = await loadSandboxCheckAltSubmit(client, { tenantId: check.tenant_id, checkId: check.id });
+  if (already) {
+    return fail('deposit_already_exists', 409, { duplicate: true, deposit_id: already.id, status: already.status });
+  }
+  let result;
+  try {
+    result = await submitDeposit.run({
+      client, mapping, body: { check_intake_item_id: check.id }, ctx, fetchImpl, deps, onQueued,
+    });
+  } catch (error) {
+    // Two runs at once: the unique key refused the second insert before any provider call.
+    if (error?.code === '23505') return fail('deposit_already_exists', 409, { duplicate: true });
+    throw error;
+  }
+  return { ...result, productionExecution: false, checkaltHost: CHECKALT_UAT_HOST };
+}
 
 export const CHECKALT_PARITY_HANDLERS = {
   'checkalt-test-connection': wrap(testConnection),

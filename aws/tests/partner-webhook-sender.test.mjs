@@ -370,9 +370,12 @@ test('the sender matches SQL 187, and only index.mjs routes the job, to the sche
   const reminders = JSON.parse(read('aws/tests/fixtures/endorsement-reminders-route-manifest-2026-12-14.json'));
   // And again with the auto-deposit dry run route plan (2026-12-15, planning only), newer still.
   const dryRun = JSON.parse(read('aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json'));
-  // And again with the auto-payout dry run route plan (2026-12-15, planning only), the newest.
+  // And again with the auto-payout dry run route plan (2026-12-15, planning only), newer still.
   const payoutDryRun = JSON.parse(read('aws/tests/fixtures/auto-payout-dry-run-route-manifest-2026-12-15.json'));
-  assert.equal(payoutDryRun.members['index.mjs'].accepted_sha256, onMain);
+  // And again with the automatic check deposit job route plan (2026-12-15, planning only), the newest.
+  const autoDeposit = JSON.parse(read('aws/tests/fixtures/auto-deposit-route-manifest-2026-12-15.json'));
+  assert.equal(autoDeposit.members['index.mjs'].accepted_sha256, onMain);
+  assert.equal(payoutDryRun.members['index.mjs'].accepted_sha256, autoDeposit.members['index.mjs'].live_sha256);
   assert.equal(dryRun.members['index.mjs'].accepted_sha256, payoutDryRun.members['index.mjs'].live_sha256);
   assert.equal(reminders.members['index.mjs'].accepted_sha256, dryRun.members['index.mjs'].live_sha256);
   assert.equal(bedrock.members['index.mjs'].accepted_sha256, reminders.members['index.mjs'].live_sha256);
