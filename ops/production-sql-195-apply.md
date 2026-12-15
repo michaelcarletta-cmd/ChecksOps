@@ -43,7 +43,20 @@ list are separate reviewed steps.
 **Predecessors.** SQL 97 (only the server writes an `app_financial_totp` step-up row) and SQL 106 (the step-up log is
 append-only), both applied to production on 2026-10-21. The opt-in rests on both.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 87); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-15).** Run 49543936734 (main `9d601c6e`, after executor inspect run 49542482499, which read
+the live executor `tOpwJieaiaTJxi9hV1uR4CqbzTupz5cTCu27J7dFSTw=` without main's package (it adds only
+`sql/195_tenant_auto_deposit_optin.sql` and supersedes the three release-engine modules, no collisions), and executor
+deploy run 49543066506, which left it at `u5YjaVvuzVFcd1L827Wzx1l5j+LBDDEMkLVOzrmhdec=`, under the owner's "Yes deploy
+runner for SQL 195"): `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`,
+`predecessors` `{"sql97": true, "sql106": true}`, every object of the file absent. Live
+`6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce`, equal to the derived pre-state (below); intended
+`76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 87) under the owner's "I approve the SQL 195 staging pin and
+staging apply" (recorded with wave 87 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run
+after this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has
+not been read for SQL 195.
 
 ## Fingerprint
 
