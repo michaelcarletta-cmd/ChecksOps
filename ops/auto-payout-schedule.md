@@ -1,0 +1,186 @@
+# Auto-payout schedule (the live job)
+
+Nothing in this runbook has been run yet: no stack, role or schedule exists in staging, and the
+schedule has invoked nothing. This change only adds the template, the guarded workflow, its
+writer and tests. It is staging only: there is no production template, workflow or writer.
+
+## What it does
+
+Every 10 minutes EventBridge Scheduler invokes the API Lambda directly with job `auto-payout`
+(`aws/functions/api/auto-payout.mjs`). **This job pays a check's stakeholders with no person
+pressing the Disbursement button.** It is not the practice job (`auto-payout-dry-run`, its own
+stack and runbook, `ops/auto-payout-dry-run-schedule.md`), which only reports.
+
+On staging the payment goes to the provider sandbox: the job takes the sandbox send when
+sandbox execution is on and production payment execution is not. If both are on it answers
+`ambiguous_execution_mode`, if neither `auto_payout_no_execution_mode`, and pays nothing.
+
+One run first looks at rows earlier runs left `claimed` (a payment that ran out of time is
+continued with the same send key; one whose legs all reached an outcome is recorded). Then it
+calls SQL 196's claim, `public.aws_auto_payouts_claim`, for **one** check, as the
+platform-owner actor, commits the claim, and runs the same send the Disbursement button uses,
+as the company member who turned the payout on. It sends at most one payment that reached the
+provider per run and claims or starts nothing after 6 seconds. The send key is the payment's
+idempotency key, so running it again continues the same payment and never starts a second one.
+The wallet pays first and the company's bank the rest; the $0.75 Disbursement fee is recorded
+by the database as for the button. What leaves the job is ids, counts and reason codes only.
+
+### What still has to be true for a check to be paid out
+
+The schedule does not replace any of these; each is checked on every run:
+
+- **The flag**: `AWS_AUTO_PAYOUT_ENABLED` is exactly `true` on the function.
+- **The company is named** in this schedule's `tenant_ids`.
+- **A member turned automatic payout on for that check with their own authenticator code**
+  (`payout.auto_arm`, one code per check, once). A share or check amount that changes
+  afterwards switches it off until a member confirms it again.
+- **The check's deposit has cleared**, the check is in the Deposited stage, and nothing was
+  sent from it before.
+- **The shares still equal the ones recorded at the turn-on** and do not add up to more than
+  the check.
+- That member still belongs to the company.
+
+SQL 196 decides the middle three (`aws/workflows/sql/196_check_auto_payouts.sql`); the job
+does not write those rules a second time.
+
+### The two kill switches
+
+1. **Pause the schedule**: `mode: set-state`, `schedule_state: DISABLED` (below). Nothing
+   invokes the job until it is resumed.
+2. **The flag**: `AWS_AUTO_PAYOUT_ENABLED` set to anything but `true`, through the guarded
+   Lambda configuration path. Each run then answers `auto_payout_disabled` and opens no
+   database connection.
+
+Either one alone stops new payouts. Neither recalls a payment that was already sent. While
+the job is stopped, a row an earlier run left `claimed` is not looked at either: a payment
+that ran out of time stays where it is until the job runs again. Turning automatic payout off on a
+check stops that check only.
+
+## Definition
+
+One IAM role that may only call `lambda:InvokeFunction` on `checksops-staging-api`, and one
+`AWS::Scheduler::Schedule`:
+
+- `ScheduleExpressionTimezone: America/New_York`, default `cron(5/10 * * * ? *)` (every 10
+  minutes, at :05, :15, ...). The other allowed values are `cron(5/30 * * * ? *)` (every 30
+  minutes) and `cron(5 * * * ? *)` (every hour). Every value starts at minute 5, so this
+  schedule never fires in the same minute as the auto-deposit schedule (minute 0) on the same
+  function. At one check per run, the default is at most 6 checks paid out an hour across all
+  the named companies.
+- No retry (`MaximumRetryAttempts: 0`), events older than 60 seconds dropped, no flexible
+  window.
+- Input, exactly:
+  `{"checksops_scheduler":"eventbridge-scheduler","job":"auto-payout","rawPath":"/scheduled/auto-payout","requestContext":{"http":{"method":"POST"}},"actor_application_user_id":"<uuid>","tenant_ids":["<uuid>","<uuid>"]}`.
+  `index.mjs` hands `/scheduled/auto-payout` to the job only for the event
+  `isAutoPayoutInvocation` accepts, which an HTTP request cannot produce (API Gateway builds
+  `version`, `routeKey`, `headers` and `requestContext.apiId` itself). The event carries no
+  limit and no secret.
+- Two stack parameters have no default and are committed nowhere in this repository; the owner
+  gives them for the create run:
+  - `ActorApplicationUserId`: the platform-owner `application_user_id` the claim and its record run
+    as under row security (`dryRunActorOf` reads `actor_application_user_id`). The job refuses
+    to read anything unless `public.is_platform_owner()` is true for it. It is not the user a
+    payment is sent as: that is the member who turned the payout on.
+  - `TenantIds`: the 1 to 25 companies the job may pay out for, a `CommaDelimitedList`
+    rendered into the `tenant_ids` array (`dryRunTenantsOf`). The workflow, the preflight and
+    the writer each refuse, before any AWS call, a list that is empty (`tenant_ids_required`),
+    longer than 25 (`tenant_ids_too_many`), holds anything but lower-case UUIDs
+    (`tenant_id_invalid`) or repeats a tenant (`tenant_ids_duplicate`); a bad actor id is
+    `actor_invalid`. Nothing is trimmed, sorted or de-duplicated: the list is used as given or
+    refused.
+- The stack is created `ENABLED`. **The job does nothing unless `AWS_AUTO_PAYOUT_ENABLED` is
+  `true` on the function**: until then each run answers `auto_payout_disabled`.
+
+Each step below is its own reviewed PR or run and its own owner approval, in this order.
+Approval for one step never covers the next.
+
+## Staging
+
+1. **A full-package rebuild of the staging API Lambda** that carries `auto-payout.mjs` and its
+   `index.mjs` route, through the guarded Lambda path. A package without the route sends the
+   scheduled event to the shared-secret `/scheduled` router, which refuses it.
+2. **One-time IAM prerequisite (owner-approved, manual).** The staging deploy role
+   `ChecksOpsGitHubStagingLambdaOverlay` has no CloudFormation, IAM or Scheduler rights for this
+   stack: the policies attached for the other schedules name their own stacks and do not
+   cover this one. The account owner attaches `ops/auto-payout-schedule/staging-deploy-policy.json`
+   once, as its own new inline policy named `AutoPayoutScheduleDeploy` (the role's other
+   policies do not change):
+
+   ```bash
+   aws iam put-role-policy \
+     --role-name ChecksOpsGitHubStagingLambdaOverlay \
+     --policy-name AutoPayoutScheduleDeploy \
+     --policy-document file://ops/auto-payout-schedule/staging-deploy-policy.json
+   ```
+
+   Each statement is scoped to this stack (`stack/checksops-staging-auto-payout-schedule/*`),
+   this IAM role (`role/checksops-staging-auto-payout-schedule`; PassRole only to
+   `scheduler.amazonaws.com`) or this schedule
+   (`schedule/default/checksops-staging-auto-payout`). There is no delete right. Until it is
+   attached, inspect fails with `AccessDenied` and nothing changes. Rollback:
+
+   ```bash
+   aws iam delete-role-policy \
+     --role-name ChecksOpsGitHubStagingLambdaOverlay \
+     --policy-name AutoPayoutScheduleDeploy
+   ```
+3. **This stack.** Inspect through `.github/workflows/guarded-staging-auto-payout-schedule.yml`
+   (`mode: inspect`). It checks the template bytes (`aws/staging/auto-payout-schedule.yaml`,
+   sha256 `fdce3b15fd1aff97b62d8d6fdc69939feba537f38b1e648e62e10b89e6e8fe0b`, pinned in
+   `scripts/deployment-guard/staging-auto-payout-schedule.mjs`) and reads the stack, the IAM
+   role, the schedule and `checksops-staging-api`. `ABSENT` means create may proceed. Then
+   `mode: create` with `approved_commit` = main, `expected_snapshot_sha256` from the inspect,
+   `actor_application_user_id` (the platform-owner id), `tenant_ids` (1 to 25 lower-case
+   UUIDs, comma-separated, no spaces) and `approval_phrase` exactly the owner's words for this
+   run:
+
+   `CREATE AUTO PAYOUT SCHEDULE IN STAGING`
+
+   The dry-run schedule's phrase (the same words with `DRY RUN` in them) is refused here, and
+   this phrase is refused by the dry-run workflow: each compares the whole string.
+
+   The preflight (`scripts/deployment-guard/github-staging-auto-payout-schedule.mjs`,
+   read-only) takes the `staging-auto-payout-schedule` lease and issues a KMS-signed receipt
+   binding the whole snapshot, the pinned template sha256, the actor id and the tenant ids. The
+   writer sends one `CreateStack` with exactly the pinned bytes, `CAPABILITY_NAMED_IAM`, the
+   two parameters `ActorApplicationUserId` and `TenantIds` and `OnFailure=DO_NOTHING`, waits
+   for `CREATE_COMPLETE`, never retries and never deletes. The verify step re-reads everything:
+   `ENABLED`, the default cron in `America/New_York`, target `checksops-staging-api`, the
+   exact input with this actor and these tenants in the order given, and nothing else moved.
+   Record PR after.
+4. **The flag**: `AWS_AUTO_PAYOUT_ENABLED=true` on `checksops-staging-api`, through the
+   guarded Lambda configuration path, as its own plan and approval. It is not part of this
+   change and this runbook does not read it: confirm its live value before relying on a run.
+   From the next run on, the job pays out every check that meets the conditions above, one per
+   run. The staging acceptance is one check taken through it on purpose: a named company, a
+   member's code turning the payout on for that check, a cleared deposit, then the run's answer
+   and the sandbox payment it names.
+
+## Pause, resume, change, remove
+
+To pause, run the workflow with `mode: set-state`, `schedule_state: DISABLED` and the owner's
+words `PAUSE AUTO PAYOUT SCHEDULE IN STAGING`; to resume, `schedule_state: ENABLED` and
+`RESUME AUTO PAYOUT SCHEDULE IN STAGING`, each after a fresh inspect. The writer sends one
+`UpdateStack` with `UsePreviousTemplate` that changes only `ScheduleState`; the actor id, the
+tenant ids and the cron expression keep their previous values, and `set-state` refuses an
+`actor_application_user_id` or `tenant_ids` input.
+
+A pause through the workflow needs an inspect run first, so it takes minutes. When a payment
+must not go out in the next run, set the flag off as well; a run already in progress is not
+interrupted by either.
+
+The workflow cannot change the actor id, the tenant ids or the cron expression of a live
+stack, and it cannot delete a stack: a different company list is a separate operator step
+(removing the stack) followed by a new create, each with its own approval. Each Lambda code or
+configuration change moves the function's RevisionId, which is part of the snapshot, so every
+change starts from a fresh inspect.
+
+## Not verified by this change
+
+Nothing was created or invoked, and no flag, IAM policy or Lambda was changed. The template was
+not run through `cfn-lint` and was not validated by CloudFormation itself: the `TenantIds`
+`CommaDelimitedList` joined into the input by `!Sub` / `!Join`, the cron expressions and the
+time zone were not read back from a live schedule, and the value `DescribeStacks` returns for
+`TenantIds` is assumed to be the comma-separated string that was sent. The job's behaviour is
+covered by `aws/tests/auto-payout.test.mjs`, not by a live run; which send path staging
+takes depends on the function's live execution flags, which this change does not read.
