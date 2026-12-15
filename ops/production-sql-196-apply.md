@@ -80,7 +80,20 @@ money.
 append-only), both applied to production on 2026-10-21. The turn-on rests on both. SQL 194's fee columns are
 prerequisites of the file (columns), not an engine predecessor.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 88); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-15).** Run 49578297310 (main `543d6742`, after executor inspect run 49576447649, which read
+the live executor `Eduyi5tTvCgZ7sqYHgsloEJPrAWVlKVISx4QpAkyLkY=` without main's package (it adds only
+`sql/196_check_auto_payouts.sql` and supersedes the three release-engine modules, no collisions), and executor deploy
+run 49577387028, which left it at `BoK9FlitNrMJ35bYB5WXyorZOigMpiYvADTvWw8qxsw=`, under the owner's "Then apply SQL 196
+to staging"): `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors`
+`{"sql97": true, "sql106": true}`, every object of the file absent. Live
+`3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3`, equal to the derived pre-state (below); intended
+`7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 88) under the owner's "Then apply SQL 196 to staging"
+(recorded with wave 88 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin
+is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been read for
+SQL 196.
 
 ## Fingerprint
 
