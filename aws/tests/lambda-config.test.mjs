@@ -61,11 +61,11 @@ test('lambda-config is a registered deployment type and the component carries th
 });
 
 const PARTNER_WEBHOOK_KEYS = ['AWS_PARTNER_WEBHOOK_ENVIRONMENT', 'AWS_PARTNER_WEBHOOK_SENDER_ENABLED'];
-// Staging's section holds the auto-deposit dry run flag plan (inspect 49440808476), accepted and not applied: the one
-// listed change is that flag. (Until that plan, staging's section was empty after each recorded apply.)
-const assertStagingHoldsOnlyTheDryRunFlagPlan = () => {
+// Staging's section records the auto-deposit dry run flag apply (run 49445452196) and lists no change: the next one
+// starts from a fresh inspect.
+const assertStagingStartsTheNextChangeEmpty = () => {
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.deepEqual(staging.set, { AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: { from: null, to: 'true' } });
+  assert.deepEqual(staging.set, {});
   assert.deepEqual(staging.unset, {});
 };
 
@@ -258,8 +258,8 @@ test('the committed plan records the production onboarding keys config (run 4110
   // Both values are production KMS key ARNs, never a staging key.
   for (const arn of [documents, pii]) assert.match(arn, /^arn:aws:kms:us-east-1:806168576068:key\/[0-9a-f-]{36}$/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the partner webhook sender flags, apply 48415859001, and starts the next change empty.)
-  assertStagingHoldsOnlyTheDryRunFlagPlan();
+  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records production sends on (run 41953736410); production keeps it in history', () => {
@@ -291,8 +291,8 @@ test('the committed plan records production sends on (run 41953736410); producti
   const sendSource = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/production/moov-send.mjs'), 'utf8');
   assert.match(sendSource, /export const sendPostEnabled = \(\) => transferPostEnabled\(\) && flagTrue\('AWS_MOOV_SEND_POST_ENABLED'\);/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the partner webhook sender flags, apply 48415859001, and starts the next change empty.)
-  assertStagingHoldsOnlyTheDryRunFlagPlan();
+  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the staging financial TOTP wrap key (run 40219217811); staging keeps it in history', () => {
@@ -834,8 +834,8 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
-  // (Staging's section records the partner webhook sender flags, apply 48415859001, and starts the next change empty.)
-  assertStagingHoldsOnlyTheDryRunFlagPlan();
+  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the push sender on in production (run 47245047934); production keeps it in history', () => {
@@ -903,8 +903,8 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.match(apns, /production: 'checksops\/production\/apns'/);
   // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
   for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  // (Staging's section records the partner webhook sender flags, apply 48415859001, and starts the next change empty.)
-  assertStagingHoldsOnlyTheDryRunFlagPlan();
+  // (Staging's section records the auto-deposit dry run flag, apply 49445452196, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the partner webhook sender flags on in staging (inspect 48411665091, apply 48415859001); staging keeps it in history', () => {
@@ -975,15 +975,13 @@ test('the committed plan records the partner webhook sender flags on in staging 
   assert.deepEqual(Object.keys(production.applied.applied_change.set), PARTNER_WEBHOOK_KEYS);
 });
 
-test('the committed plan accepts the auto-deposit dry run flag for staging (inspect 49440808476): one flag, accepted and not applied', () => {
+test('the committed plan records the auto-deposit dry run flag on in staging (inspect 49440808476, apply 49445452196) and starts the next change empty', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'staging');
   const row = raw.environments.staging;
-  // Accepted, not applied: the apply needs the owner's exact phrase for that run.
-  assert.equal(section.status, 'accepted');
-  assert.equal(row.applied, undefined);
+  assert.equal(section.status, 'applied');
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.deepEqual(section.set, { AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: { from: null, to: 'true' } });
+  assert.deepEqual(section.set, {});
   assert.deepEqual(section.unset, {});
   assert.doesNotMatch('AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   assert.equal(row.history.length, 6);
@@ -993,6 +991,25 @@ test('the committed plan accepts the auto-deposit dry run flag for staging (insp
   assert.equal(row.inspect.main_commit, 'e1ca97d5f84720bfd3282eb728e13240c2d6def8');
   assert.equal(row.inspect.live_configuration_sha256, '7b467c68c1a12c464059000ba83157d823b3fce52224f864511403d81923ada4');
   assert.equal(row.inspect.live_variable_count, 48);
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '49445452196');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49445452196');
+  assert.equal(row.applied.main_commit, '3514de6b6c3fefa11621b0e4c3a348416027f65b');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '954daf6e-b3c8-4492-869d-5f10557ef31d');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '6d279d61b589556624d5fce31d5ac404ea31dae7de612737affc350319889ff6');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-15T02:17:40.549Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The recorded change hash is the one the repo's own function derives from the applied change.
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['APPLY API CONFIGURATION TO STAGING', 'Merge 2412 when green', '49445358921', '152205318191', '1ce98f56251f3b335fc2b8306fda94d89eecd328aeff7118d3ec912cb7922fdf', '49 variables', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
   for (const evidence of ['Yes build dry-run auto-deposit job next', 'Then turn on the dry-run job on staging', '152189470753', 'PENDING_PLAN', '49439797541', 'auto_deposit_dry_run_disabled', 'READ ONLY', 'does not trace', 'platform-owner actor', 'APPLY API CONFIGURATION TO STAGING', 'Planning only until applied', 'Not verified by this record', 'Production is not touched', 'Rollback', 'history[5]']) {
     assert.ok(row.inspect.notes.includes(evidence), evidence);
   }
@@ -1005,13 +1022,14 @@ test('the committed plan accepts the auto-deposit dry run flag for staging (insp
   // The switch the job reads: only "true" turns it on.
   const source = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/auto-deposit-dry-run.mjs'), 'utf8');
   assert.match(source, /String\(process\.env\.AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'true'/);
-  // The plan as committed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
-  const ready = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: { KEEP: '1' } });
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1' } });
   assert.equal(ready.ok, true, ready.message);
   assert.equal(ready.details.state, 'READY');
   assert.deepEqual(ready.details.target, { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'true' });
-  assert.equal(evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
-  const collision = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'false' } });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
   // Production's section does not list the key.
