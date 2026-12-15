@@ -541,6 +541,15 @@ test('limits: one submit that reached the provider per run; no new submit after 
     await run(store, 'production', { deps: { now: () => clock, getRemainingTimeInMillis: () => 12345, productionSubmit: async (args) => { seen = args; return { ok: true, statusCode: 200, success: true, liveProviderCalled: true, status: 'submitted' }; } } });
     assert.equal(seen.deps.autoApproveDeadlineMs, 17000);
     assert.equal(seen.deps.getRemainingTimeInMillis(), 12345);
+    // Without a getRemainingTimeInMillis (index.mjs passes none: the handler does not receive the Lambda context), the
+    // job's own fixed run budget still bounds the approval step.
+    let bare = null;
+    let bareClock = 0;
+    const bareStore = createStore([scenario(1)]);
+    bareStore.onQuery = async (sql) => { if (sql === 'ROLLBACK' && bareClock === 0) bareClock = 7000; };
+    await run(bareStore, 'production', { deps: { now: () => bareClock, productionSubmit: async (args) => { bare = args; return { ok: true, statusCode: 200, success: true, liveProviderCalled: true, status: 'submitted' }; } } });
+    assert.equal(bare.deps.autoApproveDeadlineMs, 17000);
+    assert.equal(bare.deps.getRemainingTimeInMillis, undefined);
     assert.deepEqual(seen.automation, AUTOMATION);
     assert.deepEqual(seen.body, { check_intake_item_id: id('c', 1) });
     assert.deepEqual(seen.mapping, { application_user_id: MEMBER, email: '' });
@@ -820,13 +829,16 @@ test('routing: index.mjs sends only a scheduler-direct auto-deposit event to the
   const hook = index.indexOf("if (path === '/scheduled/auto-deposit')");
   assert.ok(hook > index.indexOf("if (path === '/scheduled/auto-deposit-dry-run')") && hook < index.indexOf("if (path.startsWith('/scheduled'))"));
   assert.match(index.slice(hook, hook + 400), /if \(isAutoDepositInvocation\(event\)\) \{/);
+  // The route hands the job the event only; the exported handler keeps its one-argument signature.
+  assert.match(index.slice(hook, hook + 400), /const report = await handleAutoDepositJob\(event\);/);
+  assert.match(index, /^export const handler = async \(event\) => \{$/m);
   const { handler } = await import('../functions/api/index.mjs');
   const lines = [];
   const realLog = console.log;
   console.log = (line) => { lines.push(String(line)); };
   try {
     await withEnv({ ...PRODUCTION, AWS_AUTO_DEPOSIT_ENABLED: undefined }, async () => {
-      const res = await handler(event, { getRemainingTimeInMillis: () => 29000 });
+      const res = await handler(event);
       assert.equal(res.statusCode, 403);
       const body = JSON.parse(res.body);
       assert.deepEqual([body.error, body.job, body.dryRun, body.liveProviderCalled, body.submitPosted, body.submitted], ['auto_deposit_disabled', 'auto-deposit', false, false, false, 0]);

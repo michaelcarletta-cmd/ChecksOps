@@ -145,7 +145,7 @@ export const handleDbReadonlyValidateRequest = async (event, {
   });
 };
 
-export const handler = async (event, context) => {
+export const handler = async (event) => {
   const method = (event?.requestContext?.http?.method || event?.httpMethod || 'GET').toUpperCase();
   const path = requestPath(event);
 
@@ -600,10 +600,7 @@ export const handler = async (event, context) => {
   if (path === '/scheduled/auto-deposit') {
     const { handleAutoDepositJob, isAutoDepositInvocation } = await import('./auto-deposit.mjs');
     if (isAutoDepositInvocation(event)) {
-      const remaining = typeof context?.getRemainingTimeInMillis === 'function'
-        ? { getRemainingTimeInMillis: () => context.getRemainingTimeInMillis() }
-        : {};
-      const report = await handleAutoDepositJob(event, remaining);
+      const report = await handleAutoDepositJob(event);
       return json(report.statusCode || (report.ok ? 200 : 403), {
         service: 'checksops-api',
         environment: process.env.CHECKSOPS_ENV || 'unknown',
