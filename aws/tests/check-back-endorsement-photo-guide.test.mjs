@@ -72,10 +72,12 @@ test('the back crop screen draws the guide from those constants and offers a 180
   // The guide is inside the crop box, so its fractions apply to the cropped photo.
   assert.ok(src.indexOf('data-endorsement-guide') > src.indexOf('onPointerDown={onPointerDown("move")}'));
   assert.match(src, /Endorse here/);
-  assert.match(src, /Turn upside down/);
+  assert.match(src, /Upside down/);
   assert.match(src, /ctx\.rotate\(Math\.PI\);/);
-  // The front crop has no guide and no turn button.
-  assert.match(src, /\{showEndorsementGuide && !guideMovable && \(\s*<Button variant="outline" onClick=\{\(\) => rotatePhoto\(2\)\}/);
+  // The front crop has no guide and no turn buttons; every back crop has the rotate row (the old footer
+  // "Turn upside down" button is gone).
+  assert.doesNotMatch(src, /Turn upside down/);
+  assert.match(src, /\{!passthrough && showEndorsementGuide && \([\s\S]{0,300}<div data-back-photo-rotate/);
 });
 
 test('every back-photo crop passes its side, or titles it "back" (Check Command Center is protected)', () => {
@@ -185,7 +187,7 @@ test('the box moves only on screens that save it with the photo; there the back 
   // A quarter turn swaps width and height.
   // Rotate buttons sit above the photo, always in view: left, right and upside down (owner 2026-12-15:
   // "We would have to be able to rotate the check in the crop/edit screen to make this work").
-  assert.match(cropper, /\{!passthrough && guideMovable && \([\s\S]{0,200}<div data-back-photo-rotate[\s\S]*?manualRotate\(3\)[\s\S]*?Left[\s\S]*?manualRotate\(1\)[\s\S]*?Right[\s\S]*?manualRotate\(2\)[\s\S]*?Upside down/);
+  assert.match(cropper, /\{!passthrough && showEndorsementGuide && \([\s\S]{0,300}<div data-back-photo-rotate[\s\S]*?manualRotate\(3\)[\s\S]*?Left[\s\S]*?manualRotate\(1\)[\s\S]*?Right[\s\S]*?manualRotate\(2\)[\s\S]*?Upside down/);
   assert.ok(cropper.indexOf('data-back-photo-rotate') < cropper.indexOf('alt="check to crop"'));
   // A turn the person asked for stops the automatic turn for that photo.
   assert.match(cropper, /const manualRotate = \(quarterTurns: 1 \| 2 \| 3\) => \{\s*autoTurned\.current = true;\s*setAutoTurnedNote\(false\);\s*void rotatePhoto\(quarterTurns\);/);
