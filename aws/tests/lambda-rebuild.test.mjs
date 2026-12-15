@@ -383,21 +383,51 @@ const REVIEW_ENDORSE_PREVIOUS_HOLD = Object.freeze({
   'write-allowlist.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
   'write-check-workflow.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
 });
+// Automatic payout for one check API (2026-12-15, planning only): check-auto-payout.mjs is a new ADD row, and app-services.mjs
+// and auth-financial-totp.mjs REPLACE the same live bytes the automatic check deposits opt-in API plan's rows expected
+// (31841d2d, 18907fbf), superseding that plan's bytes (2a555e32, aa2373ac), which no production section or overlay applied;
+// no rebuild section lists the new bytes. payoutApiBefore is a file's bytes before that plan (the opt-in plan's accepted
+// bytes when main's are this plan's); payoutApiRowPre reads such a row as it stood before that plan (the opt-in plan's row;
+// the ADD row did not exist). It is the newest plan, so it is read back first.
+const PAYOUT_API_MANIFEST = 'aws/tests/fixtures/production-check-auto-payout-api-manifest-2026-12-15.json';
+const PAYOUT_API = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAYOUT_API_MANIFEST), 'utf8'));
+const payoutApiSuperseded = (name) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAYOUT_API.members[name].supersedes_unapplied_manifest), 'utf8')).members[name];
+const payoutApiBefore = (name, onMain) => {
+  const entry = PAYOUT_API.members[name];
+  if (!entry || entry.operation !== 'replace') return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic payout API plan's accepted bytes`);
+  const superseded = payoutApiSuperseded(name);
+  assert.equal(superseded.live_sha256, entry.live_sha256, `${name}: the automatic payout API plan starts from the live bytes the plan it supersedes started from`);
+  return superseded.accepted_sha256;
+};
+const payoutApiRowPre = (row) => {
+  if (!row || row.manifest !== PAYOUT_API_MANIFEST) return row;
+  const found = Object.entries(PAYOUT_API.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an automatic payout API row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const superseded = payoutApiSuperseded(name);
+  return { ...row, accepted_sha256: superseded.accepted_sha256, expected_live_sha256: superseded.live_sha256, manifest: entry.supersedes_unapplied_manifest };
+};
 // DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-validate.mjs REPLACEs the SQL 187 validator bytes
 // (a3e16399, the named 199-set, which the fifteenth production rebuild section recorded live) with main's (the named
 // 200-set), held on SQL 195 (recorded live in staging, not in production); no rebuild section lists the new bytes.
 // validatorSql195Before is a file's bytes before that plan (its live_sha256, else main's); validatorSql195RowPre reads the
-// row as it stood before it (the SQL 187 validator plan's row, held on SQL 187). It is the newest plan, so it is read back
-// first.
+// row as it stood before it (the SQL 187 validator plan's row, held on SQL 187). Only the automatic payout API plan is newer;
+// it is read back first.
 const VALIDATOR_SQL195_MANIFEST = 'aws/tests/fixtures/production-db-validator-sql195-trigger-manifest-2026-12-15.json';
 const VALIDATOR_SQL195 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDATOR_SQL195_MANIFEST), 'utf8'));
-const validatorSql195Before = (name, onMain) => {
+const validatorSql195Before = (name, onMain0) => {
+  // (The automatic payout API plan, which came later, is read back first.)
+  const onMain = payoutApiBefore(name, onMain0);
   const entry = VALIDATOR_SQL195.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 195 validator plan's accepted bytes`);
   return entry.live_sha256;
 };
-const validatorSql195RowPre = (row) => {
+const validatorSql195RowPre = (row0) => {
+  // (The automatic payout API plan, which came later, is read back first.)
+  const row = payoutApiRowPre(row0);
   if (!row || row.manifest !== VALIDATOR_SQL195_MANIFEST) return row;
   const found = Object.entries(VALIDATOR_SQL195.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a SQL 195 validator row names its manifest entry');
@@ -3151,12 +3181,18 @@ test('the staging plan section accepts inspect run 49570309367 and records apply
   assert.deepEqual(Object.keys(section.added), [ADDED]);
   assert.deepEqual(section.removed, {});
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
-  // Accepted and added are main's bytes; each live hash is its planning manifest's live_sha256, which is also what the
-  // production overlay plan expects live. All four are overlay members; the overlay plan lists the accepted bytes as
-  // planning only.
+  // Accepted and added are main's bytes at the inspected commit (f076e95); each live hash is its planning manifest's
+  // live_sha256, which is also what the production overlay plan expects live. All four are overlay members; the overlay plan
+  // listed the accepted bytes as planning only.
+  // (Since the automatic payout API plan, 2026-12-15, planning only, main's app-services.mjs and auth-financial-totp.mjs
+  // have moved on from the bytes this section accepts, and that plan's rows supersede the opt-in plan's in the overlay plan:
+  // onMain is a file's bytes before that plan and overlayRow a row as it stood before it. This section is the inspect of
+  // f076e95; it does not cover a main that carries that plan, as the last assertions of this test show.)
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
-  const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const mainNow = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  const onMain = (name) => payoutApiBefore(name, mainNow(name));
+  const committedOverlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const overlayPlan = { ...committedOverlayPlan, members: Object.fromEntries(Object.entries(committedOverlayPlan.members).map(([name, row]) => [name, payoutApiRowPre(row)]).filter(([, row]) => row)) };
   assert.equal(AUTO_OPTIN.deploy_authorized, false);
   assert.equal(VALIDATOR_SQL195.deploy_authorized, false);
   assert.ok(staging.inspect.notes.includes(AUTO_OPTIN_MANIFEST));
@@ -3227,6 +3263,21 @@ test('the staging plan section accepts inspect run 49570309367 and records apply
   assert.equal(dep.ok, false);
   assert.equal(dep.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
+  // A candidate built from a main that carries the automatic payout API (its newer app-services.mjs and
+  // auth-financial-totp.mjs, and check-auto-payout.mjs added) is not what this section accepts: it stops, and needs an
+  // inspect of its own.
+  const PAYOUT_ADDED = 'check-auto-payout.mjs';
+  assert.equal(PAYOUT_API.members[PAYOUT_ADDED].operation, 'add');
+  assert.equal(section.added[PAYOUT_ADDED], undefined);
+  for (const name of ['app-services.mjs', 'auth-financial-totp.mjs']) assert.notEqual(mainNow(name), section.members[name].accepted_sha256, name);
+  const moved = evaluateRebuild({
+    plan: raw, environment: 'staging', liveMemberHashes: live,
+    candidateMemberHashes: { ...candidate, 'app-services.mjs': mainNow('app-services.mjs'), 'auth-financial-totp.mjs': mainNow('auth-financial-totp.mjs'), [PAYOUT_ADDED]: mainNow(PAYOUT_ADDED) },
+    liveInventory: {}, candidateInventory: {},
+  });
+  assert.equal(moved.ok, false);
+  assert.equal(moved.code, 'STALE_PACKAGE');
+  assert.deepEqual(moved.details.problems.map((p) => p.reason), ['candidate_mismatch', 'candidate_mismatch', 'unlisted_add']);
 });
 
 test('the staging history keeps the twenty-second section (inspect 49507335695, apply 49535596847): the endorsement stamp fits-the-box rebuild (1 changed, 0 added, 0 removed, no dependency change)', () => {

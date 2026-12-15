@@ -99,6 +99,7 @@ on:
           - tenant-management-v2.mjs
           - ach-authorization.mjs
           - auto-deposit-optin.mjs
+          - check-auto-payout.mjs
           - app-services.mjs
           - mortgage-agent-compensation.mjs
           - ingest-shared-check.mjs

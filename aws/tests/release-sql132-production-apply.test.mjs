@@ -330,9 +330,20 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const AUTO_OPTIN_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json';
       const autoOptin = readJson(AUTO_OPTIN_MANIFEST).members[member];
       assert.deepEqual([autoOptin.live_sha256, autoOptin.previous_manifest], [sql177.accepted_sha256, 'aws/tests/fixtures/production-sql177-bank-numbers-api-manifest-2026-12-04.json'], member);
+      // The automatic payout API plan (2026-12-15, planning only) supersedes the opt-in plan's bytes, which were never applied
+      // to production: the row still expects the SQL 177 bytes live and accepts that plan's bytes, naming its manifest, which
+      // names the opt-in plan as superseded and the same SQL 177 manifest as previous. The hold on SQL 132 stays.
+      const PAYOUT_API_MANIFEST = 'aws/tests/fixtures/production-check-auto-payout-api-manifest-2026-12-15.json';
+      const payoutApi = readJson(PAYOUT_API_MANIFEST).members[member];
+      assert.deepEqual(
+        [payoutApi.live_sha256, payoutApi.previous_manifest, payoutApi.supersedes_unapplied_manifest],
+        [autoOptin.live_sha256, autoOptin.previous_manifest, AUTO_OPTIN_MANIFEST],
+        member,
+      );
+      assert.notEqual(payoutApi.accepted_sha256, autoOptin.accepted_sha256, member);
       assert.equal(plan.members[member].expected_live_sha256, sql177.accepted_sha256, `${member} expects the SQL 177 bytes live`);
-      assert.equal(plan.members[member].accepted_sha256, autoOptin.accepted_sha256, member);
-      assert.equal(plan.members[member].manifest, AUTO_OPTIN_MANIFEST, member);
+      assert.equal(plan.members[member].accepted_sha256, payoutApi.accepted_sha256, member);
+      assert.equal(plan.members[member].manifest, PAYOUT_API_MANIFEST, member);
     } else if (lockoutApplied[member]) {
       // The Check Alt business unit API plan (2026-12-04, planning only) has since moved the row on from the applied lockout
       // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.
