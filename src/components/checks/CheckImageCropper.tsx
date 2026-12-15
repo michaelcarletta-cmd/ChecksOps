@@ -296,8 +296,9 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
-        {!passthrough && guideMovable && (
-          // Always in view, above the photo: the person turns the check until it stands tall with the lines at the top.
+        {!passthrough && showEndorsementGuide && (
+          // Always in view, above the photo, on every back-photo screen: the person turns the check until its
+          // "Endorse here" lines sit in the box.
           <div data-back-photo-rotate className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium">Rotate the check:</span>
             <Button size="sm" variant="outline" onClick={() => manualRotate(3)} disabled={busy || !imgUrl}>
@@ -473,7 +474,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
               </>
             )}
             If the lines are on the other end, press{" "}
-            <span className="font-semibold">{guideMovable ? "Upside down" : "Turn upside down"}</span>, then adjust the crop.
+            <span className="font-semibold">Upside down</span>, then adjust the crop.
           </div>
         )}
         {!passthrough && rect && (
@@ -499,11 +500,6 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
               >
                 <RotateCcw className="h-4 w-4 mr-1.5" /> Reset
               </Button>
-              {showEndorsementGuide && !guideMovable && (
-                <Button variant="outline" onClick={() => rotatePhoto(2)} disabled={busy || !imgUrl}>
-                  <RotateCw className="h-4 w-4 mr-1.5" /> Turn upside down
-                </Button>
-              )}
             </>
           )}
           <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
