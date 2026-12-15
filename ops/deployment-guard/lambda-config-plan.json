@@ -4,18 +4,23 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
-      "set": {},
+      "status": "accepted",
+      "set": {
+        "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "48411665091",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48411665091",
-        "main_commit": "338e3d1ef7f1f4a1b3852f899cc39b937c0d9063",
-        "live_code_sha256": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
-        "live_revision_id": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
-        "live_configuration_sha256": "784750fbeaacddd60d2eb415a96be96871b279cf39f4ecb35b6df6808108fc03",
-        "live_variable_count": 46,
-        "notes": "Owner, 2026-12-09: \"Build the webhook sender next\"; after the sixteenth staging rebuild (apply 48383258836) put the sender live but off, asked what is next and told it is switching the sender on in staging: \"If that's next then yes\"; after the staging signing secret and its read policy (#2318, #2319): \"Start enable flag\". partner-webhook-sender.mjs answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is the string \"true\" (partnerWebhookSenderEnabled), and reads its signing key from the secret AWS_PARTNER_WEBHOOK_ENVIRONMENT names (partnerWebhookSecretId: \"staging\" is checksops/staging/partner-webhook-signing, which the staging API role may read since PutRolePolicy 2901c9da-46b6-4f57-a0e2-bc5109503054). Neither key is credential-like: one is a flag, the other an environment name. Inspect run 48411665091 (job 148688664587, main 338e3d1ef, read-only, mutation false) read PENDING_PLAN with 46 live variable names and neither key among them, so both from values are null; the live package is the sixteenth rebuild's own (CodeSha256 VvBVrNFL..., RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, the after values its apply recorded). The live configuration (784750fb..., 46 variables) is not the one the previous section's apply left (ffaf8ec4..., and 45 variables at its inspect): staging's configuration moved in between by means this record does not trace; no listed key is involved. With both keys set the sender still sends nothing by itself: nothing invokes /scheduled/partner-webhook-send until a schedule exists, and an HTTP request cannot produce the scheduler's event. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no webhook has been sent. Production is not touched. The previous section (login MFA on, inspect 42281613835, apply 42283026717) is history[4], verbatim."
+        "run_id": "49440808476",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49440808476",
+        "main_commit": "e1ca97d5f84720bfd3282eb728e13240c2d6def8",
+        "live_code_sha256": "ogVqa7faVpxOPKXDg95iQneGMsYwK3OmP8IPYF4NYYY=",
+        "live_revision_id": "1f377329-1b55-4a94-99a3-f59be6fa0828",
+        "live_configuration_sha256": "7b467c68c1a12c464059000ba83157d823b3fce52224f864511403d81923ada4",
+        "live_variable_count": 48,
+        "notes": "Owner, 2026-12-15: \"Yes build dry-run auto-deposit job next\"; after the twentieth staging rebuild (apply 49439797541) put the job live but off: \"Then turn on the dry-run job on staging\". auto-deposit-dry-run.mjs answers 403 auto_deposit_dry_run_disabled unless AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED is \"true\" (autoDepositDryRunEnabled: trimmed, lower-cased, exactly true). The key is not credential-like: it is a flag. The job only reports which checks an automatic deposit would submit: one READ ONLY transaction, always rolled back, no Check Alt call, no write. Inspect run 49440808476 (job 152189470753, main e1ca97d, read-only, mutation false) read PENDING_PLAN with 48 live variable names and this key not among them, so from is null; the live package is the twentieth rebuild's own (CodeSha256 ogVqa7fa..., RevisionId 1f377329-1b55-4a94-99a3-f59be6fa0828, the after values its apply run printed). The live configuration hash (7b467c68..., 48 variables) is not the one the previous section's apply left (37d4adc4..., also 48 variables): staging's configuration hash moved in between (four full-package rebuilds ran since) by means this record does not trace; no listed key is involved. With the key set the job still does nothing by itself: nothing invokes /scheduled/auto-deposit-dry-run until a schedule exists, an HTTP request cannot produce the scheduler's event, and the job refuses to read unless that event names a platform-owner actor. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the job has not been invoked. Production is not touched. Rollback: a plan with from and to swapped (the job answers 403 again at once; no data changes). The previous section (partner webhook sender flags on, inspect 48411665091, apply 48415859001) is history[5], verbatim."
       },
       "history": [
         {
@@ -237,41 +242,53 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "48415859001",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48415859001",
-        "main_commit": "12d3c001cfe417a67a307299daa78147cc97a2d5",
-        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "ccd6303e6fec8cf7cfabacfab02ce7d2eee6a3579afa10b8d7fc941c4b903730",
-        "revision_id_before": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
-        "revision_id_after": "af5994aa-e9b7-43c6-82ad-fd8d3c3d872b",
-        "configuration_sha256_before": "784750fbeaacddd60d2eb415a96be96871b279cf39f4ecb35b6df6808108fc03",
-        "configuration_sha256_after": "37d4adc451fd112ac0a12276c4336254dc4079c2bddac2495311d7566e6a2f8b",
-        "applied_at": "2026-12-09T22:03:03.519Z",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "code_sha256": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
-        "state": "VERIFIED",
-        "notes": "Owner approval, 2026-12-09: asked \"Should I merge PR 2320 now?\", \"Yes\" (#2320 merged as 12d3c001c with 8 of 8 checks green on dea6ad20c); then a first reply \"API CONFIGURATION TO STAGING\" was not passed on because it lacked the leading word, and the owner typed the exact phrase \"APPLY API CONFIGURATION TO STAGING\". A fresh read-only inspect on main 12d3c001c (run 48415255004, job 148701497025, mutation false) read READY on RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, configuration 784750fb..., 46 variables. Apply run 48415859001 (job 148703620405, every step success) preflight read READY on the same RevisionId and configuration, change sha256 ccd6303e..., receipt MAC 66ea38d7d99ae1b247caecb492913f56ac89369b8cae2b0a29954e06fd868630 consumed, the same RevisionId re-read immediately before the write, update RevisionId 0d1e8eed-bd74-4c92-91fc-1cff756ffe97. Verify step VERIFIED (48 variables: 46 + 2 set; both keys already_accepted). CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Read-back after the apply (boto3 GetFunctionConfiguration, the two listed keys only): AWS_PARTNER_WEBHOOK_ENVIRONMENT \"staging\", AWS_PARTNER_WEBHOOK_SENDER_ENABLED \"true\", 48 variables, RevisionId af5994aa-e9b7-43c6-82ad-fd8d3c3d872b, LastUpdateStatus Successful. Not verified by this record: the sender has not been invoked, no webhook has been sent, and no schedule exists, so nothing calls /scheduled/partner-webhook-send yet. Production is not touched. Rollback: a plan with from and to swapped (the sender answers 403 partner_webhook_sender_disabled again at once; no data changes).",
-        "applied_change": {
-          "set": {
-            "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
-              "from": null,
-              "to": "staging"
-            },
-            "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "48411665091",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48411665091",
+            "main_commit": "338e3d1ef7f1f4a1b3852f899cc39b937c0d9063",
+            "live_code_sha256": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
+            "live_revision_id": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
+            "live_configuration_sha256": "784750fbeaacddd60d2eb415a96be96871b279cf39f4ecb35b6df6808108fc03",
+            "live_variable_count": 46,
+            "notes": "Owner, 2026-12-09: \"Build the webhook sender next\"; after the sixteenth staging rebuild (apply 48383258836) put the sender live but off, asked what is next and told it is switching the sender on in staging: \"If that's next then yes\"; after the staging signing secret and its read policy (#2318, #2319): \"Start enable flag\". partner-webhook-sender.mjs answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is the string \"true\" (partnerWebhookSenderEnabled), and reads its signing key from the secret AWS_PARTNER_WEBHOOK_ENVIRONMENT names (partnerWebhookSecretId: \"staging\" is checksops/staging/partner-webhook-signing, which the staging API role may read since PutRolePolicy 2901c9da-46b6-4f57-a0e2-bc5109503054). Neither key is credential-like: one is a flag, the other an environment name. Inspect run 48411665091 (job 148688664587, main 338e3d1ef, read-only, mutation false) read PENDING_PLAN with 46 live variable names and neither key among them, so both from values are null; the live package is the sixteenth rebuild's own (CodeSha256 VvBVrNFL..., RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, the after values its apply recorded). The live configuration (784750fb..., 46 variables) is not the one the previous section's apply left (ffaf8ec4..., and 45 variables at its inspect): staging's configuration moved in between by means this record does not trace; no listed key is involved. With both keys set the sender still sends nothing by itself: nothing invokes /scheduled/partner-webhook-send until a schedule exists, and an HTTP request cannot produce the scheduler's event. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no webhook has been sent. Production is not touched. The previous section (login MFA on, inspect 42281613835, apply 42283026717) is history[4], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "48415859001",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48415859001",
+            "main_commit": "12d3c001cfe417a67a307299daa78147cc97a2d5",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "ccd6303e6fec8cf7cfabacfab02ce7d2eee6a3579afa10b8d7fc941c4b903730",
+            "revision_id_before": "e541441d-2efe-4a01-930b-eeb96a3bcc02",
+            "revision_id_after": "af5994aa-e9b7-43c6-82ad-fd8d3c3d872b",
+            "configuration_sha256_before": "784750fbeaacddd60d2eb415a96be96871b279cf39f4ecb35b6df6808108fc03",
+            "configuration_sha256_after": "37d4adc451fd112ac0a12276c4336254dc4079c2bddac2495311d7566e6a2f8b",
+            "applied_at": "2026-12-09T22:03:03.519Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "VvBVrNFLXgcJsip5yc4fFlsRmD24MSJYO9ql4TBT0GY=",
+            "state": "VERIFIED",
+            "notes": "Owner approval, 2026-12-09: asked \"Should I merge PR 2320 now?\", \"Yes\" (#2320 merged as 12d3c001c with 8 of 8 checks green on dea6ad20c); then a first reply \"API CONFIGURATION TO STAGING\" was not passed on because it lacked the leading word, and the owner typed the exact phrase \"APPLY API CONFIGURATION TO STAGING\". A fresh read-only inspect on main 12d3c001c (run 48415255004, job 148701497025, mutation false) read READY on RevisionId e541441d-2efe-4a01-930b-eeb96a3bcc02, configuration 784750fb..., 46 variables. Apply run 48415859001 (job 148703620405, every step success) preflight read READY on the same RevisionId and configuration, change sha256 ccd6303e..., receipt MAC 66ea38d7d99ae1b247caecb492913f56ac89369b8cae2b0a29954e06fd868630 consumed, the same RevisionId re-read immediately before the write, update RevisionId 0d1e8eed-bd74-4c92-91fc-1cff756ffe97. Verify step VERIFIED (48 variables: 46 + 2 set; both keys already_accepted). CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. Read-back after the apply (boto3 GetFunctionConfiguration, the two listed keys only): AWS_PARTNER_WEBHOOK_ENVIRONMENT \"staging\", AWS_PARTNER_WEBHOOK_SENDER_ENABLED \"true\", 48 variables, RevisionId af5994aa-e9b7-43c6-82ad-fd8d3c3d872b, LastUpdateStatus Successful. Not verified by this record: the sender has not been invoked, no webhook has been sent, and no schedule exists, so nothing calls /scheduled/partner-webhook-send yet. Production is not touched. Rollback: a plan with from and to swapped (the sender answers 403 partner_webhook_sender_disabled again at once; no data changes).",
+            "applied_change": {
+              "set": {
+                "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
+                  "from": null,
+                  "to": "staging"
+                },
+                "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
