@@ -128,7 +128,7 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   // DB validator SQL 120 triggers (2026-10-27): the two usage-event triggers SQL 120 added join the
   // justified public trigger set (182); deployed to staging by the guarded overlay, not a rebuild
   // section. SQL 121 and SQL 123 (#1338) raised it to 184; a REPLACE member of the production
-  // overlay plan (2026-10-28). SQL 143's trigger raised it to 185 (planned REPLACE, 2026-11-05); SQL 152's two triggers to 187 (planned REPLACE, 2026-11-11); SQL 154's two to 189 and SQL 155's to 190 (planned REPLACE, 2026-11-11); SQL 168's two to 192 (planned REPLACE, 2026-11-16); SQL 176's five to 197 (planned REPLACE, 2026-12-03); SQL 180's one to 198 (planned for the full-package rebuild, 2026-12-06); SQL 187's one to 199 (planned REPLACE, 2026-12-08, held on SQL 187).
+  // overlay plan (2026-10-28). SQL 143's trigger raised it to 185 (planned REPLACE, 2026-11-05); SQL 152's two triggers to 187 (planned REPLACE, 2026-11-11); SQL 154's two to 189 and SQL 155's to 190 (planned REPLACE, 2026-11-11); SQL 168's two to 192 (planned REPLACE, 2026-11-16); SQL 176's five to 197 (planned REPLACE, 2026-12-03); SQL 180's one to 198 (planned for the full-package rebuild, 2026-12-06); SQL 187's one to 199 (planned REPLACE, 2026-12-08, held on SQL 187); SQL 195's one to 200 (planned REPLACE, 2026-12-15, held on SQL 195).
   'db-readonly-validate.mjs': 'changed',
   // Check reconciliation tenant scope (2026-10-29, security audit finding 4): a non-owner keeps only
   // the stuck checks of its own tenants (get_stuck_checks returns no tenant_id); a REPLACE member of
@@ -383,21 +383,51 @@ const REVIEW_ENDORSE_PREVIOUS_HOLD = Object.freeze({
   'write-allowlist.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
   'write-check-workflow.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
 });
+// DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-validate.mjs REPLACEs the SQL 187 validator bytes
+// (a3e16399, the named 199-set, which the fifteenth production rebuild section recorded live) with main's (the named
+// 200-set), held on SQL 195 (recorded live in staging, not in production); no rebuild section lists the new bytes.
+// validatorSql195Before is a file's bytes before that plan (its live_sha256, else main's); validatorSql195RowPre reads the
+// row as it stood before it (the SQL 187 validator plan's row, held on SQL 187). It is the newest plan, so it is read back
+// first.
+const VALIDATOR_SQL195_MANIFEST = 'aws/tests/fixtures/production-db-validator-sql195-trigger-manifest-2026-12-15.json';
+const VALIDATOR_SQL195 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDATOR_SQL195_MANIFEST), 'utf8'));
+const validatorSql195Before = (name, onMain) => {
+  const entry = VALIDATOR_SQL195.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 195 validator plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const validatorSql195RowPre = (row) => {
+  if (!row || row.manifest !== VALIDATOR_SQL195_MANIFEST) return row;
+  const found = Object.entries(VALIDATOR_SQL195.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a SQL 195 validator row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return {
+    ...row, accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256,
+    sql_before: 'aws/workflows/sql/187_partner_api_connections.sql', manifest: entry.previous_manifest,
+  };
+};
 // Automatic check deposits opt-in API (2026-12-15, planning only): app-services.mjs REPLACEs the applied partner API router
 // bytes (31841d2d) to dispatch the Class A route tenant-auto-deposit-optin, auth-financial-totp.mjs REPLACEs the bytes the
 // thirteenth production rebuild left live (18907fbf) to bind the deposit.auto_optin step-up, and auto-deposit-optin.mjs is a
 // new ADD row; no rebuild section lists the new bytes. autoOptinBefore is a file's bytes before that plan (the manifest's
 // live bytes when main's are its accepted bytes); autoOptinRowPre reads such a row as it stood before that plan (the row its
-// previous manifest records; the ADD row did not exist). It is the newest plan, so it is read back first.
+// previous manifest records; the ADD row did not exist). Only the SQL 195 validator plan is newer; it is read back first.
 const AUTO_OPTIN_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json';
 const AUTO_OPTIN = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_OPTIN_MANIFEST), 'utf8'));
-const autoOptinBefore = (name, onMain) => {
+const autoOptinBefore = (name, onMain0) => {
+  // (The SQL 195 validator plan, which came later, is read back first.)
+  const onMain = validatorSql195Before(name, onMain0);
   const entry = AUTO_OPTIN.members[name];
   if (!entry || entry.operation !== 'replace') return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic check deposits opt-in API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const autoOptinRowPre = (row) => {
+const autoOptinRowPre = (row0) => {
+  // (The SQL 195 validator plan, which came later, is read back first.)
+  const row = validatorSql195RowPre(row0);
   if (!row || row.manifest !== AUTO_OPTIN_MANIFEST) return row;
   const found = Object.entries(AUTO_OPTIN.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'an automatic check deposits opt-in API row names its manifest entry');
@@ -3013,6 +3043,7 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
     // bytes this inspect accepted, so a rebuild from main needs a fresh inspect before any apply.)
     // (db-readonly-validate.mjs: the SQL 187 validator plan, 2026-12-08, has since moved main on from these bytes too.)
     // (The require-own-FI-key plan, 2026-12-11, planning only, moved three Check Alt members on from these bytes: ownFiKeyBefore.)
+    // (And the SQL 195 validator plan, 2026-12-15, moved db-readonly-validate.mjs on again: ownFiKeyBefore reads through it.)
     assert.equal(feePlanBefore(name, bankRemoveBefore(name, validatorSql187Before(name, ownFiKeyBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     if (TENANT_FI_KEY_API.members[name]) {
@@ -3029,9 +3060,9 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.equal(TENANT_FI_KEY_API.members[ADD].accepted_sha256, section.added[ADD]);
   // No production section lists main's bytes of any of the nine, apart from db-readonly-validate.mjs in the fifteenth
   // production section (inspect 48584011141, the partner webhook rebuild, applied by run 48590589163), which accepts
-  // main's validator.
+  // main's validator as it stood before the SQL 195 validator plan (2026-12-15, planning only) moved it on.
   assert.equal(raw.environments.production.inspect.run_id, '48584011141');
-  assert.equal(raw.environments.production.members['db-readonly-validate.mjs'].accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, 'db-readonly-validate.mjs'))));
+  assert.equal(raw.environments.production.members['db-readonly-validate.mjs'].accepted_sha256, validatorSql195Before('db-readonly-validate.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'db-readonly-validate.mjs')))));
   for (const production of [raw.environments.production, ...raw.environments.production.history]) {
     for (const name of [...CHANGED, ADD]) {
       if (production === raw.environments.production && name === 'db-readonly-validate.mjs') continue;
@@ -4585,7 +4616,8 @@ test('the production plan section accepts inspect run 48584011141 and records ap
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: onMain reads through it.)
   // (And through the endorsement reminders route plan, 2026-12-14, newer still.)
-  const onMain = (name) => bedrockRouteBefore(name, reminderRouteBefore(name, dryRunRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))));
+  // (db-readonly-validate.mjs moved on with the SQL 195 validator plan, 2026-12-15, planning only: read through it too.)
+  const onMain = (name) => bedrockRouteBefore(name, reminderRouteBefore(name, dryRunRouteBefore(name, validatorSql195Before(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))));
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
@@ -4601,9 +4633,11 @@ test('the production plan section accepts inspect run 48584011141 and records ap
   // partner-connections.mjs: the production overlay plan's REPLACE row for the webhook screen names the same two hashes.
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   for (const name of ['partner-connections.mjs', 'db-readonly-validate.mjs']) {
-    assert.equal(overlay.members[name].operation, 'replace', name);
-    assert.equal(overlay.members[name].expected_live_sha256, section.members[name].live_sha256, name);
-    assert.equal(overlay.members[name].accepted_sha256, section.members[name].accepted_sha256, name);
+    // (db-readonly-validate.mjs: read before the SQL 195 validator plan, 2026-12-15, which moved its row on from these bytes.)
+    const overlayRow = validatorSql195RowPre(overlay.members[name]);
+    assert.equal(overlayRow.operation, 'replace', name);
+    assert.equal(overlayRow.expected_live_sha256, section.members[name].live_sha256, name);
+    assert.equal(overlayRow.accepted_sha256, section.members[name].accepted_sha256, name);
   }
   // The three members the fourteenth section listed are not listed: the inspect read their live bytes as the candidate's.
   for (const name of Object.keys(fourteenth.members)) assert.equal(section.members[name], undefined, name);
