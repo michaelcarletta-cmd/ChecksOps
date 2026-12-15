@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "check-endorsement.mjs": {
           "live_sha256": "b273219a4e044c45fc7a4d21afb8f323666de553e6bf678c82af51c27c479736",
@@ -52,6 +52,25 @@
           "candidate": 59
         },
         "notes": "Nineteenth staging rebuild, for the review and endorsing API (#2402 \"Review fees, link days, edited endorsement email and resend (API)\", merge fc2c953: check-endorsement.mjs, email-templates.mjs, endorsement-reminder-sender.mjs, write-allowlist.mjs and write-check-workflow.mjs). Why: owner 2026-12-14, \"I want all of these built\" (stakeholder fees, per-check signing link days, an edited endorsement email and resend), then \"Then merge 2401 and 2402\" and \"Then deploy both to staging\" (this inspect and this plan PR). email-templates.mjs and endorsement-reminder-sender.mjs are not overlay members, so a full-package rebuild carries all five together. The new columns they read and write are SQL 194's, applied in staging (run 49415249428) and production (SSM 87af0216, record #2405). Inspect run 49428234240 (job 152146203671, main fc2c953, read-only, mutation false) read BLOCKED with 5 problems, all of them this section, each SOURCE_RECONCILIATION_REQUIRED unlisted_change: check-endorsement.mjs b273219a... -> 1c779844..., email-templates.mjs ac065f28... -> c3a38a26..., endorsement-reminder-sender.mjs 17601bb5... -> 535df372..., write-allowlist.mjs 8065973d... -> 974c9ee4..., write-check-workflow.mjs 931954c1... -> 01bf6a89.... 5 changed, 0 added, 0 removed, 222 same; dependencies 59 live, 59 candidate, none added, removed or re-versioned; 7063 live and 7063 candidate members; candidate ZIP 7d0c1d82.... Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at fc2c953, computed for this record, and each live hash equals the sha256 of main's file at 6fd8ef4 (before #2402); endorsement-reminder-sender.mjs live is the eighteenth section's added hash. The live package the inspect read is CodeSha256 TX85wk0x... (RevisionId f1f3aeda-0ce4-487c-8506-4bdccfae3a4c), the eighteenth apply's own after state: nothing moved it in between. The eighteenth section, with its apply record unchanged, is history[17]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 TX85wk0xh7GwrVkWlSHcBlQxHmu/y82zFQbBivHdrBM=, approval phrase DEPLOY FULL API PACKAGE TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); the new fee, link-day, email-message and resend paths have not been exercised on staging. No production rebuild section lists these bytes, so production does not have them."
+      },
+      "applied": {
+        "run_id": "49432160526",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49432160526",
+        "main_commit": "2089c997128b78869da0f7a1d130fb945408768d",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "TX85wk0xh7GwrVkWlSHcBlQxHmu/y82zFQbBivHdrBM=",
+        "revision_id_before": "f1f3aeda-0ce4-487c-8506-4bdccfae3a4c",
+        "code_sha256_after": "fQwdgtEmeYI8P98KYAT736VYPremISfu3/TiHq933PQ=",
+        "revision_id_after": "6dad4820-2ed1-48ea-bf6b-c519f4a148ff",
+        "candidate_zip_sha256": "7d0c1d82d12679823c3fdf0a6004fbdfa5583eb7a62127eedff4e21eaf77dcf4",
+        "applied_at": "2026-12-15T00:46:56.531Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Nineteenth staging rebuild (the review and endorsing API: check-endorsement.mjs, email-templates.mjs, endorsement-reminder-sender.mjs, write-allowlist.mjs and write-check-workflow.mjs, #2402), applied on the owner's \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, in \"Merge 2406, DEPLOY FULL API PACKAGE TO STAGING\") from main 2089c99 (the merged plan #2406), with expected_live_code_sha256 TX85wk0x... (inspect 49428234240). Apply run 49432160526 (job 152159793788): every step success. The job's own inspect step read READY (5 changed, 0 added, 0 removed, 222 same; live CodeSha256 TX85wk0x..., 7063 live members, candidate 7d0c1d82..., 7063 candidate members) and took the lease of workstream github-staging-rebuild-49432160526 (acquired 2026-12-15T00:46:54.267Z). The receipt-gated writer consumed the receipt (MAC 5bd77137d2a81853143ca4fb3bec3a09998f2fab34ed0835cc5a9bf6671dab01); its before fingerprint read TX85wk0x... (RevisionId f1f3aeda-0ce4-487c-8506-4bdccfae3a4c); its update returned CodeSha256 fQwdgtEm... with RevisionId a5d95998-7ca6-4869-8375-5a2086cf5783, and its after fingerprint read fQwdgtEm... with RevisionId 6dad4820-2ed1-48ea-bf6b-c519f4a148ff, the one this record keeps. variables_sha256 was 6a84042790cebeafcde7988655a698c099d7084a3edca4d4aafa9d25339692a7 before and after (names and a hash only; no value was printed). applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 fQwdgtEm... (the base64 of the candidate ZIP's sha256 7d0c1d82...), 7063 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value here is copied from the run log and checked by script. The staging SPA that uses these routes (#2401) was uploaded by guarded staging SPA upload run 49429399055 from main fc2c953. Not verified by this record: the new fee, link-day, email-message and resend paths have not been exercised on staging; production does not have these bytes."
       },
       "history": [
         {
