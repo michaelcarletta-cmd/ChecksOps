@@ -319,13 +319,36 @@ export const fitEndorsementLayout = ({ signerCount, zoneHeightPx, requestedScale
   });
 };
 
-export const clampEndorsementOverride = (next = {}) => ({
-  xPct: Math.min(0.95, Math.max(0.05, Number(next.xPct ?? DEFAULT_OVERRIDE.xPct))),
-  yPct: Math.min(0.95, Math.max(0.03, Number(next.yPct ?? DEFAULT_OVERRIDE.yPct))),
-  scale: Math.min(4, Math.max(0.4, Number(next.scale ?? DEFAULT_OVERRIDE.scale) || 1)),
-  rotationDeg: ((Number(next.rotationDeg || 0) % 360) + 360) % 360,
-  showPayToOrder: Boolean(next.showPayToOrder),
-});
+/**
+ * The endorsement box drawn on the back-photo crop screen (owner 2026-12-15: the box is moved and
+ * resized onto the check's endorsement area, and the stamp must fit inside it). Fractions of the
+ * back photo. Returns null for anything that is not a usable box, so the check keeps the old placement.
+ */
+export const ENDORSEMENT_BOX_MIN_PCT = 0.05;
+export const normalizeEndorsementBox = (box) => {
+  if (!box || typeof box !== 'object' || Array.isArray(box)) return null;
+  const n = ['left', 'top', 'width', 'height'].map((key) => (typeof box[key] === 'number' ? box[key] : NaN));
+  if (!n.every(Number.isFinite)) return null;
+  const left = Math.min(1, Math.max(0, n[0]));
+  const top = Math.min(1, Math.max(0, n[1]));
+  const width = Math.min(1 - left, n[2]);
+  const height = Math.min(1 - top, n[3]);
+  if (width < ENDORSEMENT_BOX_MIN_PCT || height < ENDORSEMENT_BOX_MIN_PCT) return null;
+  return { left, top, width, height };
+};
+
+export const clampEndorsementOverride = (next = {}) => {
+  const box = normalizeEndorsementBox(next.box);
+  return {
+    xPct: Math.min(0.95, Math.max(0.05, Number(next.xPct ?? DEFAULT_OVERRIDE.xPct))),
+    yPct: Math.min(0.95, Math.max(0.03, Number(next.yPct ?? DEFAULT_OVERRIDE.yPct))),
+    scale: Math.min(4, Math.max(0.4, Number(next.scale ?? DEFAULT_OVERRIDE.scale) || 1)),
+    rotationDeg: ((Number(next.rotationDeg || 0) % 360) + 360) % 360,
+    showPayToOrder: Boolean(next.showPayToOrder),
+    // Only present when a box was saved: a check without one is stamped exactly as before.
+    ...(box ? { box } : {}),
+  };
+};
 
 export const endorsementCompleted = (row) => {
   const status = String(row?.status || '').toLowerCase();
@@ -563,6 +586,155 @@ const drawSignatureAsset = (dest, asset, centerX, topY, boxW, boxH) => {
   return boxH;
 };
 
+/** Width and height of drawBitmapText's ink for this text at this pixel size. */
+export const bitmapTextExtent = (text, pixelSize) => {
+  const size = Math.max(1, Math.round(pixelSize / 7));
+  return { width: String(text || '').length * 6 * size, height: 7 * size };
+};
+
+/** Ink that draws on the image. */
+const realInk = (dest) => ({
+  text: (text, centerX, topY, pixelSize) => drawBitmapText(dest, text, centerX, topY, pixelSize),
+  signature: (asset, centerX, topY, boxW, boxH) => drawSignatureAsset(dest, asset, centerX, topY, boxW, boxH),
+});
+
+/**
+ * Ink that draws nothing and records how far the block would reach, with the same sizes the real
+ * ink uses. A drawn signature never leaves its box (boxW by boxH); a typed one is a line of text.
+ */
+const measuringInk = () => {
+  const reach = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  const mark = (centerX, topY, width, height) => {
+    reach.left = Math.min(reach.left, centerX - width / 2);
+    reach.right = Math.max(reach.right, centerX + width / 2);
+    reach.top = Math.min(reach.top, topY);
+    reach.bottom = Math.max(reach.bottom, topY + height);
+  };
+  return {
+    reach,
+    text: (text, centerX, topY, pixelSize) => {
+      const extent = bitmapTextExtent(text, pixelSize);
+      mark(centerX, Math.round(topY), extent.width, extent.height);
+      return extent.height;
+    },
+    signature: (asset, centerX, topY, boxW, boxH) => {
+      const url = asset?.signature_image_url || '';
+      if (isDrawnSignature(url) && decodeDataUrl(url)) {
+        mark(centerX, topY, boxW, boxH);
+      } else {
+        const typed = isTypedSignature(url) ? url.slice(6) : (asset?.payee_name || '');
+        const extent = bitmapTextExtent(typed, Math.max(10, boxH / 2));
+        mark(centerX, Math.round(topY + boxH / 3), extent.width, extent.height);
+      }
+      return boxH;
+    },
+  };
+};
+
+/**
+ * The endorsement block: the optional pay-to lines, each payee's name over their signature, then
+ * the company name over its signature. One routine for both placements, so a check without a box
+ * is drawn with exactly the calls it always was.
+ */
+const drawEndorsementBlock = (ink, input, { originX, originY, blockWidth, preset, signatureBoxWidths, showPayToOrder }) => {
+  let cy = originY;
+  const mid = originX + blockWidth / 2;
+  const companyName = String(input.companyName || '').trim();
+  if (showPayToOrder) {
+    if (companyName) {
+      ink.text('PAY TO THE ORDER OF', mid, cy, preset.fontSize);
+      cy += preset.fontSize + preset.lineGap;
+      ink.text(companyName.toUpperCase(), mid, cy, Math.round(preset.fontSize * 1.2));
+      cy += Math.round(preset.fontSize * 1.2) + preset.lineGap;
+    }
+    ink.text('FOR MOBILE DEPOSIT ONLY', mid, cy, preset.fontSize);
+    cy += preset.fontSize + preset.rowGap;
+  }
+
+  const clientSigs = input.clientSignatures || [];
+  // One or two columns for the old placement; a box may use three.
+  const colWidth = preset.columns >= 2 ? blockWidth / preset.columns : blockWidth;
+  for (let i = 0; i < clientSigs.length; i += preset.columns) {
+    const rowStart = cy;
+    let rowMax = cy;
+    for (let c = 0; c < preset.columns && i + c < clientSigs.length; c += 1) {
+      const sig = clientSigs[i + c];
+      const colCenterX = preset.columns >= 2 ? originX + colWidth / 2 + c * colWidth : mid;
+      let subCy = rowStart;
+      ink.text(String(sig.payee_name || '').toUpperCase(), colCenterX, subCy, preset.fontSize);
+      subCy += preset.fontSize + preset.lineGap * 0.5;
+      subCy += ink.signature(sig, colCenterX, subCy, signatureBoxWidths.client, preset.signatureHeight);
+      subCy += preset.rowGap;
+      if (subCy > rowMax) rowMax = subCy;
+    }
+    cy = rowMax;
+  }
+
+  if (input.companySignature) {
+    if (companyName) {
+      ink.text(companyName.toUpperCase(), mid, cy, Math.round(preset.fontSize * 1.2));
+      cy += Math.round(preset.fontSize * 1.2) + preset.lineGap;
+    }
+    ink.signature(input.companySignature, mid, cy, signatureBoxWidths.company, preset.signatureHeight);
+  }
+};
+
+/** Proportions of the block inside a box: text size 1, the gaps and the signature height relative to it. */
+const BOX_LAYOUT = Object.freeze({ lineGap: 0.45, rowGap: 0.55, signatureHeight: 2.6 });
+/** Text is never larger than this share of the image's long edge, however big the box is. */
+export const ENDORSEMENT_BOX_MAX_FONT_PCT = 0.03;
+/** Below this share of the long edge the stamp cannot be read, so the box is refused instead. */
+export const ENDORSEMENT_BOX_MIN_FONT_PCT = 0.0075;
+
+export const ENDORSEMENT_BOX_MAX_COLUMNS = 3;
+
+export class EndorsementBoxTooSmallError extends Error {
+  constructor() {
+    super('The endorsement box is too small for these signatures. Make the box bigger on the back photo.');
+    this.code = 'endorsement_box_too_small';
+  }
+}
+
+const boxPreset = (fontSize, columns) => ({
+  fontSize,
+  lineGap: fontSize * BOX_LAYOUT.lineGap,
+  rowGap: fontSize * BOX_LAYOUT.rowGap,
+  signatureHeight: fontSize * BOX_LAYOUT.signatureHeight,
+  columns,
+});
+
+/**
+ * The largest block that stays inside the box: tries the payees in one column and, when there are
+ * enough of them, two or three side by side (a wide, short box), and keeps whichever allows the larger text.
+ * Returns null when even the smallest readable text does not fit.
+ */
+export const fitEndorsementBlockToBox = (input, boxPx, longEdgePx, showPayToOrder) => {
+  const maxFont = Math.max(8, longEdgePx * ENDORSEMENT_BOX_MAX_FONT_PCT);
+  const minFont = Math.max(8, longEdgePx * ENDORSEMENT_BOX_MIN_FONT_PCT);
+  const clientCount = (input.clientSignatures || []).length;
+  let best = null;
+  for (let columns = 1; columns <= Math.min(ENDORSEMENT_BOX_MAX_COLUMNS, Math.max(1, clientCount)); columns += 1) {
+    for (let fontSize = maxFont; fontSize >= minFont; fontSize *= 0.96) {
+      const preset = boxPreset(fontSize, columns);
+      const colWidth = boxPx.width / columns;
+      const signatureBoxWidths = { client: colWidth, company: boxPx.width };
+      const ink = measuringInk();
+      drawEndorsementBlock(ink, input, {
+        originX: boxPx.x, originY: 0, blockWidth: boxPx.width, preset, signatureBoxWidths, showPayToOrder,
+      });
+      const { reach } = ink;
+      if (!Number.isFinite(reach.bottom)) return null; // nothing to stamp
+      const fitsAcross = reach.left >= boxPx.x - 0.5 && reach.right <= boxPx.x + boxPx.width + 0.5;
+      const height = reach.bottom - Math.min(0, reach.top);
+      if (fitsAcross && height <= boxPx.height) {
+        if (!best || fontSize > best.preset.fontSize) best = { preset, signatureBoxWidths, height };
+        break;
+      }
+    }
+  }
+  return best;
+};
+
 export const renderEndorsementRaster = (backImg, input) => {
   const override = clampEndorsementOverride(input.override);
   const natW = backImg.width;
@@ -571,6 +743,27 @@ export const renderEndorsementRaster = (backImg, input) => {
   const dest = outW === natW && outH === natH
     ? { width: natW, height: natH, data: Buffer.from(backImg.data) }
     : resizeNearest(backImg, outW, outH);
+
+  if (override.box) {
+    // The stamp fits inside the saved box, wherever it is, and never draws outside it.
+    const boxPx = {
+      x: Math.round(override.box.left * outW),
+      y: Math.round(override.box.top * outH),
+      width: Math.floor(override.box.width * outW),
+      height: Math.floor(override.box.height * outH),
+    };
+    const fit = fitEndorsementBlockToBox(input, boxPx, Math.max(outW, outH), override.showPayToOrder);
+    if (!fit) throw new EndorsementBoxTooSmallError();
+    drawEndorsementBlock(realInk(dest), input, {
+      originX: boxPx.x,
+      originY: boxPx.y + Math.floor((boxPx.height - fit.height) / 2),
+      blockWidth: boxPx.width,
+      preset: fit.preset,
+      signatureBoxWidths: fit.signatureBoxWidths,
+      showPayToOrder: override.showPayToOrder,
+    });
+    return dest;
+  }
 
   const signerCount = Math.max(1, input.clientSignatures.length);
   const naturalSafeZoneHeightPx = (ZONE_BOTTOM_PCT - ZONE_TOP_PCT) * natH;
@@ -613,52 +806,28 @@ export const renderEndorsementRaster = (backImg, input) => {
   centerY = Math.max(safeZoneTopPx + halfH, Math.min(safeZoneBottomPx - halfH, centerY));
   const originX = centerX - blockWidth / 2;
   const originY = centerY - blockHeight / 2;
-  let cy = originY;
-  const mid = originX + blockWidth / 2;
 
-  const companyName = String(input.companyName || '').trim();
-  if (override.showPayToOrder) {
-    if (companyName) {
-      drawBitmapText(dest, 'PAY TO THE ORDER OF', mid, cy, preset.fontSize);
-      cy += preset.fontSize + preset.lineGap;
-      drawBitmapText(dest, companyName.toUpperCase(), mid, cy, Math.round(preset.fontSize * 1.2));
-      cy += Math.round(preset.fontSize * 1.2) + preset.lineGap;
-    }
-    drawBitmapText(dest, 'FOR MOBILE DEPOSIT ONLY', mid, cy, preset.fontSize);
-    cy += preset.fontSize + preset.rowGap;
-  }
-
-  const clientSigs = input.clientSignatures || [];
-  const colWidth = preset.columns === 2 ? blockWidth / 2 : blockWidth;
-  for (let i = 0; i < clientSigs.length; i += preset.columns) {
-    const rowStart = cy;
-    let rowMax = cy;
-    for (let c = 0; c < preset.columns && i + c < clientSigs.length; c += 1) {
-      const sig = clientSigs[i + c];
-      const colCenterX = preset.columns === 2 ? originX + colWidth / 2 + c * colWidth : mid;
-      let subCy = rowStart;
-      drawBitmapText(dest, String(sig.payee_name || '').toUpperCase(), colCenterX, subCy, preset.fontSize);
-      subCy += preset.fontSize + preset.lineGap * 0.5;
-      subCy += drawSignatureAsset(dest, sig, colCenterX, subCy, signatureBoxWidths.client, preset.signatureHeight);
-      subCy += preset.rowGap;
-      if (subCy > rowMax) rowMax = subCy;
-    }
-    cy = rowMax;
-  }
-
-  if (input.companySignature) {
-    if (companyName) {
-      drawBitmapText(dest, companyName.toUpperCase(), mid, cy, Math.round(preset.fontSize * 1.2));
-      cy += Math.round(preset.fontSize * 1.2) + preset.lineGap;
-    }
-    drawSignatureAsset(dest, input.companySignature, mid, cy, signatureBoxWidths.company, preset.signatureHeight);
-  }
+  drawEndorsementBlock(realInk(dest), input, {
+    originX,
+    originY,
+    blockWidth,
+    preset,
+    signatureBoxWidths,
+    showPayToOrder: override.showPayToOrder,
+  });
 
   return dest;
 };
 
 export const renderDepositJpeg = (backBytes, input) => {
-  const raster = renderEndorsementRaster(decodeRgba(backBytes), input);
+  let raster;
+  try {
+    raster = renderEndorsementRaster(decodeRgba(backBytes), input);
+  } catch (error) {
+    // Nothing is stamped rather than stamping outside the box; the caller answers 422 with this message.
+    if (error instanceof EndorsementBoxTooSmallError) return { ok: false, error: error.code, message: error.message };
+    throw error;
+  }
   const working = encodeJpegBuffer(raster, 92);
   const official = normalizeToCheckAltCanvas(working);
   if (!official.ok) {

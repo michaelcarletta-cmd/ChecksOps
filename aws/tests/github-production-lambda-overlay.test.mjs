@@ -142,9 +142,41 @@ const VERIFY_KEY_NOTE = ' Check Alt verify with the tenant own FI key (owner 202
 const VERIFY_KEY_APPLIED_REL = 'aws/tests/fixtures/production-checkalt-verify-own-fi-key-applied-manifest-2026-12-14.json';
 const VERIFY_KEY_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, VERIFY_KEY_APPLIED_REL), 'utf8'));
 const VERIFY_KEY_RECORD_NOTE = ' Production record (2026-12-14): providers/production/checkalt-register.mjs applied by guarded overlay run 49350596347';
+// Endorsement stamp fits the box (2026-12-15, planning only, owner 2026-12-15): endorsement-composite.mjs REPLACE from the
+// bytes its 2026-11-09 applied record put live, no SQL; its own test is at the end. It is the newest layer: stampBoxMain is
+// a member's bytes before that plan (its live_sha256, else main's), stampBoxPre restates the plan as it stood before it (the
+// row back on its applied record, accepting and expecting those bytes, and the notes without its sentence), and
+// stampBoxMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan moved on from.
+// reviewEndorsePre applies stampBoxPre first, so every older read-back goes through it.
+const STAMP_BOX_REL = 'aws/tests/fixtures/production-endorsement-stamp-fits-box-manifest-2026-12-15.json';
+const STAMP_BOX = JSON.parse(fs.readFileSync(path.join(ROOT, STAMP_BOX_REL), 'utf8'));
+const stampBoxMain = (member) => STAMP_BOX.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const STAMP_BOX_NOTE = ' Endorsement stamp fits the box (owner 2026-12-15, planning only)';
+const stampBoxPre = (plan) => {
+  for (const [name, entry] of Object.entries(STAMP_BOX.members)) {
+    if (plan.members[name]?.manifest !== STAMP_BOX_REL) continue;
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+    assert.equal(applied.live_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(STAMP_BOX_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_STAMP_BOX = stampBoxPre(structuredClone(PLAN));
+/** A replay of a plan before the endorsement stamp fits the box plan: main's bytes stand in for the ones it moved on from. */
+const stampBoxMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(STAMP_BOX.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Review and endorsing API (2026-12-14, planning only, owner 2026-12-14): check-endorsement.mjs, write-allowlist.mjs and
 // write-check-workflow.mjs REPLACE from the bytes their applied records put live, each on its previous hold (they work before
-// SQL 194 is applied); its own test is at the end. It is the newest layer: reviewEndorseMain is a member's bytes before that plan (its live_sha256,
+// SQL 194 is applied); its own test is at the end. (The endorsement stamp fits the box plan, 2026-12-15, is the newest layer now.) reviewEndorseMain is a member's bytes before that plan (its live_sha256,
 // else main's), reviewEndorsePre restates the plan as it stood before it (each row back on its applied record, accepting and
 // expecting those bytes, on its previous hold, and the notes without its sentence), and reviewEndorseMainStandsIn lets a
 // replay of an older plan accept main's bytes where it accepted the ones this plan moved on from. verifyKeyRecordPre applies
@@ -156,9 +188,12 @@ const REVIEW_ENDORSE_PREVIOUS_HOLD = Object.freeze({
   'write-allowlist.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
   'write-check-workflow.mjs': 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql',
 });
-const reviewEndorseMain = (member) => REVIEW_ENDORSE.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the endorsement stamp fits the box plan, 2026-12-15, which moved endorsement-composite.mjs on.)
+const reviewEndorseMain = (member) => REVIEW_ENDORSE.members[member]?.live_sha256 ?? stampBoxMain(member);
 const REVIEW_ENDORSE_NOTE = ' Review and endorsing API (owner 2026-12-14, planning only)';
 const reviewEndorsePre = (plan) => {
+  // (The endorsement stamp fits the box plan, which came later, is read back first.)
+  stampBoxPre(plan);
   for (const [name, entry] of Object.entries(REVIEW_ENDORSE.members)) {
     if (plan.members[name]?.manifest !== REVIEW_ENDORSE_REL) continue;
     const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -883,7 +918,8 @@ const PLAN_PRE_MONITORED_CLAIMS_REPLAY = (() => {
   const plan = structuredClone(PLAN_PRE_MONITORED_CLAIMS);
   for (const name of Object.keys(MONITORED_CLAIMS_API.members)) plan.members[name].accepted_sha256 = sha(`aws/functions/api/${name}`);
   // (And main's check-endorsement.mjs bytes stand in for the ones the review and endorsing API plan, 2026-12-14, moved on from.)
-  return reviewEndorseMainStandsIn(cashJobDeleteMainStandsIn(plan));
+  // (And main's endorsement-composite.mjs bytes for the ones the endorsement stamp fits the box plan, 2026-12-15, moved on from.)
+  return stampBoxMainStandsIn(reviewEndorseMainStandsIn(cashJobDeleteMainStandsIn(plan)));
 })();
 // Check Alt tenant FI key API (2026-12-05, planning only, intended for the guarded full-package rebuild): ADD
 // providers/checkalt-tenant-fi-key.mjs and REPLACE the five production Check Alt providers, providers/parity/checkalt-functions.mjs
@@ -10236,7 +10272,9 @@ test('Pay to the order of tenant name (owner 2026-11-09): endorsement-composite.
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, REL), 'utf8'));
   const applied = JSON.parse(fs.readFileSync(path.join(ROOT, ENDORSEMENT_PAY_TO_ORDER_APPLIED_REL), 'utf8'));
   const pre = JSON.parse(fs.readFileSync(path.join(ROOT, PREVIOUS), 'utf8')).members[MEMBER].accepted_sha256;
-  const accepted = sha(`aws/functions/api/${MEMBER}`);
+  // (Main's bytes before the endorsement stamp fits the box plan, 2026-12-15, planning only, which moved this member on.)
+  const accepted = stampBoxMain(MEMBER);
+  const mainNow = sha(`aws/functions/api/${MEMBER}`);
   assert.notEqual(accepted, pre);
   assert.equal(manifest.workstream_id, 'endorsement-pay-to-order-tenant-name');
   assert.equal(manifest.deploy_authorized, false);
@@ -10269,7 +10307,8 @@ test('Pay to the order of tenant name (owner 2026-11-09): endorsement-composite.
     assert.ok(applied.notes.includes(evidence), evidence);
   }
   assert.ok(PLAN.notes.includes('the endorsement-composite.mjs row expects the applied bytes and names the Pay to the order of tenant name applied record'));
-  assert.deepEqual(PLAN.members[MEMBER], {
+  // (Read before the endorsement stamp fits the box plan, 2026-12-15, which moved the row on: PLAN_PRE_STAMP_BOX.)
+  assert.deepEqual(PLAN_PRE_STAMP_BOX.members[MEMBER], {
     operation: 'replace',
     accepted_sha256: accepted,
     expected_live_sha256: accepted,
@@ -10278,8 +10317,12 @@ test('Pay to the order of tenant name (owner 2026-11-09): endorsement-composite.
   });
   // The plan as it stood before the apply (the recorded live bytes expected, the planning manifest named): the shared
   // replay helper states exactly that.
-  const before = structuredClone(PLAN);
-  before.members[MEMBER] = { ...PLAN.members[MEMBER], expected_live_sha256: pre, manifest: REL };
+  const recordedBefore = structuredClone(PLAN_PRE_STAMP_BOX);
+  recordedBefore.members[MEMBER] = { ...PLAN_PRE_STAMP_BOX.members[MEMBER], expected_live_sha256: pre, manifest: REL };
+  assert.deepEqual(recorded2026_11Pre(structuredClone(PLAN_PRE_STAMP_BOX)).members[MEMBER], recordedBefore.members[MEMBER]);
+  // (Guard replays run main's bytes, which the endorsement stamp fits the box plan moved on: they stand in for the applied ones.)
+  const before = stampBoxMainStandsIn(recordedBefore);
+  assert.deepEqual(before.members[MEMBER], { ...recordedBefore.members[MEMBER], accepted_sha256: mainNow });
   assert.deepEqual(recorded2026_11Pre(structuredClone(PLAN)).members[MEMBER], before.members[MEMBER]);
   // No new module: the same local imports as the recorded live bytes.
   assert.deepEqual(localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).sort(), [
@@ -10295,16 +10338,20 @@ test('Pay to the order of tenant name (owner 2026-11-09): endorsement-composite.
   assert.match(source, /export const resolveEndorsementCompanyName = /);
   assert.doesNotMatch(source, /'Freedom Adjustment'/);
   // Inspect: before the apply, READY on the recorded live bytes (production inspect run 42698258472, replayed on the
-  // pre-apply plan); now ALREADY_ACCEPTED on main's (re-inspect run 42698545198), and the pre-apply bytes, or anything
-  // else, a reconciliation stop.
+  // pre-apply plan); after it ALREADY_ACCEPTED on the applied bytes (re-inspect run 42698545198), and the pre-apply bytes,
+  // or anything else, a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
   const ready = await run(inspect, { root: ROOT, plan: before, inspectLive: liveFor(MEMBER, { sha256: pre, plan: before }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: accepted }) })).state, 'ALREADY_ACCEPTED');
+  // (Replayed before the endorsement stamp fits the box plan, 2026-12-15, which moved the row on, with main's bytes standing
+  // in: the applied bytes are now that plan's starting point, READY, and main's ALREADY_ACCEPTED.)
+  const committed = stampBoxMainStandsIn(PLAN_PRE_STAMP_BOX);
+  assert.equal((await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: accepted, plan: committed }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: mainNow, plan: committed }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [pre, 'c'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: other, plan: committed }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       other,
     );
@@ -15943,13 +15990,15 @@ test('Review and endorsing API (owner 2026-12-14, planning only): check-endorsem
   // Nothing else in the plan moves.
   const others = structuredClone(PLAN_PRE_REVIEW_ENDORSE);
   for (const name of OVERLAY_MEMBERS) others.members[name] = PLAN.members[name];
-  assert.deepEqual(others.members, PLAN.members);
+  // (Read before the endorsement stamp fits the box plan, 2026-12-15, which moved endorsement-composite.mjs on.)
+  assert.deepEqual(others.members, PLAN_PRE_STAMP_BOX.members);
   assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.order, PLAN.order);
   assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_REVIEW_ENDORSE.do_not_overlay, PLAN.do_not_overlay);
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_REVIEW_ENDORSE.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_REVIEW_ENDORSE.notes.length).startsWith(REVIEW_ENDORSE_NOTE));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${REVIEW_ENDORSE_REL}. Nothing deployed.`));
+  // (The endorsement stamp fits the box plan, 2026-12-15, planning only, appends its own note after this one.)
+  assert.ok(PLAN_PRE_STAMP_BOX.notes.endsWith(`Manifest ${REVIEW_ENDORSE_REL}. Nothing deployed.`));
   // No new module: every local import of the new bytes is already in the package.
   for (const name of OVERLAY_MEMBERS) {
     for (const dep of localImports(fs.readFileSync(path.join(API, name), 'utf8'), name)) {
@@ -15976,6 +16025,76 @@ test('Review and endorsing API (owner 2026-12-14, planning only): check-endorsem
   assert.equal(PLAN.members[MEMBER].sql_before, null);
   const { deps, calls } = applyDeps(MEMBER, { sha256: live, plan: PLAN });
   const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), { ...deps, plan: PLAN });
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+});
+
+test('Endorsement stamp fits the box (owner 2026-12-15, planning only): endorsement-composite.mjs REPLACE from the bytes its 2026-11-09 applied record put live, no SQL; the stamp fits inside the saved box, a check without a box is stamped as before; no new import', async () => {
+  const MEMBER = ENDORSEMENT_MEMBER;
+  const manifest = STAMP_BOX;
+  const entry = manifest.members[MEMBER];
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal(manifest.workstream_id, 'endorsement-stamp-fits-box');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-15\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  // Main's bytes accepted; it starts from the bytes the 2026-11-09 applied record put live, never main's.
+  assert.deepEqual(manifest.members, { [MEMBER]: { live_sha256: entry.live_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: ENDORSEMENT_PAY_TO_ORDER_APPLIED_REL } });
+  assert.notEqual(entry.live_sha256, onMain);
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[MEMBER];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
+  for (const text of [`REPLACE ${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`, 'endorsement box saved on the back photo',
+    'A check without a box is stamped as before', 'endorsement_box_too_small', 'production run 42698388215',
+    'a read-only production inspect must confirm it before any apply', 'No new import', 'No SQL',
+    'No IAM, schedule, secret, configuration or release-lock change', 'Not accepted on staging yet', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // The row: main's bytes accepted, the applied bytes expected, no hold; read before this plan, the applied record's row.
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: STAMP_BOX_REL });
+  assert.deepEqual(PLAN_PRE_STAMP_BOX.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: entry.previous_manifest });
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(stampBoxMainStandsIn(PLAN_PRE_STAMP_BOX).members[MEMBER].accepted_sha256, onMain);
+  // Nothing else in the plan moves.
+  const others = structuredClone(PLAN_PRE_STAMP_BOX);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_STAMP_BOX.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_STAMP_BOX.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_STAMP_BOX.do_not_overlay, PLAN.do_not_overlay);
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_STAMP_BOX.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_STAMP_BOX.notes.length).startsWith(STAMP_BOX_NOTE));
+  assert.ok(PLAN.notes.includes(`${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`No SQL, no new member, no order change. Manifest ${STAMP_BOX_REL}. Nothing deployed.`));
+  // No new module: the same local imports as the applied bytes had, all in the package.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.deepEqual(localImports(source, MEMBER).sort(), [
+    'providers/production/checkalt-eligibility.mjs',
+    'providers/production/checkalt-idempotency.mjs',
+    'providers/production/checkalt-image-compliance.mjs',
+    'providers/production/checkalt-images.mjs',
+    'storage-paths.mjs',
+  ]);
+  for (const dep of localImports(source, MEMBER)) assert.ok(fs.existsSync(path.join(API, dep)), dep);
+  assert.match(source, /export const normalizeEndorsementBox = /);
+  assert.match(source, /this\.code = 'endorsement_box_too_small';/);
+  // Inspect: the applied bytes READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(
+    run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: 'e'.repeat(64) }) }),
+    (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+  );
+  // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
 });
