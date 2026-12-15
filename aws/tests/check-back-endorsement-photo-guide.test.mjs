@@ -75,7 +75,7 @@ test('the back crop screen draws the guide from those constants and offers a 180
   assert.match(src, /Turn upside down/);
   assert.match(src, /ctx\.rotate\(Math\.PI\);/);
   // The front crop has no guide and no turn button.
-  assert.match(src, /\{showEndorsementGuide && \(\s*<Button variant="outline" onClick=\{\(\) => rotatePhoto\(2\)\}/);
+  assert.match(src, /\{showEndorsementGuide && !guideMovable && \(\s*<Button variant="outline" onClick=\{\(\) => rotatePhoto\(2\)\}/);
 });
 
 test('every back-photo crop passes its side, or titles it "back" (Check Command Center is protected)', () => {
@@ -172,15 +172,27 @@ test('the box moves only on screens that save it with the photo; there the back 
   assert.match(cropper, /const guideBox = guideMovable \? movedGuideBox : fixedGuideBox;/);
   // Tall rule and sample.
   assert.match(cropper, /\{!passthrough && guideMovable && \(\s*<div data-back-photo-sample[^>]*>\s*<BackPhotoSample \/>/);
-  assert.match(cropper, /Take the photo with the check standing up tall/);
+  assert.match(cropper, /The check should stand up tall/);
+  // A check photographed long ways is stood up tall automatically, once per photo, and the screen says so.
+  assert.match(cropper, /if \(guideMovable && r\.w > r\.h && !autoTurned\.current\) \{\s*autoTurned\.current = true;\s*setAutoTurnedNote\(true\);\s*void rotatePhoto\(1\);\s*return;\s*\}\s*setRect\(r\);/);
+  assert.match(cropper, /\.then\(acceptOrTurn\)/);
+  assert.match(cropper, /setMovedGuideBox\(DEFAULT_TALL_ENDORSEMENT_BOX\);\n    autoTurned\.current = false;\n    setAutoTurnedNote\(false\);/);
+  assert.match(cropper, /\{!passthrough && guideMovable && autoTurnedNote && !backCropIsWide && \(\s*<div data-back-photo-auto-turned/);
   assert.match(cropper, /const backCropIsWide = guideMovable && !!rect && rect\.w > rect\.h;/);
   assert.match(cropper, /\{!passthrough && backCropIsWide && \(\s*<div data-back-photo-wide/);
   // A wide back crop cannot be confirmed there; a PDF (passthrough) still can.
   assert.match(cropper, /disabled=\{busy \|\| \(!passthrough && !rect\) \|\| \(!passthrough && backCropIsWide\)\}/);
   // A quarter turn swaps width and height.
-  assert.match(cropper, /\{guideMovable && \(\s*<Button variant="outline" onClick=\{\(\) => rotatePhoto\(1\)\}[^>]*>\s*<RotateCw[^>]*\/> Turn sideways/);
-  assert.match(cropper, /canvas\.width = quarterTurns === 1 \? img\.naturalHeight : img\.naturalWidth;\s*canvas\.height = quarterTurns === 1 \? img\.naturalWidth : img\.naturalHeight;/);
+  // Rotate buttons sit above the photo, always in view: left, right and upside down (owner 2026-12-15:
+  // "We would have to be able to rotate the check in the crop/edit screen to make this work").
+  assert.match(cropper, /\{!passthrough && guideMovable && \([\s\S]{0,200}<div data-back-photo-rotate[\s\S]*?manualRotate\(3\)[\s\S]*?Left[\s\S]*?manualRotate\(1\)[\s\S]*?Right[\s\S]*?manualRotate\(2\)[\s\S]*?Upside down/);
+  assert.ok(cropper.indexOf('data-back-photo-rotate') < cropper.indexOf('alt="check to crop"'));
+  // A turn the person asked for stops the automatic turn for that photo.
+  assert.match(cropper, /const manualRotate = \(quarterTurns: 1 \| 2 \| 3\) => \{\s*autoTurned\.current = true;\s*setAutoTurnedNote\(false\);\s*void rotatePhoto\(quarterTurns\);/);
+  // Quarter turns swap width and height; left and right turn opposite ways.
+  assert.match(cropper, /canvas\.width = quarterTurns === 2 \? img\.naturalWidth : img\.naturalHeight;\s*canvas\.height = quarterTurns === 2 \? img\.naturalHeight : img\.naturalWidth;/);
   assert.match(cropper, /ctx\.translate\(canvas\.width, 0\);\s*ctx\.rotate\(Math\.PI \/ 2\);/);
+  assert.match(cropper, /ctx\.translate\(0, canvas\.height\);\s*ctx\.rotate\(-Math\.PI \/ 2\);/);
 
   const movable = [];
   const walk = (dir) => {
