@@ -43,7 +43,7 @@ list are separate reviewed steps.
 **Predecessors.** SQL 97 (only the server writes an `app_financial_totp` step-up row) and SQL 106 (the step-up log is
 append-only), both applied to production on 2026-10-21. The opt-in rests on both.
 
-**Status:** applied in staging (wave 87, 2026-12-15, apply run 49550379507); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `95cb486e-5f44-4af2-acb3-ea2fc8671a78`, 2026-12-15) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 87, 2026-12-15, apply run 49550379507); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `95cb486e-5f44-4af2-acb3-ea2fc8671a78`, 2026-12-15) by the owner-approved pin change; applied to production (2026-12-15); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-15).** Run 49543936734 (main `9d601c6e`, after executor inspect run 49542482499, which read
 the live executor `tOpwJieaiaTJxi9hV1uR4CqbzTupz5cTCu27J7dFSTw=` without main's package (it adds only
@@ -82,6 +82,41 @@ was not SSM Online in time) sent no command and connected to nothing. The one-sh
 execute-authorized pin, so the pre-pin read is the tool's own `--inspect` (step 2 below), as for SQL 193 and SQL 194.
 Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
 `execute: true`) by the owner-approved pin change ("Yes" to opening the production pin PR).
+
+**Production apply (2026-12-15).** After the pin change (#2463, merged to main as `a5658511` on the owner's "Yes" to
+"Should I merge PR #2463 once its checks pass?") and the owner's "Yes, take production off hold and start with SQL 195",
+transfer run 49677963066 (`sql53-temporary-transfer.yml`) staged main `a5658511` (tarball sha256
+`f1c8c2702a3ad808f19bd0f240368661b765aa7cac5d0ec29a037c1d492911de`, checked by `sha256sum -c` on the runner before
+each command; `SOURCE_COMMIT` matched). The owner's words for the run: "Yes", the reply to "Should I run the SQL 195
+production apply now?" (passed verbatim as the approval statement, `--approval-scope sql195`, workstream
+`prod-sql195-auto-deposit-optin-20261215`). Runner: started for each command and stopped after each (read as stopped at
+23:55:02Z after the inspect, at 23:57:31Z after the apply and at 2026-12-16T00:00:26Z after the read-back).
+
+One-shot `--phase inspect` (SSM `d98839ae-0a54-4adf-aec5-0d4bae32a4a8`, about 23:54Z, the same commit and tarball, under
+the owner's "Yes, take production off hold and start with SQL 195"): `ok` true, live `6d0b0b30…` matching the expected
+pre-state, `precondition_failures` `[]`; nothing written. One-shot `--phase apply` (SSM
+`2a40293c-8ca8-46f0-9e46-f91cdee72050`, AWS-RunShellScript, 2026-12-15T23:56:29Z to 23:56:50Z, Success, exit 0, run
+`11d28473-9af6-4cac-b062-7e6011a3ee5d`, one_use_id `sql195-prod-17382ca8-0386-446b-aa00-2ae313bdf2c3`): all 11 steps ok;
+its inspect step read live `6d0b0b30…` (`live_matches_expected` true, `precondition_failures` `[]`, predecessors
+`sql97` and `sql106` applied); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections
+(45/45) ok; receipt `6d0b0b30…` → `76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d` (intended), result
+`applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, both tables (RLS on), both policies,
+the trigger and the three functions intended (the setter and the reader EXECUTE `authenticated`, `checksops` and the
+owner; the trigger function the owner only). No separate read-only `--inspect` was run afterwards.
+
+The command printed four lines of its own (df, the two s3 downloads, `sha256sum -c` OK) and then the one-shot's whole
+JSON output. The SSM agent's own copy of that stdout on the runner (29825 bytes, sha256
+`73961ca6d584235f0fcf25f932fcba211a7c3f3cfd986492c6aed36b99aed2b9`; top-level `ok` true, `errors` `[]`,
+`manifest_deleted` true) was read back by the read-only SSM `192da5d4-4345-47eb-953f-7e495d0ea98d` (`gzip | base64` of
+that file only) and decoded to the same size and sha256; an earlier read-back attempt (SSM
+`bfa6be6d-d74e-42d9-a0af-ed52ee2e9bac`) failed on a wrong path (exit 2) and read nothing. The pin's `applied` is
+`details.applied` unchanged (sha256 `66beb5170585a630fc67e5495fd033d5184b86c5fa23aac311d0553794c15c65` of its compact
+JSON), with `source_staged_by`, the three SSM command ids, `steps`, `manifest_sha256`, `manifest_deleted`,
+`migration_source_sha256` and an `operator_note` added. `execute` is false again. Not verified: the API and job code
+that uses the opt-in is not deployed to production; the owner had not reported a production acceptance when this was
+recorded. Production now has SQL 195's audit trigger (200 public triggers by the apply's count: 199 unrelated plus this
+one); the DB validator production overlay row (`production-api-overlay-plan.json`, `sql_before` SQL 195) is still held,
+since this record does not change that plan's `sql_prerequisites`.
 
 ## Fingerprint
 
