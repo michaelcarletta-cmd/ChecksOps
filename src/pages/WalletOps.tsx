@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   Banknote,
   Clock,
   Gauge,
@@ -28,7 +31,7 @@ import { useToast } from "@/hooks/use-toast";
 import { SWEEP_RAIL_LABEL } from "@/lib/payments/sweeps";
 import { automaticPayoutControl, settlementBankTile, summarizeSweepActivity, sweepAmountCents, sweepTimestamp } from "@/lib/payments/walletSweepActivity";
 import { WalletPanel } from "@/components/payments/WalletPanel";
-import { AutoFundingPanel } from "@/components/payments/AutoFundingPanel";
+import { AutoFundingPanel, WalletBalanceStats } from "@/components/payments/AutoFundingPanel";
 import { TransferToBankDialog } from "@/components/payments/TransferToBankDialog";
 
 import { MoovTreasuryPanel } from "@/components/payments/MoovTreasuryPanel";
@@ -81,30 +84,47 @@ const READINESS_COPY: Record<string, { label: string; tone: string }> = {
   not_started: { label: "Not started", tone: "border-muted-foreground/30 text-muted-foreground" },
 };
 
+type ActivityFilter = "all" | "in" | "out";
+
+const ACTIVITY_FILTERS: { value: ActivityFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "in", label: "Money in" },
+  { value: "out", label: "Money out" },
+];
+
 function SectionCard({
   title,
+  description,
   icon,
   accent,
   action,
   children,
 }: {
   title: string;
+  description?: string;
   icon: React.ReactNode;
+  /** Background and text colour of the icon chip beside the title. */
   accent: string;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <Card className="min-w-0 overflow-hidden border-border/60 shadow-sm">
-      <div className={`h-1.5 ${accent}`} />
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 p-4 pb-2">
-        <CardTitle className="flex min-w-0 items-center gap-2 text-base font-semibold">
-          {icon}
-          {title}
-        </CardTitle>
+    <Card className="min-w-0 overflow-hidden rounded-2xl border-border/60 shadow-sm">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 p-5 pb-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${accent}`}>
+            {icon}
+          </span>
+          <div className="min-w-0">
+            <CardTitle className="flex min-w-0 items-center gap-2 text-base font-semibold">
+              {title}
+            </CardTitle>
+            {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+          </div>
+        </div>
         {action}
       </CardHeader>
-      <CardContent className="space-y-4 p-4 pt-2">{children}</CardContent>
+      <CardContent className="space-y-4 p-5 pt-2">{children}</CardContent>
     </Card>
   );
 }
@@ -132,6 +152,7 @@ export default function WalletOps() {
   } = useSweepConfig("operating");
   const { data: transferData, isLoading: transfersLoading } = useWalletOpsTransfers();
   useSyncOpenInvoicesOnOpen();
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
 
 
   const refreshingBalances = refreshWallet.isPending || refreshSweeps.isPending;
@@ -281,6 +302,10 @@ export default function WalletOps() {
     .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
     .slice(0, 12);
 
+  const visibleActivity = recentActivity.filter((item) =>
+    activityFilter === "all" ? true : activityFilter === "in" ? item.credit : !item.credit,
+  );
+
 
   async function handleRefreshBalances() {
     try {
@@ -301,7 +326,7 @@ export default function WalletOps() {
   if (!eligibilityLoading && !enabled) {
     return (
       <div className="mx-auto max-w-3xl p-4">
-        <SectionCard title="WalletOps" icon={<Wallet className="h-4 w-4" />} accent="bg-primary/40">
+        <SectionCard title="WalletOps" icon={<Wallet className="h-4 w-4" />} accent="bg-primary/10 text-primary">
           <p className="text-sm text-muted-foreground">
             Wallet and treasury operations aren't turned on for {tenant?.name ?? "your organization"} yet.
             Finish setting up your payment account and this dashboard activates automatically.
@@ -317,25 +342,37 @@ export default function WalletOps() {
   return (
     <div className="space-y-4">
       {/* Hero */}
-      <div className="rounded-xl border border-border bg-card p-4 md:p-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2 min-w-0">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">WalletOps</div>
-            <p className="text-xs tracking-wide text-muted-foreground">Available operating balance</p>
-            <div className="text-4xl font-bold tracking-tight md:text-5xl">
-              {walletLoading ? "…" : balanceLabel}
+      <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm md:p-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl"
+        />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Wallet className="h-3.5 w-3.5" />
+              </span>
+              WalletOps
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Available operating balance</p>
+              <div className="mt-1 break-words text-4xl font-semibold tracking-tight tabular-nums md:text-5xl">
+                {walletLoading ? "…" : balanceLabel}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge
                 variant="outline"
-                className={
+                className={`gap-1.5 rounded-full ${
                   syncFailed
                     ? READINESS_COPY.pending.tone
                     : wallet?.status === "active"
                       ? READINESS_COPY.ready.tone
                       : READINESS_COPY.not_started.tone
-                }
+                }`}
               >
+                <span className="h-1.5 w-1.5 rounded-full bg-current" />
                 {syncFailed
                   ? "Pending sync"
                   : wallet?.status === "active"
@@ -345,36 +382,34 @@ export default function WalletOps() {
                       : (wallet?.status ?? "Not set up")}
               </Badge>
               {wallet?.last_synced_at && !syncFailed && (
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Synced {new Date(wallet.last_synced_at).toLocaleString()}
                 </span>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              variant="outline"
-              className="col-span-2 bg-background/60"
-              disabled={refreshingBalances}
-              onClick={handleRefreshBalances}
-            >
-              {refreshingBalances ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="mr-2 h-3.5 w-3.5" />
-              )}
-              Refresh balances
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            className="h-10 self-start rounded-full bg-background/70 px-4 backdrop-blur md:self-auto"
+            disabled={refreshingBalances}
+            onClick={handleRefreshBalances}
+          >
+            {refreshingBalances ? (
+              <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="mr-2 h-3.5 w-3.5" />
+            )}
+            Refresh balances
+          </Button>
         </div>
       </div>
 
       {SHOW_FUNDING_AND_BILLING && (
         <SectionCard
           title="Funding & Billing"
-          icon={<Landmark className="h-4 w-4 text-primary" />}
-          accent="bg-gradient-to-r from-primary/60 to-primary/10"
+          icon={<Landmark className="h-4 w-4" />}
+          accent="bg-primary/10 text-primary"
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
             <div>
@@ -445,8 +480,9 @@ export default function WalletOps() {
         {/* Wallet & Treasury */}
         <SectionCard
           title="Wallet & Treasury"
-          icon={<Landmark className="h-4 w-4 text-sky-500" />}
-          accent="bg-gradient-to-r from-sky-500/60 to-sky-500/10"
+          description="Your wallet balance and moving money to and from your bank"
+          icon={<Landmark className="h-4 w-4" />}
+          accent="bg-sky-500/10 text-sky-600 dark:text-sky-400"
           action={
             SHOW_AUTOMATIC_PAYOUTS ? (
               <Badge variant="outline" className={sweepsOn ? STATUS_TONE.completed : "border-muted-foreground/30 text-muted-foreground"}>
@@ -455,27 +491,34 @@ export default function WalletOps() {
             ) : undefined
           }
         >
+          <WalletBalanceStats />
+
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold tracking-wider text-muted-foreground">Settlement bank</p>
-              <p className="mt-0.5 break-words font-medium">{settlementTile.text}</p>
-              {settlementTile.note && (
-                <p className="text-xs text-muted-foreground">{settlementTile.note}</p>
-              )}
+            <div className="col-span-2 flex min-w-0 items-center gap-3 rounded-xl border border-border/60 p-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Landmark className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Settlement bank</p>
+                <p className="break-words font-medium">{settlementTile.text}</p>
+                {settlementTile.note && (
+                  <p className="text-xs text-muted-foreground">{settlementTile.note}</p>
+                )}
+              </div>
             </div>
             {SHOW_AUTOMATIC_PAYOUTS && (
               <>
-              <div className="min-w-0">
+              <div className="min-w-0 rounded-xl bg-muted/40 p-3">
                 <p className="text-[10px] font-bold tracking-wider text-muted-foreground">Minimum retained</p>
                 <p className="mt-0.5 break-words font-medium">{money(minimumCents)}</p>
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 rounded-xl bg-muted/40 p-3">
                 <p className="text-[10px] font-bold tracking-wider text-muted-foreground">Payout speed</p>
                 <p className="mt-0.5 break-words font-medium">
                   {config?.push_rail ? (SWEEP_RAIL_LABEL[config.push_rail] ?? config.push_rail) : "Not set"}
                 </p>
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 rounded-xl bg-muted/40 p-3">
                 <p className="text-[10px] font-bold tracking-wider text-muted-foreground">Last automatic payout</p>
                 <p className="mt-0.5 break-words font-medium">
                   {lastSweep
@@ -495,11 +538,13 @@ export default function WalletOps() {
             </p>
           )}
 
+          <div className="space-y-2">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Move money</p>
           <div className="flex flex-wrap gap-2">
             {SHOW_AUTOMATIC_PAYOUTS && payoutControl.show && (
               <Button
                 variant="outline"
-                className="gap-2"
+                className="h-10 flex-1 gap-2 rounded-xl"
                 disabled={disableSweeps.isPending || enableSweeps.isPending || refreshSweeps.isPending}
                 onClick={async () => {
                   const turningOff = payoutControl.action === "disable";
@@ -546,7 +591,7 @@ export default function WalletOps() {
             {SHOW_SWEEPS_BUTTON && (
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button className="gap-2" variant={sweepsOn ? "secondary" : "default"}>
+                  <Button variant="outline" className="h-10 flex-1 gap-2 rounded-xl">
                     <Gauge className="h-4 w-4" />
                     Manage sweeps
                   </Button>
@@ -562,7 +607,7 @@ export default function WalletOps() {
 
             <Dialog>
               <DialogTrigger asChild>
-                <Button variant="outline" className="gap-2">
+                <Button className="h-10 flex-1 gap-2 rounded-xl">
                   <Banknote className="h-4 w-4" />
                   Add funds
                 </Button>
@@ -580,16 +625,19 @@ export default function WalletOps() {
                 availableCents={syncFailed ? 0 : (wallet?.available_cents ?? 0)}
                 walletActive={wallet?.status === "active" && !setupRequired}
                 onTransferred={() => refreshWallet.mutateAsync()}
+                triggerClassName="h-10 flex-1 rounded-xl"
               />
             )}
+          </div>
           </div>
         </SectionCard>
 
         {/* Automatic funding */}
         <SectionCard
           title="Automatic Funding"
-          icon={<Banknote className="h-4 w-4 text-emerald-500" />}
-          accent="bg-gradient-to-r from-emerald-500/60 to-emerald-500/10"
+          description="Rules for topping up your wallet from your bank"
+          icon={<Banknote className="h-4 w-4" />}
+          accent="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
         >
           <AutoFundingPanel canEdit={isAdmin} />
         </SectionCard>
@@ -598,22 +646,56 @@ export default function WalletOps() {
         <div className="min-w-0 lg:col-span-2">
           <SectionCard
             title="Recent Wallet Activity"
-            icon={<Clock className="h-4 w-4 text-sky-500" />}
-            accent="bg-gradient-to-r from-sky-500/60 to-sky-500/10"
+            description="Updates automatically"
+            icon={<Clock className="h-4 w-4" />}
+            accent="bg-violet-500/10 text-violet-600 dark:text-violet-400"
             action={
               // Transfer statuses arrive from Moov's webhooks; production has no manual
               // status check (moov-transfer-status is sandbox-only), so no button here.
-              <span className="text-xs text-muted-foreground">Updates automatically</span>
+              <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Filter activity">
+                {ACTIVITY_FILTERS.map((f) => (
+                  <button
+                    key={f.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={activityFilter === f.value}
+                    onClick={() => setActivityFilter(f.value)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      activityFilter === f.value
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             }
           >
             {recentActivity.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No wallet activity yet. Billing, funding, invoice payments, partner payments, payouts, transfers, and bank sweeps appear here.
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center">
+                <Clock className="h-5 w-5 text-muted-foreground" />
+                <p className="max-w-md text-sm text-muted-foreground">
+                  No wallet activity yet. Billing, funding, invoice payments, partner payments, payouts, transfers, and bank sweeps appear here.
+                </p>
+              </div>
+            ) : visibleActivity.length === 0 ? (
+              <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                Nothing here for this filter yet.
               </p>
             ) : (
-              <div className="max-h-[28rem] overflow-y-auto divide-y rounded-md border">
-                {recentActivity.map((item) => (
+              <div className="max-h-[28rem] divide-y overflow-y-auto rounded-xl border">
+                {visibleActivity.map((item) => (
                   <div key={item.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                        item.credit
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {item.credit ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
+                    </span>
                     <div className="min-w-0 flex-1">
                       <p className="break-words font-medium">{item.title}</p>
                       <p className="break-words text-xs text-muted-foreground">{item.subtitle}</p>
@@ -631,7 +713,7 @@ export default function WalletOps() {
                     </div>
                     {item.kind === "ledger" ? (
                       <div className="shrink-0 text-right">
-                        <p className={item.credit ? "font-semibold text-emerald-500" : "font-semibold"}>
+                        <p className={item.credit ? "font-semibold tabular-nums text-emerald-600 dark:text-emerald-400" : "font-semibold tabular-nums"}>
                           {item.credit ? "+" : "−"}
                           {money(item.amountCents)}
                         </p>
@@ -645,11 +727,11 @@ export default function WalletOps() {
                       <div className="flex shrink-0 items-center gap-2">
                         <Badge
                           variant="outline"
-                          className={`text-[10px] ${STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "border-muted-foreground/30 text-muted-foreground"}`}
+                          className={`rounded-full text-[10px] capitalize ${STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "border-muted-foreground/30 text-muted-foreground"}`}
                         >
                           {item.status}
                         </Badge>
-                        <span className={item.credit ? "font-semibold text-emerald-500" : "font-semibold"}>
+                        <span className={item.credit ? "font-semibold tabular-nums text-emerald-600 dark:text-emerald-400" : "font-semibold tabular-nums"}>
                           {item.credit ? "+" : "−"}
                           {money(item.amountCents)}
                         </span>

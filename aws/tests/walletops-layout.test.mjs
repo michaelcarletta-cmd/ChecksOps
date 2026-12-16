@@ -51,7 +51,7 @@ test('the two-column row is one bounded column on phones, so no card is wider th
   // nowrap child (about 650px), which the route's overflow-x-hidden then clips.
   assert.ok(render.includes('<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">'));
   assert.doesNotMatch(render, /className="grid gap-4 lg:grid-cols-2"/);
-  assert.match(page, /<Card className="min-w-0 overflow-hidden border-border\/60 shadow-sm">/);
+  assert.match(page, /<Card className="min-w-0 overflow-hidden rounded-2xl border-border\/60 shadow-sm">/);
   assert.match(page, /<CardHeader className="flex flex-row flex-wrap items-start justify-between/);
   assert.match(page, /<CardTitle className="flex min-w-0 items-center gap-2/);
 });
@@ -69,7 +69,8 @@ test('Recent Wallet Activity rows wrap long names and keep amounts whole on phon
 test('Automatic Funding: balance boxes, the toggle row and settings fit a phone', () => {
   assert.match(autoFunding, /<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">/);
   assert.match(autoFunding, /<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">/);
-  assert.match(autoFunding, /<div className="min-w-0 rounded-md border p-3">/);
+  // Each balance box shrinks (min-w-0) and keeps its padding; its look comes from the highlight flag.
+  assert.match(autoFunding, /className=\{`min-w-0 rounded-xl p-3 \$\{/);
   // The label column shrinks and wraps; the Switch keeps its size beside it.
   const toggle = autoFunding.slice(autoFunding.indexOf('{/* Switch */}'), autoFunding.indexOf('{!authorized && ('));
   assert.match(toggle, /<div className="min-w-0 flex-1">/);
