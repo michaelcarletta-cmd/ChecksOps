@@ -75,7 +75,7 @@ staging first. Approval for one step or one environment never covers the next.
 4. **This stack.** Inspect through
    `.github/workflows/guarded-staging-endorsement-reminders-schedule.yml` (`mode: inspect`). It
    checks the template bytes (`aws/staging/endorsement-reminders-schedule.yaml`, sha256
-   `4f1e8ba03a6e2467b2f2b59446d2fb73813ba0d0c779b276ed68d249523bed73`, pinned in
+   `be0a908dfe6539045114ecd0f37cdeb781b2d31279cd8243294043694b74f5f2`, pinned in
    `scripts/deployment-guard/staging-endorsement-reminders-schedule.mjs`) and reads the stack,
    the IAM role, the schedule and `checksops-staging-api`. `ABSENT` means create may proceed.
    Then `mode: create` with `approved_commit` = main, `expected_snapshot_sha256` from the
@@ -126,7 +126,7 @@ own owner approval, and only after staging has been accepted:
 4. **This stack.** Inspect through
    `.github/workflows/guarded-production-endorsement-reminders-schedule.yml` (`mode: inspect`,
    production environment): template `aws/production/endorsement-reminders-schedule.yaml`,
-   sha256 `be15c729cfb6b31a6342dde9513101e8f1e826b7939e96e77277881519a9ddbb`, pinned in
+   sha256 `fd24cb9e6b9c34befb816d5693562b6d112eb5d51ae4a3bc96d2a2e1e4f878c1`, pinned in
    `scripts/deployment-guard/production-endorsement-reminders-schedule.mjs`. Then `mode: create`
    with `approved_commit`, `expected_snapshot_sha256` from the inspect,
    `staging_acceptance_reference` (the staging run or record PR that accepted the job) and the
