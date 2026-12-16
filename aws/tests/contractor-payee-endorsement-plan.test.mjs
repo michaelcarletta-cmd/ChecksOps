@@ -70,7 +70,20 @@ const SUBJECT_APPLIED_REL = 'aws/tests/fixtures/production-endorsement-request-s
 // bytes, no hold; reviewEndorsePre reads the row as it stood before that plan (those applied bytes stand for
 // main's, no hold) and is the newest read-back: subjectRecordPre applies it first.
 const REVIEW_ENDORSE_REL = 'aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json';
-const reviewEndorsePre = (plan) => {
+// The sixteenth production rebuild (apply run 49696437587, 2026-12-16) put the review and endorsing API bytes live; the
+// overlay plan's record of it moved the row onto its applied record (expecting those bytes). rebuild16RecordPre reads the row
+// as it stood before that record and is the newest read-back: reviewEndorsePre applies it first.
+const REBUILD16_APPLIED_REL = 'aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json';
+const rebuild16RecordPre = (plan) => {
+  const row = plan.members[HANDLER];
+  if (row?.manifest !== REBUILD16_APPLIED_REL) return plan;
+  const applied = JSON.parse(read(REBUILD16_APPLIED_REL)).members[HANDLER];
+  assert.deepEqual([applied.previous_manifest, applied.live_sha256, row.expected_live_sha256], [REVIEW_ENDORSE_REL, row.accepted_sha256, row.accepted_sha256]);
+  plan.members[HANDLER] = { ...row, expected_live_sha256: JSON.parse(read(REVIEW_ENDORSE_REL)).members[HANDLER].live_sha256, manifest: REVIEW_ENDORSE_REL };
+  return plan;
+};
+const reviewEndorsePre = (plan0) => {
+  const plan = rebuild16RecordPre(plan0);
   const row = plan.members[HANDLER];
   if (row?.manifest !== REVIEW_ENDORSE_REL) return plan;
   const entry = JSON.parse(read(REVIEW_ENDORSE_REL)).members[HANDLER];
