@@ -118,7 +118,9 @@ test('the production section says nothing is created yet, names the pinned templ
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   const section = runbook.slice(runbook.indexOf('## Production\n'), runbook.indexOf('## Pause, resume, change, remove'));
   assert.ok(section.includes(pinned), 'the production section names the pinned template sha256');
-  assert.ok(section.includes('Nothing in this section has been run yet'));
+  // Record 2026-12-16: only the IAM step is done; no stack exists and the flag is not set.
+  assert.ok(section.includes('Nothing in this section has been run yet but the IAM step'));
+  assert.ok(section.includes('IAM (step 2), done 2026-12-16'));
   assert.ok(section.includes('In production the deposit is real'));
   assert.ok(section.includes('staging_acceptance_reference'));
   assert.ok(section.includes('APPLY API CONFIGURATION TO PRODUCTION'));
