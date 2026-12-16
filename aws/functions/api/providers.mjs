@@ -410,6 +410,15 @@ export const handleFunctionInvoke = async (event, name, deps = {}) => {
     return handleProductionMoovInvoice(event, deps);
   }
 
+  // Production sweep saves (Treasury & daily payouts: create / update / disable / enable): any
+  // tenant member, the tenant's own production account and settlement bank, no transfer posted by
+  // this call. Dark until AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED is "true"; until then the hard
+  // block below answers, and sweep reads keep their read-only path.
+  if (spec.provider === 'moov' && name === 'moov-sweep-config' && executionAllowed('moov') && !isMoovSweepRead(spec, body)) {
+    const { moovSweepWriteProductionEnabled, handleProductionSweepWrite } = await import('./providers/parity/moov-onboard.mjs');
+    if (moovSweepWriteProductionEnabled()) return handleProductionSweepWrite(event, deps);
+  }
+
   // Production Platform Finance reads (Banking status, Wallet & P&L overview): the
   // platform owner only, the ChecksOps facilitator's own account, read-only. Every
   // other Platform Finance action still meets the hard block below.
