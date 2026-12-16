@@ -28,8 +28,8 @@ const Spinner = () => (
 function Blocked({ title, description, onSignOut }: { title: string; description: string; onSignOut: () => void }) {
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="text-center space-y-3 max-w-md">
-        <h1 className="text-2xl font-bold">{title}</h1>
+      <div className="w-full max-w-md space-y-3 rounded-2xl border border-border/60 bg-card p-6 text-center shadow-sm">
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         <p className="text-muted-foreground">{description}</p>
         <Button variant="outline" onClick={onSignOut}>Sign out</Button>
       </div>
@@ -110,22 +110,27 @@ function VendorOpsShell({ onSignOut }: { onSignOut: () => void }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/60">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-3 py-3 sm:px-6">
           <CheckOpsLogo className="h-8" />
           <div className="mr-auto min-w-0">
             <p className="text-sm font-semibold leading-tight">Vendor Portal</p>
             <p className="truncate text-xs text-muted-foreground">{tenant.name}</p>
           </div>
-          <nav className="order-last flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
+          <nav
+            aria-label="Vendor Portal"
+            className="order-last flex w-full gap-0.5 overflow-x-auto rounded-full border border-border/60 bg-muted/60 p-1 sm:order-none sm:w-auto"
+          >
             {VENDOR_OPS_NAV.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
                   cn(
-                    "whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors",
-                    isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    "flex h-8 items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
+                    isActive
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
                   )
                 }
               >
@@ -138,7 +143,7 @@ function VendorOpsShell({ onSignOut }: { onSignOut: () => void }) {
           </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl p-2 sm:p-3 md:p-6">
+      <main className="mx-auto max-w-6xl space-y-6 p-3 sm:p-4 md:p-6">
         <Outlet />
       </main>
     </div>
