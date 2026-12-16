@@ -84,6 +84,11 @@ const READINESS_COPY: Record<string, { label: string; tone: string }> = {
   not_started: { label: "Not started", tone: "border-muted-foreground/30 text-muted-foreground" },
 };
 
+// Quiet outlined action that looks the same in light and dark mode (the app's "outline"
+// variant is a filled dark button). "Add funds" uses the green success variant as the main action.
+const QUIET_ACTION =
+  "h-10 flex-1 gap-2 rounded-xl !border-border !bg-transparent !text-foreground hover:!bg-muted hover:!text-foreground";
+
 type ActivityFilter = "all" | "in" | "out";
 
 const ACTIVITY_FILTERS: { value: ActivityFilter; label: string }[] = [
@@ -476,7 +481,7 @@ export default function WalletOps() {
         </SectionCard>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         {/* Wallet & Treasury */}
         <SectionCard
           title="Wallet & Treasury"
@@ -591,7 +596,7 @@ export default function WalletOps() {
             {SHOW_SWEEPS_BUTTON && (
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button variant="outline" className="h-10 flex-1 gap-2 rounded-xl">
+                  <Button variant="outline" className={QUIET_ACTION}>
                     <Gauge className="h-4 w-4" />
                     Manage sweeps
                   </Button>
@@ -607,7 +612,7 @@ export default function WalletOps() {
 
             <Dialog>
               <DialogTrigger asChild>
-                <Button className="h-10 flex-1 gap-2 rounded-xl">
+                <Button variant="success" className="h-10 flex-1 gap-2 rounded-xl">
                   <Banknote className="h-4 w-4" />
                   Add funds
                 </Button>
@@ -625,7 +630,7 @@ export default function WalletOps() {
                 availableCents={syncFailed ? 0 : (wallet?.available_cents ?? 0)}
                 walletActive={wallet?.status === "active" && !setupRequired}
                 onTransferred={() => refreshWallet.mutateAsync()}
-                triggerClassName="h-10 flex-1 rounded-xl"
+                triggerClassName={QUIET_ACTION}
               />
             )}
           </div>

@@ -15,7 +15,7 @@ const autoFunding = readFileSync(new URL('../../src/components/payments/AutoFund
 
 test('WalletOps renders Operating Balance, then Wallet & Treasury | Automatic Funding, then Recent Wallet Activity', () => {
   const balance = render.indexOf('Available operating balance');
-  const grid = render.indexOf('<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">');
+  const grid = render.indexOf('<div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">');
   const treasury = render.indexOf('title="Wallet & Treasury"');
   const funding = render.indexOf('title="Automatic Funding"');
   const activity = render.indexOf('title="Recent Wallet Activity"');
@@ -49,7 +49,8 @@ test('Recent Wallet Activity lists billing, transfers, ledger entries and automa
 test('the two-column row is one bounded column on phones, so no card is wider than the viewport', () => {
   // Without grid-cols-1 the implicit track is `auto` and grows to the widest
   // nowrap child (about 650px), which the route's overflow-x-hidden then clips.
-  assert.ok(render.includes('<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">'));
+  // items-start: each card is as tall as its own content, so a short card has no empty block.
+  assert.ok(render.includes('<div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">'));
   assert.doesNotMatch(render, /className="grid gap-4 lg:grid-cols-2"/);
   assert.match(page, /<Card className="min-w-0 overflow-hidden rounded-2xl border-border\/60 shadow-sm">/);
   assert.match(page, /<CardHeader className="flex flex-row flex-wrap items-start justify-between/);
