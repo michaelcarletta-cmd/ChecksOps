@@ -4,103 +4,38 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
-        "index.mjs": {
-          "live_sha256": "7e22ad7de9bec3bee8c44ff5c6f29a518606be49b4532de1df26c94c87e229ab",
-          "accepted_sha256": "abbf6a473d391047007399afe0f95b235f058ec559e23fca8bc886e6025606e0"
-        },
-        "package-lock.json": {
-          "live_sha256": "787b4f83e4dc4c536a20911a00920c1cc0480bd0859e353f2e0a9e24b962f2d1",
-          "accepted_sha256": "0f901adbe95830e228a5d515c37f9e2607c0627ed9551b6de6101b85c9abc6e5"
-        },
-        "package.json": {
-          "live_sha256": "5e72f69ef7fdbc9dcfc79246d61eba8e8562c73d83b0642f97a051b249358954",
-          "accepted_sha256": "d03dd31c3ad0b915438281380593caab92bdd1a82544c0cdff6c9a81b3e88ac2"
+        "endorsement-composite.mjs": {
+          "live_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9",
+          "accepted_sha256": "73383d7447cc1cfcb898488c8fcb1cdc27ccda44bb577cb3434ca8988525888e"
         }
       },
       "added": {},
-      "removed": {
-        "bedrock-test.mjs": "eed66ae17733cf89f6f145255c7f6b70d3b7e3e897f34cbe710d17d4864ea2de",
-        "bedrock.mjs": "b421f45469410a61b83e2d7b90767e248f169a9c3780104792488c4f464edccf"
-      },
+      "removed": {},
       "dependencies": {
         "added": {},
-        "removed": {
-          "node_modules/@aws-sdk/client-bedrock-runtime": "3.1124.0",
-          "node_modules/@aws-sdk/client-bedrock-runtime/node_modules/@aws-sdk/token-providers": "3.1124.0",
-          "node_modules/@aws-sdk/eventstream-handler-node": "3.972.44",
-          "node_modules/@aws-sdk/middleware-eventstream": "3.972.40",
-          "node_modules/@aws-sdk/middleware-websocket": "3.972.70"
-        },
-        "changed": {
-          "node_modules/@aws-sdk/core": {
-            "from": "3.981.4",
-            "to": "3.977.9"
-          },
-          "node_modules/@aws-sdk/types": {
-            "from": "3.975.2",
-            "to": "3.974.5"
-          },
-          "node_modules/@aws-sdk/xml-builder": {
-            "from": "3.972.45",
-            "to": "3.972.40"
-          },
-          "node_modules/@smithy/core": {
-            "from": "3.42.1",
-            "to": "3.33.3"
-          },
-          "node_modules/@smithy/fetch-http-handler": {
-            "from": "5.8.1",
-            "to": "5.7.2"
-          },
-          "node_modules/@smithy/signature-v4": {
-            "from": "5.7.6",
-            "to": "5.7.3"
-          },
-          "node_modules/@smithy/types": {
-            "from": "4.21.0",
-            "to": "4.17.2"
-          }
-        }
+        "removed": {},
+        "changed": {}
       },
       "inspect": {
-        "run_id": "49687536157",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49687536157",
-        "main_commit": "55b39ba35ce707d671cf643a34cc0f0bb4f91ac2",
-        "live_code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
-        "live_revision_id": "1b412dcd-d60f-43bf-ae1a-103c21122c08",
-        "live_member_count": 7069,
-        "candidate_zip_sha256": "79e012f9731576be9a734e2a12fbca6b936386481cba0e5ba05c5d858446607a",
+        "run_id": "49840598166",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49840598166",
+        "main_commit": "5fa12655d6733a6188759ba2f3f9c44ff468f499",
+        "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+        "live_revision_id": "e3684a92-f8b9-4ac1-9c36-194b1116a52a",
+        "live_member_count": 6807,
+        "candidate_zip_sha256": "f36dc74efecd5f7a006c729c62133e82b60014690302ff5294db41ae1b029f5b",
         "candidate_member_count": 6807,
-        "same": 228,
-        "changed": 3,
+        "same": 230,
+        "changed": 1,
         "added": 0,
-        "removed": 2,
+        "removed": 0,
         "dependency_counts": {
-          "live": 59,
+          "live": 54,
           "candidate": 54
         },
-        "notes": "Twenty-eighth staging rebuild, taking the Bedrock AI helper and test route off staging (#2466 \"Take the Bedrock AI helper and test route off main (saved on claude/bedrock-saved)\", merge 55b39ba: index.mjs drops the POST /functions/v1/bedrock-test route and nothing else, bedrock.mjs and bedrock-test.mjs are removed, and package.json and package-lock.json go back to their bytes before #2373). Why: owner 2026-12-16, \"Leave out bedrock AI\" (from the production rebuild), then \"Yes, take Bedrock off main and save it on a branch\", then \"Yes\" to merging #2466 and starting this staging rebuild inspect. Main with Bedrock is kept, unchanged, on the branch claude/bedrock-saved (a5658511). This section is the reverse of the seventeenth (history[16], inspect 49187725360, apply 49191355477), which put the Bedrock code on staging; the planning manifest is aws/tests/fixtures/bedrock-removal-manifest-2026-12-16.json (deploy_authorized false). None of these files is an overlay member (index.mjs is on the overlay plan's do_not_overlay list); a full-package rebuild replaces every member with main's bytes and rebuilds node_modules from main's lockfile, so it carries all five files and the dependency change. Inspect run 49687536157 (job 153052615844, main 55b39ba, read-only, mutation false) read BLOCKED with 17 problems, all of them this section: DEPLOYMENT_COLLISION live_mismatch index.mjs 7e22ad7d... -> abbf6a47... (expected live 943c4747...), SOURCE_RECONCILIATION_REQUIRED unlisted_change package-lock.json 787b4f83... -> 0f901adb... and package.json 5e72f69e... -> d03dd31c..., SOURCE_RECONCILIATION_REQUIRED unlisted_removal bedrock-test.mjs eed66ae1... and bedrock.mjs b421f454..., 5 unlisted_dependency_removal (node_modules/@aws-sdk/client-bedrock-runtime 3.1124.0, node_modules/@aws-sdk/client-bedrock-runtime/node_modules/@aws-sdk/token-providers 3.1124.0, node_modules/@aws-sdk/eventstream-handler-node 3.972.44, node_modules/@aws-sdk/middleware-eventstream 3.972.40, node_modules/@aws-sdk/middleware-websocket 3.972.70) and 7 unlisted_dependency_change (node_modules/@aws-sdk/core 3.981.4 -> 3.977.9, node_modules/@aws-sdk/types 3.975.2 -> 3.974.5, node_modules/@aws-sdk/xml-builder 3.972.45 -> 3.972.40, node_modules/@smithy/core 3.42.1 -> 3.33.3, node_modules/@smithy/fetch-http-handler 5.8.1 -> 5.7.2, node_modules/@smithy/signature-v4 5.7.6 -> 5.7.3, node_modules/@smithy/types 4.21.0 -> 4.17.2). 3 changed, 0 added, 2 removed, 228 same; dependencies 59 live, 54 candidate: the 5 removed and 7 changed are exactly the seventeenth section's 5 added and 7 changed, reversed (each from and to swapped), and the removal manifest's; 7069 live and 6807 candidate members; candidate ZIP 79e012f9.... Why live_mismatch for index.mjs and not unlisted_change: the plan the inspect read still held the applied twenty-seventh section, which lists index.mjs with the live bytes from before its own apply (943c4747...); the evaluator reports a changed file that the section lists, whose live bytes are not the section's live_sha256, as live_mismatch. The live bytes the inspect read are exactly the twenty-seventh section's accepted bytes (7e22ad7d...), the ones its apply 49651323633 put there, so this is the applied section meeting a newer main and not drift, the same shape as before the twenty-seventh section. The other file that section changed, providers/production/moov-send.mjs, and the file it added, auto-payout.mjs, are among the 228 same. package.json and package-lock.json are not listed by the twenty-seventh section, so they read unlisted_change. Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at 55b39ba, computed for this record, and each live hash equals the sha256 of main's file before #2466 (55b39ba^1, 1304f32, the same bytes as claude/bedrock-saved a5658511), computed for this record: index.mjs live is the twenty-seventh section's accepted hash (history[26]); package.json and package-lock.json live are the seventeenth section's accepted hashes and their new bytes are that section's live hashes, the bytes the first rebuild sections accepted; bedrock.mjs and bedrock-test.mjs live are the seventeenth section's added hashes. The live package the inspect read is CodeSha256 8C9LpSkU..., the twenty-seventh apply's code_sha256_after, with RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08, which is not that apply's revision_id_after (7e3ee9cb-daab-45a3-8999-596c19bf0285) but the RevisionId after two staging configuration applies recorded in lambda-config-plan.json: 49661153022 (7e3ee9cb... -> 04dfb66d-ca30-46b8-840a-b15a4e71fbee) and 49673578343 (04dfb66d... -> 1b412dcd-d60f-43bf-ae1a-103c21122c08); each read and kept CodeSha256 8C9LpSkU...: the code did not move in between, the configuration did, twice. The twenty-seventh section, with its apply record unchanged, is history[26]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=, approval phrase DEPLOY FULL API PACKAGE TO STAGING, which the owner has not yet given for this rebuild. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); that staging stops answering POST /functions/v1/bedrock-test after the apply was not read; the API roles' inline policy BedrockErgoInvokeAccess, which the seventeenth section names, is not changed by this rebuild and was not read for this record. Production does not have the Bedrock code: no production rebuild section lists bedrock.mjs, bedrock-test.mjs or the Bedrock package bytes, and the production rebuild is a later step with its own approval."
-      },
-      "applied": {
-        "run_id": "49692899801",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49692899801",
-        "main_commit": "c02cfabbb6e0a3a84e4fc44370636ccb1aa9513f",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
-        "revision_id_before": "1b412dcd-d60f-43bf-ae1a-103c21122c08",
-        "code_sha256_after": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "revision_id_after": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
-        "candidate_zip_sha256": "79e012f9731576be9a734e2a12fbca6b936386481cba0e5ba05c5d858446607a",
-        "applied_at": "2026-12-16T01:27:57.376Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "notes": "Twenty-eighth staging rebuild (the Bedrock AI helper and test route taken off staging: index.mjs, package.json and package-lock.json changed, bedrock.mjs and bedrock-test.mjs removed, 5 dependencies removed and 7 re-versioned, #2466), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-16; the owner wrote it with a trailing period, and it was passed without the period because the workflow requires exactly that phrase) from main c02cfabbb (the merged plan #2467, 8 of 8 checks green on be7fa601), with expected_live_code_sha256 8C9LpSkU... (inspect 49687536157). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 49692899801 (job 153070848852): every step success. The job's own inspect step read READY (3 changed, 0 added, 2 removed, 228 same; dependencies 59 live, 54 candidate, the 5 removed and 7 re-versioned the section lists; live CodeSha256 8C9LpSkU..., RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08, 7069 live members, candidate 79e012f9..., 6807 candidate members) and took the lease of workstream github-staging-rebuild-49692899801 (acquired 2026-12-16T01:27:55.620Z). The receipt-gated writer consumed the receipt (MAC 889e06d16a3db65bcb8baf109b90f780dfed211718935a5d5566c31adf070872); its immediately_before fingerprint read 8C9LpSkU... (RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08), the same as its before fingerprint; its update returned CodeSha256 eeAS+XMV... with RevisionId 56a8733a-7e45-480c-a3b9-05f9063d0fc4 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read eeAS+XMV... with RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides; variables_sha256 f0adbf991d8554000270df55c25b4d29024930fff64b2c8aa77d3123eadb875a before and after, with the same 53 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 eeAS+XMV... (the base64 of the candidate ZIP's sha256 79e012f9...), RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, 6807 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Staging no longer has the Bedrock helper, its test route or the Bedrock dependencies; main with Bedrock is kept on the branch claude/bedrock-saved. This apply is the staging acceptance the sixteenth production section names (inspect 49693064485, the same candidate ZIP 79e012f9...). Not verified by this record: that staging no longer answers POST /functions/v1/bedrock-test was not read (the route is not in the package the verify step read); the API roles' inline policy BedrockErgoInvokeAccess is not changed by this apply and was not read; production is not touched by this record."
+        "notes": "Twenty-ninth staging rebuild, for the endorsement stamp that grows the box instead of refusing (#2485 \"Endorsement stamp: grow the box instead of refusing when signatures do not fit\", merge 5fa12655d: endorsement-composite.mjs no longer refuses a saved endorsement box too small for readable text with endorsement_box_too_small; it grows the box around its center, kept on the photo, until the stamp fits, and the stamp may then reach outside the box the user drew; the render meta records stamp_placement; a box the stamp already fits and a check without a box are stamped as before). Why: owner 2026-12-16, \"Is there a way to allow the system to adjust the stamp to fit or if it needs to go outside of the box it can so it doesn't get refused\", then \"Yes build it\", then \"Yes, merge both when green and run it\" (#2485 was merged as 5fa12655d, and this inspect read that main), and \"DEPLOY FULL API PACKAGE TO STAGING\" for this staging rebuild. endorsement-composite.mjs is an overlay member (production-api-overlay-plan.json lists it as a replace 33f0a40c... -> 73383d74..., planning only; aws/tests/fixtures/production-endorsement-stamp-grows-box-manifest-2026-12-16.json, deploy_authorized false); a full-package rebuild replaces every member with main's bytes, so it carries it. Inspect run 49840598166 (job 153572881662, main 5fa12655d, read-only, mutation false) read BLOCKED with 1 problem, this section: SOURCE_RECONCILIATION_REQUIRED unlisted_change endorsement-composite.mjs 33f0a40c... -> 73383d74.... 1 changed, 0 added, 0 removed, 230 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 6807 live and 6807 candidate members; candidate ZIP f36dc74e.... Why unlisted_change and no live_mismatch: the plan the inspect read held the applied twenty-eighth section, which does not list endorsement-composite.mjs, so the changed file reads unlisted_change and there is no DEPLOYMENT_COLLISION; the three files that section changed are among the 230 same. Every hash here is the inspect's printed value; the candidate hash equals the sha256 of main's file at 5fa12655d, computed for this record, and the live hash equals the sha256 of main's file before #2485 (5fa12655d^1, 253492e52), computed for this record: endorsement-composite.mjs live is the twenty-second section's accepted hash (history[21], apply 49535596847), which no later staging section lists, and the bytes the sixteenth production rebuild put live (apply 49696437587), which the production overlay plan's row expects live. The live package the inspect read is CodeSha256 eeAS+XMV..., the twenty-eighth apply's code_sha256_after, with RevisionId e3684a92-f8b9-4ac1-9c36-194b1116a52a, which is not that apply's revision_id_after (8ddfde57-47af-4445-b365-9bbc600bd9f0) but the RevisionId after the staging configuration apply 49806584563 recorded in lambda-config-plan.json (8ddfde57... -> e3684a92..., setting AWS_ENDORSEMENT_REMINDERS_ENABLED), which read and kept CodeSha256 eeAS+XMV...: the code did not move in between, the configuration did, once. The twenty-eighth section, with its apply record unchanged, is history[27]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=, approval phrase DEPLOY FULL API PACKAGE TO STAGING, which the owner gave for this rebuild on 2026-12-16. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); no endorsement has been stamped on staging with these bytes, so a grown box has not been seen on a rendered check. Production does not have these bytes: no production rebuild section lists them, and the production overlay plan lists the accepted bytes of endorsement-composite.mjs as planning only (the 2026-12-16 grows-the-box manifest, deploy_authorized false)."
       },
       "history": [
         {
@@ -2337,6 +2272,107 @@
               "/db-readonly-validate"
             ],
             "notes": "Twenty-seventh staging rebuild (the automatic payout job: index.mjs, providers/production/moov-send.mjs and the new auto-payout.mjs, #2452), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-15, given by the owner for this rebuild, on the owner's \"Then deploy the auto payout job to staging\") from main ddea20f (the merged plan #2454, merged on the owner's \"Yes, merge the payout plan and record PRs when green\", 9 of 9 checks green on 7c5a50b), with expected_live_code_sha256 c3Jbj1c4... (inspect 49648041013). A fresh inspect of main ddea20f before the apply, run 49651105211 (job 152923842612, read-only, mutation false), read READY with no problems on the same live package (CodeSha256 c3Jbj1c4..., RevisionId 5419df5c-b98c-4caf-91d4-3e8a8f195832, 7068 members) and the same candidate (f02f4ba5..., 7069 members). Apply run 49651323633 (job 152924628487): every step success. The job's own inspect step read READY (2 changed, 1 added, 0 removed, 230 same; live CodeSha256 c3Jbj1c4..., 7068 live members, candidate f02f4ba5..., 7069 candidate members) and took the lease of workstream github-staging-rebuild-49651323633 (acquired 2026-12-15T21:26:24.915Z). The receipt-gated writer consumed the receipt (MAC 9c3611bc69cceda09c14b0962929b273a53a15911d85978f994391c6433a91e2); its update returned CodeSha256 8C9LpSkU... with RevisionId fa173126-d7c6-4170-a2aa-0fdc4fc08dd1 while the update was still in progress, and its own after read printed RevisionId 7e3ee9cb-daab-45a3-8999-596c19bf0285. variables_sha256 was 8326668ef8419f47886a8b3742319acfe1973be3a42cc858440bda9fcbad41b9 before and after, with the same 51 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The hash is not the fccfb1e4... the twenty-sixth apply record prints: the staging configuration apply 49646007170 added AWS_AUTO_DEPOSIT_ENABLED in between (50 to 51 variables). AWS_AUTO_PAYOUT_ENABLED is not among the 51 names, before or after: the job is on staging and off. applied_at is the writer's only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 8C9LpSkU... (the base64 of the candidate ZIP's sha256 f02f4ba5...), RevisionId 7e3ee9cb-daab-45a3-8999-596c19bf0285, the one this record keeps, 7069 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Not verified by this record: the job has not run on staging and does nothing there yet (its flag is not set, and neither the flag nor a schedule has been requested yet); no schedule for the job was created by this apply, and whether one exists was not read for this record; production does not have these bytes."
+          }
+        },
+        {
+          "function_name": "checksops-staging-api",
+          "status": "applied",
+          "members": {
+            "index.mjs": {
+              "live_sha256": "7e22ad7de9bec3bee8c44ff5c6f29a518606be49b4532de1df26c94c87e229ab",
+              "accepted_sha256": "abbf6a473d391047007399afe0f95b235f058ec559e23fca8bc886e6025606e0"
+            },
+            "package-lock.json": {
+              "live_sha256": "787b4f83e4dc4c536a20911a00920c1cc0480bd0859e353f2e0a9e24b962f2d1",
+              "accepted_sha256": "0f901adbe95830e228a5d515c37f9e2607c0627ed9551b6de6101b85c9abc6e5"
+            },
+            "package.json": {
+              "live_sha256": "5e72f69ef7fdbc9dcfc79246d61eba8e8562c73d83b0642f97a051b249358954",
+              "accepted_sha256": "d03dd31c3ad0b915438281380593caab92bdd1a82544c0cdff6c9a81b3e88ac2"
+            }
+          },
+          "added": {},
+          "removed": {
+            "bedrock-test.mjs": "eed66ae17733cf89f6f145255c7f6b70d3b7e3e897f34cbe710d17d4864ea2de",
+            "bedrock.mjs": "b421f45469410a61b83e2d7b90767e248f169a9c3780104792488c4f464edccf"
+          },
+          "dependencies": {
+            "added": {},
+            "removed": {
+              "node_modules/@aws-sdk/client-bedrock-runtime": "3.1124.0",
+              "node_modules/@aws-sdk/client-bedrock-runtime/node_modules/@aws-sdk/token-providers": "3.1124.0",
+              "node_modules/@aws-sdk/eventstream-handler-node": "3.972.44",
+              "node_modules/@aws-sdk/middleware-eventstream": "3.972.40",
+              "node_modules/@aws-sdk/middleware-websocket": "3.972.70"
+            },
+            "changed": {
+              "node_modules/@aws-sdk/core": {
+                "from": "3.981.4",
+                "to": "3.977.9"
+              },
+              "node_modules/@aws-sdk/types": {
+                "from": "3.975.2",
+                "to": "3.974.5"
+              },
+              "node_modules/@aws-sdk/xml-builder": {
+                "from": "3.972.45",
+                "to": "3.972.40"
+              },
+              "node_modules/@smithy/core": {
+                "from": "3.42.1",
+                "to": "3.33.3"
+              },
+              "node_modules/@smithy/fetch-http-handler": {
+                "from": "5.8.1",
+                "to": "5.7.2"
+              },
+              "node_modules/@smithy/signature-v4": {
+                "from": "5.7.6",
+                "to": "5.7.3"
+              },
+              "node_modules/@smithy/types": {
+                "from": "4.21.0",
+                "to": "4.17.2"
+              }
+            }
+          },
+          "inspect": {
+            "run_id": "49687536157",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49687536157",
+            "main_commit": "55b39ba35ce707d671cf643a34cc0f0bb4f91ac2",
+            "live_code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+            "live_revision_id": "1b412dcd-d60f-43bf-ae1a-103c21122c08",
+            "live_member_count": 7069,
+            "candidate_zip_sha256": "79e012f9731576be9a734e2a12fbca6b936386481cba0e5ba05c5d858446607a",
+            "candidate_member_count": 6807,
+            "same": 228,
+            "changed": 3,
+            "added": 0,
+            "removed": 2,
+            "dependency_counts": {
+              "live": 59,
+              "candidate": 54
+            },
+            "notes": "Twenty-eighth staging rebuild, taking the Bedrock AI helper and test route off staging (#2466 \"Take the Bedrock AI helper and test route off main (saved on claude/bedrock-saved)\", merge 55b39ba: index.mjs drops the POST /functions/v1/bedrock-test route and nothing else, bedrock.mjs and bedrock-test.mjs are removed, and package.json and package-lock.json go back to their bytes before #2373). Why: owner 2026-12-16, \"Leave out bedrock AI\" (from the production rebuild), then \"Yes, take Bedrock off main and save it on a branch\", then \"Yes\" to merging #2466 and starting this staging rebuild inspect. Main with Bedrock is kept, unchanged, on the branch claude/bedrock-saved (a5658511). This section is the reverse of the seventeenth (history[16], inspect 49187725360, apply 49191355477), which put the Bedrock code on staging; the planning manifest is aws/tests/fixtures/bedrock-removal-manifest-2026-12-16.json (deploy_authorized false). None of these files is an overlay member (index.mjs is on the overlay plan's do_not_overlay list); a full-package rebuild replaces every member with main's bytes and rebuilds node_modules from main's lockfile, so it carries all five files and the dependency change. Inspect run 49687536157 (job 153052615844, main 55b39ba, read-only, mutation false) read BLOCKED with 17 problems, all of them this section: DEPLOYMENT_COLLISION live_mismatch index.mjs 7e22ad7d... -> abbf6a47... (expected live 943c4747...), SOURCE_RECONCILIATION_REQUIRED unlisted_change package-lock.json 787b4f83... -> 0f901adb... and package.json 5e72f69e... -> d03dd31c..., SOURCE_RECONCILIATION_REQUIRED unlisted_removal bedrock-test.mjs eed66ae1... and bedrock.mjs b421f454..., 5 unlisted_dependency_removal (node_modules/@aws-sdk/client-bedrock-runtime 3.1124.0, node_modules/@aws-sdk/client-bedrock-runtime/node_modules/@aws-sdk/token-providers 3.1124.0, node_modules/@aws-sdk/eventstream-handler-node 3.972.44, node_modules/@aws-sdk/middleware-eventstream 3.972.40, node_modules/@aws-sdk/middleware-websocket 3.972.70) and 7 unlisted_dependency_change (node_modules/@aws-sdk/core 3.981.4 -> 3.977.9, node_modules/@aws-sdk/types 3.975.2 -> 3.974.5, node_modules/@aws-sdk/xml-builder 3.972.45 -> 3.972.40, node_modules/@smithy/core 3.42.1 -> 3.33.3, node_modules/@smithy/fetch-http-handler 5.8.1 -> 5.7.2, node_modules/@smithy/signature-v4 5.7.6 -> 5.7.3, node_modules/@smithy/types 4.21.0 -> 4.17.2). 3 changed, 0 added, 2 removed, 228 same; dependencies 59 live, 54 candidate: the 5 removed and 7 changed are exactly the seventeenth section's 5 added and 7 changed, reversed (each from and to swapped), and the removal manifest's; 7069 live and 6807 candidate members; candidate ZIP 79e012f9.... Why live_mismatch for index.mjs and not unlisted_change: the plan the inspect read still held the applied twenty-seventh section, which lists index.mjs with the live bytes from before its own apply (943c4747...); the evaluator reports a changed file that the section lists, whose live bytes are not the section's live_sha256, as live_mismatch. The live bytes the inspect read are exactly the twenty-seventh section's accepted bytes (7e22ad7d...), the ones its apply 49651323633 put there, so this is the applied section meeting a newer main and not drift, the same shape as before the twenty-seventh section. The other file that section changed, providers/production/moov-send.mjs, and the file it added, auto-payout.mjs, are among the 228 same. package.json and package-lock.json are not listed by the twenty-seventh section, so they read unlisted_change. Every hash here is the inspect's printed value; each candidate hash equals the sha256 of main's file at 55b39ba, computed for this record, and each live hash equals the sha256 of main's file before #2466 (55b39ba^1, 1304f32, the same bytes as claude/bedrock-saved a5658511), computed for this record: index.mjs live is the twenty-seventh section's accepted hash (history[26]); package.json and package-lock.json live are the seventeenth section's accepted hashes and their new bytes are that section's live hashes, the bytes the first rebuild sections accepted; bedrock.mjs and bedrock-test.mjs live are the seventeenth section's added hashes. The live package the inspect read is CodeSha256 8C9LpSkU..., the twenty-seventh apply's code_sha256_after, with RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08, which is not that apply's revision_id_after (7e3ee9cb-daab-45a3-8999-596c19bf0285) but the RevisionId after two staging configuration applies recorded in lambda-config-plan.json: 49661153022 (7e3ee9cb... -> 04dfb66d-ca30-46b8-840a-b15a4e71fbee) and 49673578343 (04dfb66d... -> 1b412dcd-d60f-43bf-ae1a-103c21122c08); each read and kept CodeSha256 8C9LpSkU...: the code did not move in between, the configuration did, twice. The twenty-seventh section, with its apply record unchanged, is history[26]. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=, approval phrase DEPLOY FULL API PACKAGE TO STAGING, which the owner has not yet given for this rebuild. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted); that staging stops answering POST /functions/v1/bedrock-test after the apply was not read; the API roles' inline policy BedrockErgoInvokeAccess, which the seventeenth section names, is not changed by this rebuild and was not read for this record. Production does not have the Bedrock code: no production rebuild section lists bedrock.mjs, bedrock-test.mjs or the Bedrock package bytes, and the production rebuild is a later step with its own approval."
+          },
+          "applied": {
+            "run_id": "49692899801",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49692899801",
+            "main_commit": "c02cfabbb6e0a3a84e4fc44370636ccb1aa9513f",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+            "revision_id_before": "1b412dcd-d60f-43bf-ae1a-103c21122c08",
+            "code_sha256_after": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "revision_id_after": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
+            "candidate_zip_sha256": "79e012f9731576be9a734e2a12fbca6b936386481cba0e5ba05c5d858446607a",
+            "applied_at": "2026-12-16T01:27:57.376Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Twenty-eighth staging rebuild (the Bedrock AI helper and test route taken off staging: index.mjs, package.json and package-lock.json changed, bedrock.mjs and bedrock-test.mjs removed, 5 dependencies removed and 7 re-versioned, #2466), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-16; the owner wrote it with a trailing period, and it was passed without the period because the workflow requires exactly that phrase) from main c02cfabbb (the merged plan #2467, 8 of 8 checks green on be7fa601), with expected_live_code_sha256 8C9LpSkU... (inspect 49687536157). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 49692899801 (job 153070848852): every step success. The job's own inspect step read READY (3 changed, 0 added, 2 removed, 228 same; dependencies 59 live, 54 candidate, the 5 removed and 7 re-versioned the section lists; live CodeSha256 8C9LpSkU..., RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08, 7069 live members, candidate 79e012f9..., 6807 candidate members) and took the lease of workstream github-staging-rebuild-49692899801 (acquired 2026-12-16T01:27:55.620Z). The receipt-gated writer consumed the receipt (MAC 889e06d16a3db65bcb8baf109b90f780dfed211718935a5d5566c31adf070872); its immediately_before fingerprint read 8C9LpSkU... (RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08), the same as its before fingerprint; its update returned CodeSha256 eeAS+XMV... with RevisionId 56a8733a-7e45-480c-a3b9-05f9063d0fc4 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read eeAS+XMV... with RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides; variables_sha256 f0adbf991d8554000270df55c25b4d29024930fff64b2c8aa77d3123eadb875a before and after, with the same 53 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 eeAS+XMV... (the base64 of the candidate ZIP's sha256 79e012f9...), RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, 6807 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Staging no longer has the Bedrock helper, its test route or the Bedrock dependencies; main with Bedrock is kept on the branch claude/bedrock-saved. This apply is the staging acceptance the sixteenth production section names (inspect 49693064485, the same candidate ZIP 79e012f9...). Not verified by this record: that staging no longer answers POST /functions/v1/bedrock-test was not read (the route is not in the package the verify step read); the API roles' inline policy BedrockErgoInvokeAccess is not changed by this apply and was not read; production is not touched by this record."
           }
         }
       ]
