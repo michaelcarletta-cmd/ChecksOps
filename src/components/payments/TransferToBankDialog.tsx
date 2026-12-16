@@ -40,10 +40,13 @@ export function TransferToBankDialog({
   availableCents,
   walletActive,
   onTransferred,
+  triggerClassName,
 }: {
   availableCents: number;
   walletActive: boolean;
   onTransferred?: () => Promise<unknown> | void;
+  /** Optional extra classes for the trigger button, so it matches the page's other actions. */
+  triggerClassName?: string;
 }) {
   const { toast } = useToast();
   const { banks, limits, withdraw, saveLimits } = useWalletWithdraw();
@@ -159,7 +162,7 @@ export function TransferToBankDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="gap-2">
+        <Button variant="outline" className={triggerClassName ? `gap-2 ${triggerClassName}` : "gap-2"}>
           <ArrowUpRight className="h-4 w-4" />
           Transfer to bank
         </Button>
