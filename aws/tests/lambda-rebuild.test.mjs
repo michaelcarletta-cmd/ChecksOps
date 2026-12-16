@@ -192,12 +192,8 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   // row is satisfied only when signed or waived. A REPLACE row of the production overlay plan (see OVERLAY_PLAN_CHANGES),
   // placed before check-endorsement.mjs, its only importer; not a member of the current rebuild section.
   'endorsement-completion.mjs': 'changed',
-  // Bedrock helper (2026-12-14, planning only): bedrock.mjs adds @aws-sdk/client-bedrock-runtime 3.1124.0, so the
-  // API's package.json and package-lock.json change (the lock also moves shared @aws-sdk/@smithy internals the new
-  // client needs). Dependencies reach a function only with a full-package rebuild (see OVERLAY_PLAN_CHANGES), not a
-  // member of the current rebuild section.
-  'package.json': 'changed',
-  'package-lock.json': 'changed',
+  // (Bedrock helper, 2026-12-14, listed package.json and package-lock.json here as changed. The Bedrock removal plan,
+  // 2026-12-16, puts both back to the bytes the first rebuild sections accepted, so they are no longer listed.)
 };
 // Members of the current (third) rebuild sections that main changed after those rebuilds were
 // applied (staging run 39666390516, production run 39669873076 of main 008af40e2). The sections keep
@@ -649,7 +645,29 @@ const AUTO_DEPOSIT_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_
 // first.
 const AUTO_PAYOUT_ROUTE_MANIFEST = 'aws/tests/fixtures/auto-payout-route-manifest-2026-12-15.json';
 const AUTO_PAYOUT_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_PAYOUT_ROUTE_MANIFEST), 'utf8'));
-const autoPayoutRouteBefore = (name, onMain) => {
+// Bedrock AI taken off main (2026-12-16, planning only; owner "Leave out bedrock AI", "Yes, take Bedrock off main and save it
+// on a branch"; main with Bedrock is kept on claude/bedrock-saved): index.mjs REPLACEs the bytes the automatic payout job
+// route plan accepted (applied by the twenty-seventh staging section) to drop POST /functions/v1/bedrock-test; bedrock.mjs and
+// bedrock-test.mjs are removed; package.json and package-lock.json go back to their bytes before the Bedrock helper. None is
+// an overlay member; no rebuild section lists the new bytes yet. mainBytes is a file's sha256 on main (null when main does not
+// have it); bedrockRemovalBefore is a file's bytes before that plan (its live_sha256, else main's). It is the newest plan, so
+// autoPayoutRouteBefore reads it back first. The sections keep the hashes they recorded as evidence.
+const BEDROCK_REMOVAL_MANIFEST = 'aws/tests/fixtures/bedrock-removal-manifest-2026-12-16.json';
+const BEDROCK_REMOVAL = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, BEDROCK_REMOVAL_MANIFEST), 'utf8'));
+const mainBytes = (name) => {
+  const abs = path.join(REPO_ROOT, 'aws/functions/api', name);
+  return fs.existsSync(abs) ? sha256(fs.readFileSync(abs)) : null;
+};
+const bedrockRemovalBefore = (name, onMain) => {
+  const entry = BEDROCK_REMOVAL.members[name];
+  if (!entry) return onMain;
+  if (entry.operation === 'remove') assert.equal(onMain, null, `${name}: the Bedrock removal plan removes it, so main does not have it`);
+  else assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Bedrock removal plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const autoPayoutRouteBefore = (name, onMain0) => {
+  // (The Bedrock removal plan, which came later, is read back first.)
+  const onMain = bedrockRemovalBefore(name, onMain0);
   const entry = AUTO_PAYOUT_ROUTE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic payout job route plan's accepted bytes`);
@@ -1239,10 +1257,8 @@ const vendorApiPre = (row0) => {
 };
 // Listed changes that go through the production overlay plan, never the current rebuild section.
 const OVERLAY_PLAN_CHANGES = new Set([
-  // Bedrock helper (2026-12-14, planning only): the API's package.json and package-lock.json gain
-  // @aws-sdk/client-bedrock-runtime. Never overlay members: dependencies reach a function only with a rebuild.
-  'package.json',
-  'package-lock.json',
+  // (package.json and package-lock.json were listed here for the Bedrock helper, 2026-12-14; the Bedrock removal plan,
+  // 2026-12-16, puts both back to the bytes the first rebuild sections accepted.)
   // Settlement bank fallback (2026-11-12): a Moov read failure no longer hides the bank on file. Not an overlay
   // member: it reaches a function only with a rebuild. Production inspect 43308083143 (main 83a508fb1,
   // ALREADY_ACCEPTED, 0 changed) shows production runs main's previous bytes 4da8e0c0...; the sixth staging
@@ -3301,7 +3317,15 @@ test('the staging plan section accepts inspect run 49648041013 and records apply
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   // Accepted and added are main's bytes, and the bytes the two 2026-12-15 plans of the job accepted.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
+  // (The Bedrock removal plan, 2026-12-16, planning only, moved index.mjs on from the bytes this section applied: onMain is a
+  // file's bytes before that plan. This section does not cover a main that carries that plan.)
+  const onMain = (name) => bedrockRemovalBefore(name, mainBytes(name));
+  assert.equal(BEDROCK_REMOVAL.deploy_authorized, false);
+  assert.equal(BEDROCK_REMOVAL.members['index.mjs'].previous_manifest, AUTO_PAYOUT_ROUTE_MANIFEST);
+  assert.equal(BEDROCK_REMOVAL.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
+  assert.equal(BEDROCK_REMOVAL.members['index.mjs'].accepted_sha256, mainBytes('index.mjs'));
+  assert.notEqual(mainBytes('index.mjs'), section.members['index.mjs'].accepted_sha256);
+  for (const name of ['providers/production/moov-send.mjs', ADDED]) assert.equal(BEDROCK_REMOVAL.members[name], undefined, name);
   const PLANNED = { 'index.mjs': AUTO_PAYOUT_ROUTE, 'providers/production/moov-send.mjs': AUTO_PAYOUT_JOB };
   for (const name of CHANGED) {
     assert.equal(section.members[name].accepted_sha256, onMain(name), name);
@@ -3450,8 +3474,9 @@ test('the staging history keeps the twenty-sixth section (inspect 49629913566, a
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   // (The automatic payout job route plan, 2026-12-15, moved index.mjs on from the bytes this section applied: onMain is
   // a file's bytes before that plan. The twenty-seventh section lists the bytes of a main that carries it.)
-  const mainNow = (name) => sha256(fs.readFileSync(path.join(apiRoot, name)));
-  const onMain = (name) => autoPayoutRouteBefore(name, mainNow(name));
+  // (And the Bedrock removal plan, 2026-12-16, planning only, moved it on again: mainNow is a file's bytes before that plan.)
+  const mainNow = (name) => bedrockRemovalBefore(name, mainBytes(name));
+  const onMain = (name) => autoPayoutRouteBefore(name, mainBytes(name));
   assert.equal(AUTO_PAYOUT_ROUTE.deploy_authorized, false);
   assert.equal(AUTO_PAYOUT_ROUTE.members['index.mjs'].previous_manifest, AUTO_DEPOSIT_ROUTE_MANIFEST);
   assert.equal(AUTO_PAYOUT_ROUTE.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
@@ -4486,8 +4511,20 @@ test('the staging history keeps the seventeenth section (inspect 49187725360, ap
   // Accepted and added are main's bytes. index.mjs live is the bytes the sixteenth section applied (the Bedrock test route
   // manifest's live); package.json and package-lock.json live are the bytes the inspect printed (main before #2373).
   // (index.mjs moved on with the endorsement reminders route plan, 2026-12-14, planning only: onMain reads through it.)
+  // (The Bedrock removal plan, 2026-12-16, planning only, takes all five files back off main: onMain reads through it too,
+  // as dryRunRouteBefore reads it back first. This section does not cover a main that carries that plan.)
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const onMain = (name) => reminderRouteBefore(name, dryRunRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))));
+  const onMain = (name) => reminderRouteBefore(name, dryRunRouteBefore(name, mainBytes(name)));
+  assert.deepEqual(Object.keys(BEDROCK_REMOVAL.members).sort(), [...Object.keys(section.members), ...Object.keys(section.added)].sort());
+  for (const name of Object.keys(section.added)) {
+    assert.equal(mainBytes(name), null, `${name}: the Bedrock removal plan removes it`);
+    assert.equal(BEDROCK_REMOVAL.members[name].operation, 'remove', name);
+  }
+  for (const name of ['package.json', 'package-lock.json']) {
+    // The removal puts both back to the bytes this section recorded live (main before #2373).
+    assert.equal(BEDROCK_REMOVAL.members[name].accepted_sha256, section.members[name].live_sha256, name);
+    assert.equal(mainBytes(name), section.members[name].live_sha256, name);
+  }
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
@@ -4498,8 +4535,9 @@ test('the staging history keeps the seventeenth section (inspect 49187725360, ap
   assert.equal(section.members['package.json'].live_sha256, 'd03dd31c3ad0b915438281380593caab92bdd1a82544c0cdff6c9a81b3e88ac2');
   assert.equal(section.members['package-lock.json'].live_sha256, '0f901adbe95830e228a5d515c37f9e2607c0627ed9551b6de6101b85c9abc6e5');
   // The dependencies are the Bedrock client, the event-stream packages it adds, and the shared SDK internals it moves.
+  // (Main no longer has them: the Bedrock removal plan, 2026-12-16, takes the client off and the lock back.)
   const pkg = JSON.parse(fs.readFileSync(path.join(apiRoot, 'package.json'), 'utf8'));
-  assert.equal(pkg.dependencies['@aws-sdk/client-bedrock-runtime'], '3.1124.0');
+  assert.equal(pkg.dependencies['@aws-sdk/client-bedrock-runtime'], undefined);
   assert.deepEqual(section.dependencies, {
     added: {
       'node_modules/@aws-sdk/client-bedrock-runtime': '3.1124.0',
@@ -4519,9 +4557,15 @@ test('the staging history keeps the seventeenth section (inspect 49187725360, ap
       'node_modules/@smithy/types': { from: '4.17.2', to: '4.21.0' },
     },
   });
+  // The Bedrock removal plan's dependencies are the exact reverse of this section's, and main's lock carries them.
+  assert.deepEqual(BEDROCK_REMOVAL.dependencies, {
+    added: {},
+    removed: section.dependencies.added,
+    changed: Object.fromEntries(Object.entries(section.dependencies.changed).map(([name, { from, to }]) => [name, { from: to, to: from }])),
+  });
   const lock = JSON.parse(fs.readFileSync(path.join(apiRoot, 'package-lock.json'), 'utf8')).packages;
-  for (const [name, version] of Object.entries(section.dependencies.added)) assert.equal(lock[name]?.version, version, name);
-  for (const [name, { to }] of Object.entries(section.dependencies.changed)) assert.equal(lock[name]?.version, to, name);
+  for (const name of Object.keys(section.dependencies.added)) assert.equal(lock[name], undefined, name);
+  for (const [name, { from }] of Object.entries(section.dependencies.changed)) assert.equal(lock[name]?.version, from, name);
   // No production section lists these bytes: production does not have them.
   for (const production of [raw.environments.production, ...raw.environments.production.history]) {
     for (const name of Object.keys(section.added)) assert.equal(production.added?.[name], undefined, name);

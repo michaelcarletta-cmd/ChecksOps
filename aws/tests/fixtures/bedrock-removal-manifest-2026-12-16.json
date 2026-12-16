@@ -1,0 +1,58 @@
+{
+  "workstream_id": "bedrock-removal",
+  "authorization": "Pending owner review (2026-12-16). Planning only: nothing is live or verified. None of these files is an overlay member; the change reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Bedrock AI taken off main (owner 2026-12-16, \"Leave out bedrock AI\" from the production rebuild; \"Yes, take Bedrock off main and save it on a branch\"). Main with Bedrock is kept on the branch claude/bedrock-saved (a5658511). index.mjs drops the POST /functions/v1/bedrock-test route the Bedrock test route plan added and nothing else, starting from the bytes the automatic payout job route plan accepted (applied by the twenty-seventh staging section): 7e22ad7d -> abbf6a47. bedrock.mjs (#2373) and bedrock-test.mjs (#2374) are removed: the bytes the seventeenth staging section added. package.json and package-lock.json go back to their bytes before #2373 (d03dd31c and 0f901adb), the bytes the first rebuild sections accepted and the seventeenth staging section recorded live; the dependencies are the exact reverse of that section's (5 removed, 7 back to their earlier versions). Staging runs the Bedrock code today (seventeenth section, apply 49191355477); no production section lists bedrock.mjs, bedrock-test.mjs or these package bytes, so production never had it. No rebuild section lists the new bytes yet. No IAM, schedule, secret, configuration or SQL change; no release-lock change. Not verified by this manifest. Planning only.",
+  "members": {
+    "index.mjs": {
+      "live_sha256": "7e22ad7de9bec3bee8c44ff5c6f29a518606be49b4532de1df26c94c87e229ab",
+      "accepted_sha256": "abbf6a473d391047007399afe0f95b235f058ec559e23fca8bc886e6025606e0",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/auto-payout-route-manifest-2026-12-15.json"
+    },
+    "package.json": {
+      "live_sha256": "5e72f69ef7fdbc9dcfc79246d61eba8e8562c73d83b0642f97a051b249358954",
+      "accepted_sha256": "d03dd31c3ad0b915438281380593caab92bdd1a82544c0cdff6c9a81b3e88ac2",
+      "operation": "replace",
+      "previous_manifest": null
+    },
+    "package-lock.json": {
+      "live_sha256": "787b4f83e4dc4c536a20911a00920c1cc0480bd0859e353f2e0a9e24b962f2d1",
+      "accepted_sha256": "0f901adbe95830e228a5d515c37f9e2607c0627ed9551b6de6101b85c9abc6e5",
+      "operation": "replace",
+      "previous_manifest": null
+    },
+    "bedrock.mjs": {
+      "live_sha256": "b421f45469410a61b83e2d7b90767e248f169a9c3780104792488c4f464edccf",
+      "accepted_sha256": null,
+      "operation": "remove",
+      "previous_manifest": null
+    },
+    "bedrock-test.mjs": {
+      "live_sha256": "eed66ae17733cf89f6f145255c7f6b70d3b7e3e897f34cbe710d17d4864ea2de",
+      "accepted_sha256": null,
+      "operation": "remove",
+      "previous_manifest": null
+    }
+  },
+  "dependencies": {
+    "added": {},
+    "removed": {
+      "node_modules/@aws-sdk/client-bedrock-runtime": "3.1124.0",
+      "node_modules/@aws-sdk/client-bedrock-runtime/node_modules/@aws-sdk/token-providers": "3.1124.0",
+      "node_modules/@aws-sdk/eventstream-handler-node": "3.972.44",
+      "node_modules/@aws-sdk/middleware-eventstream": "3.972.40",
+      "node_modules/@aws-sdk/middleware-websocket": "3.972.70"
+    },
+    "changed": {
+      "node_modules/@aws-sdk/core": { "from": "3.981.4", "to": "3.977.9" },
+      "node_modules/@aws-sdk/types": { "from": "3.975.2", "to": "3.974.5" },
+      "node_modules/@aws-sdk/xml-builder": { "from": "3.972.45", "to": "3.972.40" },
+      "node_modules/@smithy/core": { "from": "3.42.1", "to": "3.33.3" },
+      "node_modules/@smithy/fetch-http-handler": { "from": "5.8.1", "to": "5.7.2" },
+      "node_modules/@smithy/signature-v4": { "from": "5.7.6", "to": "5.7.3" },
+      "node_modules/@smithy/types": { "from": "4.21.0", "to": "4.17.2" }
+    }
+  }
+}
