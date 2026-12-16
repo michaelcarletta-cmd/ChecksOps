@@ -392,7 +392,7 @@ export default function HomeownerCheckUpload() {
   if (!session) {
     return (
       <Shell>
-        <Card className="max-w-md mx-auto">
+        <Card className="max-w-md mx-auto rounded-2xl border-border/60 shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-primary" />
@@ -501,7 +501,7 @@ export default function HomeownerCheckUpload() {
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : !contractor ? (
-          <Card>
+          <Card className="rounded-2xl border-border/60 shadow-sm">
             <CardContent className="py-10 text-center text-muted-foreground text-sm">
               We couldn't match this link to a contractor. Start again from{" "}
               <Link to="/find-a-pro" className="underline">
@@ -512,7 +512,7 @@ export default function HomeownerCheckUpload() {
           </Card>
         ) : (
           <>
-            <Card>
+            <Card className="relative overflow-hidden rounded-2xl border-border/60 bg-gradient-to-br from-primary/10 via-card to-card shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   Sending to {contractor.display_name}
@@ -583,7 +583,7 @@ export default function HomeownerCheckUpload() {
             </Card>
 
             {uploads.length > 0 && (
-              <Card>
+              <Card className="rounded-2xl border-border/60 shadow-sm">
                 <CardHeader>
                   <CardTitle className="text-base">Your uploads</CardTitle>
                 </CardHeader>
@@ -618,13 +618,13 @@ export default function HomeownerCheckUpload() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border">
+    <div className="min-h-screen bg-gradient-to-b from-primary/5 via-background to-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link to="/find-a-pro" className="flex items-center" aria-label="ChecksOps home">
             <CheckOpsLogo className="text-foreground text-xl" />
           </Link>
-          <Badge variant="secondary" className="gap-1.5 text-[10px]">
+          <Badge variant="secondary" className="gap-1.5 rounded-full text-[10px]">
             <ShieldCheck className="h-3 w-3" /> Homeowner portal
           </Badge>
         </div>
