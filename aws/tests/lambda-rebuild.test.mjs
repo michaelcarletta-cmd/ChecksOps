@@ -402,14 +402,39 @@ const autoDepositJobSuperseded = (name) => {
   const entry = AUTO_DEPOSIT_JOB.members[name];
   return entry.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
+// Endorsement stamp grows the box (2026-12-16, planning only): endorsement-composite.mjs REPLACEs the bytes the sixteenth
+// production section put live (its applied record's, 33f0a40c). No rebuild section lists the new bytes; the sections keep the
+// hashes they recorded as evidence. stampGrowBefore is a file's bytes before that plan (its live_sha256, when main's are this
+// plan's); stampGrowRowPre reads such a row back on the applied record (accepting and expecting those bytes). It is the
+// newest layer, so it is read back first: autoPayoutJobBefore and rebuild16RecordRowPre apply it.
+const STAMP_GROW_MANIFEST = 'aws/tests/fixtures/production-endorsement-stamp-grows-box-manifest-2026-12-16.json';
+const STAMP_GROW = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, STAMP_GROW_MANIFEST), 'utf8'));
+const stampGrowBefore = (name, onMain) => {
+  const entry = STAMP_GROW.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the endorsement stamp grows the box plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const stampGrowRowPre = (row) => {
+  if (!row || row.manifest !== STAMP_GROW_MANIFEST) return row;
+  const found = Object.entries(STAMP_GROW.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an endorsement stamp grows the box row names its manifest entry');
+  const [name, entry] = found;
+  const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256], name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
 // Production record (2026-12-16): the sixteenth production section (apply run 49696437587, VERIFIED) put main's accepted
 // bytes live for eleven REPLACE rows of the production overlay plan; those rows now expect the applied bytes and name the
 // applied record (the two ADD rows keep their planning rows). rebuild16RecordRowPre reads such a row as planned (its previous
-// manifest, expecting that manifest's live bytes). It is the newest layer, so it is read back first: autoPayoutJobRowPre
-// applies it.
+// manifest, expecting that manifest's live bytes). (The endorsement stamp grows the box plan, 2026-12-16, is the newest layer
+// now: rebuild16RecordRowPre applies stampGrowRowPre first.) autoPayoutJobRowPre applies it.
 const REBUILD16_APPLIED_MANIFEST = 'aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json';
 const REBUILD16_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD16_APPLIED_MANIFEST), 'utf8'));
-const rebuild16RecordRowPre = (row) => {
+const rebuild16RecordRowPre = (row0) => {
+  // (The endorsement stamp grows the box plan, which came later, is read back first.)
+  const row = stampGrowRowPre(row0);
   if (!row || row.manifest !== REBUILD16_APPLIED_MANIFEST) return row;
   const found = Object.entries(REBUILD16_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a sixteenth rebuild applied row names its applied record entry');
@@ -425,7 +450,9 @@ const rebuild16RecordRowPre = (row) => {
 // it is read back first: autoDepositJobBefore and autoDepositJobRowPre apply it.
 const AUTO_PAYOUT_JOB_MANIFEST = 'aws/tests/fixtures/production-auto-payout-job-manifest-2026-12-15.json';
 const AUTO_PAYOUT_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_PAYOUT_JOB_MANIFEST), 'utf8'));
-const autoPayoutJobBefore = (name, onMain) => {
+const autoPayoutJobBefore = (name, onMain0) => {
+  // (The endorsement stamp grows the box plan, 2026-12-16, which came later, is read back first.)
+  const onMain = stampGrowBefore(name, onMain0);
   const entry = AUTO_PAYOUT_JOB.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -4289,7 +4316,8 @@ test('the staging history keeps the twenty-second section (inspect 49507335695, 
   // Accepted is main's bytes; live is the stamp-fits-box manifest's live_sha256, which is also what the production overlay
   // plan expects live. The file is an overlay member; the overlay plan lists the accepted bytes as planning only.
   const member = section.members['endorsement-composite.mjs'];
-  const onMain = sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/endorsement-composite.mjs')));
+  // (Main's bytes read before the endorsement stamp grows the box plan, 2026-12-16, planning only, which moved the file on.)
+  const onMain = stampGrowBefore('endorsement-composite.mjs', sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/endorsement-composite.mjs'))));
   assert.equal(member.accepted_sha256, onMain);
   assert.notEqual(member.live_sha256, member.accepted_sha256);
   const stampManifestPath = 'aws/tests/fixtures/production-endorsement-stamp-fits-box-manifest-2026-12-15.json';
@@ -4302,7 +4330,8 @@ test('the staging history keeps the twenty-second section (inspect 49507335695, 
   // (Read before the sixteenth production rebuild record, 2026-12-16, which put these bytes live: rebuild16RecordRowPre.)
   assert.equal(rebuild16RecordRowPre(overlayPlan.members['endorsement-composite.mjs']).manifest, stampManifestPath);
   assert.equal(rebuild16RecordRowPre(overlayPlan.members['endorsement-composite.mjs']).expected_live_sha256, member.live_sha256);
-  assert.equal(overlayPlan.members['endorsement-composite.mjs'].accepted_sha256, member.accepted_sha256);
+  // (Read before the endorsement stamp grows the box plan, 2026-12-16, which moved the row on: stampGrowRowPre.)
+  assert.equal(stampGrowRowPre(overlayPlan.members['endorsement-composite.mjs']).accepted_sha256, member.accepted_sha256);
   assert.ok(staging.inspect.notes.includes(stampManifestPath));
   assert.ok(staging.inspect.notes.includes(`endorsement-composite.mjs ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`));
   // No other rebuild section, in either environment, lists the file: no production rebuild carries these bytes.
@@ -5944,8 +5973,11 @@ test('the production plan section accepts inspect run 49693064485 and records ap
     assert.equal(planned.operation, 'replace', name);
     assert.equal(planned.expected_live_sha256, section.members[name].live_sha256, name);
     assert.equal(planned.accepted_sha256, section.members[name].accepted_sha256, name);
-    assert.equal(overlay.members[name].manifest, REBUILD16_APPLIED_MANIFEST, name);
-    assert.equal(overlay.members[name].expected_live_sha256, section.members[name].accepted_sha256, name);
+    // (The row as the record left it, read before the endorsement stamp grows the box plan, 2026-12-16, planning only,
+    // which moved endorsement-composite.mjs on: stampGrowRowPre.)
+    const recorded = stampGrowRowPre(overlay.members[name]);
+    assert.equal(recorded.manifest, REBUILD16_APPLIED_MANIFEST, name);
+    assert.equal(recorded.expected_live_sha256, section.members[name].accepted_sha256, name);
     assert.deepEqual(REBUILD16_APPLIED.members[name], { live_sha256: section.members[name].accepted_sha256, accepted_sha256: section.members[name].accepted_sha256, operation: 'replace', previous_manifest: planned.manifest }, name);
   }
   for (const name of ['auto-deposit-optin.mjs', 'check-auto-payout.mjs']) {
@@ -5998,14 +6030,15 @@ test('the production plan section accepts inspect run 49693064485 and records ap
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-// The current production section is the sixteenth (inspect 49693064485), applied by run 49696437587, and lists main's bytes.
+// The current production section is the sixteenth (inspect 49693064485), applied by run 49696437587, and lists main's bytes
+// (endorsement-composite.mjs as it stood before the endorsement stamp grows the box plan, 2026-12-16, planning only, moved it on).
 function assertSixteenthProductionApplied(raw) {
   const production = raw.environments.production;
   assert.equal(production.inspect.run_id, '49693064485');
   assert.equal(production.status, 'applied');
   assert.equal(production.applied.run_id, '49696437587');
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
+  for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, stampGrowBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), name);
   for (const [name, bytes] of Object.entries(production.added)) assert.equal(bytes, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
 }
 test('member and dependency diffs classify every live-vs-candidate difference', () => {
