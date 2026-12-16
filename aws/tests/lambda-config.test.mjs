@@ -1031,8 +1031,8 @@ test('the committed plan records the auto-deposit dry run flag on in staging (in
   const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
-  // Production's section plans the same key on (inspect 49789450235), checked below.
-  assert.deepEqual(raw.environments.production.set.AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED, { from: null, to: 'true' });
+  // Production's section applied the same key on (inspect 49789450235, apply 49792465608), checked below.
+  assert.deepEqual(raw.environments.production.applied.applied_change.set.AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED, { from: null, to: 'true' });
 });
 
 test('the committed plan records the auto-payout dry run flag on in staging (inspect 49607748729, apply 49611429093); staging keeps it in history', () => {
@@ -1094,8 +1094,8 @@ test('the committed plan records the auto-payout dry run flag on in staging (ins
   const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { KEEP: '1', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
-  // Production's section plans the same key on (inspect 49789450235), checked below.
-  assert.deepEqual(raw.environments.production.set.AWS_AUTO_PAYOUT_DRY_RUN_ENABLED, { from: null, to: 'true' });
+  // Production's section applied the same key on (inspect 49789450235, apply 49792465608), checked below.
+  assert.deepEqual(raw.environments.production.applied.applied_change.set.AWS_AUTO_PAYOUT_DRY_RUN_ENABLED, { from: null, to: 'true' });
 });
 
 test('the committed plan records the automatic check deposit flag on in staging (inspect 49635660460, apply 49646007170); staging keeps it in history', () => {
@@ -1394,21 +1394,44 @@ test('the committed plan records the partner webhook sender flags on in producti
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
 
-test('the committed plan turns both practice-run flags on in production (inspect 49789450235); planning only until applied', () => {
+test('the committed plan turns both practice-run flags on in production (inspect 49789450235) and records the apply (run 49792465608)', () => {
   // Owner, 2026-12-16: "Then start turning on the robot in production", "CREATE AUTO DEPOSIT DRY RUN SCHEDULE IN PRODUCTION",
   // "CREATE AUTO PAYOUT DRY RUN SCHEDULE IN PRODUCTION", then "Yes, prepare both PRs and merge when green".
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'production');
   const row = raw.environments.production;
   assert.equal(row.function_name, 'checksops-production-prep-api');
-  assert.equal(section.status, 'planned');
-  assert.equal(row.applied, undefined);
-  const KEYS = ['AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED', 'AWS_AUTO_PAYOUT_DRY_RUN_ENABLED'];
-  assert.deepEqual(section.set, {
-    AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: { from: null, to: 'true' },
-    AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: { from: null, to: 'true' },
-  });
+  // Record-and-retire: the section is applied and lists no change; the applied change is the planned one.
+  assert.equal(section.status, 'applied');
+  assert.deepEqual(section.set, {});
   assert.deepEqual(section.unset, {});
+  const KEYS = ['AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED', 'AWS_AUTO_PAYOUT_DRY_RUN_ENABLED'];
+  assert.deepEqual(row.applied.applied_change, {
+    set: {
+      AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: { from: null, to: 'true' },
+      AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: { from: null, to: 'true' },
+    },
+    unset: {},
+  });
+  assert.equal(row.applied.run_id, '49792465608');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49792465608');
+  assert.equal(row.applied.main_commit, 'f342bc8498b05ccd0aefaaf3c5d13cfca83417ef');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO PRODUCTION');
+  assert.equal(row.applied.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/pull/2476');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '63f91dd0-8cfb-4077-912b-520b65f0fffc');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-16T12:06:09.113Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health']);
+  // The recorded change hash is the one the repo's own function derives from the applied change.
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['49792306364', '153402754884', 'READY', '57 variables', 'LastUpdateStatus Successful', 'AWS_ENDORSEMENT_AUTO_ADVANCE "true" (unchanged)', 'Not verified by this record', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch(row.applied.notes, /2eff5f1a|435fecdf|f56ed221/);
   for (const key of KEYS) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   // Auto-advance is live and stays as it is: this plan neither sets nor unsets it.
   assert.equal(section.set.AWS_ENDORSEMENT_AUTO_ADVANCE, undefined);
@@ -1444,13 +1467,14 @@ test('the committed plan turns both practice-run flags on in production (inspect
   assert.ok(deposit.includes("String(process.env.AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED || '').trim().toLowerCase() === 'true'"));
   const payout = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/auto-payout-dry-run.mjs'), 'utf8');
   assert.ok(payout.includes("export const autoPayoutDryRunEnabled = () => process.env.AWS_AUTO_PAYOUT_DRY_RUN_ENABLED === 'true';"));
-  // READY with neither key live, ALREADY_ACCEPTED with both, a collision on another value.
-  const ready = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { KEEP: '1' } });
+  // The applied change, replayed: READY with neither key live, ALREADY_ACCEPTED with both, a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, production: { ...row, ...row.applied.applied_change } } };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { KEEP: '1' } });
   assert.equal(ready.ok, true, ready.message);
   assert.equal(ready.details.state, 'READY');
   assert.deepEqual(ready.details.target, { KEEP: '1', AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED: 'true', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'true' });
-  assert.equal(evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
-  const collision = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { KEEP: '1', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'false' } });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { KEEP: '1', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
