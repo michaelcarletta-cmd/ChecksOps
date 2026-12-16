@@ -4,18 +4,23 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
-      "set": {},
+      "status": "planned",
+      "set": {
+        "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "49669505619",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49669505619",
-        "main_commit": "4cbf37bc8410c943a259fda29e9c631d41542d32",
-        "live_code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
-        "live_revision_id": "04dfb66d-ca30-46b8-840a-b15a4e71fbee",
-        "live_configuration_sha256": "1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267",
-        "live_variable_count": 52,
-        "notes": "Owner, 2026-12-15: \"I created a new check and sent it out in staging. Check that it works\", and \"Yes\" when asked whether to open this plan. The owner approved merging this plan and gave the apply phrase for it on 2026-12-15 (\"Yes merge it when green, APPLY API CONFIGURATION TO STAGING\"): this plan is planning only and the apply waits for this plan to merge and a fresh READY inspect. Why: applyAutoAdvanceIfEligible (aws/functions/api/check-endorsement.mjs) returns a fully signed check unmoved unless endorsementAutoAdvanceEnabled() (endorsement-parity.mjs) is true, and the key is absent on staging. The live automatic deposit job selects checks with status approved_for_deposit or stage ready_for_deposit, the states this advance writes, so it does not see a check that finished signing while the flag is off. What the flag does: when the last required endorsement of a check is signed (finalizeEndorsementState, after the official endorsed rear image is composed or reused), the check is moved to status approved_for_deposit, deposit_recommendation ready_for_deposit and stage ready_for_deposit, with an all_endorsements_complete audit row; a check whose deposit recommendation is branch_deposit_recommended goes to branch_deposit_required instead. This is a Lambda-wide flag: it applies to every company on staging, not only the one the automatic deposit schedule lists. The holds still apply with the flag on: an active loss draft (status loss_draft_required or stage loss_draft) is held (held_loss_draft); a check that is deposited, voided, returned, cancelled, funds_released or disbursed_externally, or has deposited_at set, is skipped (skipped_ineligible); a check without the official endorsed rear image is not advanced (blocked_official_rear_missing); the update itself excludes deposited, voided and loss-draft rows. A rejected endorsement returns the check to needs_review before the flag is read: that path does not depend on this flag. It deposits nothing and pays nothing by itself: check-endorsement.mjs calls no provider. What follows on staging is what already reads those states: the Ready for Deposit queue for every company, and the automatic deposit job (AWS_AUTO_DEPOSIT_ENABLED is among the live names) for the companies its schedule lists, under that job's own conditions (company opt-in, per-check authenticator code, at most one per run). endorsementAutoAdvanceEnabled reads the value trimmed and lower-cased and compares it with true; the plan sets exactly true. The key is not credential-like: it is a flag. ops/production-check-endorsement-state-inspect.md says the same of it (when it is not true, nothing advances) and that its database inspect does not read it. The flag acts only when an endorsement is finalized: turning it on does not move a check that finished signing while the flag was off; such a check advances only if its endorsements are finalized again. Inspect run 49669505619 (job 152989529225, main 4cbf37b, read-only, mutation false) read PENDING_PLAN with 52 live variable names and this key not among them, so from is null (AWS_ENDORSEMENT_RESEND_ENABLED, AWS_AUTO_DEPOSIT_ENABLED and AWS_AUTO_PAYOUT_ENABLED are among them, by name only). CodeSha256 8C9LpSkU..., RevisionId 04dfb66d-ca30-46b8-840a-b15a4e71fbee and configuration 1b2a948c... are the values the previous section's apply 49661153022 left: nothing moved in between. The live package was built from ddea20f, and aws/functions/api does not differ between ddea20f and 4cbf37b. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the owner's check on staging was not read (its status, its endorsements, whether it is fully signed, its company); which checks on staging would advance at their next finalized endorsement was not read; the automatic deposit schedule and its companies were not read. Production is not touched. Rollback: a plan with from and to swapped (a fully signed check is left unmoved again from the next request; a check already advanced stays where it is). The previous section (automatic payout flag on, inspect 49651649489, apply 49661153022) is history[9], verbatim."
+        "run_id": "49803619671",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49803619671",
+        "main_commit": "1a31f3dd0293774b449572809b0ad62a442bfbab",
+        "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+        "live_revision_id": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
+        "live_configuration_sha256": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
+        "live_variable_count": 53,
+        "notes": "Owner, 2026-12-16: \"Start the 24-hour reminders in staging\", then \"Yes\" to the one-time IAM step, \"Yes\" to attaching it as a separate managed policy, and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING\" for the schedule. This plan is the last staging step of ops/endorsement-reminders-schedule.md: the flag. Why: runEndorsementReminders (aws/functions/api/endorsement-reminder-sender.mjs) claims nothing and changes nothing unless endorsementRemindersEnabled() is true, and the key is absent on staging. Until then each run of the schedule answers that it is disabled. What is already in place on staging: SQL 193 (aws_endorsement_reminders_claim and aws_endorsement_reminder_finish); the live package eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo= carries endorsement-reminder-sender.mjs and its index.mjs route; the stack checksops-staging-endorsement-reminders-schedule was created by run 49803226225 (VERIFIED: ENABLED, cron(0/15 9-10 * * ? *) America/New_York, target checksops-staging-api) after #2479 shortened the template Description (the first create, run 49798052817, failed at CreateStack and created nothing). The deploy role's rights for that stack are the managed policy ChecksOpsStagingEndorsementRemindersScheduleDeploy, created from ops/endorsement-reminders-schedule/staging-deploy-policy.json and attached on 2026-12-16 because the role's inline policies were at the 10240-byte limit. What the flag does: each scheduled run claims the endorsements still waiting for a signature (sent, unsigned, not a mortgage company, with an email and a link, fewer than 30 emails, the last one at least 20 hours old, the check not deposited or closed), stamps each one first so no run sends it twice, and sends each payee one reminder email (the signing request's email, subject marked Reminder:), recording the outcome in the audit logs (auto_reminder_sent or auto_reminder_failed). It is a Lambda-wide flag: it applies to every company on staging. It moves no money, changes no check status and signs nothing. On staging the email goes through the same mailers as the first request (AWS_EMAIL_MODE is among the live names). endorsementRemindersEnabled reads the value trimmed and lower-cased and compares it with true; the plan sets exactly true. The key is not credential-like: it is a flag. Inspect run 49803619671 (job 153441855048, main 1a31f3d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and this key not among them, so from is null. CodeSha256 eeAS+XMV..., RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c... are not the values the previous section's apply 49673578343 left: a full-package rebuild ran in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no run of the schedule was read; which endorsements on staging are due a reminder was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped). The previous section (endorsement auto-advance flag on, inspect 49669505619, apply 49673578343) is history[10], verbatim."
       },
       "history": [
         {
@@ -446,37 +451,49 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49673578343",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49673578343",
-        "main_commit": "11c26450f0e155033a2a863a44439036d582c005",
-        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "5aea57c4f08f1a3280fd81ad894bac2d31eea56469b25552b5a58c940d81152f",
-        "revision_id_before": "04dfb66d-ca30-46b8-840a-b15a4e71fbee",
-        "revision_id_after": "1b412dcd-d60f-43bf-ae1a-103c21122c08",
-        "configuration_sha256_before": "1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267",
-        "configuration_sha256_after": "ce5d249748afa279f412294ef630a1c927ee225bfe36f292f1578a052b6b552b",
-        "applied_at": "2026-12-15T23:25:49.459Z",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
-        "state": "VERIFIED",
-        "notes": "Owner, 2026-12-15: \"Yes\" when asked whether to open the plan, and \"Yes merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2461 merged as 11c2645 with 9 of 9 checks green on 2424e78). A fresh read-only inspect on main 11c2645 (run 49673464670, job 153003487504, mutation false) read READY with no problems on RevisionId 04dfb66d-ca30-46b8-840a-b15a4e71fbee, configuration 1b2a948c..., 52 variables, change sha256 5aea57c4...: the values the plan's inspect 49669505619 recorded. Apply run 49673578343 (job 153003889909, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49673578343 (acquired 2026-12-15T23:25:47.320Z), receipt MAC 27585d794e0dee664967da5adf244bae80dc32ccba1de99f3af1df35db5e3b21 consumed, the same RevisionId re-read immediately before the write, update RevisionId e5f31b61-8ade-438f-9064-6b0be0879727 while the update was still in progress. Verify step VERIFIED (53 variables: 52 + 1 set; the key reads live \"true\", already_accepted), RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08, configuration ce5d2497.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. With the flag on, a check whose last required endorsement is signed moves to approved_for_deposit (stage ready_for_deposit), for every company on staging; the loss-draft, ineligible-status, official-rear and branch-deposit holds still apply, and the flag itself deposits nothing and pays nothing. It does not move a check that finished signing while the flag was off. Reported by the owner, not read for this record: staging cannot move real money by design (email in sink mode, sandbox provider), and the owner does not want that changed. The staging acceptance is that a newly signed check advances and the automatic deposit job picks it up; it has not happened yet. Not verified by this record: no read-back outside the run's own verify step; no check was read (the runs print variable names and hashes, not values or rows), so that a signed check advances with the flag on is not shown here; the owner's check on staging was not read (the owner says nobody has signed it); the automatic deposit schedule, its companies and any run of the job were not read; the email mode and the provider mode were not read. Production is not touched. Rollback: a plan with from and to swapped (a fully signed check is left unmoved again from the next request; a check already advanced stays where it is).",
-        "applied_change": {
-          "set": {
-            "AWS_ENDORSEMENT_AUTO_ADVANCE": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49669505619",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49669505619",
+            "main_commit": "4cbf37bc8410c943a259fda29e9c631d41542d32",
+            "live_code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+            "live_revision_id": "04dfb66d-ca30-46b8-840a-b15a4e71fbee",
+            "live_configuration_sha256": "1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267",
+            "live_variable_count": 52,
+            "notes": "Owner, 2026-12-15: \"I created a new check and sent it out in staging. Check that it works\", and \"Yes\" when asked whether to open this plan. The owner approved merging this plan and gave the apply phrase for it on 2026-12-15 (\"Yes merge it when green, APPLY API CONFIGURATION TO STAGING\"): this plan is planning only and the apply waits for this plan to merge and a fresh READY inspect. Why: applyAutoAdvanceIfEligible (aws/functions/api/check-endorsement.mjs) returns a fully signed check unmoved unless endorsementAutoAdvanceEnabled() (endorsement-parity.mjs) is true, and the key is absent on staging. The live automatic deposit job selects checks with status approved_for_deposit or stage ready_for_deposit, the states this advance writes, so it does not see a check that finished signing while the flag is off. What the flag does: when the last required endorsement of a check is signed (finalizeEndorsementState, after the official endorsed rear image is composed or reused), the check is moved to status approved_for_deposit, deposit_recommendation ready_for_deposit and stage ready_for_deposit, with an all_endorsements_complete audit row; a check whose deposit recommendation is branch_deposit_recommended goes to branch_deposit_required instead. This is a Lambda-wide flag: it applies to every company on staging, not only the one the automatic deposit schedule lists. The holds still apply with the flag on: an active loss draft (status loss_draft_required or stage loss_draft) is held (held_loss_draft); a check that is deposited, voided, returned, cancelled, funds_released or disbursed_externally, or has deposited_at set, is skipped (skipped_ineligible); a check without the official endorsed rear image is not advanced (blocked_official_rear_missing); the update itself excludes deposited, voided and loss-draft rows. A rejected endorsement returns the check to needs_review before the flag is read: that path does not depend on this flag. It deposits nothing and pays nothing by itself: check-endorsement.mjs calls no provider. What follows on staging is what already reads those states: the Ready for Deposit queue for every company, and the automatic deposit job (AWS_AUTO_DEPOSIT_ENABLED is among the live names) for the companies its schedule lists, under that job's own conditions (company opt-in, per-check authenticator code, at most one per run). endorsementAutoAdvanceEnabled reads the value trimmed and lower-cased and compares it with true; the plan sets exactly true. The key is not credential-like: it is a flag. ops/production-check-endorsement-state-inspect.md says the same of it (when it is not true, nothing advances) and that its database inspect does not read it. The flag acts only when an endorsement is finalized: turning it on does not move a check that finished signing while the flag was off; such a check advances only if its endorsements are finalized again. Inspect run 49669505619 (job 152989529225, main 4cbf37b, read-only, mutation false) read PENDING_PLAN with 52 live variable names and this key not among them, so from is null (AWS_ENDORSEMENT_RESEND_ENABLED, AWS_AUTO_DEPOSIT_ENABLED and AWS_AUTO_PAYOUT_ENABLED are among them, by name only). CodeSha256 8C9LpSkU..., RevisionId 04dfb66d-ca30-46b8-840a-b15a4e71fbee and configuration 1b2a948c... are the values the previous section's apply 49661153022 left: nothing moved in between. The live package was built from ddea20f, and aws/functions/api does not differ between ddea20f and 4cbf37b. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; the owner's check on staging was not read (its status, its endorsements, whether it is fully signed, its company); which checks on staging would advance at their next finalized endorsement was not read; the automatic deposit schedule and its companies were not read. Production is not touched. Rollback: a plan with from and to swapped (a fully signed check is left unmoved again from the next request; a check already advanced stays where it is). The previous section (automatic payout flag on, inspect 49651649489, apply 49661153022) is history[9], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49673578343",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49673578343",
+            "main_commit": "11c26450f0e155033a2a863a44439036d582c005",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "5aea57c4f08f1a3280fd81ad894bac2d31eea56469b25552b5a58c940d81152f",
+            "revision_id_before": "04dfb66d-ca30-46b8-840a-b15a4e71fbee",
+            "revision_id_after": "1b412dcd-d60f-43bf-ae1a-103c21122c08",
+            "configuration_sha256_before": "1b2a948c65ee3df75adea74055b4106ccf00d5813ca3eaa1311c828304398267",
+            "configuration_sha256_after": "ce5d249748afa279f412294ef630a1c927ee225bfe36f292f1578a052b6b552b",
+            "applied_at": "2026-12-15T23:25:49.459Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "8C9LpSkUAqae13PZaQM8n6TjXl0Zlthx6VGXRAyxrQM=",
+            "state": "VERIFIED",
+            "notes": "Owner, 2026-12-15: \"Yes\" when asked whether to open the plan, and \"Yes merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2461 merged as 11c2645 with 9 of 9 checks green on 2424e78). A fresh read-only inspect on main 11c2645 (run 49673464670, job 153003487504, mutation false) read READY with no problems on RevisionId 04dfb66d-ca30-46b8-840a-b15a4e71fbee, configuration 1b2a948c..., 52 variables, change sha256 5aea57c4...: the values the plan's inspect 49669505619 recorded. Apply run 49673578343 (job 153003889909, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49673578343 (acquired 2026-12-15T23:25:47.320Z), receipt MAC 27585d794e0dee664967da5adf244bae80dc32ccba1de99f3af1df35db5e3b21 consumed, the same RevisionId re-read immediately before the write, update RevisionId e5f31b61-8ade-438f-9064-6b0be0879727 while the update was still in progress. Verify step VERIFIED (53 variables: 52 + 1 set; the key reads live \"true\", already_accepted), RevisionId 1b412dcd-d60f-43bf-ae1a-103c21122c08, configuration ce5d2497.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. With the flag on, a check whose last required endorsement is signed moves to approved_for_deposit (stage ready_for_deposit), for every company on staging; the loss-draft, ineligible-status, official-rear and branch-deposit holds still apply, and the flag itself deposits nothing and pays nothing. It does not move a check that finished signing while the flag was off. Reported by the owner, not read for this record: staging cannot move real money by design (email in sink mode, sandbox provider), and the owner does not want that changed. The staging acceptance is that a newly signed check advances and the automatic deposit job picks it up; it has not happened yet. Not verified by this record: no read-back outside the run's own verify step; no check was read (the runs print variable names and hashes, not values or rows), so that a signed check advances with the flag on is not shown here; the owner's check on staging was not read (the owner says nobody has signed it); the automatic deposit schedule, its companies and any run of the job were not read; the email mode and the provider mode were not read. Production is not touched. Rollback: a plan with from and to swapped (a fully signed check is left unmoved again from the next request; a check already advanced stays where it is).",
+            "applied_change": {
+              "set": {
+                "AWS_ENDORSEMENT_AUTO_ADVANCE": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
