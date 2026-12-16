@@ -27,6 +27,13 @@ npx -y --package @moovio/sdk@26.10.2 -- mcp start --help
 3. Start Claude Code in this repo and approve the `moov` server when asked. Check it with `/mcp`.
 4. Ask Claude: "Ping Moov" or "List my Moov accounts".
 
+## Claude Code on the web (cloud sessions)
+
+The keys are saved as a network secret for `api.moov.io` on the ChecksOps cloud environment.
+The proxy adds them to each request, so leave `MOOV_PUBLIC_KEY` / `MOOV_SECRET_KEY` unset there:
+`.mcp.json` then sends the placeholder `proxy-injected`, and `NODE_USE_ENV_PROXY=1` makes Node
+use the proxy.
+
 ## Claude Desktop
 
 Add the same server to `claude_desktop_config.json`, with the keys typed in place of the
