@@ -80,7 +80,7 @@ money.
 append-only), both applied to production on 2026-10-21. The turn-on rests on both. SQL 194's fee columns are
 prerequisites of the file (columns), not an engine predecessor.
 
-**Status:** applied in staging (wave 88, 2026-12-15, apply run 49583948109); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `f445cc3a-59ca-497b-a544-f646311c351d`, 2026-12-16) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 88, 2026-12-15, apply run 49583948109); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `f445cc3a-59ca-497b-a544-f646311c351d`, 2026-12-16) by the owner-approved pin change; applied to production (2026-12-16); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-15).** Run 49578297310 (main `543d6742`, after executor inspect run 49576447649, which read
 the live executor `Eduyi5tTvCgZ7sqYHgsloEJPrAWVlKVISx4QpAkyLkY=` without main's package (it adds only
@@ -117,6 +117,40 @@ the derived pre-state and staging's pre-state. The one-shot's `--phase inspect` 
 the pre-pin read is the tool's own `--inspect` (step 2 below), as for SQL 193, SQL 194 and SQL 195. Recorded in the
 production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the
 owner-approved pin change ("Then start SQL 196 in production").
+
+**Production apply (2026-12-16).** After the pin change (#2470, merged to main as `0ad6c8ab`), transfer run 49702077088
+(`sql53-temporary-transfer.yml`) staged main `0ad6c8ab` (tarball sha256
+`9aa2b271ba84a15880550826fcdcf5fb59aa902847fed18914ca2eee92ff13ab`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Merge the SQL 196 pin and apply it" (passed verbatim as the
+approval statement, `--approval-scope sql196`, workstream `prod-sql196-check-auto-payouts-20261216`). Runner: started for
+the run (StartInstances about 02:33:10Z, SSM Online by 02:33:39Z) and stopped afterwards (StopInstances 02:35:55Z, read as
+stopped at 02:36:11Z).
+
+One-shot `--phase inspect` (SSM `7263c19b-c54d-4272-aef1-d3d47dc8acdf`, one-shot run
+`e5e40193-f0fe-4f40-9106-87350b15a73e`, the same commit and tarball): live `3736eaae…` matching the expected pre-state,
+`precondition_failures` `[]`, contracts 4/4, 6/6 and 45/45; nothing written. One-shot `--phase apply` (SSM
+`2e6354f2-b760-40ab-bbc4-cc423dfb33a2`, 2026-12-16T02:34:38Z to 02:34:51Z, Success, run
+`e6b2e0be-1d69-4c8b-a00f-40b394269e1c`, one_use_id `sql196-prod-fd0ad755-7ac1-4529-91fe-281d79c4f017`): all 11 steps ok;
+its inspect step read live `3736eaae…` (`live_matches_expected` true, `precondition_failures` `[]`, predecessors `sql97`
+and `sql106` applied); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok;
+receipt `3736eaae…` → `7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa` (intended), result `applied`;
+post-apply inspect `already_applied` true, `precondition_failures` `[]`, the table `check_auto_payouts` (RLS on), its
+policy and the five functions intended (`aws_set_check_auto_payout` and `aws_check_auto_payout` EXECUTE
+`authenticated`, `checksops` and the owner; `aws_auto_payouts_claim` and `aws_auto_payout_finish` `checksops` and the
+owner; `aws_check_auto_payout_shares` the owner only). No separate read-only `--inspect` was run afterwards.
+
+The command printed three lines of its own (the two s3 downloads, `sha256sum -c` OK) and then the one-shot's whole JSON
+output. The SSM agent's own copy of that stdout on the runner (32969 bytes, sha256
+`ececef91749bce3a6cf26e95fbe1cd68d9c381c99ab09ce2f1db4ac2b0a219d7`; top-level `ok` true, `errors` `[]`,
+`manifest_deleted` true) was read back by the read-only SSM `41d208c1-f888-481e-8dc5-dc9ad740a9f2` (the SSM output itself
+is cut at 24,000 characters) and decoded to the same size and sha256. The pin's `applied` is `details.applied` unchanged
+(sha256 `65406ac948651edcc62448d68ea4a7285c36e23d22db9dbb147b808611fcc095` of its compact JSON), with `source_staged_by`,
+the three SSM command ids, `steps`, `manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an
+`operator_note` added. `execute` is false again. No money moved: nothing calls the new functions yet. The check automatic
+payout API route and the automatic payout job are not deployed to production, and the job's switches
+(`AWS_AUTO_PAYOUT_ENABLED`, `AWS_AUTO_PAYOUT_DRY_RUN_ENABLED`) and its schedule stay off there; this apply changed the
+database only. Not verified: the owner had not reported a production acceptance when this was recorded. This record does
+not change the overlay plan's `sql_prerequisites`.
 
 ## Fingerprint
 
