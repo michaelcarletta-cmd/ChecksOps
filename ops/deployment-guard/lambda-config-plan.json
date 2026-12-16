@@ -480,17 +480,8 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "planned",
-      "set": {
-        "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
-          "from": null,
-          "to": "true"
-        },
-        "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "49789450235",
@@ -950,7 +941,40 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49792465608",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49792465608",
+        "main_commit": "f342bc8498b05ccd0aefaaf3c5d13cfca83417ef",
+        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2476",
+        "change_sha256": "be30c497642ef92f19a4e21f8367bcc767e6a80fd7cc367a09df2e098c9782bc",
+        "revision_id_before": "890b9f97-59c2-4489-9cbf-2e4a0103fba8",
+        "revision_id_after": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
+        "configuration_sha256_before": "fa539bae66916e55d88744046c73120603e17e6df255037f2804f593a326962f",
+        "configuration_sha256_after": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
+        "applied_at": "2026-12-16T12:06:09.113Z",
+        "smoke": [
+          "/health",
+          "/db-health"
+        ],
+        "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+        "state": "VERIFIED",
+        "notes": "Owner approval: \"Yes, prepare both PRs and merge when green\" (#2476 merged as f342bc849 on green CI) and \"APPLY API CONFIGURATION TO PRODUCTION\". Pre-apply inspect 49792306364 (job 153402754884) on main f342bc849: state READY, RevisionId 890b9f97, configuration fa539bae, 55 variables, change sha256 be30c497, 2 changes, 0 problems. Apply run 49792465608: the run re-read the same RevisionId immediately before the write; verify VERIFIED with 57 variables; CodeSha256 unchanged; smoke /health and /db-health 200. The staging acceptance reference passed to the run is the merged plan PR #2476, which names the staging applies of the same two keys (49445452196 and 49611429093, both VERIFIED). Read-back after the apply (boto3 GetFunctionConfiguration, read-only): AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED \"true\", AWS_AUTO_PAYOUT_DRY_RUN_ENABLED \"true\", AWS_ENDORSEMENT_AUTO_ADVANCE \"true\" (unchanged), AWS_AUTO_DEPOSIT_ENABLED and AWS_AUTO_PAYOUT_ENABLED absent, 57 variables, RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc, LastUpdateStatus Successful. Not verified by this record: the first scheduled practice runs' answers (auto-payout dry run every 30 minutes from 12:30 UTC, auto-deposit dry run at 9:30 New York). Rollback: a plan with from and to swapped (both jobs answer disabled again at once; no data changes).",
+        "applied_change": {
+          "set": {
+            "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
+              "from": null,
+              "to": "true"
+            },
+            "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     }
   }
 }
