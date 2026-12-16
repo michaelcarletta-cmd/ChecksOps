@@ -5886,11 +5886,18 @@ test('the production plan section accepts inspect run 49693064485: the robot cod
   }
   for (const name of ['email-templates.mjs', 'index.mjs', 'auto-deposit-dry-run.mjs', 'auto-deposit.mjs', 'auto-payout-dry-run.mjs', 'auto-payout.mjs', 'endorsement-reminder-sender.mjs']) assert.equal(overlay.members[name], undefined, name);
   assert.ok(overlay.do_not_overlay.includes('index.mjs'));
-  // SQL prerequisites as the notes give them: 193, 194 and 195 carry a production applied record, 196 does not.
-  for (const [pin, applied] of [['sql193-endorsement-daily-reminders', '2026-12-14'], ['sql194-review-fees-link-days-email-message', '2026-12-14'], ['sql195-tenant-auto-deposit-optin', '2026-12-15'], ['sql196-check-auto-payouts', null]]) {
+  // SQL prerequisites as the notes give them: 193, 194 and 195 carry a production applied record, 196 did not when
+  // inspect run 49693064485 read production (2026-12-16). SQL 196's pin moves on through its own guarded steps (pin,
+  // apply, record), so its row is held only to that moment: no applied record dated before the inspect.
+  for (const [pin, applied] of [['sql193-endorsement-daily-reminders', '2026-12-14'], ['sql194-review-fees-link-days-email-message', '2026-12-14'], ['sql195-tenant-auto-deposit-optin', '2026-12-15']]) {
     const row = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, `ops/deployment-guard/${pin}-production-apply.json`), 'utf8'));
     assert.equal(row.execute, false, pin);
     assert.equal(row.applied?.date ?? null, applied, pin);
+  }
+  {
+    const row = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/sql196-check-auto-payouts-production-apply.json'), 'utf8'));
+    const appliedDate = row.applied?.date ?? null;
+    assert.ok(appliedDate === null || appliedDate >= '2026-12-16', `sql196 applied ${appliedDate}`);
   }
   // The switches the notes name are the ones the code reads, and production's configuration plan has never set them.
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
