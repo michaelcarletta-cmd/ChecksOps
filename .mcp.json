@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "moov": {
+      "command": "npx",
+      "args": [
+        "-y", "--package", "@moovio/sdk@26.10.2",
+        "--",
+        "mcp", "start",
+        "--username", "${MOOV_PUBLIC_KEY}",
+        "--password", "${MOOV_SECRET_KEY}",
+        "--tool", "ping-ping",
+        "--tool", "accounts-list",
+        "--tool", "accounts-get",
+        "--tool", "bank-accounts-list",
+        "--tool", "bank-accounts-get",
+        "--tool", "payment-methods-list",
+        "--tool", "payment-methods-get",
+        "--tool", "transfers-list",
+        "--tool", "transfers-get",
+        "--tool", "wallets-list",
+        "--tool", "wallets-get",
+        "--tool", "wallet-transactions-list",
+        "--tool", "wallet-transactions-get"
+      ]
+    }
+  }
+}
