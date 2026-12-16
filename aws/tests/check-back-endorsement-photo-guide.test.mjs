@@ -320,21 +320,19 @@ test('on a phone the box is placed in a second step, with buttons as a backup fo
   assert.match(cropper, /className=\{`relative w-full touch-none select-none rounded-md bg-muted\/30 p-6 \$\{PLACE_CHROME\}`\}/);
   assert.match(cropper, /const PHONE_FULL_SCREEN = "max-sm:w-full max-sm:max-w-none max-sm:max-h-\[100dvh\]/);
   assert.match(cropper, /<DialogContent className=\{`max-w-3xl max-h-\[95vh\] overflow-y-auto \$\{twoStep \? PHONE_FULL_SCREEN : ""\}`\}>/);
-  // The buttons: four arrows, Smaller, Bigger and Reset, each at least 44 px, all through the shared limits.
+  // The buttons: Smaller, Bigger and Reset, each at least 44 px, all through the shared limits. No arrows: the box is
+  // dragged (owner 2026-12-16, "remove the arrows since we can drag and drop").
   const buttons = cropper.slice(cropper.indexOf('data-endorsement-guide-buttons'), cropper.indexOf('Low resolution'));
+  assert.doesNotMatch(buttons, /nudgeBox|Arrow(Left|Right|Up|Down)/);
+  assert.doesNotMatch(cropper, /nudgeBox|ArrowLeft|ArrowRight|ArrowUp|ArrowDown/);
   for (const call of [
-    'nudgeBox(-ENDORSEMENT_GUIDE_NUDGE_STEP, 0)',
-    'nudgeBox(0, -ENDORSEMENT_GUIDE_NUDGE_STEP)',
-    'nudgeBox(0, ENDORSEMENT_GUIDE_NUDGE_STEP)',
-    'nudgeBox(ENDORSEMENT_GUIDE_NUDGE_STEP, 0)',
     'scaleBox(1 / ENDORSEMENT_GUIDE_SCALE_STEP)',
     'scaleBox(ENDORSEMENT_GUIDE_SCALE_STEP)',
     'setMovedGuideBox(DEFAULT_TALL_ENDORSEMENT_BOX)',
   ]) assert.ok(buttons.includes(`onClick={() => ${call}}`), call);
-  assert.equal((buttons.match(/className=\{GUIDE_BUTTON\}/g) || []).length, 7);
+  assert.equal((buttons.match(/className=\{GUIDE_BUTTON\}/g) || []).length, 3);
   assert.match(cropper, /const GUIDE_BUTTON = "h-11 min-w-11 /);
   for (const word of ['Smaller', 'Bigger', 'Reset']) assert.ok(buttons.includes(`>${word}</span>`), word);
-  assert.match(cropper, /const nudgeBox = \(dx: number, dy: number\) => setMovedGuideBox\(\(box\) => endorsementGuideBoxNudged\(box, dx, dy\)\);/);
   assert.match(cropper, /const scaleBox = \(factor: number\) => setMovedGuideBox\(\(box\) => endorsementGuideBoxScaled\(box, factor\)\);/);
   // What is saved does not change: the cropped file and the box as fractions of the cropped photo.
   assert.match(cropper, /if \(guideMovable\) onConfirm\(cropped, \{ endorsementBox: movedGuideBox \}\);\s*else onConfirm\(cropped\);/);
