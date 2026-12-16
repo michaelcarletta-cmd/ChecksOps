@@ -480,18 +480,27 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
-      "set": {},
+      "status": "planned",
+      "set": {
+        "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
+          "from": null,
+          "to": "true"
+        },
+        "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "48602243307",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48602243307",
-        "main_commit": "56e128d47b650903350f881389a8d0b2c3b999da",
-        "live_code_sha256": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
-        "live_revision_id": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
-        "live_configuration_sha256": "06c270a22571cfb52904e7065ba22e3ac8418e8417a76bb860205557a2c0dc75",
-        "live_variable_count": 53,
-        "notes": "Owner, 2026-12-10, after one webhook delivery was proven on staging (smoke run 48578543922; owner: \"Requests are there\"): \"Production signing secret, its read permission, the enable flag and the schedule, the same four steps we did on staging\". The fifteenth production rebuild (apply 48590589163) put the sender live but off; the production signing secret exists (owner: \"Create production secret\") and the production API role may read it since PutRolePolicy 746273f7-3558-49e4-a608-2e0e3018fdac (#2332, record #2333; owner: \"Policy applied\"). partner-webhook-sender.mjs answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is the string \"true\" (partnerWebhookSenderEnabled), and reads its signing key from the secret AWS_PARTNER_WEBHOOK_ENVIRONMENT names (partnerWebhookSecretId: \"production\" is checksops/production/partner-webhook-signing). Neither key is credential-like: one is a flag, the other an environment name. Inspect run 48602243307 (job 149351619080, main 56e128d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and neither key among them (a read-only GetFunctionConfiguration by the operator the same day listed no variable name containing PARTNER), so both from values are null; the live package is the fifteenth production rebuild's own (CodeSha256 2Xaxxhjo..., RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5), configuration 06c270a2.... The run's public production smoke answered 200 ok for /health and /db-health. Staging acceptance: the green staging apply of the same two keys, run 48415859001 (VERIFIED), after which a webhook was delivered from staging. With both keys set the sender still sends nothing by itself: nothing invokes /scheduled/partner-webhook-send until a production schedule exists, and an HTTP request cannot produce the scheduler's event. What does change at once: the platform owner's webhook_secret action can derive a connection's signing secret in production. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference the staging apply run above, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Rollback: a plan with from and to swapped. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no webhook has been sent from production. The previous section (push sender on, inspect 47242806462, apply 47245047934) is history[8], verbatim."
+        "run_id": "49789450235",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49789450235",
+        "main_commit": "075677e8e923f3e35576bd30c66424d504d4d943",
+        "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+        "live_revision_id": "890b9f97-59c2-4489-9cbf-2e4a0103fba8",
+        "live_configuration_sha256": "fa539bae66916e55d88744046c73120603e17e6df255037f2804f593a326962f",
+        "live_variable_count": 55,
+        "notes": "Owner, 2026-12-16: \"Then start turning on the robot in production\", \"CREATE AUTO DEPOSIT DRY RUN SCHEDULE IN PRODUCTION\" and \"CREATE AUTO PAYOUT DRY RUN SCHEDULE IN PRODUCTION\", then \"Yes, prepare both PRs and merge when green\". This is step 4 (the flag) of the ## Production section of ops/auto-deposit-dry-run-schedule.md and ops/auto-payout-dry-run-schedule.md, for both practice-run jobs in one plan. The sixteenth production rebuild (apply 49696437587) put auto-deposit-dry-run.mjs and auto-payout-dry-run.mjs live but off, and the guarded production schedule creates made their schedules: auto-deposit dry run run 49788637421 (VERIFIED, cron(30 9 * * ? *) New York) and auto-payout dry run run 49789135425 (VERIFIED, cron(0/30 * * * ? *)), each for the two tenants and the platform-owner actor read by the schedule ids inspect (SSM 3a0be570-143e-4306-9cfc-05cf76a9a22a, main 075677e8e; the ids are run inputs and are not committed). auto-deposit-dry-run.mjs answers auto_deposit_dry_run_disabled unless AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED is \"true\" (trimmed and lower-cased); auto-payout-dry-run.mjs answers auto_payout_dry_run_disabled unless AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is exactly \"true\". Neither key is credential-like: both are flags. Both jobs are read-only: one READ ONLY transaction, always rolled back, no provider call, no write; they report which checks an automatic deposit or payout would act on and why the rest are skipped. They deposit nothing and pay nothing. Inspect run 49789450235 (job 153392979466, main 075677e8e, read-only, mutation false) read PENDING_PLAN with 55 live variable names, neither key among them, so both from values are null; the live package is the sixteenth rebuild's own (CodeSha256 eeAS+XMV..., RevisionId 890b9f97-59c2-4489-9cbf-2e4a0103fba8, the after values its apply printed). AWS_ENDORSEMENT_AUTO_ADVANCE is among the live names and is not changed by this plan: the owner said \"Keep auto advance on\" (2026-12-16) for production, where it was already set before this plan (read with AWS_ENDORSEMENT_RESEND_ENABLED true and AWS_ENDORSEMENT_RESEND_ALLOW_ANY_RECIPIENT false on 2026-12-16). Staging acceptance: the staging applies of the same two keys, AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED run 49445452196 and AWS_AUTO_PAYOUT_DRY_RUN_ENABLED run 49611429093 (both VERIFIED, staging history[6] and history[7]). The previous production section (the partner webhook sender flags, inspect 48602243307, apply 48606344958) moved to history[9] verbatim. Planning only until applied: the apply waits for the owner's phrase APPLY API CONFIGURATION TO PRODUCTION after this plan is merged, and a pre-apply inspect on the merged main. After the apply, the first scheduled runs are the production practice runs: their answers are read and every tenant_id in them checked against the two scheduled tenants before the live jobs' flags. Not verified by this plan: the practice runs' answers. Rollback: a plan with from and to swapped (both jobs answer disabled again at once; no data changes)."
       },
       "history": [
         {
@@ -895,41 +904,53 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "48606344958",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48606344958",
-        "main_commit": "e39b04b18ec1649994edcdc6e252b66aa0de65b0",
-        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48415859001",
-        "change_sha256": "95cbd9cb5a6fcae82ad4e5a64771ab893e40cb03a7d1f440dbb88a6a0e8c1dc4",
-        "revision_id_before": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
-        "revision_id_after": "0cf485ad-ce49-44f5-9eba-180ce41259ff",
-        "configuration_sha256_before": "06c270a22571cfb52904e7065ba22e3ac8418e8417a76bb860205557a2c0dc75",
-        "configuration_sha256_after": "0fcb992ba1f355aafc0cbfe411b2575776fdaa2f0470414ebddc98c8cc33d268",
-        "applied_at": "2026-12-10T17:37:31.844Z",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "code_sha256": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
-        "state": "VERIFIED",
-        "notes": "Owner approval, 2026-12-10: \"Merge 2335\" (#2335 merged as e39b04b with 8 of 8 checks green on 4373eec), then the exact phrase \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main e39b04b (run 48605979801, job 149364942368, mutation false) read READY on RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5, configuration 06c270a2..., 53 variables. Apply run 48606344958 (job 149366238660, every step success) preflight read READY on the same RevisionId and configuration, change sha256 95cbd9cb..., lease acquired 2026-12-10T17:37:30.485Z, receipt MAC 4a5f82da637689b800e228c2665c99d71b8ad6008ab299828035f43aedd4603d consumed, the same RevisionId re-read immediately before the write, update RevisionId 0e683315-5b4d-407c-b805-f9cfe6eb8411. Verify step VERIFIED (55 variables: 53 + 2 set; both keys already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, the two listed keys only): AWS_PARTNER_WEBHOOK_ENVIRONMENT \"production\", AWS_PARTNER_WEBHOOK_SENDER_ENABLED \"true\", 55 variables, RevisionId 0cf485ad-ce49-44f5-9eba-180ce41259ff, LastUpdateStatus Successful. Not verified by this record: the sender has not been invoked in production, no webhook has been sent from it, and no production schedule exists, so nothing calls /scheduled/partner-webhook-send yet; webhook_secret has not been called in production. Rollback: a plan with from and to swapped (the sender answers 403 partner_webhook_sender_disabled again at once; no data changes).",
-        "applied_change": {
-          "set": {
-            "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
-              "from": null,
-              "to": "production"
-            },
-            "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "48602243307",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48602243307",
+            "main_commit": "56e128d47b650903350f881389a8d0b2c3b999da",
+            "live_code_sha256": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
+            "live_revision_id": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
+            "live_configuration_sha256": "06c270a22571cfb52904e7065ba22e3ac8418e8417a76bb860205557a2c0dc75",
+            "live_variable_count": 53,
+            "notes": "Owner, 2026-12-10, after one webhook delivery was proven on staging (smoke run 48578543922; owner: \"Requests are there\"): \"Production signing secret, its read permission, the enable flag and the schedule, the same four steps we did on staging\". The fifteenth production rebuild (apply 48590589163) put the sender live but off; the production signing secret exists (owner: \"Create production secret\") and the production API role may read it since PutRolePolicy 746273f7-3558-49e4-a608-2e0e3018fdac (#2332, record #2333; owner: \"Policy applied\"). partner-webhook-sender.mjs answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is the string \"true\" (partnerWebhookSenderEnabled), and reads its signing key from the secret AWS_PARTNER_WEBHOOK_ENVIRONMENT names (partnerWebhookSecretId: \"production\" is checksops/production/partner-webhook-signing). Neither key is credential-like: one is a flag, the other an environment name. Inspect run 48602243307 (job 149351619080, main 56e128d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and neither key among them (a read-only GetFunctionConfiguration by the operator the same day listed no variable name containing PARTNER), so both from values are null; the live package is the fifteenth production rebuild's own (CodeSha256 2Xaxxhjo..., RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5), configuration 06c270a2.... The run's public production smoke answered 200 ok for /health and /db-health. Staging acceptance: the green staging apply of the same two keys, run 48415859001 (VERIFIED), after which a webhook was delivered from staging. With both keys set the sender still sends nothing by itself: nothing invokes /scheduled/partner-webhook-send until a production schedule exists, and an HTTP request cannot produce the scheduler's event. What does change at once: the platform owner's webhook_secret action can derive a connection's signing secret in production. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference the staging apply run above, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Rollback: a plan with from and to swapped. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no webhook has been sent from production. The previous section (push sender on, inspect 47242806462, apply 47245047934) is history[8], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "48606344958",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48606344958",
+            "main_commit": "e39b04b18ec1649994edcdc6e252b66aa0de65b0",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48415859001",
+            "change_sha256": "95cbd9cb5a6fcae82ad4e5a64771ab893e40cb03a7d1f440dbb88a6a0e8c1dc4",
+            "revision_id_before": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
+            "revision_id_after": "0cf485ad-ce49-44f5-9eba-180ce41259ff",
+            "configuration_sha256_before": "06c270a22571cfb52904e7065ba22e3ac8418e8417a76bb860205557a2c0dc75",
+            "configuration_sha256_after": "0fcb992ba1f355aafc0cbfe411b2575776fdaa2f0470414ebddc98c8cc33d268",
+            "applied_at": "2026-12-10T17:37:31.844Z",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "code_sha256": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
+            "state": "VERIFIED",
+            "notes": "Owner approval, 2026-12-10: \"Merge 2335\" (#2335 merged as e39b04b with 8 of 8 checks green on 4373eec), then the exact phrase \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main e39b04b (run 48605979801, job 149364942368, mutation false) read READY on RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5, configuration 06c270a2..., 53 variables. Apply run 48606344958 (job 149366238660, every step success) preflight read READY on the same RevisionId and configuration, change sha256 95cbd9cb..., lease acquired 2026-12-10T17:37:30.485Z, receipt MAC 4a5f82da637689b800e228c2665c99d71b8ad6008ab299828035f43aedd4603d consumed, the same RevisionId re-read immediately before the write, update RevisionId 0e683315-5b4d-407c-b805-f9cfe6eb8411. Verify step VERIFIED (55 variables: 53 + 2 set; both keys already_accepted). CodeSha256 unchanged. Smoke /health and /db-health 200. Read-back after the apply (boto3 GetFunctionConfiguration, the two listed keys only): AWS_PARTNER_WEBHOOK_ENVIRONMENT \"production\", AWS_PARTNER_WEBHOOK_SENDER_ENABLED \"true\", 55 variables, RevisionId 0cf485ad-ce49-44f5-9eba-180ce41259ff, LastUpdateStatus Successful. Not verified by this record: the sender has not been invoked in production, no webhook has been sent from it, and no production schedule exists, so nothing calls /scheduled/partner-webhook-send yet; webhook_secret has not been called in production. Rollback: a plan with from and to swapped (the sender answers 403 partner_webhook_sender_disabled again at once; no data changes).",
+            "applied_change": {
+              "set": {
+                "AWS_PARTNER_WEBHOOK_ENVIRONMENT": {
+                  "from": null,
+                  "to": "production"
+                },
+                "AWS_PARTNER_WEBHOOK_SENDER_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     }
   }
 }
