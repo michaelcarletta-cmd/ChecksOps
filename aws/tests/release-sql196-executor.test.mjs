@@ -5,7 +5,7 @@
  * stakeholder the share set on the check; a check is paid at most once. release-sql90-97-executor.test.mjs runs what
  * every release key shares (SQL 196 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 88) from staging read-live run 49578297310, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); predecessors SQL 97
+ *   - the pin: staging-authorized (wave 88) from staging read-live run 49578297310, code-derived, selectable, packed, in step with the applied and retired production pin; predecessors SQL 97
  *     and SQL 106, nothing supersedes or refuses after it; the expected pre-state is the derived absent state;
  *   - the file and spec: one new table (RLS on, one SELECT policy, SELECT only for checksops and authenticated), five
  *     new SECURITY DEFINER functions (search_path public, row_security off; the job's two for checksops only, the shares
@@ -174,7 +174,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 196 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); predecessors SQL 97 and SQL 106; the derived absent pre-state', () => {
+test('pin: SQL 196 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; predecessors SQL 97 and SQL 106; the derived absent pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -204,7 +204,7 @@ test('pin: SQL 196 staging-authorized from its read-live, code-derived, selectab
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, {})}\n\`\`\``));
-  assert.ok(runbook.includes("**Status:** applied in staging (wave 88, 2026-12-15, apply run 49583948109); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `f445cc3a-59ca-497b-a544-f646311c351d`, 2026-12-16) by the owner-approved pin change; not applied in production."));
+  assert.ok(runbook.includes("**Status:** applied in staging (wave 88, 2026-12-15, apply run 49583948109); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `f445cc3a-59ca-497b-a544-f646311c351d`, 2026-12-16) by the owner-approved pin change; applied to production (2026-12-16); the production pin is retired (`execute: false`)."));
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -242,13 +242,14 @@ test('pin: SQL 196 staging-authorized from its read-live, code-derived, selectab
   assert.equal(prod.migration, KEY);
   // Production pin execute-authorized (owner-approved pin change of 2026-12-16) on the staging apply. Its pre-state is
   // production's own (read-only inspect SSM f445cc3a): every object of the file absent, the same as the staging pin's.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-16 /);
+  // Then applied 2026-12-16 (the owner's "Merge the SQL 196 pin and apply it") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-16; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, PRE);
   assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
   assert.notEqual(prod.expected_live_definition_sha256, pin.intended_replacement_sha256);
-  assert.equal(prod.applied, undefined);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
   assert.equal(prod.intended_post_state.fingerprint, pin.intended_replacement_sha256);
   assert.equal(prod.staging_pin_commit, pin.commit);
