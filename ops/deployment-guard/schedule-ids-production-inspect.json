@@ -1,0 +1,17 @@
+{
+  "id": "schedule-ids-production-inspect",
+  "read_only": true,
+  "apply": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "tool": "scripts/deployment-guard/schedule-ids-production-inspect.mjs",
+  "runbook": "ops/production-schedule-ids-inspect.md",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "note": "Inspect-only configuration (no pin, no execute, no apply). Same production RDS and checksops_admin secret as ops/deployment-guard/mortgage-desk-access-production-inspect.json. The tool takes only --inspect and runs one BEGIN READ ONLY ... ROLLBACK of fixed SELECTs: the tenants whose name or legal business name (lower-cased, a-z0-9 only) starts with freedomadjustment or propertyprosconsulting, and the identity_accounts row of the SQL 137 platform-owner mailbox. It prints those tenant ids and that application_user_id, match counts, booleans and minute timestamps: no email, person name, amount or bank detail. The ids are inputs of the production schedule runs and are committed nowhere: a record of this inspect keeps the output sha256 and the match counts only.",
+  "production_inspect": {
+    "status": "pending"
+  }
+}
