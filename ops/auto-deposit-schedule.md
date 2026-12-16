@@ -2,7 +2,8 @@
 
 Nothing in this runbook has been run yet: no stack, role or schedule exists in staging, and the
 schedule has invoked nothing. This change only adds the template, the guarded workflow, its
-writer and tests. It is staging only: there is no production template, workflow or writer.
+writer and tests. The production template, workflow and writer are in `## Production` below; nothing has been
+created in production.
 
 ## What it does
 
@@ -145,6 +146,82 @@ Approval for one step never covers the next.
    staging acceptance is one check taken through it on purpose: an opted-in company, a member's
    code for that check, then the run's answer and the sandbox deposit it names.
 
+## Production
+
+Nothing in this section has been run yet: no stack, role or schedule exists in production, no
+deploy policy for it is attached, and `AWS_AUTO_DEPOSIT_ENABLED` is not set on
+`checksops-production-prep-api`.
+
+The same job in production, on `checksops-production-prep-api`. In production the deposit is real: the job takes the production Check Alt submit when production
+Check Alt execution is allowed, the same path the Deposit button takes there. With sandbox execution
+also on it answers `ambiguous_execution_mode` and submits nothing.
+The same order as staging, each step its own owner approval, and only after staging has been
+accepted:
+
+1. **SQL 195 applied in production** (the company opt-in, `public.aws_tenant_auto_deposit_optin`; record #2464).
+   Without it the job finds no company opted in.
+2. **A full-package rebuild of the production API Lambda** that carries `auto-deposit.mjs` and its
+   `index.mjs` route, through the guarded production Lambda path. The sixteenth production rebuild
+   (apply run 49696437587) carries both; the job ships off until its flag is set.
+3. **One-time IAM prerequisite (owner-approved, manual).** The deploy role
+   `ChecksOpsGitHubProductionLambdaOverlay` has no CloudFormation, IAM or Scheduler rights for this
+   stack. The account owner attaches `aws/production-lambda-overlay/policies/auto-deposit-schedule-policy.json` once, as its own
+   **customer-managed** policy named `ChecksOpsProductionAutoDepositScheduleDeploy` attached to that role (the
+   role's main policy and its other policies do not change). It is managed, not inline, for the
+   reason the staging auto payout policy is: on 2026-12-15 the staging role's inline policies
+   reached IAM's 10,240-character total and `put-role-policy` was refused with `LimitExceeded`.
+   The production role's inline total was not read for this change.
+
+   ```bash
+   aws iam create-policy \
+     --policy-name ChecksOpsProductionAutoDepositScheduleDeploy \
+     --policy-document file://aws/production-lambda-overlay/policies/auto-deposit-schedule-policy.json
+   aws iam attach-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionAutoDepositScheduleDeploy
+   ```
+
+   Scoped to `stack/checksops-production-auto-deposit-schedule/*`,
+   `role/checksops-production-auto-deposit-schedule` (PassRole only to `scheduler.amazonaws.com`)
+   and `schedule/default/checksops-production-auto-deposit`; no delete right. Until it is attached,
+   inspect fails with `AccessDenied` and nothing changes. Rollback:
+
+   ```bash
+   aws iam detach-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionAutoDepositScheduleDeploy
+   aws iam delete-policy \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionAutoDepositScheduleDeploy
+   ```
+4. **This stack.** Inspect through
+   `.github/workflows/guarded-production-auto-deposit-schedule.yml` (`mode: inspect`, production
+   environment): template `aws/production/auto-deposit-schedule.yaml`, sha256
+   `22e5a4b60d94fdd98af4fea4f7bb9d4bc6f714af2aa6955d6508751734b7966c`, pinned in
+   `scripts/deployment-guard/production-auto-deposit-schedule.mjs`. It reads the stack, the IAM role,
+   the schedule and `checksops-production-prep-api`. Then `mode: create` with `approved_commit`,
+   `expected_snapshot_sha256` from the inspect, `staging_acceptance_reference` (the staging run or
+   record PR that accepted the job: staging create run 49639336154 (main `c4e8610`, `CREATE AUTO DEPOSIT SCHEDULE IN STAGING`) and the
+   staging flag apply 49646007170 (record #2453)),
+   `actor_application_user_id` (production's platform-owner id), `tenant_ids` (the production
+   companies, read from production: they are given for the run and committed nowhere) and the
+   owner's words for this run:
+
+   `CREATE AUTO DEPOSIT SCHEDULE IN PRODUCTION`
+
+   The staging phrase is refused here, and this phrase by the staging workflow. The preflight
+   (`scripts/deployment-guard/github-production-auto-deposit-schedule.mjs`, read-only) takes the
+   `production-auto-deposit-schedule` lease and issues the receipt; the writer creates the stack behind
+   the production gate (`evaluateProductionGate`: the staging acceptance reference, the approval
+   recorded for this workstream and the same snapshot immediately before the write), the same way
+   as staging, and verify requires nothing else moved. Record PR after.
+5. **The flag**: `AWS_AUTO_DEPOSIT_ENABLED=true` on `checksops-production-prep-api`, through
+   `guarded-production-lambda-config.yml` (`ops/deployment-guard/lambda-config-plan.json`,
+   `APPLY API CONFIGURATION TO PRODUCTION`), as its own plan and approval. This is the step that starts real deposits: from the next run on, the job deposits every check
+   of the named companies that meets the conditions above, at most one per run. A check only reaches
+   the job once it is `approved_for_deposit` / `ready_for_deposit`, which is what
+   `AWS_ENDORSEMENT_AUTO_ADVANCE` (already on in production) writes when the last endorsement is
+   signed.
+
 ## Pause, resume, change, remove
 
 To pause, run the workflow with `mode: set-state`, `schedule_state: DISABLED` and the owner's
@@ -163,6 +240,11 @@ stack, and it cannot delete a stack: a different company list is a separate oper
 (removing the stack) followed by a new create, each with its own approval. Each Lambda code or
 configuration change moves the function's RevisionId, which is part of the snapshot, so every
 change starts from a fresh inspect.
+
+In production the same steps run through `guarded-production-auto-deposit-schedule.yml` with the
+owner's words `PAUSE AUTO DEPOSIT SCHEDULE IN PRODUCTION` or `RESUME AUTO DEPOSIT SCHEDULE IN PRODUCTION`,
+each after a fresh inspect and with a staging acceptance reference. Setting `AWS_AUTO_DEPOSIT_ENABLED` off
+on `checksops-production-prep-api` is the other kill switch there.
 
 ## Not verified by this change
 

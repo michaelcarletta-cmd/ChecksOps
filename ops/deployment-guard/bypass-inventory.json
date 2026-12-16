@@ -1089,6 +1089,54 @@
       "note": "Official production writer for the checksops-production-endorsement-reminders-schedule stack, run from guarded-production-endorsement-reminders-schedule.yml. Requires a production-endorsement-reminders-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
+      "path": "scripts/deployment-guard/github-production-auto-deposit-dry-run-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-deposit-dry-run-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-deposit-dry-run-schedule (the daily, read-only auto-deposit-dry-run job). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-deposit-dry-run-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-deposit-dry-run-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-deposit-dry-run-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-deposit-dry-run-schedule stack, run from guarded-production-auto-deposit-dry-run-schedule.yml. Requires a production-auto-deposit-dry-run-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-auto-payout-dry-run-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-payout-dry-run-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-payout-dry-run-schedule (the read-only auto-payout-dry-run job, every 30 minutes). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-payout-dry-run-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-payout-dry-run-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-payout-dry-run-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-payout-dry-run-schedule stack, run from guarded-production-auto-payout-dry-run-schedule.yml. Requires a production-auto-payout-dry-run-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-auto-deposit-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-deposit-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-deposit-schedule (the live auto-deposit job, every 10 minutes; it submits real check deposits through Check Alt in production). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-deposit-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-deposit-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-deposit-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-deposit-schedule stack, run from guarded-production-auto-deposit-schedule.yml. Requires a production-auto-deposit-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-auto-payout-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-payout-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-payout-schedule (the live auto-payout job, every 10 minutes at minute 5; it pays the stakeholders of cleared checks through the production Moov send). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-payout-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-payout-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-payout-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-payout-schedule stack, run from guarded-production-auto-payout-schedule.yml. Requires a production-auto-payout-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
       "path": "scripts/deployment-guard/github-production-onboarding-keys.mjs",
       "classification": "SAFE",
       "capabilities": [

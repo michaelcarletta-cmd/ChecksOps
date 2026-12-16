@@ -3,7 +3,8 @@
 Status, 2026-12-15 (staging): the deploy policy is attached as a customer-managed policy (step 2
 below), and create run 49658717353 made the stack (`CREATE_COMPLETE`, schedule `ENABLED`,
 `cron(5/10 * * * ? *)`, one tenant). The job pays nothing until `AWS_AUTO_PAYOUT_ENABLED` is
-`true`. It is staging only: there is no production template, workflow or writer.
+`true`. The production template, workflow and writer are in `## Production` below; nothing has been
+created in production.
 
 ## What it does
 
@@ -170,6 +171,81 @@ Approval for one step never covers the next.
    member's code turning the payout on for that check, a cleared deposit, then the run's answer
    and the sandbox payment it names.
 
+## Production
+
+Nothing in this section has been run yet: no stack, role or schedule exists in production, no
+deploy policy for it is attached, and `AWS_AUTO_PAYOUT_ENABLED` is not set on
+`checksops-production-prep-api`.
+
+The same job in production, on `checksops-production-prep-api`. In production the payment is real: the job takes the production Moov send only when production
+payment execution, the financial permissions, live provider reads and both send switches are on
+(`autoPayoutMode`), the same send the Disbursement button uses there; with sandbox execution also on
+it answers `ambiguous_execution_mode` and pays nothing.
+The same order as staging, each step its own owner approval, and only after staging has been
+accepted:
+
+1. **SQL 196 applied in production** (`public.check_auto_payouts`, `public.aws_auto_payouts_claim`;
+   pin #2470 and its record PR). `AWS_AUTO_PAYOUT_ENABLED` must not be turned on before it.
+2. **A full-package rebuild of the production API Lambda** that carries `auto-payout.mjs` and its
+   `index.mjs` route, through the guarded production Lambda path. The sixteenth production rebuild
+   (apply run 49696437587) carries both; the job ships off until its flag is set.
+3. **One-time IAM prerequisite (owner-approved, manual).** The deploy role
+   `ChecksOpsGitHubProductionLambdaOverlay` has no CloudFormation, IAM or Scheduler rights for this
+   stack. The account owner attaches `aws/production-lambda-overlay/policies/auto-payout-schedule-policy.json` once, as its own
+   **customer-managed** policy named `ChecksOpsProductionAutoPayoutScheduleDeploy` attached to that role (the
+   role's main policy and its other policies do not change). It is managed, not inline, for the
+   reason the staging auto payout policy is: on 2026-12-15 the staging role's inline policies
+   reached IAM's 10,240-character total and `put-role-policy` was refused with `LimitExceeded`.
+   The production role's inline total was not read for this change.
+
+   ```bash
+   aws iam create-policy \
+     --policy-name ChecksOpsProductionAutoPayoutScheduleDeploy \
+     --policy-document file://aws/production-lambda-overlay/policies/auto-payout-schedule-policy.json
+   aws iam attach-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionAutoPayoutScheduleDeploy
+   ```
+
+   Scoped to `stack/checksops-production-auto-payout-schedule/*`,
+   `role/checksops-production-auto-payout-schedule` (PassRole only to `scheduler.amazonaws.com`)
+   and `schedule/default/checksops-production-auto-payout`; no delete right. Until it is attached,
+   inspect fails with `AccessDenied` and nothing changes. Rollback:
+
+   ```bash
+   aws iam detach-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionAutoPayoutScheduleDeploy
+   aws iam delete-policy \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionAutoPayoutScheduleDeploy
+   ```
+4. **This stack.** Inspect through
+   `.github/workflows/guarded-production-auto-payout-schedule.yml` (`mode: inspect`, production
+   environment): template `aws/production/auto-payout-schedule.yaml`, sha256
+   `df04a0115a9650328eaedc495ad3ccdf6ae141510707f8762c3a810561e5a14f`, pinned in
+   `scripts/deployment-guard/production-auto-payout-schedule.mjs`. It reads the stack, the IAM role,
+   the schedule and `checksops-production-prep-api`. Then `mode: create` with `approved_commit`,
+   `expected_snapshot_sha256` from the inspect, `staging_acceptance_reference` (the staging run or
+   record PR that accepted the job: staging create run 49658717353 (main `897c57b`, `CREATE AUTO PAYOUT SCHEDULE IN STAGING`) and the
+   staging flag apply 49661153022 (record #2460)),
+   `actor_application_user_id` (production's platform-owner id), `tenant_ids` (the production
+   companies, read from production: they are given for the run and committed nowhere) and the
+   owner's words for this run:
+
+   `CREATE AUTO PAYOUT SCHEDULE IN PRODUCTION`
+
+   The staging phrase is refused here, and this phrase by the staging workflow. The preflight
+   (`scripts/deployment-guard/github-production-auto-payout-schedule.mjs`, read-only) takes the
+   `production-auto-payout-schedule` lease and issues the receipt; the writer creates the stack behind
+   the production gate (`evaluateProductionGate`: the staging acceptance reference, the approval
+   recorded for this workstream and the same snapshot immediately before the write), the same way
+   as staging, and verify requires nothing else moved. Record PR after.
+5. **The flag**: `AWS_AUTO_PAYOUT_ENABLED=true` on `checksops-production-prep-api`, through
+   `guarded-production-lambda-config.yml` (`ops/deployment-guard/lambda-config-plan.json`,
+   `APPLY API CONFIGURATION TO PRODUCTION`), as its own plan and approval. This is the step that starts real payouts: from the next run on, the job pays out every check
+   of the named companies that a member turned on with their own code and whose deposit has
+   cleared, one per run.
+
 ## Pause, resume, change, remove
 
 To pause, run the workflow with `mode: set-state`, `schedule_state: DISABLED` and the owner's
@@ -188,6 +264,11 @@ stack, and it cannot delete a stack: a different company list is a separate oper
 (removing the stack) followed by a new create, each with its own approval. Each Lambda code or
 configuration change moves the function's RevisionId, which is part of the snapshot, so every
 change starts from a fresh inspect.
+
+In production the same steps run through `guarded-production-auto-payout-schedule.yml` with the
+owner's words `PAUSE AUTO PAYOUT SCHEDULE IN PRODUCTION` or `RESUME AUTO PAYOUT SCHEDULE IN PRODUCTION`,
+each after a fresh inspect and with a staging acceptance reference. Setting `AWS_AUTO_PAYOUT_ENABLED` off
+on `checksops-production-prep-api` is the other kill switch there.
 
 ## Not verified by this change
 
