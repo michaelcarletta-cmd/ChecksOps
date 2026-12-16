@@ -2,8 +2,8 @@
 
 Nothing in this runbook has been run yet: no stack, role or schedule exists in staging, and the
 schedule has invoked nothing. This change only adds the template, the guarded workflow, its
-writer and tests. The production template, workflow and writer are in `## Production` below; nothing has been
-created in production.
+writer and tests. The production template, workflow and writer are in `## Production` below; production was created
+and switched on 2026-12-16 (see **Record** at the end of `## Production`).
 
 ## What it does
 
@@ -148,7 +148,7 @@ Approval for one step never covers the next.
 
 ## Production
 
-Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_DEPOSIT_ENABLED` is not set on `checksops-production-prep-api`. The IAM step is done (see **Record** at the end of this section).
+**Production: created and switched on, 2026-12-16** (see **Record** at the end of this section). No check had been deposited by the job when it was recorded: no company had opted in.
 
 The same job in production, on `checksops-production-prep-api`. In production the deposit is real: the job takes the production Check Alt submit when production
 Check Alt execution is allowed, the same path the Deposit button takes there. With sandbox execution
@@ -220,9 +220,17 @@ accepted:
    `AWS_ENDORSEMENT_AUTO_ADVANCE` (already on in production) writes when the last endorsement is
    signed.
 
-**Record.** Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_DEPOSIT_ENABLED` is not set on `checksops-production-prep-api`.
+**Record.** All five production steps are done. No check has been deposited by the job yet.
 
 - **IAM (step 2), done 2026-12-16.** The customer-managed policy `ChecksOpsProductionAutoDepositScheduleDeploy` was created from the committed file (its sorted compact JSON matched the sha256 checked before the call) and attached to `ChecksOpsGitHubProductionLambdaOverlay` at 11:16 UTC, with the owner's "Yes" to adding the four production timer permissions (policy version v1). The role now holds the four schedule deploy policies and nothing else managed.
+- **The stack (step 4), 2026-12-16.** The inspect read `ABSENT`, snapshot `fc7f1ebb2bacdfc9a4d5445691a3f72d7edbbc6205a03c9383658fdd6733caf5`. The first create, run 49811904358, was refused with `PRODUCTION_APPROVAL_REQUIRED` because the staging acceptance was given as text, not a run or PR link; nothing was created. Create run 49812092680 on main `59e40c9` (owner's words `CREATE AUTO DEPOSIT SCHEDULE IN PRODUCTION`, staging acceptance #2453): `CREATE_COMPLETE`, `VERIFIED`, `ENABLED`, `cron(0/10 * * * ? *)`, two companies; after-snapshot `c60b767fea7f2c85452527c7c8eeb41fb6e0a3ccbc75315637880838f3d06518`. The company and actor ids were given for the run and are committed nowhere.
+- **The flag (step 5), done 2026-12-16.** Plan #2482 (inspect 49812802753) set `AWS_AUTO_DEPOSIT_ENABLED`, `AWS_AUTO_PAYOUT_ENABLED` and
+  `AWS_ENDORSEMENT_REMINDERS_ENABLED` together. Apply run 49818248843 (owner's words `APPLY API CONFIGURATION TO PRODUCTION`,
+  staging acceptance #2482): `VERIFIED`, 60 variables, all three `"true"`,
+  `AWS_ENDORSEMENT_AUTO_ADVANCE` still `"true"` (recorded in `ops/deployment-guard/lambda-config-plan.json`).
+- **The website, 2026-12-16.** The production website gained the screens that turn this on (the company switch and the
+  code at review): guarded upload run 49823275201 with `DEPLOY WEBSITE TO PRODUCTION` (recorded in the release lock in its own PR).
+- **First runs.** The 14:30 UTC run, in production mode, answered that neither company has opted in and submitted nothing; no error.
 
 ## Pause, resume, change, remove
 

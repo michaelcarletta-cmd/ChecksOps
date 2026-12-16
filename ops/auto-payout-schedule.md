@@ -3,8 +3,8 @@
 Status, 2026-12-15 (staging): the deploy policy is attached as a customer-managed policy (step 2
 below), and create run 49658717353 made the stack (`CREATE_COMPLETE`, schedule `ENABLED`,
 `cron(5/10 * * * ? *)`, one tenant). The job pays nothing until `AWS_AUTO_PAYOUT_ENABLED` is
-`true`. The production template, workflow and writer are in `## Production` below; nothing has been
-created in production.
+`true`. The production template, workflow and writer are in `## Production` below; production was created
+and switched on 2026-12-16 (see **Record** at the end of `## Production`).
 
 ## What it does
 
@@ -173,7 +173,7 @@ Approval for one step never covers the next.
 
 ## Production
 
-Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_PAYOUT_ENABLED` is not set on `checksops-production-prep-api`. The IAM step is done (see **Record** at the end of this section).
+**Production: created and switched on, 2026-12-16** (see **Record** at the end of this section). No check had been paid out by the job when it was recorded.
 
 The same job in production, on `checksops-production-prep-api`. In production the payment is real: the job takes the production Moov send only when production
 payment execution, the financial permissions, live provider reads and both send switches are on
@@ -244,9 +244,17 @@ accepted:
    of the named companies that a member turned on with their own code and whose deposit has
    cleared, one per run.
 
-**Record.** Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_PAYOUT_ENABLED` is not set on `checksops-production-prep-api`.
+**Record.** All five production steps are done. No check has been paid out by the job yet.
 
 - **IAM (step 2), done 2026-12-16.** The customer-managed policy `ChecksOpsProductionAutoPayoutScheduleDeploy` was created from the committed file (its sorted compact JSON matched the sha256 checked before the call) and attached to `ChecksOpsGitHubProductionLambdaOverlay` at 11:16 UTC, with the owner's "Yes" to adding the four production timer permissions (policy version v1). The role now holds the four schedule deploy policies and nothing else managed.
+- **The stack (step 4), 2026-12-16.** The inspect read `ABSENT`, snapshot `908a546732a0832ab09cc7c2c05eeb637cdcefb9d75c67260cbfdee9cf00232b`. Create run 49812421455 on main `59e40c9` (owner's words `CREATE AUTO PAYOUT SCHEDULE IN PRODUCTION`, staging acceptance #2460): `CREATE_COMPLETE`, `VERIFIED`, `ENABLED`, `cron(5/10 * * * ? *)`, two companies; after-snapshot `318199a5720a228c3fe37d09d5f94abf365a1491794655b8ff6b40c94cde4988`. The company and actor ids were given for the run and are committed nowhere.
+- **The flag (step 5), done 2026-12-16.** Plan #2482 (inspect 49812802753) set `AWS_AUTO_DEPOSIT_ENABLED`, `AWS_AUTO_PAYOUT_ENABLED` and
+  `AWS_ENDORSEMENT_REMINDERS_ENABLED` together. Apply run 49818248843 (owner's words `APPLY API CONFIGURATION TO PRODUCTION`,
+  staging acceptance #2482): `VERIFIED`, 60 variables, all three `"true"`,
+  `AWS_ENDORSEMENT_AUTO_ADVANCE` still `"true"` (recorded in `ops/deployment-guard/lambda-config-plan.json`).
+- **The website, 2026-12-16.** The production website gained the screens that turn this on (the company switch and the
+  code at review): guarded upload run 49823275201 with `DEPLOY WEBSITE TO PRODUCTION` (recorded in the release lock in its own PR).
+- **First runs.** The 14:25 and 14:35 UTC runs, in production mode, armed nothing and moved no money; no error.
 
 ## Pause, resume, change, remove
 

@@ -112,15 +112,16 @@ test('the runbook and the READMEs document the one-time IAM step and the guarded
   assert.ok(runbook.indexOf('## Staging\n') < runbook.indexOf('## Production\n'));
 });
 
-test('the production section says nothing is created yet, names the pinned template and lists the prerequisites in order', () => {
+test('the production section records the production steps, names the pinned template and lists the prerequisites in order', () => {
   const runbook = read('ops/auto-deposit-schedule.md');
   const writer = read('scripts/deployment-guard/production-auto-deposit-schedule.mjs');
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   const section = runbook.slice(runbook.indexOf('## Production\n'), runbook.indexOf('## Pause, resume, change, remove'));
   assert.ok(section.includes(pinned), 'the production section names the pinned template sha256');
-  // Record 2026-12-16: only the IAM step is done; no stack exists and the flag is not set.
-  assert.ok(section.includes('Nothing in this section has been run yet but the IAM step'));
-  assert.ok(section.includes('IAM (step 2), done 2026-12-16'));
+  // Record 2026-12-16: all five steps are done (IAM, the stack, the flag); no check deposited by the job yet.
+  assert.ok(section.includes('**Production: created and switched on, 2026-12-16**'));
+  for (const evidence of ['IAM (step 2), done 2026-12-16', '49811904358', 'PRODUCTION_APPROVAL_REQUIRED', '49812092680', 'VERIFIED', '#2453', '#2482', '49818248843', '49823275201', 'committed nowhere']) assert.ok(section.includes(evidence), evidence);
+  assert.doesNotMatch(runbook, /2eff5f1a|435fecdf|f56ed221/);
   assert.ok(section.includes('In production the deposit is real'));
   assert.ok(section.includes('staging_acceptance_reference'));
   assert.ok(section.includes('APPLY API CONFIGURATION TO PRODUCTION'));
