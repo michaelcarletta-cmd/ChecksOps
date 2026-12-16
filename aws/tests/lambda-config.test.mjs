@@ -182,7 +182,7 @@ test('the committed plan keeps the dead credential-key removals (runs 3965802303
     assert.equal(row.inspect.live_revision_id, want.revision);
     assert.equal(row.inspect.live_variable_count, want.count);
     // The earlier changes stay in history, oldest first.
-    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001', '49445452196', '49611429093', '49646007170', '49661153022', '49673578343'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608']);
+    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001', '49445452196', '49611429093', '49646007170', '49661153022', '49673578343'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843']);
     assert.equal(row.applied.run_id, want.run);
     assert.equal(row.applied.main_commit, 'fdde89459b5fb3a6669427677141ce955eaa9aac');
     assert.equal(row.applied.state, 'VERIFIED');
@@ -203,7 +203,7 @@ test('the committed plan records production payees on (run 40148243435); product
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = raw.environments.production;
   const row = section.history[3];
-  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608']);
+  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843']);
   assert.equal(row.inspect.run_id, '40147060785');
   assert.equal(row.inspect.main_commit, '2670a22d3ff077b3dc199be30afe638429d44ad8');
   // The inspect starts from the revision the credential-key removal left behind.
@@ -1166,9 +1166,9 @@ test('the committed plan records the automatic check deposit flag on in staging 
   const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_AUTO_DEPOSIT_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
-  // Production's section records the same key on (inspect 49812802753, apply 49818248843), checked in its own test.
-  assert.deepEqual(raw.environments.production.applied.applied_change.set.AWS_AUTO_DEPOSIT_ENABLED, { from: null, to: 'true' });
-  assert.equal(raw.environments.production.applied.applied_change.unset.AWS_AUTO_DEPOSIT_ENABLED, undefined);
+  // Production recorded the same key on (inspect 49812802753, apply 49818248843; history[11]), checked in its own test.
+  assert.deepEqual(raw.environments.production.history[11].applied.applied_change.set.AWS_AUTO_DEPOSIT_ENABLED, { from: null, to: 'true' });
+  assert.equal(raw.environments.production.history[11].applied.applied_change.unset.AWS_AUTO_DEPOSIT_ENABLED, undefined);
 });
 
 test('the committed plan records the automatic payout flag on in staging (inspect 49651649489, apply 49661153022); staging keeps it in history', () => {
@@ -1240,9 +1240,9 @@ test('the committed plan records the automatic payout flag on in staging (inspec
   const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_AUTO_PAYOUT_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
-  // Production's section records the same key on (inspect 49812802753, apply 49818248843), checked in its own test.
-  assert.deepEqual(raw.environments.production.applied.applied_change.set.AWS_AUTO_PAYOUT_ENABLED, { from: null, to: 'true' });
-  assert.equal(raw.environments.production.applied.applied_change.unset.AWS_AUTO_PAYOUT_ENABLED, undefined);
+  // Production recorded the same key on (inspect 49812802753, apply 49818248843; history[11]), checked in its own test.
+  assert.deepEqual(raw.environments.production.history[11].applied.applied_change.set.AWS_AUTO_PAYOUT_ENABLED, { from: null, to: 'true' });
+  assert.equal(raw.environments.production.history[11].applied.applied_change.unset.AWS_AUTO_PAYOUT_ENABLED, undefined);
 });
 
 test('the committed plan records the endorsement auto-advance flag on in staging (inspect 49669505619, apply 49673578343) ; staging keeps it in history', () => {
@@ -1378,9 +1378,9 @@ test('the committed plan records the endorsement reminders flag on in staging (i
   const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_ENDORSEMENT_REMINDERS_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
-  // Production's section records the same key on (inspect 49812802753, apply 49818248843), checked in its own test.
-  assert.deepEqual(raw.environments.production.applied.applied_change.set.AWS_ENDORSEMENT_REMINDERS_ENABLED, { from: null, to: 'true' });
-  assert.equal(raw.environments.production.applied.applied_change.unset.AWS_ENDORSEMENT_REMINDERS_ENABLED, undefined);
+  // Production recorded the same key on (inspect 49812802753, apply 49818248843; history[11]), checked in its own test.
+  assert.deepEqual(raw.environments.production.history[11].applied.applied_change.set.AWS_ENDORSEMENT_REMINDERS_ENABLED, { from: null, to: 'true' });
+  assert.equal(raw.environments.production.history[11].applied.applied_change.unset.AWS_ENDORSEMENT_REMINDERS_ENABLED, undefined);
 });
 
 test('the committed plan records the partner webhook sender flags on in production (inspect 48602243307, apply 48606344958); production keeps it in history', () => {
@@ -1416,7 +1416,7 @@ test('the committed plan records the partner webhook sender flags on in producti
   for (const evidence of ['Merge 2335', '48605979801', '149366238660', '4a5f82da637689b800e228c2665c99d71b8ad6008ab299828035f43aedd4603d', '55 variables', 'LastUpdateStatus Successful', 'Not verified by this record', 'Rollback']) {
     assert.ok(row.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.production.history.length, 11);
+  assert.equal(raw.environments.production.history.length, 12);
   assert.equal(row.inspect.run_id, '48602243307');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48602243307');
   assert.equal(row.inspect.main_commit, '56e128d47b650903350f881389a8d0b2c3b999da');
@@ -1539,15 +1539,13 @@ test('the committed plan turns both practice-run flags on in production (inspect
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
 
-test('the committed plan records the automatic deposit, automatic payout and endorsement reminders flags on in production (inspect 49812802753, apply 49818248843) and starts the next change empty', () => {
+test('the committed plan records the automatic deposit, automatic payout and endorsement reminders flags on in production (inspect 49812802753, apply 49818248843); production keeps it in history', () => {
   // Owner, 2026-12-16: "I wanna start testing it now in production", then "Yes" with the three production schedule phrases.
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
-  const section = loadConfigPlan(REPO_ROOT, 'production');
-  const row = raw.environments.production;
+  // The production sweep write flag plan (inspect 49872072547) moved it into history[11] verbatim.
+  assert.deepEqual(Object.keys(raw.environments.production.history[11]), ['inspect', 'applied']);
+  const row = { function_name: raw.environments.production.function_name, history: raw.environments.production.history.slice(0, 11), ...raw.environments.production.history[11] };
   assert.equal(row.function_name, 'checksops-production-prep-api');
-  assert.equal(section.status, 'applied');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
   const KEYS = ['AWS_AUTO_DEPOSIT_ENABLED', 'AWS_AUTO_PAYOUT_ENABLED', 'AWS_ENDORSEMENT_REMINDERS_ENABLED'];
   assert.deepEqual(row.applied.applied_change, { set: Object.fromEntries(KEYS.map((key) => [key, { from: null, to: 'true' }])), unset: {} });
   for (const key of KEYS) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
@@ -1612,6 +1610,58 @@ test('the committed plan records the automatic deposit, automatic payout and end
   assert.deepEqual(ready.details.target, { ...before, ...Object.fromEntries(KEYS.map((key) => [key, 'true'])) });
   assert.equal(evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
   const collision = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { ...before, AWS_AUTO_PAYOUT_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+});
+
+test('the committed plan turns the automatic payout sweep save on in production (inspect 49872072547): planned, not applied', () => {
+  // Owner, 2026-12-16: "DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION", "DEPLOY providers.mjs TO PRODUCTION", then "Turn on the switch".
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'production');
+  const row = raw.environments.production;
+  assert.equal(row.function_name, 'checksops-production-prep-api');
+  // Planned, not applied: the apply waits for this plan to merge, a fresh READY inspect and the owner's phrase for that run.
+  assert.equal(section.status, 'planned');
+  assert.equal(row.applied, undefined);
+  const KEY = 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED';
+  assert.deepEqual(section.set, { [KEY]: { from: null, to: 'true' } });
+  assert.deepEqual(section.unset, {});
+  assert.doesNotMatch(KEY, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  // The flags already on stay as they are.
+  for (const key of ['AWS_AUTO_DEPOSIT_ENABLED', 'AWS_AUTO_PAYOUT_ENABLED', 'AWS_ENDORSEMENT_REMINDERS_ENABLED', 'AWS_MOOV_ONBOARDING_PRODUCTION_ENABLED']) {
+    assert.equal(section.set[key], undefined, key);
+    assert.equal(section.unset[key], undefined, key);
+  }
+  assert.equal(row.history.length, 12);
+  assert.equal(row.history[11].applied.run_id, '49818248843');
+  assert.equal(row.inspect.run_id, '49872072547');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49872072547');
+  assert.equal(row.inspect.main_commit, 'a3cb647b599651e39dab1a6c8ff0cae9bffb41df');
+  assert.equal(row.inspect.live_variable_count, 60);
+  assert.equal(row.inspect.live_revision_id, '2b7662f6-d12d-44e9-8f15-2eabdf9e8a23');
+  assert.equal(row.inspect.live_code_sha256, 'Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=');
+  assert.equal(row.inspect.live_configuration_sha256, '156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0');
+  // The variable count is the previous apply's 60: nothing was added or removed in between.
+  assert.ok(row.history[11].applied.notes.includes('60 variables'));
+  for (const evidence of ['"Turn on the switch"', 'DEPLOY providers.mjs TO PRODUCTION', '49867491435', '49867840925', '49864019372', '49864288861',
+    '153684679979', 'PENDING_PLAN', 'production_execution_blocked', 'money-write flag', 'never creates a provider wallet', 'Staging needs no change',
+    'APPLY API CONFIGURATION TO PRODUCTION', 'Planning only until applied', 'Not verified by this record', 'Rollback', 'history[11]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // No tenant or actor id is committed.
+  assert.doesNotMatch(row.inspect.notes, /2eff5f1a|435fecdf|f56ed221|e06ce502/);
+  // The production sweep save reads exactly this key, compared with "true".
+  const onboard = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/parity/moov-onboard.mjs'), 'utf8');
+  assert.ok(onboard.includes(`export const SWEEP_WRITE_PRODUCTION_FLAG = '${KEY}';`));
+  assert.ok(onboard.includes("String(process.env[SWEEP_WRITE_PRODUCTION_FLAG] || '') === 'true'"));
+  // The plan as committed: READY with the key absent, ALREADY_ACCEPTED with it on, a collision on another value.
+  const before = { KEEP: '1', AWS_AUTO_PAYOUT_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, [KEY]: 'true' });
+  assert.equal(evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { ...before, [KEY]: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
