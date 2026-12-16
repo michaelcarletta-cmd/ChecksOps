@@ -303,7 +303,7 @@ export default function MortgageOpsQueue() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img
@@ -332,20 +332,20 @@ export default function MortgageOpsQueue() {
         />
         <Tabs defaultValue="mine">
 
-          <TabsList>
-            <TabsTrigger value="available" className="gap-2">
+          <TabsList className="h-auto flex-wrap justify-start gap-1 rounded-2xl bg-muted p-1">
+            <TabsTrigger value="available" className="gap-2 rounded-xl">
               <Inbox className="h-4 w-4" /> Queued
               <Badge variant="secondary" className="ml-1">{queueCountLabel({ rows: available, total: listMeta.available.total })}</Badge>
             </TabsTrigger>
-            <TabsTrigger value="mine" className="gap-2">
+            <TabsTrigger value="mine" className="gap-2 rounded-xl">
               <Clock className="h-4 w-4" /> In progress
               <Badge variant="secondary" className="ml-1">{queueCountLabel({ rows: mine, total: listMeta.mine.total })}</Badge>
             </TabsTrigger>
-            <TabsTrigger value="completed" className="gap-2">
+            <TabsTrigger value="completed" className="gap-2 rounded-xl">
               <CheckCircle2 className="h-4 w-4" /> Completed
               <Badge variant="secondary" className="ml-1">{queueCountLabel({ rows: completed, total: listMeta.completed.total })}</Badge>
             </TabsTrigger>
-            <TabsTrigger value="directory" className="gap-2">
+            <TabsTrigger value="directory" className="gap-2 rounded-xl">
               <BookUser className="h-4 w-4" /> Directory
             </TabsTrigger>
           </TabsList>
@@ -359,14 +359,14 @@ export default function MortgageOpsQueue() {
             {loading ? (
               <p className="text-sm text-muted-foreground">Loading…</p>
             ) : available.length === 0 ? (
-              <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">
+              <Card className="rounded-2xl border-dashed border-border/60"><CardContent className="py-10 text-center text-sm text-muted-foreground">
                 No pending requests. New tasks appear here in real time.
               </CardContent></Card>
             ) : (
               available.map((r) => (
                 <Card
                   key={r.id}
-                  className="cursor-pointer hover:border-primary/50 transition-colors"
+                  className="cursor-pointer rounded-2xl border-border/60 shadow-sm transition-colors hover:border-primary/50 hover:bg-muted/30"
                   onClick={() => setDetailId(r.id)}
                 >
                   <CardHeader className="pb-2">
@@ -422,14 +422,14 @@ export default function MortgageOpsQueue() {
               </p>
             )}
             {mine.length === 0 ? (
-              <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">
+              <Card className="rounded-2xl border-dashed border-border/60"><CardContent className="py-10 text-center text-sm text-muted-foreground">
                 Nothing assigned to you yet.
               </CardContent></Card>
             ) : (
               mine.map((r) => (
                 <Card
                   key={r.id}
-                  className="cursor-pointer hover:border-primary/50 transition-colors"
+                  className="cursor-pointer rounded-2xl border-border/60 shadow-sm transition-colors hover:border-primary/50 hover:bg-muted/30"
                   onClick={() => setDetailId(r.id)}
                 >
                   <CardHeader className="pb-2">
@@ -509,14 +509,14 @@ export default function MortgageOpsQueue() {
 
           <TabsContent value="completed" className="mt-4 space-y-3">
             {completed.length === 0 ? (
-              <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">
+              <Card className="rounded-2xl border-dashed border-border/60"><CardContent className="py-10 text-center text-sm text-muted-foreground">
                 No completed tasks yet.
               </CardContent></Card>
             ) : (
               completed.map((r) => (
                 <Card
                   key={r.id}
-                  className="cursor-pointer hover:border-primary/50 transition-colors"
+                  className="cursor-pointer rounded-2xl border-border/60 shadow-sm transition-colors hover:border-primary/50 hover:bg-muted/30"
                   onClick={() => setDetailId(r.id)}
                 >
                   <CardHeader className="pb-2">

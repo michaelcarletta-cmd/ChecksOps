@@ -83,36 +83,42 @@ export function WhiteLabelCheckCenter({ basePath }: { basePath?: string } = {}) 
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1 md:gap-2 flex-shrink-0">
-          <span className="text-[11px] text-muted-foreground hidden md:block truncate max-w-[180px]">
+          <span className="text-[11px] text-muted-foreground hidden xl:block truncate max-w-[180px]">
             {user.email}
           </span>
           {tenant && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" asChild title="Cash Jobs">
-              <Link to={`${resolveTenantBase() ?? `/wl/${tenant.slug}`}/cash-jobs`}>
-                <Hammer className="h-4 w-4" />
-              </Link>
-            </Button>
-          )}
-          {tenant && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" asChild title="WalletOps">
-              <Link to={`${resolveTenantBase() ?? `/wl/${tenant.slug}`}/wallet-ops`}>
-                <Wallet className="h-4 w-4" />
-              </Link>
-            </Button>
-          )}
-          {tenant && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" asChild title="Payments">
-              <Link to={`${resolveTenantBase() ?? `/wl/${tenant.slug}`}/payments`}>
-                <Receipt className="h-4 w-4" />
-              </Link>
-            </Button>
-          )}
-          {tenant && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" asChild title="Settings">
-              <Link to={`${resolveTenantBase() ?? `/wl/${tenant.slug}`}/settings`}>
-                <Settings className="h-4 w-4" />
-              </Link>
-            </Button>
+            <nav
+              aria-label="Workspace"
+              className="flex items-center gap-0.5 rounded-full border border-border/60 bg-muted/60 p-1"
+            >
+              {[
+                { to: "checks", label: "Checks", Icon: Banknote },
+                { to: "cash-jobs", label: "Cash Jobs", Icon: Hammer },
+                { to: "wallet-ops", label: "Wallet", Icon: Wallet },
+                { to: "payments", label: "Payments", Icon: Receipt },
+                { to: "settings", label: "Settings", Icon: Settings },
+              ].map(({ to, label, Icon }) => {
+                const href = `${resolveTenantBase() ?? `/wl/${tenant.slug}`}/${to}`;
+                const active = to === "checks";
+                return (
+                  <Link
+                    key={to}
+                    to={href}
+                    title={label}
+                    aria-label={label}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors lg:px-3 ${
+                      active
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="hidden lg:inline">{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
           )}
           <ThemeToggle />
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleSignOut} title="Sign Out">

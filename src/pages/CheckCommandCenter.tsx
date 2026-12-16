@@ -1769,7 +1769,7 @@ export default function CheckCommandCenter() {
                       <TableBody>
                         {groupedBranchDeposit.map((group) => (
                           <Fragment key={group.key}>
-                            <TableRow className="bg-primary/20 hover:bg-primary/20 border-t-4 border-primary text-foreground font-semibold">
+                            <TableRow className="bg-muted/40 hover:bg-muted/40 border-t border-border/60 text-foreground font-semibold">
                               <TableCell colSpan={4} className="py-3">
                                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                                   <ClaimCheckFileHeader group={group} compact />
@@ -2720,13 +2720,13 @@ function ClaimCheckFileHeader({ group, compact = false, hideReadySignal = false 
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           {isCashJobGroup ? (
-            <Badge variant="secondary" className="text-[10px] tracking-wide border-amber-500/40 text-amber-500">Cash Job</Badge>
+            <Badge variant="secondary" className="rounded-full text-[10px] tracking-wide border-amber-500/40 text-amber-500">Cash Job</Badge>
           ) : (
-            <Badge variant="secondary" className="text-[10px] tracking-wide">Claim Check File</Badge>
+            <Badge variant="secondary" className="rounded-full text-[10px] tracking-wide">Claim Check File</Badge>
           )}
           <span className="font-semibold text-foreground break-words leading-tight">{displayCase(group.policyholderName)}</span>
           {!isCashJobGroup && (
-            <Badge variant="outline" className="font-mono text-[10px]">Claim #{group.claimNumber}</Badge>
+            <Badge variant="outline" className="rounded-full font-mono text-[10px]">Claim #{group.claimNumber}</Badge>
           )}
         </div>
         {!compact && (
@@ -2739,8 +2739,8 @@ function ClaimCheckFileHeader({ group, compact = false, hideReadySignal = false 
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        {hasBlocked && <Badge variant="outline" className="border-orange-500/30 text-orange-400 text-[10px]">Blocked / pending</Badge>}
-        {hasReady && !hideReadySignal && <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 text-[10px]">Ready signal</Badge>}
+        {hasBlocked && <Badge variant="outline" className="rounded-full border-orange-500/30 text-orange-400 text-[10px]">Blocked / pending</Badge>}
+        {hasReady && !hideReadySignal && <Badge variant="outline" className="rounded-full border-emerald-500/30 text-emerald-400 text-[10px]">Ready signal</Badge>}
         <div className="text-sm font-semibold tabular-nums text-foreground">
           ${group.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
         </div>
