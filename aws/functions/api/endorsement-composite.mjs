@@ -683,8 +683,10 @@ const drawEndorsementBlock = (ink, input, { originX, originY, blockWidth, preset
 const BOX_LAYOUT = Object.freeze({ lineGap: 0.45, rowGap: 0.55, signatureHeight: 2.6 });
 /** Text is never larger than this share of the image's long edge, however big the box is. */
 export const ENDORSEMENT_BOX_MAX_FONT_PCT = 0.03;
-/** Below this share of the long edge the stamp cannot be read, so the box is refused instead. */
+/** Below this share of the long edge the stamp cannot be read, so the box is grown instead (see growEndorsementBox). */
 export const ENDORSEMENT_BOX_MIN_FONT_PCT = 0.0075;
+/** Each try grows the box by this factor around its center, until the stamp fits or the box is the whole photo. */
+export const ENDORSEMENT_BOX_GROW_STEP = 1.1;
 
 export const ENDORSEMENT_BOX_MAX_COLUMNS = 3;
 
@@ -735,6 +737,40 @@ export const fitEndorsementBlockToBox = (input, boxPx, longEdgePx, showPayToOrde
   return best;
 };
 
+/**
+ * A box grown around its center by factor, kept on the photo (shifted back inside, never cut smaller
+ * than the photo allows). Pixels, like boxPx.
+ */
+export const growEndorsementBox = (boxPx, factor, outW, outH) => {
+  const width = Math.min(outW, Math.round(boxPx.width * factor));
+  const height = Math.min(outH, Math.round(boxPx.height * factor));
+  const cx = boxPx.x + boxPx.width / 2;
+  const cy = boxPx.y + boxPx.height / 2;
+  const x = Math.min(outW - width, Math.max(0, Math.round(cx - width / 2)));
+  const y = Math.min(outH - height, Math.max(0, Math.round(cy - height / 2)));
+  return { x, y, width, height };
+};
+
+/**
+ * Where the stamp goes for a saved box (owner 2026-12-16: "allow the system to adjust the stamp to fit or if
+ * it needs to go outside of the box it can so it doesn't get refused"). The box itself when the signatures
+ * fit at readable size; otherwise the smallest box grown around the same center that fits, kept on the
+ * photo. Returns { boxPx, fit, grown } or null when even the whole photo is too small (the caller then uses
+ * the placement a check without a box gets).
+ */
+export const placeEndorsementInBox = (input, boxPx, outW, outH, showPayToOrder) => {
+  const longEdge = Math.max(outW, outH);
+  let current = boxPx;
+  let factor = 1;
+  for (;;) {
+    const fit = fitEndorsementBlockToBox(input, current, longEdge, showPayToOrder);
+    if (fit) return { boxPx: current, fit, grown: factor > 1 };
+    if (current.width >= outW && current.height >= outH) return null;
+    factor *= ENDORSEMENT_BOX_GROW_STEP;
+    current = growEndorsementBox(boxPx, factor, outW, outH);
+  }
+};
+
 export const renderEndorsementRaster = (backImg, input) => {
   const override = clampEndorsementOverride(input.override);
   const natW = backImg.width;
@@ -744,16 +780,17 @@ export const renderEndorsementRaster = (backImg, input) => {
     ? { width: natW, height: natH, data: Buffer.from(backImg.data) }
     : resizeNearest(backImg, outW, outH);
 
-  if (override.box) {
-    // The stamp fits inside the saved box, wherever it is, and never draws outside it.
-    const boxPx = {
-      x: Math.round(override.box.left * outW),
-      y: Math.round(override.box.top * outH),
-      width: Math.floor(override.box.width * outW),
-      height: Math.floor(override.box.height * outH),
-    };
-    const fit = fitEndorsementBlockToBox(input, boxPx, Math.max(outW, outH), override.showPayToOrder);
-    if (!fit) throw new EndorsementBoxTooSmallError();
+  const savedBox = override.box ? {
+    x: Math.round(override.box.left * outW),
+    y: Math.round(override.box.top * outH),
+    width: Math.floor(override.box.width * outW),
+    height: Math.floor(override.box.height * outH),
+  } : null;
+  const placed = savedBox ? placeEndorsementInBox(input, savedBox, outW, outH, override.showPayToOrder) : null;
+  if (placed) {
+    // The stamp fits inside the saved box; when the signatures cannot be read at that size, inside the
+    // smallest box grown around the same center that fits, and the result says so.
+    const { boxPx, fit } = placed;
     drawEndorsementBlock(realInk(dest), input, {
       originX: boxPx.x,
       originY: boxPx.y + Math.floor((boxPx.height - fit.height) / 2),
@@ -762,8 +799,13 @@ export const renderEndorsementRaster = (backImg, input) => {
       signatureBoxWidths: fit.signatureBoxWidths,
       showPayToOrder: override.showPayToOrder,
     });
+    dest.stampPlacement = placed.grown
+      ? { placement: 'box_grown', outside_box: true, box_px: savedBox, stamp_box_px: boxPx }
+      : { placement: 'box', outside_box: false };
     return dest;
   }
+  // Without a box, or a box on a photo too small even when the box is the whole photo: the old placement.
+  const fallback = Boolean(savedBox);
 
   const signerCount = Math.max(1, input.clientSignatures.length);
   const naturalSafeZoneHeightPx = (ZONE_BOTTOM_PCT - ZONE_TOP_PCT) * natH;
@@ -816,6 +858,7 @@ export const renderEndorsementRaster = (backImg, input) => {
     showPayToOrder: override.showPayToOrder,
   });
 
+  if (fallback) dest.stampPlacement = { placement: 'default_fallback', outside_box: true, box_px: savedBox };
   return dest;
 };
 
@@ -824,7 +867,7 @@ export const renderDepositJpeg = (backBytes, input) => {
   try {
     raster = renderEndorsementRaster(decodeRgba(backBytes), input);
   } catch (error) {
-    // Nothing is stamped rather than stamping outside the box; the caller answers 422 with this message.
+    // No longer thrown by the renderer (a box too small is grown); kept so an older caller still gets a 422.
     if (error instanceof EndorsementBoxTooSmallError) return { ok: false, error: error.code, message: error.message };
     throw error;
   }
@@ -846,6 +889,7 @@ export const renderDepositJpeg = (backBytes, input) => {
     workingHeight: raster.height,
     rendererVersion: ENDORSEMENT_RENDERER_VERSION,
     sha256: sha256(official.bytes),
+    ...(raster.stampPlacement ? { stampPlacement: raster.stampPlacement } : {}),
   };
 };
 
@@ -1108,6 +1152,8 @@ export const compositeEndorsementSignatures = async ({
     override,
     original_back_image_path: originalPath,
     endorsed_back_image_path: depositPath,
+    // Where the stamp went for a saved box: inside it, or (outside_box true) past it so it could be read.
+    ...(rendered.stampPlacement ? { stamp_placement: rendered.stampPlacement } : {}),
   };
 
   const replaceDirtyOriginal = Boolean(
