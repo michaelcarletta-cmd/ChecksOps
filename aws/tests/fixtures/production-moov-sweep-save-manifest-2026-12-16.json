@@ -1,0 +1,21 @@
+{
+  "workstream_id": "moov-sweep-save-production",
+  "authorization": "Pending owner review (2026-12-16). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Automatic payout sweep save (owner 2026-12-16, planning only; owner 2026-12-16 \"i set it up thru checksops for freedom adjutment but on moov site it shows no sweeps is set\", then \"Plan sweep fix\" and \"yes start step 1\"). REPLACE providers.mjs 19f6a19b -> 3eeeb3a1: moov-sweep-config create / update / disable / enable on production reach handleProductionSweepWrite only while AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED is \"true\"; until then they keep the production_execution_blocked hard block, and sweep reads keep their read-only path. REPLACE providers/parity/moov-onboard.mjs dc60dc48 -> 077a512a: the sweep save sends the provider's shape (the payout speed the page chose resolved to the tenant's own settlement bank payment methods, push and the ach-debit-fund pull; minimumBalance as a decimal string; status), never the page's request body; production uses the recorded wallet and never creates a provider wallet; handleProductionSweepWrite binds the production context, any tenant member, and sets the money-write flag after the access check and before the sweep handler. live_sha256 19f6a19b (providers.mjs) is the bytes the seventh production rebuild put live (rebuild apply run 43464046767) and dc60dc48 (moov-onboard.mjs) the bytes the second production rebuild put live (rebuild apply run 39636816351), both as recorded in ops/deployment-guard/lambda-rebuild-plan.json production history; not re-read for this manifest: a read-only production inspect must confirm them before any apply. No new import outside the package; no new member; order unchanged. No SQL. Configuration: AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED stays unset until the owner approves turning it on. No IAM, schedule, secret or release-lock change. Not accepted on staging yet. Nothing deployed. Planning only.",
+  "members": {
+    "providers.mjs": {
+      "live_sha256": "19f6a19bde07f67a33b50fbef883b9bf6f893f018d8995172003d0d1942225f6",
+      "accepted_sha256": "3eeeb3a1547c56041afb1cab2ead73add8a186a27383a9ace6dcd4a1d4199abe",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-wallet-transfer-to-bank-manifest-2026-11-13.json"
+    },
+    "providers/parity/moov-onboard.mjs": {
+      "live_sha256": "dc60dc48707b100ec4df18dee087453ba503fc713a7833498bc1cddd34edb80d",
+      "accepted_sha256": "077a512ad5af56deca38400c6714c8f76219b70d000c409abe8df9022310e062",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-release-lock-pin-manifest-2026-10-17.json"
+    }
+  }
+}

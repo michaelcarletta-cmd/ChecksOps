@@ -37,7 +37,7 @@ const API = path.join(ROOT, 'aws/functions/api');
 // accepted bytes live for the endorsement stamp grows the box REPLACE row; read-only overlay inspect 49859796699 read it
 // ALREADY_ACCEPTED. The row now expects the applied bytes and names the applied record. Its own test is at the end. It is
 // the newest layer: rebuild17RecordPre restates the row as planned (its previous manifest, expecting that manifest's live
-// bytes) and the notes without the record sentence; stampGrowPre applies it first, so every older read-back goes through it.
+// bytes) and the notes without the record sentence; sweepSavePre applies it first, so every older read-back goes through it.
 const REBUILD17_APPLIED_REL = 'aws/tests/fixtures/production-seventeenth-rebuild-applied-manifest-2026-12-16.json';
 const REBUILD17_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD17_APPLIED_REL), 'utf8'));
 const REBUILD17_RECORD_NOTE = ' Production record (2026-12-16): the seventeenth production rebuild';
@@ -53,7 +53,42 @@ const rebuild17RecordPre = (plan) => {
   return plan;
 };
 const PLAN_PRE_REBUILD17_RECORD = rebuild17RecordPre(structuredClone(PLAN));
-// Endorsement stamp grows the box (2026-12-16, planning only, owner 2026-12-16): endorsement-composite.mjs REPLACE from the
+// Automatic payout sweep save (2026-12-16, planning only, owner 2026-12-16): providers.mjs and providers/parity/moov-onboard.mjs
+// REPLACE from the bytes production runs (the seventh and second production rebuilds put them live; each row still names the
+// planning manifest those bytes came from), no SQL; its own test is at the end. It is the newest layer: sweepSaveMain is a
+// member's bytes before that plan (its live_sha256, else main's), sweepSavePre restates the plan as it stood before it (each
+// row back on its previous manifest, accepting the bytes this plan starts from and expecting that manifest's live bytes, and
+// the notes without its sentence), and sweepSaveMainStandsIn lets a replay of an older plan accept main's bytes where it
+// accepted the ones this plan moved on from. (The seventeenth production rebuild record, 2026-12-16, is the newest layer now:
+// sweepSavePre applies rebuild17RecordPre first.) stampGrowPre applies sweepSavePre first, so every older read-back goes through it.
+const SWEEP_SAVE_REL = 'aws/tests/fixtures/production-moov-sweep-save-manifest-2026-12-16.json';
+const SWEEP_SAVE = JSON.parse(fs.readFileSync(path.join(ROOT, SWEEP_SAVE_REL), 'utf8'));
+const sweepSaveMain = (member) => SWEEP_SAVE.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const SWEEP_SAVE_NOTE = ' Automatic payout sweep save (owner 2026-12-16, planning only)';
+const sweepSavePre = (plan) => {
+  // (The seventeenth production rebuild record, which came later, is read back first.)
+  rebuild17RecordPre(plan);
+  for (const [name, entry] of Object.entries(SWEEP_SAVE.members)) {
+    if (plan.members[name]?.manifest !== SWEEP_SAVE_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(SWEEP_SAVE_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_SWEEP_SAVE = sweepSavePre(structuredClone(PLAN));
+/** A replay of a plan before the automatic payout sweep save plan: main's bytes stand in for the ones it moved on from. */
+const sweepSaveMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(SWEEP_SAVE.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+// Endorsement stamp grows the box (2026-12-16, planning only, owner 2026-12-16; the automatic payout sweep save plan is the newest layer now): endorsement-composite.mjs REPLACE from the
 // bytes the sixteenth production rebuild put live (its applied record's), no SQL; its own test is at the end. It is the
 // newest layer but the seventeenth rebuild record's: stampGrowMain is a member's bytes before that plan (its live_sha256, else main's), stampGrowPre restates the
 // plan as it stood before it (the row back on the sixteenth rebuild applied record, accepting and expecting those bytes, and
@@ -62,11 +97,12 @@ const PLAN_PRE_REBUILD17_RECORD = rebuild17RecordPre(structuredClone(PLAN));
 // through it.
 const STAMP_GROW_REL = 'aws/tests/fixtures/production-endorsement-stamp-grows-box-manifest-2026-12-16.json';
 const STAMP_GROW = JSON.parse(fs.readFileSync(path.join(ROOT, STAMP_GROW_REL), 'utf8'));
-const stampGrowMain = (member) => STAMP_GROW.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the automatic payout sweep save plan, 2026-12-16, which moved providers.mjs and moov-onboard.mjs on.)
+const stampGrowMain = (member) => STAMP_GROW.members[member]?.live_sha256 ?? sweepSaveMain(member);
 const STAMP_GROW_NOTE = ' Endorsement stamp grows the box (owner 2026-12-16, planning only)';
 const stampGrowPre = (plan) => {
-  // (The seventeenth production rebuild record, which came later, is read back first.)
-  rebuild17RecordPre(plan);
+  // (The automatic payout sweep save plan, which came later, is read back first.)
+  sweepSavePre(plan);
   for (const [name, entry] of Object.entries(STAMP_GROW.members)) {
     if (plan.members[name]?.manifest !== STAMP_GROW_REL) continue;
     const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -86,7 +122,8 @@ const stampGrowMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the automatic payout sweep save plan, 2026-12-16, moved on from.)
+  return sweepSaveMainStandsIn(plan);
 };
 // Production record (2026-12-16): the sixteenth production rebuild (rebuild apply run 49696437587, VERIFIED) put main's
 // accepted bytes live for eleven REPLACE rows and two ADD rows; read-only overlay inspects 49706651773 to 49708149451 read
@@ -145,7 +182,8 @@ const autoPayoutJobMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the automatic payout sweep save plan, 2026-12-16, moved on from.)
+  return sweepSaveMainStandsIn(plan);
 };
 // Automatic check deposit job (2026-12-15, planning only): auth-financial-totp.mjs REPLACEs the same live bytes the automatic
 // payout API plan's row expected, superseding that plan's bytes, which were never applied to production;
@@ -5550,9 +5588,11 @@ test('Staging sends: moov-send.mjs and providers.mjs record the bytes production
     assert.equal(done.state, 'ALREADY_ACCEPTED', name);
     assert.equal(done.mutation, false, name);
     if (T2B.members[name]) {
-      // The transfer to bank REPLACE starts from these applied bytes: READY on them.
-      assert.equal(PLAN.members[name].expected_live_sha256, LIVE, name);
-      assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: LIVE }) })).state, 'READY', name);
+      // The transfer to bank REPLACE starts from these applied bytes: READY on them. (providers.mjs has since moved on again,
+      // to the automatic payout sweep save plan, 2026-12-16, planning only: read and replayed as the plan stood before it.)
+      const beforeSweep = sweepSaveMainStandsIn(PLAN_PRE_SWEEP_SAVE);
+      assert.equal(PLAN_PRE_SWEEP_SAVE.members[name].expected_live_sha256, LIVE, name);
+      assert.equal((await run(inspect(name), { root: ROOT, plan: beforeSweep, inspectLive: liveFor(name, { sha256: LIVE, plan: beforeSweep }) })).state, 'READY', name);
     }
     // The pre-apply bytes are no longer an accepted live state.
     await assert.rejects(
@@ -8829,9 +8869,10 @@ test('Money-write flag (finding 14 step 1, 2026-10-31): ADD money-write-flag.mjs
   assert.deepEqual(localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD), []);
   // (Later importers: the transfer to bank ADDs, 2026-11-13, the Delete Check keep-charges REPLACE of workflow.mjs,
   // 2026-11-16, and the ACH authorization route ADD (2026-11-19, planning only), which set the flag themselves; checked in
-  // their own tests.)
+  // their own tests; and the automatic payout sweep save REPLACE of providers/parity/moov-onboard.mjs, 2026-12-16, planning
+  // only, whose production sweep save sets the flag itself, checked in money-write-flag.test.mjs.)
   for (const name of PLAN.order) {
-    if (localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD)) assert.ok(REPLACES.includes(name) || T2B_ADDS.includes(name) || ACH_ADDS.includes(name) || name === 'workflow.mjs', name);
+    if (localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD)) assert.ok(REPLACES.includes(name) || T2B_ADDS.includes(name) || ACH_ADDS.includes(name) || name === 'workflow.mjs' || SWEEP_SAVE.members[name]?.operation === 'replace', name);
   }
   assert.ok(WORKFLOW.includes(`          - ${ADD}\n          - providers/production/moov-wallet-sync.mjs\n`));
   // The non-member writers that changed reach a function only with a rebuilt ZIP.
@@ -11549,8 +11590,11 @@ test('Transfer to bank (owner 2026-11-13): ADD wallet-withdraw-limits.mjs, fed-h
     // with main's bytes as the accepted bytes; the transfer to bank accepted bytes are that plan's READY pre-state, its own test.)
     // (providers/catalog.mjs: likewise replayed on the plan as it stood before the SQL 177 bank numbers API plan, 2026-12-04,
     // planning only, which starts from the transfer to bank accepted bytes.)
-    const plan = ACH.members[name] ? PLAN_PRE_ACH_REPLAY : SQL177_API.members[name] ? PLAN_PRE_SQL177_REPLAY : PLAN;
-    const accepted = ACH.members[name] || SQL177_API.members[name] ? sha(`aws/functions/api/${name}`) : T2B.members[name].accepted_sha256;
+    // (providers.mjs: likewise replayed on the plan as it stood before the automatic payout sweep save plan, 2026-12-16,
+    // planning only, which starts from the transfer to bank accepted bytes.)
+    const plan = ACH.members[name] ? PLAN_PRE_ACH_REPLAY : SQL177_API.members[name] ? PLAN_PRE_SQL177_REPLAY
+      : SWEEP_SAVE.members[name] ? sweepSaveMainStandsIn(PLAN_PRE_SWEEP_SAVE) : PLAN;
+    const accepted = ACH.members[name] || SQL177_API.members[name] || SWEEP_SAVE.members[name] ? sha(`aws/functions/api/${name}`) : T2B.members[name].accepted_sha256;
     const ready = await run(inspect(name), { root: ROOT, plan, inspectLive: liveFor(name, { sha256: T2B.members[name].live_sha256, plan }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
@@ -17275,10 +17319,12 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   assert.deepEqual(PLAN_PRE_STAMP_GROW.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: entry.previous_manifest });
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_AS_PLANNED }).ok, true);
   assert.equal(stampGrowMainStandsIn(PLAN_PRE_STAMP_GROW).members[MEMBER].accepted_sha256, onMain);
-  // Nothing else in the plan moves.
+  // Nothing else in the plan moves. (Read as the plan stood before the automatic payout sweep save plan, 2026-12-16, planning
+  // only, which came later and moved providers.mjs and moov-onboard.mjs on.)
   const others = structuredClone(PLAN_PRE_STAMP_GROW);
+  // (On the plan as this change left it, read before the seventeenth production rebuild record: PLAN_AS_PLANNED.)
   others.members[MEMBER] = PLAN_AS_PLANNED.members[MEMBER];
-  assert.deepEqual(others.members, PLAN_AS_PLANNED.members);
+  assert.deepEqual(others.members, PLAN_PRE_SWEEP_SAVE.members);
   assert.deepEqual(PLAN_PRE_STAMP_GROW.order, PLAN_AS_PLANNED.order);
   assert.deepEqual(PLAN_PRE_STAMP_GROW.sql_prerequisites, PLAN_AS_PLANNED.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_STAMP_GROW.do_not_overlay, PLAN_AS_PLANNED.do_not_overlay);
@@ -17286,7 +17332,8 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   assert.ok(PLAN_AS_PLANNED.notes.startsWith(PLAN_PRE_STAMP_GROW.notes));
   assert.ok(PLAN_AS_PLANNED.notes.slice(PLAN_PRE_STAMP_GROW.notes.length).startsWith(STAMP_GROW_NOTE));
   assert.ok(PLAN_AS_PLANNED.notes.includes(`${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
-  assert.ok(PLAN_AS_PLANNED.notes.endsWith(`No SQL, no new member, no order change. Manifest ${STAMP_GROW_REL}. Nothing deployed.`));
+  // (The automatic payout sweep save plan, 2026-12-16, planning only, appends its own note after this one.)
+  assert.ok(PLAN_PRE_SWEEP_SAVE.notes.endsWith(`No SQL, no new member, no order change. Manifest ${STAMP_GROW_REL}. Nothing deployed.`));
   // No new module: the same local imports as the applied bytes had, all in the package.
   const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
   assert.deepEqual(localImports(source, MEMBER).sort(), [
@@ -17322,6 +17369,79 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN_AS_PLANNED });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+});
+
+test('Automatic payout sweep save (owner 2026-12-16, planning only): providers.mjs and providers/parity/moov-onboard.mjs REPLACE the bytes production runs, no SQL, no new member; production sweep saves stay behind AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED', async () => {
+  const manifest = SWEEP_SAVE;
+  const MEMBERS = ['providers.mjs', 'providers/parity/moov-onboard.mjs'];
+  assert.equal(manifest.workstream_id, 'moov-sweep-save-production');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-16\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(manifest.members).sort(), MEMBERS);
+  // The bytes each starts from are the ones a production rebuild section put live (its accepted bytes, applied).
+  const history = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history;
+  const LIVE_BY = { 'providers.mjs': '43464046767', 'providers/parity/moov-onboard.mjs': '39636816351' };
+  for (const name of MEMBERS) {
+    const entry = manifest.members[name];
+    const onMain = sha(`aws/functions/api/${name}`);
+    const previous = PLAN_PRE_SWEEP_SAVE.members[name];
+    assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: previous.manifest }, name);
+    assert.notEqual(entry.live_sha256, onMain, name);
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    const section = history.find((h) => h.applied?.run_id === LIVE_BY[name]);
+    assert.equal(section.members[name].accepted_sha256, entry.live_sha256, name);
+    // The row: main's bytes accepted, the bytes production runs expected, the hold it had; read before this plan, the row
+    // as its previous manifest left it.
+    assert.deepEqual(PLAN.members[name], { ...previous, accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, manifest: SWEEP_SAVE_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.equal(sweepSaveMainStandsIn(PLAN_PRE_SWEEP_SAVE).members[name].accepted_sha256, onMain, name);
+    assert.ok(manifest.notes.includes(`REPLACE ${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
+    assert.ok(PLAN.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
+  }
+  for (const text of ['AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED', 'production_execution_blocked', 'money-write flag',
+    'never creates a provider wallet', 'rebuild apply run 43464046767', 'rebuild apply run 39636816351',
+    'a read-only production inspect must confirm them before any apply', 'No SQL', 'No IAM, schedule, secret or release-lock change',
+    'Not accepted on staging yet', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // Nothing else in the plan moves. (Read as this change left the plan, before the seventeenth production rebuild record,
+  // 2026-12-16, which came later, moved endorsement-composite.mjs's row onto its applied record and appends its own note.)
+  const PLAN_AS_PLANNED = PLAN_PRE_REBUILD17_RECORD;
+  const others = structuredClone(PLAN_PRE_SWEEP_SAVE);
+  for (const name of MEMBERS) others.members[name] = PLAN_AS_PLANNED.members[name];
+  assert.deepEqual(others.members, PLAN_AS_PLANNED.members);
+  assert.deepEqual(PLAN_PRE_SWEEP_SAVE.order, PLAN_AS_PLANNED.order);
+  assert.deepEqual(PLAN_PRE_SWEEP_SAVE.sql_prerequisites, PLAN_AS_PLANNED.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_SWEEP_SAVE.do_not_overlay, PLAN_AS_PLANNED.do_not_overlay);
+  assert.deepEqual(PLAN_PRE_SWEEP_SAVE.live_identity_at_plan, PLAN_AS_PLANNED.live_identity_at_plan);
+  assert.ok(PLAN_AS_PLANNED.notes.startsWith(PLAN_PRE_SWEEP_SAVE.notes));
+  assert.ok(PLAN_AS_PLANNED.notes.slice(PLAN_PRE_SWEEP_SAVE.notes.length).startsWith(SWEEP_SAVE_NOTE));
+  assert.ok(PLAN_AS_PLANNED.notes.endsWith(`No SQL, no new member, no order change. Manifest ${SWEEP_SAVE_REL}. Nothing deployed.`));
+  // No new module: every local import (static or loaded on use) is already in the package.
+  for (const name of MEMBERS) {
+    const source = fs.readFileSync(path.join(API, name), 'utf8');
+    for (const dep of localImports(source, name)) assert.ok(fs.existsSync(path.join(API, dep)), `${name} -> ${dep}`);
+  }
+  const providers = fs.readFileSync(path.join(API, 'providers.mjs'), 'utf8');
+  assert.match(providers, /if \(moovSweepWriteProductionEnabled\(\)\) return handleProductionSweepWrite\(event, deps\);/);
+  const onboard = fs.readFileSync(path.join(API, 'providers/parity/moov-onboard.mjs'), 'utf8');
+  assert.match(onboard, /export const SWEEP_WRITE_PRODUCTION_FLAG = 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED';/);
+  // Inspect: the bytes production runs READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
+  for (const name of MEMBERS) {
+    const entry = manifest.members[name];
+    const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
+    const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.live_sha256 }) });
+    assert.equal(ready.state, 'READY', name);
+    assert.equal(ready.mutation, false, name);
+    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: 'e'.repeat(64) }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+      name,
+    );
+  }
 });
 
 test('Production record (2026-12-16): the seventeenth production rebuild (run 49855695519, VERIFIED) put main\'s accepted bytes live for the endorsement stamp grows the box REPLACE row; the row expects the applied bytes and names the applied record', async () => {
@@ -17381,7 +17501,8 @@ test('Production record (2026-12-16): the seventeenth production rebuild (run 49
   assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.do_not_overlay, PLAN.do_not_overlay);
   assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.live_identity_at_plan, PLAN.live_identity_at_plan);
-  assert.ok(PLAN_PRE_REBUILD17_RECORD.notes.endsWith(`Manifest ${STAMP_GROW_REL}. Nothing deployed.`));
+  // (The automatic payout sweep save plan, 2026-12-16, planning only, came between the stamp grows the box plan and this record.)
+  assert.ok(PLAN_PRE_REBUILD17_RECORD.notes.endsWith(`Manifest ${SWEEP_SAVE_REL}. Nothing deployed.`));
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_REBUILD17_RECORD.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_REBUILD17_RECORD.notes.length).startsWith(REBUILD17_RECORD_NOTE));
   assert.ok(PLAN.notes.endsWith('the row names its applied record (production-seventeenth-rebuild-applied-manifest-2026-12-16.json).'));
