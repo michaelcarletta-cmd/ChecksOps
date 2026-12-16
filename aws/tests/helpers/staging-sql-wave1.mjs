@@ -500,7 +500,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // it is green): SQL 196, automatic stakeholder payouts for one check. Read at main 543d6742 after executor inspect run
   // 49576447649 and deploy run 49577387028: already_applied false, precondition_failures [], prerequisites_missing [],
   // predecessors { sql97: true, sql106: true }. Equal to the derived pre-state (every object of the file absent).
-  sql196: Object.freeze({ wave: 88, approved: '2026-12-15', run: '49578297310', live: '3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3' }),
+  // Applied by run 49583948109 (pin commit e621877d, executor deploy run 49583126862 at main e621877d after inspect run 49582381907;
+  // receipt before 3736eaae..., after 7573f804... = intended; read-live run 49584705754 already_applied true).
+  sql196: Object.freeze({ wave: 88, approved: '2026-12-15', run: '49578297310', live: '3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3', apply_run: '49583948109' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
