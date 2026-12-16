@@ -521,18 +521,31 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
-      "set": {},
+      "status": "planned",
+      "set": {
+        "AWS_AUTO_DEPOSIT_ENABLED": {
+          "from": null,
+          "to": "true"
+        },
+        "AWS_AUTO_PAYOUT_ENABLED": {
+          "from": null,
+          "to": "true"
+        },
+        "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "49789450235",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49789450235",
-        "main_commit": "075677e8e923f3e35576bd30c66424d504d4d943",
+        "run_id": "49812802753",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49812802753",
+        "main_commit": "59e40c99ef571dc5ec53da832139d47107280d06",
         "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "live_revision_id": "890b9f97-59c2-4489-9cbf-2e4a0103fba8",
-        "live_configuration_sha256": "fa539bae66916e55d88744046c73120603e17e6df255037f2804f593a326962f",
-        "live_variable_count": 55,
-        "notes": "Owner, 2026-12-16: \"Then start turning on the robot in production\", \"CREATE AUTO DEPOSIT DRY RUN SCHEDULE IN PRODUCTION\" and \"CREATE AUTO PAYOUT DRY RUN SCHEDULE IN PRODUCTION\", then \"Yes, prepare both PRs and merge when green\". This is step 4 (the flag) of the ## Production section of ops/auto-deposit-dry-run-schedule.md and ops/auto-payout-dry-run-schedule.md, for both practice-run jobs in one plan. The sixteenth production rebuild (apply 49696437587) put auto-deposit-dry-run.mjs and auto-payout-dry-run.mjs live but off, and the guarded production schedule creates made their schedules: auto-deposit dry run run 49788637421 (VERIFIED, cron(30 9 * * ? *) New York) and auto-payout dry run run 49789135425 (VERIFIED, cron(0/30 * * * ? *)), each for the two tenants and the platform-owner actor read by the schedule ids inspect (SSM 3a0be570-143e-4306-9cfc-05cf76a9a22a, main 075677e8e; the ids are run inputs and are not committed). auto-deposit-dry-run.mjs answers auto_deposit_dry_run_disabled unless AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED is \"true\" (trimmed and lower-cased); auto-payout-dry-run.mjs answers auto_payout_dry_run_disabled unless AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is exactly \"true\". Neither key is credential-like: both are flags. Both jobs are read-only: one READ ONLY transaction, always rolled back, no provider call, no write; they report which checks an automatic deposit or payout would act on and why the rest are skipped. They deposit nothing and pay nothing. Inspect run 49789450235 (job 153392979466, main 075677e8e, read-only, mutation false) read PENDING_PLAN with 55 live variable names, neither key among them, so both from values are null; the live package is the sixteenth rebuild's own (CodeSha256 eeAS+XMV..., RevisionId 890b9f97-59c2-4489-9cbf-2e4a0103fba8, the after values its apply printed). AWS_ENDORSEMENT_AUTO_ADVANCE is among the live names and is not changed by this plan: the owner said \"Keep auto advance on\" (2026-12-16) for production, where it was already set before this plan (read with AWS_ENDORSEMENT_RESEND_ENABLED true and AWS_ENDORSEMENT_RESEND_ALLOW_ANY_RECIPIENT false on 2026-12-16). Staging acceptance: the staging applies of the same two keys, AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED run 49445452196 and AWS_AUTO_PAYOUT_DRY_RUN_ENABLED run 49611429093 (both VERIFIED, staging history[6] and history[7]). The previous production section (the partner webhook sender flags, inspect 48602243307, apply 48606344958) moved to history[9] verbatim. Planning only until applied: the apply waits for the owner's phrase APPLY API CONFIGURATION TO PRODUCTION after this plan is merged, and a pre-apply inspect on the merged main. After the apply, the first scheduled runs are the production practice runs: their answers are read and every tenant_id in them checked against the two scheduled tenants before the live jobs' flags. Not verified by this plan: the practice runs' answers. Rollback: a plan with from and to swapped (both jobs answer disabled again at once; no data changes)."
+        "live_revision_id": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
+        "live_configuration_sha256": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
+        "live_variable_count": 57,
+        "notes": "Owner, 2026-12-16: \"How do we turn everything on for production now\", then \"I don't want to wait till tomorrow for a first run? I wanna start testing it now in production\", then \"Yes\" with \"CREATE AUTO DEPOSIT SCHEDULE IN PRODUCTION\", \"CREATE AUTO PAYOUT SCHEDULE IN PRODUCTION\" and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN PRODUCTION\". This plan is the flag step of three production runbooks (ops/auto-deposit-schedule.md, ops/auto-payout-schedule.md, ops/endorsement-reminders-schedule.md): it sets AWS_AUTO_DEPOSIT_ENABLED, AWS_AUTO_PAYOUT_ENABLED and AWS_ENDORSEMENT_REMINDERS_ENABLED from absent to \"true\" on checksops-production-prep-api. The schedules that call these jobs exist: checksops-production-auto-deposit-schedule (create run 49812092680, VERIFIED, cron(0/10 * * * ? *)) and checksops-production-auto-payout-schedule (create run 49812421455, VERIFIED, cron(5/10 * * * ? *)); each run answers that the job is disabled until its flag is \"true\". The endorsement reminder schedule is created separately, after the staging reminder run is read. What each flag does: auto-deposit.mjs (autoDepositEnabled: trimmed and lower-cased, compared with true) submits a deposit, real in production, the same submit the Deposit button calls, only for a check of a company the schedule lists, whose auto deposit opt-in is on (SQL 195), whose deposits are enabled, every endorsement signed, and for which a member entered their own authenticator code (deposit.auto_authorize) at the check's current amount; one check per run, never twice. auto-payout.mjs (autoPayoutEnabled: exactly \"true\") pays stakeholders after the check clears, only for a company the schedule lists whose payout a member turned on with an authenticator code (payout.auto_arm), one check per run, holding back a check whose shares add up to more than it, pulling from the bank when the wallet is short, with one $0.75 Disbursement fee. endorsement-reminder-sender.mjs (endorsementRemindersEnabled: trimmed and lower-cased) emails each payee still waiting to sign one reminder a day (the last one at least 20 hours old, at most 30), for every company on production: it moves no money. AWS_EMAIL_MODE is among the live names; production email is real. With these flags on and no company opted in, the deposit and payout jobs claim nothing: the opt-ins with an authenticator code are the owner's own step in the app. None of the three keys is credential-like: they are flags. Inspect run 49812802753 (job 153474062973, main 59e40c9, read-only, mutation false) read PENDING_PLAN with 57 live variable names and none of the three keys among them, so each from is null. CodeSha256 eeAS+XMV..., RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc and configuration c039b907... are the values the previous section's apply 49792465608 left: nothing moved in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference, and the owner's words APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no company's opt-in was read; the production Check Alt and Moov execution flags were not read (the runs print names, not values); how many endorsements in production are due a reminder was not read. Rollback: a plan with from and to swapped (each job answers disabled again; a deposit or payout already sent and reminders already sent stay). The previous section (practice-run flags on, inspect 49789450235, apply 49792465608) is history[10], verbatim."
       },
       "history": [
         {
@@ -981,41 +994,53 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49792465608",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49792465608",
-        "main_commit": "f342bc8498b05ccd0aefaaf3c5d13cfca83417ef",
-        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2476",
-        "change_sha256": "be30c497642ef92f19a4e21f8367bcc767e6a80fd7cc367a09df2e098c9782bc",
-        "revision_id_before": "890b9f97-59c2-4489-9cbf-2e4a0103fba8",
-        "revision_id_after": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
-        "configuration_sha256_before": "fa539bae66916e55d88744046c73120603e17e6df255037f2804f593a326962f",
-        "configuration_sha256_after": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
-        "applied_at": "2026-12-16T12:06:09.113Z",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "state": "VERIFIED",
-        "notes": "Owner approval: \"Yes, prepare both PRs and merge when green\" (#2476 merged as f342bc849 on green CI) and \"APPLY API CONFIGURATION TO PRODUCTION\". Pre-apply inspect 49792306364 (job 153402754884) on main f342bc849: state READY, RevisionId 890b9f97, configuration fa539bae, 55 variables, change sha256 be30c497, 2 changes, 0 problems. Apply run 49792465608: the run re-read the same RevisionId immediately before the write; verify VERIFIED with 57 variables; CodeSha256 unchanged; smoke /health and /db-health 200. The staging acceptance reference passed to the run is the merged plan PR #2476, which names the staging applies of the same two keys (49445452196 and 49611429093, both VERIFIED). Read-back after the apply (boto3 GetFunctionConfiguration, read-only): AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED \"true\", AWS_AUTO_PAYOUT_DRY_RUN_ENABLED \"true\", AWS_ENDORSEMENT_AUTO_ADVANCE \"true\" (unchanged), AWS_AUTO_DEPOSIT_ENABLED and AWS_AUTO_PAYOUT_ENABLED absent, 57 variables, RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc, LastUpdateStatus Successful. Not verified by this record: the first scheduled practice runs' answers (auto-payout dry run every 30 minutes from 12:30 UTC, auto-deposit dry run at 9:30 New York). Rollback: a plan with from and to swapped (both jobs answer disabled again at once; no data changes).",
-        "applied_change": {
-          "set": {
-            "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
-              "from": null,
-              "to": "true"
-            },
-            "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49789450235",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49789450235",
+            "main_commit": "075677e8e923f3e35576bd30c66424d504d4d943",
+            "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "live_revision_id": "890b9f97-59c2-4489-9cbf-2e4a0103fba8",
+            "live_configuration_sha256": "fa539bae66916e55d88744046c73120603e17e6df255037f2804f593a326962f",
+            "live_variable_count": 55,
+            "notes": "Owner, 2026-12-16: \"Then start turning on the robot in production\", \"CREATE AUTO DEPOSIT DRY RUN SCHEDULE IN PRODUCTION\" and \"CREATE AUTO PAYOUT DRY RUN SCHEDULE IN PRODUCTION\", then \"Yes, prepare both PRs and merge when green\". This is step 4 (the flag) of the ## Production section of ops/auto-deposit-dry-run-schedule.md and ops/auto-payout-dry-run-schedule.md, for both practice-run jobs in one plan. The sixteenth production rebuild (apply 49696437587) put auto-deposit-dry-run.mjs and auto-payout-dry-run.mjs live but off, and the guarded production schedule creates made their schedules: auto-deposit dry run run 49788637421 (VERIFIED, cron(30 9 * * ? *) New York) and auto-payout dry run run 49789135425 (VERIFIED, cron(0/30 * * * ? *)), each for the two tenants and the platform-owner actor read by the schedule ids inspect (SSM 3a0be570-143e-4306-9cfc-05cf76a9a22a, main 075677e8e; the ids are run inputs and are not committed). auto-deposit-dry-run.mjs answers auto_deposit_dry_run_disabled unless AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED is \"true\" (trimmed and lower-cased); auto-payout-dry-run.mjs answers auto_payout_dry_run_disabled unless AWS_AUTO_PAYOUT_DRY_RUN_ENABLED is exactly \"true\". Neither key is credential-like: both are flags. Both jobs are read-only: one READ ONLY transaction, always rolled back, no provider call, no write; they report which checks an automatic deposit or payout would act on and why the rest are skipped. They deposit nothing and pay nothing. Inspect run 49789450235 (job 153392979466, main 075677e8e, read-only, mutation false) read PENDING_PLAN with 55 live variable names, neither key among them, so both from values are null; the live package is the sixteenth rebuild's own (CodeSha256 eeAS+XMV..., RevisionId 890b9f97-59c2-4489-9cbf-2e4a0103fba8, the after values its apply printed). AWS_ENDORSEMENT_AUTO_ADVANCE is among the live names and is not changed by this plan: the owner said \"Keep auto advance on\" (2026-12-16) for production, where it was already set before this plan (read with AWS_ENDORSEMENT_RESEND_ENABLED true and AWS_ENDORSEMENT_RESEND_ALLOW_ANY_RECIPIENT false on 2026-12-16). Staging acceptance: the staging applies of the same two keys, AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED run 49445452196 and AWS_AUTO_PAYOUT_DRY_RUN_ENABLED run 49611429093 (both VERIFIED, staging history[6] and history[7]). The previous production section (the partner webhook sender flags, inspect 48602243307, apply 48606344958) moved to history[9] verbatim. Planning only until applied: the apply waits for the owner's phrase APPLY API CONFIGURATION TO PRODUCTION after this plan is merged, and a pre-apply inspect on the merged main. After the apply, the first scheduled runs are the production practice runs: their answers are read and every tenant_id in them checked against the two scheduled tenants before the live jobs' flags. Not verified by this plan: the practice runs' answers. Rollback: a plan with from and to swapped (both jobs answer disabled again at once; no data changes)."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49792465608",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49792465608",
+            "main_commit": "f342bc8498b05ccd0aefaaf3c5d13cfca83417ef",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2476",
+            "change_sha256": "be30c497642ef92f19a4e21f8367bcc767e6a80fd7cc367a09df2e098c9782bc",
+            "revision_id_before": "890b9f97-59c2-4489-9cbf-2e4a0103fba8",
+            "revision_id_after": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
+            "configuration_sha256_before": "fa539bae66916e55d88744046c73120603e17e6df255037f2804f593a326962f",
+            "configuration_sha256_after": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
+            "applied_at": "2026-12-16T12:06:09.113Z",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "state": "VERIFIED",
+            "notes": "Owner approval: \"Yes, prepare both PRs and merge when green\" (#2476 merged as f342bc849 on green CI) and \"APPLY API CONFIGURATION TO PRODUCTION\". Pre-apply inspect 49792306364 (job 153402754884) on main f342bc849: state READY, RevisionId 890b9f97, configuration fa539bae, 55 variables, change sha256 be30c497, 2 changes, 0 problems. Apply run 49792465608: the run re-read the same RevisionId immediately before the write; verify VERIFIED with 57 variables; CodeSha256 unchanged; smoke /health and /db-health 200. The staging acceptance reference passed to the run is the merged plan PR #2476, which names the staging applies of the same two keys (49445452196 and 49611429093, both VERIFIED). Read-back after the apply (boto3 GetFunctionConfiguration, read-only): AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED \"true\", AWS_AUTO_PAYOUT_DRY_RUN_ENABLED \"true\", AWS_ENDORSEMENT_AUTO_ADVANCE \"true\" (unchanged), AWS_AUTO_DEPOSIT_ENABLED and AWS_AUTO_PAYOUT_ENABLED absent, 57 variables, RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc, LastUpdateStatus Successful. Not verified by this record: the first scheduled practice runs' answers (auto-payout dry run every 30 minutes from 12:30 UTC, auto-deposit dry run at 9:30 New York). Rollback: a plan with from and to swapped (both jobs answer disabled again at once; no data changes).",
+            "applied_change": {
+              "set": {
+                "AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                },
+                "AWS_AUTO_PAYOUT_DRY_RUN_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     }
   }
 }
