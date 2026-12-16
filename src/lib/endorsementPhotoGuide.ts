@@ -95,6 +95,38 @@ export function endorsementGuideBoxAfterDrag(
   return { left, top, width: right - left, height: bottom - top };
 }
 
+/** How far one press of an arrow button moves the box: 2% of the cropped photo. */
+export const ENDORSEMENT_GUIDE_NUDGE_STEP = 0.02;
+/** How much one press of Bigger grows the box (Smaller divides by it). */
+export const ENDORSEMENT_GUIDE_SCALE_STEP = 1.1;
+
+/**
+ * The box after an arrow button press: moved by (dx, dy), fractions of the cropped photo, its size kept.
+ * The same rule as a drag inside the box: it never leaves the photo.
+ */
+export function endorsementGuideBoxNudged(start: EndorsementPhotoGuideBox, dx: number, dy: number): EndorsementPhotoGuideBox {
+  return endorsementGuideBoxAfterDrag(start, "move", dx, dy);
+}
+
+/**
+ * The box after Bigger (factor above 1) or Smaller (factor below 1): resized around its centre, never
+ * smaller than the minimum, never bigger than the photo, and moved back onto the photo where it would
+ * stick out.
+ */
+export function endorsementGuideBoxScaled(start: EndorsementPhotoGuideBox, factor: number): EndorsementPhotoGuideBox {
+  if (!Number.isFinite(factor) || factor <= 0) return { ...start };
+  const width = Math.min(1, Math.max(ENDORSEMENT_GUIDE_MIN_WIDTH_PCT, start.width * factor));
+  const height = Math.min(1, Math.max(ENDORSEMENT_GUIDE_MIN_HEIGHT_PCT, start.height * factor));
+  const centreX = start.left + start.width / 2;
+  const centreY = start.top + start.height / 2;
+  return {
+    left: Math.min(1 - width, Math.max(0, centreX - width / 2)),
+    top: Math.min(1 - height, Math.max(0, centreY - height / 2)),
+    width,
+    height,
+  };
+}
+
 /**
  * The endorsement_override to save with a new back photo: the check's saved pay-to choice and other
  * settings (or the defaults), with the box the person placed. xPct is set to the box centre so a

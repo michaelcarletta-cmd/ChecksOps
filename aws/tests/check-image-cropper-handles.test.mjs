@@ -23,3 +23,14 @@ test('crop handles are touch-sized, whole edges resize, and the box follows the 
   assert.match(SRC, /new ResizeObserver\(/);
   assert.match(SRC, /Drag inside the box to move it\. Drag a corner or any edge to resize it\./);
 });
+
+test('the endorsement box knobs are finger-sized and never under a crop handle (they are placed on a step without crop handles)', () => {
+  assert.match(SRC, /const GUIDE_HANDLE_HIT = 48;/);
+  const place = SRC.slice(SRC.indexOf('data-endorsement-place-step'), SRC.indexOf('data-endorsement-guide-buttons'));
+  assert.match(place, /data-endorsement-guide-handle=\{corner\}/);
+  assert.doesNotMatch(place, /data-crop-handle/);
+  // On the crop step the box has no knobs and cannot be grabbed, so it never sits over a crop handle.
+  const crop = SRC.slice(SRC.indexOf('alt="check to crop"'), SRC.indexOf('data-endorsement-place-step'));
+  assert.doesNotMatch(crop, /data-endorsement-guide-handle/);
+  assert.match(crop, /data-endorsement-guide\n\s+className=\{`pointer-events-none /);
+});
