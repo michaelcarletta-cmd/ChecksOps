@@ -6,7 +6,6 @@
   "description": "ChecksOps AWS staging API entrypoint.",
   "main": "index.mjs",
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "3.1124.0",
     "@aws-sdk/client-cognito-identity-provider": "^3.1124.0",
     "@aws-sdk/client-kms": "3.1124.0",
     "@aws-sdk/client-s3": "3.1124.0",
