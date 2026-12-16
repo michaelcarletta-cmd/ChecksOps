@@ -521,18 +521,23 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
-      "set": {},
+      "status": "planned",
+      "set": {
+        "AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "49812802753",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49812802753",
-        "main_commit": "59e40c99ef571dc5ec53da832139d47107280d06",
-        "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "live_revision_id": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
-        "live_configuration_sha256": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
-        "live_variable_count": 57,
-        "notes": "Owner, 2026-12-16: \"How do we turn everything on for production now\", then \"I don't want to wait till tomorrow for a first run? I wanna start testing it now in production\", then \"Yes\" with \"CREATE AUTO DEPOSIT SCHEDULE IN PRODUCTION\", \"CREATE AUTO PAYOUT SCHEDULE IN PRODUCTION\" and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN PRODUCTION\". This plan is the flag step of three production runbooks (ops/auto-deposit-schedule.md, ops/auto-payout-schedule.md, ops/endorsement-reminders-schedule.md): it sets AWS_AUTO_DEPOSIT_ENABLED, AWS_AUTO_PAYOUT_ENABLED and AWS_ENDORSEMENT_REMINDERS_ENABLED from absent to \"true\" on checksops-production-prep-api. The schedules that call these jobs exist: checksops-production-auto-deposit-schedule (create run 49812092680, VERIFIED, cron(0/10 * * * ? *)) and checksops-production-auto-payout-schedule (create run 49812421455, VERIFIED, cron(5/10 * * * ? *)); each run answers that the job is disabled until its flag is \"true\". The endorsement reminder schedule is created separately, after the staging reminder run is read. What each flag does: auto-deposit.mjs (autoDepositEnabled: trimmed and lower-cased, compared with true) submits a deposit, real in production, the same submit the Deposit button calls, only for a check of a company the schedule lists, whose auto deposit opt-in is on (SQL 195), whose deposits are enabled, every endorsement signed, and for which a member entered their own authenticator code (deposit.auto_authorize) at the check's current amount; one check per run, never twice. auto-payout.mjs (autoPayoutEnabled: exactly \"true\") pays stakeholders after the check clears, only for a company the schedule lists whose payout a member turned on with an authenticator code (payout.auto_arm), one check per run, holding back a check whose shares add up to more than it, pulling from the bank when the wallet is short, with one $0.75 Disbursement fee. endorsement-reminder-sender.mjs (endorsementRemindersEnabled: trimmed and lower-cased) emails each payee still waiting to sign one reminder a day (the last one at least 20 hours old, at most 30), for every company on production: it moves no money. AWS_EMAIL_MODE is among the live names; production email is real. With these flags on and no company opted in, the deposit and payout jobs claim nothing: the opt-ins with an authenticator code are the owner's own step in the app. None of the three keys is credential-like: they are flags. Inspect run 49812802753 (job 153474062973, main 59e40c9, read-only, mutation false) read PENDING_PLAN with 57 live variable names and none of the three keys among them, so each from is null. CodeSha256 eeAS+XMV..., RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc and configuration c039b907... are the values the previous section's apply 49792465608 left: nothing moved in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference, and the owner's words APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no company's opt-in was read; the production Check Alt and Moov execution flags were not read (the runs print names, not values); how many endorsements in production are due a reminder was not read. Rollback: a plan with from and to swapped (each job answers disabled again; a deposit or payout already sent and reminders already sent stay). The previous section (practice-run flags on, inspect 49789450235, apply 49792465608) is history[10], verbatim."
+        "run_id": "49872072547",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49872072547",
+        "main_commit": "a3cb647b599651e39dab1a6c8ff0cae9bffb41df",
+        "live_code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
+        "live_revision_id": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
+        "live_configuration_sha256": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
+        "live_variable_count": 60,
+        "notes": "Owner, 2026-12-16: \"Plan sweep fix\", \"yes start step 1\", \"Merge and deploy staging\", \"Run production inspect\", \"DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION\", \"DEPLOY providers.mjs TO PRODUCTION\", then \"Turn on the switch\". This plan sets AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: since #2491 (production overlay runs 49867491435 and 49867840925, VERIFIED) providers.mjs sends a production moov-sweep-config create, update, enable or disable to handleProductionSweepWrite in providers/parity/moov-onboard.mjs only while moovSweepWriteProductionEnabled() is true (the value compared exactly with \"true\"); while the key is absent every such save still answers production_execution_blocked, which is why the provider lists no sweep for a production company that saved one. What the flag does: a member of the company saves automatic payouts (Treasury & daily payouts); the API checks membership through the production read context, sets the money-write flag, resolves the chosen payout speed to the company's own verified settlement bank (push) and its ACH debit method (pull), reads the recorded wallet (it never creates a provider wallet), and creates or changes the company's sweep at the payment provider. From then on the provider itself pushes the wallet's money above the minimum balance to that bank and pulls from it when the balance falls below the minimum. It is a Lambda-wide flag: any company in production can then save its own sweep; none is created for a company that does not save one. Staging needs no change: on staging the sandbox path serves sweep saves without this flag; the sandbox save the owner made after staging overlay runs 49864019372 and 49864288861 was listed by the provider (enabled, RTP push and ACH debit pull to the verified bank). The key is not credential-like: it is a flag. Inspect run 49872072547 (job 153684679979, main a3cb647, read-only, mutation false) read PENDING_PLAN with 60 live variable names and this key not among them, so from is null. CodeSha256 Eb7ed3ak..., RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23: the values production overlay run 49867840925 left; configuration 156bd9ad... Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = this plan PR (staging needs no change), approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no production sweep has been saved; the production provider account and its bank were not read. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider). The previous section (automatic deposit, payout and reminder flags on, inspect 49812802753, apply 49818248843) is history[11], verbatim."
       },
       "history": [
         {
@@ -1026,45 +1031,57 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49818248843",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49818248843",
-        "main_commit": "1f145cabe54971b799237a95ee1d270e500fbd19",
-        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2482",
-        "change_sha256": "66272786d9d80801d11d0db37f8660edfbdfc35e0992fa59e4dce04f46e4be0b",
-        "revision_id_before": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
-        "revision_id_after": "b6736996-8d92-4a9c-8c29-e8594442ee66",
-        "configuration_sha256_before": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
-        "configuration_sha256_after": "3ef0cd42ece72051267a2abb45c0a27ed9ea909ee3b785abade4b2c4f19ee0a4",
-        "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "applied_at": "2026-12-16T14:20:47.169Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Owner, 2026-12-16: \"Yes\" to merging #2482 when green (merged as 1f145ca with 8 of 8 checks green on 6470b3b), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main 1f145ca (run 49816885956, job 153488462908, mutation false) read READY with three changes on RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc, configuration c039b907..., 57 variables, change sha256 66272786...: the values the plan's inspect 49812802753 recorded. Apply run 49818248843 (job 153493295884, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/pull/2482) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-49818248843 (acquired 2026-12-16T14:20:45.406Z), receipt MAC f269147ce1b893a342d42210d168b832553cdfe12339e45be4e5028b97faa100 consumed, the same RevisionId re-read immediately before the write, update RevisionId d5aeb359-1022-482c-b4a6-c85c2c635c56 while the update was still in progress. Verify step VERIFIED (60 variables: 57 + 3 set; each key reads live \"true\", already_accepted), RevisionId b6736996-8d92-4a9c-8c29-e8594442ee66, configuration 3ef0cd42.... CodeSha256 unchanged. Smoke /health and /db-health 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, the three keys \"true\" and AWS_ENDORSEMENT_AUTO_ADVANCE still \"true\". The first runs after the apply, read in CloudWatch: auto deposit at 14:30 UTC in production mode answered that neither listed company has opted in and submitted nothing; auto payout at 14:25 and 14:35 UTC in production mode armed nothing and moved no money; no ERROR and no timeout. With the flags on, the schedules created by runs 49812092680 (checksops-production-auto-deposit-schedule), 49812421455 (checksops-production-auto-payout-schedule) and 49814797924 (checksops-production-endorsement-reminders) now act: a real deposit only for a check whose company opted in and whose member entered their own authenticator code at review; a real payout only after the check clears and a member turned automatic payout on with their code; reminder emails, which are real in production. Not verified by this record: no check has been deposited or paid automatically yet (no company has opted in); no reminder run has been read as sent (the job prints no count); the production provider modes were not read. Rollback: a plan with from and to swapped (runs answer disabled again; anything already submitted, paid or sent stays done).",
-        "applied_change": {
-          "set": {
-            "AWS_AUTO_DEPOSIT_ENABLED": {
-              "from": null,
-              "to": "true"
-            },
-            "AWS_AUTO_PAYOUT_ENABLED": {
-              "from": null,
-              "to": "true"
-            },
-            "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49812802753",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49812802753",
+            "main_commit": "59e40c99ef571dc5ec53da832139d47107280d06",
+            "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "live_revision_id": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
+            "live_configuration_sha256": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
+            "live_variable_count": 57,
+            "notes": "Owner, 2026-12-16: \"How do we turn everything on for production now\", then \"I don't want to wait till tomorrow for a first run? I wanna start testing it now in production\", then \"Yes\" with \"CREATE AUTO DEPOSIT SCHEDULE IN PRODUCTION\", \"CREATE AUTO PAYOUT SCHEDULE IN PRODUCTION\" and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN PRODUCTION\". This plan is the flag step of three production runbooks (ops/auto-deposit-schedule.md, ops/auto-payout-schedule.md, ops/endorsement-reminders-schedule.md): it sets AWS_AUTO_DEPOSIT_ENABLED, AWS_AUTO_PAYOUT_ENABLED and AWS_ENDORSEMENT_REMINDERS_ENABLED from absent to \"true\" on checksops-production-prep-api. The schedules that call these jobs exist: checksops-production-auto-deposit-schedule (create run 49812092680, VERIFIED, cron(0/10 * * * ? *)) and checksops-production-auto-payout-schedule (create run 49812421455, VERIFIED, cron(5/10 * * * ? *)); each run answers that the job is disabled until its flag is \"true\". The endorsement reminder schedule is created separately, after the staging reminder run is read. What each flag does: auto-deposit.mjs (autoDepositEnabled: trimmed and lower-cased, compared with true) submits a deposit, real in production, the same submit the Deposit button calls, only for a check of a company the schedule lists, whose auto deposit opt-in is on (SQL 195), whose deposits are enabled, every endorsement signed, and for which a member entered their own authenticator code (deposit.auto_authorize) at the check's current amount; one check per run, never twice. auto-payout.mjs (autoPayoutEnabled: exactly \"true\") pays stakeholders after the check clears, only for a company the schedule lists whose payout a member turned on with an authenticator code (payout.auto_arm), one check per run, holding back a check whose shares add up to more than it, pulling from the bank when the wallet is short, with one $0.75 Disbursement fee. endorsement-reminder-sender.mjs (endorsementRemindersEnabled: trimmed and lower-cased) emails each payee still waiting to sign one reminder a day (the last one at least 20 hours old, at most 30), for every company on production: it moves no money. AWS_EMAIL_MODE is among the live names; production email is real. With these flags on and no company opted in, the deposit and payout jobs claim nothing: the opt-ins with an authenticator code are the owner's own step in the app. None of the three keys is credential-like: they are flags. Inspect run 49812802753 (job 153474062973, main 59e40c9, read-only, mutation false) read PENDING_PLAN with 57 live variable names and none of the three keys among them, so each from is null. CodeSha256 eeAS+XMV..., RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc and configuration c039b907... are the values the previous section's apply 49792465608 left: nothing moved in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference, and the owner's words APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no company's opt-in was read; the production Check Alt and Moov execution flags were not read (the runs print names, not values); how many endorsements in production are due a reminder was not read. Rollback: a plan with from and to swapped (each job answers disabled again; a deposit or payout already sent and reminders already sent stay). The previous section (practice-run flags on, inspect 49789450235, apply 49792465608) is history[10], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49818248843",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49818248843",
+            "main_commit": "1f145cabe54971b799237a95ee1d270e500fbd19",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2482",
+            "change_sha256": "66272786d9d80801d11d0db37f8660edfbdfc35e0992fa59e4dce04f46e4be0b",
+            "revision_id_before": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
+            "revision_id_after": "b6736996-8d92-4a9c-8c29-e8594442ee66",
+            "configuration_sha256_before": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
+            "configuration_sha256_after": "3ef0cd42ece72051267a2abb45c0a27ed9ea909ee3b785abade4b2c4f19ee0a4",
+            "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "applied_at": "2026-12-16T14:20:47.169Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Owner, 2026-12-16: \"Yes\" to merging #2482 when green (merged as 1f145ca with 8 of 8 checks green on 6470b3b), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main 1f145ca (run 49816885956, job 153488462908, mutation false) read READY with three changes on RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc, configuration c039b907..., 57 variables, change sha256 66272786...: the values the plan's inspect 49812802753 recorded. Apply run 49818248843 (job 153493295884, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/pull/2482) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-49818248843 (acquired 2026-12-16T14:20:45.406Z), receipt MAC f269147ce1b893a342d42210d168b832553cdfe12339e45be4e5028b97faa100 consumed, the same RevisionId re-read immediately before the write, update RevisionId d5aeb359-1022-482c-b4a6-c85c2c635c56 while the update was still in progress. Verify step VERIFIED (60 variables: 57 + 3 set; each key reads live \"true\", already_accepted), RevisionId b6736996-8d92-4a9c-8c29-e8594442ee66, configuration 3ef0cd42.... CodeSha256 unchanged. Smoke /health and /db-health 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, the three keys \"true\" and AWS_ENDORSEMENT_AUTO_ADVANCE still \"true\". The first runs after the apply, read in CloudWatch: auto deposit at 14:30 UTC in production mode answered that neither listed company has opted in and submitted nothing; auto payout at 14:25 and 14:35 UTC in production mode armed nothing and moved no money; no ERROR and no timeout. With the flags on, the schedules created by runs 49812092680 (checksops-production-auto-deposit-schedule), 49812421455 (checksops-production-auto-payout-schedule) and 49814797924 (checksops-production-endorsement-reminders) now act: a real deposit only for a check whose company opted in and whose member entered their own authenticator code at review; a real payout only after the check clears and a member turned automatic payout on with their code; reminder emails, which are real in production. Not verified by this record: no check has been deposited or paid automatically yet (no company has opted in); no reminder run has been read as sent (the job prints no count); the production provider modes were not read. Rollback: a plan with from and to swapped (runs answer disabled again; anything already submitted, paid or sent stays done).",
+            "applied_change": {
+              "set": {
+                "AWS_AUTO_DEPOSIT_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                },
+                "AWS_AUTO_PAYOUT_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                },
+                "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     }
   }
 }
