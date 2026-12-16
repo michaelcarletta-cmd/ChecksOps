@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resetMoovTokenCache, withMoovContext } from '../functions/api/providers/parity/moov-client.mjs';
 import { buildInvoiceResendEmail, invoiceCustomerUrl, runProviderInvoiceAction } from '../functions/api/invoice-provider.mjs';
+import { emailAssetOrigin } from '../functions/api/email-branding.mjs';
 
 const TENANT = '2eff5f1a-929d-4ce3-9a8b-cd96b98df42a';
 const USER = 'abd3c2a0-6dc0-4680-92dd-a013e1141c91';
@@ -127,7 +128,7 @@ test('resend of an invoice the provider already sent: emailed by ChecksOps, no p
     assert.equal(message.to, 'pat@example.com');
     assert.equal(message.tenantId, TENANT);
     assert.equal(message.subject, 'Acme Roofing: Invoice INV-1042 ($1,250.00 due)');
-    assert.deepEqual([...new Set(hrefs(message.html))], [PAY_LINK], 'the provider-hosted link when there is no custom domain');
+    assert.deepEqual([...new Set(hrefs(message.html))], [`${emailAssetOrigin()}/invoice/tok_abc`], 'the app\'s own branded page when there is no custom domain');
     assert.ok(message.text.includes('Amount due: $1,250.00, due 2026-12-15.'));
     assert.doesNotMatch(`${message.subject} ${message.text}`, /\bmoov\b(?!\.money)/i);
     // Logged as a resend, sent_at kept.
@@ -200,9 +201,12 @@ test('resend still refuses a paid or canceled row before any provider call', asy
 });
 
 test('the resent link follows the Invoices page copy-link rule', () => {
-  // No custom domain: the provider-hosted link, else the app's own page.
-  assert.equal(invoiceCustomerUrl({ publicToken: 'tok', paymentLinkUrl: PAY_LINK, appOrigin: 'https://checksops.com' }), PAY_LINK);
+  // No custom domain: the app's own branded page, never the provider-hosted link while there is a page token.
+  assert.equal(invoiceCustomerUrl({ publicToken: 'tok', paymentLinkUrl: PAY_LINK, appOrigin: 'https://checksops.com' }), 'https://checksops.com/invoice/tok');
   assert.equal(invoiceCustomerUrl({ publicToken: 'tok', appOrigin: 'https://checksops.com/' }), 'https://checksops.com/invoice/tok');
+  // No page token, or no origin to put the page on: the provider-hosted link.
+  assert.equal(invoiceCustomerUrl({ paymentLinkUrl: PAY_LINK, appOrigin: 'https://checksops.com' }), PAY_LINK);
+  assert.equal(invoiceCustomerUrl({ publicToken: 'tok', paymentLinkUrl: PAY_LINK }), PAY_LINK);
   // A custom domain: the branded page there.
   assert.equal(invoiceCustomerUrl({ publicToken: 'tok', paymentLinkUrl: PAY_LINK, customDomain: 'https://pay.acme.com/' }), 'https://pay.acme.com/invoice/tok');
   assert.equal(invoiceCustomerUrl({ paymentLinkUrl: PAY_LINK, customDomain: 'pay.acme.com' }), PAY_LINK);
