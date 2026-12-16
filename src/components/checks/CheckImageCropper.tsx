@@ -2,10 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   Check as CheckIcon,
   ChevronLeft,
   ChevronRight,
@@ -21,10 +17,8 @@ import { DEFAULT_ENDORSEMENT_OVERRIDE } from "@/lib/endorsementLayout";
 import { ENDORSEMENT_WIDTH_PCT, ZONE_BOTTOM_PCT, ZONE_TOP_PCT } from "@/lib/endorsementDepositRender";
 import {
   DEFAULT_TALL_ENDORSEMENT_BOX,
-  ENDORSEMENT_GUIDE_NUDGE_STEP,
   ENDORSEMENT_GUIDE_SCALE_STEP,
   endorsementGuideBoxAfterDrag,
-  endorsementGuideBoxNudged,
   endorsementGuideBoxScaled,
   endorsementPhotoGuideBox,
   type EndorsementGuideDragMode,
@@ -68,7 +62,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
   const [movedGuideBox, setMovedGuideBox] = useState<EndorsementPhotoGuideBox>(DEFAULT_TALL_ENDORSEMENT_BOX);
   // Movable screens work in two steps, so on a phone nothing competes with the box (owner 2026-12-16: "on a phone
   // editing that endorse box is difficult to adjust"): "crop" (crop and rotate; the box is shown faintly) and
-  // "place" (only the cropped check and the box, which is dragged or nudged with buttons).
+  // "place" (only the cropped check and the box, which is dragged, or resized with buttons).
   const [guideStep, setGuideStep] = useState<"crop" | "place">("crop");
   const placingBox = guideMovable && guideStep === "place";
   // Screens that cannot save a box keep the fixed guide where the stamp lands without one.
@@ -346,8 +340,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
 
   // Screens that save the box work in two steps; a fixed guide, a front photo or a PDF keeps the one step.
   const twoStep = guideMovable && !passthrough;
-  // The arrow, Bigger, Smaller and Reset buttons on the "place" step: the same limits as a drag.
-  const nudgeBox = (dx: number, dy: number) => setMovedGuideBox((box) => endorsementGuideBoxNudged(box, dx, dy));
+  // The Bigger, Smaller and Reset buttons on the "place" step: the same limits as a drag (no arrows: the box is dragged, owner 2026-12-16).
   const scaleBox = (factor: number) => setMovedGuideBox((box) => endorsementGuideBoxScaled(box, factor));
 
   return (
@@ -551,20 +544,8 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           </div>
         )}
         {placingBox && (
-          // A backup for a drag: move the box a little, make it bigger or smaller, or start again.
+          // A backup for a drag: make the box bigger or smaller, or start again.
           <div data-endorsement-guide-buttons className="flex flex-wrap items-center justify-center gap-1.5">
-            <Button variant="outline" className={GUIDE_BUTTON} onClick={() => nudgeBox(-ENDORSEMENT_GUIDE_NUDGE_STEP, 0)} disabled={busy} aria-label="Move the box left" title="Move left">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <Button variant="outline" className={GUIDE_BUTTON} onClick={() => nudgeBox(0, -ENDORSEMENT_GUIDE_NUDGE_STEP)} disabled={busy} aria-label="Move the box up" title="Move up">
-              <ArrowUp className="h-5 w-5" />
-            </Button>
-            <Button variant="outline" className={GUIDE_BUTTON} onClick={() => nudgeBox(0, ENDORSEMENT_GUIDE_NUDGE_STEP)} disabled={busy} aria-label="Move the box down" title="Move down">
-              <ArrowDown className="h-5 w-5" />
-            </Button>
-            <Button variant="outline" className={GUIDE_BUTTON} onClick={() => nudgeBox(ENDORSEMENT_GUIDE_NUDGE_STEP, 0)} disabled={busy} aria-label="Move the box right" title="Move right">
-              <ArrowRight className="h-5 w-5" />
-            </Button>
             <Button variant="outline" className={GUIDE_BUTTON} onClick={() => scaleBox(1 / ENDORSEMENT_GUIDE_SCALE_STEP)} disabled={busy} aria-label="Make the box smaller" title="Smaller">
               <Minus className="h-5 w-5" /><span className="sr-only sm:not-sr-only sm:ml-1">Smaller</span>
             </Button>
@@ -684,7 +665,7 @@ function BackPhotoSample() {
 const GUIDE_CORNERS = ["nw", "ne", "sw", "se"] as const;
 /** Finger-sized hit area for each corner of the endorsement box on the "place" step (at least 44 px). */
 const GUIDE_HANDLE_HIT = 48;
-/** The arrow, Bigger, Smaller and Reset buttons: at least 44 px tall and wide. */
+/** The Bigger, Smaller and Reset buttons: at least 44 px tall and wide. */
 const GUIDE_BUTTON = "h-11 min-w-11 px-2.5";
 /**
  * How tall the cropped check may be on the "place" step: most of a phone screen (the dialog title, the hint, the
