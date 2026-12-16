@@ -5970,9 +5970,11 @@ test('the production plan section accepts inspect run 49693064485 and records ap
     const appliedDate = row.applied?.date ?? null;
     assert.ok(appliedDate === null || appliedDate >= '2026-12-16', `sql196 applied ${appliedDate}`);
   }
-  // The switches the notes name are the ones the code reads, and production's configuration plan has never set them.
+  // The switches the notes name are the ones the code reads, and production's configuration plan had never set them
+  // when this rebuild was applied: the ten production config sections up to then (since kept as history[0..9]; the
+  // production practice-run flags plan, inspect 49789450235, is the first to list two of them, after the rebuild).
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  const config = JSON.stringify(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.production);
+  const config = JSON.stringify(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.production.history.slice(0, 10));
   for (const [file, key] of [['auto-deposit.mjs', 'AWS_AUTO_DEPOSIT_ENABLED'], ['auto-deposit-dry-run.mjs', 'AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED'], ['auto-payout.mjs', 'AWS_AUTO_PAYOUT_ENABLED'], ['auto-payout-dry-run.mjs', 'AWS_AUTO_PAYOUT_DRY_RUN_ENABLED'], ['endorsement-reminder-sender.mjs', 'AWS_ENDORSEMENT_REMINDERS_ENABLED'], ['endorsement-parity.mjs', 'AWS_ENDORSEMENT_AUTO_ADVANCE']]) {
     assert.ok(fs.readFileSync(path.join(apiRoot, file), 'utf8').includes(`process.env.${key}`), key);
     assert.ok(!config.includes(key), key);
