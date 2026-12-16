@@ -2324,23 +2324,69 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
+        "app-services.mjs": {
+          "live_sha256": "31841d2da037d1cbf88bc8196b8098cac0ac8aebf61c04f368024e15f1c7f5e8",
+          "accepted_sha256": "29f7b8d902041bf55187cb4280eaf735e0a2e3a95f25a4a136c08dc7b7ca11fb"
+        },
+        "auth-financial-totp.mjs": {
+          "live_sha256": "18907fbfb41cd375665c28b761caa46a23f771787b4b40212ff1f6e9dbef68f0",
+          "accepted_sha256": "7a0a63406bede19c8dc2b25eb0cb96ad1c3b8e6beeb0541b14be8d8facaea007"
+        },
+        "check-endorsement.mjs": {
+          "live_sha256": "b273219a4e044c45fc7a4d21afb8f323666de553e6bf678c82af51c27c479736",
+          "accepted_sha256": "1c779844eaf31bb6edf6dec25bd572c69bded562a2e4f3a874f767f11805e78a"
+        },
         "db-readonly-validate.mjs": {
-          "live_sha256": "56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4",
-          "accepted_sha256": "a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6"
+          "live_sha256": "a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6",
+          "accepted_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad"
+        },
+        "email-templates.mjs": {
+          "live_sha256": "ac065f2854bc9fa0443a7cde990fb0772f6bfb8168558c782003705828c7bd72",
+          "accepted_sha256": "c3a38a26334f61d7f3f4acdc864f0e4c1f6b2a1c00342450b445808e17bfd75a"
+        },
+        "endorsement-composite.mjs": {
+          "live_sha256": "15e3f691c547b70da9790872944da67664649bce4b07a3265d020a52e6c6623b",
+          "accepted_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9"
         },
         "index.mjs": {
-          "live_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b",
-          "accepted_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e"
+          "live_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e",
+          "accepted_sha256": "abbf6a473d391047007399afe0f95b235f058ec559e23fca8bc886e6025606e0"
         },
-        "partner-connections.mjs": {
-          "live_sha256": "622f8511301a889c8479d2e64c2d5e8a9e3ffe1f118225ffc033b59b464c5d11",
-          "accepted_sha256": "0c613600bc94acab187ab482913a6f515f5c71a3f093a09329a36e3afe068bf4"
+        "providers/parity/checkalt-functions.mjs": {
+          "live_sha256": "c54a58c921426f06dd5b8eee4e84ed2bfedf79eca2bedf5385abeb04be111fde",
+          "accepted_sha256": "43bfba040aeb068e057ff92431100fe46c763afbd40c88fbdde3c8511df41fd1"
+        },
+        "providers/production/checkalt-authz.mjs": {
+          "live_sha256": "b5e0dc3d2446a7d7cc8d8965d39940fc25f3a8974b823488f5fbb3408b878fc2",
+          "accepted_sha256": "ebad536f48fe533453bd6360dcb293b429e29230e234b131c674ca9c99f1acfa"
+        },
+        "providers/production/checkalt-submit.mjs": {
+          "live_sha256": "a5bf54665541f7e6d590240c9980553e1f79007fba87ebcec0b9169324e80ff5",
+          "accepted_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b"
+        },
+        "providers/production/moov-send.mjs": {
+          "live_sha256": "8b2d006e4e530301f1c9fcf27e4b7838fb6d5c3f4430afd2ab7653cb0fdcd852",
+          "accepted_sha256": "e01a70336af3beb2c1e78634d8cac83181cffbaa91483b3a3aa91b070e24e421"
+        },
+        "write-allowlist.mjs": {
+          "live_sha256": "8065973ded0c04da7663b468ed18440c791991d1fcd2a4bb706855fb241c362b",
+          "accepted_sha256": "974c9ee4cb4a498779b52610b5ab09f828921226cc01e14d47b8e084ef9703e1"
+        },
+        "write-check-workflow.mjs": {
+          "live_sha256": "931954c15173b381ec2c757e70538146e38dc6df14ac871eebf11f911352f88f",
+          "accepted_sha256": "01bf6a897a46e6c9af62b17cef4a9d37e7aa73c8f45c6dc6a570b029fed83b8b"
         }
       },
       "added": {
-        "partner-webhook-sender.mjs": "bdd4f3a9bcd84c590ecd37789a51d6a1015deef7944b9529938806badf585770"
+        "auto-deposit-dry-run.mjs": "2af647f74aaeada433402ac73bd5be66cfdd40e19617d58c870058a87f69ec81",
+        "auto-deposit-optin.mjs": "9bb8527a2e420f2848d404faf5a9c22ea09a60b47af06a1a8af7abe85c6a46a6",
+        "auto-deposit.mjs": "af66a2369c991915e6f19546bae3d3d5ce1bc32adceb42de58b458cbb4572220",
+        "auto-payout-dry-run.mjs": "64b04a65615dc5f0a180516625a3742454e9e0069cdd6578a2e5dcda8b50fbc4",
+        "auto-payout.mjs": "b135f5ea6987e6d8fd2e60aeb63841ac56dfd2e0060f045defbfb896a7de58a0",
+        "check-auto-payout.mjs": "6e0fbdf0e4c3287a833b399788bfc5a56886acc4f356653e6b0613c5f35f87d0",
+        "endorsement-reminder-sender.mjs": "535df372d8201b63fc87ffa6a14139a5aad046e10bb8b154ebfb05007c59c199"
       },
       "removed": {},
       "dependencies": {
@@ -2349,24 +2395,24 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "48584011141",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48584011141",
-        "main_commit": "dc916b409ac9f6d1472b3c81805623542eacbc7b",
-        "live_code_sha256": "Z5cDcYv1QqQSnwO/E/a0w9jv8WAPhLm/zfN5nUTDG58=",
-        "live_revision_id": "5d8341dc-fe9f-4fe2-b193-c1b166c86f60",
-        "live_member_count": 6799,
-        "candidate_zip_sha256": "d976b1c618e8f78885c178eb4ce4a147284cdbb681d69a7ac6385323aac478d9",
-        "candidate_member_count": 6800,
-        "same": 220,
-        "changed": 3,
-        "added": 1,
+        "run_id": "49693064485",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49693064485",
+        "main_commit": "c02cfabbb6e0a3a84e4fc44370636ccb1aa9513f",
+        "live_code_sha256": "+aqo6wbzd7fk/yHwkHgDKR+oqApYawAZ44uhiegk3Zc=",
+        "live_revision_id": "6300f728-d03a-42bd-a796-d36294ea165e",
+        "live_member_count": 6800,
+        "candidate_zip_sha256": "79e012f9731576be9a734e2a12fbca6b936386481cba0e5ba05c5d858446607a",
+        "candidate_member_count": 6807,
+        "same": 211,
+        "changed": 13,
+        "added": 7,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48584006073",
-        "notes": "Fifteenth production rebuild, for the partner webhook sender (#2311 \"Partner webhook sender\", the new partner-webhook-sender.mjs), its route in the entry file (#2313, index.mjs), the webhook screen's API action (#2328, merge 71409e9, partner-connections.mjs: set_webhook and webhook_secret) and the DB validator's SQL 187 trigger justification (#2265, db-readonly-validate.mjs). Why: owner 2026-12-10, \"Rebuild the production API package\", the first of the production steps the owner listed after one webhook delivery was proven on staging (smoke run 48578543922; owner: \"Requests are there\"). index.mjs is not an overlay member, and partner-connections.mjs imports the sender, which production does not have, so these go together in a rebuild and not as overlays. SQL 187 (the partner API tables and functions these files call) is applied in production. The sender answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is true, and production has no signing secret, no enable flag and no schedule, so this rebuild alone sends nothing. Inspect run 48584011141 (job 149285247922, main dc916b4, read-only, mutation false) read BLOCKED with seven problems. Four are this section's members: db-readonly-validate.mjs 56e4c631... -> a3e16399..., index.mjs 718b57eb... -> ba1bc914... and partner-connections.mjs 622f8511... -> 0c613600... (SOURCE_RECONCILIATION_REQUIRED unlisted_change) and partner-webhook-sender.mjs bdd4f3a9... (unlisted_add); 3 changed, 1 added, 0 removed, 220 same, dependencies identical (54 live, 54 candidate, no delta), 6799 live and 6800 candidate members, candidate ZIP d976b1c6.... Each live and accepted hash is the one the inspect printed; each accepted hash also equals the sha256 of main's file at dc916b4, computed for this record. The other three problems were DEPLOYMENT_COLLISION listed_member_drifted for providers/catalog.mjs (live d590d8f2...), providers/parity/checkalt-functions.mjs (live c54a58c9...) and providers/production/checkalt-register.mjs (live d407f88f...): the fourteenth section still listed them with the bytes its apply put live, and production has moved on from those since. The inspect counted all three among the 220 files whose live bytes equal the candidate's, so this section does not list them. The live package the inspect read is CodeSha256 Z5cDcYv1... (RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60), not the fourteenth apply's own V3vw4FDT... (6795 members): production moved between the two through other runs, which this record does not trace. Staging acceptance: staging was not rebuilt to this ZIP in one step (its sixteenth rebuild, run 48383258836, applied 56f055ac..., and a guarded overlay, run 48569177938, then replaced partner-connections.mjs), so the reference is the read-only staging inspect run 48584006073 (job 149285228399, the same main dc916b4), which read ALREADY_ACCEPTED: the live staging package (CodeSha256 2Xaxxhjo...) equals this same candidate ZIP d976b1c6... member for member (224 of 224 compared files the same, 6800 members). The run's public production smoke (/health, /db-health) answered 200 ok on the live package. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 Z5cDcYv1QqQSnwO/E/a0w9jv8WAPhLm/zfN5nUTDG58=, staging_acceptance_reference the staging inspect run above, approval phrase DEPLOY FULL API PACKAGE TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied to production; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted, including any file main or production moves before then); no webhook has been sent from production; on staging the signature was not verified by a receiver and no retry was observed. db-readonly-validate.mjs and partner-connections.mjs are production overlay plan members with planned REPLACE rows for these same bytes; after the apply those rows are met by this rebuild and need a plan reconcile PR. The fourteenth section (inspect 47455233898, apply 47457490843) is history[13], verbatim."
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49692899801",
+        "notes": "Sixteenth production rebuild, for the robot code and the endorsement work staging already runs: the automatic check deposit switch and jobs (auto-deposit-optin.mjs #2430; auto-deposit-dry-run.mjs #2408 and #2414; auto-deposit.mjs #2446), the automatic payout for one check and its jobs (check-auto-payout.mjs #2436; auto-payout-dry-run.mjs #2439; auto-payout.mjs #2452), the routes, step-ups and provider changes they need (index.mjs #2408 #2439 #2446 #2452; app-services.mjs #2430 #2436; auth-financial-totp.mjs #2430 #2436 #2446; providers/parity/checkalt-functions.mjs, providers/production/checkalt-authz.mjs and providers/production/checkalt-submit.mjs #2446; providers/production/moov-send.mjs #2452), the review and endorsing API (#2402: check-endorsement.mjs, email-templates.mjs, write-allowlist.mjs, write-check-workflow.mjs and endorsement-reminder-sender.mjs) and the daily endorsement reminder job (#2390: endorsement-reminder-sender.mjs and its route in index.mjs), the endorsement stamp fix (#2421, endorsement-composite.mjs) and the DB validator's count of SQL 195's audit trigger (#2432, db-readonly-validate.mjs). The Bedrock helper and its test route (#2374) were taken off main by #2466 (saved on the branch claude/bedrock-saved) before this inspect, so no Bedrock file, route or dependency is in this package. Why: the owner, \"Then start uploading the robot code to production\", \"Leave out bedrock AI\", \"Yes, take Bedrock off main and save it on a branch\", then \"DEPLOY FULL API PACKAGE TO STAGING\" for the staging apply below. index.mjs is never overlaid, and the new routes in it import modules production does not have, so these go together in a rebuild and not as overlays. Inspect run 49693064485 (job 153071421022, main c02cfabbb, read-only, mutation false) read BLOCKED with twenty problems, all of them this section's members: 11 SOURCE_RECONCILIATION_REQUIRED unlisted_change, 7 unlisted_add, and 2 DEPLOYMENT_COLLISION live_mismatch for db-readonly-validate.mjs (live a3e16399..., listed 56e4c631...) and index.mjs (live ba1bc914..., listed 718b57eb...). Those two are the fifteenth section's accepted bytes, which its apply (run 48590589163) put live and verified; the fifteenth section, still the current one, listed their bytes from before that apply. 13 changed, 7 added, 0 removed, 211 same, dependencies identical (54 live, 54 candidate, no delta), 6800 live and 6807 candidate members, candidate ZIP 79e012f9.... Each live and accepted hash is the one the inspect printed; each accepted hash also equals the sha256 of main's file at c02cfabbb, computed for this record. Each live hash is explained by a recorded production run: eleven of the thirteen changed files read the sha256 of main's file at dc916b4, the fifteenth section's inspect commit, whose candidate ZIP d976b1c6... the fifteenth apply verified member for member; write-check-workflow.mjs reads 931954c1..., put live by the guarded overlay run 48638121088 (#2343, record production-loss-draft-mortgage-company-link-uuid-applied-manifest-2026-12-10), and providers/production/checkalt-submit.mjs reads a5bf5466..., put live by the guarded overlay run 48877404127 (#2357, record production-checkalt-require-own-fi-key-applied-manifest-2026-12-11). The fifteenth section's partner-connections.mjs and partner-webhook-sender.mjs are among the 211 same, so this section does not list them. The live package the inspect read is CodeSha256 +aqo6wbzd... (RevisionId 6300f728-d03a-42bd-a796-d36294ea165e), the after of the guarded overlay run 49350596347 (providers/production/checkalt-register.mjs, record production-checkalt-verify-own-fi-key-applied-manifest-2026-12-14). Production moved there from the fifteenth apply's 2Xaxxhjo... through the production configuration apply 48606344958 (RevisionId 0bb2bf47... -> 0cf485ad..., code unchanged) and the recorded REPLACE overlay runs 48638121088, 48853342896, 48877094689, 48877227973, 48877404127, 48991597474, 48991843009 and 49350596347, so the member count stayed 6800; the other members those runs replaced (ocr-parse.mjs, check-ocr-provider.mjs, providers/checkalt-tenant-fi-key.mjs, providers/production/checkalt-register.mjs) are among the 211 same. Staging acceptance: the staging apply run 49692899801 (job 153070848852, the same main c02cfabbb, owner \"DEPLOY FULL API PACKAGE TO STAGING\") uploaded this same candidate ZIP 79e012f9... and verified it member for member (staging CodeSha256 8C9LpSkU... -> eeAS+XMV..., RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, 6807 members); its smoke answered 200 for /health, /db-health and /db-readonly-validate. The run's public production smoke (/health, /db-health) answered 200 ok on the live package. SQL: SQL 193 (endorsement daily reminders) and SQL 194 (review fees, link days, email message) are applied in production (records 2026-12-14); SQL 195 (tenant auto-deposit opt-in) is applied in production (record #2464, 2026-12-15); SQL 196 (check auto payouts) is NOT applied in production (its pin has execute false and no applied record). Switches: production's section of the configuration plan has never set AWS_AUTO_DEPOSIT_ENABLED, AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED, AWS_AUTO_PAYOUT_ENABLED, AWS_AUTO_PAYOUT_DRY_RUN_ENABLED, AWS_ENDORSEMENT_AUTO_ADVANCE or AWS_ENDORSEMENT_REMINDERS_ENABLED (its last apply is run 48606344958, and the inspect's RevisionId is the last overlay's after, so no configuration change followed), and the auto-deposit and auto-payout schedules are staging only. So auto-deposit.mjs, auto-deposit-dry-run.mjs, auto-payout.mjs, auto-payout-dry-run.mjs and endorsement-reminder-sender.mjs ship off: each answers 403 (auto_deposit_disabled, auto_deposit_dry_run_disabled, auto_payout_disabled, auto_payout_dry_run_disabled, endorsement_reminders_disabled) unless its switch is exactly true. The check-auto-payout route has no switch: until SQL 196 is applied in production it answers 503 check_auto_payout_not_ready and writes nothing. AWS_AUTO_PAYOUT_ENABLED and AWS_AUTO_PAYOUT_DRY_RUN_ENABLED must not be turned on in production before SQL 196's production apply. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 +aqo6wbzd7fk/yHwkHgDKR+oqApYawAZ44uhiegk3Zc=, staging_acceptance_reference the staging apply run above, approval phrase DEPLOY FULL API PACKAGE TO PRODUCTION (not given yet). Planning only until applied. Not verified by this record: nothing is applied to production; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted, including any file main or production moves before then); production's environment variables were not read for this record (the switches above are from the recorded configuration plan and the unchanged RevisionId); no automatic deposit, payout or endorsement reminder has run in production, and production's schedules were not read for this record. Eleven of the thirteen changed members (all but email-templates.mjs and index.mjs) and the added auto-deposit-optin.mjs and check-auto-payout.mjs are production overlay plan members with planned rows for these same bytes; after the apply those rows are met by this rebuild and need a plan reconcile PR. The fifteenth section (inspect 48584011141, apply 48590589163) is history[14], verbatim."
       },
       "history": [
         {
@@ -3414,27 +3460,74 @@
             ],
             "notes": "Fourteenth production rebuild (the Check Alt business unit API, #2195: providers/catalog.mjs, providers/parity/checkalt-functions.mjs, providers/production/checkalt-register.mjs; ADD providers/checkalt-business-unit.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-05) from main e9bd42432 (the merged plan #2199; main moved from the inspect's d67fff0bd by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 3FzBEMWZ... (inspect 47455233898) and staging_acceptance_reference the staging apply run 47454405694. Apply run 47457490843 (job 145474530231): every step success. The job's own inspect step read READY (the four members of this section, 215 same, 0 removed, dependencies 54/54, unlisted problems 0; live RevisionId 06cb6fc9-ddd8-4317-a7f8-2e2dbe777590, candidate 577bf0e0..., mutation false): the same candidate ZIP SHA-256 staging applied and verified. It took the lease of workstream github-production-rebuild-47457490843 (acquired 2026-12-05T00:53:00.608Z). The receipt-gated writer consumed the receipt (MAC 4778b444a4941c4c5b7a1b76ed453634a88c630d01055d4181408455d388b113); its immediately_before fingerprint read 3FzBEMWZ... (RevisionId 06cb6fc9-ddd8-4317-a7f8-2e2dbe777590), the same as its before fingerprint; its update returned CodeSha256 V3vw4FDT... with RevisionId 66c3be15-595e-4da3-8800-2655134c8b16 while LastUpdateStatus was InProgress, and its after fingerprint read V3vw4FDT... with RevisionId 26314b76-8e92-4f78-a4ce-8d583592e3d6, the one this record keeps. Configuration was the same before and after: Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB, 45 s, subnet-0df2518070c5b9ff0, sg-0bc4695a666baf49b and sg-0fe2698f236959353, 53 environment variable names with variables_sha256 10e08acf7cd01c1a7ef54063a3118755308f9cfbecc6c2034f8fe21059d1cc19 on both sides (names and a hash only; no value was printed). The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 V3vw4FDT... (the base64 of 577bf0e0...), RevisionId 26314b76-8e92-4f78-a4ce-8d583592e3d6, 6795 members. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /health and /db-health. Read by the operator after the apply (2026-12-05, Lambda GetFunctionConfiguration, read-only): checksops-production-prep-api CodeSha256 V3vw4FDTyE6gkrl8jNuWzZgkPhZT1Ody6yMMcbByCG8=, RevisionId 26314b76-8e92-4f78-a4ce-8d583592e3d6, State Active, LastUpdateStatus Successful, LastModified 2026-12-05T00:53:06Z. Live in production: the four Check Alt business unit API members, whose platform-owner action set_business_unit calls SQL 179's setter (applied in production, record #2197). All four are production overlay plan members, so their rows' live values are stale; the next overlay cycle starts with a whole-package inspect and a plan reconcile PR. Not verified by this record: no business unit has been set or read in production with the new code; nothing sends the business unit to Check Alt; no frontend calls set_business_unit (the Integrations card fields are a separate SPA step)."
           }
+        },
+        {
+          "function_name": "checksops-production-prep-api",
+          "status": "applied",
+          "members": {
+            "db-readonly-validate.mjs": {
+              "live_sha256": "56e4c631a1cb62d0bc539df0ecfe67d83cf2a21740d9fea3ceb283f79b4c37d4",
+              "accepted_sha256": "a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6"
+            },
+            "index.mjs": {
+              "live_sha256": "718b57eb8595d494060cc7d4b3fdca4b26fb717495a302746da67ad64aa5554b",
+              "accepted_sha256": "ba1bc91475af3621278b4730d0d1f315a22c39483695332dfa3a37bc90c08f6e"
+            },
+            "partner-connections.mjs": {
+              "live_sha256": "622f8511301a889c8479d2e64c2d5e8a9e3ffe1f118225ffc033b59b464c5d11",
+              "accepted_sha256": "0c613600bc94acab187ab482913a6f515f5c71a3f093a09329a36e3afe068bf4"
+            }
+          },
+          "added": {
+            "partner-webhook-sender.mjs": "bdd4f3a9bcd84c590ecd37789a51d6a1015deef7944b9529938806badf585770"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "48584011141",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48584011141",
+            "main_commit": "dc916b409ac9f6d1472b3c81805623542eacbc7b",
+            "live_code_sha256": "Z5cDcYv1QqQSnwO/E/a0w9jv8WAPhLm/zfN5nUTDG58=",
+            "live_revision_id": "5d8341dc-fe9f-4fe2-b193-c1b166c86f60",
+            "live_member_count": 6799,
+            "candidate_zip_sha256": "d976b1c618e8f78885c178eb4ce4a147284cdbb681d69a7ac6385323aac478d9",
+            "candidate_member_count": 6800,
+            "same": 220,
+            "changed": 3,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48584006073",
+            "notes": "Fifteenth production rebuild, for the partner webhook sender (#2311 \"Partner webhook sender\", the new partner-webhook-sender.mjs), its route in the entry file (#2313, index.mjs), the webhook screen's API action (#2328, merge 71409e9, partner-connections.mjs: set_webhook and webhook_secret) and the DB validator's SQL 187 trigger justification (#2265, db-readonly-validate.mjs). Why: owner 2026-12-10, \"Rebuild the production API package\", the first of the production steps the owner listed after one webhook delivery was proven on staging (smoke run 48578543922; owner: \"Requests are there\"). index.mjs is not an overlay member, and partner-connections.mjs imports the sender, which production does not have, so these go together in a rebuild and not as overlays. SQL 187 (the partner API tables and functions these files call) is applied in production. The sender answers 403 partner_webhook_sender_disabled unless AWS_PARTNER_WEBHOOK_SENDER_ENABLED is true, and production has no signing secret, no enable flag and no schedule, so this rebuild alone sends nothing. Inspect run 48584011141 (job 149285247922, main dc916b4, read-only, mutation false) read BLOCKED with seven problems. Four are this section's members: db-readonly-validate.mjs 56e4c631... -> a3e16399..., index.mjs 718b57eb... -> ba1bc914... and partner-connections.mjs 622f8511... -> 0c613600... (SOURCE_RECONCILIATION_REQUIRED unlisted_change) and partner-webhook-sender.mjs bdd4f3a9... (unlisted_add); 3 changed, 1 added, 0 removed, 220 same, dependencies identical (54 live, 54 candidate, no delta), 6799 live and 6800 candidate members, candidate ZIP d976b1c6.... Each live and accepted hash is the one the inspect printed; each accepted hash also equals the sha256 of main's file at dc916b4, computed for this record. The other three problems were DEPLOYMENT_COLLISION listed_member_drifted for providers/catalog.mjs (live d590d8f2...), providers/parity/checkalt-functions.mjs (live c54a58c9...) and providers/production/checkalt-register.mjs (live d407f88f...): the fourteenth section still listed them with the bytes its apply put live, and production has moved on from those since. The inspect counted all three among the 220 files whose live bytes equal the candidate's, so this section does not list them. The live package the inspect read is CodeSha256 Z5cDcYv1... (RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60), not the fourteenth apply's own V3vw4FDT... (6795 members): production moved between the two through other runs, which this record does not trace. Staging acceptance: staging was not rebuilt to this ZIP in one step (its sixteenth rebuild, run 48383258836, applied 56f055ac..., and a guarded overlay, run 48569177938, then replaced partner-connections.mjs), so the reference is the read-only staging inspect run 48584006073 (job 149285228399, the same main dc916b4), which read ALREADY_ACCEPTED: the live staging package (CodeSha256 2Xaxxhjo...) equals this same candidate ZIP d976b1c6... member for member (224 of 224 compared files the same, 6800 members). The run's public production smoke (/health, /db-health) answered 200 ok on the live package. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_code_sha256 Z5cDcYv1QqQSnwO/E/a0w9jv8WAPhLm/zfN5nUTDG58=, staging_acceptance_reference the staging inspect run above, approval phrase DEPLOY FULL API PACKAGE TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied to production; the plan was not re-inspected after this change (the apply's own inspect step does that and refuses anything unlisted, including any file main or production moves before then); no webhook has been sent from production; on staging the signature was not verified by a receiver and no retry was observed. db-readonly-validate.mjs and partner-connections.mjs are production overlay plan members with planned REPLACE rows for these same bytes; after the apply those rows are met by this rebuild and need a plan reconcile PR. The fourteenth section (inspect 47455233898, apply 47457490843) is history[13], verbatim."
+          },
+          "applied": {
+            "run_id": "48590589163",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48590589163",
+            "main_commit": "6996a6f924045804af1c1b016baa0325298bbe82",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48584006073",
+            "code_sha256_before": "Z5cDcYv1QqQSnwO/E/a0w9jv8WAPhLm/zfN5nUTDG58=",
+            "revision_id_before": "5d8341dc-fe9f-4fe2-b193-c1b166c86f60",
+            "code_sha256_after": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
+            "revision_id_after": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
+            "candidate_zip_sha256": "d976b1c618e8f78885c178eb4ce4a147284cdbb681d69a7ac6385323aac478d9",
+            "applied_at": "2026-12-10T16:16:43.404Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Fifteenth production rebuild (the partner webhook sender, its route, the webhook screen's API action and the DB validator's SQL 187 justification: db-readonly-validate.mjs, index.mjs, partner-connections.mjs; ADD partner-webhook-sender.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-10) from main 6996a6f (the merged plan #2330; main moved from the inspect's dc916b4 by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 Z5cDcYv1... (inspect 48584011141) and staging_acceptance_reference the staging inspect run 48584006073. A read-only inspect on 6996a6f (run 48587532903, job 149298077945) read READY with no problems before the apply. Apply run 48590589163 (job 149309082508): every step success. The job's own inspect step read READY (the four members of this section, 220 same, live CodeSha256 Z5cDcYv1..., RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60, 6799 live members, candidate d976b1c6..., 6800 candidate members). It took the lease of workstream github-production-rebuild-48590589163 (acquired 2026-12-10T16:16:41.421Z). The receipt-gated writer consumed the receipt (MAC 363e18a0cce5951ee57a1a32513bed8767a9e0912af15961ddd8f37110e3fb46); its immediately_before fingerprint read Z5cDcYv1... (RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60), the same as its before fingerprint; its update returned CodeSha256 2Xaxxhjo... with RevisionId 23602d68-6896-4f98-bd35-3f389fba6d4c while LastUpdateStatus was InProgress, and its after fingerprint read 2Xaxxhjo... with RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5, the one this record keeps. Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB and 45 s on both sides; variables_sha256 10e08acf7cd01c1a7ef54063a3118755308f9cfbecc6c2034f8fe21059d1cc19 before and after (names and a hash only; no value was printed). The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 2Xaxxhjo... (the base64 of d976b1c6...), RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5, 6800 members. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /health and /db-health. Live in production: the partner webhook sender and its route, and the partner-api-connections actions set_webhook and webhook_secret. The sender stays off: production has no AWS_PARTNER_WEBHOOK_SENDER_ENABLED, no signing secret and no schedule, so nothing is sent. db-readonly-validate.mjs and partner-connections.mjs are production overlay plan members whose planned REPLACE rows are now met by this rebuild; those rows need a plan reconcile PR. Not verified by this record: the sender has not been invoked in production and no webhook has been sent from it; webhook_secret has not been called in production (it answers partner_webhook_unavailable until the signing secret exists); the production site does not show the webhook screen yet; /db-readonly-validate was not called in production by this run."
+          }
         }
-      ],
-      "applied": {
-        "run_id": "48590589163",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48590589163",
-        "main_commit": "6996a6f924045804af1c1b016baa0325298bbe82",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48584006073",
-        "code_sha256_before": "Z5cDcYv1QqQSnwO/E/a0w9jv8WAPhLm/zfN5nUTDG58=",
-        "revision_id_before": "5d8341dc-fe9f-4fe2-b193-c1b166c86f60",
-        "code_sha256_after": "2Xaxxhjo94iFwXjrTOShRyhM27aB1pp6xjhTI6rEeNk=",
-        "revision_id_after": "0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5",
-        "candidate_zip_sha256": "d976b1c618e8f78885c178eb4ce4a147284cdbb681d69a7ac6385323aac478d9",
-        "applied_at": "2026-12-10T16:16:43.404Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Fifteenth production rebuild (the partner webhook sender, its route, the webhook screen's API action and the DB validator's SQL 187 justification: db-readonly-validate.mjs, index.mjs, partner-connections.mjs; ADD partner-webhook-sender.mjs), applied on the owner's \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-10) from main 6996a6f (the merged plan #2330; main moved from the inspect's dc916b4 by that plan only, which changes no file under aws/functions/api), with expected_live_code_sha256 Z5cDcYv1... (inspect 48584011141) and staging_acceptance_reference the staging inspect run 48584006073. A read-only inspect on 6996a6f (run 48587532903, job 149298077945) read READY with no problems before the apply. Apply run 48590589163 (job 149309082508): every step success. The job's own inspect step read READY (the four members of this section, 220 same, live CodeSha256 Z5cDcYv1..., RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60, 6799 live members, candidate d976b1c6..., 6800 candidate members). It took the lease of workstream github-production-rebuild-48590589163 (acquired 2026-12-10T16:16:41.421Z). The receipt-gated writer consumed the receipt (MAC 363e18a0cce5951ee57a1a32513bed8767a9e0912af15961ddd8f37110e3fb46); its immediately_before fingerprint read Z5cDcYv1... (RevisionId 5d8341dc-fe9f-4fe2-b193-c1b166c86f60), the same as its before fingerprint; its update returned CodeSha256 2Xaxxhjo... with RevisionId 23602d68-6896-4f98-bd35-3f389fba6d4c while LastUpdateStatus was InProgress, and its after fingerprint read 2Xaxxhjo... with RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5, the one this record keeps. Role checksops-production-api-execution, nodejs22.x, index.handler, 1024 MB and 45 s on both sides; variables_sha256 10e08acf7cd01c1a7ef54063a3118755308f9cfbecc6c2034f8fe21059d1cc19 before and after (names and a hash only; no value was printed). The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 2Xaxxhjo... (the base64 of d976b1c6...), RevisionId 0bb2bf47-d7c7-4afd-9160-9ee2bd9338a5, 6800 members. Production now runs the CodeSha256 staging runs. The run's public production smoke answered 200 ok for /health and /db-health. Live in production: the partner webhook sender and its route, and the partner-api-connections actions set_webhook and webhook_secret. The sender stays off: production has no AWS_PARTNER_WEBHOOK_SENDER_ENABLED, no signing secret and no schedule, so nothing is sent. db-readonly-validate.mjs and partner-connections.mjs are production overlay plan members whose planned REPLACE rows are now met by this rebuild; those rows need a plan reconcile PR. Not verified by this record: the sender has not been invoked in production and no webhook has been sent from it; webhook_secret has not been called in production (it answers partner_webhook_unavailable until the signing secret exists); the production site does not show the webhook screen yet; /db-readonly-validate was not called in production by this run."
-      }
+      ]
     }
   }
 }

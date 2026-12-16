@@ -1371,8 +1371,9 @@ test('the committed plan records the partner webhook sender flags on in producti
   assert.equal(staging.applied.run_id, '48415859001');
   assert.equal(staging.applied.state, 'VERIFIED');
   assert.deepEqual(Object.keys(staging.applied.applied_change.set), PARTNER_WEBHOOK_KEYS);
-  // The live package is the one the fifteenth production rebuild's apply recorded.
-  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // The live package is the one the fifteenth production rebuild's apply recorded (history[14] since the sixteenth
+  // production section, inspect 49693064485).
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[14];
   assert.equal(rebuild.applied.run_id, '48590589163');
   assert.equal(row.inspect.live_code_sha256, rebuild.applied.code_sha256_after);
   assert.equal(row.inspect.live_revision_id, rebuild.applied.revision_id_after);
