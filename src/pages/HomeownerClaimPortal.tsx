@@ -368,7 +368,7 @@ export default function HomeownerClaimPortal() {
   if (error || !lead) {
     return (
       <Shell>
-        <Card className="max-w-md mx-auto">
+        <Card className="max-w-md mx-auto rounded-2xl border-border/60 shadow-sm">
           <CardContent className="py-10 text-center space-y-2">
             <Lock className="h-8 w-8 text-muted-foreground mx-auto" />
             <div className="font-semibold">This link isn't valid</div>
@@ -387,7 +387,7 @@ export default function HomeownerClaimPortal() {
   if (pending) {
     return (
       <Shell>
-        <Card className="max-w-md mx-auto">
+        <Card className="max-w-md mx-auto rounded-2xl border-border/60 shadow-sm">
           <CardContent className="py-10 text-center space-y-3">
             <Lock className="h-8 w-8 text-primary mx-auto" />
             <div className="font-semibold text-lg">Waiting for {contractor?.display_name ?? "your contractor"}</div>
@@ -410,7 +410,7 @@ export default function HomeownerClaimPortal() {
   return (
     <Shell>
       <div className="max-w-2xl mx-auto space-y-4">
-        <Card>
+        <Card className="relative overflow-hidden rounded-2xl border-border/60 bg-gradient-to-br from-primary/10 via-card to-card shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               Hi {lead.homeowner_name.split(" ")[0]}, here's your claim
@@ -510,7 +510,7 @@ export default function HomeownerClaimPortal() {
         )}
 
         {/* Timeline */}
-        <Card>
+        <Card className="rounded-2xl border-border/60 shadow-sm">
 
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -568,7 +568,7 @@ export default function HomeownerClaimPortal() {
         </Card>
 
         {checks.length > 0 && (
-          <Card>
+          <Card className="rounded-2xl border-border/60 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base">Live check status</CardTitle>
               <CardDescription>
@@ -694,7 +694,7 @@ export default function HomeownerClaimPortal() {
         </Card>
 
         {/* Upload check */}
-        <Card>
+        <Card className="rounded-2xl border-border/60 shadow-sm">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Upload className="h-4 w-4" />
@@ -755,7 +755,7 @@ export default function HomeownerClaimPortal() {
         </Card>
 
         {uploads.length > 0 && (
-          <Card>
+          <Card className="rounded-2xl border-border/60 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base">Your uploads</CardTitle>
             </CardHeader>
@@ -961,13 +961,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border">
+    <div className="min-h-screen bg-gradient-to-b from-primary/5 via-background to-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link to="/find-a-pro" className="flex items-center" aria-label="ChecksOps home">
             <CheckOpsLogo className="text-foreground text-xl" />
           </Link>
-          <Badge variant="secondary" className="gap-1.5 text-[10px]">
+          <Badge variant="secondary" className="gap-1.5 rounded-full text-[10px]">
             <ShieldCheck className="h-3 w-3" /> Homeowner portal
           </Badge>
         </div>

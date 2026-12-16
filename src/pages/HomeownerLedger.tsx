@@ -216,7 +216,7 @@ export default function HomeownerLedger({ preClaim = false }: { preClaim?: boole
   if (error || !data) {
     return (
       <Shell>
-        <Card className="max-w-md mx-auto">
+        <Card className="max-w-md mx-auto rounded-2xl border-border/60 shadow-sm">
           <CardContent className="py-10 text-center space-y-3">
             <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
             <div className="font-semibold">This link isn't working</div>
@@ -249,7 +249,7 @@ function ClaimView({ data, onRefresh, token }: { data: Summary; onRefresh: () =>
 
   return (
     <>
-      <Card>
+      <Card className="relative overflow-hidden rounded-2xl border-border/60 bg-gradient-to-br from-primary/10 via-card to-card shadow-sm">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center justify-between text-base">
             <span>Your claim ledger</span>
@@ -290,7 +290,7 @@ function ClaimView({ data, onRefresh, token }: { data: Summary; onRefresh: () =>
       <SharedDocumentsPanel token={token} documents={data.shared_documents ?? []} />
 
 
-      <Card>
+      <Card className="rounded-2xl border-border/60 shadow-sm">
         <CardHeader className="pb-2"><CardTitle className="text-base">Timeline</CardTitle></CardHeader>
         <CardContent className="space-y-6">
           {groups.length === 0 && (
@@ -354,7 +354,7 @@ function ClaimView({ data, onRefresh, token }: { data: Summary; onRefresh: () =>
 function CollapsibleUpload({ token, onDone }: { token: string; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/60 shadow-sm">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -381,7 +381,7 @@ function PreClaimView({ token, homeowner, pending, onRefresh }: {
 }) {
   return (
     <>
-      <Card>
+      <Card className="rounded-2xl border-border/60 shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Start your claim</CardTitle>
         </CardHeader>
@@ -457,7 +457,7 @@ function PendingEndorsementsPanel({
   };
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/60 shadow-sm">
       <CardHeader className="pb-2">
         <CardTitle className="text-base flex items-center gap-2">
           <PenTool className="h-4 w-4 text-amber-400" /> Checks awaiting signature
@@ -535,7 +535,7 @@ function PendingSignaturesPanel({ token, pending }: { token: string; pending: Pe
   };
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/60 shadow-sm">
       <CardHeader className="pb-2">
         <CardTitle className="text-base flex items-center gap-2">
           <PenTool className="h-4 w-4 text-amber-400" /> Awaiting your signature
@@ -617,7 +617,7 @@ function SharedDocumentsPanel({ token, documents }: { token: string; documents: 
   };
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/60 shadow-sm">
       <CardHeader className="pb-2">
         <CardTitle className="text-base flex items-center gap-2">
           <Palette className="h-4 w-4 text-primary" /> Resource Center
@@ -781,7 +781,7 @@ function UploadPanel({ token, onDone, preClaim, hideHeader }: { token: string; o
     </>
   );
 
-  return hideHeader ? <div>{inner}</div> : <Card>{inner}</Card>;
+  return hideHeader ? <div>{inner}</div> : <Card className="rounded-2xl border-border/60 shadow-sm">{inner}</Card>;
 }
 
 function FilePicker({ label, file, onPick, inputRef }: {
@@ -817,15 +817,15 @@ function FilePicker({ label, file, onPick, inputRef }: {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-background">
+    <div className="min-h-screen bg-gradient-to-b from-primary/5 via-background to-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
           <img
             src={homeownerOpsLogo}
             alt="Homeowner Ops"
             className="h-12 sm:h-16 w-auto object-contain"
           />
-          <Badge variant="secondary" className="gap-1.5 text-[10px] shrink-0">
+          <Badge variant="secondary" className="gap-1.5 rounded-full text-[10px] shrink-0">
             <ShieldCheck className="h-3 w-3" /> Homeowner
           </Badge>
         </div>
@@ -913,7 +913,7 @@ function ProjectSchedulePanel({ plan }: { plan: ProjectPlan | null }) {
   const meta = SCHEDULE_LABEL[plan.schedule_status] ?? SCHEDULE_LABEL.tentative;
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/60 shadow-sm">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <CalendarRange className="h-4 w-4 text-primary" />
@@ -995,7 +995,7 @@ function MoneySummaryPanel({
   };
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/60 shadow-sm">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <Wallet className="h-4 w-4 text-primary" />
