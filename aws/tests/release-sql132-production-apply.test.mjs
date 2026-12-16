@@ -353,9 +353,15 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
         member,
       );
       assert.notEqual(autoDepositJob.accepted_sha256, payoutApi.accepted_sha256, member);
-      assert.equal(plan.members[member].expected_live_sha256, sql177.accepted_sha256, `${member} expects the SQL 177 bytes live`);
+      // The sixteenth production rebuild (apply run 49696437587, 2026-12-16) put the automatic check deposit job bytes live:
+      // the row now expects them and names the overlay plan's applied record of that rebuild, which chains back to the
+      // automatic check deposit job manifest. The hold on SQL 132 stays.
+      const REBUILD16_APPLIED = 'aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json';
+      const rebuild16 = readJson(REBUILD16_APPLIED).members[member];
+      assert.deepEqual([rebuild16.live_sha256, rebuild16.accepted_sha256, rebuild16.previous_manifest], [autoDepositJob.accepted_sha256, autoDepositJob.accepted_sha256, AUTO_DEPOSIT_JOB_MANIFEST], member);
+      assert.equal(plan.members[member].expected_live_sha256, autoDepositJob.accepted_sha256, `${member} expects the automatic check deposit job bytes live`);
       assert.equal(plan.members[member].accepted_sha256, autoDepositJob.accepted_sha256, member);
-      assert.equal(plan.members[member].manifest, AUTO_DEPOSIT_JOB_MANIFEST, member);
+      assert.equal(plan.members[member].manifest, REBUILD16_APPLIED, member);
     } else if (lockoutApplied[member]) {
       // The Check Alt business unit API plan (2026-12-04, planning only) has since moved the row on from the applied lockout
       // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.

@@ -402,12 +402,27 @@ const autoDepositJobSuperseded = (name) => {
   const entry = AUTO_DEPOSIT_JOB.members[name];
   return entry.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
+// Production record (2026-12-16): the sixteenth production section (apply run 49696437587, VERIFIED) put main's accepted
+// bytes live for eleven REPLACE rows of the production overlay plan; those rows now expect the applied bytes and name the
+// applied record (the two ADD rows keep their planning rows). rebuild16RecordRowPre reads such a row as planned (its previous
+// manifest, expecting that manifest's live bytes). It is the newest layer, so it is read back first: autoPayoutJobRowPre
+// applies it.
+const REBUILD16_APPLIED_MANIFEST = 'aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json';
+const REBUILD16_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD16_APPLIED_MANIFEST), 'utf8'));
+const rebuild16RecordRowPre = (row) => {
+  if (!row || row.manifest !== REBUILD16_APPLIED_MANIFEST) return row;
+  const found = Object.entries(REBUILD16_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a sixteenth rebuild applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 // Automatic payout job (2026-12-15, planning only): providers/production/moov-send.mjs REPLACEs the bytes its row accepted
 // (the vendor payments API applied record's). The twenty-seventh staging section (inspect 49648041013) lists the new bytes;
 // no production section does. autoPayoutJobBefore is a file's bytes
 // before that plan (its live_sha256, when main's are this plan's); autoPayoutJobRowPre reads such a row as it stood before
-// that plan (the row its previous manifest records). It is the newest plan, so it is read back first: autoDepositJobBefore
-// and autoDepositJobRowPre apply it.
+// that plan (the row its previous manifest records). It is the newest plan (after it, only the sixteenth rebuild record), so
+// it is read back first: autoDepositJobBefore and autoDepositJobRowPre apply it.
 const AUTO_PAYOUT_JOB_MANIFEST = 'aws/tests/fixtures/production-auto-payout-job-manifest-2026-12-15.json';
 const AUTO_PAYOUT_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, AUTO_PAYOUT_JOB_MANIFEST), 'utf8'));
 const autoPayoutJobBefore = (name, onMain) => {
@@ -417,7 +432,9 @@ const autoPayoutJobBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic payout job plan's accepted bytes`);
   return entry.live_sha256;
 };
-const autoPayoutJobRowPre = (row) => {
+const autoPayoutJobRowPre = (row0) => {
+  // (The sixteenth production rebuild record, which came later, is read back first.)
+  const row = rebuild16RecordRowPre(row0);
   if (!row || row.manifest !== AUTO_PAYOUT_JOB_MANIFEST) return row;
   const found = Object.entries(AUTO_PAYOUT_JOB.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'an automatic payout job row names its manifest entry');
@@ -3561,7 +3578,8 @@ test('the staging history keeps the twenty-seventh section (inspect 49648041013,
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   assert.ok(overlayPlan.order.includes('providers/production/moov-send.mjs'));
   assert.equal(overlayPlan.members['providers/production/moov-send.mjs'].operation, 'replace');
-  assert.equal(overlayPlan.members['providers/production/moov-send.mjs'].manifest, AUTO_PAYOUT_JOB_MANIFEST);
+  // (Read before the sixteenth production rebuild record, 2026-12-16, which put these bytes live: rebuild16RecordRowPre.)
+  assert.equal(rebuild16RecordRowPre(overlayPlan.members['providers/production/moov-send.mjs']).manifest, AUTO_PAYOUT_JOB_MANIFEST);
   assert.equal(overlayPlan.members['providers/production/moov-send.mjs'].accepted_sha256, section.members['providers/production/moov-send.mjs'].accepted_sha256);
   for (const name of ['index.mjs', ADDED]) {
     assert.ok(!overlayPlan.order.includes(name), name);
@@ -3733,7 +3751,8 @@ test('the staging history keeps the twenty-sixth section (inspect 49629913566, a
   for (const name of CHANGED.filter((entry) => entry !== 'index.mjs')) {
     assert.ok(overlayPlan.order.includes(name), name);
     assert.equal(overlayPlan.members[name].operation, 'replace', name);
-    assert.equal(overlayPlan.members[name].manifest, AUTO_DEPOSIT_JOB_MANIFEST, name);
+    // (Read before the sixteenth production rebuild record, 2026-12-16, which put these bytes live: rebuild16RecordRowPre.)
+    assert.equal(rebuild16RecordRowPre(overlayPlan.members[name]).manifest, AUTO_DEPOSIT_JOB_MANIFEST, name);
     assert.equal(overlayPlan.members[name].accepted_sha256, section.members[name].accepted_sha256, name);
   }
   for (const name of ['index.mjs', ADDED]) {
@@ -3972,7 +3991,8 @@ test('the staging history keeps the twenty-fourth section (inspect 49594479345, 
   const overlayPlan = { ...committedOverlayPlan, members: Object.fromEntries(Object.entries(committedOverlayPlan.members).map(([name, row]) => [name, autoDepositJobRowPre(row)])) };
   assert.equal(AUTO_DEPOSIT_JOB.deploy_authorized, false);
   assert.equal(AUTO_DEPOSIT_JOB.members['auth-financial-totp.mjs'].supersedes_unapplied_manifest, PAYOUT_API_MANIFEST);
-  assert.equal(committedOverlayPlan.members['auth-financial-totp.mjs'].manifest, AUTO_DEPOSIT_JOB_MANIFEST);
+  // (Read before the sixteenth production rebuild record, 2026-12-16, which put these bytes live: rebuild16RecordRowPre.)
+  assert.equal(rebuild16RecordRowPre(committedOverlayPlan.members['auth-financial-totp.mjs']).manifest, AUTO_DEPOSIT_JOB_MANIFEST);
   assert.equal(committedOverlayPlan.members['auth-financial-totp.mjs'].accepted_sha256, mainNow('auth-financial-totp.mjs'));
   assert.notEqual(mainNow('auth-financial-totp.mjs'), section.members['auth-financial-totp.mjs'].accepted_sha256);
   assert.equal(PAYOUT_API.deploy_authorized, false);
@@ -4279,8 +4299,9 @@ test('the staging history keeps the twenty-second section (inspect 49507335695, 
   assert.equal(stampManifest.members['endorsement-composite.mjs'].accepted_sha256, member.accepted_sha256);
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   assert.ok(overlayPlan.order.includes('endorsement-composite.mjs'));
-  assert.equal(overlayPlan.members['endorsement-composite.mjs'].manifest, stampManifestPath);
-  assert.equal(overlayPlan.members['endorsement-composite.mjs'].expected_live_sha256, member.live_sha256);
+  // (Read before the sixteenth production rebuild record, 2026-12-16, which put these bytes live: rebuild16RecordRowPre.)
+  assert.equal(rebuild16RecordRowPre(overlayPlan.members['endorsement-composite.mjs']).manifest, stampManifestPath);
+  assert.equal(rebuild16RecordRowPre(overlayPlan.members['endorsement-composite.mjs']).expected_live_sha256, member.live_sha256);
   assert.equal(overlayPlan.members['endorsement-composite.mjs'].accepted_sha256, member.accepted_sha256);
   assert.ok(staging.inspect.notes.includes(stampManifestPath));
   assert.ok(staging.inspect.notes.includes(`endorsement-composite.mjs ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`));
@@ -5915,15 +5936,24 @@ test('the production plan section accepts inspect run 49693064485 and records ap
   }
   // The production overlay plan's planned rows name the same bytes: eleven REPLACE rows from these live bytes to main's,
   // two ADD rows with main's bytes. email-templates.mjs and index.mjs are not overlay members (index.mjs is never overlaid).
+  // (Since the overlay plan's record of this apply, 2026-12-16, the REPLACE rows expect main's bytes and name the applied
+  // record; rebuild16RecordRowPre reads each back to its planned row.)
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   for (const name of CHANGED.filter((name) => !['email-templates.mjs', 'index.mjs'].includes(name))) {
-    assert.equal(overlay.members[name].operation, 'replace', name);
-    assert.equal(overlay.members[name].expected_live_sha256, section.members[name].live_sha256, name);
-    assert.equal(overlay.members[name].accepted_sha256, section.members[name].accepted_sha256, name);
+    const planned = rebuild16RecordRowPre(overlay.members[name]);
+    assert.equal(planned.operation, 'replace', name);
+    assert.equal(planned.expected_live_sha256, section.members[name].live_sha256, name);
+    assert.equal(planned.accepted_sha256, section.members[name].accepted_sha256, name);
+    assert.equal(overlay.members[name].manifest, REBUILD16_APPLIED_MANIFEST, name);
+    assert.equal(overlay.members[name].expected_live_sha256, section.members[name].accepted_sha256, name);
+    assert.deepEqual(REBUILD16_APPLIED.members[name], { live_sha256: section.members[name].accepted_sha256, accepted_sha256: section.members[name].accepted_sha256, operation: 'replace', previous_manifest: planned.manifest }, name);
   }
   for (const name of ['auto-deposit-optin.mjs', 'check-auto-payout.mjs']) {
     assert.equal(overlay.members[name].operation, 'add', name);
     assert.equal(overlay.members[name].accepted_sha256, section.added[name], name);
+    // (The ADD rows keep their planning rows; the applied record lists them.)
+    assert.equal(overlay.members[name].expected_live_sha256, null, name);
+    assert.deepEqual(REBUILD16_APPLIED.members[name], { live_sha256: section.added[name], accepted_sha256: section.added[name], operation: 'add', previous_manifest: overlay.members[name].manifest }, name);
   }
   for (const name of ['email-templates.mjs', 'index.mjs', 'auto-deposit-dry-run.mjs', 'auto-deposit.mjs', 'auto-payout-dry-run.mjs', 'auto-payout.mjs', 'endorsement-reminder-sender.mjs']) assert.equal(overlay.members[name], undefined, name);
   assert.ok(overlay.do_not_overlay.includes('index.mjs'));
