@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Building2, Gauge, Loader2, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useWallet } from "@/hooks/useWallet";
 import { displayCaseOrNull } from "@/lib/displayCase";
@@ -54,10 +54,25 @@ const FUNDING_STATUS_LABEL: Record<string, string> = {
   action_required: "Action required",
 };
 
+/** The operating wallet's balance boxes: what is there, what is coming, what can be spent. */
+export function WalletBalanceStats() {
+  const { wallet } = useWallet("operating");
+  const reservedCents = 0;
+  const availableCents = wallet?.available_cents ?? 0;
+  const pendingCents = wallet?.pending_cents ?? 0;
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Stat label="Available" value={money(availableCents)} />
+      <Stat label="Pending in" value={money(pendingCents)} muted />
+      <Stat label="Reserved for payments" value={money(reservedCents)} muted />
+      <Stat label="Available to spend" value={money(availableCents - reservedCents)} highlight />
+    </div>
+  );
+}
+
 /** Automatic funding controls: on/off, bank, strategy, limits and history. */
 export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
   const { settings, requests, banks, saveSettings, cancelFunding } = useAutoFunding();
-  const { wallet } = useWallet("operating");
   const { toast } = useToast();
 
   const s = settings.data;
@@ -78,9 +93,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
 
   const authorized = Boolean(s?.authorization_accepted_at);
   const selectedBank = (banks.data ?? []).find((b: any) => b.id === bankId);
-  const reservedCents = 0;
-  const availableCents = wallet?.available_cents ?? 0;
-  const pendingCents = wallet?.pending_cents ?? 0;
+  const fundingOn = Boolean(s?.auto_funding_enabled);
   const lastRequest = requests.data?.[0];
   const attention = (requests.data ?? []).filter((r) =>
     ["failed", "returned", "action_required"].includes(r.status),
@@ -113,16 +126,8 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
 
   return (
     <div className="space-y-5">
-      {/* Balances */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Available" value={money(availableCents)} />
-        <Stat label="Pending in" value={money(pendingCents)} muted />
-        <Stat label="Reserved for payments" value={money(reservedCents)} muted />
-        <Stat label="Available to spend" value={money(availableCents - reservedCents)} />
-      </div>
-
       {attention.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+        <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
           <div className="min-w-0 break-words">
             <p className="font-medium">Funding needs attention</p>
@@ -134,18 +139,41 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
         </div>
       )}
 
-      <Separator />
-
       {/* Switch */}
-      <div className="flex items-center justify-between gap-4">
+      <div
+        className={`flex items-center justify-between gap-4 rounded-xl border p-4 transition-colors ${
+          fundingOn ? "border-emerald-500/30 bg-emerald-500/5" : "bg-muted/30"
+        }`}
+      >
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">Automatic funding</p>
-          <p className="text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold">Automatic funding</p>
+            <Badge
+              variant="outline"
+              className={
+                fundingOn
+                  ? "rounded-full border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-600"
+                  : "rounded-full text-[10px] text-muted-foreground"
+              }
+            >
+              {fundingOn ? "On" : "Off"}
+            </Badge>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Top your wallet up from your own bank account when an approved payment is short.
           </p>
+          {authorized && (
+            <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+              <span className="min-w-0 break-words">
+                Authorization accepted {new Date(s!.authorization_accepted_at!).toLocaleString()} (
+                {s!.authorization_version ?? AUTHORIZATION_VERSION}).
+              </span>
+            </p>
+          )}
         </div>
         <Switch
-          checked={Boolean(s?.auto_funding_enabled)}
+          checked={fundingOn}
           disabled={!canEdit || !authorized || saveSettings.isPending}
           onCheckedChange={(checked) => persist({ auto_funding_enabled: checked })}
           className="shrink-0"
@@ -153,7 +181,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       </div>
 
       {!authorized && (
-        <div className="space-y-2 break-words rounded-md border p-3 text-sm">
+        <div className="space-y-2 break-words rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
           <p className="flex items-center gap-2 font-medium">
             <ShieldCheck className="h-4 w-4 text-primary" />
             Bank debit authorization required
@@ -175,106 +203,112 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
         </div>
       )}
 
-      {authorized && (
-        <p className="text-xs text-muted-foreground">
-          Authorization accepted {new Date(s!.authorization_accepted_at!).toLocaleString()} (
-          {s!.authorization_version ?? AUTHORIZATION_VERSION}).
-        </p>
-      )}
-
       {/* Settings */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label>Funding bank account</Label>
-          <Select value={bankId} onValueChange={setBankId} disabled={!canEdit}>
-            <SelectTrigger>
-              <SelectValue placeholder="Choose a verified bank" />
-            </SelectTrigger>
-            <SelectContent>
-              {(banks.data ?? []).map((b: any) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {displayCaseOrNull(b.bank_name) ?? "Bank"} ••••{b.last_four ?? "????"}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label>Funding strategy</Label>
-          <Select
-            value={strategy}
-            onValueChange={(v) => setStrategy(v as FundingStrategy)}
-            disabled={!canEdit}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(STRATEGY_LABEL) as FundingStrategy[]).map((k) => (
-                <SelectItem key={k} value={k}>
-                  {STRATEGY_LABEL[k]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">{STRATEGY_HINT[strategy]}</p>
-        </div>
-
-        {strategy === "target_balance" && (
+      <div className="space-y-3">
+        <SettingsHeading icon={<Building2 className="h-3.5 w-3.5" />} label="Where funds come from" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>Target wallet balance</Label>
-            <Input value={target} onChange={(e) => setTarget(e.target.value)} disabled={!canEdit} />
+            <Label>Funding bank account</Label>
+            <Select value={bankId} onValueChange={setBankId} disabled={!canEdit}>
+              <SelectTrigger className="rounded-lg">
+                <SelectValue placeholder="Choose a verified bank" />
+              </SelectTrigger>
+              <SelectContent>
+                {(banks.data ?? []).map((b: any) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {displayCaseOrNull(b.bank_name) ?? "Bank"} ••••{b.last_four ?? "????"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        )}
 
-        <div className="space-y-1.5">
-          <Label>Maximum single transfer</Label>
-          <Input value={maxSingle} onChange={(e) => setMaxSingle(e.target.value)} disabled={!canEdit} />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label>Maximum per day</Label>
-          <Input value={maxDaily} onChange={(e) => setMaxDaily(e.target.value)} disabled={!canEdit} />
+          <div className="space-y-1.5">
+            <Label>Funding strategy</Label>
+            <Select
+              value={strategy}
+              onValueChange={(v) => setStrategy(v as FundingStrategy)}
+              disabled={!canEdit}
+            >
+              <SelectTrigger className="rounded-lg">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(STRATEGY_LABEL) as FundingStrategy[]).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {STRATEGY_LABEL[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{STRATEGY_HINT[strategy]}</p>
+          </div>
         </div>
       </div>
 
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={!canEdit || saveSettings.isPending}
-        onClick={() =>
-          persist({
-            funding_bank_account_id: bankId || null,
-            funding_strategy: strategy,
-            target_wallet_balance_cents: toCents(target),
-            maximum_single_pull_cents: toCents(maxSingle),
-            maximum_daily_pull_cents: toCents(maxDaily),
-          })
-        }
-      >
-        {saveSettings.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-        Save funding settings
-      </Button>
+      <div className="space-y-3">
+        <SettingsHeading icon={<Gauge className="h-3.5 w-3.5" />} label="Limits" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {strategy === "target_balance" && (
+            <div className="space-y-1.5">
+              <Label>Target wallet balance</Label>
+              <MoneyInput value={target} onChange={setTarget} disabled={!canEdit} />
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label>Maximum single transfer</Label>
+            <MoneyInput value={maxSingle} onChange={setMaxSingle} disabled={!canEdit} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Maximum per day</Label>
+            <MoneyInput value={maxDaily} onChange={setMaxDaily} disabled={!canEdit} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <Button
+          size="sm"
+          className="rounded-lg"
+          disabled={!canEdit || saveSettings.isPending}
+          onClick={() =>
+            persist({
+              funding_bank_account_id: bankId || null,
+              funding_strategy: strategy,
+              target_wallet_balance_cents: toCents(target),
+              maximum_single_pull_cents: toCents(maxSingle),
+              maximum_daily_pull_cents: toCents(maxDaily),
+            })
+          }
+        >
+          {saveSettings.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+          Save funding settings
+        </Button>
+      </div>
 
       {/* One-time funding lives in "Add funds" on Wallet & Treasury (owner, 2026-11-13: the
           one-time transfer here was identical to Add funds and is removed). */}
 
       {/* History */}
       {(requests.data ?? []).length > 0 && (
-        <div className="space-y-1">
-          <p className="text-xs tracking-wide text-muted-foreground">Recent funding</p>
-          <div className="divide-y rounded-md border">
+        <div className="space-y-2">
+          <Separator />
+          <p className="pt-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Recent funding</p>
+          <div className="divide-y overflow-hidden rounded-xl border">
             {(requests.data ?? []).map((r) => (
-              <div key={r.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <div key={r.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
                 <div className="min-w-0">
-                  <p className="truncate">{money(r.requested_amount_cents)}</p>
+                  <p className="truncate font-medium tabular-nums">{money(r.requested_amount_cents)}</p>
                   <p className="text-xs text-muted-foreground">
                     {new Date(r.created_at).toLocaleString()}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Badge variant="outline">{FUNDING_STATUS_LABEL[r.status] ?? r.status}</Badge>
+                  <Badge variant="outline" className="rounded-full">
+                    {FUNDING_STATUS_LABEL[r.status] ?? r.status}
+                  </Badge>
                   {["pending", "initiating", "ready"].includes(r.status) && canEdit && (
                     <Button
                       size="sm"
@@ -302,11 +336,65 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
   );
 }
 
-function Stat({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+function SettingsHeading({ icon, label }: { icon: ReactNode; label: string }) {
   return (
-    <div className="min-w-0 rounded-md border p-3">
-      <p className="text-xs tracking-wide text-muted-foreground">{label}</p>
-      <p className={`break-words text-lg font-semibold ${muted ? "text-muted-foreground" : ""}`}>{value}</p>
+    <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+      {icon}
+      {label}
+    </p>
+  );
+}
+
+function MoneyInput({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+        $
+      </span>
+      <Input
+        inputMode="decimal"
+        className="rounded-lg pl-7 tabular-nums"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+      />
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  muted,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  muted?: boolean;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={`min-w-0 rounded-xl p-3 ${
+        highlight ? "bg-emerald-500/10 ring-1 ring-emerald-500/20" : "bg-muted/40"
+      }`}
+    >
+      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p
+        className={`mt-1 break-words text-lg font-semibold tabular-nums ${
+          muted ? "text-muted-foreground" : highlight ? "text-emerald-600 dark:text-emerald-400" : ""
+        }`}
+      >
+        {value}
+      </p>
     </div>
   );
 }
