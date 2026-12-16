@@ -148,9 +148,7 @@ Approval for one step never covers the next.
 
 ## Production
 
-Nothing in this section has been run yet: no stack, role or schedule exists in production, no
-deploy policy for it is attached, and `AWS_AUTO_DEPOSIT_ENABLED` is not set on
-`checksops-production-prep-api`.
+Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_DEPOSIT_ENABLED` is not set on `checksops-production-prep-api`. The IAM step is done (see **Record** at the end of this section).
 
 The same job in production, on `checksops-production-prep-api`. In production the deposit is real: the job takes the production Check Alt submit when production
 Check Alt execution is allowed, the same path the Deposit button takes there. With sandbox execution
@@ -221,6 +219,10 @@ accepted:
    the job once it is `approved_for_deposit` / `ready_for_deposit`, which is what
    `AWS_ENDORSEMENT_AUTO_ADVANCE` (already on in production) writes when the last endorsement is
    signed.
+
+**Record.** Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_DEPOSIT_ENABLED` is not set on `checksops-production-prep-api`.
+
+- **IAM (step 2), done 2026-12-16.** The customer-managed policy `ChecksOpsProductionAutoDepositScheduleDeploy` was created from the committed file (its sorted compact JSON matched the sha256 checked before the call) and attached to `ChecksOpsGitHubProductionLambdaOverlay` at 11:16 UTC, with the owner's "Yes" to adding the four production timer permissions (policy version v1). The role now holds the four schedule deploy policies and nothing else managed.
 
 ## Pause, resume, change, remove
 

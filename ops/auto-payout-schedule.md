@@ -173,9 +173,7 @@ Approval for one step never covers the next.
 
 ## Production
 
-Nothing in this section has been run yet: no stack, role or schedule exists in production, no
-deploy policy for it is attached, and `AWS_AUTO_PAYOUT_ENABLED` is not set on
-`checksops-production-prep-api`.
+Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_PAYOUT_ENABLED` is not set on `checksops-production-prep-api`. The IAM step is done (see **Record** at the end of this section).
 
 The same job in production, on `checksops-production-prep-api`. In production the payment is real: the job takes the production Moov send only when production
 payment execution, the financial permissions, live provider reads and both send switches are on
@@ -245,6 +243,10 @@ accepted:
    `APPLY API CONFIGURATION TO PRODUCTION`), as its own plan and approval. This is the step that starts real payouts: from the next run on, the job pays out every check
    of the named companies that a member turned on with their own code and whose deposit has
    cleared, one per run.
+
+**Record.** Nothing in this section has been run yet but the IAM step: no stack, role or schedule exists in production, and `AWS_AUTO_PAYOUT_ENABLED` is not set on `checksops-production-prep-api`.
+
+- **IAM (step 2), done 2026-12-16.** The customer-managed policy `ChecksOpsProductionAutoPayoutScheduleDeploy` was created from the committed file (its sorted compact JSON matched the sha256 checked before the call) and attached to `ChecksOpsGitHubProductionLambdaOverlay` at 11:16 UTC, with the owner's "Yes" to adding the four production timer permissions (policy version v1). The role now holds the four schedule deploy policies and nothing else managed.
 
 ## Pause, resume, change, remove
 
