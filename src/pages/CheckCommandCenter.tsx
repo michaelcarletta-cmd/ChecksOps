@@ -1496,13 +1496,12 @@ export default function CheckCommandCenter() {
       <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
       <div className="relative flex flex-wrap items-start sm:items-end justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <h1 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Banknote className="h-3.5 w-3.5" />
             </span>
             Check Center
-          </div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">ChecksOps</h1>
+          </h1>
           {isWhiteLabel ? (
             <ChecksHeaderOperatingBalance />
           ) : (

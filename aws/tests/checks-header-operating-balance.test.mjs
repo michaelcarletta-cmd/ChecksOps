@@ -79,7 +79,9 @@ test('WalletOps and the Checks header share one formatter and one data source', 
 
 test('only the white-label subtitle is replaced; the other subtitle is unchanged', () => {
   const page = read('src/pages/CheckCommandCenter.tsx');
-  const head = page.slice(page.indexOf('<h1 className="text-xl md:text-2xl font-bold tracking-tight">ChecksOps</h1>'));
+  // The hero's heading is the small "Check Center" label (no "ChecksOps" title).
+  assert.doesNotMatch(page, />ChecksOps<\/h1>/);
+  const head = page.slice(page.indexOf('Check Center\n          </h1>'));
   const block = head.slice(0, head.indexOf('</div>'));
   assert.match(block, /\{isWhiteLabel \? \(\s*<ChecksHeaderOperatingBalance \/>\s*\) : \(/);
   assert.match(block, /<p className="text-sm text-muted-foreground">\{"Insurance check intake, review & deposit readiness"\}<\/p>/);
