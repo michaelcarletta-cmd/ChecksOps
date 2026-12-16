@@ -1614,18 +1614,41 @@ test('the committed plan records the automatic deposit, automatic payout and end
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
 
-test('the committed plan turns the automatic payout sweep save on in production (inspect 49872072547): planned, not applied', () => {
+test('the committed plan turns the automatic payout sweep save on in production (inspect 49872072547) and records the apply (run 49876107894)', () => {
   // Owner, 2026-12-16: "DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION", "DEPLOY providers.mjs TO PRODUCTION", then "Turn on the switch".
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'production');
   const row = raw.environments.production;
   assert.equal(row.function_name, 'checksops-production-prep-api');
-  // Planned, not applied: the apply waits for this plan to merge, a fresh READY inspect and the owner's phrase for that run.
-  assert.equal(section.status, 'planned');
-  assert.equal(row.applied, undefined);
-  const KEY = 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED';
-  assert.deepEqual(section.set, { [KEY]: { from: null, to: 'true' } });
+  // Record-and-retire: the section is applied and lists no change; the applied change is the planned one.
+  assert.equal(section.status, 'applied');
+  assert.deepEqual(section.set, {});
   assert.deepEqual(section.unset, {});
+  const KEY = 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED';
+  assert.deepEqual(row.applied.applied_change, { set: { [KEY]: { from: null, to: 'true' } }, unset: {} });
+  // The apply: the RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '49876107894');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49876107894');
+  assert.equal(row.applied.main_commit, 'cd0c7153f524244a08e298c60d1ce7b6092596b9');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO PRODUCTION');
+  assert.equal(row.applied.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '60da76bc-f8ee-4f86-81ef-7522c48c98eb');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'cc0db78a25699383e2da867b2806f127c27bff6f2c47479f5757f7cc7e935032');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-16T18:47:41.502Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, 'b090341670f1f83edadabc45b27949ac3e4dc789985193d02ef9d941483e258a');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"Merge both when green"', '"APPLY API CONFIGURATION TO PRODUCTION"', '#2497', 'cd0c715', '57dd7ff', '49875493685', '153696880291', '153699049740',
+    'github-production-config-49876107894', 'ab85bb33821ad83972c599f615677edb13329edf03fa4a6768b7d94028eaacba', '4a2d8d67-df36-44b4-8491-0f0bad2864b3', '61 variables',
+    '"Moov shows the sweep"', 'sandbox accounts only', 'Not verified by this record', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch(row.applied.notes, /2eff5f1a|435fecdf|f56ed221|e06ce502/);
   assert.doesNotMatch(KEY, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   // The flags already on stay as they are.
   for (const key of ['AWS_AUTO_DEPOSIT_ENABLED', 'AWS_AUTO_PAYOUT_ENABLED', 'AWS_ENDORSEMENT_REMINDERS_ENABLED', 'AWS_MOOV_ONBOARDING_PRODUCTION_ENABLED']) {
@@ -1654,14 +1677,15 @@ test('the committed plan turns the automatic payout sweep save on in production 
   const onboard = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/parity/moov-onboard.mjs'), 'utf8');
   assert.ok(onboard.includes(`export const SWEEP_WRITE_PRODUCTION_FLAG = '${KEY}';`));
   assert.ok(onboard.includes("String(process.env[SWEEP_WRITE_PRODUCTION_FLAG] || '') === 'true'"));
-  // The plan as committed: READY with the key absent, ALREADY_ACCEPTED with it on, a collision on another value.
+  // The applied change, replayed: READY with the key absent, ALREADY_ACCEPTED with it on, a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, production: { ...row, status: 'planned', ...row.applied.applied_change } } };
   const before = { KEEP: '1', AWS_AUTO_PAYOUT_ENABLED: 'true' };
-  const ready = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: before });
+  const ready = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: before });
   assert.equal(ready.ok, true, ready.message);
   assert.equal(ready.details.state, 'READY');
   assert.deepEqual(ready.details.target, { ...before, [KEY]: 'true' });
-  assert.equal(evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
-  const collision = evaluateConfigChange({ plan: raw, environment: 'production', liveVariables: { ...before, [KEY]: 'false' } });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { ...before, [KEY]: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
