@@ -1,8 +1,9 @@
 # Endorsement reminders schedule
 
-Nothing in this runbook has been run yet: no stack, role or schedule exists in staging or
-production, and no reminder has been sent by it. This change only adds the templates, the
-guarded workflows, their writers and tests.
+**Staging: created and switched on, 2026-12-16** (the record is at the end of the Staging
+section). No scheduled run had happened when it was recorded. Nothing in this runbook has been
+run in production yet: no stack, role or schedule exists there, and no reminder has been sent by
+it.
 
 Every morning, New York time, EventBridge Scheduler invokes the API Lambda directly with job
 `endorsement-reminders` (`aws/functions/api/endorsement-reminder-sender.mjs`). The job calls
@@ -95,6 +96,33 @@ staging first. Approval for one step or one environment never covers the next.
    first run is the staging acceptance: read its answer and the audit rows
    (`auto_reminder_sent` / `auto_reminder_failed`).
 
+**Record.** All five staging steps are done; the staging acceptance (the first morning's runs) is
+not read yet.
+
+- Steps 1 and 2 were already in place: SQL 193 is applied in staging, and the live package
+  (`eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=`) carries the sender and its route.
+- Step 3, 2026-12-16, owner-approved ("Yes"): `put-role-policy` was refused with `LimitExceeded`
+  (the role's inline policies are at the 10240-byte limit), and nothing changed. With the owner's
+  "Yes" to the alternative, the same document
+  (`ops/endorsement-reminders-schedule/staging-deploy-policy.json`, sha256
+  `14d3f8fa1fc57de0eddb77d6cd2cd6ec4d9791859e906c92792ffad5cb9013dc`) was created as the managed
+  policy `ChecksOpsStagingEndorsementRemindersScheduleDeploy` and attached to
+  `ChecksOpsGitHubStagingLambdaOverlay` (the auto payout schedule's rights were attached the same
+  way). Read back: the stored document equals the file. Rollback: detach and delete that managed
+  policy.
+- Step 4: inspect run 49797515515 read `ABSENT`. The first create, run 49798052817 (owner's words
+  `CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING`), failed at `CreateStack` with
+  `'Description' length is greater than 1024`; nothing was created (read back: no stack, no
+  schedule). #2479 shortened both templates' Description and re-pinned their sha256. Inspect run
+  49800963353 on main `1a31f3d` read `ABSENT`, snapshot
+  `f4e58657229e60c2eb0dc5f6604654303e88365db57100eace088dd28b64ccb6`. Create run 49803226225,
+  with the owner's words given again for that run: `CREATE_COMPLETE`, `VERIFIED`, `ENABLED`,
+  `cron(0/15 9-10 * * ? *)` `America/New_York`, target `checksops-staging-api`; after-fingerprint
+  `469e44b2367760d1dd35c866b8d0439523332eef10a5439295fc65f4a435f175`.
+- Step 5: plan #2480 (inspect 49803619671), then apply run 49806584563 with
+  `APPLY API CONFIGURATION TO STAGING`: `VERIFIED`, RevisionId `e3684a92-f8b9-4ac1-9c36-194b1116a52a`,
+  54 variables, the key `"true"` (recorded in `ops/deployment-guard/lambda-config-plan.json`).
+
 ## Production
 
 The same job in production, on `checksops-production-prep-api`. The same order, each step its
@@ -156,7 +184,7 @@ change starts from a fresh inspect.
 
 ## Not verified by this change
 
-Nothing was created or invoked. The templates were not validated by CloudFormation, and the
+(The change that added this runbook. The staging steps are recorded above.) Nothing was created or invoked. The templates were not validated by CloudFormation, and the
 cron expressions and time zone were not read back from a live schedule. The job's behaviour is
 covered by `aws/tests/endorsement-reminder-sender.test.mjs` and SQL 193's PostgreSQL test, not
 by a live run.

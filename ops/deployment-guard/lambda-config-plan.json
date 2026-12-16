@@ -4,13 +4,8 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "planned",
-      "set": {
-        "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "49803619671",
@@ -493,7 +488,36 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49806584563",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49806584563",
+        "main_commit": "5c5001a5c566abd6f4680b1d8056fa996a05ed19",
+        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+        "change_sha256": "d8f0ad8a4458a4d920b852f1bde971e2195684a4ddd407e50c25cf4b31d27ed3",
+        "revision_id_before": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
+        "revision_id_after": "e3684a92-f8b9-4ac1-9c36-194b1116a52a",
+        "configuration_sha256_before": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
+        "configuration_sha256_after": "1ed1179c4930b3ae73526256b94da6849d7364482c3aa53b25192a0f8678fba7",
+        "applied_at": "2026-12-16T13:22:14.585Z",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+        "state": "VERIFIED",
+        "notes": "Owner, 2026-12-16: \"merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2480 merged as 5c5001a with 8 of 8 checks green on 972926f). A fresh read-only inspect on main 5c5001a (run 49806458078, job 153451749770, mutation false) read READY with one change on RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c..., 53 variables, change sha256 d8f0ad8a...: the values the plan's inspect 49803619671 recorded. Apply run 49806584563 (job 153452198742, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49806584563 (acquired 2026-12-16T13:22:12.412Z), receipt MAC d5fefa9faaf4a9c788c58788c6473ea18b5ee6a2121df4fec92adfabb5f6d737 consumed, the same RevisionId re-read immediately before the write, update RevisionId bef813f1-ecd4-4194-b754-1aee9179661f while the update was still in progress. Verify step VERIFIED (54 variables: 53 + 1 set; the key reads live \"true\", already_accepted), RevisionId e3684a92-f8b9-4ac1-9c36-194b1116a52a, configuration 1ed1179c.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, 54 variables and the key \"true\". With the flag on, each run of the schedule checksops-staging-endorsement-reminders (created by run 49803226225) claims the endorsements due a reminder and sends each payee one reminder email, for every company on staging; it moves no money. Not verified by this record: no run of the schedule has happened yet (the first is 9:00 New York the next morning), so no reminder has been read as sent; which endorsements are due was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped).",
+        "applied_change": {
+          "set": {
+            "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",

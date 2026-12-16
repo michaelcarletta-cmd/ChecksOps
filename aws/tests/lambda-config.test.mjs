@@ -61,11 +61,11 @@ test('lambda-config is a registered deployment type and the component carries th
 });
 
 const PARTNER_WEBHOOK_KEYS = ['AWS_PARTNER_WEBHOOK_ENVIRONMENT', 'AWS_PARTNER_WEBHOOK_SENDER_ENABLED'];
-// Staging's section holds the endorsement reminders flag plan (inspect 49803619671), planned and not applied: the one
-// listed change is that flag. (Until that plan, staging's section was empty after each recorded apply.)
-const assertStagingHoldsOnlyTheEndorsementRemindersPlan = () => {
+// Staging's section records the endorsement reminders flag apply (run 49806584563) and lists no change: the next one
+// starts from a fresh inspect.
+const assertStagingStartsTheNextChangeEmpty = () => {
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.deepEqual(staging.set, { AWS_ENDORSEMENT_REMINDERS_ENABLED: { from: null, to: 'true' } });
+  assert.deepEqual(staging.set, {});
   assert.deepEqual(staging.unset, {});
 };
 
@@ -258,8 +258,8 @@ test('the committed plan records the production onboarding keys config (run 4110
   // Both values are production KMS key ARNs, never a staging key.
   for (const arn of [documents, pii]) assert.match(arn, /^arn:aws:kms:us-east-1:806168576068:key\/[0-9a-f-]{36}$/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section holds the endorsement reminders flag plan, inspect 49803619671, planned and not applied.)
-  assertStagingHoldsOnlyTheEndorsementRemindersPlan();
+  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records production sends on (run 41953736410); production keeps it in history', () => {
@@ -291,8 +291,8 @@ test('the committed plan records production sends on (run 41953736410); producti
   const sendSource = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/production/moov-send.mjs'), 'utf8');
   assert.match(sendSource, /export const sendPostEnabled = \(\) => transferPostEnabled\(\) && flagTrue\('AWS_MOOV_SEND_POST_ENABLED'\);/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section holds the endorsement reminders flag plan, inspect 49803619671, planned and not applied.)
-  assertStagingHoldsOnlyTheEndorsementRemindersPlan();
+  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the staging financial TOTP wrap key (run 40219217811); staging keeps it in history', () => {
@@ -834,8 +834,8 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
-  // (Staging's section holds the endorsement reminders flag plan, inspect 49803619671, planned and not applied.)
-  assertStagingHoldsOnlyTheEndorsementRemindersPlan();
+  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the push sender on in production (run 47245047934); production keeps it in history', () => {
@@ -903,8 +903,8 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.match(apns, /production: 'checksops\/production\/apns'/);
   // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
   for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  // (Staging's section holds the endorsement reminders flag plan, inspect 49803619671, planned and not applied.)
-  assertStagingHoldsOnlyTheEndorsementRemindersPlan();
+  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the partner webhook sender flags on in staging (inspect 48411665091, apply 48415859001); staging keeps it in history', () => {
@@ -1319,15 +1319,13 @@ test('the committed plan records the endorsement auto-advance flag on in staging
   assert.equal(raw.environments.production.unset.AWS_ENDORSEMENT_AUTO_ADVANCE, undefined);
 });
 
-test('the committed plan plans the endorsement reminders flag for staging (inspect 49803619671): one flag, planned and not applied', () => {
+test('the committed plan records the endorsement reminders flag on in staging (inspect 49803619671, apply 49806584563) and starts the next change empty', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'staging');
   const row = raw.environments.staging;
-  // Planned, not applied: the apply waits for this plan to merge, a fresh READY inspect and the owner's phrase for that run.
-  assert.equal(section.status, 'planned');
-  assert.equal(row.applied, undefined);
+  assert.equal(section.status, 'applied');
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.deepEqual(section.set, { AWS_ENDORSEMENT_REMINDERS_ENABLED: { from: null, to: 'true' } });
+  assert.deepEqual(section.set, {});
   assert.deepEqual(section.unset, {});
   assert.doesNotMatch('AWS_ENDORSEMENT_REMINDERS_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   assert.equal(row.history.length, 11);
@@ -1342,6 +1340,26 @@ test('the committed plan plans the endorsement reminders flag for staging (inspe
   // Not the state the previous section's apply left: a full-package rebuild ran in between.
   assert.notEqual(row.inspect.live_revision_id, row.history[10].applied.revision_id_after);
   assert.notEqual(row.inspect.live_code_sha256, row.history[10].applied.code_sha256);
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '49806584563');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49806584563');
+  assert.equal(row.applied.main_commit, '5c5001a5c566abd6f4680b1d8056fa996a05ed19');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, 'e3684a92-f8b9-4ac1-9c36-194b1116a52a');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '1ed1179c4930b3ae73526256b94da6849d7364482c3aa53b25192a0f8678fba7');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-16T13:22:14.585Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_ENDORSEMENT_REMINDERS_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, 'd8f0ad8a4458a4d920b852f1bde971e2195684a4ddd407e50c25cf4b31d27ed3');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"merge it when green, APPLY API CONFIGURATION TO STAGING"', '#2480', '5c5001a', '972926f', '49806458078', '153451749770', '153452198742', 'github-staging-config-49806584563', 'd5fefa9faaf4a9c788c58788c6473ea18b5ee6a2121df4fec92adfabb5f6d737', 'bef813f1-ecd4-4194-b754-1aee9179661f', '54 variables', 'GetFunctionConfiguration', 'for every company on staging', 'it moves no money', 'no run of the schedule has happened yet', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
   for (const evidence of ['"Start the 24-hour reminders in staging"', 'CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING', '153441855048', 'PENDING_PLAN', 'runEndorsementReminders', '49803226225', '49798052817', '#2479', 'ChecksOpsStagingEndorsementRemindersScheduleDeploy', '10240-byte limit', 'every company on staging', 'It moves no money', 'trimmed and lower-cased', 'APPLY API CONFIGURATION TO STAGING', 'Planning only until applied', 'Not verified by this record', 'Production is not touched', 'Rollback', 'history[10]']) {
     assert.ok(row.inspect.notes.includes(evidence), evidence);
   }
@@ -1349,14 +1367,15 @@ test('the committed plan plans the endorsement reminders flag for staging (inspe
   const sender = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/endorsement-reminder-sender.mjs'), 'utf8');
   assert.ok(sender.includes("export const endorsementRemindersEnabled = () => (\n  String(process.env.AWS_ENDORSEMENT_REMINDERS_ENABLED || '').trim().toLowerCase() === 'true'\n);"));
   assert.ok(sender.includes('export async function runEndorsementReminders('));
-  // The plan as committed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
   const before = { KEEP: '1', AWS_ENDORSEMENT_AUTO_ADVANCE: 'true', AWS_AUTO_DEPOSIT_ENABLED: 'true' };
-  const ready = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: before });
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
   assert.equal(ready.ok, true, ready.message);
   assert.equal(ready.details.state, 'READY');
   assert.deepEqual(ready.details.target, { ...before, AWS_ENDORSEMENT_REMINDERS_ENABLED: 'true' });
-  assert.equal(evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
-  const collision = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: { ...before, AWS_ENDORSEMENT_REMINDERS_ENABLED: 'false' } });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_ENDORSEMENT_REMINDERS_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
   // Production's section does not list the key.
