@@ -17120,7 +17120,8 @@ test('Automatic payout job (2026-12-15, planning only): moov-send.mjs REPLACEs t
 
 test('Production record (2026-12-16): the sixteenth production rebuild (run 49696437587, VERIFIED) put main\'s accepted bytes live for eleven REPLACE rows and two ADD rows; the REPLACE rows expect the applied bytes and name the applied record, the ADDs keep their planning rows', async () => {
   const record = REBUILD16_APPLIED;
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // (The sixteenth production section is history[15] since the seventeenth, inspect 49846575163.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[15];
   const REPLACES = ['providers/parity/checkalt-functions.mjs', 'write-allowlist.mjs', 'auth-financial-totp.mjs', 'providers/production/checkalt-submit.mjs',
     'providers/production/checkalt-authz.mjs', 'endorsement-composite.mjs', 'check-endorsement.mjs', 'app-services.mjs', 'db-readonly-validate.mjs',
     'write-check-workflow.mjs', 'providers/production/moov-send.mjs'];
@@ -17234,7 +17235,8 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
   // The bytes it starts from are the ones the endorsement stamp fits the box plan accepted, which that rebuild put live.
   assert.equal(STAMP_BOX.members[MEMBER].accepted_sha256, entry.live_sha256);
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // (The sixteenth production section is history[15] since the seventeenth, inspect 49846575163.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[15];
   assert.equal(rebuild.applied.run_id, '49696437587');
   assert.equal(rebuild.members[MEMBER].accepted_sha256, entry.live_sha256);
   for (const text of [`REPLACE ${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`, 'endorsement_box_too_small',
