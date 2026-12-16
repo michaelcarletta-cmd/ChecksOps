@@ -4,10 +4,11 @@ import { TenantThemeProvider } from "@/components/white-label/TenantThemeProvide
 import { ThemeScope } from "@/hooks/useTheme";
 import { WhiteLabelLogin } from "@/components/white-label/WhiteLabelLogin";
 import { WhiteLabelCheckCenter } from "@/components/white-label/WhiteLabelCheckCenter";
+import { WorkspaceHeader } from "@/components/white-label/WorkspaceHeader";
+import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
-import { Routes, Route, Navigate, useLocation, Link } from "react-router-dom";
-import { ArrowLeft, Home } from "lucide-react";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useWorkspaceMembership } from "@/hooks/useWorkspaceMembership";
 import { loginPathWithNext, postLoginPath } from "@/lib/loginReturnPath";
@@ -21,21 +22,15 @@ const WhiteLabelSettings = lazy(() =>
 );
 
 function SubPageHeader() {
+  const navigate = useNavigate();
   return (
-    <div className="flex items-center gap-2 mb-3">
-      <Button variant="ghost" size="sm" asChild className="gap-1.5 h-8 px-2 text-muted-foreground hover:text-foreground">
-        <Link to="/checks">
-          <ArrowLeft className="h-4 w-4" />
-          <span className="text-xs">Back</span>
-        </Link>
-      </Button>
-      <Button variant="ghost" size="sm" asChild className="gap-1.5 h-8 px-2 text-muted-foreground hover:text-foreground">
-        <Link to="/checks">
-          <Home className="h-4 w-4" />
-          <span className="text-xs">Home</span>
-        </Link>
-      </Button>
-    </div>
+    <WorkspaceHeader
+      basePath=""
+      onSignOut={async () => {
+        await supabase.auth.signOut();
+        navigate("/login", { replace: true });
+      }}
+    />
   );
 }
 
@@ -136,22 +131,26 @@ function CustomDomainRoutes() {
       <Route
         path="/payments"
         element={requireAuth(
-          <div className="min-h-screen bg-background p-2 sm:p-3 md:p-6 max-w-full overflow-x-hidden">
+          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
             <SubPageHeader />
+            <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
               <Payments />
             </Suspense>
+            </div>
           </div>
         )}
       />
       <Route
         path="/cash-jobs"
         element={requireAuth(
-          <div className="min-h-screen bg-background p-2 sm:p-3 md:p-6 max-w-full overflow-x-hidden">
+          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
             <SubPageHeader />
+            <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
               <CashJobs />
             </Suspense>
+            </div>
           </div>
         )}
       />
@@ -160,11 +159,13 @@ function CustomDomainRoutes() {
       <Route
         path="/wallet-ops"
         element={requireAuth(
-          <div className="min-h-screen bg-background p-2 sm:p-3 md:p-6 max-w-full overflow-x-hidden">
+          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
             <SubPageHeader />
+            <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
               <WalletOps />
             </Suspense>
+            </div>
           </div>
         )}
       />

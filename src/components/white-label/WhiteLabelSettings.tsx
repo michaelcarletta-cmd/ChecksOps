@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { 
-  LogOut, Building2, Users, Link2, CreditCard, Palette, ArrowLeft,
+  LogOut, Building2, Users, Link2, CreditCard, Palette,
   Loader2, Save, Trash2, Receipt, Banknote, HelpCircle,
   ArrowDownToLine, FileBarChart, Gift, ShieldCheck, FileText
 } from "lucide-react";
@@ -40,6 +40,7 @@ import { ContractorVerificationStatusCard } from "@/components/networking/Contra
 import { Search as SearchIcon } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 import { PageHero } from "@/components/shell";
+import { WorkspaceNav } from "@/components/white-label/WorkspaceHeader";
 
 
 import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
@@ -155,7 +156,7 @@ export function WhiteLabelSettings() {
             <span className="text-sm font-medium">{tenant?.name || "Settings"}</span>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 md:gap-2">
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="ghost" size="icon" title="ChecksOps Guide" aria-label="Open ChecksOps Guide">
@@ -166,11 +167,7 @@ export function WhiteLabelSettings() {
               <CheckCenterHelpPanel />
             </DialogContent>
           </Dialog>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={`${tenantBase}/checks`}>
-              <ArrowLeft className="h-4 w-4 mr-1" /> Back to Checks
-            </Link>
-          </Button>
+          {tenant && <WorkspaceNav basePath={tenantBase} />}
           <Button variant="ghost" size="icon" onClick={() => supabase.auth.signOut()} title="Sign Out">
             <LogOut className="h-4 w-4" />
           </Button>
