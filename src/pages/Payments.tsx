@@ -1,6 +1,5 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PaymentLedger } from "@/components/ledger/PaymentLedger";
 import { RecipientReport } from "@/components/ledger/RecipientReport";
 import { TaxSummary } from "@/components/ledger/TaxSummary";
@@ -24,33 +23,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PageShell } from "@/components/shell";
+import { SectionCard } from "@/components/settings/SectionCard";
 import { isNativeApp } from "@/lib/nativeApp";
 
-
-const SectionCard = ({ 
-  title, 
-  icon, 
-  children, 
-  className,
-  accent 
-}: { 
-  title: string; 
-  icon: React.ReactNode; 
-  children: React.ReactNode;
-  className?: string;
-  accent?: string;
-}) => (
-  <Card className={cn("border-none bg-card/50 backdrop-blur-sm overflow-hidden", className)}>
-    <div className={cn("h-1 w-full", accent || "bg-primary/60")} />
-    <CardHeader className="pb-4">
-      <CardTitle className="text-xl font-semibold flex items-center gap-2">
-        {icon}
-        {title}
-      </CardTitle>
-    </CardHeader>
-    <CardContent>{children}</CardContent>
-  </Card>
-);
 
 const Payments = () => {
   const [searchParams, setSearchParams] = useSearchParams();
