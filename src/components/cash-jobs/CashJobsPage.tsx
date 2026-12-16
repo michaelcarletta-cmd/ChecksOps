@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/contexts/TenantContext";
 import { useToast } from "@/hooks/use-toast";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +14,7 @@ import { format } from "date-fns";
 import { CashJobDetail } from "./CashJobDetail";
 import { CashJobForm } from "./CashJobForm";
 import { SettingsPageShell } from "@/components/settings/SettingsPageShell";
-import { SettingsHero } from "@/components/settings/SettingsHero";
+import { PageHero, StatTile } from "@/components/shell";
 import { SectionCard } from "@/components/settings/SectionCard";
 
 
@@ -107,50 +106,38 @@ export default function CashJobsPage() {
 
   return (
     <SettingsPageShell className="px-4">
-      <SettingsHero
+      <PageHero
+        eyebrow="Direct Pay Work"
+        icon={<Hammer />}
         title="Cash Jobs"
         description="Track non-insurance work, contract amounts, and customer payments in one place."
-        badge="Direct Pay Work"
-        icon={<Hammer className="h-4 w-4 text-primary" />}
-      />
-
-      <SectionCard
-        title="Job Overview"
-        accent="bg-gradient-to-r from-amber-500/60 to-amber-500/10"
-        icon={<Hammer className="h-4 w-4 text-amber-500" />}
-        description="Pipeline health across all cash jobs"
-      >
-        <div className="flex justify-end -mt-2 mb-2">
-          <Button size="sm" onClick={() => setShowForm(true)}>
-            <Plus className="h-4 w-4 mr-1" />
+        actions={
+          <Button variant="success" className="h-10 gap-2 rounded-xl" onClick={() => setShowForm(true)}>
+            <Plus className="h-4 w-4" />
             New job
           </Button>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatTile
+            label="Active Jobs"
+            value={activeJobs}
+            icon={<Hammer />}
+          />
+          <StatTile
+            label="Outstanding"
+            value={`$${outstanding.toLocaleString("en-US", { minimumFractionDigits: 0 })}`}
+            icon={<AlertCircle />}
+            tone="bg-amber-500/10 text-amber-600 dark:text-amber-400"
+          />
+          <StatTile
+            label="Collected"
+            value={`$${totalRevenue.toLocaleString("en-US", { minimumFractionDigits: 0 })}`}
+            icon={<CheckCircle2 />}
+            tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          />
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 shadow-sm backdrop-blur-sm">
-            <div className="text-[10px] font-bold text-muted-foreground tracking-wider mb-1 flex items-center gap-1.5">
-              <Hammer className="h-3 w-3" /> Active Jobs
-            </div>
-            <div className="text-2xl font-bold tracking-tight text-primary">{activeJobs}</div>
-          </div>
-          <div className="rounded-xl border border-border/50 bg-card/30 p-4 shadow-sm backdrop-blur-sm">
-            <div className="text-[10px] font-bold text-muted-foreground tracking-wider mb-1 flex items-center gap-1.5">
-              <AlertCircle className="h-3 w-3" /> Outstanding
-            </div>
-            <div className="text-2xl font-bold tracking-tight text-amber-500">
-              ${outstanding.toLocaleString("en-US", { minimumFractionDigits: 0 })}
-            </div>
-          </div>
-          <div className="rounded-xl border border-border/50 bg-card/30 p-4 shadow-sm backdrop-blur-sm">
-            <div className="text-[10px] font-bold text-muted-foreground tracking-wider mb-1 flex items-center gap-1.5">
-              <CheckCircle2 className="h-3 w-3" /> Collected
-            </div>
-            <div className="text-2xl font-bold tracking-tight text-emerald-500">
-              ${totalRevenue.toLocaleString("en-US", { minimumFractionDigits: 0 })}
-            </div>
-          </div>
-        </div>
-      </SectionCard>
+      </PageHero>
 
       <SectionCard
         title="All Jobs"
@@ -159,18 +146,18 @@ export default function CashJobsPage() {
         description="Search, filter and open any cash job"
       >
         {/* Filters */}
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap rounded-xl border border-border/60 bg-muted/30 p-2">
           <div className="relative flex-1 min-w-48">
-            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              className="h-8 text-sm pl-8"
+              className="h-9 rounded-lg bg-background text-sm pl-8"
               placeholder="Search customer, job, address..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-8 text-sm w-44"><SelectValue placeholder="All status" /></SelectTrigger>
+            <SelectTrigger className="h-9 rounded-lg bg-background text-sm w-44"><SelectValue placeholder="All status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all" className="text-xs">All status</SelectItem>
               {Object.entries(STATUS_CONFIG).map(([v, c]) => (
@@ -184,16 +171,18 @@ export default function CashJobsPage() {
         {isLoading ? (
           <div className="text-sm text-muted-foreground text-center py-8">Loading jobs...</div>
         ) : filteredJobs.length === 0 ? (
-          <div className="text-center py-12 space-y-2">
-            <Hammer className="h-8 w-8 text-muted-foreground mx-auto" />
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+              <Hammer className="h-5 w-5" />
+            </span>
             <p className="text-sm text-muted-foreground">No cash jobs yet.</p>
-            <Button variant="outline" size="sm" onClick={() => setShowForm(true)}>
+            <Button variant="success" size="sm" className="rounded-lg" onClick={() => setShowForm(true)}>
               <Plus className="h-3.5 w-3.5 mr-1" />
               Add your first job
             </Button>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
 
           {filteredJobs.map((job: any) => {
             const cfg = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.estimate;
@@ -203,21 +192,29 @@ export default function CashJobsPage() {
               : 0;
 
             return (
-              <Card
+              <div
+                role="button"
+                tabIndex={0}
                 key={job.id}
-                className="cursor-pointer hover:bg-accent/30 transition-colors"
+                className="cursor-pointer px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
                 onClick={() => setSelectedJobId(job.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedJobId(job.id);
+                  }
+                }}
               >
-                <CardContent className="pt-3 pb-3">
+                <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-medium text-sm">{job.job_name}</p>
-                        <Badge variant="outline" className={`text-[10px] ${cfg.color}`}>
+                        <Badge variant="outline" className={`rounded-full text-[10px] ${cfg.color}`}>
                           <StatusIcon className="h-2.5 w-2.5 mr-0.5" />
                           {cfg.label}
                         </Badge>
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="rounded-full text-[10px] text-muted-foreground">
                           {WORK_TYPE_LABELS[job.work_type] ?? job.work_type}
                         </Badge>
                       </div>
@@ -232,7 +229,7 @@ export default function CashJobsPage() {
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="font-semibold text-sm">
+                      <p className="font-semibold text-sm tabular-nums">
                         ${Number(job.contract_amount).toLocaleString("en-US", { minimumFractionDigits: 0 })}
                       </p>
                       {job.balance_due > 0 && (
@@ -266,8 +263,8 @@ export default function CashJobsPage() {
                       Started {format(new Date(job.start_date), "MMM d, yyyy")}
                     </p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             );
           })}
           </div>
