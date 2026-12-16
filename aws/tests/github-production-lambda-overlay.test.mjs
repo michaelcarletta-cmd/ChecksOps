@@ -33,6 +33,26 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Production record (2026-12-16): the automatic payout sweep save, providers/parity/moov-onboard.mjs applied by production
+// run 49867491435 and providers.mjs by run 49867840925 (both VERIFIED, re-inspected ALREADY_ACCEPTED by runs 49868248903 and
+// 49868268502); each row now expects the applied bytes and names the applied record; its own test is at the end. It is the
+// newest layer: sweepRecordPre restates each row as planned (the planning manifest, expecting its live bytes) and the notes
+// without the record sentence; rebuild17RecordPre applies it first, so every older read-back goes through it.
+const SWEEP_APPLIED_REL = 'aws/tests/fixtures/production-moov-sweep-save-applied-manifest-2026-12-16.json';
+const SWEEP_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, SWEEP_APPLIED_REL), 'utf8'));
+const SWEEP_RECORD_NOTE = ' Production record (2026-12-16): the automatic payout sweep save';
+const sweepRecordPre = (plan) => {
+  for (const [name, entry] of Object.entries(SWEEP_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== SWEEP_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(SWEEP_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_SWEEP_RECORD = sweepRecordPre(structuredClone(PLAN));
 // Production record (2026-12-16): the seventeenth production rebuild (rebuild apply run 49855695519, VERIFIED) put main's
 // accepted bytes live for the endorsement stamp grows the box REPLACE row; read-only overlay inspect 49859796699 read it
 // ALREADY_ACCEPTED. The row now expects the applied bytes and names the applied record. Its own test is at the end. It is
@@ -42,6 +62,8 @@ const REBUILD17_APPLIED_REL = 'aws/tests/fixtures/production-seventeenth-rebuild
 const REBUILD17_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD17_APPLIED_REL), 'utf8'));
 const REBUILD17_RECORD_NOTE = ' Production record (2026-12-16): the seventeenth production rebuild';
 const rebuild17RecordPre = (plan) => {
+  // (The automatic payout sweep save production record, which came later, is read back first.)
+  sweepRecordPre(plan);
   for (const [name, entry] of Object.entries(REBUILD17_APPLIED.members)) {
     if (plan.members[name]?.manifest !== REBUILD17_APPLIED_REL) continue;
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -17373,6 +17395,8 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
 
 test('Automatic payout sweep save (owner 2026-12-16, planning only): providers.mjs and providers/parity/moov-onboard.mjs REPLACE the bytes production runs, no SQL, no new member; production sweep saves stay behind AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED', async () => {
   const manifest = SWEEP_SAVE;
+  // The plan as this change left its rows (read before its production record, 2026-12-16); the row checks below run on it.
+  const PLANNED = PLAN_PRE_SWEEP_RECORD;
   const MEMBERS = ['providers.mjs', 'providers/parity/moov-onboard.mjs'];
   assert.equal(manifest.workstream_id, 'moov-sweep-save-production');
   assert.equal(manifest.deploy_authorized, false);
@@ -17394,11 +17418,11 @@ test('Automatic payout sweep save (owner 2026-12-16, planning only): providers.m
     assert.equal(section.members[name].accepted_sha256, entry.live_sha256, name);
     // The row: main's bytes accepted, the bytes production runs expected, the hold it had; read before this plan, the row
     // as its previous manifest left it.
-    assert.deepEqual(PLAN.members[name], { ...previous, accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, manifest: SWEEP_SAVE_REL }, name);
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.deepEqual(PLANNED.members[name], { ...previous, accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, manifest: SWEEP_SAVE_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLANNED }).ok, true, name);
     assert.equal(sweepSaveMainStandsIn(PLAN_PRE_SWEEP_SAVE).members[name].accepted_sha256, onMain, name);
     assert.ok(manifest.notes.includes(`REPLACE ${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
-    assert.ok(PLAN.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
+    assert.ok(PLANNED.notes.includes(`${name} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`), name);
   }
   for (const text of ['AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED', 'production_execution_blocked', 'money-write flag',
     'never creates a provider wallet', 'rebuild apply run 43464046767', 'rebuild apply run 39636816351',
@@ -17428,16 +17452,16 @@ test('Automatic payout sweep save (owner 2026-12-16, planning only): providers.m
   assert.match(providers, /if \(moovSweepWriteProductionEnabled\(\)\) return handleProductionSweepWrite\(event, deps\);/);
   const onboard = fs.readFileSync(path.join(API, 'providers/parity/moov-onboard.mjs'), 'utf8');
   assert.match(onboard, /export const SWEEP_WRITE_PRODUCTION_FLAG = 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED';/);
-  // Inspect: the bytes production runs READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
+  // Inspect (replayed before the record): the bytes production runs READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
   for (const name of MEMBERS) {
     const entry = manifest.members[name];
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
-    const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.live_sha256 }) });
+    const ready = await run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { sha256: entry.live_sha256, plan: PLANNED }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
-    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`) }) })).state, 'ALREADY_ACCEPTED', name);
+    assert.equal((await run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: PLANNED }) })).state, 'ALREADY_ACCEPTED', name);
     await assert.rejects(
-      run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: 'e'.repeat(64) }) }),
+      run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(name, { sha256: 'e'.repeat(64), plan: PLANNED }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       name,
     );
@@ -17493,17 +17517,75 @@ test('Production record (2026-12-16): the seventeenth production rebuild (run 49
       other,
     );
   }
-  // Nothing else in the plan moves.
+  // Nothing else in the plan moves. (Read before the automatic payout sweep save production record, 2026-12-16, which came
+  // later, moved the providers.mjs and moov-onboard.mjs rows onto their applied record and appends its own note.)
+  const RECORDED = PLAN_PRE_SWEEP_RECORD;
   const others = structuredClone(PLAN_PRE_REBUILD17_RECORD);
-  others.members[MEMBER] = PLAN.members[MEMBER];
-  assert.deepEqual(others.members, PLAN.members);
-  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.order, PLAN.order);
-  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.live_identity_at_plan, PLAN.live_identity_at_plan);
+  others.members[MEMBER] = RECORDED.members[MEMBER];
+  assert.deepEqual(others.members, RECORDED.members);
+  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.order, RECORDED.order);
+  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.sql_prerequisites, RECORDED.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.do_not_overlay, RECORDED.do_not_overlay);
+  assert.deepEqual(PLAN_PRE_REBUILD17_RECORD.live_identity_at_plan, RECORDED.live_identity_at_plan);
   // (The automatic payout sweep save plan, 2026-12-16, planning only, came between the stamp grows the box plan and this record.)
   assert.ok(PLAN_PRE_REBUILD17_RECORD.notes.endsWith(`Manifest ${SWEEP_SAVE_REL}. Nothing deployed.`));
-  assert.ok(PLAN.notes.startsWith(PLAN_PRE_REBUILD17_RECORD.notes));
-  assert.ok(PLAN.notes.slice(PLAN_PRE_REBUILD17_RECORD.notes.length).startsWith(REBUILD17_RECORD_NOTE));
-  assert.ok(PLAN.notes.endsWith('the row names its applied record (production-seventeenth-rebuild-applied-manifest-2026-12-16.json).'));
+  assert.ok(RECORDED.notes.startsWith(PLAN_PRE_REBUILD17_RECORD.notes));
+  assert.ok(RECORDED.notes.slice(PLAN_PRE_REBUILD17_RECORD.notes.length).startsWith(REBUILD17_RECORD_NOTE));
+  assert.ok(RECORDED.notes.endsWith('the row names its applied record (production-seventeenth-rebuild-applied-manifest-2026-12-16.json).'));
+});
+
+test('Production record (2026-12-16): the automatic payout sweep save, moov-onboard.mjs (run 49867491435) and providers.mjs (run 49867840925) applied from main d508458c, VERIFIED; each REPLACE row expects the applied bytes and names its applied record', async () => {
+  const MEMBERS = ['providers/parity/moov-onboard.mjs', 'providers.mjs'];
+  const MAIN = 'd508458c0617d8ca05df5c7ababcc879f0f5439b';
+  const record = SWEEP_APPLIED;
+  assert.equal(record.workstream_id, 'production-moov-sweep-save-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-16\)/);
+  assert.deepEqual(Object.keys(record.members), MEMBERS);
+  for (const evidence of [`from main ${MAIN}`, ...MEMBERS.map((name) => `"DEPLOY ${name} TO PRODUCTION"`), '"Merge and deploy staging"',
+    'inspect runs 49863430036 and 49863435361', 'apply run 49864019372', 'apply run 49864288861', 're-inspect runs 49864514557 and 49864529735',
+    'Production preflight inspect runs 49866689248', '49866708774 (providers.mjs 19f6a19b) READY',
+    'Production apply run 49867491435', 'Production apply run 49867840925',
+    'staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49864019372',
+    'staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49864288861',
+    'RevisionId 48070a97-29d4-4f14-93b8-f6aa7eb1b8b4', 'RevisionId 69ecbaba-98af-4d06-b4cc-26976aa96668', 'RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23',
+    "VERIFIED by the apply run's verify step", 'Production re-inspect runs 49868248903 (moov-onboard.mjs) and 49868268502 (providers.mjs) ALREADY_ACCEPTED',
+    'replaced these two members only', 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED is not set', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  const inspect = (name) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name });
+  for (const name of MEMBERS) {
+    const entry = record.members[name];
+    const planned = SWEEP_SAVE.members[name];
+    // Main's bytes are what was applied, and what the planning manifest accepted.
+    assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${name}`), name);
+    assert.deepEqual(entry, { live_sha256: planned.accepted_sha256, accepted_sha256: planned.accepted_sha256, operation: 'replace', previous_manifest: SWEEP_SAVE_REL }, name);
+    assert.ok(record.notes.includes(`${name} REPLACE ${planned.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
+    // The row: the applied bytes accepted and expected live, its hold kept; read before the record, the planning row.
+    assert.deepEqual(PLAN.members[name], { ...PLAN_PRE_SWEEP_RECORD.members[name], expected_live_sha256: entry.accepted_sha256, manifest: SWEEP_APPLIED_REL }, name);
+    assert.deepEqual(PLAN_PRE_SWEEP_RECORD.members[name], { ...PLAN.members[name], expected_live_sha256: planned.live_sha256, manifest: SWEEP_SAVE_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
+    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
+    for (const other of [planned.live_sha256, 'd'.repeat(64)]) {
+      await assert.rejects(
+        run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }),
+        (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+        name,
+      );
+    }
+  }
+  // Nothing else in the plan moves.
+  const others = structuredClone(PLAN_PRE_SWEEP_RECORD);
+  for (const name of MEMBERS) others.members[name] = PLAN.members[name];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(PLAN_PRE_SWEEP_RECORD.order, PLAN.order);
+  assert.deepEqual(PLAN_PRE_SWEEP_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_SWEEP_RECORD.do_not_overlay, PLAN.do_not_overlay);
+  assert.deepEqual(PLAN_PRE_SWEEP_RECORD.live_identity_at_plan, PLAN.live_identity_at_plan);
+  assert.ok(PLAN_PRE_SWEEP_RECORD.notes.endsWith('the row names its applied record (production-seventeenth-rebuild-applied-manifest-2026-12-16.json).'));
+  assert.ok(PLAN.notes.startsWith(PLAN_PRE_SWEEP_RECORD.notes));
+  assert.ok(PLAN.notes.slice(PLAN_PRE_SWEEP_RECORD.notes.length).startsWith(SWEEP_RECORD_NOTE));
+  assert.ok(PLAN.notes.endsWith('Each row expects the applied bytes and names its applied record (production-moov-sweep-save-applied-manifest-2026-12-16.json).'));
 });
