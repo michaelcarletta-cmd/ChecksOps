@@ -1,9 +1,9 @@
 # Endorsement reminders schedule
 
 **Staging: created and switched on, 2026-12-16** (the record is at the end of the Staging
-section). No scheduled run had happened when it was recorded. Nothing in this runbook has been
-run in production yet: no stack, role or schedule exists there, and no reminder has been sent by
-it.
+section). No scheduled run had happened when it was recorded. **Production: created and switched
+on, 2026-12-16** (the record is at the end of the Production section). No production reminder
+had been read as sent when it was recorded.
 
 Every morning, New York time, EventBridge Scheduler invokes the API Lambda directly with job
 `endorsement-reminders` (`aws/functions/api/endorsement-reminder-sender.mjs`). The job calls
@@ -167,6 +167,29 @@ own owner approval, and only after staging has been accepted:
    and verify requires nothing else moved. Record PR after.
 5. **The flag**: `AWS_ENDORSEMENT_REMINDERS_ENABLED=true` on `checksops-production-prep-api`,
    through the guarded production Lambda configuration path, as its own plan and approval.
+
+**Record.** All five production steps are done; no production reminder has been read as sent yet
+(the job prints no count).
+
+- Steps 1 and 2 were already in place: SQL 193 is applied in production, and the live package
+  (`eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=`) carries the sender and its route.
+- Step 3, 2026-12-16, owner-approved ("Yes"): as in staging, the role's inline policies are at
+  the 10240-byte limit, so the same document
+  (`aws/production-lambda-overlay/policies/endorsement-reminders-schedule-policy.json`, sha256
+  `678daed8070c20d17b76f7b2ce548574d66771f546f3430d7371dc8108a0e6d1`) was created as the managed
+  policy `ChecksOpsProductionEndorsementRemindersScheduleDeploy` (13:47 UTC) and attached to
+  `ChecksOpsGitHubProductionLambdaOverlay`, not as the inline policy step 3 names. Read back: the
+  stored document equals the file. Rollback: detach and delete that managed policy.
+- Step 4: inspect run 49814636380 read `ABSENT`, snapshot
+  `a541314e9e552d498ea0663cca03dee9188cfc9615cade9f0f30cbb424977b29`. Create run 49814797924 on
+  main `59e40c9` (owner's words `CREATE ENDORSEMENT REMINDER SCHEDULE IN PRODUCTION`, staging
+  acceptance #2481): `CREATE_COMPLETE`, `VERIFIED`, `ENABLED`, `cron(0/15 9-10 * * ? *)`
+  `America/New_York`, target `checksops-production-prep-api`; after-fingerprint
+  `0892db906fce95e4386eafd98f3bcd69261110f6db70af6b7862e170ceaac753`.
+- Step 5: plan #2482 (inspect 49812802753), then apply run 49818248843 with
+  `APPLY API CONFIGURATION TO PRODUCTION`: `VERIFIED`, RevisionId
+  `b6736996-8d92-4a9c-8c29-e8594442ee66`, 60 variables, the key `"true"` (with the automatic
+  deposit and payout flags; recorded in `ops/deployment-guard/lambda-config-plan.json`).
 
 ## Pause, resume, remove
 

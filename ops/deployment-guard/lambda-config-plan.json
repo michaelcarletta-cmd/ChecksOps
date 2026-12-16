@@ -521,21 +521,8 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "planned",
-      "set": {
-        "AWS_AUTO_DEPOSIT_ENABLED": {
-          "from": null,
-          "to": "true"
-        },
-        "AWS_AUTO_PAYOUT_ENABLED": {
-          "from": null,
-          "to": "true"
-        },
-        "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "49812802753",
@@ -1040,7 +1027,44 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "49818248843",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49818248843",
+        "main_commit": "1f145cabe54971b799237a95ee1d270e500fbd19",
+        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2482",
+        "change_sha256": "66272786d9d80801d11d0db37f8660edfbdfc35e0992fa59e4dce04f46e4be0b",
+        "revision_id_before": "63f91dd0-8cfb-4077-912b-520b65f0fffc",
+        "revision_id_after": "b6736996-8d92-4a9c-8c29-e8594442ee66",
+        "configuration_sha256_before": "c039b90716baf6832abccc525dbb35c9f9b6ca8546b40f4f430277649e094f26",
+        "configuration_sha256_after": "3ef0cd42ece72051267a2abb45c0a27ed9ea909ee3b785abade4b2c4f19ee0a4",
+        "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+        "applied_at": "2026-12-16T14:20:47.169Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health"
+        ],
+        "notes": "Owner, 2026-12-16: \"Yes\" to merging #2482 when green (merged as 1f145ca with 8 of 8 checks green on 6470b3b), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main 1f145ca (run 49816885956, job 153488462908, mutation false) read READY with three changes on RevisionId 63f91dd0-8cfb-4077-912b-520b65f0fffc, configuration c039b907..., 57 variables, change sha256 66272786...: the values the plan's inspect 49812802753 recorded. Apply run 49818248843 (job 153493295884, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/pull/2482) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-49818248843 (acquired 2026-12-16T14:20:45.406Z), receipt MAC f269147ce1b893a342d42210d168b832553cdfe12339e45be4e5028b97faa100 consumed, the same RevisionId re-read immediately before the write, update RevisionId d5aeb359-1022-482c-b4a6-c85c2c635c56 while the update was still in progress. Verify step VERIFIED (60 variables: 57 + 3 set; each key reads live \"true\", already_accepted), RevisionId b6736996-8d92-4a9c-8c29-e8594442ee66, configuration 3ef0cd42.... CodeSha256 unchanged. Smoke /health and /db-health 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, the three keys \"true\" and AWS_ENDORSEMENT_AUTO_ADVANCE still \"true\". The first runs after the apply, read in CloudWatch: auto deposit at 14:30 UTC in production mode answered that neither listed company has opted in and submitted nothing; auto payout at 14:25 and 14:35 UTC in production mode armed nothing and moved no money; no ERROR and no timeout. With the flags on, the schedules created by runs 49812092680 (checksops-production-auto-deposit-schedule), 49812421455 (checksops-production-auto-payout-schedule) and 49814797924 (checksops-production-endorsement-reminders) now act: a real deposit only for a check whose company opted in and whose member entered their own authenticator code at review; a real payout only after the check clears and a member turned automatic payout on with their code; reminder emails, which are real in production. Not verified by this record: no check has been deposited or paid automatically yet (no company has opted in); no reminder run has been read as sent (the job prints no count); the production provider modes were not read. Rollback: a plan with from and to swapped (runs answer disabled again; anything already submitted, paid or sent stays done).",
+        "applied_change": {
+          "set": {
+            "AWS_AUTO_DEPOSIT_ENABLED": {
+              "from": null,
+              "to": "true"
+            },
+            "AWS_AUTO_PAYOUT_ENABLED": {
+              "from": null,
+              "to": "true"
+            },
+            "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     }
   }
 }
