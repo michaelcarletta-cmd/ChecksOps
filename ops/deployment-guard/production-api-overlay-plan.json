@@ -257,6 +257,10 @@
     "aws/workflows/sql/187_partner_api_connections.sql": {
       "verified_live": true,
       "evidence": "2026-12-08 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM 5c3d07ea-0973-4057-b751-5dba1dbea099, run c19da6d2-92d9-4aa5-946f-8c40c0b0bcb8, workstream prod-sql187-partner-api-connections-20261208, main 9376da673, one_use_id sql187-prod-8a874ebe-2193-4b9b-8bf0-408a5f74d1c3, on the owner's \"Run the SQL 187 production apply\"): receipt before 2148616a…, after 501a8a7b… = the pin's intended, result applied; post-apply inspect in the same one-shot run already_applied true (inspect-phase SSM 8f142fb4-893c-437b-a72a-220d9cecf4b8; ops/production-sql-187-apply.md, ops/deployment-guard/sql187-partner-api-connections-production-apply.json, record #2272, merged as cb3f4db17). It has no predecessor. It releases partner-api.mjs, partner-connections.mjs and db-readonly-validate.mjs (sql_before SQL 187)."
+    },
+    "aws/workflows/sql/195_tenant_auto_deposit_optin.sql": {
+      "verified_live": true,
+      "evidence": "2026-12-15 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM 2a40293c-8ca8-46f0-9e46-f91cdee72050, run 11d28473-9af6-4cac-b062-7e6011a3ee5d, workstream prod-sql195-auto-deposit-optin-20261215, main a5658511, one_use_id sql195-prod-17382ca8-0386-446b-aa00-2ae313bdf2c3, on the owner's \"Yes\" to \"Should I run the SQL 195 production apply now?\"): receipt before 6d0b0b30\u2026, after 76c69553\u2026 = the pin's intended, result applied; post-apply inspect in the same one-shot run already_applied true (inspect-phase SSM d98839ae-0a54-4adf-aec5-0d4bae32a4a8; ops/production-sql-195-apply.md, ops/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.json, record #2464, merged as d88dd8db). Predecessors SQL 97 and SQL 106. It releases db-readonly-validate.mjs (sql_before SQL 195)."
     }
   },
   "order": [

@@ -11,7 +11,7 @@
  *     staging's) and the staging apply (run 49550379507) as its acceptance; it is in step with the staging pin, the
  *     one-shot, the bypass inventory and the test lists;
  *   - predecessors SQL 97 and SQL 106 (two new tables, one trigger, three new functions); the prerequisites are the
- *     file's own list; the overlay plan holds only the DB validator on it (its sql_prerequisites do not record SQL 195); the
+ *     file's own list; the overlay plan holds only the DB validator on it (released: its sql_prerequisites record SQL 195); the
  *     runbook, one-shot doc and README name it;
  *   - the pending (pre-authorization) pin refuses before connecting; the committed (retired) pin refuses before
  *     connecting, and an execute-authorized copy of it allows only the manifest bound to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
@@ -290,11 +290,13 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (two new 
   }
   // Only the DB validator waits on SQL 195 (2026-12-15): its bytes justify the trigger on tenant_auto_deposit_optins by name
   // (200). SQL 195 is recorded live in staging (staging-sql-live.json, apply run 49550379507). Its production apply is recorded
-  // in this pin's applied (2026-12-15), but the overlay plan's sql_prerequisites do not record it, so the validator's production
-  // overlay stays held until a separate reviewed change records it there. (auto-deposit-optin.mjs answers 503 where SQL
-  // 195 is not applied, so it is not held.)
+  // in this pin's applied (2026-12-15) and, by the SQL 195 prerequisite record change (2026-12-16), verified_live in the overlay
+  // plan's sql_prerequisites from this pin's applied record, which releases the validator's production overlay.
+  // (auto-deposit-optin.mjs answers 503 where SQL 195 is not applied, so it is not held.)
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL195_FILE], undefined);
+  assert.equal(plan.sql_prerequisites[SQL195_FILE].verified_live, true);
+  assert.ok(plan.sql_prerequisites[SQL195_FILE].evidence.includes(COMMITTED.applied.apply_ssm_command_id));
+  assert.ok(plan.sql_prerequisites[SQL195_FILE].evidence.includes(COMMITTED.applied.receipt.after_hash.slice(0, 8)));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL195_FILE), ['db-readonly-validate.mjs']);
   const staging195 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL195_FILE];
   assert.equal(staging195.verified_live, true);
