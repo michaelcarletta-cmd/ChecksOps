@@ -8,8 +8,7 @@ Description: >
   endorsements still waiting for a signature whose last email is at least
   20 hours old (SQL 193 aws_endorsement_reminders_claim, which stamps each
   one so no run sends it twice) and sends each payee one reminder email.
-  The runs after the first in a morning only pick up what the first did
-  not reach. It moves no money. The job does nothing unless
+  It moves no money. The job does nothing unless
   AWS_ENDORSEMENT_REMINDERS_ENABLED is "true" on the function.
   The invoke is IAM-authorized (this stack's role may only call
   lambda:InvokeFunction on that one function); there is no shared secret.

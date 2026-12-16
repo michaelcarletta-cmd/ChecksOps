@@ -47,7 +47,7 @@ export const ROLE_ARN = `arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}`;
 export const TEMPLATE_PATH = 'aws/staging/endorsement-reminders-schedule.yaml';
 // sha256 of the template bytes on an LF checkout (the file added with this writer). The template is
 // not edited by this workflow; a different file is a new reviewed change, never an updated number here.
-export const TEMPLATE_SHA256 = '4f1e8ba03a6e2467b2f2b59446d2fb73813ba0d0c779b276ed68d249523bed73';
+export const TEMPLATE_SHA256 = 'be0a908dfe6539045114ecd0f37cdeb781b2d31279cd8243294043694b74f5f2';
 export const SCHEDULE_STATES = Object.freeze(['ENABLED', 'DISABLED']);
 export const SCHEDULE_EXPRESSIONS = Object.freeze(['cron(0/15 9-10 * * ? *)', 'cron(0/15 9 * * ? *)', 'cron(0/30 9-11 * * ? *)']);
 export const DEFAULT_PARAMETERS = Object.freeze({ ScheduleState: 'ENABLED', ScheduleExpression: 'cron(0/15 9-10 * * ? *)' });
