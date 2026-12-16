@@ -102,11 +102,11 @@ test('the runbook and the README document the one-time IAM step and the guarded 
   assert.ok(runbook.includes('ChecksOpsStagingAutoPayoutScheduleDeploy'), 'the managed policy name the owner attaches');
   assert.ok(runbook.includes('aws iam attach-role-policy'), 'attached as a managed policy');
   assert.ok(runbook.includes('LimitExceeded'), 'why it is not inline');
-  // Staging only: there is no production section, template, workflow or writer for this job.
-  assert.doesNotMatch(runbook, /^## Production$/m);
-  assert.doesNotMatch(runbook, /IN PRODUCTION/);
+  // Production has its own section, template, workflow and writer (production-auto-payout-schedule-policy.test.mjs).
+  assert.ok(runbook.includes('## Production\n'));
+  assert.ok(runbook.indexOf('## Staging\n') < runbook.indexOf('## Production\n'), 'staging first');
   for (const rel of ['aws/production/auto-payout-schedule.yaml', '.github/workflows/guarded-production-auto-payout-schedule.yml', 'scripts/deployment-guard/production-auto-payout-schedule.mjs']) {
-    assert.equal(fs.existsSync(new URL(`../../${rel}`, import.meta.url)), false, rel);
+    assert.equal(fs.existsSync(new URL(`../../${rel}`, import.meta.url)), true, rel);
   }
 });
 

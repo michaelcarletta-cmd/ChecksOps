@@ -99,11 +99,11 @@ test('the runbook and the README document the one-time IAM step and the guarded 
     assert.ok(runbook.includes(phrase), phrase);
   }
   assert.ok(runbook.includes('AutoPayoutDryRunScheduleDeploy'), 'the inline policy name the owner attaches');
-  // Staging only: there is no production section, template, workflow or writer for this job.
-  assert.doesNotMatch(runbook, /^## Production$/m);
-  assert.doesNotMatch(runbook, /IN PRODUCTION/);
+  // Production has its own section, template, workflow and writer (production-auto-payout-dry-run-schedule-policy.test.mjs).
+  assert.ok(runbook.includes('## Production\n'));
+  assert.ok(runbook.indexOf('## Staging\n') < runbook.indexOf('## Production\n'), 'staging first');
   for (const rel of ['aws/production/auto-payout-dry-run-schedule.yaml', '.github/workflows/guarded-production-auto-payout-dry-run-schedule.yml', 'scripts/deployment-guard/production-auto-payout-dry-run-schedule.mjs']) {
-    assert.equal(fs.existsSync(new URL(`../../${rel}`, import.meta.url)), false, rel);
+    assert.equal(fs.existsSync(new URL(`../../${rel}`, import.meta.url)), true, rel);
   }
 });
 

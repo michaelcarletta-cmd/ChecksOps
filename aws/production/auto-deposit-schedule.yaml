@@ -1,0 +1,94 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Live auto-deposit job for production (stack
+  checksops-production-auto-deposit-schedule). Every 10 minutes EventBridge
+  Scheduler invokes checksops-production-prep-api directly with the job auto-deposit
+  (aws/functions/api/auto-deposit.mjs): it submits check deposits, at most
+  one per run, for the tenants named in the event. In production the deposit
+  goes to Check Alt (the production submit). The job does nothing unless
+  AWS_AUTO_DEPOSIT_ENABLED is "true" on the function.
+  The invoke is IAM-authorized (this stack's role may only call
+  lambda:InvokeFunction on that one function); there is no shared secret.
+  Run only through guarded-production-auto-deposit-schedule.yml
+  (ops/auto-deposit-schedule.md).
+  State DISABLED pauses the job without deleting it.
+
+Parameters:
+  ActorApplicationUserId:
+    Type: String
+    AllowedPattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    Description: >
+      Platform-owner application_user_id (identity_accounts) the job selects
+      checks as under row security. The job refuses to read anything unless
+      public.is_platform_owner() is true for this id. No default: the id is
+      given for the create run and is not committed to the repository.
+  TenantIds:
+    Type: CommaDelimitedList
+    Description: >
+      The 1 to 25 tenant ids the job may deposit for, comma-separated
+      lower-case UUIDs with no spaces. No default: the ids are given for the
+      create run and are not committed to the repository. The guarded writer
+      checks every item, the count and duplicates before any AWS call.
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues:
+      - ENABLED
+      - DISABLED
+  ScheduleExpression:
+    Type: String
+    Default: cron(0/10 * * * ? *)
+    AllowedValues:
+      - cron(0/10 * * * ? *)
+      - cron(0/30 * * * ? *)
+      - cron(0 * * * ? *)
+
+Resources:
+  AutoDepositScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: checksops-production-auto-deposit-schedule
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-prep-api-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+
+  AutoDepositSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: checksops-production-auto-deposit
+      Description: Live auto-deposit job every 10 minutes (auto-deposit). Submits at most one check deposit per run.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: America/New_York
+      State: !Ref ScheduleState
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+        RoleArn: !GetAtt AutoDepositScheduleRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+        Input: !Sub
+          - '{"checksops_scheduler":"eventbridge-scheduler","job":"auto-deposit","rawPath":"/scheduled/auto-deposit","requestContext":{"http":{"method":"POST"}},"actor_application_user_id":"${ActorApplicationUserId}","tenant_ids":["${Tenants}"]}'
+          - Tenants: !Join ['","', !Ref TenantIds]
+
+Outputs:
+  ScheduleName:
+    Value: !Ref AutoDepositSchedule
+  ScheduleRoleArn:
+    Value: !GetAtt AutoDepositScheduleRole.Arn

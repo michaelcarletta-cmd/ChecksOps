@@ -62,6 +62,34 @@ the same shape as the partner webhook schedule's, scoped to that one stack, IAM 
 PassRole only to `scheduler.amazonaws.com`, no delete. The owner attaches it once as
 `EndorsementRemindersScheduleDeploy` (`ops/endorsement-reminders-schedule.md`).
 
+It also runs `guarded-production-auto-deposit-dry-run-schedule.yml` (the daily, read-only auto-deposit-dry-run job, stack
+`checksops-production-auto-deposit-dry-run-schedule`). Its statements are not in `permissions-policy.json`: they
+are the separate customer-managed policy `policies/auto-deposit-dry-run-schedule-policy.json` (Sids
+`*AutoDepositDryRunSchedule*`), scoped to that one stack, IAM role and schedule, PassRole only to
+`scheduler.amazonaws.com`, no delete. The owner attaches it once as
+`ChecksOpsProductionAutoDepositDryRunScheduleDeploy` (`ops/auto-deposit-dry-run-schedule.md`).
+
+It also runs `guarded-production-auto-payout-dry-run-schedule.yml` (the read-only auto-payout-dry-run job, every 30 minutes, stack
+`checksops-production-auto-payout-dry-run-schedule`). Its statements are not in `permissions-policy.json`: they
+are the separate customer-managed policy `policies/auto-payout-dry-run-schedule-policy.json` (Sids
+`*AutoPayoutDryRunSchedule*`), scoped to that one stack, IAM role and schedule, PassRole only to
+`scheduler.amazonaws.com`, no delete. The owner attaches it once as
+`ChecksOpsProductionAutoPayoutDryRunScheduleDeploy` (`ops/auto-payout-dry-run-schedule.md`).
+
+It also runs `guarded-production-auto-deposit-schedule.yml` (the live auto-deposit job, every 10 minutes; it submits real check deposits through Check Alt in production, stack
+`checksops-production-auto-deposit-schedule`). Its statements are not in `permissions-policy.json`: they
+are the separate customer-managed policy `policies/auto-deposit-schedule-policy.json` (Sids
+`*AutoDepositSchedule*`), scoped to that one stack, IAM role and schedule, PassRole only to
+`scheduler.amazonaws.com`, no delete. The owner attaches it once as
+`ChecksOpsProductionAutoDepositScheduleDeploy` (`ops/auto-deposit-schedule.md`).
+
+It also runs `guarded-production-auto-payout-schedule.yml` (the live auto-payout job, every 10 minutes at minute 5; it pays the stakeholders of cleared checks through the production Moov send, stack
+`checksops-production-auto-payout-schedule`). Its statements are not in `permissions-policy.json`: they
+are the separate customer-managed policy `policies/auto-payout-schedule-policy.json` (Sids
+`*AutoPayoutSchedule*`), scoped to that one stack, IAM role and schedule, PassRole only to
+`scheduler.amazonaws.com`, no delete. The owner attaches it once as
+`ChecksOpsProductionAutoPayoutScheduleDeploy` (`ops/auto-payout-schedule.md`).
+
 It also runs `guarded-production-onboarding-keys.yml` (the stack
 `checksops-production-onboarding-keys`: the KMS keys for Compliance & Docs uploads and onboarding
 PII). Its statements (Sids `*OnboardingKeys*`) give CloudFormation describe/create on that one
