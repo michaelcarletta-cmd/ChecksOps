@@ -3,7 +3,9 @@
  * onto the check's endorsement area; "build the stamp fits the box").
  *
  * A check whose endorsement_override carries a box is stamped inside that box and nowhere else. A check
- * without one is stamped exactly as before. A box too small for readable text is refused, not overdrawn.
+ * without one is stamped exactly as before. A box too small for readable text is grown around its center
+ * until the stamp can be read (owner 2026-12-16: "if it needs to go outside of the box it can so it doesn't
+ * get refused"), and the result says the stamp went outside the box.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,8 +21,10 @@ import {
   clampEndorsementOverride,
   encodeJpegBuffer,
   fitEndorsementBlockToBox,
+  growEndorsementBox,
   makeInkSignatureDataUrl,
   normalizeEndorsementBox,
+  placeEndorsementInBox,
   renderDepositJpeg,
   renderEndorsementRaster,
 } from '../functions/api/endorsement-composite.mjs';
@@ -103,21 +107,17 @@ test('the stamp draws inside the box and nowhere else, on tall and wide photos, 
   for (const c of cases) {
     const clients = Array.from({ length: c.payees }, (_, i) => (i % 2 ? typed(`Payee ${i}`) : drawn(`Payee ${i}`)));
     const before = blankBack(c.width, c.height);
-    let after;
-    try {
-      after = renderEndorsementRaster(blankBack(c.width, c.height), stampInput(clients, c.box, { showPayToOrder: c.showPayToOrder }));
-    } catch (error) {
-      // Refused is allowed; drawing outside is not.
-      assert.equal(error.code, 'endorsement_box_too_small', JSON.stringify(c));
-      continue;
-    }
+    const after = renderEndorsementRaster(blankBack(c.width, c.height), stampInput(clients, c.box, { showPayToOrder: c.showPayToOrder }));
+    // Grown is allowed (and reported); drawing outside a box the stamp fits in is not.
+    if (after.stampPlacement.outside_box) continue;
+    assert.equal(after.stampPlacement.placement, 'box', JSON.stringify(c));
     const ink = inkCount(before, after, c.box);
     assert.equal(ink.outside, 0, JSON.stringify(c));
     assert.ok(ink.inside > 0, JSON.stringify(c));
     stamped += 1;
   }
-  // Most of these boxes are roomy: the test must not pass by refusing everything.
-  assert.ok(stamped >= cases.length * 0.9, `${stamped} of ${cases.length} stamped`);
+  // Most of these boxes are roomy: the test must not pass by growing everything.
+  assert.ok(stamped >= cases.length * 0.9, `${stamped} of ${cases.length} stamped inside the box`);
 });
 
 test('the box position decides where the stamp goes; the old x, y, scale and rotation are ignored with a box', () => {
@@ -151,36 +151,72 @@ test('a wide, short box puts payees side by side; text grows with the box up to 
   assert.deepEqual(bitmapTextExtent('ABC', 3), { width: 18, height: 7 });
 });
 
-test('a box too small for readable text is refused with a clear message, and nothing is stamped', () => {
+test('a box too small for readable text is grown around its center, stays on the photo, and is never refused', () => {
   const clients = [drawn('John Homeowner'), drawn('Mary Homeowner'), typed('A Third Payee With A Long Name')];
   const tiny = { left: 0.1, top: 0.1, width: 0.12, height: 0.06 };
-  assert.throws(() => renderEndorsementRaster(blankBack(900, 2000), stampInput(clients, tiny)), { code: 'endorsement_box_too_small' });
+  const before = blankBack(900, 2000);
+  const after = renderEndorsementRaster(blankBack(900, 2000), stampInput(clients, tiny));
+  const placed = after.stampPlacement;
+  assert.equal(placed.placement, 'box_grown');
+  assert.equal(placed.outside_box, true);
+  const grown = placed.stamp_box_px;
+  const saved = placed.box_px;
+  // Bigger than the saved box, on the photo, and holding the saved box's center unless the photo edge moved it.
+  assert.ok(grown.width > saved.width && grown.height > saved.height);
+  assert.ok(grown.x >= 0 && grown.y >= 0 && grown.x + grown.width <= after.width && grown.y + grown.height <= after.height);
+  assert.ok(grown.x <= saved.x && grown.y <= saved.y);
+  // The ink stays inside the grown box and is readable size.
+  const asFraction = { left: grown.x / after.width, top: grown.y / after.height, width: grown.width / after.width, height: grown.height / after.height };
+  const ink = inkCount(before, after, asFraction);
+  assert.ok(ink.inside > 0);
+  assert.ok(ink.outside <= 2, `outside ${ink.outside}`);
+  // Only as much as needed: one growth step less would not have fit.
+  const smaller = growEndorsementBox(saved, Math.max(1, (grown.width / saved.width) / 1.1), after.width, after.height);
+  assert.equal(fitEndorsementBlockToBox(stampInput(clients, tiny), smaller, 2000, false), null);
+  // The bank image is built and says the stamp went outside the box.
   const jpeg = encodeJpegBuffer(blankBack(900, 2000), 90);
-  const refused = renderDepositJpeg(jpeg, stampInput(clients, tiny));
-  assert.deepEqual(Object.keys(refused), ['ok', 'error', 'message']);
-  assert.equal(refused.ok, false);
-  assert.equal(refused.error, 'endorsement_box_too_small');
-  assert.match(refused.message, /Make the box bigger/);
-  // A roomy box on the same photo is a normal bank image.
+  const done = renderDepositJpeg(jpeg, stampInput(clients, tiny));
+  assert.equal(done.ok, true);
+  assert.equal(done.width, 1920);
+  assert.equal(done.height, 1080);
+  assert.equal(done.stampPlacement.outside_box, true);
+  // A roomy box on the same photo stays inside and says so.
   const ok = renderDepositJpeg(jpeg, stampInput(clients, { left: 0.05, top: 0.05, width: 0.9, height: 0.35 }));
   assert.equal(ok.ok, true);
-  assert.equal(ok.width, 1920);
-  assert.equal(ok.height, 1080);
+  assert.deepEqual(ok.stampPlacement, { placement: 'box', outside_box: false });
+});
+
+test('a grown box is kept on the photo near an edge, and a photo too small even whole falls back to the old placement', () => {
+  // A box in the bottom-right corner grows up and left, never off the photo.
+  const corner = growEndorsementBox({ x: 850, y: 1950, width: 50, height: 50 }, 4, 900, 2000);
+  assert.deepEqual(corner, { x: 700, y: 1800, width: 200, height: 200 });
+  assert.deepEqual(growEndorsementBox({ x: 0, y: 0, width: 600, height: 600 }, 10, 900, 2000), { x: 0, y: 0, width: 900, height: 2000 });
+  // Many payees on a tiny photo: no box size fits readable text, so the old placement stamps it (not refused).
+  const many = Array.from({ length: 12 }, (_, i) => typed(`A Payee With A Rather Long Name ${i}`));
+  const input = stampInput(many, { left: 0.1, top: 0.1, width: 0.2, height: 0.1 });
+  assert.equal(placeEndorsementInBox(input, { x: 12, y: 12, width: 24, height: 12 }, 120, 120, false), null);
+  const after = renderEndorsementRaster(blankBack(120, 120), input);
+  assert.equal(after.stampPlacement.placement, 'default_fallback');
+  assert.equal(after.stampPlacement.outside_box, true);
 });
 
 test('without a box the stamp is what it was: the old placement code path is untouched', () => {
   const src = fs.readFileSync(path.join(ROOT, 'aws/functions/api/endorsement-composite.mjs'), 'utf8');
   // The box branch returns before the old layout starts.
-  const branch = src.indexOf('if (override.box) {');
+  const branch = src.indexOf('if (placed) {');
   const oldLayout = src.indexOf('const naturalSafeZoneHeightPx = (ZONE_BOTTOM_PCT - ZONE_TOP_PCT) * natH;');
   assert.ok(branch > 0 && oldLayout > branch);
   assert.match(src.slice(branch, oldLayout), /return dest;\n  \}\n/);
+  // Without a box nothing is placed in one, and the image carries no placement note.
+  assert.ok(src.includes('const placed = savedBox ? placeEndorsementInBox('));
   // No box: no ink depends on box code. Rendering twice with and without an unusable box is the same image.
   const clients = [drawn('John Homeowner'), typed('Mary Homeowner')];
   const input = { clientSignatures: clients, companySignature: drawn('Freedom Adjustment'), companyName: 'Freedom Adjustment' };
   const plain = renderEndorsementRaster(blankBack(2000, 900), { ...input, override: { ...DEFAULT_OVERRIDE, xPct: 0.7, scale: 1.4 } });
   const junkBox = renderEndorsementRaster(blankBack(2000, 900), { ...input, override: { ...DEFAULT_OVERRIDE, xPct: 0.7, scale: 1.4, box: { left: 0.1 } } });
   assert.ok(plain.data.equals(junkBox.data));
+  assert.equal(plain.stampPlacement, undefined);
+  assert.equal(junkBox.stampPlacement, undefined);
   // The adjuster (browser) saves a placement without a box, so adjusting a stamp by hand replaces the box.
   const browserClamp = fs.readFileSync(path.join(ROOT, 'src/lib/endorsementLayout.ts'), 'utf8');
   assert.equal(/\bbox\b/.test(browserClamp), false);

@@ -1,0 +1,15 @@
+{
+  "workstream_id": "endorsement-stamp-grows-box",
+  "authorization": "Pending owner review (2026-12-16). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Endorsement stamp grows the box (owner 2026-12-16, planning only; owner 2026-12-16 \"Is there a way to allow the system to adjust the stamp to fit or if it needs to go outside of the box it can so it doesn't get refused\", then \"Yes build it\"). REPLACE endorsement-composite.mjs 33f0a40c -> 73383d74: a saved endorsement box too small for readable text is no longer refused with endorsement_box_too_small; the box is grown around its center (kept on the photo) until the stamp fits, and the stamp may then reach outside the box the user drew. The render meta records stamp_placement (placement box, box_grown or default_fallback, and outside_box). If even the whole photo is too small, the stamp takes the placement a check without a box gets. A box the stamp already fits is stamped inside it as before; a check without a box is stamped as before. live_sha256 33f0a40c is the recorded live value (the bytes the sixteenth production rebuild put live, rebuild apply run 49696437587, read ALREADY_ACCEPTED by read-only inspect run 49707318908; recorded in production-sixteenth-rebuild-applied-manifest-2026-12-16.json); not re-read for this manifest: a read-only production inspect must confirm it before any apply. No new import; no new member; order unchanged. No SQL, no schema change, no backfill: already-deposited checks are never re-composited. No IAM, schedule, secret, configuration or release-lock change. Not accepted on staging yet. Nothing deployed. Planning only.",
+  "members": {
+    "endorsement-composite.mjs": {
+      "live_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9",
+      "accepted_sha256": "73383d7447cc1cfcb898488c8fcb1cdc27ccda44bb577cb3434ca8988525888e",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json"
+    }
+  }
+}
