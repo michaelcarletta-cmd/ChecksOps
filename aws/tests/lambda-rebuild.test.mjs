@@ -194,6 +194,10 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   'endorsement-completion.mjs': 'changed',
   // (Bedrock helper, 2026-12-14, listed package.json and package-lock.json here as changed. The Bedrock removal plan,
   // 2026-12-16, puts both back to the bytes the first rebuild sections accepted, so they are no longer listed.)
+  // Automatic payout sweep save (2026-12-16, planning only): the sweep save sends the provider's shape and binds the
+  // production context behind AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED. A REPLACE row of the production overlay plan (see
+  // OVERLAY_PLAN_CHANGES), not a member of the current rebuild section.
+  'providers/parity/moov-onboard.mjs': 'changed',
 };
 // Members of the current (third) rebuild sections that main changed after those rebuilds were
 // applied (staging run 39666390516, production run 39669873076 of main 008af40e2). The sections keep
@@ -402,6 +406,31 @@ const autoDepositJobSuperseded = (name) => {
   const entry = AUTO_DEPOSIT_JOB.members[name];
   return entry.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
+// Automatic payout sweep save (2026-12-16, planning only): providers.mjs and providers/parity/moov-onboard.mjs REPLACE the
+// bytes production runs (the seventh and second production sections put them live; each row still names the planning
+// manifest those bytes came from). No section lists the new bytes yet; the sections keep the hashes they recorded as
+// evidence. sweepSaveBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's); sweepSaveRowPre
+// reads such a row as it stood before that plan (on its previous manifest, accepting the bytes this plan starts from and
+// expecting that manifest's live bytes). It is the newest layer, so it is read back first: stampGrowBefore and
+// stampGrowRowPre apply it.
+const SWEEP_SAVE_MANIFEST = 'aws/tests/fixtures/production-moov-sweep-save-manifest-2026-12-16.json';
+const SWEEP_SAVE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SWEEP_SAVE_MANIFEST), 'utf8'));
+const sweepSaveBefore = (name, onMain) => {
+  const entry = SWEEP_SAVE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the automatic payout sweep save plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const sweepSaveRowPre = (row) => {
+  if (!row || row.manifest !== SWEEP_SAVE_MANIFEST) return row;
+  const found = Object.entries(SWEEP_SAVE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an automatic payout sweep save row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
 // Endorsement stamp grows the box (2026-12-16, planning only): endorsement-composite.mjs REPLACEs the bytes the sixteenth
 // production section put live (its applied record's, 33f0a40c). The twenty-ninth staging section (inspect 49840598166) lists
 // the new bytes; the sections keep the hashes they recorded as evidence. stampGrowBefore is a file's bytes before that plan
@@ -410,14 +439,18 @@ const autoDepositJobSuperseded = (name) => {
 // apply it.
 const STAMP_GROW_MANIFEST = 'aws/tests/fixtures/production-endorsement-stamp-grows-box-manifest-2026-12-16.json';
 const STAMP_GROW = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, STAMP_GROW_MANIFEST), 'utf8'));
-const stampGrowBefore = (name, onMain) => {
+const stampGrowBefore = (name, onMain0) => {
+  // (The automatic payout sweep save plan, 2026-12-16, which came later, is read back first.)
+  const onMain = sweepSaveBefore(name, onMain0);
   const entry = STAMP_GROW.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the endorsement stamp grows the box plan's accepted bytes`);
   return entry.live_sha256;
 };
-const stampGrowRowPre = (row) => {
+const stampGrowRowPre = (row0) => {
+  // (The automatic payout sweep save plan, which came later, is read back first.)
+  const row = sweepSaveRowPre(row0);
   if (!row || row.manifest !== STAMP_GROW_MANIFEST) return row;
   const found = Object.entries(STAMP_GROW.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'an endorsement stamp grows the box row names its manifest entry');
@@ -1302,6 +1335,8 @@ const vendorApiPre = (row0) => {
 };
 // Listed changes that go through the production overlay plan, never the current rebuild section.
 const OVERLAY_PLAN_CHANGES = new Set([
+  // Automatic payout sweep save (2026-12-16, planning only): a REPLACE row of the production plan; no section lists it yet.
+  'providers/parity/moov-onboard.mjs',
   // (package.json and package-lock.json were listed here for the Bedrock helper, 2026-12-14; the Bedrock removal plan,
   // 2026-12-16, puts both back to the bytes the first rebuild sections accepted.)
   // Settlement bank fallback (2026-11-12): a Moov read failure no longer hides the bank on file. Not an overlay
