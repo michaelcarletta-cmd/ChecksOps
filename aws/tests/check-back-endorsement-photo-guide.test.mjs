@@ -297,8 +297,14 @@ test('on a phone the box is placed in a second step, with buttons as a backup fo
   const place = cropper.slice(cropper.indexOf('data-endorsement-place-step'), cropper.indexOf('data-endorsement-guide-buttons'));
   assert.ok(place.length > 0);
   assert.doesNotMatch(place, /data-crop-handle|CORNER_HANDLES|EDGE_HANDLES/);
-  assert.match(place, /<div className="absolute inset-0 overflow-hidden">\s*<img/);
-  assert.match(place, /width: `\$\{\(natural\.w \/ rect\.w\) \* 100\}%`,\s*left: `\$\{\(-rect\.x \/ rect\.w\) \* 100\}%`,\s*top: `\$\{\(-rect\.y \/ rect\.h\) \* 100\}%`,/);
+  // The cropped area is drawn on a canvas from the loaded step-1 photo; step 2 writes no image URL into the page
+  // (CodeQL js/xss-through-dom on PR 2495).
+  assert.match(place, /<canvas\s+ref=\{placeCanvasRef\}/);
+  assert.doesNotMatch(place, /<img|src=|imgUrl|url\(/);
+  assert.match(cropper, /ctx\.drawImage\(source, rect\.x, rect\.y, rect\.w, rect\.h, 0, 0, width, height\);/);
+  assert.match(cropper, /const source = imgRef\.current;/);
+  assert.match(cropper, /const ratio = typeof window !== "undefined" \? window\.devicePixelRatio \|\| 1 : 1;/);
+  assert.match(cropper, /const observer = new ResizeObserver\(draw\);\s*observer\.observe\(holder\);/);
   assert.match(place, /aspectRatio: `\$\{rect\.w\} \/ \$\{rect\.h\}`/);
   assert.match(place, /width: GUIDE_HANDLE_HIT,\s*height: GUIDE_HANDLE_HIT,/);
   assert.ok(Number(cropper.match(/const GUIDE_HANDLE_HIT = (\d+);/)[1]) >= 44);

@@ -92,6 +92,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
   const containerRef = useRef<HTMLDivElement>(null);
   // The cropped photo on the "place" step: its width is the cropped photo's width on screen.
   const placeRef = useRef<HTMLDivElement>(null);
+  const placeCanvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   // Re-render when the displayed image size changes (dialog or window resize),
   // so the crop box stays on the image instead of drifting off its handles.
@@ -317,6 +318,32 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     }
   };
 
+  // Step 2 draws only the cropped area of the loaded photo (the step-1 image, hidden but still loaded) onto a canvas
+  // at the size it is shown, and again whenever that size changes.
+  useEffect(() => {
+    if (!placingBox || !rect) return;
+    const holder = placeRef.current;
+    const canvas = placeCanvasRef.current;
+    const source = imgRef.current;
+    if (!holder || !canvas || !source) return;
+    const draw = () => {
+      const ratio = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+      const width = Math.max(1, Math.round(holder.clientWidth * ratio));
+      const height = Math.max(1, Math.round(holder.clientHeight * ratio));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx || !source.complete || source.naturalWidth === 0) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, width, height);
+    };
+    draw();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(draw);
+    observer.observe(holder);
+    return () => observer.disconnect();
+  }, [placingBox, rect]);
+
   // Screens that save the box work in two steps; a fixed guide, a front photo or a PDF keeps the one step.
   const twoStep = guideMovable && !passthrough;
   // The arrow, Bigger, Smaller and Reset buttons on the "place" step: the same limits as a drag.
@@ -457,7 +484,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           </div>
         )}
 
-        {placingBox && rect && natural && imgUrl && (
+        {placingBox && rect && natural && (
           // Step 2: only the cropped check, as big as the screen allows, with the box and its corner knobs. No crop
           // handles here, so nothing sits on top of the box's corners.
           <div
@@ -475,19 +502,13 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
                 aspectRatio: `${rect.w} / ${rect.h}`,
               }}
             >
-              <div className="absolute inset-0 overflow-hidden">
-                <img
-                  src={imgUrl}
-                  alt="cropped check"
-                  draggable={false}
-                  className="absolute max-w-none select-none"
-                  style={{
-                    width: `${(natural.w / rect.w) * 100}%`,
-                    left: `${(-rect.x / rect.w) * 100}%`,
-                    top: `${(-rect.y / rect.h) * 100}%`,
-                  }}
-                />
-              </div>
+              {/* The cropped area is drawn onto a canvas from the loaded photo; the photo's URL is not written here. */}
+              <canvas
+                ref={placeCanvasRef}
+                role="img"
+                aria-label="cropped check"
+                className="absolute inset-0 block h-full w-full select-none"
+              />
               <div
                 data-endorsement-guide
                 data-endorsement-guide-movable="true"
