@@ -133,7 +133,7 @@ export default function MortgageOpsLogin() {
         className="mb-8 h-24 sm:h-32 w-auto object-contain select-none"
         draggable={false}
       />
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-md rounded-2xl border-border/60 shadow-sm">
         <CardHeader className="text-center">
           <CardTitle>ChecksOps Mortgage Desk</CardTitle>
           <p className="text-sm text-muted-foreground">
