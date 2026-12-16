@@ -138,7 +138,13 @@ export function CompactCheckRow({
       #{checkNumber || "Pending"}
     </span>
   );
+  // Indented under its claim file header, with a thin connector line, so the
+  // checks read as part of that file rather than as separate boxes.
   return (
+    <div
+      data-claim-file-check
+      className="relative pl-11 before:pointer-events-none before:absolute before:-top-2 before:bottom-0 before:left-[30px] before:w-px before:bg-border after:pointer-events-none after:absolute after:left-[30px] after:top-1/2 after:h-px after:w-[14px] after:bg-border"
+    >
     <Card
       className={`rounded-xl border-border/60 shadow-sm ${interactive ? "cursor-pointer" : ""} transition-colors hover:bg-muted/40 ${
         selected ? "ring-1 ring-primary bg-accent/50" : ""
@@ -183,5 +189,6 @@ export function CompactCheckRow({
         )}
       </CardContent>
     </Card>
+    </div>
   );
 }
