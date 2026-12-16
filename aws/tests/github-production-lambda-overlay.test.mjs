@@ -16489,7 +16489,8 @@ test('Automatic check deposits opt-in API (owner 2026-12-15, planning only): ADD
   assert.deepEqual(PLANNED.members[TOTP], { operation: 'replace', accepted_sha256: onMain(TOTP), expected_live_sha256: before[TOTP].accepted_sha256, sql_before: SQL132, manifest: AUTO_OPTIN_REL });
   assert.equal(before[TOTP].sql_before, SQL132);
   assert.equal(PLAN.sql_prerequisites[SQL132].verified_live, true);
-  assert.equal(PLAN.sql_prerequisites['aws/workflows/sql/195_tenant_auto_deposit_optin.sql'], undefined);
+  // SQL 195's production record (#2464) is recorded verified_live by the SQL 195 prerequisite record change (2026-12-16).
+  assert.equal(PLAN.sql_prerequisites['aws/workflows/sql/195_tenant_auto_deposit_optin.sql'].verified_live, true);
   for (const name of [ADD, ROUTER, TOTP]) {
     assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
@@ -16616,11 +16617,13 @@ test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-vali
   assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.do_not_overlay, PLAN.do_not_overlay);
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
-  // SQL 195 is recorded live in staging (apply run 49550379507) and not in production; only the validator waits on it.
+  // SQL 195 is recorded live in staging (apply run 49550379507) and in production (record #2464), recorded verified_live true in
+  // sql_prerequisites by the SQL 195 prerequisite record change (2026-12-16), which releases the hold; only the validator waits on it.
   const staging195 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL195_FILE];
   assert.equal(staging195.verified_live, true);
   assert.match(staging195.evidence, /run 49550379507/);
-  assert.equal(PLAN.sql_prerequisites[SQL195_FILE], undefined);
+  assert.equal(PLAN.sql_prerequisites[SQL195_FILE].verified_live, true);
+  assert.match(PLAN.sql_prerequisites[SQL195_FILE].evidence, /SSM 2a40293c-8ca8-46f0-9e46-f91cdee72050/);
   assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL195_FILE), [MEMBER]);
   // Inspect: READY on the SQL 187 validator bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
@@ -16632,17 +16635,19 @@ test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-vali
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
-  // Held: without SQL 195's production record, the production apply is refused before any write or receipt.
-  const held = applyDeps(MEMBER, { plan: structuredClone(PLAN) });
+  // Held: without SQL 195's production record (a copy without the entry, as before its record change), the production
+  // apply is refused before any write or receipt.
+  const notLive195 = structuredClone(PLAN);
+  delete notLive195.sql_prerequisites[SQL195_FILE];
+  const held = applyDeps(MEMBER, { plan: notLive195 });
   await assert.rejects(
     run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), held.deps),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && /required production SQL is not recorded as verified live/.test(error.message)
       && error.details?.sql_before === SQL195_FILE,
   );
   assert.equal(held.calls.receipt, undefined);
-  // With a production record (replayed here, not recorded), the apply is ready: a receipt for this one member, no write.
+  // With the production record (as committed), the apply is ready: a receipt for this one member, no write.
   const recorded = structuredClone(PLAN);
-  recorded.sql_prerequisites[SQL195_FILE] = { verified_live: true, evidence: 'replayed in this test only' };
   const { deps, calls } = applyDeps(MEMBER, { plan: recorded });
   const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), deps);
   assert.equal(result.mutation, false);
@@ -16866,7 +16871,8 @@ test('Automatic check deposit job (2026-12-15, planning only): auth-financial-to
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
   assert.equal(PLAN.sql_prerequisites[SQL132].verified_live, true);
-  assert.equal(PLAN.sql_prerequisites['aws/workflows/sql/195_tenant_auto_deposit_optin.sql'], undefined);
+  // SQL 195's production record (#2464) is recorded verified_live by the SQL 195 prerequisite record change (2026-12-16).
+  assert.equal(PLAN.sql_prerequisites['aws/workflows/sql/195_tenant_auto_deposit_optin.sql'].verified_live, true);
   // Nothing else in the plan moves: no member, no order, no prerequisite; the job module and index.mjs are not overlay members.
   // (Read as the plan stood before the automatic payout job plan, 2026-12-15, planning only, which came later and moved
   // moov-send.mjs on and added its own sentence to the notes: PLAN_PRE_AUTO_PAYOUT_JOB. Its own test is at the end.)
