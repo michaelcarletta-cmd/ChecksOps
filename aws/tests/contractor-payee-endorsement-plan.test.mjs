@@ -170,9 +170,13 @@ test('both rows accept main\'s bytes and expect the bytes the rebuild records sa
   // endorsement-completion.mjs: the first staging rebuild's accepted bytes; no production section lists the file.
   const ruleLive = REBUILD.staging.history[0].members[RULE].accepted_sha256;
   for (const section of REBUILD.production.history) assert.equal(section.members[RULE], undefined);
-  // check-endorsement.mjs: the fourth production rebuild's accepted bytes; no later production section lists it.
+  // check-endorsement.mjs: the fourth production rebuild's accepted bytes; no later production section lists it up to the
+  // fifteenth. (The sixteenth, apply run 49696437587, lists main's bytes, which its record moved the row onto: rebuild16RecordPre;
+  // it is history[15] since the seventeenth, inspect 49846575163, which does not list the file.)
   const handlerLive = REBUILD.production.history[3].members[HANDLER].accepted_sha256;
-  for (const section of REBUILD.production.history.slice(4)) assert.equal(section.members[HANDLER], undefined);
+  for (const section of REBUILD.production.history.slice(4, 15)) assert.equal(section.members[HANDLER], undefined);
+  assert.equal(REBUILD.production.history[15].applied.run_id, '49696437587');
+  assert.equal(REBUILD.production.members[HANDLER], undefined);
   const expected = {
     [RULE]: { live_sha256: ruleLive, accepted_sha256: sha256(read(`${API}/${RULE}`)), operation: 'replace' },
     [HANDLER]: { live_sha256: handlerLive, accepted_sha256: HANDLER_APPLIED, operation: 'replace', previous_manifest: LINK_EXPIRY },
