@@ -10,6 +10,8 @@ interface SectionCardProps {
   /** Picks the colour of the icon chip (e.g. "bg-gradient-to-r from-sky-500/60 …"). No stripe is drawn. */
   accent?: string;
   description?: string;
+  /** Optional control on the right of the header (filter pills, a button). */
+  action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   collapsible?: {
@@ -42,6 +44,7 @@ export function SectionCard({
   icon,
   accent,
   description,
+  action,
   children,
   className,
   collapsible,
@@ -63,6 +66,7 @@ export function SectionCard({
           {description && <CardDescription className="text-xs">{description}</CardDescription>}
         </div>
       </div>
+      {action && <div className="shrink-0">{action}</div>}
       {collapsible && (
         <ChevronDown
           className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 ${

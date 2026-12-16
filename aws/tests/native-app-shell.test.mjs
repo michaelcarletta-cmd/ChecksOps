@@ -88,7 +88,7 @@ test('Payments: a dropdown on phones (app, and the website below sm), the tab st
   assert.match(src, /const nativeApp = isNativeApp\(\);/);
   assert.match(src, /<Select value=\{activeTab\} onValueChange=\{setActiveTab\}>/);
   assert.match(src, /className=\{cn\("mb-6 h-12 w-full text-base", !nativeApp && "sm:hidden"\)\}/);
-  assert.match(src, /\{!nativeApp && \(\s*<TabsList className="hidden sm:inline-flex bg-muted\/50 p-1 mb-8 overflow-x-auto w-full justify-start sm:w-auto h-auto">/);
+  assert.match(src, /\{!nativeApp && \(\s*<TabsList className="hidden sm:inline-flex rounded-full bg-muted p-1 mb-6 overflow-x-auto w-full justify-start sm:w-auto h-auto">/);
   for (const value of ['ledger', 'invoices', 'revenue', 'recipients', 'tax', 'payroll']) {
     assert.match(src, new RegExp(`value: "${value}"`), value);
     assert.match(src, new RegExp(`<TabsContent value="${value}"`), `${value} content`);
