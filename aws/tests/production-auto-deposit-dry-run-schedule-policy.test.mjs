@@ -118,7 +118,10 @@ test('the production section says nothing is created yet, names the pinned templ
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   const section = runbook.slice(runbook.indexOf('## Production\n'), runbook.indexOf('## Pause, resume, change, remove'));
   assert.ok(section.includes(pinned), 'the production section names the pinned template sha256');
-  assert.ok(section.includes('Nothing in this section has been run yet'));
+  // Record 2026-12-16: steps 1 to 3 done (rebuild, IAM, the stack: inspect 49788464496, create 49788637421); the flag is not.
+  for (const evidence of ['Status, 2026-12-16: steps 1 to 3 are done; step 4 is not', '49696437587', '49788464496', '49788637421', 'VERIFIED', '`AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED` is not set']) {
+    assert.ok(section.includes(evidence), evidence);
+  }
   assert.ok(section.includes('It stays read-only in production'));
   assert.ok(section.includes('staging_acceptance_reference'));
   assert.ok(section.includes('APPLY API CONFIGURATION TO PRODUCTION'));

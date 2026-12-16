@@ -131,9 +131,7 @@ Approval for one step never covers the next.
 
 ## Production
 
-Nothing in this section has been run yet: no stack, role or schedule exists in production, no
-deploy policy for it is attached, and `AWS_AUTO_PAYOUT_DRY_RUN_ENABLED` is not set on
-`checksops-production-prep-api`.
+Status, 2026-12-16: steps 1 to 3 are done; step 4 is not (see **Record** at the end of this section).
 
 The same job in production, on `checksops-production-prep-api`. It stays read-only in production: one `READ ONLY` transaction, always rolled back, no claim, no
 payment call, no write.
@@ -200,6 +198,14 @@ accepted:
    `guarded-production-lambda-config.yml` (`ops/deployment-guard/lambda-config-plan.json`,
    `APPLY API CONFIGURATION TO PRODUCTION`), as its own plan and approval. Its next run is the production practice run: read its answer and confirm every `tenant_id` in
    it is one of the tenants given, before the live job's flag.
+
+**Record.** Status, 2026-12-16: steps 1 to 3 are done; step 4 is not. Nothing in this section has been run yet beyond those: `AWS_AUTO_PAYOUT_DRY_RUN_ENABLED` is not set on `checksops-production-prep-api`, so the schedule invokes the job and it answers disabled.
+
+- **Rebuild (step 1).** The sixteenth production rebuild, apply run 49696437587 (record #2471).
+- **IAM (step 2), done 2026-12-16.** The customer-managed policy `ChecksOpsProductionAutoPayoutDryRunScheduleDeploy` was created from the committed file (its sorted compact JSON matched the sha256 checked before the call) and attached to `ChecksOpsGitHubProductionLambdaOverlay` at 11:16 UTC, with the owner's "Yes" to adding the four production timer permissions (policy version v1). The role now holds the four schedule deploy policies and nothing else managed.
+- **The run inputs.** The actor and the two tenants (Freedom Adjustment and Property Pros Consulting) were read from production by `ops/production-schedule-ids-inspect.md` (SSM `3a0be570` (full id in the record PR), main 075677e8e, transfer run 49787880971; one match each, neither a test account). They were given for the runs and are committed nowhere.
+- **This stack (step 3), done 2026-12-16.** Inspect run 49788977419 (main 075677e8e, read-only: stack, role and schedule absent, Lambda RevisionId 890b9f97, snapshot `81d4dc4768147bbadbc216de606e034f1231bbf438da11117abedb93fa758028`), then create run 49789135425 with the owner's words `CREATE AUTO PAYOUT DRY RUN SCHEDULE IN PRODUCTION` and staging acceptance run 49607252640: `CREATE_COMPLETE`, verify `VERIFIED`, schedule `ENABLED`, `cron(0/30 * * * ? *)`, 2 tenants, after-snapshot `3d48b38bb1dc36588edd09602ed8e83d92e1b80831fd777544790541e1c5a8f7`.
+- **Not done:** the flag (step 4), through its own plan PR and the owner's `APPLY API CONFIGURATION TO PRODUCTION`.
 
 ## Pause, resume, change, remove
 
