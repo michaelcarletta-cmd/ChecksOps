@@ -3219,12 +3219,12 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   // No production section in history lists main's bytes of any of the nine, apart from db-readonly-validate.mjs in the
   // fifteenth production section (inspect 48584011141, the partner webhook rebuild, applied by run 48590589163; history[14]
   // since the sixteenth, inspect 49693064485), which accepts main's validator as it stood before the SQL 195 validator plan
-  // (2026-12-15) moved it on. The sixteenth production section lists main's bytes of some of them, planning only until
-  // applied.
+  // (2026-12-15) moved it on. The sixteenth production section lists main's bytes of some of them and is applied
+  // (run 49696437587).
   const fifteenthProduction = raw.environments.production.history[14];
   assert.equal(fifteenthProduction.inspect.run_id, '48584011141');
   assert.equal(fifteenthProduction.members['db-readonly-validate.mjs'].accepted_sha256, validatorSql195Before('db-readonly-validate.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'db-readonly-validate.mjs')))));
-  assertSixteenthProductionPlanningOnly(raw);
+  assertSixteenthProductionApplied(raw);
   for (const production of raw.environments.production.history) {
     for (const name of [...CHANGED, ADD]) {
       if (production === fifteenthProduction && name === 'db-readonly-validate.mjs') continue;
@@ -3367,9 +3367,9 @@ test('the staging plan section accepts inspect run 49687536157: the Bedrock remo
     }
     for (const name of ['package.json', 'package-lock.json']) assert.notEqual(production.members?.[name]?.accepted_sha256, section.members[name].live_sha256, name);
   }
-  // The sixteenth production section (inspect 49693064485, planning only until applied) accepts the same index.mjs: the
+  // The sixteenth production section (inspect 49693064485, applied by run 49696437587) accepts the same index.mjs: the
   // candidate this section's staging apply uploads. No earlier production section does.
-  assertSixteenthProductionPlanningOnly(raw);
+  assertSixteenthProductionApplied(raw);
   assert.equal(raw.environments.production.members['index.mjs'].accepted_sha256, section.members['index.mjs'].accepted_sha256);
   for (const other of [...staging.history, ...raw.environments.production.history]) {
     assert.notEqual(other.members?.['index.mjs']?.accepted_sha256, section.members['index.mjs'].accepted_sha256);
@@ -3525,8 +3525,8 @@ test('the staging history keeps the twenty-seventh section (inspect 49648041013,
   assert.equal(section.members['index.mjs'].live_sha256, twentySixth.members['index.mjs'].accepted_sha256);
   // providers/production/moov-send.mjs: no rebuild section in either environment lists it; the bytes are the ones the
   // vendor payments API applied record left on production, which the job plan's row starts from.
-  // (The sixteenth production section, inspect 49693064485, lists it from these same live bytes to main's, planning only.)
-  assertSixteenthProductionPlanningOnly(raw);
+  // (The sixteenth production section, inspect 49693064485, lists it from these same live bytes to main's, applied by run 49696437587.)
+  assertSixteenthProductionApplied(raw);
   assert.equal(raw.environments.production.members['providers/production/moov-send.mjs'].live_sha256, section.members['providers/production/moov-send.mjs'].live_sha256);
   for (const other of [...raw.environments.staging.history.slice(0, 26), ...raw.environments.production.history]) {
     assert.equal(other.members?.['providers/production/moov-send.mjs'], undefined);
@@ -3548,8 +3548,8 @@ test('the staging history keeps the twenty-seventh section (inspect 49648041013,
   }
   assert.ok(overlayPlan.do_not_overlay.includes('index.mjs'));
   // No other rebuild section, in either environment, lists these bytes: production does not have them.
-  // (The sixteenth production section, inspect 49693064485, lists main's bytes, planning only until applied.)
-  assertSixteenthProductionPlanningOnly(raw);
+  // (The sixteenth production section, inspect 49693064485, lists main's bytes and is applied by run 49696437587.)
+  assertSixteenthProductionApplied(raw);
   for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), ...raw.environments.production.history]) {
     for (const name of CHANGED) assert.notEqual(other.members?.[name]?.accepted_sha256, section.members[name].accepted_sha256, name);
     assert.equal(other.members?.[ADDED], undefined);
@@ -3721,8 +3721,8 @@ test('the staging history keeps the twenty-sixth section (inspect 49629913566, a
   }
   assert.ok(overlayPlan.do_not_overlay.includes('index.mjs'));
   // No other rebuild section, in either environment, lists these bytes: production does not have them.
-  // (The sixteenth production section, inspect 49693064485, lists main's bytes, planning only until applied.)
-  assertSixteenthProductionPlanningOnly(raw);
+  // (The sixteenth production section, inspect 49693064485, lists main's bytes and is applied by run 49696437587.)
+  assertSixteenthProductionApplied(raw);
   for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), ...raw.environments.production.history]) {
     for (const name of CHANGED) assert.notEqual(other.members?.[name]?.accepted_sha256, section.members[name].accepted_sha256, name);
     assert.equal(other.members?.[ADDED], undefined);
@@ -3856,8 +3856,8 @@ test('the staging history keeps the twenty-fifth section (inspect 49603094722, a
   }
   assert.ok(overlayPlan.do_not_overlay.includes('index.mjs'));
   // No other rebuild section, in either environment, lists these bytes: production does not have them.
-  // (The sixteenth production section, inspect 49693064485, lists main's bytes, planning only until applied.)
-  assertSixteenthProductionPlanningOnly(raw);
+  // (The sixteenth production section, inspect 49693064485, lists main's bytes and is applied by run 49696437587.)
+  assertSixteenthProductionApplied(raw);
   for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), ...raw.environments.production.history]) {
     assert.notEqual(other.members?.['index.mjs']?.accepted_sha256, member.accepted_sha256);
     assert.equal(other.added?.['auto-payout-dry-run.mjs'], undefined);
@@ -3981,8 +3981,8 @@ test('the staging history keeps the twenty-fourth section (inspect 49594479345, 
   assert.ok(staging.inspect.notes.includes(`${ADDED} ${section.added[ADDED].slice(0, 8)}...`));
   // No other rebuild section, in either environment, lists the new bytes or the added file: no production rebuild
   // carries them.
-  // (The sixteenth production section, inspect 49693064485, lists main's bytes, planning only until applied.)
-  assertSixteenthProductionPlanningOnly(raw);
+  // (The sixteenth production section, inspect 49693064485, lists main's bytes and is applied by run 49696437587.)
+  assertSixteenthProductionApplied(raw);
   for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), ...raw.environments.production.history]) {
     for (const name of CHANGED) assert.notEqual(other.members?.[name]?.accepted_sha256, section.members[name].accepted_sha256, name);
     assert.equal(other.members?.[ADDED], undefined);
@@ -4148,8 +4148,8 @@ test('the staging history keeps the twenty-third section (inspect 49570309367, a
   assert.ok(staging.inspect.notes.includes(partnerAppliedPath));
   // No other rebuild section, in either environment, accepts these bytes or adds the file: no production rebuild
   // carries them. (The twenty-fourth section starts from them: they are its live bytes.)
-  // (The sixteenth production section, inspect 49693064485, lists main's bytes, planning only until applied.)
-  assertSixteenthProductionPlanningOnly(raw);
+  // (The sixteenth production section, inspect 49693064485, lists main's bytes and is applied by run 49696437587.)
+  assertSixteenthProductionApplied(raw);
   for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), ...raw.environments.production.history]) {
     for (const name of CHANGED) assert.notEqual(other.members?.[name]?.accepted_sha256, section.members[name].accepted_sha256, name);
     assert.equal(other.members?.[ADDED], undefined);
@@ -4264,8 +4264,8 @@ test('the staging history keeps the twenty-second section (inspect 49507335695, 
   assert.ok(staging.inspect.notes.includes(stampManifestPath));
   assert.ok(staging.inspect.notes.includes(`endorsement-composite.mjs ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`));
   // No other rebuild section, in either environment, lists the file: no production rebuild carries these bytes.
-  // (The sixteenth production section, inspect 49693064485, lists main's bytes, planning only until applied.)
-  assertSixteenthProductionPlanningOnly(raw);
+  // (The sixteenth production section, inspect 49693064485, lists main's bytes and is applied by run 49696437587.)
+  assertSixteenthProductionApplied(raw);
   for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), ...raw.environments.production.history]) {
     assert.equal(other.members?.['endorsement-composite.mjs'], undefined);
     assert.equal(other.added?.['endorsement-composite.mjs'], undefined);
@@ -4357,10 +4357,10 @@ test('the staging history keeps the twenty-first section (inspect 49449472355, a
   assert.equal(member.live_sha256, twentieth.added['auto-deposit-dry-run.mjs']);
   assert.notEqual(member.live_sha256, member.accepted_sha256);
   assert.ok(staging.inspect.notes.includes(`auto-deposit-dry-run.mjs ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`));
-  // No production rebuild section lists these bytes: production does not have them.
-  // The sixteenth production section (inspect 49693064485) lists main's bytes, planning only until applied: production
-  // does not have them until that apply is recorded. Every earlier production section is history.
-  assertSixteenthProductionPlanningOnly(raw);
+  // No earlier production rebuild section lists these bytes.
+  // The sixteenth production section (inspect 49693064485) lists main's bytes and is applied (run 49696437587):
+  // production has them. Every earlier production section is history.
+  assertSixteenthProductionApplied(raw);
   for (const production of raw.environments.production.history) {
     assert.equal(production.members?.['auto-deposit-dry-run.mjs'], undefined);
     assert.equal(production.added?.['auto-deposit-dry-run.mjs'], undefined);
@@ -4455,10 +4455,10 @@ test('the staging history keeps the twentieth section (inspect 49437482411, appl
   assert.notEqual(section.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
   assert.ok(staging.inspect.notes.includes(`index.mjs ${section.members['index.mjs'].live_sha256.slice(0, 8)}... -> ${section.members['index.mjs'].accepted_sha256.slice(0, 8)}...`));
   assert.ok(staging.inspect.notes.includes(`auto-deposit-dry-run.mjs ${section.added['auto-deposit-dry-run.mjs'].slice(0, 8)}...`));
-  // No production rebuild section lists these bytes: production does not have them.
-  // The sixteenth production section (inspect 49693064485) lists main's bytes, planning only until applied: production
-  // does not have them until that apply is recorded. Every earlier production section is history.
-  assertSixteenthProductionPlanningOnly(raw);
+  // No earlier production rebuild section lists these bytes.
+  // The sixteenth production section (inspect 49693064485) lists main's bytes and is applied (run 49696437587):
+  // production has them. Every earlier production section is history.
+  assertSixteenthProductionApplied(raw);
   for (const production of raw.environments.production.history) {
     assert.notEqual(production.members?.['index.mjs']?.accepted_sha256, section.members['index.mjs'].accepted_sha256);
     assert.equal(production.added?.['auto-deposit-dry-run.mjs'], undefined);
@@ -4547,10 +4547,10 @@ test('the staging history keeps the nineteenth section (inspect 49428234240, app
   assert.deepEqual(Object.keys(REVIEW_ENDORSE.members).sort(), NAMES);
   // The sender's live bytes are the ones the eighteenth section added.
   assert.equal(section.members['endorsement-reminder-sender.mjs'].live_sha256, eighteenth.added['endorsement-reminder-sender.mjs']);
-  // No production rebuild section lists these bytes: production does not have them.
-  // The sixteenth production section (inspect 49693064485) lists main's bytes, planning only until applied: production
-  // does not have them until that apply is recorded. Every earlier production section is history.
-  assertSixteenthProductionPlanningOnly(raw);
+  // No earlier production rebuild section lists these bytes.
+  // The sixteenth production section (inspect 49693064485) lists main's bytes and is applied (run 49696437587):
+  // production has them. Every earlier production section is history.
+  assertSixteenthProductionApplied(raw);
   for (const production of raw.environments.production.history) {
     for (const name of NAMES) {
       assert.notEqual(production.members?.[name]?.accepted_sha256, section.members[name].accepted_sha256, name);
@@ -4640,9 +4640,9 @@ test('the staging history keeps the eighteenth section (inspect 49390174765, app
   assert.equal(section.members['index.mjs'].live_sha256, reminderRouteBefore('index.mjs', onMain('index.mjs')));
   assert.notEqual(section.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
   // No production section lists these bytes: production does not have them.
-  // The sixteenth production section (inspect 49693064485) lists main's bytes, planning only until applied: production
-  // does not have them until that apply is recorded. Every earlier production section is history.
-  assertSixteenthProductionPlanningOnly(raw);
+  // The sixteenth production section (inspect 49693064485) lists main's bytes and is applied (run 49696437587):
+  // production has them. Every earlier production section is history.
+  assertSixteenthProductionApplied(raw);
   for (const production of raw.environments.production.history) {
     assert.equal(production.added?.['endorsement-reminder-sender.mjs'], undefined);
     assert.notEqual(production.members?.['index.mjs']?.accepted_sha256, section.members['index.mjs'].accepted_sha256);
@@ -5803,12 +5803,32 @@ test('the production history keeps the fifteenth section (inspect 48584011141, a
   assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
-test('the production plan section accepts inspect run 49693064485: the robot code rebuild (13 changed, 7 added, 0 removed, no dependency change), the candidate the staging apply 49692899801 verified, planning only until applied', () => {
+test('the production plan section accepts inspect run 49693064485 and records apply 49696437587: the robot code rebuild (13 changed, 7 added, 0 removed, no dependency change), the candidate the staging apply 49692899801 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const fifteenth = production.history[14];
-  // Accepted by inspect, not applied: the apply needs the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION" for that run.
-  assertSixteenthProductionPlanningOnly(raw);
+  // Applied 2026-12-16 (run 49696437587, job 153082757844) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the
+  // staging reference the section names.
+  assertSixteenthProductionApplied(raw);
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49696437587');
+  assert.equal(production.applied.main_commit, '88af2946a6a8ca74e005f0147d2db37a9036fd74');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (80f0bd5a...).
+  assert.equal(production.applied.revision_id_after, '890b9f97-59c2-4489-9cbf-2e4a0103fba8');
+  assert.equal(production.applied.applied_at, '2026-12-16T01:52:20.262Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  // The workflow smokes /health and /db-health only; the operator's read of /db-readonly-validate is in the notes.
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP.
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  for (const evidence of ['#2468', '88af2946', '34f54615', '153082757844', 'github-production-rebuild-49696437587', 'ead9cf3b7ac6aeadbdaada3dbeb6fa1bc4418156ec5c08c576b5c9e462ab7731', '80f0bd5a-7afa-488a-b7c8-28d8435a1695', 'e074e3756b20185305869da2d54a5f20d117ffb5b9117cccc19cf67922987263', 'same 55 variable names', '6807 members', 'answered 200 ok for /health and /db-health', 'Read by the operator after the apply, not a workflow smoke', 'SQL 196 (check auto payouts) is NOT applied in production', 'AWS_ENDORSEMENT_AUTO_ADVANCE is among the 55 names', 'plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(production.history.length, 15);
   assert.equal(fifteenth.status, 'applied');
   assert.equal(fifteenth.applied.run_id, '48590589163');
@@ -5852,7 +5872,7 @@ test('the production plan section accepts inspect run 49693064485: the robot cod
   for (const name of [...CHANGED, ...ADDED]) assert.doesNotMatch(name, /bedrock/i);
   assert.ok(!fs.existsSync(path.join(REPO_ROOT, 'aws/functions/api/bedrock-test.mjs')));
   assert.doesNotMatch(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/package.json'), 'utf8'), /bedrock/i);
-  // Every accepted hash is the bytes on main (assertSixteenthProductionPlanningOnly); every live hash differs from it.
+  // Every accepted hash is the bytes on main (assertSixteenthProductionApplied); every live hash differs from it.
   for (const name of CHANGED) assert.notEqual(section.members[name].live_sha256, section.members[name].accepted_sha256, name);
   // The two DEPLOYMENT_COLLISION rows: the live bytes are the fifteenth section's accepted bytes, which its apply put live.
   for (const name of ['index.mjs', 'db-readonly-validate.mjs']) {
@@ -5918,12 +5938,12 @@ test('the production plan section accepts inspect run 49693064485: the robot cod
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-// The current production section is the sixteenth (inspect 49693064485), accepted and not applied, and lists main's bytes.
-function assertSixteenthProductionPlanningOnly(raw) {
+// The current production section is the sixteenth (inspect 49693064485), applied by run 49696437587, and lists main's bytes.
+function assertSixteenthProductionApplied(raw) {
   const production = raw.environments.production;
   assert.equal(production.inspect.run_id, '49693064485');
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '49696437587');
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
   for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
   for (const [name, bytes] of Object.entries(production.added)) assert.equal(bytes, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
@@ -6337,9 +6357,9 @@ test('vendor payments API (2026-11-13): its three REPLACEs went through the prod
       assert.equal(section.added[name], undefined, `${environment} ${name}`);
     }
   }
-  // The sixteenth production section (inspect 49693064485, planning only until applied) lists moov-send.mjs from the
+  // The sixteenth production section (inspect 49693064485, applied by run 49696437587) lists moov-send.mjs from the
   // bytes this plan applied to main's, as the twenty-seventh staging section does, and none of the other two.
-  assertSixteenthProductionPlanningOnly(raw);
+  assertSixteenthProductionApplied(raw);
   assert.deepEqual(raw.environments.production.members['providers/production/moov-send.mjs'], twentySeventh.members['providers/production/moov-send.mjs']);
   for (const name of REPLACES.slice(1)) assert.equal(raw.environments.production.members[name], undefined, name);
 });
