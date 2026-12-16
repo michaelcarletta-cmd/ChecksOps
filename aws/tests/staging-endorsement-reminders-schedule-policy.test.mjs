@@ -103,12 +103,13 @@ test('the runbook and the README document the one-time IAM step and the guarded 
   assert.ok(runbook.includes('## Production\n'));
 });
 
-test('the runbook says nothing is created yet and lists the staging prerequisites in order', () => {
+test('the runbook records the staging steps and lists the staging prerequisites in order', () => {
   const runbook = read('ops/endorsement-reminders-schedule.md');
   const writer = read('scripts/deployment-guard/staging-endorsement-reminders-schedule.mjs');
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   assert.ok(runbook.includes(pinned), 'the runbook names the pinned template sha256');
-  assert.ok(runbook.includes('Nothing in this runbook has been run yet'));
+  assert.ok(runbook.includes('**Staging: created and switched on, 2026-12-16**'));
+  for (const evidence of ['ChecksOpsStagingEndorsementRemindersScheduleDeploy', 'LimitExceeded', '49798052817', '#2479', '49803226225', 'VERIFIED', '#2480', '49806584563', 'not read yet']) assert.ok(runbook.includes(evidence), evidence);
   assert.ok(runbook.includes('AWS_ENDORSEMENT_REMINDERS_ENABLED'));
   const section = runbook.slice(runbook.indexOf('## Staging\n'));
   const order = ['SQL 193', 'full-package rebuild', 'CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING', 'AWS_ENDORSEMENT_REMINDERS_ENABLED=true'];
