@@ -258,7 +258,7 @@ needs `PAUSE ...` or `RESUME AUTO DEPOSIT DRY RUN SCHEDULE IN STAGING`. The
 whole snapshot and the pinned template with the actor id and tenant ids, or the target state.
 Its deploy-role statements are a separate inline policy,
 `ops/auto-deposit-dry-run-schedule/staging-deploy-policy.json`, attached once by the owner.
-There is no production stack for this job. Runbook: `ops/auto-deposit-dry-run-schedule.md`.
+The production stack is below. Runbook: `ops/auto-deposit-dry-run-schedule.md`.
 
 The staging stack `checksops-staging-auto-payout-dry-run-schedule` (the read-only auto-payout
 dry run, job `auto-payout-dry-run`, every 30 minutes; template
@@ -273,7 +273,7 @@ duplicates; neither has a default or is committed) and
 lease and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template
 with the actor id and tenant ids, or the target state. Its deploy-role statements are a separate
 inline policy, `ops/auto-payout-dry-run-schedule/staging-deploy-policy.json`, attached once by
-the owner. There is no production stack for this job. Runbook:
+the owner. The production stack is below. Runbook:
 `ops/auto-payout-dry-run-schedule.md`.
 
 The staging stack `checksops-staging-auto-deposit-schedule` (the live auto-deposit job, job
@@ -290,8 +290,8 @@ dry run schedule's phrases are refused here and these are refused there. The
 snapshot and the pinned template with the actor id and tenant ids, or the target state. Pausing
 the schedule and the function's `AWS_AUTO_DEPOSIT_ENABLED` flag are the two kill switches. Its
 deploy-role statements are a separate inline policy,
-`ops/auto-deposit-schedule/staging-deploy-policy.json`, attached once by the owner. There is no
-production stack for this job. Runbook: `ops/auto-deposit-schedule.md`.
+`ops/auto-deposit-schedule/staging-deploy-policy.json`, attached once by the owner. The production stack is
+below. Runbook: `ops/auto-deposit-schedule.md`.
 
 The staging stack `checksops-staging-auto-payout-schedule` (the live auto-payout job, job
 `auto-payout`, every 10 minutes at minute 5: it pays the stakeholders of cleared checks, through
@@ -307,8 +307,8 @@ dry run schedule's phrases are refused here and these are refused there. The
 snapshot and the pinned template with the actor id and tenant ids, or the target state. Pausing
 the schedule and the function's `AWS_AUTO_PAYOUT_ENABLED` flag are the two kill switches. Its
 deploy-role statements are a separate inline policy,
-`ops/auto-payout-schedule/staging-deploy-policy.json`, attached once by the owner. There is no
-production stack for this job. Runbook: `ops/auto-payout-schedule.md`.
+`ops/auto-payout-schedule/staging-deploy-policy.json`, attached once by the owner. The production stack is
+below. Runbook: `ops/auto-payout-schedule.md`.
 
 The production stack `checksops-production-endorsement-reminders-schedule` (the same job on the
 prep Lambda; template `aws/production/endorsement-reminders-schedule.yaml`, sha256 pinned in
@@ -322,6 +322,66 @@ the whole snapshot and the pinned template or target state. Its deploy-role stat
 separate inline policy,
 `aws/production-lambda-overlay/policies/endorsement-reminders-schedule-policy.json`, attached
 once by the owner. Runbook: `ops/endorsement-reminders-schedule.md`.
+
+The production stack `checksops-production-auto-deposit-dry-run-schedule` (the daily, read-only auto-deposit dry run, job `auto-deposit-dry-run`, on the
+prep Lambda; template `aws/production/auto-deposit-dry-run-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/production-auto-deposit-dry-run-schedule.mjs`) is created, paused and resumed through
+`guarded-production-auto-deposit-dry-run-schedule.yml` the same way as its staging twin, behind the production
+gate: `create` needs the stack, role and schedule absent, the platform-owner
+`actor_application_user_id`, 1 to 25 `tenant_ids` (neither has a default or is committed), a
+staging acceptance reference and `CREATE AUTO DEPOSIT DRY RUN SCHEDULE IN PRODUCTION`; `set-state` needs a
+staging acceptance reference and `PAUSE ...` or `RESUME AUTO DEPOSIT DRY RUN SCHEDULE IN PRODUCTION`. The
+staging phrases are refused here. The `production-auto-deposit-dry-run-schedule` lease and a KMS-signed
+`cloudformation` receipt bind the whole snapshot and the pinned template with the actor id and
+tenant ids, or the target state. Pausing the schedule and the function's `AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED` flag are
+the two kill switches. Its deploy-role statements are a separate customer-managed policy,
+`aws/production-lambda-overlay/policies/auto-deposit-dry-run-schedule-policy.json`, attached once by the owner
+as `ChecksOpsProductionAutoDepositDryRunScheduleDeploy`. Runbook: `ops/auto-deposit-dry-run-schedule.md`.
+
+The production stack `checksops-production-auto-payout-dry-run-schedule` (the read-only auto-payout dry run, job `auto-payout-dry-run`, every 30 minutes, on the
+prep Lambda; template `aws/production/auto-payout-dry-run-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/production-auto-payout-dry-run-schedule.mjs`) is created, paused and resumed through
+`guarded-production-auto-payout-dry-run-schedule.yml` the same way as its staging twin, behind the production
+gate: `create` needs the stack, role and schedule absent, the platform-owner
+`actor_application_user_id`, 1 to 25 `tenant_ids` (neither has a default or is committed), a
+staging acceptance reference and `CREATE AUTO PAYOUT DRY RUN SCHEDULE IN PRODUCTION`; `set-state` needs a
+staging acceptance reference and `PAUSE ...` or `RESUME AUTO PAYOUT DRY RUN SCHEDULE IN PRODUCTION`. The
+staging phrases are refused here. The `production-auto-payout-dry-run-schedule` lease and a KMS-signed
+`cloudformation` receipt bind the whole snapshot and the pinned template with the actor id and
+tenant ids, or the target state. Pausing the schedule and the function's `AWS_AUTO_PAYOUT_DRY_RUN_ENABLED` flag are
+the two kill switches. Its deploy-role statements are a separate customer-managed policy,
+`aws/production-lambda-overlay/policies/auto-payout-dry-run-schedule-policy.json`, attached once by the owner
+as `ChecksOpsProductionAutoPayoutDryRunScheduleDeploy`. Runbook: `ops/auto-payout-dry-run-schedule.md`.
+
+The production stack `checksops-production-auto-deposit-schedule` (the live auto-deposit job, job `auto-deposit`, every 10 minutes: it submits real check deposits through Check Alt, on the
+prep Lambda; template `aws/production/auto-deposit-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/production-auto-deposit-schedule.mjs`) is created, paused and resumed through
+`guarded-production-auto-deposit-schedule.yml` the same way as its staging twin, behind the production
+gate: `create` needs the stack, role and schedule absent, the platform-owner
+`actor_application_user_id`, 1 to 25 `tenant_ids` (neither has a default or is committed), a
+staging acceptance reference and `CREATE AUTO DEPOSIT SCHEDULE IN PRODUCTION`; `set-state` needs a
+staging acceptance reference and `PAUSE ...` or `RESUME AUTO DEPOSIT SCHEDULE IN PRODUCTION`. The
+staging phrases are refused here. The `production-auto-deposit-schedule` lease and a KMS-signed
+`cloudformation` receipt bind the whole snapshot and the pinned template with the actor id and
+tenant ids, or the target state. Pausing the schedule and the function's `AWS_AUTO_DEPOSIT_ENABLED` flag are
+the two kill switches. Its deploy-role statements are a separate customer-managed policy,
+`aws/production-lambda-overlay/policies/auto-deposit-schedule-policy.json`, attached once by the owner
+as `ChecksOpsProductionAutoDepositScheduleDeploy`. Runbook: `ops/auto-deposit-schedule.md`.
+
+The production stack `checksops-production-auto-payout-schedule` (the live auto-payout job, job `auto-payout`, every 10 minutes at minute 5: it pays the stakeholders of cleared checks through the production Moov send, on the
+prep Lambda; template `aws/production/auto-payout-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/production-auto-payout-schedule.mjs`) is created, paused and resumed through
+`guarded-production-auto-payout-schedule.yml` the same way as its staging twin, behind the production
+gate: `create` needs the stack, role and schedule absent, the platform-owner
+`actor_application_user_id`, 1 to 25 `tenant_ids` (neither has a default or is committed), a
+staging acceptance reference and `CREATE AUTO PAYOUT SCHEDULE IN PRODUCTION`; `set-state` needs a
+staging acceptance reference and `PAUSE ...` or `RESUME AUTO PAYOUT SCHEDULE IN PRODUCTION`. The
+staging phrases are refused here. The `production-auto-payout-schedule` lease and a KMS-signed
+`cloudformation` receipt bind the whole snapshot and the pinned template with the actor id and
+tenant ids, or the target state. Pausing the schedule and the function's `AWS_AUTO_PAYOUT_ENABLED` flag are
+the two kill switches. Its deploy-role statements are a separate customer-managed policy,
+`aws/production-lambda-overlay/policies/auto-payout-schedule-policy.json`, attached once by the owner
+as `ChecksOpsProductionAutoPayoutScheduleDeploy`. Runbook: `ops/auto-payout-schedule.md`.
 
 The production stack `checksops-production-onboarding-keys` (KMS keys
 `alias/checksops-production-compliance-documents` and `alias/checksops-production-moov-onboarding-pii`;
