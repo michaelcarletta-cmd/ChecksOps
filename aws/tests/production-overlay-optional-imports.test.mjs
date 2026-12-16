@@ -32,7 +32,21 @@ import {
 } from '../../scripts/deployment-guard/github-production-lambda-overlay.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PLAN = loadPlan(ROOT);
+// Production record (2026-12-16): the automatic payout sweep save put moov-onboard.mjs's accepted bytes live (production
+// overlay run 49867491435); its row now expects them and names the applied record. These checks replay an apply, so they read
+// each recorded row as planned (the planning manifest, expecting its live bytes).
+const SWEEP_APPLIED_REL = 'aws/tests/fixtures/production-moov-sweep-save-applied-manifest-2026-12-16.json';
+const sweepRecordPre = (plan) => {
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, SWEEP_APPLIED_REL), 'utf8'));
+  for (const [name, entry] of Object.entries(applied.members)) {
+    if (plan.members[name]?.manifest !== SWEEP_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  return plan;
+};
+const PLAN = sweepRecordPre(loadPlan(ROOT));
 const API = path.join(ROOT, 'aws/functions/api');
 const ONBOARD = 'providers/parity/moov-onboard.mjs';
 const FUNCTIONS = 'providers/parity/moov-functions.mjs';
@@ -150,7 +164,8 @@ test('(a) apply run(): the guarded workflow entry point accepts both members and
   for (const member of [FUNCTIONS, ONBOARD]) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prod-overlay-optional-'));
     fs.mkdirSync(path.join(root, path.dirname(PLAN_REL)), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, PLAN_REL), path.join(root, PLAN_REL));
+    // The plan as read before the sweep save production record (see PLAN).
+    fs.writeFileSync(path.join(root, PLAN_REL), `${JSON.stringify(PLAN, null, 2)}\n`);
     fs.mkdirSync(path.join(root, 'aws/functions/api/providers/parity'), { recursive: true });
     fs.copyFileSync(path.join(API, member), path.join(root, 'aws/functions/api', member));
     const calls = {};

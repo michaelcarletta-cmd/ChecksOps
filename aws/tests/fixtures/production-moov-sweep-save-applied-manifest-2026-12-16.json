@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-moov-sweep-save-applied",
+  "authorization": "Record only (2026-12-16): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Automatic payout sweep save (#2491) applied to production 2026-12-16 by two guarded overlay runs from main d508458c0617d8ca05df5c7ababcc879f0f5439b, on the owner's words \"DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION\" and \"DEPLOY providers.mjs TO PRODUCTION\" (earlier \"Merge and deploy staging\" and \"Run production inspect\"). Staging (checksops-staging-api, main 959bbe828f16c68fc5c2c9902b13a93878a7753f): inspect runs 49863430036 and 49863435361 (19f6a19b and dc60dc48 live); apply run 49864019372 (moov-onboard.mjs) then apply run 49864288861 (providers.mjs), /health, /db-health and /db-readonly-validate 200 after each; re-inspect runs 49864514557 and 49864529735 (3eeeb3a1 and 077a512a live); a sweep saved by the owner in the staging app was listed by the provider for the sandbox account (enabled, created 2026-12-16T18:01:09Z). Production preflight inspect runs 49866689248 (moov-onboard.mjs dc60dc48) and 49866708774 (providers.mjs 19f6a19b) READY. Production apply run 49867491435 (job 153668512060): providers/parity/moov-onboard.mjs REPLACE dc60dc48 -> 077a512a, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49864019372, CodeSha256 823HTv7NX3oAbHKcYhM+grYAFGkDAv9SlNtBrhsCn1s= RevisionId 48070a97-29d4-4f14-93b8-f6aa7eb1b8b4 -> CodeSha256 ME4U0XXEshuNOq3rcN1YC1HQCr5tqnbmHtOj6ZUUbWc= RevisionId 69ecbaba-98af-4d06-b4cc-26976aa96668. Production apply run 49867840925 (job 153669751644): providers.mjs REPLACE 19f6a19b -> 3eeeb3a1, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49864288861, CodeSha256 ME4U0XXEshuNOq3rcN1YC1HQCr5tqnbmHtOj6ZUUbWc= RevisionId 69ecbaba-98af-4d06-b4cc-26976aa96668 -> CodeSha256 Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY= RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23. Each VERIFIED by the apply run's verify step (/health and /db-health 200, 0 ##[error] lines). Production re-inspect runs 49868248903 (moov-onboard.mjs) and 49868268502 (providers.mjs) ALREADY_ACCEPTED. The runs replaced these two members only: upload and health only, no SQL, no configuration, IAM, schedule, secret or release-lock change. AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED is not set, so production sweep saves still answer production_execution_blocked. Not verified by this record: a production sweep save (that waits for the flag, its own configuration change and the owner's approval). Members: providers/parity/moov-onboard.mjs REPLACE dc60dc48 -> 077a512a; providers.mjs REPLACE 19f6a19b -> 3eeeb3a1.",
+  "members": {
+    "providers/parity/moov-onboard.mjs": {
+      "live_sha256": "077a512ad5af56deca38400c6714c8f76219b70d000c409abe8df9022310e062",
+      "accepted_sha256": "077a512ad5af56deca38400c6714c8f76219b70d000c409abe8df9022310e062",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-sweep-save-manifest-2026-12-16.json"
+    },
+    "providers.mjs": {
+      "live_sha256": "3eeeb3a1547c56041afb1cab2ead73add8a186a27383a9ace6dcd4a1d4199abe",
+      "accepted_sha256": "3eeeb3a1547c56041afb1cab2ead73add8a186a27383a9ace6dcd4a1d4199abe",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-sweep-save-manifest-2026-12-16.json"
+    }
+  }
+}

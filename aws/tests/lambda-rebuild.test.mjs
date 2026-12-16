@@ -406,13 +406,29 @@ const autoDepositJobSuperseded = (name) => {
   const entry = AUTO_DEPOSIT_JOB.members[name];
   return entry.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
+// Production record (2026-12-16): the automatic payout sweep save, providers/parity/moov-onboard.mjs (production overlay run
+// 49867491435) and providers.mjs (run 49867840925), VERIFIED; each row now expects the applied bytes and names the applied
+// record. sweepRecordRowPre reads such a row as planned (the planning manifest, expecting its live bytes). It is the newest
+// layer, so it is read back first: rebuild17RecordRowPre applies it.
+const SWEEP_APPLIED_MANIFEST = 'aws/tests/fixtures/production-moov-sweep-save-applied-manifest-2026-12-16.json';
+const SWEEP_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SWEEP_APPLIED_MANIFEST), 'utf8'));
+const sweepRecordRowPre = (row) => {
+  if (!row || row.manifest !== SWEEP_APPLIED_MANIFEST) return row;
+  const found = Object.entries(SWEEP_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a sweep save applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 // Production record (2026-12-16): the seventeenth production section (apply run 49855695519, VERIFIED) put main's accepted
 // bytes live for the endorsement stamp grows the box REPLACE row of the production overlay plan; that row now expects the
 // applied bytes and names the applied record. rebuild17RecordRowPre reads such a row as planned (its previous manifest,
 // expecting that manifest's live bytes). It is the newest layer, so it is read back first: sweepSaveRowPre applies it.
 const REBUILD17_APPLIED_MANIFEST = 'aws/tests/fixtures/production-seventeenth-rebuild-applied-manifest-2026-12-16.json';
 const REBUILD17_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD17_APPLIED_MANIFEST), 'utf8'));
-const rebuild17RecordRowPre = (row) => {
+const rebuild17RecordRowPre = (row0) => {
+  const row = sweepRecordRowPre(row0);
   if (!row || row.manifest !== REBUILD17_APPLIED_MANIFEST) return row;
   const found = Object.entries(REBUILD17_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a seventeenth rebuild applied row names its applied record entry');
