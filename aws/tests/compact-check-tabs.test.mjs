@@ -31,8 +31,8 @@ test('the shared compact list exports the Review tab pieces', () => {
   for (const name of ['CompactClaimGroupHeader', 'CompactCheckRow', 'CompactCheckListBody', 'COMPACT_LIST_SCROLL_CLASS']) {
     assert.match(compact, new RegExp(`export (function|const) ${name}\\b`), name);
   }
-  // Same group band and card as the Manual Review Queue.
-  assert.match(compact, /rounded-md border-t-4 border-primary bg-primary\/20 px-3 py-3/);
+  // Same group card as the Manual Review Queue, in the shared rounded look.
+  assert.match(compact, /rounded-2xl border border-border\/60 bg-card px-3 py-3/);
   assert.match(compact, />Claim Check File<\/Badge>/);
   assert.match(compact, /Claim #\{claimNumber\}/);
   assert.match(compact, /<CardContent className="p-3">/);
