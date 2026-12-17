@@ -14453,6 +14453,293 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.tenant_maintenance_payments"
     ]
   },
+  // SQL 199 (owner 2026-12-17: "there should be a way to keep money in your wallet ... or be able to leave that
+  // additional amount in my wallet", "we would want that $10,000 to be in the wallet by the time the check gets
+  // deposited", "add pull early to part 2", "Build Part 2"): the wallet top-up robots, the database side. Two new tables
+  // in SQL 196's form: public.tenant_wallet_topup (one row per company: the daily and the early robot, who turned each on
+  // with which step-up row, and why both stopped; tenant_id the primary key and a foreign key to tenants ON DELETE
+  // CASCADE, the two step-up columns foreign keys to financial_stepup_log, the CHECKs that an enabled robot names who,
+  // when and the step-up row) and public.wallet_topup_pulls (one row per pull the job started; foreign keys to tenants ON
+  // DELETE CASCADE, check_intake_items ON DELETE SET NULL and financial_stepup_log; the CHECKs on kind, status, a
+  // positive amount and no check on a daily pull; one daily pull per company and date and one early pull per check
+  // (unique partial indexes) and an index on (tenant_id, status)): RLS on, not forced, one SELECT policy TO authenticated
+  // each (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)), no write policy, table ACL exactly SELECT for
+  // checksops and authenticated (every other non-owner grant revoked, default privileges included). Four new SECURITY
+  // DEFINER functions (search_path public, row_security off): aws_set_wallet_topup(uuid, text, boolean, uuid) (any member
+  // of the company, the role ignored; turning a robot on needs the caller's own financial_stepup_log row for the
+  // company, action wallet.topup_authorize, factor totp, source app_financial_totp, a login session recorded, from the
+  // last 900 seconds, as SQL 196's turn-on; turning off needs none and is also open to the platform owner, who cannot
+  // turn on), EXECUTE checksops, authenticated and the owner; aws_wallet_topup_claim(uuid, text, uuid, bigint,
+  // timestamptz), aws_wallet_topup_finish(uuid, text, text, text) and aws_wallet_topup_open_pulls(uuid[]) (the job's
+  // take, capped at the company's maximum per transfer and per UTC day, its outcome, a returned pull or a failed one that
+  // reached Moov turning both robots off, and the pulls still open), EXECUTE checksops and the owner only. And SQL 197's
+  // public.aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (same identity, attributes, RETURNS
+  // TABLE result and ACL: EXECUTE checksops and the owner) with one more condition: no early pull of the check is
+  // claimed, submitted or unknown. Predecessors SQL 97 and SQL 106 (the turn-on rests on the step-up log, as SQL 196's)
+  // and SQL 197 (the claim it replaces). Supersedes SQL 197 and SQL 196 (both define the claim: SQL 197 replaced SQL
+  // 196's), with superseded_intended_sha256.sql197 and .sql196, so after SQL 199 each counts as applied only while every
+  // other object of its own still matches (as SQL 154 for SQL 102 and SQL 98). Prerequisites: the file's own
+  // sql199_prerequisite_missing list. definer_writes: the existing relations the DEFINER functions read past RLS as their
+  // owner, and check_audit_log, which they write. The foreign keys add only PostgreSQL's internal referential triggers on
+  // tenants, check_intake_items and financial_stepup_log (no altered_relations, as SQL 196's). No column, policy, grant
+  // or row change on any existing table.
+  sql199: {
+    "key": "sql199",
+    "label": "SQL 199",
+    "choice": "sql199-wallet-topup",
+    "production_pin_rel": "ops/deployment-guard/sql199-wallet-topup-production-apply.json",
+    "script": "sql199-wallet-topup-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.tenant_wallet_funding_settings",
+      "public.check_auto_payouts",
+      "public.check_intake_items",
+      "public.checkalt_deposits",
+      "public.check_stakeholders",
+      "public.check_audit_log",
+      "public.payment_transfers",
+      "public.is_platform_owner()",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "public.aws_financial_stepup_log_writer_guard()",
+      "public.aws_check_auto_payout_shares(uuid)",
+      "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_audit_log.actor_id",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.event_data",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.tenant_id",
+      "column public.check_auto_payouts.check_id",
+      "column public.check_auto_payouts.claimed_at",
+      "column public.check_auto_payouts.enabled",
+      "column public.check_auto_payouts.enabled_at",
+      "column public.check_auto_payouts.enabled_by",
+      "column public.check_auto_payouts.finished_at",
+      "column public.check_auto_payouts.last_error",
+      "column public.check_auto_payouts.send_key",
+      "column public.check_auto_payouts.snapshot",
+      "column public.check_auto_payouts.status",
+      "column public.check_auto_payouts.stepup_log_id",
+      "column public.check_auto_payouts.tenant_id",
+      "column public.check_auto_payouts.updated_at",
+      "column public.check_intake_items.check_stage",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.tenant_id",
+      "column public.checkalt_deposits.approved_at",
+      "column public.checkalt_deposits.check_intake_item_id",
+      "column public.checkalt_deposits.checkalt_reference",
+      "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.submitted_at",
+      "column public.checkalt_deposits.tenant_id",
+      "column public.financial_stepup_log.action_key",
+      "column public.financial_stepup_log.created_at",
+      "column public.financial_stepup_log.factor_type",
+      "column public.financial_stepup_log.id",
+      "column public.financial_stepup_log.metadata",
+      "column public.financial_stepup_log.succeeded",
+      "column public.financial_stepup_log.tenant_id",
+      "column public.financial_stepup_log.user_id",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.status",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.tenant_wallet_funding_settings.funding_bank_account_id",
+      "column public.tenant_wallet_funding_settings.maximum_daily_pull_cents",
+      "column public.tenant_wallet_funding_settings.maximum_single_pull_cents",
+      "column public.tenant_wallet_funding_settings.tenant_id",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql97",
+      "sql106",
+      "sql197"
+    ],
+    "supersedes": [
+      "sql197",
+      "sql196"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_set_wallet_topup(uuid, text, boolean, uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_wallet_topup_finish(uuid, text, text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_wallet_topup_open_pulls(uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(pull_id uuid, tenant_id uuid, kind text, check_id uuid, amount_cents bigint, status text, moov_transfer_id text, acted_as uuid, created_at timestamp with time zone)",
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone)",
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.tenant_wallet_topup",
+        "name": "aws_select_tenant_wallet_topup",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      },
+      {
+        "table": "public.wallet_topup_pulls",
+        "name": "aws_select_wallet_topup_pulls",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.tenant_wallet_topup",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["tenant_id", "uuid", true, null],
+          ["daily_enabled", "boolean", true, "false"],
+          ["daily_enabled_by", "uuid", false, null],
+          ["daily_enabled_at", "timestamp with time zone", false, null],
+          ["daily_stepup_log_id", "uuid", false, null],
+          ["early_enabled", "boolean", true, "false"],
+          ["early_enabled_by", "uuid", false, null],
+          ["early_enabled_at", "timestamp with time zone", false, null],
+          ["early_stepup_log_id", "uuid", false, null],
+          ["stopped_at", "timestamp with time zone", false, null],
+          ["stopped_reason", "text", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["tenant_wallet_topup_daily_authorized", "CHECK (((NOT daily_enabled) OR ((daily_enabled_by IS NOT NULL) AND (daily_enabled_at IS NOT NULL) AND (daily_stepup_log_id IS NOT NULL))))"],
+          ["tenant_wallet_topup_daily_stepup_log_id_fkey", "FOREIGN KEY (daily_stepup_log_id) REFERENCES public.financial_stepup_log(id)"],
+          ["tenant_wallet_topup_early_authorized", "CHECK (((NOT early_enabled) OR ((early_enabled_by IS NOT NULL) AND (early_enabled_at IS NOT NULL) AND (early_stepup_log_id IS NOT NULL))))"],
+          ["tenant_wallet_topup_early_stepup_log_id_fkey", "FOREIGN KEY (early_stepup_log_id) REFERENCES public.financial_stepup_log(id)"],
+          ["tenant_wallet_topup_pkey", "PRIMARY KEY (tenant_id)"],
+          ["tenant_wallet_topup_tenant_id_fkey", "FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE"]
+        ],
+        "indexes": [
+          ["tenant_wallet_topup_pkey", "CREATE UNIQUE INDEX tenant_wallet_topup_pkey ON public.tenant_wallet_topup USING btree (tenant_id)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      },
+      {
+        "name": "public.wallet_topup_pulls",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["kind", "text", true, null],
+          ["check_id", "uuid", false, null],
+          ["business_date", "date", true, null],
+          ["amount_cents", "bigint", true, null],
+          ["status", "text", true, "'claimed'::text"],
+          ["acted_as", "uuid", true, null],
+          ["stepup_log_id", "uuid", true, null],
+          ["moov_transfer_id", "text", false, null],
+          ["last_error", "text", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["updated_at", "timestamp with time zone", true, "now()"],
+          ["finished_at", "timestamp with time zone", false, null]
+        ],
+        "constraints": [
+          ["wallet_topup_pulls_amount_check", "CHECK ((amount_cents > 0))"],
+          ["wallet_topup_pulls_check_id_fkey", "FOREIGN KEY (check_id) REFERENCES public.check_intake_items(id) ON DELETE SET NULL"],
+          ["wallet_topup_pulls_daily_no_check", "CHECK (((kind <> 'daily'::text) OR (check_id IS NULL)))"],
+          ["wallet_topup_pulls_kind_check", "CHECK ((kind = ANY (ARRAY['daily'::text, 'early'::text])))"],
+          ["wallet_topup_pulls_pkey", "PRIMARY KEY (id)"],
+          ["wallet_topup_pulls_status_check", "CHECK ((status = ANY (ARRAY['claimed'::text, 'submitted'::text, 'completed'::text, 'failed'::text, 'returned'::text, 'unknown'::text])))"],
+          ["wallet_topup_pulls_stepup_log_id_fkey", "FOREIGN KEY (stepup_log_id) REFERENCES public.financial_stepup_log(id)"],
+          ["wallet_topup_pulls_tenant_id_fkey", "FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE"]
+        ],
+        "indexes": [
+          ["wallet_topup_pulls_daily_once_idx", "CREATE UNIQUE INDEX wallet_topup_pulls_daily_once_idx ON public.wallet_topup_pulls USING btree (tenant_id, business_date) WHERE (kind = 'daily'::text)"],
+          ["wallet_topup_pulls_early_once_idx", "CREATE UNIQUE INDEX wallet_topup_pulls_early_once_idx ON public.wallet_topup_pulls USING btree (check_id) WHERE (kind = 'early'::text)"],
+          ["wallet_topup_pulls_pkey", "CREATE UNIQUE INDEX wallet_topup_pulls_pkey ON public.wallet_topup_pulls USING btree (id)"],
+          ["wallet_topup_pulls_tenant_status_idx", "CREATE INDEX wallet_topup_pulls_tenant_status_idx ON public.wallet_topup_pulls USING btree (tenant_id, status)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "definer_writes": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.tenant_wallet_funding_settings",
+      "public.check_auto_payouts",
+      "public.check_intake_items",
+      "public.checkalt_deposits",
+      "public.check_stakeholders",
+      "public.check_audit_log",
+      "public.payment_transfers"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

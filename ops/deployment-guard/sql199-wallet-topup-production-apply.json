@@ -1,0 +1,72 @@
+{
+  "id": "sql199-wallet-topup-production-apply",
+  "migration": "sql199",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/199_wallet_topup.sql",
+  "migration_id": "199_wallet_topup",
+  "staging_pin_commit": "c5068a1d0d8b0c3761a62f0c258dc5a41586cad9",
+  "source_sha256": "b0f3e1a90e98df3d67ef12e2031d22e00a470435929a0766b109563fba224a37",
+  "function_identities": [
+    "public.aws_set_wallet_topup(uuid, text, boolean, uuid)",
+    "public.aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+    "public.aws_wallet_topup_finish(uuid, text, text, text)",
+    "public.aws_wallet_topup_open_pulls(uuid[])",
+    "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
+  "authorization_phrase": "APPLY_WALLET_TOPUP",
+  "predecessors": [
+    "sql97",
+    "sql106",
+    "sql197"
+  ],
+  "order_note": "Predecessors SQL 97 and SQL 106 (applied to production on 2026-10-21) and SQL 197; supersedes SQL 197 and SQL 196 (owner 2026-12-17: \"there should be a way to keep money in your wallet but also send an overage to your bank if you want ... or be able to leave that additional amount in my wallet\", \"If a $10,000 check gets deposited, we would want that $10,000 to be in the wallet by the time the check gets deposited into their account\", \"add pull early to part 2\", \"Build Part 2\"). SQL 199 creates public.tenant_wallet_topup (one row per company: daily_enabled / early_enabled, who turned each on, when, with which financial_stepup_log row, and stopped_at / stopped_reason) and public.wallet_topup_pulls (one row per bank-to-wallet pull the top-up job started: kind daily or early, the check of an early pull, the UTC business date, the amount after the company's limits, the status claimed / submitted / completed / failed / returned / unknown, the member and step-up row that authorize it, the Moov transfer id); both RLS on (not forced), one SELECT policy TO authenticated (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)), SELECT only for checksops and authenticated, every other non-owner grant revoked. Four new SECURITY DEFINER functions (search_path = public, row_security = off): public.aws_set_wallet_topup(uuid, text, boolean, uuid) (any member of the company turns the daily or early robot on with their own 'wallet.topup_authorize' TOTP step-up of the last 900 seconds, written by the server, or off with none; the platform owner can only turn off; EXECUTE checksops, authenticated and the owner); public.aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamptz) (the job's take of one pull: robot on, the member still in the company, a funding bank, one daily pull per company and date, one early pull per check, the amount capped at maximum_single_pull_cents and at maximum_daily_pull_cents less the day's pulls that did not fail), public.aws_wallet_topup_finish(uuid, text, text, text) (the outcome; a returned pull, or a failed one that reached Moov, turns both robots off with the reason) and public.aws_wallet_topup_open_pulls(uuid[]) (the claimed, submitted or unknown pulls), EXECUTE checksops and the owner only. And SQL 197's public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]) replaced in place (same signature, RETURNS TABLE result, attributes and ACL: plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off, EXECUTE checksops and the owner) with one more condition: no early pull of the check is claimed, submitted or unknown; such a check stays armed and a later run takes it once the pull completed, failed or was returned. Everything else is SQL 197's, unchanged. ORDER: SQL 197 must be applied in the environment first (the engine refuses SQL 199, predecessors_applied, unless SQL 97, SQL 106 and SQL 197 read applied). After SQL 199, SQL 197 and SQL 196 count as applied only while every other object of their own is as they left them and the claim is SQL 199's (staging pin superseded_intended_sha256.sql197 cea704dcdb0721b02ccfacae30e96df573786e8ce19f00f3aa4f3d1bb9ba57bd and superseded_intended_sha256.sql196 96ea5a60e0bf73aba5f717db5cf979a75a638fcefce8b581157f15c7cf938928). The file refuses (55000) sql199_prerequisite_missing without a table, column, function, trigger or role it uses (tenant_wallet_funding_settings' funding_bank_account_id, maximum_single_pull_cents and maximum_daily_pull_cents, SQL 196's table, SQL 197's claim and SQL 97's step-up guard included) and sql199_definer_cannot_read unless the applying login reaches tenants, tenant_users, financial_stepup_log, tenant_wallet_funding_settings, check_auto_payouts, check_intake_items, checkalt_deposits, check_stakeholders, check_audit_log and payment_transfers past RLS; the engine also refuses on functions_owned_by_login, function_acl_replaceable, function_results_match and definer_can_write_relations. Expected pre-state in both environments (SQL 197 applied): the two tables, their policies and the four new functions absent, the claim as SQL 197 left it (release sql199 v1: 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094, releaseStateHash('sql199', { functions: { claim: SQL 197's claim } })). No existing table, column, policy, grant on an existing table, trigger or row changes; no row is written by the apply. No Lambda change is part of this pin: the top-up job and the API calls that use these functions are a separate step, and no robot runs until a member turns one on with a fresh authenticator code.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql199-wallet-topup-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql199-wallet-topup",
+    "one_shot_migration": "sql199",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-199-apply.md",
+    "tests": [
+      "aws/tests/release-sql199-executor.test.mjs",
+      "aws/tests/release-sql199-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql199-wallet-topup-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 199: sql199-wallet-topup-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql199-wallet-topup); production-sql-one-shot.mjs --migration sql199. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two tables (columns, constraints, indexes, RLS, policies and grants), the two policies, and the five functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 199 yet, and SQL 197 is not yet applied to production. Expected once SQL 197 is: prerequisites_missing [], predecessors { sql97: true, sql106: true, sql197: true }, SQL 197's claim in place, the two tables, their policies and the four new functions absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql199: 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094 (releaseStateHash('sql199', { functions: { claim: SQL 197's claim } }), read back on PostgreSQL 16 by aws/tests/release-sql199-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [], a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
+    "note": "public.tenant_wallet_topup and public.wallet_topup_pulls as the file creates them (columns, CHECKs, foreign keys, the two unique partial indexes and the status index), RLS on and not forced, one SELECT policy each, SELECT only for checksops and authenticated, owned by the applying login; aws_set_wallet_topup(uuid, text, boolean, uuid) RETURNS jsonb (EXECUTE checksops, authenticated and the owner), aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamptz) RETURNS jsonb, aws_wallet_topup_finish(uuid, text, text, text) RETURNS jsonb and aws_wallet_topup_open_pulls(uuid[]) RETURNS TABLE (EXECUTE checksops and the owner), and aws_auto_payouts_claim(timestamptz, integer, uuid[]) with SQL 197's signature, result and ACL and the early-pull hold, all plpgsql or sql, SECURITY DEFINER, search_path public, row_security off, owned by the applying login. No change to any other table, column, constraint, policy, RLS setting, grant on an existing table, trigger or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql199', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 199 (choice sql199-wallet-topup) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql199-wallet-topup-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
