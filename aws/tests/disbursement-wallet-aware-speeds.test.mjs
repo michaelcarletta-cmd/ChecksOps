@@ -49,6 +49,10 @@ test('the balance decides: covers the whole total -> Same Day and Next Day; shor
   assert.equal(walletCoversSend(100, 100.01), false);
   assert.equal(walletCoversSend(0.1 + 0.2, 0.3), true, 'compared in whole cents');
   assert.equal(walletCoversSend(100, 0), true);
+  assert.equal(walletCoversSend(0, 0), false, 'an empty balance never covers a send, even before an amount is typed');
+  assert.equal(walletCoversSend(0, 5), false);
+  assert.equal(walletCoversSend(-1, 0), false);
+  assert.deepEqual([...allowedSendSpeeds(0, 0)], ['standard']);
   assert.equal(walletCoversSend(null, 1), false);
   assert.equal(walletCoversSend(undefined, 0), false);
   assert.equal(walletCoversSend(Number.NaN, 1), false);
