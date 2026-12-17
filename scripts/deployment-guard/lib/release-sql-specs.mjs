@@ -14740,6 +14740,100 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.payment_transfers"
     ]
   },
+  // SQL 200 (owner 2026-12-17: ChecksOps "inside Procore", "side panel next to projects", a Procore project matches "a
+  // job/claim", "yes start the database PR"): which ChecksOps job a Procore project goes with, for the side panel. One
+  // new table, public.procore_project_links (RLS on, SQL 173's tenant-scoped SELECT policy, SELECT for checksops and
+  // authenticated only; exactly one of claim_id and cash_job_id; one job per Procore project per company), and two new
+  // SECURITY DEFINER functions, aws_procore_project_link_set and aws_procore_project_link_clear, EXECUTE checksops and
+  // the owner. Modelled on SQL 173. No predecessor; nothing superseded. definer_writes: the set function reads claims,
+  // cash_jobs and check_intake_items past RLS (the sql200_definer_cannot_read check names them).
+  sql200: {
+    "key": "sql200",
+    "label": "SQL 200",
+    "choice": "sql200-procore-project-links",
+    "production_pin_rel": "ops/deployment-guard/sql200-procore-project-links-production-apply.json",
+    "script": "sql200-procore-project-links-production-apply",
+    "prerequisites": [
+      "public.claims",
+      "public.cash_jobs",
+      "public.check_intake_items",
+      "public.tenant_users",
+      "public.aws_can_write_tenant(uuid)",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.cash_jobs.id",
+      "column public.cash_jobs.tenant_id",
+      "column public.check_intake_items.claim_id",
+      "column public.check_intake_items.tenant_id",
+      "column public.claims.id",
+      "column public.claims.org_id",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"]
+      },
+      {
+        "identity": "public.aws_procore_project_link_clear(uuid, bigint, bigint, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.procore_project_links",
+        "name": "aws_select_procore_project_links",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.procore_project_links",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["procore_company_id", "bigint", true, null],
+          ["procore_project_id", "bigint", true, null],
+          ["claim_id", "uuid", false, null],
+          ["cash_job_id", "uuid", false, null],
+          ["linked_by", "uuid", true, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["procore_project_links_cash_job_id_fkey", "FOREIGN KEY (cash_job_id) REFERENCES public.cash_jobs(id) ON DELETE CASCADE"],
+          ["procore_project_links_claim_id_fkey", "FOREIGN KEY (claim_id) REFERENCES public.claims(id) ON DELETE CASCADE"],
+          ["procore_project_links_ids", "CHECK (((procore_company_id > 0) AND (procore_project_id > 0)))"],
+          ["procore_project_links_one_job", "CHECK ((num_nonnulls(claim_id, cash_job_id) = 1))"],
+          ["procore_project_links_pkey", "PRIMARY KEY (id)"]
+        ],
+        "indexes": [
+          ["procore_project_links_pkey", "CREATE UNIQUE INDEX procore_project_links_pkey ON public.procore_project_links USING btree (id)"],
+          ["procore_project_links_tenant_cash_job_idx", "CREATE INDEX procore_project_links_tenant_cash_job_idx ON public.procore_project_links USING btree (tenant_id, cash_job_id) WHERE (cash_job_id IS NOT NULL)"],
+          ["procore_project_links_tenant_claim_idx", "CREATE INDEX procore_project_links_tenant_claim_idx ON public.procore_project_links USING btree (tenant_id, claim_id) WHERE (claim_id IS NOT NULL)"],
+          ["procore_project_links_tenant_project", "CREATE UNIQUE INDEX procore_project_links_tenant_project ON public.procore_project_links USING btree (tenant_id, procore_company_id, procore_project_id)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "definer_writes": [
+      "public.claims",
+      "public.cash_jobs",
+      "public.check_intake_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
