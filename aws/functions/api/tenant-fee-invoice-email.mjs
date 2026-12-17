@@ -77,6 +77,8 @@ export function occurrenceInvoiceLines(row) {
     { label: 'Check processing', count: int(row.check_count), amount_cents: int(row.check_usage_cents) },
     { label: 'Next-day deposits', count: int(row.next_day_count), amount_cents: int(row.next_day_usage_cents) },
     { label: 'Same-day deposits', count: int(row.same_day_count), amount_cents: int(row.same_day_usage_cents) },
+    // SQL 198 columns (absent, so 0, on a row booked before it): the $0.50 Standard send fee (owner 2026-12-17).
+    { label: 'Standard disbursements', count: int(row.standard_count), amount_cents: int(row.standard_usage_cents) },
     { label: 'MortgageOps initial requests', count: int(row.mortgage_ops_initial_count), amount_cents: int(row.mortgage_ops_initial_amount_cents) },
     { label: 'MortgageOps additional requests', count: int(row.mortgage_ops_additional_count), amount_cents: int(row.mortgage_ops_additional_amount_cents) },
     // SQL 153 columns (absent, so 0, on a row booked before it): the flat $5 for a check's 2nd mortgage company.

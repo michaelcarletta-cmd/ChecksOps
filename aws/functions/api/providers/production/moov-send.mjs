@@ -83,8 +83,18 @@ export const MIN_POST_WINDOW_MS = 8_000;
 export const READY_LEG_MAX_AGE_MS = 15 * 60_000;
 
 const ACCEPTED = new Set(['submitted', 'pending', 'processing', 'completed']);
-const SPEEDS = new Set(['standard', 'same_day']);
-const CREDIT_RAIL = { standard: 'ach-credit-standard', same_day: 'ach-credit-same-day' };
+/**
+ * Send speeds (owner 2026-12-17: "If the system sees that the wallet has enough money can it show same day and next day
+ * disbursements but if it sees there is not enough money in wallet it shows standard disbursement?"; fees "$1.00 /
+ * $0.75 / $0.50"). Same Day and Next Day are paid from the wallet alone; Standard is the one a short wallet can send,
+ * its shortfall pulled from the linked bank first (1-3 business days). Next Day and Standard both ride Moov's standard
+ * ACH credit; the speed written on each leg is what the fee is billed by (SQL 120, SQL 198).
+ */
+export const SEND_SPEEDS = Object.freeze(['standard', 'next_day', 'same_day']);
+const SPEEDS = new Set(SEND_SPEEDS);
+const CREDIT_RAIL = { standard: 'ach-credit-standard', next_day: 'ach-credit-standard', same_day: 'ach-credit-same-day' };
+/** The speeds a send may use only when the wallet covers it whole (no bank shortfall leg). */
+export const WALLET_ONLY_SPEEDS = Object.freeze(['next_day', 'same_day']);
 
 /** Sends need their own switch on top of the general transfer switch, which still stops everything. */
 export const sendPostEnabled = () => transferPostEnabled() && flagTrue('AWS_MOOV_SEND_POST_ENABLED');
@@ -105,8 +115,11 @@ export function isTenantAccountFor(account, tenantId) {
 }
 
 export const SEND_PURPOSES = Object.freeze(['send', 'payroll']);
-/** payroll_runs.speed keeps the payroll screen's names: the standard ACH credit is its Next Day. */
-export const PAYROLL_SPEED = Object.freeze({ standard: 'next_day', same_day: 'same_day' });
+/**
+ * payroll_runs.speed keeps the payroll screen's names. A payroll is Next Day or Same Day; an older screen's 'standard'
+ * is its Next Day and is read as 'next_day' (parseSendRequest), so its legs are billed as Next Day.
+ */
+export const PAYROLL_SPEED = Object.freeze({ standard: 'next_day', next_day: 'next_day', same_day: 'same_day' });
 
 /** Who a payroll payment may pay: one stakeholder, or (SQL 165) one vendor. */
 export const PAYROLL_RECIPIENT_KINDS = Object.freeze(new Set(['stakeholder', 'vendor']));
@@ -124,8 +137,9 @@ export function parseSendRequest(body = {}) {
   } else if (body.check_id !== undefined && body.check_id !== null && body.check_id !== '') {
     return { error: 'A payroll payment is not tied to a check.' };
   }
-  const speed = String(body.speed || 'standard');
-  if (!SPEEDS.has(speed)) return { error: "speed must be 'standard' or 'same_day'" };
+  let speed = String(body.speed || 'standard');
+  if (!SPEEDS.has(speed)) return { error: "speed must be 'standard', 'next_day' or 'same_day'" };
+  if (purpose === 'payroll' && speed === 'standard') speed = 'next_day';
   const list = Array.isArray(body.recipients) ? body.recipients : [];
   if (!list.length) return { error: 'Choose at least one recipient.' };
   if (list.length > MAX_RECIPIENTS) return { error: `At most ${MAX_RECIPIENTS} recipients per send.` };
@@ -671,8 +685,19 @@ async function runLegs({ client, mapping, claims, tenantId, environment, prefix,
 export const AUTO_PAYOUT_AUTOMATION_KIND = 'auto_payout';
 /** financial_stepup_log.action_key of the code that turned a check's automatic payout on (check-auto-payout.mjs). */
 export const AUTO_PAYOUT_ARM_TOTP_ACTION = 'payout.auto_arm';
-/** The one speed the automatic payout sends at (owner 2026-12-15: one $0.75 Disbursement, no Same Day choice). */
-export const AUTO_PAYOUT_SPEED = 'standard';
+/**
+ * The automatic payout's speed (owner 2026-12-17, asked which speed it should use: "Same Day if funded"): Same Day when
+ * the wallet covers the whole payout, else Standard (the shortfall pulled from the linked bank). If a recipient's bank
+ * has no same-day credit method, a funded payout goes Next Day instead of failing. Decided by runSend under the send
+ * lock, against the same balance the legs are planned on; a payout that already has legs keeps their speed.
+ * (Replaces the single AUTO_PAYOUT_SPEED 'standard' of 2026-12-15.)
+ */
+export const AUTO_PAYOUT_SPEEDS = Object.freeze({ funded: 'same_day', fundedFallback: 'next_day', short: 'standard' });
+export const autoPayoutSpeed = (totalCents, spendableCents) => (
+  Number.isSafeInteger(totalCents) && Number.isSafeInteger(spendableCents) && totalCents > 0 && totalCents <= spendableCents
+    ? AUTO_PAYOUT_SPEEDS.funded
+    : AUTO_PAYOUT_SPEEDS.short
+);
 /** New legs are planned only this soon after the claim; an older claim that never planned is not sent late. */
 export const AUTO_PAYOUT_PLAN_WINDOW_SECONDS = 5 * 60;
 
@@ -728,7 +753,8 @@ export function autoPayoutSendBody(row) {
     else return null;
   }
   if (sum !== total) return null;
-  return { idempotency_key: row.send_key, purpose: 'send', check_id: row.check_id, speed: AUTO_PAYOUT_SPEED, recipients };
+  // The speed here is a placeholder: runSend decides it (autoPayoutSpeed) before anything is written.
+  return { idempotency_key: row.send_key, purpose: 'send', check_id: row.check_id, speed: AUTO_PAYOUT_SPEEDS.short, recipients };
 }
 
 /**
@@ -801,10 +827,17 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
   if (authority && !authority.ok) {
     return fail(authority.error, 403, { message: 'Automatic payout is not authorized for this check. Nothing was sent.' });
   }
-  const request = parseSendRequest(authority ? authority.body : body);
+  let request = parseSendRequest(authority ? authority.body : body);
   if (request.error) return fail('invalid_send_request', 400, { message: request.error });
   const prefix = `${SEND_KEY_PREFIX}${request.clickKey}:`;
-  const hash = requestHash(request);
+  let hash = requestHash(request);
+  // The automatic payout's speed is the server's (autoPayoutSpeed); once it has legs, it keeps theirs.
+  const adoptLegSpeed = (rows) => {
+    const speed = String(rows[0]?.speed || '');
+    if (!authority || !rows.length || !SPEEDS.has(speed) || speed === request.speed) return;
+    request = { ...request, speed };
+    hash = requestHash(request);
+  };
 
   const loginSession = loginSessionBinding(claims);
   const stepUp = authority
@@ -838,6 +871,7 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
   }
 
   const existing = await legsByPrefix(client, tenantId, prefix);
+  adoptLegSpeed(existing);
   if (existing.length && existing.some((leg) => leg.provider_metadata?.request_hash !== hash)) {
     return fail('idempotency_key_reused', 409, { message: 'That request was already used for a different payment.' });
   }
@@ -858,6 +892,7 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`moov-send:${tenantId}`]);
   // A parallel request with the same key may have planned while this one waited.
   const planned = await legsByPrefix(client, tenantId, prefix);
+  adoptLegSpeed(planned);
   if (planned.some((leg) => leg.provider_metadata?.request_hash !== hash)) {
     return fail('idempotency_key_reused', 409, { message: 'That request was already used for a different payment.' });
   }
@@ -889,14 +924,6 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
     return fail('facilitator_changed', 409, { message: 'Payment settings changed since this payment was started. Nothing more was sent.' });
   }
   if (!legs.length) {
-    const destinations = await resolveDestinations({ client, tenantId, request, environment, fetchImpl });
-    if (destinations.error) {
-      return fail(destinations.error, 409, {
-        recipient: destinations.recipient,
-        recipient_name: destinations.name || null,
-        message: DESTINATION_MESSAGES[destinations.error] || 'A recipient is not ready to be paid.',
-      });
-    }
     const reserved = Number((await client.query(
       `SELECT COALESCE(sum(amount_cents), 0)::bigint AS cents FROM public.payment_transfers
        WHERE tenant_id = $1::uuid AND environment = $2 AND leg_role = $3
@@ -905,7 +932,34 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
          AND created_at > now() - interval '15 minutes'`,
       [tenantId, environment, SEND_LEG_ROLES.wallet],
     )).rows[0]?.cents ?? 0);
-    const plan = planSendLegs(destinations.resolved, Math.max(0, Number(wallet.available_cents ?? 0) - reserved));
+    const spendable = Math.max(0, Number(wallet.available_cents ?? 0) - reserved);
+    if (authority) {
+      const total = request.recipients.reduce((sum, r) => sum + r.amount_cents, 0);
+      request = { ...request, speed: autoPayoutSpeed(total, spendable) };
+      hash = requestHash(request);
+    }
+    let destinations = await resolveDestinations({ client, tenantId, request, environment, fetchImpl });
+    if (authority && destinations.error === 'recipient_bank_not_ready' && request.speed === AUTO_PAYOUT_SPEEDS.funded) {
+      request = { ...request, speed: AUTO_PAYOUT_SPEEDS.fundedFallback };
+      hash = requestHash(request);
+      destinations = await resolveDestinations({ client, tenantId, request, environment, fetchImpl });
+    }
+    if (destinations.error) {
+      return fail(destinations.error, 409, {
+        recipient: destinations.recipient,
+        recipient_name: destinations.name || null,
+        message: DESTINATION_MESSAGES[destinations.error] || 'A recipient is not ready to be paid.',
+      });
+    }
+    const plan = planSendLegs(destinations.resolved, spendable);
+    // Same Day and Next Day are for a wallet that covers the whole send; a short wallet sends Standard (owner
+    // 2026-12-17). A payroll keeps its own speeds (the payroll screen offers Next Day and Same Day only).
+    if (!payroll && WALLET_ONLY_SPEEDS.includes(request.speed) && plan.some((p) => p.bank_cents > 0)) {
+      return fail('speed_needs_funded_wallet', 409, {
+        speed: request.speed,
+        message: 'Your balance does not cover this payment, so it can only be sent as Standard (1-3 business days, the rest is pulled from your bank first). Nothing was sent.',
+      });
+    }
     let bank = null;
     if (plan.some((p) => p.bank_cents > 0)) {
       const banks = await connectedBanks(client, tenantId, account.provider_account_id, environment);
