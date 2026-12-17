@@ -101,6 +101,7 @@ on:
           - auto-deposit-optin.mjs
           - check-auto-payout.mjs
           - procore.mjs
+          - wallet-topup-settings.mjs
           - app-services.mjs
           - mortgage-agent-compensation.mjs
           - ingest-shared-check.mjs

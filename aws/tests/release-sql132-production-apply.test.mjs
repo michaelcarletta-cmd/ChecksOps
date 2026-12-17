@@ -360,8 +360,15 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const rebuild16 = readJson(REBUILD16_APPLIED).members[member];
       assert.deepEqual([rebuild16.live_sha256, rebuild16.accepted_sha256, rebuild16.previous_manifest], [autoDepositJob.accepted_sha256, autoDepositJob.accepted_sha256, AUTO_DEPOSIT_JOB_MANIFEST], member);
       assert.equal(plan.members[member].expected_live_sha256, autoDepositJob.accepted_sha256, `${member} expects the automatic check deposit job bytes live`);
-      assert.equal(plan.members[member].accepted_sha256, autoDepositJob.accepted_sha256, member);
-      assert.equal(plan.members[member].manifest, REBUILD16_APPLIED, member);
+      // The wallet top-up robot plan (2026-12-17, planning only) has since moved the row on from those applied bytes: the row
+      // still expects them live and accepts that plan's bytes, naming its manifest, which chains back to the sixteenth rebuild
+      // record. The hold on SQL 132 stays.
+      const WALLET_TOPUP_MANIFEST = 'aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json';
+      const walletTopup = readJson(WALLET_TOPUP_MANIFEST).members[member];
+      assert.deepEqual([walletTopup.live_sha256, walletTopup.previous_manifest], [rebuild16.accepted_sha256, REBUILD16_APPLIED], member);
+      assert.notEqual(walletTopup.accepted_sha256, rebuild16.accepted_sha256, member);
+      assert.equal(plan.members[member].accepted_sha256, walletTopup.accepted_sha256, member);
+      assert.equal(plan.members[member].manifest, WALLET_TOPUP_MANIFEST, member);
     } else if (lockoutApplied[member]) {
       // The Check Alt business unit API plan (2026-12-04, planning only) has since moved the row on from the applied lockout
       // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.
