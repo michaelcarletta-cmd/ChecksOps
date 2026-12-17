@@ -1,0 +1,266 @@
+name: Guarded staging Procore panel framing
+
+# Lets Procore show the ChecksOps side panel page in a frame, on staging only
+# (ops/deployment-guard/STAGING_PROCORE_PANEL_FRAME.md), distribution E1CG52WRQZI7X1. inspect reads
+# the distribution, the policy checksops-staging-procore-panel-headers, the function
+# checksops-staging-procore-panel-rewrite (LIVE) and the live staging index.html. apply publishes the
+# function, creates or updates the policy and adds the one cache behavior /integrations/procore/panel*;
+# rollback removes that behavior. Every other page keeps frame-ancestors 'self' and X-Frame-Options.
+# Each change is refused unless the live snapshot still matches the inspect and the exact phrase is given.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "inspect the live staging state, apply the panel framing, or rollback (remove the panel behavior)"
+        required: true
+        default: inspect
+        type: choice
+        options:
+          - inspect
+          - apply
+          - rollback
+      approved_commit:
+        description: "Required for a change: exact main commit approved for this run"
+        required: false
+        default: ""
+        type: string
+      expected_snapshot_sha256:
+        description: "Required for a change: snapshot SHA-256 from a prior inspect run"
+        required: false
+        default: ""
+        type: string
+      approval_phrase:
+        description: "apply: ALLOW PROCORE TO FRAME THE PANEL ON STAGING / rollback: REMOVE PROCORE PANEL FRAMING FROM STAGING"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+# Shares the staging SPA upload's group: both change what staging.checksops.com serves.
+concurrency:
+  group: guarded-staging-spa-upload
+  cancel-in-progress: false
+
+jobs:
+  staging-procore-panel:
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact workflow commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Refuse non-main or incomplete change
+        shell: bash
+        # Inputs reach the script only through env, never as interpolated shell source.
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_APPROVED_COMMIT: ${{ inputs.approved_commit }}
+          INPUT_EXPECTED_SNAPSHOT_SHA256: ${{ inputs.expected_snapshot_sha256 }}
+          INPUT_APPROVAL_PHRASE: ${{ inputs.approval_phrase }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "Guarded staging Procore panel change only runs from main"; exit 2; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "Checkout SHA mismatch"; exit 2; }
+          case "$INPUT_MODE" in
+            inspect) ;;
+            apply) PHRASE="ALLOW PROCORE TO FRAME THE PANEL ON STAGING" ;;
+            rollback) PHRASE="REMOVE PROCORE PANEL FRAMING FROM STAGING" ;;
+            *) echo "mode must be inspect, apply or rollback"; exit 2 ;;
+          esac
+          if [ "$INPUT_MODE" != "inspect" ]; then
+            [[ "$INPUT_APPROVED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "$INPUT_MODE requires a 40-character approved_commit"; exit 2; }
+            test "$INPUT_APPROVED_COMMIT" = "$GITHUB_SHA" || { echo "main moved or approved commit does not match workflow SHA"; exit 2; }
+            [[ "$INPUT_EXPECTED_SNAPSHOT_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "$INPUT_MODE requires expected_snapshot_sha256 from inspect"; exit 2; }
+            test "$INPUT_APPROVAL_PHRASE" = "$PHRASE" || { echo "approval_phrase must be exactly: $PHRASE"; exit 2; }
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.2"
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run deployment safety tests
+        run: |
+          node --test aws/tests/github-staging-procore-panel-frame.test.mjs
+          node --test aws/tests/github-staging-csp-headers.test.mjs
+          node --test aws/tests/spa-csp.test.mjs
+          node --test aws/tests/deployment-guard-kms-receipt.test.mjs
+          node --test aws/tests/deployment-guard-signed-receipt.test.mjs
+          node scripts/deployment-guard/scan-bypass.mjs
+
+      - name: Validate staging OIDC inputs
+        shell: bash
+        env:
+          PANEL_ROLE_ARN: ${{ vars.CHECKSOPS_STAGING_PROCORE_PANEL_FRAME_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          test "$PANEL_ROLE_ARN" = "arn:aws:iam::806168576068:role/ChecksOpsGitHubStagingProcorePanelFrame" || { echo "CHECKSOPS_STAGING_PROCORE_PANEL_FRAME_ROLE_ARN must be the dedicated staging Procore panel role"; exit 2; }
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || { echo "GitHub did not provide an OIDC request URL"; exit 2; }
+
+      - name: Configure read-only staging AWS session (inspect)
+        if: ${{ inputs.mode == 'inspect' }}
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.CHECKSOPS_STAGING_PROCORE_PANEL_FRAME_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: checksops-staging-procore-panel-${{ github.run_id }}
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["cloudfront:GetDistribution"],"Resource":"arn:aws:cloudfront::806168576068:distribution/E1CG52WRQZI7X1"},{"Effect":"Allow","Action":["cloudfront:ListResponseHeadersPolicies"],"Resource":"*"},{"Effect":"Allow","Action":["cloudfront:GetResponseHeadersPolicy"],"Resource":"arn:aws:cloudfront::806168576068:response-headers-policy/*"},{"Effect":"Allow","Action":["cloudfront:DescribeFunction","cloudfront:GetFunction"],"Resource":"arn:aws:cloudfront::806168576068:function/checksops-staging-procore-panel-rewrite"},{"Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:aws:s3:::checksops-staging-frontend-c48b/index.html"}]}
+
+      - name: Configure staging Procore panel session (apply / rollback)
+        if: ${{ inputs.mode != 'inspect' }}
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.CHECKSOPS_STAGING_PROCORE_PANEL_FRAME_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: checksops-staging-procore-panel-${{ github.run_id }}
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["cloudfront:GetDistribution","cloudfront:UpdateDistribution"],"Resource":"arn:aws:cloudfront::806168576068:distribution/E1CG52WRQZI7X1"},{"Effect":"Allow","Action":["cloudfront:ListResponseHeadersPolicies","cloudfront:CreateResponseHeadersPolicy"],"Resource":"*"},{"Effect":"Allow","Action":["cloudfront:GetResponseHeadersPolicy","cloudfront:UpdateResponseHeadersPolicy"],"Resource":"arn:aws:cloudfront::806168576068:response-headers-policy/*"},{"Effect":"Deny","Action":["cloudfront:UpdateResponseHeadersPolicy","cloudfront:DeleteResponseHeadersPolicy"],"Resource":"arn:aws:cloudfront::806168576068:response-headers-policy/756a8f23-68dd-4f8a-8293-5a2fd08f919a"},{"Effect":"Allow","Action":["cloudfront:DescribeFunction","cloudfront:GetFunction","cloudfront:CreateFunction","cloudfront:UpdateFunction","cloudfront:PublishFunction"],"Resource":"arn:aws:cloudfront::806168576068:function/checksops-staging-procore-panel-rewrite"},{"Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:aws:s3:::checksops-staging-frontend-c48b/index.html"},{"Effect":"Allow","Action":["kms:Sign","kms:GetPublicKey"],"Resource":"*"}]}
+
+      - name: Verify AWS identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARN="$(aws sts get-caller-identity --query Arn --output text)"
+          test "$ARN" = "arn:aws:sts::806168576068:assumed-role/ChecksOpsGitHubStagingProcorePanelFrame/checksops-staging-procore-panel-$GITHUB_RUN_ID" || { echo "Unexpected AWS role identity"; exit 2; }
+
+      - name: Load staging KMS verifier
+        if: ${{ inputs.mode != 'inspect' }}
+        shell: bash
+        env:
+          KMS_KEY_ARN: ${{ vars.CHECKSOPS_STAGING_DEPLOYMENT_GUARD_KMS_KEY_ARN }}
+        run: |
+          set -euo pipefail
+          case "$KMS_KEY_ARN" in
+            arn:aws:kms:us-east-1:806168576068:key/*) ;;
+            *) echo "invalid staging deployment-guard KMS key ARN"; exit 2 ;;
+          esac
+          PUBLIC_KEY_B64="$(aws kms get-public-key --region us-east-1 --key-id "$KMS_KEY_ARN" --query PublicKey --output text)"
+          test -n "$PUBLIC_KEY_B64" || { echo "KMS public key is missing"; exit 2; }
+          {
+            echo "CHECKSOPS_DEPLOYMENT_GUARD_KMS_KEY_ARN=$KMS_KEY_ARN"
+            echo "CHECKSOPS_DEPLOYMENT_GUARD_KMS_PUBLIC_KEY_DER_B64=$PUBLIC_KEY_B64"
+          } >> "$GITHUB_ENV"
+
+      - name: Inspect the live staging distribution
+        id: preflight
+        shell: bash
+        env:
+          CHECKSOPS_STAGING_PROCORE_PANEL_MODE: ${{ inputs.mode }}
+          CHECKSOPS_EXPECTED_SNAPSHOT_SHA256: ${{ inputs.expected_snapshot_sha256 }}
+          CHECKSOPS_STAGING_PROCORE_PANEL_APPROVAL: ${{ inputs.approval_phrase }}
+        run: node scripts/deployment-guard/github-staging-procore-panel-frame.mjs
+
+      - name: Record inspected live state
+        if: ${{ always() }}
+        shell: bash
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          STATE: ${{ steps.preflight.outputs.state }}
+          SNAPSHOT_SHA256: ${{ steps.preflight.outputs.snapshot_sha256 }}
+          DISTRIBUTION_ETAG: ${{ steps.preflight.outputs.distribution_etag }}
+          BEHAVIORS: ${{ steps.preflight.outputs.cache_behaviors }}
+          POLICY_ID: ${{ steps.preflight.outputs.policy_id }}
+          FUNCTION_ARN: ${{ steps.preflight.outputs.function_arn }}
+          FUNCTION_LIVE: ${{ steps.preflight.outputs.function_live_code_sha256 }}
+          FUNCTION_SOURCE: ${{ steps.preflight.outputs.function_source_sha256 }}
+          INDEX_SHA256: ${{ steps.preflight.outputs.index_html_sha256 }}
+          PANEL_CSP: ${{ steps.preflight.outputs.panel_csp }}
+          PROBLEMS: ${{ steps.preflight.outputs.problems }}
+        run: |
+          {
+            echo "### Staging Procore panel framing preflight"
+            echo "- Mode: \`$INPUT_MODE\` / state: \`$STATE\`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Snapshot SHA-256: \`$SNAPSHOT_SHA256\`"
+            echo "- Distribution ETag: \`$DISTRIBUTION_ETAG\` / cache behaviors: \`$BEHAVIORS\`"
+            echo "- Panel policy: \`$POLICY_ID\` / function: \`$FUNCTION_ARN\`"
+            echo "- Function LIVE code SHA-256: \`$FUNCTION_LIVE\` / source: \`$FUNCTION_SOURCE\`"
+            echo "- Live index.html SHA-256: \`$INDEX_SHA256\`"
+            echo "- Panel Content-Security-Policy: \`$PANEL_CSP\`"
+            echo "- Drift: \`${PROBLEMS:-none}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Change through the official receipt-gated staging Procore panel writer
+        if: ${{ inputs.mode != 'inspect' }}
+        shell: bash
+        env:
+          CHECKSOPS_STAGING_PROCORE_PANEL_EXECUTE: "1"
+          CHECKSOPS_DEPLOYMENT_GUARD_APPLY: "1"
+          CHECKSOPS_DEPLOYMENT_GUARD_RECEIPT: ${{ steps.preflight.outputs.receipt_path }}
+          CHECKSOPS_WORKSTREAM_ID: ${{ steps.preflight.outputs.workstream_id }}
+          CHECKSOPS_COMMIT: ${{ github.sha }}
+          CHECKSOPS_BRANCH: main
+          CHECKSOPS_OPERATOR: ${{ github.actor }}
+          CHECKSOPS_STAGING_PROCORE_PANEL_INPUT: ${{ steps.preflight.outputs.panel_input }}
+        run: |
+          set -euo pipefail
+          node scripts/deployment-guard/staging-procore-panel-frame.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # A cache behavior change leaves the distribution InProgress for a few minutes, and verify
+      # reads a distribution that is not Deployed as BLOCKED (apply run 50150522565 failed there
+      # after a good write). Read-only: GetDistribution until Status is Deployed.
+      - name: Wait until the staging distribution is deployed
+        if: ${{ inputs.mode != 'inspect' }}
+        shell: bash
+        run: aws cloudfront wait distribution-deployed --id E1CG52WRQZI7X1
+
+      - name: Verify the staging state and that nothing else moved
+        if: ${{ inputs.mode != 'inspect' }}
+        shell: bash
+        env:
+          CHECKSOPS_STAGING_PROCORE_PANEL_MODE: verify
+          CHECKSOPS_STAGING_PROCORE_PANEL_VERIFY_EXPECT: ${{ inputs.mode == 'apply' && 'attached' || 'detached' }}
+        run: node scripts/deployment-guard/github-staging-procore-panel-frame.mjs
+
+      - name: Public staging header check
+        if: ${{ inputs.mode != 'inspect' }}
+        shell: bash
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          # apply: the panel page allows Procore and sends no X-Frame-Options; the home page still
+          # sends frame-ancestors 'self' and X-Frame-Options SAMEORIGIN. rollback: the panel page is
+          # back to the home page's headers. CloudFront propagates a change to edges over a few minutes.
+          ancestors() { grep -i '^content-security-policy:' "$1" | head -n 1 | tr -d '\r' | grep -o "frame-ancestors [^;]*" || true; }
+          for attempt in $(seq 1 30); do
+            rm -f panel.txt home.txt
+            curl -fsS --max-time 20 -o /dev/null -D panel.txt -H 'Cache-Control: no-cache' "https://staging.checksops.com/integrations/procore/panel?procore_company_id=1&procore_project_id=1&check=$GITHUB_RUN_ID-$attempt" || true
+            curl -fsS --max-time 20 -o /dev/null -D home.txt -H 'Cache-Control: no-cache' "https://staging.checksops.com/?check=$GITHUB_RUN_ID-$attempt" || true
+            panel_status="$(head -n 1 panel.txt 2>/dev/null | tr -d '\r' || true)"
+            panel_fa="$(ancestors panel.txt)"; home_fa="$(ancestors home.txt)"
+            panel_xfo=0; grep -qi '^x-frame-options:' panel.txt 2>/dev/null && panel_xfo=1
+            home_xfo=0; grep -qi '^x-frame-options: *SAMEORIGIN' home.txt 2>/dev/null && home_xfo=1
+            if [ "$INPUT_MODE" = apply ]; then
+              want_panel_fa="frame-ancestors 'self' https://*.procore.com"; want_panel_xfo=0
+            else
+              want_panel_fa="frame-ancestors 'self'"; want_panel_xfo=1
+            fi
+            if [[ "$panel_status" == *" 200"* ]] && [ "$panel_fa" = "$want_panel_fa" ] && [ "$panel_xfo" = "$want_panel_xfo" ] && [ "$home_fa" = "frame-ancestors 'self'" ] && [ "$home_xfo" = 1 ]; then
+              echo "- Public staging (attempt $attempt): panel \`$panel_fa\` x-frame-options=$panel_xfo; home \`$home_fa\` SAMEORIGIN" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "public staging did not reach the expected header state for $INPUT_MODE (panel: $panel_status / $panel_fa / xfo=$panel_xfo; home: $home_fa / sameorigin=$home_xfo)"
+          exit 2
+
+      - name: Cleanup ephemeral deployment-guard state
+        if: ${{ always() }}
+        run: rm -rf .deployment-guard panel.txt home.txt
