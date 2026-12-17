@@ -508,6 +508,13 @@ export const STAGING_WAVE1 = Object.freeze({
   // inspect run 50064232149 and deploy run 50064872613: already_applied false, precondition_failures [],
   // prerequisites_missing [], predecessors { sql196: true }. Equal to the derived pre-state (SQL 196's claim in place).
   sql197: Object.freeze({ wave: 89, approved: '2026-12-17', run: '50065737773', live: '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa' }),
+  // Wave 90 (owner approved 2026-12-17: "Merge both when green and deploy to staging", then "Yes" to merging SQL 198's PR
+  // #2525 when green and putting it on staging after the buttons are live there; staging rebuild run 50078838519
+  // VERIFIED): SQL 198, the $0.50 Standard send fee. Read at main 04270463 after executor inspect run 50086188708 and
+  // deploy run 50087074874: already_applied false, precondition_failures [], prerequisites_missing [],
+  // predecessors { sql120: true }, event_type_checks 0. Equal to the derived pre-state (SQL 120's three send fee
+  // functions in place, the two columns absent).
+  sql198: Object.freeze({ wave: 90, approved: '2026-12-17', run: '50088234150', live: '98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -519,7 +526,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-89 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-90 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */

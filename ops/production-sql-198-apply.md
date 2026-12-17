@@ -44,7 +44,22 @@ it $0.50. The reverse order is safe: with that API live and this file not yet ap
 applied only while its other two functions, its triggers and its index still match (staging pin
 `superseded_intended_sha256.sql120` `4c3991b8794004e3b1ec55c7f2453d74f358dac6f11ff41f5e4d3896208a8e90`).
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 90); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-17).** Run 50088234150 (main `04270463`, after executor inspect run 50086188708, which read
+the live executor `phwGwqKVpy8Ocyw5iYzl861M3doLhPv0sEZC93rPVo8=` without main's package (it adds only
+`sql/198_standard_send_fee.sql` and supersedes the three release-engine modules, no collisions), and executor deploy run
+50087074874, which left it at `tjIFtZtv3nVLXTu6tkKTPoMW0su/13mvxi+wxuG3PZM=`, under the owner's "Merge both when green
+and deploy to staging" and "Yes" to merging this PR (#2525) when green and putting it on staging after the buttons are
+live there (staging rebuild run 50078838519 VERIFIED)): `already_applied` false, `precondition_failures` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{"sql120": true}`, `counts` `{"event_type_checks": 0}` (no CHECK on
+`check_billing_events.event_type`, so that step is a no-op in staging), SQL 120's three send fee functions in place
+(state `different` from SQL 198's), the two columns `absent`. Live
+`98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae`, equal to the derived pre-state (below); intended
+`69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 90) under those words (recorded with wave 90 in
+`aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
+executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 198.
 
 ## Fingerprint
 
