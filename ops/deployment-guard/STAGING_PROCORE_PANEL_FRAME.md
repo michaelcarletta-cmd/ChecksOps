@@ -84,7 +84,8 @@ The staging CSP tool accepts exactly this one cache behavior and nothing else
    - The phrase `ALLOW PROCORE TO FRAME THE PANEL ON STAGING`.
 
    The run fails closed if anything changed since the inspect (`DEPLOYMENT_COLLISION`).
-3. The run then checks:
+3. The run waits until the distribution is `Deployed` again (a cache behavior change takes a few
+   minutes; apply run 50150522565 failed its check by reading it `InProgress`). Then it checks:
    - The state reads back as `ATTACHED_CURRENT`.
    - Public staging serves the panel page with `frame-ancestors 'self' https://*.procore.com` and no X-Frame-Options.
    - The home page still has `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
