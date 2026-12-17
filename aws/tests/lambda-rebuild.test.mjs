@@ -7252,9 +7252,10 @@ test('the production plan section accepts inspect run 50119923177: the wallet-aw
   for (const NAME of NAMES) {
     // Accepted is main's bytes and the planning manifests'; live is main's bytes before those plans.
     const member = section.members[NAME];
-    assert.equal(member.accepted_sha256, mainBytes(NAME));
+    // (The wallet top-up robot plan, which came later, changed app-services.mjs on main: read its bytes back first.)
+    assert.equal(member.accepted_sha256, walletTopupBefore(NAME, mainBytes(NAME)));
     assert.equal(walletSpeedsBefore(NAME, mainBytes(NAME)), member.live_sha256);
-    assert.equal(overlay.members[NAME].accepted_sha256, member.accepted_sha256);
+    assert.equal(walletTopupRowPre(overlay.members[NAME]).accepted_sha256, member.accepted_sha256);
     assert.equal((NAME === ROUTER ? PROCORE : WALLET_SPEEDS).members[NAME].accepted_sha256, member.accepted_sha256);
     assert.ok(production.inspect.notes.includes(`${NAME} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`), NAME);
     // No earlier production section lists the new bytes: production does not have them.
