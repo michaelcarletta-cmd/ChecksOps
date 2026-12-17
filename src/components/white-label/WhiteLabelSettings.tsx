@@ -24,6 +24,7 @@ import { VendorPayeesSettings } from "@/components/disbursement/VendorPayeesSett
 import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
 import { TenantBankAccountSettings } from "@/components/settings/TenantBankAccountSettings";
 import { AutoDepositOptinCard } from "@/components/settings/AutoDepositOptinCard";
+import { ProcoreConnectionCard } from "@/components/settings/ProcoreConnectionCard";
 import { TenantUserManager } from "./TenantUserManager";
 import { TenantDocumentLibrary } from "@/components/settings/TenantDocumentLibrary";
 import { TenantPartnerManager } from "./TenantPartnerManager";
@@ -229,8 +230,9 @@ export function WhiteLabelSettings() {
                 {tenant && <TenantUserManager tenantId={tenant.id} />}
               </TabsContent>
 
-              <TabsContent value="partners">
+              <TabsContent value="partners" className="space-y-6">
                 <TenantPartnerManager />
+                {tenant && <ProcoreConnectionCard tenantId={tenant.id} />}
               </TabsContent>
 
               <TabsContent value="banking" className="space-y-6">
