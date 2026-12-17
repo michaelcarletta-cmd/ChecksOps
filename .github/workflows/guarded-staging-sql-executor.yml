@@ -141,6 +141,7 @@ on:
           - sql194-review-fees-link-days-email-message
           - sql195-tenant-auto-deposit-optin
           - sql196-check-auto-payouts
+          - sql197-auto-payout-deposit-age-fallback
           - sql198-standard-send-fee
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
@@ -339,6 +340,7 @@ jobs:
           node --test aws/tests/release-sql194-executor.test.mjs
           node --test aws/tests/release-sql195-executor.test.mjs
           node --test aws/tests/release-sql196-executor.test.mjs
+          node --test aws/tests/release-sql197-executor.test.mjs
           node --test aws/tests/release-sql198-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs

@@ -14260,6 +14260,99 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.payment_transfers"
     ]
   },
+  // SQL 197 (2026-12-17: asked what the backup should be when a deposit never shows as cleared, the owner chose
+  // "Automatic after X days", with X "4 business days"): SQL 196's public.aws_auto_payouts_claim(timestamptz, integer,
+  // uuid[]) replaced in place (same identity, attributes, RETURNS TABLE result and ACL: EXECUTE checksops and the owner).
+  // The only changes in its body: a row is also taken when a deposit of the check's own company was accepted by Check
+  // Alt (lower(status) 'submitted' with checkalt_reference and submitted_at set; accepted at GREATEST(submitted_at,
+  // approved_at)) at least 4 business days (Monday to Friday UTC dates, no holiday calendar) before the run and no
+  // deposit of the check came back returned or rejected; and such a claim writes its own check_audit_log row (reason
+  // deposit_age_fallback). Every other rule of SQL 196's claim is unchanged. Predecessor and supersedes SQL 196 with
+  // superseded_intended_sha256.sql196 (SQL 196's other four functions, its table and its policy are not replaced, so SQL
+  // 196 counts as applied through SQL 197 only while they still match). Prerequisites: the file's own
+  // sql197_prerequisite_missing list (SQL 196's table, its shares function and the claim itself included).
+  // definer_writes: what the claim reads or writes with row security off. No table, column, policy, grant on a table or
+  // row change.
+  sql197: {
+    "key": "sql197",
+    "label": "SQL 197",
+    "choice": "sql197-auto-payout-deposit-age-fallback",
+    "production_pin_rel": "ops/deployment-guard/sql197-auto-payout-deposit-age-fallback-production-apply.json",
+    "script": "sql197-auto-payout-deposit-age-fallback-production-apply",
+    "prerequisites": [
+      "public.check_auto_payouts",
+      "public.check_intake_items",
+      "public.checkalt_deposits",
+      "public.check_stakeholders",
+      "public.check_audit_log",
+      "public.payment_transfers",
+      "public.aws_check_auto_payout_shares(uuid)",
+      "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+      "gen_random_uuid()",
+      "role checksops",
+      "column public.check_audit_log.actor_id",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.event_data",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.tenant_id",
+      "column public.check_auto_payouts.check_id",
+      "column public.check_auto_payouts.claimed_at",
+      "column public.check_auto_payouts.enabled",
+      "column public.check_auto_payouts.enabled_at",
+      "column public.check_auto_payouts.enabled_by",
+      "column public.check_auto_payouts.finished_at",
+      "column public.check_auto_payouts.last_error",
+      "column public.check_auto_payouts.send_key",
+      "column public.check_auto_payouts.snapshot",
+      "column public.check_auto_payouts.status",
+      "column public.check_auto_payouts.stepup_log_id",
+      "column public.check_auto_payouts.tenant_id",
+      "column public.check_auto_payouts.updated_at",
+      "column public.check_intake_items.check_stage",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.tenant_id",
+      "column public.checkalt_deposits.approved_at",
+      "column public.checkalt_deposits.check_intake_item_id",
+      "column public.checkalt_deposits.checkalt_reference",
+      "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.submitted_at",
+      "column public.checkalt_deposits.tenant_id",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.status"
+    ],
+    "predecessors": [
+      "sql196"
+    ],
+    "supersedes": [
+      "sql196"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone)",
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.check_auto_payouts",
+      "public.check_intake_items",
+      "public.checkalt_deposits",
+      "public.check_stakeholders",
+      "public.check_audit_log",
+      "public.payment_transfers"
+    ]
+  },
   // SQL 198 (owner 2026-12-17: "If the system sees that the wallet has enough money can it show same day and next day
   // disbursements but if it sees there is not enough money in wallet it shows standard disbursement?", fees "$1.00 /
   // $0.75 / $0.50", and "Add the database change (Recommended)" for the $0.50): a Standard send has its own fee. SQL

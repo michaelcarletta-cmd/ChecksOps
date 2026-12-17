@@ -49,7 +49,8 @@ export interface DisbursementDetail {
   payee_name: string | null;
 }
 
-const SEND_FEE_TYPES = new Set(["moov_next_day", "moov_same_day", "moov_instant"]);
+// moov_standard: SQL 198, the $0.50 Standard send (owner 2026-12-17).
+const SEND_FEE_TYPES = new Set(["moov_next_day", "moov_same_day", "moov_standard", "moov_instant"]);
 const NOT_SENT = new Set(["draft", "ready", "failed", "canceled", "cancelled"]);
 
 export const isSendFeeEvent = (eventType: string | null | undefined): boolean =>
@@ -59,6 +60,7 @@ const LABELS: Record<string, string> = {
   check_processing: "Check processing",
   moov_next_day: "Next-day payment",
   moov_same_day: "Same-day payment",
+  moov_standard: "Standard payment",
   moov_instant: "Instant payment",
   mortgage_handling: "Mortgage handling",
   mortgage_shipping_label: "Mortgage shipping label",

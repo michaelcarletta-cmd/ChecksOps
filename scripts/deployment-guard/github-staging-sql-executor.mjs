@@ -200,6 +200,7 @@ export const MIGRATIONS = Object.freeze({
   'sql194-review-fees-link-days-email-message': RELEASE_2026_10_17_PENDING_SQL_PINS.sql194,
   'sql195-tenant-auto-deposit-optin': RELEASE_2026_10_17_PENDING_SQL_PINS.sql195,
   'sql196-check-auto-payouts': RELEASE_2026_10_17_PENDING_SQL_PINS.sql196,
+  'sql197-auto-payout-deposit-age-fallback': RELEASE_2026_10_17_PENDING_SQL_PINS.sql197,
   'sql198-standard-send-fee': RELEASE_2026_10_17_PENDING_SQL_PINS.sql198,
 });
 

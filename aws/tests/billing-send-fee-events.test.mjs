@@ -7,9 +7,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  DEFAULT_STANDARD_FEE_CENTS,
+  FEE_NEXT_DAY,
+  FEE_SAME_DAY,
+  FEE_STANDARD,
+  STANDARD_SEND_FEE_READY_SQL,
+  assembleInvoiceTotals,
+  createOrGetOccurrence,
+  feeTypeForTransfer,
+  invoiceLineItems,
+  invoiceSummaryLines,
   persistMoovUsageForPeriod,
   sendRecipientKey,
 } from '../functions/api/tenant-billing-engine.mjs';
+import { occurrenceInvoiceLines } from '../functions/api/tenant-fee-invoice-email.mjs';
 
 const TENANT = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', next_day_rate_cents: 75, same_day_rate_cents: 100 };
 const PERIOD = '2026-10';
@@ -19,12 +30,13 @@ const leg = (id, { hash = null, index = '0', speed = 'standard', status = 'compl
   leg_role: role, provider_metadata: hash ? { request_hash: hash, recipient_index: index } : {},
 });
 const event = (id, transferId, meta, { type = 'moov_next_day', status = 'recorded', at = '2026-10-20T15:00:01.000Z', invoice = null } = {}) => ({
-  id, tenant_id: TENANT.id, payment_transfer_id: transferId, event_type: type, unit_price_cents: type === 'moov_same_day' ? 100 : 75,
+  id, tenant_id: TENANT.id, payment_transfer_id: transferId, event_type: type,
+  unit_price_cents: type === 'moov_same_day' ? 100 : type === 'moov_standard' ? 50 : 75,
   billed_at: at, billing_period: null, invoice_id: invoice, status, source_kind: type, source_id: transferId,
   check_intake_item_id: null, claim_id: null, provider_metadata: meta,
 });
 
-function fakeClient({ transfers, events }) {
+function fakeClient({ transfers, events, standardReady = null }) {
   const inserts = [];
   const calls = [];
   return {
@@ -32,6 +44,8 @@ function fakeClient({ transfers, events }) {
     calls,
     async query(sql, params) {
       calls.push({ sql, params });
+      // SQL 198's invoice columns (null: a database where the read fails, read as not applied).
+      if (sql === STANDARD_SEND_FEE_READY_SQL && standardReady !== null) return { rows: [{ ready: standardReady }] };
       if (/FROM public\.payment_transfers/.test(sql) && !/check_billing_events/.test(sql)) {
         // The caller filters out non-send legs in SQL; mirror that here.
         const excluded = params[4];
@@ -106,4 +120,103 @@ test('6 only fees billed inside the period count; a preview writes nothing', asy
   const out = await persistMoovUsageForPeriod(client, { tenant: TENANT, period: PERIOD, persist: false });
   assert.deepEqual(out.nextDay.map((e) => e.id ?? `preview:${e.payment_transfer_id}`).sort(), ['e0', 'preview:w9']);
   assert.equal(client.inserts.length, 0);
+});
+
+// SQL 198 (owner 2026-12-17: "$1.00 / $0.75 / $0.50"): a Standard send has its own $0.50 fee, moov_standard.
+test('7 the fee type of a speed: Standard is moov_standard only once SQL 198 is applied; Next Day and Same Day as before', () => {
+  for (const [speed, before, after] of [
+    ['standard', FEE_NEXT_DAY, FEE_STANDARD], ['moov_standard', null, FEE_STANDARD], ['next_day', FEE_NEXT_DAY, FEE_NEXT_DAY],
+    ['ach', FEE_NEXT_DAY, FEE_NEXT_DAY], ['same_day', FEE_SAME_DAY, FEE_SAME_DAY], ['instant', null, null],
+  ]) {
+    assert.equal(feeTypeForTransfer({ speed }), before, speed);
+    assert.equal(feeTypeForTransfer({ speed }, { standardFee: true }), after, speed);
+  }
+  assert.equal(DEFAULT_STANDARD_FEE_CENTS, 50);
+});
+
+test('8 after SQL 198 a Standard send with no fee yet is written as moov_standard at 50 cents, once per recipient; before it, as next-day', async () => {
+  const transfers = [leg('w0', { hash: 's1' }), leg('b0', { hash: 's1', role: 'send_bank' }), leg('n0', { hash: 'n1', speed: 'next_day' })];
+  const after = fakeClient({ transfers, events: [], standardReady: true });
+  const out = await persistMoovUsageForPeriod(after, { tenant: TENANT, period: PERIOD, persist: true });
+  assert.deepEqual(after.inserts.map((e) => [e.payment_transfer_id, e.event_type, e.unit_price_cents]), [['w0', 'moov_standard', 50], ['n0', 'moov_next_day', 75]]);
+  assert.deepEqual([out.standard.length, out.nextDay.length, out.sameDay.length], [1, 1, 0]);
+  assert.ok(after.calls.some((c) => /IN \('moov_next_day', 'moov_same_day', 'moov_standard', 'moov_instant'\)/.test(c.sql)));
+
+  for (const standardReady of [false, null]) {
+    const before = fakeClient({ transfers, events: [], standardReady });
+    const prior = await persistMoovUsageForPeriod(before, { tenant: TENANT, period: PERIOD, persist: true });
+    assert.deepEqual(before.inserts.map((e) => [e.payment_transfer_id, e.event_type, e.unit_price_cents]), [['w0', 'moov_next_day', 75], ['n0', 'moov_next_day', 75]]);
+    assert.equal(prior.standard.length, 0);
+  }
+});
+
+test('9 a recipient billed next-day before SQL 198 is not billed again as moov_standard after it', async () => {
+  const transfers = [leg('w0', { hash: 'h9' }), leg('b0', { hash: 'h9', role: 'send_bank' })];
+  const events = [event('e9', 'w0', { request_hash: 'h9', recipient_index: '0' })];
+  const client = fakeClient({ transfers, events, standardReady: true });
+  const out = await persistMoovUsageForPeriod(client, { tenant: TENANT, period: PERIOD, persist: true });
+  assert.equal(client.inserts.length, 0);
+  assert.deepEqual([out.nextDay.map((e) => e.id), out.standard.length], [['e9'], 0]);
+  // A moov_standard fee SQL 198's trigger wrote is billed as Standard.
+  const written = fakeClient({ transfers, events: [event('e10', 'w0', { request_hash: 'h9', recipient_index: '0' }, { type: 'moov_standard' })], standardReady: true });
+  const billed = await persistMoovUsageForPeriod(written, { tenant: TENANT, period: PERIOD, persist: true });
+  assert.deepEqual([billed.standard.map((e) => [e.id, e.unit_price_cents]), written.inserts.length], [[['e10', 50]], 0]);
+});
+
+test('10 the invoice: Standard disbursements beside next-day and same-day, in the total, the lines and the booked row\'s email', () => {
+  const std = [{ id: 's1', unit_price_cents: 50, payment_transfer_id: 't1' }, { id: 's2', unit_price_cents: 50, payment_transfer_id: 't2' }];
+  const totals = assembleInvoiceTotals({
+    tenant: { ...TENANT, monthly_rate_cents: 0 }, period: PERIOD, checks: [], nextDay: [{ unit_price_cents: 75 }], sameDay: [], standard: std,
+  });
+  assert.deepEqual([totals.standard_count, totals.standard_usage_cents, totals.standard_rate_cents, totals.usage_total_cents], [2, 100, 50, 175]);
+  const invoice = { ok: true, ...totals, lines: { standard: std } };
+  assert.deepEqual(invoiceSummaryLines(invoice).find((l) => l.key === FEE_STANDARD), { key: FEE_STANDARD, label: 'Standard disbursements', count: 2, amount_cents: 100 });
+  assert.deepEqual(invoiceLineItems(invoice).map((l) => [l.fee_type, l.source, l.unit_price_cents]), [[FEE_STANDARD, 'transfer:t1', 50], [FEE_STANDARD, 'transfer:t2', 50]]);
+  // A period without Standard sends lists no Standard line; a row booked before SQL 198 (no columns) neither.
+  const none = assembleInvoiceTotals({ tenant: { ...TENANT, monthly_rate_cents: 0 }, period: PERIOD, checks: [], nextDay: [], sameDay: [] });
+  assert.equal(invoiceSummaryLines({ ok: true, ...none }).some((l) => l.key === FEE_STANDARD), false);
+  assert.deepEqual(occurrenceInvoiceLines({ standard_count: 3, standard_usage_cents: 150 }).find((l) => l.label === 'Standard disbursements'), { label: 'Standard disbursements', count: 3, amount_cents: 150 });
+  assert.equal(occurrenceInvoiceLines({ next_day_count: 1, next_day_usage_cents: 75 }).some((l) => l.label === 'Standard disbursements'), false);
+});
+
+test('11 the booked row writes SQL 198\'s columns only when the period has a Standard fee', async () => {
+  const run = async (invoice, failColumns = []) => {
+    const statements = [];
+    const client = {
+      query: async (sql, params) => {
+        statements.push({ sql, params });
+        if (/INSERT INTO public\.tenant_maintenance_payments/.test(sql) && failColumns.some((c) => sql.includes(c))) {
+          throw Object.assign(new Error('column does not exist'), { code: '42703' });
+        }
+        if (/INSERT INTO public\.tenant_maintenance_payments/.test(sql)) return { rows: [{ id: 'occ-1' }] };
+        return { rows: [] };
+      },
+    };
+    const result = await createOrGetOccurrence(client, {
+      tenantId: TENANT.id,
+      period: PERIOD,
+      readiness: { amountCents: 10100, rateCents: 10000, discountCents: 0, environment: 'sandbox', invoice },
+      destination: { accountId: 'acct', paymentMethodId: 'pm' },
+    });
+    assert.equal(result.occurrence.id, 'occ-1');
+    return statements.filter((st) => /INSERT INTO public\.tenant_maintenance_payments/.test(st.sql));
+  };
+  const base = { usage_total_cents: 100 };
+  let inserts = await run(base);
+  assert.equal(inserts.length, 1);
+  assert.doesNotMatch(inserts[0].sql, /standard_count/);
+  assert.equal(inserts[0].params.length, 31);
+  const withStandard = { ...base, standard_count: 2, standard_usage_cents: 100 };
+  inserts = await run(withStandard);
+  assert.match(inserts[0].sql, /failed_deposit_amount_cents,\s+standard_count, standard_usage_cents/);
+  assert.deepEqual(inserts[0].params.slice(-2), [2, 100]);
+  // With the 2nd mortgage company too: both, SQL 153's first.
+  inserts = await run({ ...withStandard, mortgage_ops_second_mortgagee_count: 1, mortgage_ops_second_mortgagee_amount_cents: 500 });
+  assert.match(inserts[0].sql, /mortgage_ops_second_mortgagee_count, mortgage_ops_second_mortgagee_amount_cents, standard_count, standard_usage_cents/);
+  assert.deepEqual(inserts[0].params.slice(-4), [1, 500, 2, 100]);
+  // Without SQL 149's columns: SQL 198's alone after the base.
+  inserts = await run(withStandard, ['invoice_fee_count']);
+  assert.equal(inserts.length, 2);
+  assert.match(inserts[1].sql, /occurrence_kind,\s+standard_count, standard_usage_cents/);
+  assert.equal(inserts[1].params.length, 29);
 });

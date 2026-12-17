@@ -4775,6 +4775,40 @@ export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
   ]),
 });
 
+// Automatic payout deposit-age fallback staging pin: SQL 197 (2026-12-17: asked what the backup should be when a deposit
+// never shows as cleared, the owner chose "Automatic after X days", with X "4 business days"). SQL 196's
+// public.aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (same signature, result, attributes and
+// grant): it also takes an armed check whose own company's deposit Check Alt accepted (submitted, with its reference) at
+// least 4 business days (Monday to Friday, UTC dates, no holidays) before the run, when no deposit of the check came back
+// returned or rejected, and records that claim as the 4-business-day fallback; everything else is SQL 196's, EXECUTE for
+// checksops and the owner. Predecessor SQL 196; supersedes SQL 196 (release-sql-specs.mjs). Staging apply authorized
+// (wave 89) from staging read-live run 50065737773: SQL 196's claim in place, equal to the derived pre-state
+// (ops/production-sql-197-apply.md).
+export const AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK = Object.freeze({
+  key: 'sql197',
+  filename: 'aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql',
+  migration_id: '197_auto_payout_deposit_age_fallback',
+  // The commit that last authored the file bytes.
+  commit: 'cfaacebf4d65b950c9bd514f7db6c29aa5650691',
+  source_sha256: '90bf6a99ba3983615a59d6096a6fa9cd01e7e3278510c8a5000d491234735e45',
+  authorization: 'Owner approved 2026-12-17: staging apply (wave 89) from staging read-live run 50065737773',
+  execute: true,
+  // Staging read-live run 50065737773 (main f1571e4f, executor deploy run 50064872613 after inspect run 50064232149):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql196: true }.
+  // Equal to the derived pre-state, releaseStateHash('sql197', { functions: { claim: SQL 196's intended claim } })
+  // (SQL 196's aws_auto_payouts_claim in place, as applied).
+  expected_live_definition_sha256: '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa',
+  // Code-derived: releaseIntendedHash('sql197', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b',
+  // Code-derived: releaseSupersededIntendedHash('sql196', SQL 196's bytes, 'sql197', these bytes): SQL 196's intended
+  // state with aws_auto_payouts_claim as these bytes render it; re-derived by the tests. After SQL 197, SQL 196 counts
+  // as applied only while its table, policy and other four functions still match.
+  superseded_intended_sha256: Object.freeze({ sql196: '5c61ee6e1d54629d11fff8ed46a7115dec68a370b057a6ed8e05104ae306b419' }),
+  // The one function the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])',
+  ]),
+});
 // Standard send fee staging pin: SQL 198 (owner 2026-12-17: wallet-aware send speeds, "$1.00 / $0.75 / $0.50", and "Add
 // the database change (Recommended)" for the $0.50). SQL 120's aws_send_speed_fee_type(text),
 // aws_send_speed_fee_cents(uuid, text) and aws_record_send_speed_fee() replaced in place (same signatures, results,
@@ -4911,6 +4945,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql194: AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE,
   sql195: AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN,
   sql196: AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS,
+  sql197: AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK,
   sql198: AUTHORIZED_SQL198_STANDARD_SEND_FEE,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
@@ -4928,7 +4963,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql198; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

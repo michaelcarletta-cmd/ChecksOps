@@ -89,8 +89,8 @@ export default function CheckOpsResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md border-border/50">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-background p-4">
+      <Card className="w-full max-w-md rounded-2xl border-border/60 shadow-sm">
         <CardHeader className="text-center space-y-3 pb-2">
           <div className="mx-auto">
             <CheckOpsLogo className="h-32" />
