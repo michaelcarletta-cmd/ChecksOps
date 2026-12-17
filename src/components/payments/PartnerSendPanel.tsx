@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, X, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,11 +11,21 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePaymentProviderEligibility } from "@/hooks/usePaymentProviderEligibility";
 import { useStepUp } from "@/hooks/useStepUp";
+import { useWallet } from "@/hooks/useWallet";
 import { useVendorPayees } from "@/hooks/useVendorPayees";
 import { checkSendsQuery } from "@/hooks/useCheckStakeholderList";
 import { TRANSFER_FINANCE_QUERY_KEY, useIncomingTransfers } from "@/hooks/useTransferFinance";
 import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
 import { PAYMENT_SUCCESS_TITLE, sendPayment, SendPaymentError } from "@/lib/payments/sends";
+import {
+  SEND_SPEED_FEES,
+  SEND_SPEED_LABELS,
+  STANDARD_SPEED_NOTE,
+  allowedSendSpeeds,
+  isSendSpeed,
+  sendSpeedFor,
+  type SendSpeed,
+} from "@/lib/payments/sendSpeeds";
 import {
   dollarsInputToCents,
   partnerPayeeOptions,
@@ -72,7 +82,10 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
   const [open, setOpen] = useState(false);
   const [payeeKey, setPayeeKey] = useState<string>("");
   const [amount, setAmount] = useState("");
-  const [speed, setSpeed] = useState<"standard" | "same_day">("standard");
+  // Same Day / Next Day when the balance covers the payment, else Standard (owner 2026-12-17; sendSpeeds.ts).
+  const [speed, setSpeed] = useState<SendSpeed>("next_day");
+  const { wallet } = useWallet("operating");
+  const walletAvailable = wallet ? Number(wallet.available_cents) / 100 : null;
   // One key per payment: pressing Send again for the same payment continues it, never pays twice.
   const pendingSend = useRef<{ signature: string; key: string } | null>(null);
 
@@ -138,6 +151,11 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
   );
   const payee = payees.find((p) => p.key === payeeKey) ?? null;
   const amountCents = dollarsInputToCents(amount);
+  const allowedSpeeds = allowedSendSpeeds(walletAvailable, Math.max(0, amountCents) / 100);
+  useEffect(() => {
+    const next = sendSpeedFor(speed, allowedSpeeds);
+    if (next !== speed) setSpeed(next);
+  }, [speed, allowedSpeeds]);
   const signature = payee ? JSON.stringify([checkIntakeItemId, speed, payee.key, amountCents]) : "";
   const continuing = !!signature && pendingSend.current?.signature === signature;
   const overAvailable = amountCents > availableCents && !continuing;
@@ -286,15 +304,22 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Speed</Label>
-            <Select value={speed} onValueChange={(v) => setSpeed(v as "standard" | "same_day")} disabled={send.isPending}>
+            <Select value={speed} onValueChange={(v) => { if (isSendSpeed(v)) setSpeed(v); }} disabled={send.isPending}>
               <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="standard">Next Day</SelectItem>
-                <SelectItem value="same_day">Same Day</SelectItem>
+                {allowedSpeeds.map((s) => (
+                  <SelectItem key={s} value={s}>{SEND_SPEED_LABELS[s]} (${SEND_SPEED_FEES[s].toFixed(2)})</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
         </div>
+        {speed === "standard" && (
+          <p className="text-[11px] text-muted-foreground">
+            {walletAvailable == null ? "Your balance could not be read, so only Standard is offered. " : "Your balance does not cover this payment, so only Standard is offered. "}
+            {STANDARD_SPEED_NOTE}
+          </p>
+        )}
         {overAvailable && amountCents > 0 && (
           <p className="text-[11px] text-destructive">You can send up to {money(availableCents)} from this check.</p>
         )}

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { sendErrorMessage } from "./vendorPayees.ts";
+import type { SendSpeed } from "./sendSpeeds.ts";
 
 /**
  * Sends from the Funds tab: the organization's balance pays stakeholders and the
@@ -58,7 +59,8 @@ export async function sendPayment(input: {
   tenantId: string;
   checkId: string;
   claimId?: string | null;
-  speed: "standard" | "same_day";
+  // Same Day and Next Day only when the balance covers the send; Standard otherwise (sendSpeeds.ts).
+  speed: SendSpeed;
   recipients: SendRecipient[];
   idempotencyKey: string;
 }): Promise<{ send: SendSummary; duplicate: boolean; message?: string }> {
@@ -82,7 +84,8 @@ export async function sendPayrollPayment(input: {
   stakeholderAccountId?: string | null;
   vendorTenantId?: string | null;
   amountCents: number;
-  speed: "standard" | "same_day";
+  // A payroll is Next Day or Same Day (the server reads an older screen's "standard" as Next Day).
+  speed: "next_day" | "same_day";
   memo?: string | null;
   idempotencyKey: string;
 }): Promise<{ send: SendSummary; duplicate: boolean; message?: string }> {

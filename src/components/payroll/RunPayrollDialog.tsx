@@ -38,8 +38,9 @@ type PayeeKind = "stakeholder" | "vendor";
 // shared with Revenue & Profit, which counts the fee of each paid run as an expense.
 const SPEED_FEES = PAYROLL_SPEED_FEES;
 const SPEED_LABELS = PAYROLL_SPEED_LABELS;
-// The Moov rail for each payroll speed: Next Day is the standard ACH credit.
-const SEND_SPEED: Record<Speed, "standard" | "same_day"> = { next_day: "standard", same_day: "same_day" };
+// The speed the send route records for each payroll speed (2026-12-17: Next Day is sent as "next_day", billed $0.75;
+// "standard" is a short wallet's Standard send, which payroll does not offer). Next Day rides the standard ACH credit.
+const SEND_SPEED: Record<Speed, "next_day" | "same_day"> = { next_day: "next_day", same_day: "same_day" };
 
 interface Props {
   open: boolean;

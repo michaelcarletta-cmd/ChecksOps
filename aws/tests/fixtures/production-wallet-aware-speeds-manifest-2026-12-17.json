@@ -1,0 +1,28 @@
+{
+  "workstream_id": "wallet-aware-payout-speeds",
+  "authorization": "Pending owner review (2026-12-17). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Wallet-aware payout speeds (owner 2026-12-17, planning only; owner \"If the system sees that the wallet has enough money can it show same day and next day disbursements but if it sees there is not enough money in wallet it shows standard disbursement?\", fees \"$1.00 / $0.75 / $0.50\", automatic payouts \"Same Day if funded\", then \"Include it, fold in (Recommended)\", \"Allow it (Recommended)\" and \"Approve lock update\"). REPLACE providers/production/moov-send.mjs e01a7033 -> b2fb86e4: a send accepts the speed 'standard' (ACH credit after the bank pull), 'next_day' or 'same_day'; next_day and same_day need the wallet to cover the whole send and otherwise answer 409 speed_needs_funded_wallet with nothing sent; a payroll send keeps its old behaviour ('standard' runs as next_day); the automatic payout job picks Same Day when the wallet covers the payout (Next Day where the recipient bank cannot take Same Day) and Standard when it does not. REPLACE tenant-billing-engine.mjs 5859fc13 -> 85ac7daa: the Standard disbursement fee (moov_standard, $0.50 per recipient) is billed only where SQL 198's tenant_maintenance_payments.standard_usage_cents column exists (a pg_attribute readiness check at run time; without it Standard sends are not billed and nothing else changes), as its own 'Standard disbursements' invoice line. It starts from the same live bytes the no additional-check charge API plan's row expected (5859fc13) and supersedes that plan's accepted bytes (ea380af7), which are main's bytes before this plan plus only this plan's edits; it keeps that row's SQL 154 hold exactly. REPLACE tenant-fee-invoice-email.mjs 21cd87fc -> ea2fcd35: the fee invoice email lists the 'Standard disbursements' line. No SQL 198 hold: no member reads SQL 198's columns at load time (the billing engine is readiness-gated), so SQL 198 is not a sql_prerequisites entry; SQL 198 goes through its own guarded staging and production path. The live bytes are the rows' expected live bytes as the plan records them, not re-read for this manifest: for moov-send.mjs the sixteenth production rebuild applied record, for tenant-fee-invoice-email.mjs the 2026-11-11 applied record. For tenant-billing-engine.mjs the eighth production rebuild section of ops/deployment-guard/lambda-rebuild-plan.json (apply 43606264549, VERIFIED) records 5859fc13 -> ea380af7 put live by a full-package rebuild, and the overlay row was not recorded after it: a read-only production inspect that reads ea380af7 stops with SOURCE_RECONCILIATION_REQUIRED, and the row then needs its own record change before any apply. No new import, no new member, no order change. The moov-production-send release lock tree_hash is re-derived (owner \"Approve lock update\"). No IAM, schedule, secret or configuration change. Not accepted on staging yet. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "providers/production/moov-send.mjs": {
+      "live_sha256": "e01a70336af3beb2c1e78634d8cac83181cffbaa91483b3a3aa91b070e24e421",
+      "accepted_sha256": "b2fb86e48fec0fc14f7452f52b9460cc606d4ddfc71ddd7e7ab51f35b26baa30",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json"
+    },
+    "tenant-billing-engine.mjs": {
+      "live_sha256": "5859fc13399bad9c8f603fee893819ca330f074e7e7c63773beda7899f59a4c8",
+      "accepted_sha256": "85ac7daa28ba2892bc8241ce509943717b3ce71c812b49a8a31af61332103bb3",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-second-mortgagee-fee-billing-engine-applied-manifest-2026-11-11.json",
+      "supersedes_unapplied_manifest": "aws/tests/fixtures/production-no-additional-check-api-manifest-2026-11-14.json"
+    },
+    "tenant-fee-invoice-email.mjs": {
+      "live_sha256": "21cd87fc142571b6c0d9f855e0586f3d6a160f7f47423f762210e90becab8d89",
+      "accepted_sha256": "ea2fcd35397ec447d96b606b2dc3877b57f4d86fd6d1c736100508f8a33537fb",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-second-mortgagee-fee-invoice-email-applied-manifest-2026-11-11.json"
+    }
+  }
+}

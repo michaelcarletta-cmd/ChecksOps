@@ -38,10 +38,11 @@ import {
   AUTO_PAYOUT_AUTHORITY_SQL,
   AUTO_PAYOUT_AUTOMATION_KIND,
   AUTO_PAYOUT_PLAN_WINDOW_SECONDS,
-  AUTO_PAYOUT_SPEED,
+  AUTO_PAYOUT_SPEEDS,
   READY_LEG_MAX_AGE_MS,
   SEND_KEY_PREFIX,
   autoPayoutSendBody,
+  autoPayoutSpeed,
   handleAutoPayoutMoovSend,
   isAutoPayoutAutomation,
   loadAutoPayoutAuthority,
@@ -492,8 +493,9 @@ test('a cleared, armed check is claimed, the claim is committed, then it is paid
       const row = rowOf(client, 1);
       assert.deepEqual(legs.map((t) => t.idempotency_key), [`send:${row.send_key}:0:wallet`, `send:${row.send_key}:1:wallet`], 'the send key is the payment\'s idempotency key');
       assert.deepEqual(posts.map((p) => p.headers['X-Idempotency-Key']), legs.map((t) => t.id));
+      // The wallet covers the payout, so Same Day; the second stakeholder's bank has no same-day credit, so Next Day.
       for (const t of legs) {
-        assert.deepEqual([t.environment, t.speed, t.check_id, t.created_by, t.leg_role, t.financial], [mode, AUTO_PAYOUT_SPEED, CHECK, MEMBER, 'send_wallet', '1'], mode);
+        assert.deepEqual([t.environment, t.speed, t.check_id, t.created_by, t.leg_role, t.financial], [mode, AUTO_PAYOUT_SPEEDS.fundedFallback, CHECK, MEMBER, 'send_wallet', '1'], mode);
         assert.deepEqual([t.provider_metadata.stepup_id, t.provider_metadata.automation, t.provider_metadata.recipient_kind], [STEPUP, AUTO_PAYOUT_AUTOMATION_KIND, 'stakeholder']);
       }
       // Finished through SQL 196, as the platform owner, after the legs.
@@ -700,8 +702,30 @@ test('a short wallet: the wallet pays what it has and the company bank the rest,
       ['pm-debit', 'pm-stk2-std', 3500],
     ]);
     assert.deepEqual(client.committed.transfers.map((t) => t.leg_role), ['send_wallet', 'send_wallet', 'send_bank']);
+    // The wallet does not cover the payout: Standard (owner 2026-12-17, "Same Day if funded").
+    assert.deepEqual([...new Set(client.committed.transfers.map((t) => t.speed))], [AUTO_PAYOUT_SPEEDS.short]);
     assert.equal(rowOf(client, 1).status, 'paid');
   });
+});
+
+test('a funded payout whose recipients all take same-day credits goes Same Day (owner 2026-12-17: "Same Day if funded")', async () => {
+  const extra = { paymentMethodType: 'ach-credit-same-day', paymentMethodID: 'pm-stk2-sd', bankAccount: { bankAccountID: 'stk2-bank' } };
+  METHODS['stk2-acct'].push(extra);
+  try {
+    await withEnv(PRODUCTION, async () => {
+      const client = fakeDb({ payouts: [payoutRow(1)] });
+      const moov = moovStub({ available: 6500 });
+      const { report } = await runJob(client, moov);
+      assert.equal(report.paid, 1, JSON.stringify(report));
+      assert.deepEqual(moov.posts().map((p) => [p.body.source.paymentMethodID, p.body.destination.paymentMethodID, p.body.amount.value]), [
+        ['pm-wallet', 'pm-stk-sd', 2500],
+        ['pm-wallet', 'pm-stk2-sd', 4000],
+      ]);
+      assert.deepEqual(client.committed.transfers.map((t) => [t.leg_role, t.speed]), [['send_wallet', 'same_day'], ['send_wallet', 'same_day']]);
+    });
+  } finally {
+    METHODS['stk2-acct'].splice(METHODS['stk2-acct'].indexOf(extra), 1);
+  }
 });
 
 test('partial and failed are recorded from the legs, with a reason code and no provider text', async () => {
@@ -825,6 +849,24 @@ test('the same send key never pays twice: a finished row is refused, a claimed o
   });
 });
 
+test('settle: a payment planned at Next Day or Same Day is continued at that speed, whatever the wallet holds now', async () => {
+  for (const speed of ['next_day', 'same_day']) {
+    await withEnv(PRODUCTION, async () => {
+      const row = claimedRow(1, AUTO_PAYOUT_SETTLE_MIN_AGE_SECONDS + 5);
+      const hash = requestHash(parseSendRequest({ ...autoPayoutSendBody(row), speed }));
+      const client = fakeDb({
+        payouts: [row],
+        transfers: [leg(row, 0, 0, 'submitted', 2500, { request_hash: hash, speed }), leg(row, 1, 1, 'ready', 4000, { request_hash: hash, speed })],
+      });
+      for (const t of client.committed.transfers) t.provider_metadata.request_hash = hash;
+      const moov = moovStub({ available: 0 });
+      await runJob(client, moov);
+      assert.deepEqual(moov.posts().map((p) => [p.body.destination.paymentMethodID, p.body.amount.value]), [['pm-stk2-std', 4000]], speed);
+      assert.deepEqual([rowOf(client, 1).status, client.committed.transfers.map((t) => t.speed)], ['paid', [speed, speed]], speed);
+    });
+  }
+});
+
 test('settle: a payment that ran out of time is continued with the same key; one that never planned is retried, then failed', async () => {
   await withEnv(PRODUCTION, async () => {
     // Two legs planned, the first accepted, the second still waiting.
@@ -909,7 +951,11 @@ test('a fresh claim that could not start for a reason that may pass is left clai
 
 test('the job-only authority: what stands in for the step-up, and everything that does not', async () => {
   assert.equal(AUTO_PAYOUT_ARM_TOTP_ACTION, CHECK_AUTO_PAYOUT_TOTP_ACTION);
-  assert.equal(AUTO_PAYOUT_SPEED, 'standard');
+  assert.deepEqual({ ...AUTO_PAYOUT_SPEEDS }, { funded: 'same_day', fundedFallback: 'next_day', short: 'standard' });
+  assert.equal(autoPayoutSpeed(6500, 6500), 'same_day');
+  assert.equal(autoPayoutSpeed(6501, 6500), 'standard');
+  assert.equal(autoPayoutSpeed(6500, 0), 'standard');
+  assert.equal(autoPayoutSpeed(0, 6500), 'standard');
   const good = { kind: AUTO_PAYOUT_AUTOMATION_KIND, tenantId: TENANT, checkId: CHECK, sendKey: id('5', 1) };
   assert.equal(isAutoPayoutAutomation(good), true);
   for (const bad of [null, undefined, true, 'auto_payout', [], {}, { ...good, kind: 'auto_deposit' }, { ...good, kind: undefined },

@@ -69,7 +69,7 @@ export function TenantUsageTracker() {
         .from("check_billing_events")
         .select("id, event_type, payment_transfer_id, claim_id, status")
         .eq("tenant_id", tenant!.id)
-        .in("event_type", ["moov_next_day", "moov_same_day", "moov_instant"])
+        .in("event_type", ["moov_next_day", "moov_same_day", "moov_standard", "moov_instant"])
         .neq("status", "voided")
         .gte("billed_at", monthStart)
         .lte("billed_at", monthEnd);
