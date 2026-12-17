@@ -769,7 +769,21 @@ const mainBytes = (name) => {
   const abs = path.join(REPO_ROOT, 'aws/functions/api', name);
   return fs.existsSync(abs) ? sha256(fs.readFileSync(abs)) : null;
 };
-const bedrockRemovalBefore = (name, onMain) => {
+// Invoices show the company, not Moov (2026-12-16, planning only): invoice-provider.mjs REPLACEs the bytes the twelfth staging
+// and production sections applied, so the resend email links to the company's own /invoice/<token> page. It is not an overlay
+// member; no rebuild section lists the new bytes yet. invoiceLinkBefore is a file's bytes before that plan (its live_sha256,
+// else main's). It is the newest plan, so bedrockRemovalBefore reads it back first.
+const INVOICE_LINK_MANIFEST = 'aws/tests/fixtures/invoice-branded-link-manifest-2026-12-16.json';
+const INVOICE_LINK = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, INVOICE_LINK_MANIFEST), 'utf8'));
+const invoiceLinkBefore = (name, onMain) => {
+  const entry = INVOICE_LINK.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the invoice branded link plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const bedrockRemovalBefore = (name, onMain0) => {
+  // (The invoice branded link plan, which came later, is read back first.)
+  const onMain = invoiceLinkBefore(name, onMain0);
   const entry = BEDROCK_REMOVAL.members[name];
   if (!entry) return onMain;
   if (entry.operation === 'remove') assert.equal(onMain, null, `${name}: the Bedrock removal plan removes it, so main does not have it`);
@@ -2978,7 +2992,8 @@ test('the staging history keeps the twelfth section (inspect 47203539094, apply 
   };
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    // (invoice-provider.mjs moved on with the invoice branded link plan, 2026-12-16, planning only: read through it.)
+    assert.equal(invoiceLinkBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
     assert.equal(CHANGED_SINCE_SECOND_REBUILD[name], 'changed', name);
     assert.ok(CHANGED_SINCE_FOURTH_PRODUCTION_REBUILD.has(name), name);

@@ -63,8 +63,8 @@ export function InvoicesTab() {
 
   const [customDomain, setCustomDomain] = useState<string | null>(null);
 
-  // Custom domain decides whether we can send a fully white-labeled invoice link.
-  // Without one we fall back to the provider-hosted (Moov-branded) payment link.
+  // With a custom domain the invoice link is on that domain; without one it is our own
+  // /invoice/<token> page, which shows the company's name, logo and colors.
   useEffect(() => {
     const loadDomain = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -171,12 +171,13 @@ export function InvoicesTab() {
   };
 
   const brandedInvoiceUrl = (inv: typeof rows[number]) => {
-    // No custom domain configured → use the provider-hosted payment link so the
-    // customer still gets a working (Moov-branded) checkout page.
-    if (!customDomain) return inv.payment_link_url || (inv.public_token ? `${window.location.origin}/invoice/${inv.public_token}` : "");
+    // Always our own invoice page (the company's name, logo and colors): on the custom domain
+    // when there is one, else on this app. Only an invoice without a page token falls back to
+    // the provider-hosted payment link.
     if (!inv.public_token) return inv.payment_link_url || "";
-    const host = customDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    return `https://${host}/invoice/${inv.public_token}`;
+    const host = (customDomain || "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    if (host) return `https://${host}/invoice/${inv.public_token}`;
+    return `${window.location.origin}/invoice/${inv.public_token}`;
   };
 
 

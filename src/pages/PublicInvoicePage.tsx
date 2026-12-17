@@ -286,7 +286,7 @@ export default function PublicInvoicePage() {
               <div className="border-t border-border/60 pt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Lock className="h-3.5 w-3.5" />
-                  Secure payment powered by Moov
+                  Secure payment to {tenant.name}
                 </div>
                 <Button
                   size="lg"
