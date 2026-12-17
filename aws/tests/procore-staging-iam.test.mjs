@@ -64,5 +64,11 @@ test('4 the runbook refuses if the policy exists, applies this file, reads it ba
   assert.ok(block.includes('--action-names secretsmanager:GetSecretValue --resource-arns "$APP"'));
   assert.ok(!block.includes('checksops-production'));
   assert.ok(RUNBOOK.includes(`aws iam delete-role-policy --role-name ${ROLE} --policy-name ProcoreStagingSecrets`));
-  assert.match(RUNBOOK, /\*\*Status:\*\* planned, not applied\./);
+});
+
+test('5 the runbook records the staging apply with its CloudTrail event and keeps production out', () => {
+  assert.match(RUNBOOK, /\*\*Status:\*\* applied in staging \(2026-12-17\)\./);
+  assert.ok(RUNBOOK.includes('event `3e1c270a-d51e-4ff1-a7a9-73b1eb096d84`'));
+  assert.ok(RUNBOOK.indexOf('**Applied (2026-12-17)') > RUNBOOK.indexOf('## Staging'));
+  assert.ok(!RUNBOOK.includes('## Production'));
 });
