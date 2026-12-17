@@ -50,7 +50,20 @@ step of its own, after this apply.
 SQL 196 counts as applied only while its table, policy and other four functions still match (staging pin
 `superseded_intended_sha256.sql196` `5c61ee6e1d54629d11fff8ed46a7115dec68a370b057a6ed8e05104ae306b419`).
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 89); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-17).** Run 50065737773 (main `f1571e4f`, after executor inspect run 50064232149, which read
+the live executor `NRWADmmGAclLNLu+95xyKFSum6ew+McnWHvgpsUZXj0=` without main's package (it adds only
+`sql/197_auto_payout_deposit_age_fallback.sql` and supersedes the three release-engine modules, no collisions), and
+executor deploy run 50064872613, which left it at `EUf31SYnFR5SPwTU5LrEHpqcq5HKQn/PaF8ouyPG4fs=`, under the owner's
+"Merge both when green and deploy to staging"): `already_applied` false, `precondition_failures` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{"sql196": true}`, SQL 196's `aws_auto_payouts_claim` in place (state
+`different` from SQL 197's). Live `115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa`, equal to the
+derived pre-state (below); intended `03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b`. Recorded in the
+staging pin (`expected_live_definition_sha256`, `execute: true`, wave 89) under the owner's "Merge both when green and
+deploy to staging" (recorded with wave 89 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate
+run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production
+has not been read for SQL 197.
 
 ## Fingerprint
 
