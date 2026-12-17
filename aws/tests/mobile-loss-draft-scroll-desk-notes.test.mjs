@@ -138,10 +138,13 @@ test('shipping card: one compact line, address truncated, Copy as an icon, full 
   assert.match(card, /Print label/);
 });
 
-test('check thread: a Desk message from someone else is a compact note row, other messages are unchanged', () => {
+test('check thread: a Desk message from someone else is a compact note row, other messages are chat bubbles', () => {
   const thread = read('src/components/check-messages/CheckMessageThread.tsx');
   assert.match(thread, /if \(!isMe && isMortgageDeskThreadMessage\(m\.body\)\) \{[\s\S]*?<MortgageDeskNoteRow/);
-  assert.match(thread, /max-w-\[80%\] rounded-lg px-3 py-2 text-sm/, 'ordinary bubbles unchanged');
+  // Ordinary messages are Apple Messages style bubbles (owner 2026-12-17): yours blue, others gray.
+  assert.match(thread, /rounded-2xl px-3\.5 py-2 text-sm shadow-sm/);
+  assert.match(thread, /"rounded-br-md bg-\[#0A84FF\] text-white \[\.light_&\]:bg-\[#007AFF\]"/);
+  assert.match(thread, /"rounded-bl-md bg-\[#26262A\] text-white \[\.light_&\]:bg-\[#E9E9EB\] \[\.light_&\]:text-black"/);
 });
 
 test('loss draft panel uses the compact returned banner', () => {
