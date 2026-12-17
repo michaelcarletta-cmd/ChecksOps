@@ -406,13 +406,51 @@ const autoDepositJobSuperseded = (name) => {
   const entry = AUTO_DEPOSIT_JOB.members[name];
   return entry.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
+// Wallet-aware payout speeds (2026-12-17, planning only): providers/production/moov-send.mjs and tenant-fee-invoice-email.mjs
+// REPLACE the bytes their rows accepted (applied records: the sixteenth production section's for moov-send.mjs, the 2026-11-11
+// record's for the invoice email); tenant-billing-engine.mjs REPLACEs the same live bytes the no additional-check charge API
+// plan's row expected, superseding that plan's accepted bytes (ea380af7, which the eighth sections put live by rebuild). No
+// section lists the new bytes; the sections keep the hashes they recorded as evidence. walletSpeedsBefore is a file's bytes
+// before that plan (the superseded plan's accepted bytes, else its live_sha256, when main's are this plan's);
+// walletSpeedsRowPre reads such a row as it stood before that plan (the superseded plan's row, else the row its previous
+// manifest records). It is the newest layer, so it is read back first: sweepSaveBefore and sweepRecordRowPre apply it.
+const WALLET_SPEEDS_MANIFEST = 'aws/tests/fixtures/production-wallet-aware-speeds-manifest-2026-12-17.json';
+const WALLET_SPEEDS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, WALLET_SPEEDS_MANIFEST), 'utf8'));
+const walletSpeedsSuperseded = (name) => {
+  const entry = WALLET_SPEEDS.members[name];
+  return entry?.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
+};
+const walletSpeedsBefore = (name, onMain) => {
+  const entry = WALLET_SPEEDS.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the wallet-aware payout speeds plan's accepted bytes`);
+  return walletSpeedsSuperseded(name)?.accepted_sha256 ?? entry.live_sha256;
+};
+const walletSpeedsRowPre = (row) => {
+  if (!row || row.manifest !== WALLET_SPEEDS_MANIFEST) return row;
+  const found = Object.entries(WALLET_SPEEDS.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a wallet-aware payout speeds row names its manifest entry');
+  const [name, entry] = found;
+  const superseded = walletSpeedsSuperseded(name);
+  if (superseded) {
+    assert.equal(superseded.live_sha256, entry.live_sha256, name);
+    return { ...row, accepted_sha256: superseded.accepted_sha256, expected_live_sha256: superseded.live_sha256, manifest: entry.supersedes_unapplied_manifest };
+  }
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
 // Production record (2026-12-16): the automatic payout sweep save, providers/parity/moov-onboard.mjs (production overlay run
 // 49867491435) and providers.mjs (run 49867840925), VERIFIED; each row now expects the applied bytes and names the applied
 // record. sweepRecordRowPre reads such a row as planned (the planning manifest, expecting its live bytes). It is the newest
-// layer, so it is read back first: rebuild17RecordRowPre applies it.
+// layer but the wallet-aware payout speeds plan's (sweepRecordRowPre applies walletSpeedsRowPre first), so it is read back
+// first: rebuild17RecordRowPre applies it.
 const SWEEP_APPLIED_MANIFEST = 'aws/tests/fixtures/production-moov-sweep-save-applied-manifest-2026-12-16.json';
 const SWEEP_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SWEEP_APPLIED_MANIFEST), 'utf8'));
-const sweepRecordRowPre = (row) => {
+const sweepRecordRowPre = (row0) => {
+  // (The wallet-aware payout speeds plan, which came later, is read back first.)
+  const row = walletSpeedsRowPre(row0);
   if (!row || row.manifest !== SWEEP_APPLIED_MANIFEST) return row;
   const found = Object.entries(SWEEP_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a sweep save applied row names its applied record entry');
@@ -446,7 +484,9 @@ const rebuild17RecordRowPre = (row0) => {
 // sweepSaveRowPre applies rebuild17RecordRowPre first.) stampGrowBefore and stampGrowRowPre apply it.
 const SWEEP_SAVE_MANIFEST = 'aws/tests/fixtures/production-moov-sweep-save-manifest-2026-12-16.json';
 const SWEEP_SAVE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SWEEP_SAVE_MANIFEST), 'utf8'));
-const sweepSaveBefore = (name, onMain) => {
+const sweepSaveBefore = (name, onMain0) => {
+  // (The wallet-aware payout speeds plan, which came later, is read back first.)
+  const onMain = walletSpeedsBefore(name, onMain0);
   const entry = SWEEP_SAVE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -775,7 +815,9 @@ const mainBytes = (name) => {
 // that plan (its live_sha256, else main's). It is the newest plan, so bedrockRemovalBefore reads it back first.
 const INVOICE_LINK_MANIFEST = 'aws/tests/fixtures/invoice-branded-link-manifest-2026-12-16.json';
 const INVOICE_LINK = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, INVOICE_LINK_MANIFEST), 'utf8'));
-const invoiceLinkBefore = (name, onMain) => {
+const invoiceLinkBefore = (name, onMain0) => {
+  // (The wallet-aware payout speeds plan, 2026-12-17, which came later and moved three overlay members on, is read back first.)
+  const onMain = walletSpeedsBefore(name, onMain0);
   const entry = INVOICE_LINK.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the invoice branded link plan's accepted bytes`);
@@ -1769,7 +1811,10 @@ test('the production history keeps the fourth rebuild (inspect 41463084601, appl
   // Where the production overlay plan has a row, the live bytes are that row's expected_live. (check-endorsement.mjs
   // was the exception until 2026-11-18: production ran 85f4bec4 before this rebuild, main's bytes at the third rebuild's
   // commit, while the row recorded 7c6ae301. The contractor payee plan moved the row on: it is listed as changed since.)
+  // (Read as the plan stood before the wallet-aware payout speeds plan, 2026-12-17, planning only, which moved three rows on:
+  // walletSpeedsRowPre; main's bytes are read before it the same way, through ownFiKeyBefore's chain.)
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  for (const name of Object.keys(overlay.members)) overlay.members[name] = walletSpeedsRowPre(overlay.members[name]);
   for (const [name, entry] of Object.entries(section.members)) {
     // The production record of 2026-11-11 (tenant-billing-engine.mjs, tenant-billing-handlers.mjs and two other members
     // applied, VERIFIED) moved those rows to their applied records; the checks below read each row as it stood before
@@ -2625,7 +2670,8 @@ test('the staging history keeps the eighth section (inspect 43602853354, apply 4
   };
   for (const [name, [live, accepted]] of Object.entries(INSPECTED)) {
     assert.equal(section.members[name].accepted_sha256, accepted, name);
-    assert.equal(sha256(fs.readFileSync(path.join(apiRoot, name))), accepted, name);
+    // (Main's bytes before the wallet-aware payout speeds plan, 2026-12-17, planning only, which moved the engine on.)
+    assert.equal(walletSpeedsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), accepted, name);
     assert.equal(section.members[name].live_sha256, live, name);
   }
   // The live accrual is the bytes the fifth section accepted and put live (main has changed it since, listed).
@@ -3993,7 +4039,8 @@ test('the staging history keeps the twenty-seventh section (inspect 49648041013,
   assert.equal(overlayPlan.members['providers/production/moov-send.mjs'].operation, 'replace');
   // (Read before the sixteenth production rebuild record, 2026-12-16, which put these bytes live: rebuild16RecordRowPre.)
   assert.equal(rebuild16RecordRowPre(overlayPlan.members['providers/production/moov-send.mjs']).manifest, AUTO_PAYOUT_JOB_MANIFEST);
-  assert.equal(overlayPlan.members['providers/production/moov-send.mjs'].accepted_sha256, section.members['providers/production/moov-send.mjs'].accepted_sha256);
+  // (And before the wallet-aware payout speeds plan, 2026-12-17, planning only, which moved the row on: walletSpeedsRowPre.)
+  assert.equal(walletSpeedsRowPre(overlayPlan.members['providers/production/moov-send.mjs']).accepted_sha256, section.members['providers/production/moov-send.mjs'].accepted_sha256);
   for (const name of ['index.mjs', ADDED]) {
     assert.ok(!overlayPlan.order.includes(name), name);
     assert.equal(overlayPlan.members[name], undefined, name);
@@ -5598,7 +5645,8 @@ test('the production history keeps the eighth section (inspect 43604759009, appl
   // Same difference as staging's eighth section; accepted is main's bytes.
   assert.deepEqual(section.members, staging.members);
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  for (const name of CHANGED) assert.equal(section.members[name].accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
+  // (Main's bytes before the wallet-aware payout speeds plan, 2026-12-17, planning only, which moved the engine on.)
+  for (const name of CHANGED) assert.equal(section.members[name].accepted_sha256, walletSpeedsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), name);
   // The live accrual is the bytes the fifth production section accepted and put live; the live engine is the bytes the
   // no additional-check manifest records live, and the section accepts the bytes it plans.
   assert.equal(section.members['mortgage-ops-usage.mjs'].live_sha256, fifth.members['mortgage-ops-usage.mjs'].accepted_sha256);
@@ -7060,8 +7108,9 @@ test('vendor payments API (2026-11-13): its three REPLACEs went through the prod
     if (companyTypeEntry) assert.equal(companyTypeEntry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), `${name}: main's bytes are the company type plan's accepted bytes`);
     // (For moov-send.mjs, until the automatic payout job plan, 2026-12-15, planning only, moved it on: the applied bytes
     // that plan starts from.)
+    // (And main's bytes read before the wallet-aware payout speeds plan, 2026-12-17, planning only, which moved it on again.)
     const payoutJobEntry = AUTO_PAYOUT_JOB.members[name];
-    if (payoutJobEntry) assert.equal(payoutJobEntry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), `${name}: main's bytes are the automatic payout job plan's accepted bytes`);
+    if (payoutJobEntry) assert.equal(payoutJobEntry.accepted_sha256, walletSpeedsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), `${name}: main's bytes are the automatic payout job plan's accepted bytes`);
     assert.equal(deskMonitoring[name]?.live_sha256 ?? relinkEntry?.live_sha256 ?? companyTypeEntry?.live_sha256 ?? payoutJobEntry?.live_sha256 ?? sha256(fs.readFileSync(path.join(apiRoot, name))), entry.accepted_sha256, name);
     assert.equal(entry.operation, 'replace', name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
