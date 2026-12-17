@@ -1,5 +1,9 @@
 # Scheduled Check Alt status check (production)
 
+Status, 2026-12-17 (production): created and switched on. Create run 49969212176 made the stack
+(`CREATE_COMPLETE`, schedule `ENABLED`, `rate(30 minutes)`); see **Record** at the end of this
+runbook. No production deposit had been seen reaching cleared through it when it was recorded.
+
 Every 30 minutes, EventBridge Scheduler invokes `checksops-production-prep-api`
 directly with job `checkalt-poll-deposits`. The job refreshes every non-final
 Check Alt deposit (`pending_approval`, `submitted`; `CHECKALT_STATUS_REFRESH_STATUSES`)
@@ -64,7 +68,9 @@ refreshed in its own savepoint.
    only to `scheduler.amazonaws.com`) or this schedule
    (`schedule/default/checksops-production-checkalt-status-reconcile`). There is
    no delete right. Until they are attached, inspect fails with
-   `AccessDenied` and nothing changes. This is the single remaining manual step.
+   `AccessDenied` and nothing changes. Done 2026-12-17: the statements are
+   attached as the customer-managed policy
+   `ChecksOpsProductionCheckAltStatusScheduleDeploy` (see **Record**).
    After the create, the create-only statements
    (`CreateExactCheckAltStatusScheduleStack`,
    `CreateExactCheckAltStatusScheduleRole`) can be detached again; pause and
@@ -133,3 +139,50 @@ parameters keep their previous values), and verify requires that nothing else
 moved. To remove the schedule, delete the stack; the workflow cannot do that
 (no delete right), so it is a separate operator step. Each of these is a
 production change and needs the owner's approval of that run.
+
+## Record
+
+**Production: created and switched on, 2026-12-17.** Steps 1 to 5 are done. No production
+deposit had been seen reaching cleared through the job when this was recorded.
+
+- **Lambda members (steps 1 and 2).** Staging acceptance for the create is the staging full-package
+  rebuild run https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49846230950, which has
+  these members live in staging.
+- **Poll Now (step 3), 2026-12-17.** The owner pressed Poll Now in production before the create. It
+  logged one `checkalt_reconcile_unresolved` for the one waiting deposit: the item lookup returned
+  404, the history returned 200 with 65 rows, of which the capped 50 were read, with 0 matches.
+  Check Alt's history rows carry no `depositDate` field. The deposit id is committed nowhere.
+- **IAM (the one-time prerequisite of step 4), done 2026-12-17.** On the owner's words
+  "Yes, add the permissions", the customer-managed policy
+  `arn:aws:iam::806168576068:policy/ChecksOpsProductionCheckAltStatusScheduleDeploy` (version v1)
+  was created with exactly the eight statements `InspectExactCheckAltStatusScheduleStack`,
+  `CreateExactCheckAltStatusScheduleStack`, `UpdateExactCheckAltStatusScheduleStack`,
+  `InspectExactCheckAltStatusScheduleRole`, `CreateExactCheckAltStatusScheduleRole`,
+  `PassCheckAltStatusScheduleRoleToSchedulerOnly`, `InspectExactCheckAltStatusSchedule` and
+  `CreateUpdateExactCheckAltStatusSchedule`, copied from
+  `aws/production-lambda-overlay/policies/permissions-policy.json` on main `67c35fa2`, and attached to
+  `ChecksOpsGitHubProductionLambdaOverlay` (the role now holds six managed policies). The compact JSON
+  of that document (`{Version, Statement}` with the eight statements in file order) has sha256
+  `f0ebfa5ef291ed6448b2032091c2b4c7318bf9c8c1a7057a8e7121f1fc84d790`, re-derived from the file. The
+  create-only statements have not been detached.
+- **Inspect (step 4a).** Run 49968483376, before the policy, failed with `AccessDenied` on
+  `cloudformation:DescribeStacks`; nothing changed. Run 49968829027, after it, read `ABSENT`,
+  snapshot `e0a8ad07e3a3371fe6d0e103dfb4a29cc4050a3caeaffad8feecf28f114df9a9`, template
+  `4db5dd4f1e9abf120db92dedb8e3213ddc4960a21bb96d5aa6c19d3a478a5845`.
+- **Create (step 4b), 2026-12-17.** Run 49969212176 on main
+  `67c35fa296f9ac7b4d0ca4dd86d155844b97000d`, `mode: create`, the owner's words
+  `CREATE CHECKALT STATUS SCHEDULE IN PRODUCTION`, staging acceptance run 49846230950, actor the
+  platform-owner `application_user_id` (given for the run and committed nowhere). It took the
+  `production-checkalt-status-schedule` lease (workstream
+  `github-production-checkalt-schedule-49969212176`, acquired 03:38:09 UTC), issued the KMS-signed
+  receipt, and the writer reported `CREATE_COMPLETE`, schedule `ENABLED`, before fingerprint
+  `e0a8ad07e3a3371fe6d0e103dfb4a29cc4050a3caeaffad8feecf28f114df9a9`, after fingerprint
+  `99d2ad8b1d72dcba2d4089365b2c7d2c3a973ac44aed58d4e9e1b743e0bb08d2`.
+- **Verify (step 5).** The workflow's verify read `VERIFIED`: stack `CREATE_COMPLETE` from the pinned
+  template, schedule `ENABLED`, the given actor, snapshot `99d2ad8b…`. A read-back afterwards found
+  schedule `checksops-production-checkalt-status-reconcile` `ENABLED`, `rate(30 minutes)`, target
+  `checksops-production-prep-api`, input job `checkalt-poll-deposits`, and stack
+  `checksops-production-checkalt-status-schedule` `CREATE_COMPLETE`.
+- **Not verified.** The log of the first scheduled run was not read when this was recorded, so the
+  by-hand checks of step 5 (`last_polled_at` moving, no `/deposit/process` or `/deposit/approve`
+  call) are not yet observed. No production deposit has been seen reaching cleared.

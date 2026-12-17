@@ -193,10 +193,11 @@ through `guarded-production-checkalt-schedule.yml`: `inspect` is read-only; `cre
 stack, role and schedule absent and `CREATE CHECKALT STATUS SCHEDULE IN PRODUCTION`; `set-state`
 needs `PAUSE ...` or `RESUME CHECKALT STATUS SCHEDULE IN PRODUCTION`. Both take the
 `production-checkalt-status-schedule` lease and a KMS-signed `cloudformation` receipt that binds the
-whole snapshot and the actor id or target state; the writer never retries or deletes. The deploy
-role has no CloudFormation, IAM or Scheduler rights until an operator attaches the scoped
-statements in `aws/production-lambda-overlay/policies/permissions-policy.json` once (owner-approved,
-manual). Runbook: `ops/checkalt-status-reconcile-schedule.md`.
+whole snapshot and the actor id or target state; the writer never retries or deletes. The scoped
+statements in `aws/production-lambda-overlay/policies/permissions-policy.json` were attached to the
+deploy role once (owner-approved, manual, 2026-12-17, policy
+`ChecksOpsProductionCheckAltStatusScheduleDeploy`), and create run 49969212176 made the stack
+(`VERIFIED`, schedule `ENABLED`). Runbook: `ops/checkalt-status-reconcile-schedule.md`.
 
 The production stack `checksops-production-push-send-schedule` (the once-a-minute phone
 notification sender, job `push-send`; template `aws/production/push-send-schedule.yaml`, sha256
