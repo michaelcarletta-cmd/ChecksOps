@@ -17470,7 +17470,8 @@ test('Automatic payout sweep save (owner 2026-12-16, planning only): providers.m
 
 test('Production record (2026-12-16): the seventeenth production rebuild (run 49855695519, VERIFIED) put main\'s accepted bytes live for the endorsement stamp grows the box REPLACE row; the row expects the applied bytes and names the applied record', async () => {
   const record = REBUILD17_APPLIED;
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // (The seventeenth production section is history[16] since the eighteenth, inspect 49966420626.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[16];
   const MEMBER = ENDORSEMENT_MEMBER;
   assert.equal(record.workstream_id, 'production-seventeenth-rebuild-applied');
   assert.equal(record.deploy_authorized, false);
