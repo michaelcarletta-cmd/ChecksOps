@@ -565,7 +565,7 @@ test('the workflow: its own role, the exact phrases, safety tests, and a public 
   assert.ok(workflow.includes(APPROVAL_PHRASES.rollback));
   assert.ok(workflow.includes('aws/tests/github-staging-procore-panel-frame.test.mjs'));
   assert.ok(workflow.includes('scan-bypass.mjs'));
-  assert.ok(workflow.includes('https://staging.checksops.com/integrations/procore/panel'));
+  assert.match(workflow, /curl [^\n]*"https:\/\/staging\.checksops\.com\/integrations\/procore\/panel\?procore_company_id=/);
   assert.ok(workflow.includes("frame-ancestors 'self' https://\\*.procore.com") || workflow.includes("frame-ancestors 'self' https://*.procore.com"));
   assert.equal(/E1B0ZWWO5559U5|checksops\.com\/integrations|production-procore/.test(workflow.replace(/staging\.checksops\.com/g, '')), false);
 });
