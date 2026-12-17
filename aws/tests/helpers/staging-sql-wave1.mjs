@@ -525,6 +525,11 @@ export const STAGING_WAVE1 = Object.freeze({
   // prerequisites_missing [], predecessors { sql97: true, sql106: true, sql197: true }. Equal to the derived pre-state
   // (SQL 197's claim in place, everything else of SQL 199 absent).
   sql199: Object.freeze({ wave: 91, approved: '2026-12-17', run: '50132009682', live: '0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094' }),
+  // Wave 92 (owner approved 2026-12-17: "start SQL 200 staging", "Yes" to merging PR 2550, "Yes approved" to the executor
+  // deploy, then the staging pin PR): SQL 200, the Procore project links. Read at main 4600d82f after executor inspect run
+  // 50168702706 and deploy run 50169799650: already_applied false, precondition_failures [], prerequisites_missing [],
+  // predecessors {}. Equal to the derived absent pre-state (releaseStateHash('sql200', {})).
+  sql200: Object.freeze({ wave: 92, approved: '2026-12-17', run: '50170581991', live: '59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -536,7 +541,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-91 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-92 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */

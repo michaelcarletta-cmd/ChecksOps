@@ -4894,8 +4894,9 @@ export const AUTHORIZED_SQL199_WALLET_TOPUP = Object.freeze({
 // procore_project_links (which ChecksOps claim or cash job a Procore project goes with; RLS on, one SELECT policy, SELECT
 // only for checksops and authenticated), and two new functions, aws_procore_project_link_set(uuid, bigint, bigint, uuid,
 // uuid, uuid) and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) (checksops only; the caller is the member
-// and can write the tenant). No predecessor; supersedes nothing (release-sql-specs.mjs). Pending until a reviewed pin
-// change records a staging read-live (ops/production-sql-200-apply.md).
+// and can write the tenant). No predecessor; supersedes nothing (release-sql-specs.mjs). Staging apply authorized
+// (wave 92) from staging read-live run 50170581991: everything of SQL 200 absent, equal to the derived pre-state
+// (ops/production-sql-200-apply.md).
 export const AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS = Object.freeze({
   key: 'sql200',
   filename: 'aws/workflows/sql/200_procore_project_links.sql',
@@ -4903,9 +4904,12 @@ export const AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '5a9be1373b4b140ec8b7c76a3678018ee06e068f',
   source_sha256: 'aeeff444447fc282322be95093cdb76a66713ed22f273b2eac40ef991cfd8f19',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-17: staging apply (wave 92) from staging read-live run 50170581991',
+  execute: true,
+  // Staging read-live run 50170581991 (main 4600d82f, executor deploy run 50169799650 after inspect run 50168702706):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors {}, successors_applied [].
+  // Equal to the derived pre-state (the table, its policy and both functions absent).
+  expected_live_definition_sha256: '59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7',
   // Code-derived: releaseIntendedHash('sql200', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857',
   // The two functions the file creates.
