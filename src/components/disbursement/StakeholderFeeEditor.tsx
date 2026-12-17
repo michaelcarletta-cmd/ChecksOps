@@ -66,8 +66,8 @@ export function StakeholderFeeEditor({
       <PopoverTrigger asChild>
         <Button
           size="sm"
-          variant={fee ? "secondary" : "ghost"}
-          className="h-6 text-[10px] px-2"
+          variant={fee ? "secondary" : "outline"}
+          className="h-8 rounded-full px-3 text-xs"
           title={`The fee ${name} receives from this check; it pre-fills their payout`}
         >
           <Percent className="h-3 w-3 mr-1" />
