@@ -9088,9 +9088,11 @@ test('Money-write flag (finding 14 step 1, 2026-10-31): ADD money-write-flag.mjs
   // (Later importers: the transfer to bank ADDs, 2026-11-13, the Delete Check keep-charges REPLACE of workflow.mjs,
   // 2026-11-16, and the ACH authorization route ADD (2026-11-19, planning only), which set the flag themselves; checked in
   // their own tests; and the automatic payout sweep save REPLACE of providers/parity/moov-onboard.mjs, 2026-12-16, planning
-  // only, whose production sweep save sets the flag itself, checked in money-write-flag.test.mjs.)
+  // only, whose production sweep save sets the flag itself, checked in money-write-flag.test.mjs; and the wallet top-up
+  // REPLACE of providers/production/moov-wallet-fund.mjs, 2026-12-17, planning only, whose sandbox funding sets the flag
+  // itself, checked in money-write-flag.test.mjs.)
   for (const name of PLAN.order) {
-    if (localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD)) assert.ok(REPLACES.includes(name) || T2B_ADDS.includes(name) || ACH_ADDS.includes(name) || name === 'workflow.mjs' || SWEEP_SAVE.members[name]?.operation === 'replace', name);
+    if (localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD)) assert.ok(REPLACES.includes(name) || T2B_ADDS.includes(name) || ACH_ADDS.includes(name) || name === 'workflow.mjs' || SWEEP_SAVE.members[name]?.operation === 'replace' || WALLET_TOPUP.members[name]?.operation === 'replace', name);
   }
   assert.ok(WORKFLOW.includes(`          - ${ADD}\n          - providers/production/moov-wallet-sync.mjs\n`));
   // The non-member writers that changed reach a function only with a rebuilt ZIP.

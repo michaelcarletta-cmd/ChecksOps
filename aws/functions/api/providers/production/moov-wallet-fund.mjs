@@ -545,7 +545,11 @@ export async function handleWalletTopupMoovFund({ client, mapping, environment, 
     return { ...fail(authority.error, 403, { message: 'This wallet top-up is not authorized. Nothing was sent.' }), ...meta };
   }
   const { walletFund } = await import('../parity/moov-money.mjs');
+  const { setMoneyWriteFlag } = await import('../../money-write-flag.mjs');
   try {
+    // The parity funding writes money tables: the same server-only flag the parity dispatch sets, after the
+    // authority check and before walletFund.run.
+    await setMoneyWriteFlag(client);
     const result = await withMoovContext({ ...ctx.moovContext, fetchImpl }, () => walletFund.run({
       client,
       mapping,
