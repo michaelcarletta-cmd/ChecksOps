@@ -21,6 +21,12 @@ import {
   useAutoFunding,
   type FundingStrategy,
 } from "@/hooks/useAutoFunding";
+import { useSweepConfig } from "@/hooks/useSweepConfig";
+import { createSweep, disableSweep, updateSweep } from "@/lib/payments/sweeps";
+import {
+  autoFundingSweepBlockedMessage,
+  planAutoFundingSweep,
+} from "@/lib/payments/autoFundingSweep";
 
 const money = (cents: number) =>
   (Number(cents || 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -37,7 +43,7 @@ const STRATEGY_LABEL: Record<FundingStrategy, string> = {
 const STRATEGY_HINT: Record<FundingStrategy, string> = {
   payment_shortage: "Pulls only the amount an approved payment is short by.",
   target_balance:
-    "ChecksOps watches your balance and pulls authorized funds to keep it at your target.",
+    "Moov keeps your wallet at your target each banking day: it pulls from your bank when you are below it and sends anything above it to your bank.",
   manual: "Nothing is pulled automatically — you start each transfer yourself.",
 };
 
@@ -73,6 +79,7 @@ export function WalletBalanceStats() {
 /** Automatic funding controls: on/off, bank, strategy, limits and history. */
 export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
   const { settings, requests, banks, saveSettings, cancelFunding } = useAutoFunding();
+  const sweep = useSweepConfig("operating");
   const { toast } = useToast();
 
   const s = settings.data;
@@ -99,12 +106,80 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     ["failed", "returned", "action_required"].includes(r.status),
   );
 
+  /**
+   * Make the company's Moov sweep match the saved settings (owner, 2026-12-17). Returns what to
+   * tell the person; the ChecksOps settings are already saved when this runs.
+   */
+  async function syncMoovSweep(next: {
+    auto_funding_enabled: boolean;
+    funding_strategy: FundingStrategy;
+    target_wallet_balance_cents: number;
+  }): Promise<{ ok: boolean; message: string | null }> {
+    if (!sweep.tenantId || !sweep.enabled) return { ok: true, message: null };
+    let snapshot;
+    try {
+      // A fresh read, so a sweep made or changed in Moov is seen before anything is written.
+      snapshot = await sweep.refresh.mutateAsync();
+    } catch (e) {
+      return { ok: false, message: autoFundingSweepBlockedMessage("provider_unavailable") };
+    }
+    const step = planAutoFundingSweep({
+      autoFundingEnabled: next.auto_funding_enabled,
+      strategy: next.funding_strategy,
+      targetCents: next.target_wallet_balance_cents,
+      sweep: snapshot?.sweep_config ?? null,
+      availablePushRails: snapshot?.available_push_rails ?? [],
+      providerUnavailable: Boolean(snapshot?.provider_unavailable || snapshot?.stale),
+    });
+    if (step.kind === "blocked") return { ok: false, message: autoFundingSweepBlockedMessage(step.reason) };
+    if (step.kind === "none") return { ok: true, message: null };
+    try {
+      if (step.kind === "disable") {
+        await disableSweep(sweep.tenantId, "operating", step.sweepConfigId);
+      } else {
+        const input = {
+          tenantId: sweep.tenantId,
+          walletType: "operating",
+          pushRail: step.pushRail,
+          minimumBalanceCents: step.minimumBalanceCents,
+          status: "enabled" as const,
+        };
+        if (step.kind === "create") await createSweep(input);
+        else await updateSweep(input);
+      }
+    } catch (e) {
+      return { ok: false, message: `Saved in ChecksOps, but Moov did not accept the change: ${(e as Error).message}` };
+    } finally {
+      sweep.refresh.mutate();
+    }
+    return {
+      ok: true,
+      message: step.kind === "disable"
+        ? "Moov sweep turned off."
+        : `Moov now keeps your wallet at ${money(step.minimumBalanceCents)} and sends anything above it to your bank each banking day.`,
+    };
+  }
+
   async function persist(patch: Record<string, unknown>) {
     try {
       await saveSettings.mutateAsync(patch as any);
-      toast({ title: "Automatic funding updated" });
     } catch (e) {
       toast({ title: "Could not save", description: (e as Error).message, variant: "destructive" });
+      return;
+    }
+    const moov = await syncMoovSweep({
+      auto_funding_enabled: "auto_funding_enabled" in patch
+        ? Boolean(patch.auto_funding_enabled)
+        : Boolean(s?.auto_funding_enabled),
+      funding_strategy: (patch.funding_strategy as FundingStrategy | undefined) ?? s?.funding_strategy ?? strategy,
+      target_wallet_balance_cents: typeof patch.target_wallet_balance_cents === "number"
+        ? patch.target_wallet_balance_cents
+        : s?.target_wallet_balance_cents ?? toCents(target),
+    });
+    if (moov.ok) {
+      toast({ title: "Automatic funding updated", description: moov.message ?? undefined });
+    } else {
+      toast({ title: "Moov was not updated", description: moov.message ?? undefined, variant: "destructive" });
     }
   }
 
@@ -162,6 +237,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
           <p className="mt-0.5 text-xs text-muted-foreground">
             Top your wallet up from your own bank account when an approved payment is short.
           </p>
+          <MoovSweepLine sweep={sweep} />
           {authorized && (
             <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
@@ -248,6 +324,9 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
 
       <div className="space-y-3">
         <SettingsHeading icon={<Gauge className="h-3.5 w-3.5" />} label="Limits" />
+        <p className="text-xs text-muted-foreground">
+          The transfer limits are ChecksOps only. The Moov sweep does not use them.
+        </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {strategy === "target_balance" && (
             <div className="space-y-1.5">
@@ -397,4 +476,16 @@ function Stat({
       </p>
     </div>
   );
+}
+
+/** What the company's Moov sweep is set to right now, read from Moov. */
+function MoovSweepLine({ sweep }: { sweep: ReturnType<typeof useSweepConfig> }) {
+  if (!sweep.enabled) return null;
+  let text: string;
+  if (sweep.isLoading) text = "Moov sweep: checking…";
+  else if (sweep.error || sweep.snapshot?.provider_unavailable) text = "Moov sweep: could not be read right now.";
+  else if (!sweep.config?.provider_sweep_config_id) text = "Moov sweep: not set up.";
+  else if (String(sweep.config.status).toLowerCase() !== "enabled") text = "Moov sweep: off.";
+  else text = `Moov sweep: on, keeps ${money(sweep.config.minimum_balance_cents)} and sends anything above it to your bank each banking day.`;
+  return <p className="mt-1 break-words text-[11px] text-muted-foreground">{text}</p>;
 }
