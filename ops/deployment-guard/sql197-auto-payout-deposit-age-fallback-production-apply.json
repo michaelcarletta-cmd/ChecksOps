@@ -1,8 +1,8 @@
 {
   "id": "sql197-auto-payout-deposit-age-fallback-production-apply",
   "migration": "sql197",
-  "authorization": "Owner approved 2026-12-17 (the owner's words: \"Merge both when green and deploy to staging\", covering the SQL 197 staging pin PR and its staging apply, and, approving the production inspect and this pin change, \"Start the production steps\", none of them the run-time words for a production apply run): production apply of SQL 197 after the staging apply below (production 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa -> 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-17; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 197 production pin change in the words recorded before (\"Merge both when green and deploy to staging\", covering the SQL 197 staging pin PR and its staging apply, and, approving the production inspect and this pin change, \"Start the production steps\") on the staging apply run 50075611160 (115dea5a -> 03235521); the change merged as #2539 (main b69e611a) and the one apply run recorded in applied (workstream prod-sql197-auto-payout-fallback-20261217, from main 54d5b71d, the merge of #2540, which contains #2539) ran on the owner's message \"Apply SQL 197 and SQL 198 to production\", which was passed to it verbatim as the approval statement. That approval covered that one run only. The record-and-retire change was opened after the apply as step 5 of the runbook, under that go-ahead for the production path; the owner gave no separate words for it.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -62,5 +62,323 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50075611160",
     "basis": "Guarded staging SQL executor apply of sql197-auto-payout-deposit-age-fallback, run 50075611160 (2026-12-17, main 7134ece4, wave 89, staging pin PR #2531 merged to main as 7134ece4), under the owner's \"Merge both when green and deploy to staging\", on the executor deployed by run 50074438234 after executor inspect run 50073585900 (CodeSha256 EUf31SYnFR5SPwTU5LrEHpqcq5HKQn/PaF8ouyPG4fs= before, phwGwqKVpy8Ocyw5iYzl861M3doLhPv0sEZC93rPVo8= after), from the staging pre-state read by read-live run 50065737773 (115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa, already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql196: true }): receipt result applied, before 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa, after 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b == intended. Read-live run 50076509644 (2026-12-17, main 7134ece4) then reported already_applied true, precondition_failures [], live 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b. Staging's pre-state is production's (SQL 196's claim in place; 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql197-executor.test.mjs (through the executor) and aws/tests/sql197-auto-payout-deposit-age-fallback-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-17",
+    "result": "applied",
+    "source_commit": "54d5b71dd45943686fe8731644f369bfd1034a47",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-54d5b71dd45943686fe8731644f369bfd1034a47.tar.gz",
+      "sha256": "def961fcafd815f2a6e6a18878911fd17675a167520b3d82af07836c1cd70b89"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql197-auto-payout-fallback-20261217",
+    "one_use_id": "sql197-prod-90469c9b-d231-43f5-940a-62adecbb4b70",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Apply SQL 197 and SQL 198 to production",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql197; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {
+        "sql196": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql196": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "state": "different"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_auto_payouts",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 54d5b71dd45943686fe8731644f369bfd1034a47 (production-sql-one-shot fe6bcc43-818d-4140-bfab-2d4456f2a3b0, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 54d5b71dd45943686fe8731644f369bfd1034a47 (production-sql-one-shot fe6bcc43-818d-4140-bfab-2d4456f2a3b0, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 54d5b71dd45943686fe8731644f369bfd1034a47 (production-sql-one-shot fe6bcc43-818d-4140-bfab-2d4456f2a3b0, node --test)"
+      }
+    },
+    "one_shot_run_id": "fe6bcc43-818d-4140-bfab-2d4456f2a3b0",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql197_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql197",
+      "workstream": "prod-sql197-auto-payout-fallback-20261217",
+      "commit": "54d5b71dd45943686fe8731644f369bfd1034a47",
+      "sql_file": "aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql",
+      "before_hash": "115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa",
+      "after_hash": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
+      "release_sql_inspect": {
+        "live_definition_sha256": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql196": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_auto_payouts",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "f8e8c0f15ed0289457a3983a1f49615d0784038d99b5af9388dc6fe99b8fcadd",
+      "unrelated_catalog_counts": {
+        "relations": 944,
+        "columns": 3719,
+        "constraints": 2419,
+        "policies": 486,
+        "functions": 1452,
+        "indexes": 692,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 200,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50075611160",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {
+        "sql196": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql196": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_auto_payouts",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 50127587586 (staged main 54d5b71dd45943686fe8731644f369bfd1034a47; TARBALL_SHA256 def961fcafd815f2a6e6a18878911fd17675a167520b3d82af07836c1cd70b89, checked by sha256sum -c on the runner before the command (the command's stdout shows OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "90bf6a99ba3983615a59d6096a6fa9cd01e7e3278510c8a5000d491234735e45",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "e5c9bb8e-56b3-408d-b607-a8d4835cf50f",
+    "apply_ssm_command_id": "e5c9bb8e-56b3-408d-b607-a8d4835cf50f",
+    "manifest_sha256": "afb55aa6bea953bb7b36ec334d68b89ee7f9c65569c120ba363067e9a9849dbd",
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "not_captured": "SSM output truncated: GetCommandInvocation returns at most 24,000 characters of stdout, and the cut fell inside details.applied.receipt of this run's output (inside its release_sql_inspect). Not captured, so not recorded here: the rest of details.applied as printed (the tail of receipt and post_apply_inspect), details.not_observed_by_this_run, details.manifest_deleted and the top-level errors. No read-back of the runner's own copy of the stdout was made (the SSM agent's orchestration folder for this command was not read), so no sha256 of the whole output or of details.applied is recorded, and manifest_deleted is not recorded.",
+    "receipt_source_note": "receipt and post_apply_inspect are details.apply_result and details.post_apply_inspect of the same run's output, both printed in full before details.applied (one-shot run fe6bcc43-818d-4140-bfab-2d4456f2a3b0). The 1437 characters of details.applied.receipt that were captured are a prefix of details.apply_result printed at that depth, and in SQL 198's whole output of the same day (one-shot run a388ebfc-7d2e-4a26-a8f8-4ef7e201d603) details.applied.receipt equals details.apply_result and details.applied.post_apply_inspect equals details.post_apply_inspect. Every other key above, from date to one_shot_note, is copied from the captured details.applied unchanged (its pre_apply_inspect and contract_results also equal details.pre_apply_inspect and details.contract_results).",
+    "operator_note": "Added by the operator; date to one_shot_note are details.applied as captured, receipt and post_apply_inspect come from details.apply_result and details.post_apply_inspect (see receipt_source_note), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256 and steps are added from the same output and from SSM and GitHub Actions (the one-shot names the SSM command id and the transfer run as not observed by it; its details.not_observed_by_this_run itself was not captured for this run). One SSM command (e5c9bb8e-56b3-408d-b607-a8d4835cf50f, AWS-RunShellScript, 2026-12-17T18:36:30.753Z to 18:37:02.753Z, set -euo pipefail) ran, from main 54d5b71d (the merge of #2540, which carries the SQL 197 pin change #2539, merged as b69e611a) staged by transfer run 50127587586: the s3 downloads of the tarball and its sha256 sidecar, sha256sum -c \"OK\", SOURCE_COMMIT 54d5b71dd45943686fe8731644f369bfd1034a47, then the SQL 197 one-shot --phase inspect (run 43eadd90-f488-46a6-bdca-bde9814e17f6: ok true, live 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa, live_matches_expected true, already_applied false, precondition_failures [], predecessors { sql196: true }, contracts claim-ledger 4/4, tenant-isolation 6/6 and financial-write-protections 45/45; nothing written), then the SQL 197 one-shot --phase apply recorded here (run fe6bcc43-818d-4140-bfab-2d4456f2a3b0, exit 0, top-level ok true, all 11 steps ok), then SQL 198's --phase inspect (its output lost to the truncation) and SQL 198's --phase apply, which stopped at preflight with LEASE_HELD because SQL 197's lease (acquired 18:36:48.755Z) was held until 18:51:48.755Z; SQL 198 wrote nothing in this command. The command's overall status is Failed only because of that SQL 198 step; SQL 197's apply exited 0 with result applied. Its stdout as returned by GetCommandInvocation (24,000 characters, sha256 0966a12c880947b285af710b14c1b29f744282c870b8180a84f476f3d13c5099) is what this record is taken from; see not_captured. The approval statement \"Apply SQL 197 and SQL 198 to production\" is the owner's message of 2026-12-17, passed verbatim (--approval-scope sql197). The runner was started for these commands (StartInstances 18:35:27Z, SSM Online 18:36:14Z) and stopped after the SQL 198 apply (StopInstances 18:53:13Z, read as stopped at 18:53:35Z). The apply replaced one function (aws_auto_payouts_claim, intended, EXECUTE checksops and the owner) and changed no table, policy or grant on a table; the file writes no row. Production acceptance: not reported by the owner when this was recorded. Not verified by this record: whether the automatic payout job runs in production, or has claimed any check since the apply."
+  },
+  "production_evidence": {
+    "2026-12-17 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql197-auto-payout-fallback-20261217, main 54d5b71d (tarball def961fc…, transfer run 50127587586, migration source 90bf6a99… == pin), owner-approved run (approval statement \"Apply SQL 197 and SQL 198 to production\"), in SSM e5c9bb8e-56b3-408d-b607-a8d4835cf50f: pre-apply --phase inspect (run 43eadd90-f488-46a6-bdca-bde9814e17f6; live 115dea5a…, matching the expected pre-state, precondition_failures []), then --phase apply, run_id fe6bcc43-818d-4140-bfab-2d4456f2a3b0, one_use_id sql197-prod-90469c9b-d231-43f5-940a-62adecbb4b70: all 11 steps ok, its inspect step read live 115dea5a… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 115dea5a… -> 03235521…, result applied; post-apply inspect already_applied true, precondition_failures [], aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]) intended (EXECUTE checksops and the owner), unrelated catalog f8e8c0f1…. The SSM command's overall status is Failed only because the SQL 198 apply after it in the same command stopped at preflight (LEASE_HELD, SQL 197's own lease) and wrote nothing. The SSM stdout was cut at 24,000 characters inside applied.receipt; see applied.not_captured. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
