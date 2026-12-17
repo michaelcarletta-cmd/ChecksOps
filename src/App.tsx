@@ -26,6 +26,7 @@ const Sign = lazy(() => import("./pages/Sign"));
 const Endorse = lazy(() => import("./pages/Endorse"));
 const PaymentDirectionPage = lazy(() => import("./pages/PaymentDirectionPage"));
 const WhiteLabelApp = lazy(() => import("./pages/WhiteLabelApp"));
+const ProcoreCallback = lazy(() => import("./pages/ProcoreCallback"));
 // Tenant custom domains only: kept out of the main bundle, loaded when a custom domain resolves.
 const CustomDomainWhiteLabelApp = lazy(() =>
   import("./components/white-label/CustomDomainWhiteLabelApp").then((m) => ({ default: m.CustomDomainWhiteLabelApp })),
@@ -164,6 +165,8 @@ function CheckOpsRoutes() {
         <Route path="*" element={<Navigate to="/vendor-ops/wallet" replace />} />
       </Route>
       <Route path="/invoice/:token" element={<Suspense fallback={<PageLoader />}><PublicInvoicePage /></Suspense>} />
+      {/* Procore sends the person back here after they approve ChecksOps (procore-connection, Settings → Partners). */}
+      <Route path="/integrations/procore/callback" element={<Suspense fallback={<PageLoader />}><ProcoreCallback /></Suspense>} />
       <Route path="/wl/:slug/*" element={<LegacyWlRedirect />} />
       <Route path="/:slug/*" element={<Suspense fallback={<PageLoader />}><WhiteLabelApp /></Suspense>} />
       <Route path="*" element={<Suspense fallback={<PageLoader />}><NotFound /></Suspense>} />
