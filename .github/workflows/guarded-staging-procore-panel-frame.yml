@@ -212,6 +212,14 @@ jobs:
           set -euo pipefail
           node scripts/deployment-guard/staging-procore-panel-frame.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # A cache behavior change leaves the distribution InProgress for a few minutes, and verify
+      # reads a distribution that is not Deployed as BLOCKED (apply run 50150522565 failed there
+      # after a good write). Read-only: GetDistribution until Status is Deployed.
+      - name: Wait until the staging distribution is deployed
+        if: ${{ inputs.mode != 'inspect' }}
+        shell: bash
+        run: aws cloudfront wait distribution-deployed --id E1CG52WRQZI7X1
+
       - name: Verify the staging state and that nothing else moved
         if: ${{ inputs.mode != 'inspect' }}
         shell: bash

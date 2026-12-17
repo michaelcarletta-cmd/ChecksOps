@@ -565,6 +565,12 @@ test('the workflow: its own role, the exact phrases, safety tests, and a public 
   assert.ok(workflow.includes(APPROVAL_PHRASES.rollback));
   assert.ok(workflow.includes('aws/tests/github-staging-procore-panel-frame.test.mjs'));
   assert.ok(workflow.includes('scan-bypass.mjs'));
+  // Verify runs only after the distribution is Deployed again (apply run 50150522565).
+  const writerAt = workflow.indexOf('- name: Change through the official receipt-gated staging Procore panel writer');
+  const waitAt = workflow.indexOf('- name: Wait until the staging distribution is deployed');
+  const verifyAt = workflow.indexOf('- name: Verify the staging state and that nothing else moved');
+  assert.ok(writerAt > 0 && writerAt < waitAt && waitAt < verifyAt);
+  assert.match(workflow.slice(waitAt, verifyAt), /run: aws cloudfront wait distribution-deployed --id E1CG52WRQZI7X1\n/);
   assert.match(workflow, /curl [^\n]*"https:\/\/staging\.checksops\.com\/integrations\/procore\/panel\?procore_company_id=/);
   assert.ok(workflow.includes("frame-ancestors 'self' https://\\*.procore.com") || workflow.includes("frame-ancestors 'self' https://*.procore.com"));
   assert.equal(/E1B0ZWWO5559U5|checksops\.com\/integrations|production-procore/.test(workflow.replace(/staging\.checksops\.com/g, '')), false);
