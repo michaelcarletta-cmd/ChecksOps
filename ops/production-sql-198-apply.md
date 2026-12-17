@@ -44,7 +44,7 @@ it $0.50. The reverse order is safe: with that API live and this file not yet ap
 applied only while its other two functions, its triggers and its index still match (staging pin
 `superseded_intended_sha256.sql120` `4c3991b8794004e3b1ec55c7f2453d74f358dac6f11ff41f5e4d3896208a8e90`).
 
-**Status:** staging pin execute-authorized (wave 90); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 90, 2026-12-17, apply run 50095621430); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `25c4bf44-13bb-469d-a0b6-1aa785986c19`, 2026-12-17) by the owner-approved pin change; not applied in production. The production apply waits for the production API rebuild carrying moov-send.mjs (PR #2528, Next Day legs write `'next_day'`), not live in production yet (step 0).
 
 **Staging read-live (2026-12-17).** Run 50088234150 (main `04270463`, after executor inspect run 50086188708, which read
 the live executor `phwGwqKVpy8Ocyw5iYzl861M3doLhPv0sEZC93rPVo8=` without main's package (it adds only
@@ -60,6 +60,32 @@ live there (staging rebuild run 50078838519 VERIFIED)): `already_applied` false,
 (`expected_live_definition_sha256`, `execute: true`, wave 90) under those words (recorded with wave 90 in
 `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
 executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 198.
+
+**Staging apply (2026-12-17).** After the staging pin change (#2534, merged to main as `3dbc90b1`), executor inspect run
+50093554047 read the live executor `tjIFtZtv3nVLXTu6tkKTPoMW0su/13mvxi+wxuG3PZM=` without the new pin and deploy run
+50094372482 deployed main `3dbc90b1` (CodeSha256 `9sPTehax4EKy/GDsAaQOhAW4I82feH0JZ5AF8yXySnM=`). Apply run 50095621430
+applied SQL 198 in staging (wave 90, pin commit `21afc67e`), after the API of PR #2528 was on staging (staging rebuild run
+50078838519): receipt result `applied`, before `98be0dcc…`, after `69b1d4c0…` (the pin's intended). Read-live run
+50096211104 (main `3dbc90b1`) then read the intended `69b1d4c0…` (`already_applied` true, `precondition_failures` `[]`,
+`event_type_checks` 0). This is the production pin's staging acceptance; production's pre-state is read by the
+production inspect.
+
+**Production inspect (2026-12-17).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql198-standard-send-fee-production-apply.mjs --inspect`) through SSM
+`25c4bf44-13bb-469d-a0b6-1aa785986c19` (AWS-RunShellScript, 17:02:17Z-17:02:24Z, the same command as SQL 197's read-only
+inspect) on `i-0c35557c4e5385406` (under the owner's "Start the production steps"; the runner was started from stopped for
+it at about 17:01:10Z, stopped again at 17:02:32Z and read as stopped at 17:02:54Z), main `5b368c4c` (tarball sha256
+`e30e9aa127057fcbb477c6bfde4b81a87f0ba5d44d428671f298469e183cf889`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 50107908599): `ok` true, `read_only` true, `source_ok` true, `pin_execute`
+false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`, `prerequisites_missing` `[]`,
+predecessors `{"sql120": true}`, `counts` `{"event_type_checks": 0}`, `precondition_failures` `[]`; SQL 120's three send
+fee functions in place (state `different` from SQL 198's), the two columns absent, `tenants` and `check_billing_events`
+writable by the definer. Live `98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae`, the derived pre-state
+and staging's pre-state. The one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pin read is the
+tool's own `--inspect` (step 2 below), as for SQL 193 to SQL 196. Recorded in the production pin (`production_inspect`,
+`expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change ("Start the
+production steps"). The production apply (step 3) still waits for step 0 in production: the production API rebuild
+carrying moov-send.mjs (PR #2528) is not live yet.
 
 ## Fingerprint
 
@@ -121,6 +147,7 @@ Each step is its own reviewed PR or run and waits for the owner's words for that
    reviewed change.
 3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql198
    --approval-scope sql198 … --phase apply` with the owner's words (authorization phrase `APPLY_STANDARD_SEND_FEE`).
+   Not before step 0 is done in production (the production API rebuild carrying moov-send.mjs, PR #2528).
 4. Record the apply and retire the pin (`execute: false`).
 
 Rollback (not part of this pin; a reviewed step of its own if ever needed): a new numbered migration that puts SQL 120's
