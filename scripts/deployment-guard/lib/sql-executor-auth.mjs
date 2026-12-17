@@ -4781,8 +4781,9 @@ export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
 // grant): it also takes an armed check whose own company's deposit Check Alt accepted (submitted, with its reference) at
 // least 4 business days (Monday to Friday, UTC dates, no holidays) before the run, when no deposit of the check came back
 // returned or rejected, and records that claim as the 4-business-day fallback; everything else is SQL 196's, EXECUTE for
-// checksops and the owner. Predecessor SQL 196; supersedes SQL 196 (release-sql-specs.mjs). Pending until a reviewed
-// pin change records a staging read-live (ops/production-sql-197-apply.md).
+// checksops and the owner. Predecessor SQL 196; supersedes SQL 196 (release-sql-specs.mjs). Staging apply authorized
+// (wave 89) from staging read-live run 50065737773: SQL 196's claim in place, equal to the derived pre-state
+// (ops/production-sql-197-apply.md).
 export const AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK = Object.freeze({
   key: 'sql197',
   filename: 'aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql',
@@ -4790,9 +4791,13 @@ export const AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK = Object.freeze(
   // The commit that last authored the file bytes.
   commit: 'cfaacebf4d65b950c9bd514f7db6c29aa5650691',
   source_sha256: '90bf6a99ba3983615a59d6096a6fa9cd01e7e3278510c8a5000d491234735e45',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-17: staging apply (wave 89) from staging read-live run 50065737773',
+  execute: true,
+  // Staging read-live run 50065737773 (main f1571e4f, executor deploy run 50064872613 after inspect run 50064232149):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql196: true }.
+  // Equal to the derived pre-state, releaseStateHash('sql197', { functions: { claim: SQL 196's intended claim } })
+  // (SQL 196's aws_auto_payouts_claim in place, as applied).
+  expected_live_definition_sha256: '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa',
   // Code-derived: releaseIntendedHash('sql197', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b',
   // Code-derived: releaseSupersededIntendedHash('sql196', SQL 196's bytes, 'sql197', these bytes): SQL 196's intended
