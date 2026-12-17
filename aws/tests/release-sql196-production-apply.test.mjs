@@ -235,7 +235,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-16
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql196-check-auto-payouts-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql196-production-apply"\]/);
-  assert.match(rows, /sql194, sql195, sql196\)/);
+  assert.match(rows, /sql194, sql195, sql196, sql197\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql196-executor.test.mjs', 'aws/tests/release-sql196-production-apply.test.mjs', 'aws/tests/sql196-check-auto-payouts-pg.test.mjs']) {
@@ -268,10 +268,16 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (one new 
   const objects = [...block.matchAll(/^\s+\('([^']+)', (?:pg_catalog\.to_reg|\(SELECT r\.oid)/gm)].map((m) => m[1]);
   const pairs = [...block.matchAll(/\('([a-z_]+)', '([a-z_]+)'\)/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(spec.prerequisites, [...objects, ...pairs.map(([table, column]) => `column public.${table}.${column}`)]);
-  // No other release migration defines a function of this file or names its table.
+  // No other release migration defines a function of this file or names its table, but SQL 197 (2026-12-17), which
+  // replaces the claim only and supersedes SQL 196.
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((f) => f.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((f) => f.identity)];
+    if (key === 'sql197') {
+      assert.deepEqual(touched, [FNS[3]]);
+      assert.deepEqual([other.predecessors, other.supersedes], [[KEY], [KEY]]);
+      continue;
+    }
     assert.ok(!touched.some((identity) => FNS.includes(identity)), key);
     assert.doesNotMatch(JSON.stringify(other), /check_auto_payout|aws_auto_payout/, key);
   }
@@ -295,7 +301,7 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (one new 
   assert.match(runbook, /\*\*Production inspect \(2026-12-16\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql196` \|/);
-  assert.match(oneShot, /`sql194`, `sql195`, `sql196`\) \|/);
+  assert.match(oneShot, /`sql194`, `sql195`, `sql196`, `sql197`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql196-check-auto-payouts-production-apply\.mjs --inspect/);
 });
 
