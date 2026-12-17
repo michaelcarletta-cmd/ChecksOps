@@ -414,21 +414,51 @@ const autoDepositJobSuperseded = (name) => {
 // evidence. walletSpeedsBefore is a file's bytes
 // before that plan (the superseded plan's accepted bytes, else its live_sha256, when main's are this plan's);
 // walletSpeedsRowPre reads such a row as it stood before that plan (the superseded plan's row, else the row its previous
-// manifest records). It is the newest layer, so it is read back first: sweepSaveBefore and sweepRecordRowPre apply it.
+// manifest records). Only the Procore connection API plan is newer; it is read back first. sweepSaveBefore and sweepRecordRowPre apply it.
+// Procore connection API (2026-12-17, planning only): procore.mjs is a new ADD row, and app-services.mjs REPLACEs the bytes
+// the sixteenth production section put live (its applied record's, 29f7b8d9). No rebuild section lists the new bytes; the
+// sections keep the hashes they recorded as evidence. procoreBefore is a file's bytes before that plan (its live_sha256, when
+// main's are this plan's; null for the ADD, which main did not have); procoreRowPre reads such a row as it stood before that
+// plan (on the applied record, accepting and expecting those bytes; the ADD row did not exist). It is the newest layer, so it
+// is read back first: walletSpeedsBefore and walletSpeedsRowPre apply it.
+const PROCORE_MANIFEST = 'aws/tests/fixtures/production-procore-connection-api-manifest-2026-12-17.json';
+const PROCORE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PROCORE_MANIFEST), 'utf8'));
+const procoreBefore = (name, onMain) => {
+  const entry = PROCORE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Procore connection API plan's accepted bytes`);
+  if (entry.operation === 'add') return null;
+  assert.equal(entry.operation, 'replace', name);
+  return entry.live_sha256;
+};
+const procoreRowPre = (row) => {
+  if (!row || row.manifest !== PROCORE_MANIFEST) return row;
+  const found = Object.entries(PROCORE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
+  assert.ok(found, 'a Procore connection API row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
 const WALLET_SPEEDS_MANIFEST = 'aws/tests/fixtures/production-wallet-aware-speeds-manifest-2026-12-17.json';
 const WALLET_SPEEDS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, WALLET_SPEEDS_MANIFEST), 'utf8'));
 const walletSpeedsSuperseded = (name) => {
   const entry = WALLET_SPEEDS.members[name];
   return entry?.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
-const walletSpeedsBefore = (name, onMain) => {
+const walletSpeedsBefore = (name, onMain0) => {
+  // (The Procore connection API plan, which came later, is read back first.)
+  const onMain = procoreBefore(name, onMain0);
   const entry = WALLET_SPEEDS.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the wallet-aware payout speeds plan's accepted bytes`);
   return walletSpeedsSuperseded(name)?.accepted_sha256 ?? entry.live_sha256;
 };
-const walletSpeedsRowPre = (row) => {
+const walletSpeedsRowPre = (row0) => {
+  // (The Procore connection API plan, which came later, is read back first.)
+  const row = procoreRowPre(row0);
   if (!row || row.manifest !== WALLET_SPEEDS_MANIFEST) return row;
   const found = Object.entries(WALLET_SPEEDS.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a wallet-aware payout speeds row names its manifest entry');
