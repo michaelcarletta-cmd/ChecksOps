@@ -90,7 +90,7 @@ const NON_TENANT_SEGMENTS = new Set([
   "login", "signup", "account", "forgot-password", "reset-password", "auth", "sign", "endorse",
   "payment-direction", "verify-account", "pay-setup", "unsubscribe", "pricing", "vs", "claim-check-tracking",
   "about", "blog", "customers", "features", "security", "privacy-notice", "terms", "terms-of-service", "admin",
-  "find-a-pro", "pros", "h", "ledger", "start-claim", "mortgage-ops", "vendor-ops", "invoice", "wl",
+  "find-a-pro", "pros", "h", "ledger", "start-claim", "mortgage-ops", "vendor-ops", "invoice", "integrations", "wl",
 ]);
 
 /** The company slug of a signed-in company page such as /acme/checks, or null (sign-in, public pages). */
