@@ -88,6 +88,28 @@ test('the panel runs the plan after the ChecksOps save, through the existing swe
   assert.match(panel, /import \{ createSweep, disableSweep, updateSweep \} from "@\/lib\/payments\/sweeps"/);
   assert.ok(panel.indexOf('await saveSettings.mutateAsync(patch as any)') < panel.indexOf('const moov = await syncMoovSweep('));
   assert.match(panel, /sweep\.refresh\.mutateAsync\(\)/);
-  assert.match(panel, /<MoovSweepLine sweep=\{sweep\} \/>/);
-  assert.match(panel, /The transfer limits are ChecksOps only\. The Moov sweep does not use them\./);
+  assert.match(panel, /<MoovSweepLine sweep=\{sweep\} keepExtra=\{keepExtra\} \/>/);
+  // Part 2: the limits apply to ChecksOps' own pulls; the Moov sweep has none.
+  assert.match(panel, /The transfer limits apply to ChecksOps pulls \(the daily top-up and pull early\)\. The Moov\s+sweep does not use them\./);
+});
+
+test('Part 2: keeping the extra in the wallet turns the Moov sweep off (ChecksOps tops up instead)', () => {
+  assert.equal(wantsMoovSweep({ autoFundingEnabled: true, strategy: 'target_balance', keepExtraInWallet: true }), false);
+  assert.equal(wantsMoovSweep({ autoFundingEnabled: true, strategy: 'target_balance', keepExtraInWallet: false }), true);
+  assert.deepEqual(
+    planAutoFundingSweep(base({ sweep: sweep(), keepExtraInWallet: true })),
+    { kind: 'disable', sweepConfigId: 'sc_1' },
+  );
+  assert.deepEqual(planAutoFundingSweep(base({ keepExtraInWallet: true })), { kind: 'none', reason: 'already_off' });
+  // An unreadable snapshot still never leads to a write.
+  assert.equal(planAutoFundingSweep(base({ keepExtraInWallet: true, providerUnavailable: true })).kind, 'blocked');
+});
+
+test('Part 2: the panel turns the daily robot on before the sweep off, and off before the sweep on', () => {
+  const panel = readFileSync(path.join(ROOT, 'src/components/payments/AutoFundingPanel.tsx'), 'utf8');
+  const fn = panel.slice(panel.indexOf('async function setSendExtra'), panel.indexOf('async function setPullEarly'));
+  assert.ok(fn.indexOf('robots.setRobot.mutateAsync') < fn.indexOf('syncMoovSweep('), 'the robot changes first');
+  assert.match(fn, /enabled: !sendExtra/);
+  assert.match(fn, /keep_extra_in_wallet: !sendExtra/);
+  assert.match(panel, /keep_extra_in_wallet: keepExtra,/);
 });
