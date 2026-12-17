@@ -3577,15 +3577,17 @@ test('the staging plan section accepts inspect run 50114434679: the Procore conn
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   // The REPLACE: accepted is main's bytes and the Procore connection plan's; live is main's bytes before that plan.
   const member = section.members[ROUTER];
-  assert.equal(member.accepted_sha256, mainBytes(ROUTER));
+  // (The wallet top-up robot plan, which came later, changed app-services.mjs on main: read its bytes back first.)
+  assert.equal(member.accepted_sha256, walletTopupBefore(ROUTER, mainBytes(ROUTER)));
   assert.notEqual(member.live_sha256, member.accepted_sha256);
   assert.equal(PROCORE.members[ROUTER].operation, 'replace');
   assert.equal(PROCORE.members[ROUTER].accepted_sha256, member.accepted_sha256);
   assert.equal(procoreBefore(ROUTER, mainBytes(ROUTER)), member.live_sha256);
   assert.ok(staging.inspect.notes.includes(`${ROUTER} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`));
-  assert.equal(overlayPlan.members[ROUTER].accepted_sha256, member.accepted_sha256);
-  assert.equal(overlayPlan.members[ROUTER].expected_live_sha256, member.live_sha256);
-  assert.equal(overlayPlan.members[ROUTER].manifest, PROCORE_MANIFEST);
+  const routerRow = walletTopupRowPre(overlayPlan.members[ROUTER]);
+  assert.equal(routerRow.accepted_sha256, member.accepted_sha256);
+  assert.equal(routerRow.expected_live_sha256, member.live_sha256);
+  assert.equal(routerRow.manifest, PROCORE_MANIFEST);
   // The ADD: main's bytes and the Procore connection plan's; main did not have the file before that plan.
   assert.equal(section.added[ADDED], mainBytes(ADDED));
   assert.equal(PROCORE.members[ADDED].operation, 'add');
