@@ -734,6 +734,13 @@ export const CHECK_AUTO_PAYOUT_TOTP_ACTION = 'payout.auto_arm';
 export const AUTO_DEPOSIT_CHECK_TOTP_ACTION = 'deposit.auto_authorize';
 
 /**
+ * The action key of turning a company's wallet top-up robot on (SQL 199's setter requires it of the step-up row).
+ * Kept here rather than imported from wallet-topup-settings.mjs, for the same reason as the keys above.
+ * aws/tests/wallet-topup.test.mjs asserts the two are equal.
+ */
+export const WALLET_TOPUP_TOTP_ACTION = 'wallet.topup_authorize';
+
+/**
  * The platform owner's CheckAlt bank-details reveal (providers/onboarding/checkalt-reveal.mjs): bound
  * to one tenant and this login, recorded for the platform owner only. The platform owner need not be a
  * member of the tenant (that is the point of the reveal), so tenant membership is not checked here;
@@ -792,6 +799,11 @@ export const resolveFinancialStepUpBinding = async ({ client, mapping, claims, b
   // seconds) and to belong to that company; the route passes only a row of this login.
   if (actionKey === CHECK_AUTO_PAYOUT_TOTP_ACTION) {
     return resolveWalletFundStepUpBinding({ client, mapping, claims, body, spoof }, CHECK_AUTO_PAYOUT_TOTP_ACTION);
+  }
+  // Turning a company's wallet top-up robot on (SQL 199): the same tenant + login binding; any member of the
+  // company. The setter requires the row to be recent (900 seconds); the route passes only a row of this login.
+  if (actionKey === WALLET_TOPUP_TOTP_ACTION) {
+    return resolveWalletFundStepUpBinding({ client, mapping, claims, body, spoof }, WALLET_TOPUP_TOTP_ACTION);
   }
   if (actionKey === PLATFORM_CHECKALT_REVEAL_TOTP_ACTION) {
     return resolvePlatformCheckAltRevealBinding({ client, claims, body, spoof });
