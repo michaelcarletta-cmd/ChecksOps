@@ -32,10 +32,15 @@ export const STANDARD_SPEED_NOTE =
 
 const toWholeCents = (dollars: number) => Math.round((Number(dollars) || 0) * 100);
 
-/** True only when the balance is known and covers the whole send (amounts in dollars). */
+/**
+ * True only when the balance is known, holds money, and covers the whole send (amounts in dollars). An empty balance
+ * never covers a send, even before any amount is typed (a $0 total), so an empty wallet shows Standard only.
+ */
 export function walletCoversSend(availableDollars: number | null | undefined, totalDollars: number): boolean {
   if (availableDollars == null || !Number.isFinite(Number(availableDollars))) return false;
-  return toWholeCents(totalDollars) <= toWholeCents(availableDollars);
+  const availableCents = toWholeCents(availableDollars);
+  if (availableCents <= 0) return false;
+  return toWholeCents(totalDollars) <= availableCents;
 }
 
 export function allowedSendSpeeds(availableDollars: number | null | undefined, totalDollars: number): readonly SendSpeed[] {
