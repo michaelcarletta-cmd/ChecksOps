@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-db-validator-sql195-trigger",
+  "authorization": "Pending owner review (2026-12-15). Planning only: nothing is live or verified in production. The production apply waits on SQL 195's production apply (sql_before) and then needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "SQL 195 (195_tenant_auto_deposit_optin.sql) adds one public trigger: tenant_auto_deposit_optins.aws_tenant_auto_deposit_optin_audit (AFTER INSERT OR UPDATE OR DELETE, function aws_tenant_auto_deposit_optin_audit_row). Applied to staging 2026-12-15 (apply run 49550379507, job 152562735683, wave 87, pin commit 410cf4aa, at main c3346c43; receipt before 6d0b0b30…, after 76c69553… = the pin's intended, the trigger read intended); not applied to production (its production pin is pending, execute false). Observed: the staging rebuild apply run 49535596847 (2026-12-15 12:04 UTC, before SQL 195's staging apply at 13:28 UTC) passed its public smoke with /db-readonly-validate 200 ok; the staging rebuild inspect run 49563204271 (2026-12-15 14:28 UTC) failed its public smoke on /db-readonly-validate 503 unhealthy. The cause is inferred, not observed: the smoke withholds the response body and the validator's detail needs an admin token, so the count the validator read was not observed. The live validator bytes (a3e16399, the named 199-set) compare the public trigger count with 199 and report an error on any other count; SQL 195's trigger is the only public trigger a migration adds since those bytes (SQL 188 to 194 add none), which makes 200 in staging. The PR that added SQL 195 (#2422) did not follow with the validator. These bytes add SQL 195's trigger to the justified set and raise EXPECTED_PUBLIC_TRIGGERS to 200. REPLACE db-readonly-validate.mjs a3e16399 -> 3d85465f: live_sha256 is the SQL 187 validator bytes (previous_manifest, their plan), which the fifteenth production rebuild section recorded live (2026-12-10, ops/deployment-guard/lambda-rebuild-plan.json); the row's expected_live_sha256 moves from 56e4c631 to them. sql_before is SQL 195, recorded verified live in staging (ops/deployment-guard/staging-sql-live.json) and not in production, so the production overlay stays held until SQL 195's production apply is recorded: these bytes would report 503 against production's 199 triggers. No staging rebuild section lists these bytes yet (a separate plan). Whether these bytes bring /db-readonly-validate to 200 is not verified: it must be observed after each apply. A read-only inspect must confirm the live member before any apply.",
+  "members": {
+    "db-readonly-validate.mjs": {
+      "live_sha256": "a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6",
+      "accepted_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql187-trigger-manifest-2026-12-08.json"
+    }
+  }
+}

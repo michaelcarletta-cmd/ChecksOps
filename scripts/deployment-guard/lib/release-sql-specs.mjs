@@ -13666,6 +13666,793 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.tenant_email_settings"
     ]
   },
+  // SQL 194 (owner 2026-12-14: in review "Add stakeholders in this stage. Add the % or flat fee that stakeholder would
+  // received here", "Add email for payees", "Edit expiration days here"; while endorsing "IF an email needs to be edited,
+  // the users can edit them and resend sooner than 24 hours"; the owner chose fees that pre-fill payouts and an edited
+  // message used for resends and daily reminders). Five nullable columns, no default: check_stakeholders fee_type
+  // ('percent' | 'flat'), fee_percent numeric(7,4) 0-100, fee_amount numeric(12,2) >= 0, with the CHECK
+  // check_stakeholders_fee_consistent (one consistent fee or none, a CASE so it is never NULL);
+  // check_intake_items.endorsement_link_days integer 1-365; check_endorsements.email_message text <= 2000 characters.
+  // Each new column has column UPDATE for checksops and authenticated (a table-level SELECT and INSERT already cover a new
+  // column). One new permissive UPDATE policy for authenticated, aws_member_update_check_stakeholders (a member of the
+  // link's tenant, the rows SQL 79's member DELETE policy covers). SQL 193's
+  // public.aws_endorsement_reminders_claim(timestamptz, integer) replaced in place (same identity, attributes, result and
+  // ACL; the link is kept working the check's endorsement_link_days, else 30), and one new SECURITY DEFINER function,
+  // public.aws_endorsement_reminder_messages(uuid[]) (sql, STABLE, search_path public, row_security off), EXECUTE
+  // checksops and the owner (REVOKE ALL FROM PUBLIC), as SQL 193's. Predecessor and supersedes SQL 193 with
+  // superseded_intended_sha256.sql193 (SQL 193's aws_endorsement_reminder_finish is not replaced, so SQL 193 counts as
+  // applied through SQL 194 only while it still matches). Prerequisites: the file's own sql194_prerequisite_missing list
+  // plus the policy's helpers and both roles. definer_writes: what the two functions read or write with row security off.
+  // altered_relations: ALTER TABLE needs the table's owner.
+  sql194: {
+    "key": "sql194",
+    "label": "SQL 194",
+    "choice": "sql194-review-fees-link-days-email-message",
+    "production_pin_rel": "ops/deployment-guard/sql194-review-fees-link-days-email-message-production-apply.json",
+    "script": "sql194-review-fees-link-days-email-message-production-apply",
+    "prerequisites": [
+      "public.check_stakeholders",
+      "public.check_endorsements",
+      "public.check_intake_items",
+      "public.tenants",
+      "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+      "public.aws_is_authenticated()",
+      "public.aws_user_tenant_ids()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_stakeholders.id",
+      "column public.check_stakeholders.tenant_id",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.deposited_at",
+      "column public.check_intake_items.check_number",
+      "column public.check_intake_items.carrier_name",
+      "column public.check_intake_items.amount",
+      "column public.check_endorsements.id",
+      "column public.check_endorsements.check_id",
+      "column public.check_endorsements.tenant_id",
+      "column public.check_endorsements.payee_name",
+      "column public.check_endorsements.payee_type",
+      "column public.check_endorsements.status",
+      "column public.check_endorsements.signed_at",
+      "column public.check_endorsements.request_sent_at",
+      "column public.check_endorsements.last_reminder_at",
+      "column public.check_endorsements.reminder_count",
+      "column public.check_endorsements.token",
+      "column public.check_endorsements.token_expires_at",
+      "column public.check_endorsements.contact_email",
+      "column public.check_endorsements.updated_at",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql193"
+    ],
+    "supersedes": [
+      "sql193"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(endorsement_id uuid, check_id uuid, tenant_id uuid, payee_name text, contact_email text, token text, reminder_number integer, check_number text, carrier_name text, amount numeric, branding jsonb)"
+      },
+      {
+        "identity": "public.aws_endorsement_reminder_messages(uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(endorsement_id uuid, email_message text)"
+      }
+    ],
+    "added_columns": [
+      {
+        "table": "public.check_stakeholders",
+        "column": "fee_type",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_stakeholders",
+        "column": "fee_percent",
+        "type": "numeric(7,4)",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_stakeholders",
+        "column": "fee_amount",
+        "type": "numeric(12,2)",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_intake_items",
+        "column": "endorsement_link_days",
+        "type": "integer",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      },
+      {
+        "table": "public.check_endorsements",
+        "column": "email_message",
+        "type": "text",
+        "notnull": false,
+        "default": null,
+        "acl": [
+          "authenticated UPDATE",
+          "checksops UPDATE"
+        ]
+      }
+    ],
+    "constraints": [
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_type_check",
+        "def": "CHECK ((fee_type = ANY (ARRAY['percent'::text, 'flat'::text])))"
+      },
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_percent_check",
+        "def": "CHECK (((fee_percent >= (0)::numeric) AND (fee_percent <= (100)::numeric)))"
+      },
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_amount_check",
+        "def": "CHECK ((fee_amount >= (0)::numeric))"
+      },
+      {
+        "table": "public.check_stakeholders",
+        "name": "check_stakeholders_fee_consistent",
+        "def": "CHECK (\nCASE fee_type\n    WHEN 'percent'::text THEN ((fee_percent IS NOT NULL) AND (fee_amount IS NULL))\n    WHEN 'flat'::text THEN ((fee_amount IS NOT NULL) AND (fee_percent IS NULL))\n    ELSE ((fee_type IS NULL) AND (fee_percent IS NULL) AND (fee_amount IS NULL))\nEND)"
+      },
+      {
+        "table": "public.check_intake_items",
+        "name": "check_intake_items_endorsement_link_days_check",
+        "def": "CHECK (((endorsement_link_days >= 1) AND (endorsement_link_days <= 365)))"
+      },
+      {
+        "table": "public.check_endorsements",
+        "name": "check_endorsements_email_message_check",
+        "def": "CHECK ((char_length(email_message) <= 2000))"
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.check_stakeholders",
+        "name": "aws_member_update_check_stakeholders",
+        "cmd": "UPDATE",
+        "roles": [
+          "authenticated"
+        ],
+        "permissive": true,
+        "qual": "(public.aws_is_authenticated() AND (tenant_id IN ( SELECT public.aws_user_tenant_ids() AS aws_user_tenant_ids)))",
+        "with_check": "(public.aws_is_authenticated() AND (tenant_id IN ( SELECT public.aws_user_tenant_ids() AS aws_user_tenant_ids)))"
+      }
+    ],
+    "definer_writes": [
+      "public.check_endorsements",
+      "public.check_intake_items",
+      "public.tenants",
+      "public.tenant_email_settings"
+    ],
+    "altered_relations": [
+      "public.check_stakeholders",
+      "public.check_intake_items",
+      "public.check_endorsements"
+    ]
+  },
+  // SQL 195 (owner 2026-12-15: a scheduled job with no signed-in user is to submit check deposits for the companies that
+  // opted in; no dollar limit per check, a temporary rollout to two companies, every member of an opted-in company
+  // benefits, a kill switch must exist): the database side of the one-time opt-in. Two new tables:
+  // public.tenant_auto_deposit_optins (one row per company; tenant_id the primary key and a foreign key to tenants ON
+  // DELETE CASCADE, stepup_log_id a foreign key to financial_stepup_log, the CHECK that an enabled row names who, when
+  // and the step-up row) and the append-only public.tenant_auto_deposit_optin_audit (no foreign key, one index). Both:
+  // RLS on, not forced, one SELECT policy TO authenticated in the form of aws/rls/sql/12_final_select_policies.sql
+  // (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)), no write policy, table ACL exactly SELECT for
+  // checksops and authenticated (every other non-owner grant revoked, default privileges included, as SQL 141 and
+  // SQL 173); the audit table is protected as SQL 96's tenant_pricing_audit is. One AFTER INSERT OR UPDATE OR DELETE
+  // trigger on the opt-in table, its definition as pg_get_triggerdef prints it, on a SECURITY DEFINER trigger function
+  // (EXECUTE for the owner only). Two more SECURITY DEFINER functions (search_path public, row_security off), EXECUTE
+  // checksops, authenticated and the owner, as SQL 98 grants its switch's reader and setter:
+  // aws_set_tenant_auto_deposit_optin(uuid, boolean) (any member of the company, the role ignored as in SQL 90;
+  // turning on needs the caller's own financial_stepup_log row for the company, action deposit.auto_optin, factor totp,
+  // source app_financial_totp, from the last 900 seconds; turning off needs none and is also open to the platform
+  // owner, who cannot turn it on) and
+  // aws_tenant_auto_deposit_optin(uuid) (the flag, false with no row). Predecessors SQL 97 (only the server writes an
+  // app_financial_totp step-up row) and SQL 106 (the step-up log is append-only): the opt-in rests on both. Supersedes
+  // nothing. Prerequisites: the file's own sql195_prerequisite_missing list. definer_writes: the existing relations the
+  // DEFINER functions read past RLS as their owner (the two tables written are the file's own, which the login owns).
+  // The foreign keys add only PostgreSQL's internal referential triggers on tenants and financial_stepup_log (no
+  // altered_relations, as SQL 141's and SQL 173's). No column, policy, grant or row change on any existing table.
+  sql195: {
+    "key": "sql195",
+    "label": "SQL 195",
+    "choice": "sql195-tenant-auto-deposit-optin",
+    "production_pin_rel": "ops/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.json",
+    "script": "sql195-tenant-auto-deposit-optin-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.is_platform_owner()",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "public.aws_financial_stepup_log_writer_guard()",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.financial_stepup_log.action_key",
+      "column public.financial_stepup_log.created_at",
+      "column public.financial_stepup_log.factor_type",
+      "column public.financial_stepup_log.id",
+      "column public.financial_stepup_log.metadata",
+      "column public.financial_stepup_log.succeeded",
+      "column public.financial_stepup_log.tenant_id",
+      "column public.financial_stepup_log.user_id",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql97",
+      "sql106"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_tenant_auto_deposit_optin_audit_row()",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_tenant_auto_deposit_optin(uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.tenant_auto_deposit_optins",
+        "name": "aws_select_tenant_auto_deposit_optins",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      },
+      {
+        "table": "public.tenant_auto_deposit_optin_audit",
+        "name": "aws_select_tenant_auto_deposit_optin_audit",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.tenant_auto_deposit_optins",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["tenant_id", "uuid", true, null],
+          ["enabled", "boolean", true, null],
+          ["enabled_by", "uuid", false, null],
+          ["enabled_at", "timestamp with time zone", false, null],
+          ["stepup_log_id", "uuid", false, null],
+          ["disabled_by", "uuid", false, null],
+          ["disabled_at", "timestamp with time zone", false, null],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["tenant_auto_deposit_optins_enabled_authorized", "CHECK (((NOT enabled) OR ((enabled_by IS NOT NULL) AND (enabled_at IS NOT NULL) AND (stepup_log_id IS NOT NULL))))"],
+          ["tenant_auto_deposit_optins_pkey", "PRIMARY KEY (tenant_id)"],
+          ["tenant_auto_deposit_optins_stepup_log_id_fkey", "FOREIGN KEY (stepup_log_id) REFERENCES public.financial_stepup_log(id)"],
+          ["tenant_auto_deposit_optins_tenant_id_fkey", "FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE"]
+        ],
+        "indexes": [
+          ["tenant_auto_deposit_optins_pkey", "CREATE UNIQUE INDEX tenant_auto_deposit_optins_pkey ON public.tenant_auto_deposit_optins USING btree (tenant_id)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      },
+      {
+        "name": "public.tenant_auto_deposit_optin_audit",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["actor_id", "uuid", false, null],
+          ["operation", "text", true, null],
+          ["old_enabled", "boolean", false, null],
+          ["new_enabled", "boolean", false, null],
+          ["stepup_log_id", "uuid", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["tenant_auto_deposit_optin_audit_operation", "CHECK ((operation = ANY (ARRAY['INSERT'::text, 'UPDATE'::text, 'DELETE'::text])))"],
+          ["tenant_auto_deposit_optin_audit_pkey", "PRIMARY KEY (id)"]
+        ],
+        "indexes": [
+          ["tenant_auto_deposit_optin_audit_pkey", "CREATE UNIQUE INDEX tenant_auto_deposit_optin_audit_pkey ON public.tenant_auto_deposit_optin_audit USING btree (id)"],
+          ["tenant_auto_deposit_optin_audit_tenant_idx", "CREATE INDEX tenant_auto_deposit_optin_audit_tenant_idx ON public.tenant_auto_deposit_optin_audit USING btree (tenant_id, created_at DESC)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "triggers": [
+      {
+        "table": "public.tenant_auto_deposit_optins",
+        "name": "aws_tenant_auto_deposit_optin_audit",
+        "def": "CREATE TRIGGER aws_tenant_auto_deposit_optin_audit AFTER INSERT OR DELETE OR UPDATE ON public.tenant_auto_deposit_optins FOR EACH ROW EXECUTE FUNCTION public.aws_tenant_auto_deposit_optin_audit_row()"
+      }
+    ],
+    "definer_writes": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log"
+    ]
+  },
+  // SQL 196 (2026-12-15: once a check's deposit has cleared, a scheduled job with no signed-in user is to send each
+  // stakeholder the share set on the check; the payout goes out as soon as the deposit is cleared, no dollar limit, the
+  // companies come from the job's input, a check is paid at most once): the database side. One new table,
+  // public.check_auto_payouts (one row per check; check_id the primary key and a foreign key to check_intake_items ON
+  // DELETE CASCADE, tenant_id a foreign key to tenants ON DELETE CASCADE, stepup_log_id a foreign key to
+  // financial_stepup_log, the CHECKs on the eight statuses, that an enabled row names who, when, the step-up row and
+  // the snapshot, and that an armed row is enabled; one index on (tenant_id, status)): RLS on, not forced, one SELECT
+  // policy TO authenticated in the form of aws/rls/sql/12_final_select_policies.sql (aws_is_cross_tenant_reader() OR
+  // aws_can_access_tenant(tenant_id)), no write policy, table ACL exactly SELECT for checksops and authenticated (every
+  // other non-owner grant revoked, default privileges included, as SQL 141, SQL 173 and SQL 195). Five SECURITY
+  // DEFINER functions (search_path public, row_security off): aws_check_auto_payout_shares(uuid) (the shares now, in
+  // cents; EXECUTE for the owner only), aws_set_check_auto_payout(uuid, boolean, uuid) (any member of the check's
+  // company, the role ignored as in SQL 90; turning on needs the caller's own financial_stepup_log row for the company,
+  // action payout.auto_arm, factor totp, source app_financial_totp, a login session recorded, from the last 900
+  // seconds, shares that fit the check, a check that is deposited or on its way to a deposit, and no payment_transfers
+  // row of the check that is not failed or canceled; turning off needs none, is refused while the job holds the check
+  // as claimed, and is also open to the platform owner, who cannot turn it on) and
+  // aws_check_auto_payout(uuid) (the read, with whether the shares still match the snapshot), both EXECUTE checksops,
+  // authenticated and the owner as SQL 195's setter and reader; aws_auto_payouts_claim(timestamptz, integer, uuid[])
+  // and aws_auto_payout_finish(uuid, text, text) (the job's take, only of a check in the Deposited stage that nothing
+  // was sent from and whose own company's deposit is cleared, and its outcome), EXECUTE checksops and the owner only
+  // as SQL 193's job functions. Predecessors SQL 97 (only the server writes an app_financial_totp step-up row) and
+  // SQL 106 (the step-up log is append-only): the turn-on rests on both. Supersedes nothing. Prerequisites: the file's
+  // own sql196_prerequisite_missing list (SQL 194's fee columns included, as columns). definer_writes: the existing
+  // relations the DEFINER functions read past RLS as their owner, and check_audit_log, which they write (the table
+  // written besides is the file's own, which the login owns). The foreign keys add only PostgreSQL's internal
+  // referential triggers on check_intake_items, tenants and financial_stepup_log (no altered_relations, as SQL 141's,
+  // SQL 173's and SQL 195's). No column, policy, grant or row change on any existing table.
+  sql196: {
+    "key": "sql196",
+    "label": "SQL 196",
+    "choice": "sql196-check-auto-payouts",
+    "production_pin_rel": "ops/deployment-guard/sql196-check-auto-payouts-production-apply.json",
+    "script": "sql196-check-auto-payouts-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.check_intake_items",
+      "public.check_stakeholders",
+      "public.checkalt_deposits",
+      "public.check_audit_log",
+      "public.payment_transfers",
+      "public.is_platform_owner()",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "public.aws_financial_stepup_log_writer_guard()",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_audit_log.actor_id",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.event_data",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.tenant_id",
+      "column public.check_intake_items.amount",
+      "column public.check_intake_items.check_stage",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.tenant_id",
+      "column public.check_stakeholders.check_intake_item_id",
+      "column public.check_stakeholders.fee_amount",
+      "column public.check_stakeholders.fee_percent",
+      "column public.check_stakeholders.fee_type",
+      "column public.check_stakeholders.id",
+      "column public.check_stakeholders.partner_tenant_id",
+      "column public.check_stakeholders.stakeholder_account_id",
+      "column public.checkalt_deposits.check_intake_item_id",
+      "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.tenant_id",
+      "column public.financial_stepup_log.action_key",
+      "column public.financial_stepup_log.created_at",
+      "column public.financial_stepup_log.factor_type",
+      "column public.financial_stepup_log.id",
+      "column public.financial_stepup_log.metadata",
+      "column public.financial_stepup_log.succeeded",
+      "column public.financial_stepup_log.tenant_id",
+      "column public.financial_stepup_log.user_id",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.status",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id",
+      "column public.tenants.id"
+    ],
+    "predecessors": [
+      "sql97",
+      "sql106"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_check_auto_payout_shares(uuid)",
+        "acl": [
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_set_check_auto_payout(uuid, boolean, uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_check_auto_payout(uuid)",
+        "acl": [
+          "authenticated EXECUTE",
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone)",
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_auto_payout_finish(uuid, text, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.check_auto_payouts",
+        "name": "aws_select_check_auto_payouts",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.check_auto_payouts",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["check_id", "uuid", true, null],
+          ["tenant_id", "uuid", true, null],
+          ["enabled", "boolean", true, null],
+          ["enabled_by", "uuid", false, null],
+          ["enabled_at", "timestamp with time zone", false, null],
+          ["stepup_log_id", "uuid", false, null],
+          ["snapshot", "jsonb", false, null],
+          ["status", "text", true, "'off'::text"],
+          ["send_key", "uuid", false, null],
+          ["claimed_at", "timestamp with time zone", false, null],
+          ["finished_at", "timestamp with time zone", false, null],
+          ["last_error", "text", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["check_auto_payouts_armed_enabled", "CHECK (((status <> 'armed'::text) OR enabled))"],
+          ["check_auto_payouts_check_id_fkey", "FOREIGN KEY (check_id) REFERENCES public.check_intake_items(id) ON DELETE CASCADE"],
+          ["check_auto_payouts_enabled_authorized", "CHECK (((NOT enabled) OR ((enabled_by IS NOT NULL) AND (enabled_at IS NOT NULL) AND (stepup_log_id IS NOT NULL) AND (snapshot IS NOT NULL))))"],
+          ["check_auto_payouts_pkey", "PRIMARY KEY (check_id)"],
+          ["check_auto_payouts_status_check", "CHECK ((status = ANY (ARRAY['off'::text, 'armed'::text, 'claimed'::text, 'paid'::text, 'partial'::text, 'failed'::text, 'over_allocated'::text, 'stale'::text])))"],
+          ["check_auto_payouts_stepup_log_id_fkey", "FOREIGN KEY (stepup_log_id) REFERENCES public.financial_stepup_log(id)"],
+          ["check_auto_payouts_tenant_id_fkey", "FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE"]
+        ],
+        "indexes": [
+          ["check_auto_payouts_pkey", "CREATE UNIQUE INDEX check_auto_payouts_pkey ON public.check_auto_payouts USING btree (check_id)"],
+          ["check_auto_payouts_tenant_status_idx", "CREATE INDEX check_auto_payouts_tenant_status_idx ON public.check_auto_payouts USING btree (tenant_id, status)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "definer_writes": [
+      "public.tenants",
+      "public.tenant_users",
+      "public.financial_stepup_log",
+      "public.check_intake_items",
+      "public.check_stakeholders",
+      "public.checkalt_deposits",
+      "public.check_audit_log",
+      "public.payment_transfers"
+    ]
+  },
+  // SQL 197 (2026-12-17: asked what the backup should be when a deposit never shows as cleared, the owner chose
+  // "Automatic after X days", with X "4 business days"): SQL 196's public.aws_auto_payouts_claim(timestamptz, integer,
+  // uuid[]) replaced in place (same identity, attributes, RETURNS TABLE result and ACL: EXECUTE checksops and the owner).
+  // The only changes in its body: a row is also taken when a deposit of the check's own company was accepted by Check
+  // Alt (lower(status) 'submitted' with checkalt_reference and submitted_at set; accepted at GREATEST(submitted_at,
+  // approved_at)) at least 4 business days (Monday to Friday UTC dates, no holiday calendar) before the run and no
+  // deposit of the check came back returned or rejected; and such a claim writes its own check_audit_log row (reason
+  // deposit_age_fallback). Every other rule of SQL 196's claim is unchanged. Predecessor and supersedes SQL 196 with
+  // superseded_intended_sha256.sql196 (SQL 196's other four functions, its table and its policy are not replaced, so SQL
+  // 196 counts as applied through SQL 197 only while they still match). Prerequisites: the file's own
+  // sql197_prerequisite_missing list (SQL 196's table, its shares function and the claim itself included).
+  // definer_writes: what the claim reads or writes with row security off. No table, column, policy, grant on a table or
+  // row change.
+  sql197: {
+    "key": "sql197",
+    "label": "SQL 197",
+    "choice": "sql197-auto-payout-deposit-age-fallback",
+    "production_pin_rel": "ops/deployment-guard/sql197-auto-payout-deposit-age-fallback-production-apply.json",
+    "script": "sql197-auto-payout-deposit-age-fallback-production-apply",
+    "prerequisites": [
+      "public.check_auto_payouts",
+      "public.check_intake_items",
+      "public.checkalt_deposits",
+      "public.check_stakeholders",
+      "public.check_audit_log",
+      "public.payment_transfers",
+      "public.aws_check_auto_payout_shares(uuid)",
+      "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+      "gen_random_uuid()",
+      "role checksops",
+      "column public.check_audit_log.actor_id",
+      "column public.check_audit_log.check_id",
+      "column public.check_audit_log.event_data",
+      "column public.check_audit_log.event_description",
+      "column public.check_audit_log.event_type",
+      "column public.check_audit_log.tenant_id",
+      "column public.check_auto_payouts.check_id",
+      "column public.check_auto_payouts.claimed_at",
+      "column public.check_auto_payouts.enabled",
+      "column public.check_auto_payouts.enabled_at",
+      "column public.check_auto_payouts.enabled_by",
+      "column public.check_auto_payouts.finished_at",
+      "column public.check_auto_payouts.last_error",
+      "column public.check_auto_payouts.send_key",
+      "column public.check_auto_payouts.snapshot",
+      "column public.check_auto_payouts.status",
+      "column public.check_auto_payouts.stepup_log_id",
+      "column public.check_auto_payouts.tenant_id",
+      "column public.check_auto_payouts.updated_at",
+      "column public.check_intake_items.check_stage",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.tenant_id",
+      "column public.checkalt_deposits.approved_at",
+      "column public.checkalt_deposits.check_intake_item_id",
+      "column public.checkalt_deposits.checkalt_reference",
+      "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.submitted_at",
+      "column public.checkalt_deposits.tenant_id",
+      "column public.payment_transfers.check_id",
+      "column public.payment_transfers.status"
+    ],
+    "predecessors": [
+      "sql196"
+    ],
+    "supersedes": [
+      "sql196"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ],
+        "result": "TABLE(check_id uuid, tenant_id uuid, send_key uuid, snapshot jsonb, enabled_by uuid, stepup_log_id uuid, claimed_at timestamp with time zone)",
+        "revokes": [
+          "PUBLIC EXECUTE",
+          "anon EXECUTE",
+          "authenticated EXECUTE",
+          "service_role EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.check_auto_payouts",
+      "public.check_intake_items",
+      "public.checkalt_deposits",
+      "public.check_stakeholders",
+      "public.check_audit_log",
+      "public.payment_transfers"
+    ]
+  },
+  // SQL 198 (owner 2026-12-17: "If the system sees that the wallet has enough money can it show same day and next day
+  // disbursements but if it sees there is not enough money in wallet it shows standard disbursement?", fees "$1.00 /
+  // $0.75 / $0.50", and "Add the database change (Recommended)" for the $0.50): a Standard send has its own fee. SQL
+  // 120's public.aws_send_speed_fee_type(text), public.aws_send_speed_fee_cents(uuid, text) and the trigger function
+  // public.aws_record_send_speed_fee() replaced in place (same identities, results, attributes and ACL, EXECUTE for the
+  // owner only): 'standard' / 'moov_standard' -> moov_standard at a flat 50 cents; 'next_day' / 'moov_next_day' / 'ach'
+  // / no speed -> moov_next_day and 'same_day' / 'moov_same_day' -> moov_same_day at the tenant rates as before; the
+  // trigger function finds a recipient's existing fee whatever its send fee type (a fee recorded as moov_next_day
+  // before SQL 198 is neither billed twice nor left unvoided). Two columns on tenant_maintenance_payments,
+  // standard_count and standard_usage_cents (integer NOT NULL DEFAULT 0, no grant), the invoice breakdown. The file's
+  // step 1 (admit 'moov_standard' in a live CHECK on check_billing_events.event_type, as SQL 153) is NOT MODELLED, as
+  // SQL 153's: the tooling requires no such CHECK (no_event_type_check, the catalog count event_type_checks = 0), so
+  // step 1 is a no-op wherever it applies. Predecessor and supersedes SQL 120 with superseded_intended_sha256.sql120
+  // (SQL 120's other two functions, triggers and index are not replaced, so SQL 120 counts as applied through SQL 198
+  // only while they still match). Prerequisites: the file's own sql198_prerequisite_missing list. definer_writes: the
+  // relations the replaced DEFINER functions read or write with row security off. altered_relations: ALTER TABLE needs
+  // the owner.
+  sql198: {
+    "key": "sql198",
+    "label": "SQL 198",
+    "choice": "sql198-standard-send-fee",
+    "production_pin_rel": "ops/deployment-guard/sql198-standard-send-fee-production-apply.json",
+    "script": "sql198-standard-send-fee-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.check_billing_events",
+      "public.tenant_maintenance_payments",
+      "public.aws_send_speed_fee_type(text)",
+      "public.aws_send_speed_fee_cents(uuid, text)",
+      "public.aws_record_send_speed_fee()",
+      "column public.tenants.id",
+      "column public.tenants.next_day_rate_cents",
+      "column public.tenants.same_day_rate_cents",
+      "column public.check_billing_events.event_type",
+      "column public.tenant_maintenance_payments.id"
+    ],
+    "predecessors": [
+      "sql120"
+    ],
+    "supersedes": [
+      "sql120"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_send_speed_fee_type(text)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_send_speed_fee_cents(uuid, text)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_record_send_speed_fee()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "added_columns": [
+      {
+        "table": "public.tenant_maintenance_payments",
+        "column": "standard_count",
+        "type": "integer",
+        "notnull": true,
+        "default": "0",
+        "acl": []
+      },
+      {
+        "table": "public.tenant_maintenance_payments",
+        "column": "standard_usage_cents",
+        "type": "integer",
+        "notnull": true,
+        "default": "0",
+        "acl": []
+      }
+    ],
+    "extra_preconditions": [
+      "no_event_type_check"
+    ],
+    "counts": {
+      "event_type_checks": {
+        "requires": [
+          "public.check_billing_events"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_constraint c WHERE c.conrelid = pg_catalog.to_regclass('public.check_billing_events') AND c.contype = 'c' AND (SELECT a.attnum FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'event_type' AND NOT a.attisdropped) = ANY (c.conkey)"
+      }
+    },
+    "definer_writes": [
+      "public.tenants",
+      "public.check_billing_events"
+    ],
+    "altered_relations": [
+      "public.check_billing_events",
+      "public.tenant_maintenance_payments"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

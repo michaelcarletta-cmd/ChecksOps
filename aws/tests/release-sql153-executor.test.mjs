@@ -256,7 +256,7 @@ test('reviewed file and spec: the index and the two columns modelled, the event_
   assert.equal(releaseStateText(KEY, {}), ['release sql153 v1', ...COLUMNS.map((c) => `column ${PAYMENTS}.${c}: absent`), `index ${EVENTS} ${INDEX}: absent`].join('\n'));
 });
 
-test('engine: no_event_type_check passes at 0 and refuses at 1, unreadable or missing; it is SQL 153\'s alone; the report carries the count', () => {
+test('engine: no_event_type_check passes at 0 and refuses at 1, unreadable or missing; it is SQL 153\'s and SQL 198\'s alone; the report carries the count', () => {
   const base = {
     prerequisites_missing: [], predecessors_applied: true, successors_applied: [], dropped_function_callers: [], dependents: {}, functions: {},
     altered: { [EVENTS]: { exists: true, owner_is_login: true }, [PAYMENTS]: { exists: true, owner_is_login: true } },
@@ -277,8 +277,10 @@ test('engine: no_event_type_check passes at 0 and refuses at 1, unreadable or mi
   assert.deepEqual(pre({ columns: { [column]: { ...intended.columns[column], type: 'bigint' } } }), ['added_columns_absent_or_intended']);
   assert.deepEqual(pre({ altered: { ...base.altered, [PAYMENTS]: { exists: true, owner_is_login: false } } }), ['altered_relations_owned_by_login']);
   for (const name of RELEASE_SQL_SPECS[KEY].prerequisites) assert.ok(pre({ prerequisites_missing: [name] }).includes('prerequisites_present'), name);
-  // No other key declares it, and the count changes no other key's preconditions.
-  for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
+  // No other key but SQL 198 (owner 2026-12-17, the same CHECK step for 'moov_standard', release-sql198-executor.test.mjs)
+  // declares it, and the count changes no other key's preconditions.
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((k) => (RELEASE_SQL_SPECS[k].extra_preconditions || []).includes('no_event_type_check')), [KEY, 'sql198']);
+  for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY && k !== 'sql198')) {
     assert.ok(!(RELEASE_SQL_SPECS[key].extra_preconditions || []).includes('no_event_type_check'), key);
     assert.ok(!Object.hasOwn(RELEASE_SQL_SPECS[key].counts || {}, 'event_type_checks'), key);
     const text = fs.readFileSync(FILES[key], 'utf8');

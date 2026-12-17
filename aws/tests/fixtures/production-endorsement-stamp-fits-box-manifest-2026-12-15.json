@@ -1,0 +1,15 @@
+{
+  "workstream_id": "endorsement-stamp-fits-box",
+  "authorization": "Pending owner review (2026-12-15). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Endorsement stamp fits the box (owner 2026-12-15, planning only). REPLACE endorsement-composite.mjs 15e3f691 -> 33f0a40c: a check whose endorsement_override carries the endorsement box saved on the back photo (left, top, width, height as fractions of the photo) is stamped inside that box and nowhere else; the text is as large as fits and payees go side by side in a wide box (up to three columns). A check without a box is stamped as before (the block drawing moved into one routine used by both placements). A box too small for readable text is refused with endorsement_box_too_small instead of being overdrawn. live_sha256 15e3f691 is the recorded live value (the bytes the 2026-11-09 applied record put live, production run 42698388215); not re-read for this manifest: a read-only production inspect must confirm it before any apply. No new import; no new member; order unchanged. No SQL, no schema change, no backfill: already-deposited checks are never re-composited. No IAM, schedule, secret, configuration or release-lock change. Not accepted on staging yet. Nothing deployed. Planning only.",
+  "members": {
+    "endorsement-composite.mjs": {
+      "live_sha256": "15e3f691c547b70da9790872944da67664649bce4b07a3265d020a52e6c6623b",
+      "accepted_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-endorsement-pay-to-order-tenant-name-applied-manifest-2026-11-09.json"
+    }
+  }
+}

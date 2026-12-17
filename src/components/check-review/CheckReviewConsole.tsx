@@ -25,6 +25,13 @@ import {
   Trash2, Plus, FileImage, Share2, ShieldAlert,
 } from "lucide-react";
 import { useCanMoveChecks } from "@/hooks/useCanMoveChecks";
+import { useAutoDepositOptin } from "@/hooks/useAutoDepositOptin";
+import { useStepUp } from "@/hooks/useStepUp";
+import {
+  autoDepositCodeOutcome,
+  autoDepositCodeStepUpRequest,
+  shouldAskAutoDepositCode,
+} from "@/lib/autoDepositCheckCode";
 import { DepositImageViewer } from "@/components/checks/DepositImageViewer";
 import { checkValidityWarning } from "@/lib/checkValidity";
 import { CashJobReviewLink } from "@/components/cash-jobs/CashJobReviewLink";
@@ -55,6 +62,16 @@ interface CheckPayee {
   endorsement_status: string;
   endorsed_at: string | null;
   endorsement_token: string | null;
+  contact_email?: string | null;
+}
+
+/** A payee email typed in Review: empty is none; otherwise it must look like an address. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function reviewPayeeEmail(value: string): { email: string | null; error?: string } {
+  const email = value.trim();
+  if (!email) return { email: null };
+  if (email.length > 254 || !EMAIL_RE.test(email)) return { email: null, error: "Enter a valid email address" };
+  return { email };
 }
 
 const REVIEW_FUNDS_TYPE_OPTIONS: { value: string; label: string }[] = [
@@ -745,6 +762,12 @@ export function ReviewDecisionPanel({
     refetchOnWindowFocus: false,
   });
 
+  // Automatic deposits (owner 2026-12-15, "Code per check"): the opt-in of the check's own company.
+  // Off, or not readable (another company's check, route not live): nothing below changes.
+  const checkTenantId = ((check as { tenant_id?: string | null } | undefined)?.tenant_id) ?? null;
+  const { optin: autoDepositOptin } = useAutoDepositOptin(checkTenantId);
+  const { requireStepUp } = useStepUp();
+
   const [editing, setEditing] = useState(false);
   const [carrierName, setCarrierName] = useState("");
   const [checkNumber, setCheckNumber] = useState("");
@@ -755,6 +778,8 @@ export function ReviewDecisionPanel({
   const [accountNumber, setAccountNumber] = useState("");
   const [fundsType, setFundsType] = useState<string>("");
   const [propertyAddress, setPropertyAddress] = useState<string>("");
+  // SQL 194: days the payees' signing links work ("" = the standard 30).
+  const [linkDays, setLinkDays] = useState<string>("");
   const [savingMeta, setSavingMeta] = useState(false);
   const [depositPath, setDepositPath] = useState("");
   const [notes, setNotes] = useState("");
@@ -773,10 +798,12 @@ export function ReviewDecisionPanel({
       setAccountNumber(check.account_number ?? "");
       setFundsType(((check as any).funds_type as string) ?? "");
       setPropertyAddress(((check as any).property_address as string) ?? "");
+      const savedDays = (check as { endorsement_link_days?: number | null }).endorsement_link_days;
+      setLinkDays(savedDays != null ? String(savedDays) : "");
     }
   }, [check]);
 
-  const persistMeta = async (next: { funds_type?: string | null; property_address?: string | null }) => {
+  const persistMeta = async (next: { funds_type?: string | null; property_address?: string | null; endorsement_link_days?: number | null }) => {
     setSavingMeta(true);
     try {
       const { error } = await supabase
@@ -936,7 +963,7 @@ export function ReviewDecisionPanel({
           message: err instanceof Error ? err.message : "Nothing was saved.",
         }))
         : { kind: "not_needed" as const };
-      return { ...result, secondLossDraft };
+      return { ...result, secondLossDraft, decidedPath: depositPath };
     },
     onSuccess: (data) => {
       formDirtyRef.current = false;
@@ -978,6 +1005,23 @@ export function ReviewDecisionPanel({
       qc.invalidateQueries({ queryKey: ["check-intake-items"] });
       qc.invalidateQueries({ queryKey: ["check-dashboard-counts"] });
       onComplete();
+      // The decision is saved and the check has moved; the code is asked for afterwards and never
+      // undoes it. Always asked (force): the server takes one code per check. A cancelled dialog
+      // or a refused code only means this check is not deposited automatically.
+      if (
+        checkTenantId
+        && shouldAskAutoDepositCode({
+          depositPath: data?.decidedPath,
+          newStage: data?.new_stage,
+          checkId,
+          checkTenantId,
+          optin: autoDepositOptin.data,
+        })
+      ) {
+        void requireStepUp(autoDepositCodeStepUpRequest(checkId, checkTenantId), { force: true })
+          .catch(() => false)
+          .then((accepted) => toast(autoDepositCodeOutcome(accepted)));
+      }
     },
     onError: (err) => {
       toast({ title: "Failed to save decision", description: err.message, variant: "destructive" });
@@ -1353,9 +1397,47 @@ export function ReviewDecisionPanel({
           </div>
         </div>
 
+        {/* SQL 194: shown once the column exists (the check row carries it). */}
+        {check && "endorsement_link_days" in check && (
+          <div className="max-w-[16rem]">
+            <Label className="text-xs">Signing link expires after (days)</Label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={365}
+              value={linkDays}
+              onChange={(e) => { setLinkDays(e.target.value); markDirty(); }}
+              onBlur={() => {
+                const text = linkDays.trim();
+                const current = (check as { endorsement_link_days?: number | null }).endorsement_link_days ?? null;
+                if (!text) {
+                  if (current !== null) void persistMeta({ endorsement_link_days: null });
+                  return;
+                }
+                const n = Number(text);
+                if (!Number.isInteger(n) || n < 1 || n > 365) {
+                  toast({ title: "Check the days", description: "Enter a whole number from 1 to 365, or leave it empty for 30.", variant: "destructive" });
+                  return;
+                }
+                if (n !== current) void persistMeta({ endorsement_link_days: n });
+              }}
+              placeholder="30"
+              className="h-8 text-sm"
+              disabled={savingMeta}
+            />
+            <p className="text-[10px] text-muted-foreground mt-0.5">Applies to links sent from now on. Empty uses 30 days.</p>
+          </div>
+        )}
+
         <Separator />
 
         <PayeeReconciliation checkId={checkId} payees={check.check_payees ?? []} />
+
+        <Separator />
+
+        {/* Owner 2026-12-15: stakeholders and their shares moved to the Claim Ledger (Settlement tab). */}
+        <p className="text-xs text-muted-foreground">Stakeholders are in the Claim Ledger, on the Settlement tab.</p>
 
         <Separator />
 
@@ -1654,27 +1736,32 @@ function PayeeReconciliation({
   const [editingPayee, setEditingPayee] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editType, setEditType] = useState("");
+  const [editEmail, setEditEmail] = useState("");
   const [mergeMode, setMergeMode] = useState(false);
   const [mergeSelection, setMergeSelection] = useState<string[]>([]);
   const [mergedName, setMergedName] = useState("");
   const [addingPayee, setAddingPayee] = useState(false);
   const [newPayeeName, setNewPayeeName] = useState("");
   const [newPayeeType, setNewPayeeType] = useState("insured"); // Phone/SMS removed from endorsements
+  const [newPayeeEmail, setNewPayeeEmail] = useState("");
 
   const updatePayee = useMutation({
-    mutationFn: async ({ payeeId, name, type }: { payeeId: string; name: string; type: string }) => {
+    mutationFn: async ({ payeeId, name, type, email }: { payeeId: string; name: string; type: string; email: string }) => {
       const original = payees.find((p) => p.id === payeeId);
       if (!original) throw new Error("Payee not found");
+      const parsed = reviewPayeeEmail(email);
+      if (parsed.error) throw new Error(parsed.error);
 
       const { error } = await supabase
         .from("check_payees")
-        .update({ payee_name: name, payee_type: type })
+        .update({ payee_name: name, payee_type: type, contact_email: parsed.email })
         .eq("id", payeeId);
       if (error) throw error;
 
       const changes: string[] = [];
       if (name !== original.payee_name) changes.push(`name: "${original.payee_name}" → "${name}"`);
       if (type !== original.payee_type) changes.push(`type: "${original.payee_type}" → "${type}"`);
+      if (parsed.email !== (original.contact_email ?? null)) changes.push("email updated");
 
       if (changes.length > 0) {
         await supabase.from("check_audit_log").insert({
@@ -1735,12 +1822,15 @@ function PayeeReconciliation({
   });
 
   const addPayee = useMutation({
-    mutationFn: async ({ name, type }: { name: string; type: string }) => {
+    mutationFn: async ({ name, type, email }: { name: string; type: string; email: string }) => {
       if (!name.trim()) throw new Error("Name is required");
+      const parsed = reviewPayeeEmail(email);
+      if (parsed.error) throw new Error(parsed.error);
       const { error } = await supabase.from("check_payees").insert({
         check_id: checkId,
         payee_name: name.trim(),
         payee_type: type,
+        contact_email: parsed.email,
         endorsement_status: "pending",
         endorsement_token: crypto.randomUUID(),
         endorsement_token_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
@@ -1760,6 +1850,7 @@ function PayeeReconciliation({
       setAddingPayee(false);
       setNewPayeeName("");
       setNewPayeeType("insured");
+      setNewPayeeEmail("");
       qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
     },
     onError: (err) => {
@@ -1863,6 +1954,13 @@ function PayeeReconciliation({
             placeholder="Payee name"
             className="h-7 text-xs"
           />
+          <Input
+            type="email"
+            value={newPayeeEmail}
+            onChange={(e) => setNewPayeeEmail(e.target.value)}
+            placeholder="Payee email (for the signing request)"
+            className="h-7 text-xs"
+          />
           <Select value={newPayeeType} onValueChange={setNewPayeeType}>
             <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -1876,11 +1974,11 @@ function PayeeReconciliation({
               size="sm"
               className="flex-1 h-6 text-[10px]"
               disabled={addPayee.isPending || !newPayeeName.trim()}
-              onClick={() => addPayee.mutate({ name: newPayeeName, type: newPayeeType })}
+              onClick={() => addPayee.mutate({ name: newPayeeName, type: newPayeeType, email: newPayeeEmail })}
             >
               <Plus className="h-3 w-3 mr-1" />Add Payee
             </Button>
-            <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => { setAddingPayee(false); setNewPayeeName(""); }}>
+            <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => { setAddingPayee(false); setNewPayeeName(""); setNewPayeeEmail(""); }}>
               Cancel
             </Button>
           </div>
@@ -1927,6 +2025,13 @@ function PayeeReconciliation({
                     className="h-7 text-xs"
                     placeholder="Payee name"
                   />
+                  <Input
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    className="h-7 text-xs"
+                    placeholder="Payee email (for the signing request)"
+                  />
                   <Select value={editType} onValueChange={setEditType}>
                     <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -1938,7 +2043,7 @@ function PayeeReconciliation({
                   {hasActivity && (
                     <p className="text-[10px] text-amber-400 flex items-center gap-1">
                       <AlertTriangle className="h-3 w-3" />
-                      Endorsement token preserved — only name/type updated
+                      Endorsement token preserved — only name, type and email updated
                     </p>
                   )}
                   <div className="flex gap-1">
@@ -1946,7 +2051,7 @@ function PayeeReconciliation({
                       size="sm"
                       className="flex-1 h-6 text-[10px]"
                       disabled={updatePayee.isPending}
-                      onClick={() => updatePayee.mutate({ payeeId: payee.id, name: editName, type: editType })}
+                      onClick={() => updatePayee.mutate({ payeeId: payee.id, name: editName, type: editType, email: editEmail })}
                     >
                       <Save className="h-3 w-3 mr-1" />Save
                     </Button>
@@ -1970,6 +2075,7 @@ function PayeeReconciliation({
                       <p className="text-xs font-medium truncate">{displayCase(payee.payee_name)}</p>
                       <p className="text-[10px] text-muted-foreground capitalize">
                         {payee.payee_type.replace(/_/g, " ")}
+                        {payee.contact_email && <span className="normal-case"> · {payee.contact_email}</span>}
                         {hasActivity && (
                           <span className="ml-1.5">
                             · <span className={
@@ -1992,6 +2098,7 @@ function PayeeReconciliation({
                           setEditingPayee(payee.id);
                           setEditName(payee.payee_name);
                           setEditType(payee.payee_type);
+                          setEditEmail(payee.contact_email ?? "");
                         }}
                       >
                         <Edit3 className="h-3 w-3" />

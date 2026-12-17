@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useFinancialGuard } from "@/hooks/useFinancialGuard";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,15 +12,25 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AlertTriangle, CheckCircle2, Send, Building2, Loader2, RefreshCw, Zap, Clock, History, ShieldAlert, ShieldCheck, Wallet, Banknote } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Send, Building2, Loader2, RefreshCw, Clock, History, ShieldAlert, ShieldCheck, Wallet, Banknote } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { CheckStakeholdersManager } from "./CheckStakeholdersManager";
+import { feePayoutDollars, useCheckStakeholderFees } from "@/lib/payments/stakeholderFees";
 
 import { usePaymentProviderEligibility } from "@/hooks/usePaymentProviderEligibility";
 import { useWallet } from "@/hooks/useWallet";
 import { useStepUp } from "@/hooks/useStepUp";
 import { PAYMENT_SUCCESS_TITLE, sendPayment, SendPaymentError, type SendRecipient } from "@/lib/payments/sends";
+import {
+  SEND_SPEED_FEES,
+  SEND_SPEED_LABELS,
+  STANDARD_SPEED_NOTE,
+  allowedSendSpeeds,
+  sendSpeedFor,
+  walletCoversSend,
+  type SendSpeed,
+} from "@/lib/payments/sendSpeeds";
 import {
   ExternalDisbursementError,
   newExternalDisbursementKey,
@@ -110,9 +120,10 @@ export function DisbursementConsole({
   const [allocations, setAllocations] = useState<Record<string, string>>({});
   // What is being typed in a "% of check" box. The dollar amount in `allocations` is what is sent.
   const [pctDrafts, setPctDrafts] = useState<Record<string, string>>({});
-  const [deliverySpeed, setDeliverySpeed] = useState<"next_day" | "same_day" | "external">("next_day");
-  const SPEED_FEES: Record<string, number> = { next_day: 0.75, same_day: 1.00, external: 0.00 };
-  const SPEED_LABELS: Record<string, string> = { next_day: "Next Day", same_day: "Same Day", external: "External / Manual" };
+  // A bank send's speed (Same Day / Next Day when the balance covers it, else Standard), or External / Manual.
+  const [deliverySpeed, setDeliverySpeed] = useState<SendSpeed | "external">("next_day");
+  const SPEED_FEES: Record<string, number> = { ...SEND_SPEED_FEES, external: 0.00 };
+  const SPEED_LABELS: Record<string, string> = { ...SEND_SPEED_LABELS, external: "External / Manual" };
   const [adminOverride, setAdminOverride] = useState(false);
   const { isAdmin } = usePermissions();
   // Moov is the disbursement rail.
@@ -272,6 +283,37 @@ export function DisbursementConsole({
 
   const partnersNeedingSetup: any[] = [];
 
+  // SQL 194 (owner 2026-12-14, "Pre-fill payouts"): a stakeholder's fee set in Review fills in their amount once,
+  // while nothing is typed for them yet; it stays editable and nothing is sent until the normal confirmation.
+  const fees = useCheckStakeholderFees(checkIntakeItemId);
+  const prefilled = useRef(new Set<string>());
+  useEffect(() => {
+    if (!fees.byKey.size) return;
+    const updates: Record<string, string> = {};
+    const pctUpdates: Record<string, string> = {};
+    for (const a of accounts as Array<{ id: string | number }>) {
+      const id = String(a.id);
+      const key = id.toLowerCase();
+      if (prefilled.current.has(key)) continue;
+      const fee = fees.byKey.get(key);
+      if (!fee) continue;
+      prefilled.current.add(key);
+      if ((allocations[id] ?? "").trim()) continue;
+      const dollars = feePayoutDollars(fee, checkAmount);
+      if (!dollars) continue;
+      updates[id] = dollars;
+      if (fee.type === "percent") pctUpdates[id] = String(fee.value);
+    }
+    if (Object.keys(updates).length) {
+      setAllocations((prev) => {
+        const next = { ...prev };
+        for (const [id, v] of Object.entries(updates)) if (!(prev[id] ?? "").trim()) next[id] = v;
+        return next;
+      });
+      setPctDrafts((prev) => ({ ...pctUpdates, ...prev }));
+    }
+  }, [accounts, fees.byKey, checkAmount, allocations]);
+
 
 
   // Load all past splits for this check (running total of what's already disbursed)
@@ -344,6 +386,17 @@ export function DisbursementConsole({
       }, 0)
     );
   }, [activeAllocationValues]);
+
+  // Which bank speeds the balance allows for this total (owner 2026-12-17): Same Day and Next Day when it covers the
+  // whole send, else (short, or the balance unknown) Standard only. A selected speed that is no longer offered switches
+  // to the one that is.
+  const walletCovers = walletCoversSend(walletAvailable, totalAllocatedDollars);
+  const allowedSpeeds = allowedSendSpeeds(walletAvailable, totalAllocatedDollars);
+  useEffect(() => {
+    if (deliverySpeed === "external") return;
+    const next = sendSpeedFor(deliverySpeed, allowedSpeeds);
+    if (next !== deliverySpeed) setDeliverySpeed(next);
+  }, [deliverySpeed, allowedSpeeds]);
 
   // A percentage is always of the check amount, whatever has already been disbursed.
   const pctToDollars = (pct: string) => {
@@ -423,7 +476,8 @@ export function DisbursementConsole({
 
       if (splits.length === 0) throw new Error("No allocations entered");
 
-      const sendSpeed: "standard" | "same_day" = deliverySpeed === "same_day" ? "same_day" : "standard";
+      // The speed sent is one the balance allows right now; the server checks it again (speed_needs_funded_wallet).
+      const sendSpeed: SendSpeed = sendSpeedFor(deliverySpeed === "external" ? "standard" : deliverySpeed, allowedSpeeds);
       const recipients: SendRecipient[] = splits.map((split) => {
         const acct = (accounts as any[]).find((a) => a.id === split.stakeholder_account_id);
         const amount_cents = Math.round(split.amount * 100);
@@ -494,7 +548,7 @@ export function DisbursementConsole({
         const acct = (accounts as any[]).find((a) => a.id === split.stakeholder_account_id);
         // A vendor payee is paid to its ChecksOps wallet only; there is no account to record against.
         if (acct?.vendor_tenant_id) {
-          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps wallet only. Choose Next Day or Same Day.`);
+          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps wallet only. Choose Disbursement.`);
         }
         if (!acct?.partner_tenant_id) return split;
         if (!acct.external_stakeholder_account_id) {
@@ -742,18 +796,26 @@ export function DisbursementConsole({
           </div>
         )}
 
-        {/* Delivery Speed Selector */}
+        {/* How to pay */}
 
         <div className="space-y-3 pt-2 border-t">
           <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-            <Clock className="h-3 w-3" /> Delivery Speed
+            <Send className="h-3 w-3" /> How to pay
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Delivery speed">
-            {([
-              { value: "next_day", label: "Next Day", fee: 0.75, Icon: Clock, iconClass: "" },
-              { value: "same_day", label: "Same Day", fee: 1.00, Icon: Zap, iconClass: "text-blue-500" },
-              { value: "external", label: "External / Manual", fee: 0, Icon: Banknote, iconClass: "text-emerald-500" },
-            ] as const).map(({ value, label, fee, Icon, iconClass }) => {
+          {/* Owner 2026-12-17 (replaces the single $0.75 Disbursement of 2026-12-15): "If the system sees that the
+              wallet has enough money can it show same day and next day disbursements but if it sees there is not
+              enough money in wallet it shows standard disbursement?" Fees "$1.00 / $0.75 / $0.50" per recipient. */}
+          <div className={`grid grid-cols-1 gap-2 ${allowedSpeeds.length > 1 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`} role="radiogroup" aria-label="How to pay">
+            {[
+              ...allowedSpeeds.map((speed) => ({
+                value: speed as SendSpeed | "external",
+                label: SEND_SPEED_LABELS[speed],
+                fee: SEND_SPEED_FEES[speed],
+                Icon: speed === "standard" ? Clock : Send,
+                iconClass: "",
+              })),
+              { value: "external" as const, label: "External / Manual", fee: 0, Icon: Banknote, iconClass: "text-emerald-500" },
+            ].map(({ value, label, fee, Icon, iconClass }) => {
               const checked = deliverySpeed === value;
               return (
                 <button
@@ -765,7 +827,7 @@ export function DisbursementConsole({
                     // Prevent the default focus-scroll that was jumping the Funds
                     // panel off-screen on mobile / short containers.
                     e.preventDefault();
-                    setDeliverySpeed(value as any);
+                    setDeliverySpeed(value);
                   }}
                   className={`flex flex-col items-center justify-between rounded-md border-2 p-2 cursor-pointer transition-colors ${
                     checked
@@ -780,6 +842,14 @@ export function DisbursementConsole({
               );
             })}
           </div>
+          {deliverySpeed !== "external" && !walletCovers && (
+            <p className="text-[11px] text-muted-foreground break-words">
+              {walletAvailable == null
+                ? "Your balance could not be read, so only Standard is offered. "
+                : "Your balance does not cover this payment, so only Standard is offered. "}
+              {STANDARD_SPEED_NOTE} Same Day and Next Day are offered when your balance covers the whole payment.
+            </p>
+          )}
         </div>
 
 

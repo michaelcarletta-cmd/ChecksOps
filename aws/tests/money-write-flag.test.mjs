@@ -235,7 +235,21 @@ test('parity writer modules are reached only from the parity dispatch or flagged
       .some((m) => rels.has(m[1] || m[2]));
   });
   assert.deepEqual(importers('providers/parity/moov-functions.mjs'), ['providers/parity/dispatch.mjs']);
-  assert.deepEqual(importers('providers/parity/moov-onboard.mjs'), ['providers/parity/moov-functions.mjs']);
+  assert.deepEqual(importers('providers/parity/moov-onboard.mjs'), ['providers.mjs', 'providers/parity/moov-functions.mjs']);
+  // providers.mjs reaches moov-onboard.mjs only for the flagged production sweep save, which sets the
+  // money-write flag after the access check and before the sweep handler runs.
+  const providers = read('providers.mjs');
+  assert.deepEqual(
+    [...providers.matchAll(/import\('\.\/providers\/parity\/moov-onboard\.mjs'\)/g)].length,
+    1,
+  );
+  assert.match(providers, /const \{ moovSweepWriteProductionEnabled, handleProductionSweepWrite \} = await import\('\.\/providers\/parity\/moov-onboard\.mjs'\);/);
+  const onboard = read('providers/parity/moov-onboard.mjs');
+  const sweepWrite = onboard.slice(onboard.indexOf('export async function handleProductionSweepWrite'), onboard.indexOf('export const legacyInvoice'));
+  const ctxError = sweepWrite.indexOf('if (ctx.error) return');
+  const sweepFlag = sweepWrite.indexOf('await setMoneyWriteFlag(client);');
+  const sweepRun = sweepWrite.indexOf('sweepConfig.run(');
+  assert.ok(ctxError > 0 && sweepFlag > ctxError && sweepRun > sweepFlag, 'sweep save: flag after the access check, before sweepConfig.run');
   assert.deepEqual(importers('providers/parity/moov-money.mjs'), ['providers/parity/moov-functions.mjs']);
   assert.deepEqual(importers('providers/parity/moov-rails.mjs'), [
     'providers/parity/moov-money.mjs', 'tenant-billing-engine.mjs',

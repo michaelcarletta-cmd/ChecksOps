@@ -1,0 +1,68 @@
+{
+  "id": "sql198-standard-send-fee-production-apply",
+  "migration": "sql198",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/198_standard_send_fee.sql",
+  "migration_id": "198_standard_send_fee",
+  "staging_pin_commit": "21afc67e76d422b35c0aa7b70fbddff53c45132a",
+  "source_sha256": "ea96b4a958d05f46a720362bfa11e32aca5c0db6e8fbeb88f3004e34da5990d1",
+  "function_identities": [
+    "public.aws_send_speed_fee_type(text)",
+    "public.aws_send_speed_fee_cents(uuid, text)",
+    "public.aws_record_send_speed_fee()"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b",
+  "authorization_phrase": "APPLY_STANDARD_SEND_FEE",
+  "predecessors": [
+    "sql120"
+  ],
+  "order_note": "Predecessor and supersedes SQL 120 (owner 2026-12-17: \"If the system sees that the wallet has enough money can it show same day and next day disbursements but if it sees there is not enough money in wallet it shows standard disbursement?\", fees \"$1.00 / $0.75 / $0.50\" (Same Day, Next Day, Standard, per recipient), and \"Add the database change (Recommended)\" for the $0.50). SQL 198 replaces SQL 120's public.aws_send_speed_fee_type(text) in place (sql, IMMUTABLE, search_path = public; EXECUTE for the owner only): 'same_day' / 'moov_same_day' -> moov_same_day, 'next_day' / 'moov_next_day' / 'ach' / no speed -> moov_next_day, 'standard' / 'moov_standard' -> moov_standard (new), anything else -> NULL; and public.aws_send_speed_fee_cents(uuid, text) in place (sql, STABLE, SECURITY DEFINER, search_path = public, row_security = off; EXECUTE for the owner only): moov_standard a flat 50, moov_same_day the tenant's same_day_rate_cents else 100, moov_next_day the tenant's next_day_rate_cents else 75; and SQL 120's trigger function public.aws_record_send_speed_fee() in place (plpgsql, SECURITY DEFINER, search_path = public, row_security = off; EXECUTE for the owner only) with SQL 120's body and one change: a recipient's existing fee is found whatever its send fee type, so a recipient billed moov_next_day before the apply is neither billed again as moov_standard nor left unvoided. It adds tenant_maintenance_payments.standard_count and standard_usage_cents (integer NOT NULL DEFAULT 0), the invoice breakdown. If check_billing_events carries a CHECK on event_type the file adds 'moov_standard' to the live list (as SQL 153); the tooling requires none (no_event_type_check). SQL 120's triggers, its other two functions and its one-fee-per-leg index are not touched: one fee per recipient, voided when every leg of the recipient failed or was canceled, as before. ORDER: the API change that writes 'next_day' for a Next Day send (and 'standard' only for a Standard send, paid partly from the linked bank) must be live in production BEFORE this apply; until then the API writes 'standard' for its one $0.75 Disbursement, which this file would bill at $0.50. The engine refuses SQL 198 (predecessors_applied) unless SQL 120 reads applied; after SQL 198, SQL 120 counts as applied only while its other two functions, triggers and index are as SQL 120 left them and the three send fee functions are SQL 198's (staging pin superseded_intended_sha256.sql120 4c3991b8794004e3b1ec55c7f2453d74f358dac6f11ff41f5e4d3896208a8e90). The file refuses (55000) sql198_prerequisite_missing and sql198_event_type_check_unrecognized. The applying login must own check_billing_events and tenant_maintenance_payments (altered_relations_owned_by_login) and the three replaced functions, and reach tenants and check_billing_events past RLS (definer_can_write_relations). Expected pre-state in both environments (SQL 120 applied): the three send fee functions as SQL 120 left them, the two columns absent (release sql198 v1: 98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae, releaseStateHash('sql198', { functions: SQL 120's three send fee functions as SQL 120's bytes render them })). No row is written by the apply; no recorded fee is re-priced.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql198-standard-send-fee-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql198-standard-send-fee",
+    "one_shot_migration": "sql198",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-198-apply.md",
+    "tests": [
+      "aws/tests/release-sql198-executor.test.mjs",
+      "aws/tests/release-sql198-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql198-standard-send-fee-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 198: sql198-standard-send-fee-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql198-standard-send-fee); production-sql-one-shot.mjs --migration sql198. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the three functions' attributes, results, bodies and ACLs and the two columns. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 198 yet. Expected: prerequisites_missing [], predecessors { sql120: true }, the three send fee functions as SQL 120 left them, the two columns absent, counts.event_type_checks 0, the definer relation reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql198: 98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae (releaseStateHash('sql198', { functions: SQL 120's three send fee functions }), read back on PostgreSQL 16 by aws/tests/release-sql198-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [], a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b",
+    "note": "aws_send_speed_fee_type(text) RETURNS text (sql, IMMUTABLE, search_path public) and aws_send_speed_fee_cents(uuid, text) RETURNS integer (sql, STABLE, SECURITY DEFINER, search_path public, row_security off) and aws_record_send_speed_fee() RETURNS trigger (plpgsql, SECURITY DEFINER, search_path public, row_security off) as the file defines them, EXECUTE for the owner only, owned by the applying login; tenant_maintenance_payments.standard_count and standard_usage_cents integer NOT NULL DEFAULT 0, no grant. No change to any other function, trigger, index, policy, grant or row. The fingerprint is releaseIntendedHash('sql198', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 198 (choice sql198-standard-send-fee) here in the reviewed change that sets execute true; the staging apply itself waits until the API that writes 'next_day' for a Next Day send is live on staging. The behavior is covered on PostgreSQL 16 by aws/tests/sql198-standard-send-fee-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

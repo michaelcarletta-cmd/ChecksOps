@@ -27,6 +27,9 @@ import { displayCaseOrNull } from "@/lib/displayCase";
 import { useSelectedPartners } from "@/lib/payments/selectedPartners";
 import { useCheckStakeholderList } from "@/hooks/useCheckStakeholderList";
 import { formatUsdCents, releasedForRow, type CheckStakeholderRow } from "@/lib/payments/checkStakeholderList";
+import { useCheckStakeholderFees } from "@/lib/payments/stakeholderFees";
+import { StakeholderFeeEditor } from "./StakeholderFeeEditor";
+import { checkAutoPayoutQueryKey } from "@/lib/checkAutoPayout";
 
 
 interface Props {
@@ -53,6 +56,8 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
   const [externalDialogOpen, setExternalDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [pendingRemoval, setPendingRemoval] = useState<CheckStakeholderRow | null>(null);
+  // SQL 194: each saved stakeholder's fee on this check (none before SQL 194).
+  const fees = useCheckStakeholderFees(checkIntakeItemId);
 
 
   const { data: checkMeta } = useQuery({
@@ -183,6 +188,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["check-stakeholders", checkIntakeItemId] });
       qc.invalidateQueries({ queryKey: ["disbursement-accounts", checkIntakeItemId] });
+      qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
       setPickerOpen(false);
     },
     onError: (e: any) => toast({ title: "Couldn't add stakeholder", description: e.message, variant: "destructive" }),
@@ -196,6 +202,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["check-stakeholders", checkIntakeItemId] });
       qc.invalidateQueries({ queryKey: ["disbursement-accounts", checkIntakeItemId] });
+      qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
     },
     onError: (e: any) => toast({ title: "Couldn't remove", description: e.message, variant: "destructive" }),
   });
@@ -219,11 +226,11 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
           <Users className="h-3 w-3" /> Stakeholders on this check
         </p>
-        <div className="flex items-center gap-1 flex-wrap justify-end">
+        <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
           <SendCheckTrackingLinkButton
             claimId={(checkMeta?.claim_id as string | null) ?? null}
             checkIntakeItemId={checkIntakeItemId}
@@ -374,70 +381,83 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
           No stakeholders yet. Add one to start disbursing.
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-2">
           {activeRows.map((row) => {
             const acct = row.account;
             const vStatus = (acct?.verification_status ?? "unverified") as VerificationStatus;
             const canPay = !!onPay && (!payableKeys || payableKeys.has(row.key.toLowerCase()));
             return (
-              <div key={row.key} className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs">
-                <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                  <span className="font-medium truncate">{row.name}</span>
-                  {row.kind === "partner" ? (
-                    <Badge variant="outline" className="text-[9px] border-purple-500/30 text-purple-600 bg-purple-500/10"
-                      title={row.sharedLive ? "Shared on this check; paid as a partner" : "Paid as a partner"}>
-                      <Handshake className="h-2.5 w-2.5 mr-0.5" /> Partner
-                    </Badge>
-                  ) : acct ? (
-                    <>
-                      <span className="text-muted-foreground text-[10px]">
-                        Payment account connected
-                      </span>
-                      <Badge variant="outline" className={`text-[9px] px-1.5 ${VERIFICATION_BADGE_CLASS[vStatus]}`} title={VERIFICATION_LABEL[vStatus]}>
+              <div key={row.key} data-stakeholder-card className="space-y-2 rounded-2xl border border-border/60 bg-card p-3 text-xs shadow-sm">
+                {/* Name and status on top, what was sent under it, the buttons on their own row:
+                    nothing overlaps on a phone (owner 2026-12-17). */}
+                <div className="flex items-start gap-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-sm text-foreground break-words">{row.name}</span>
+                    {row.kind === "partner" ? (
+                      <Badge variant="outline" className="rounded-full text-[10px] border-purple-500/30 text-purple-600 bg-purple-500/10"
+                        title={row.sharedLive ? "Shared on this check; paid as a partner" : "Paid as a partner"}>
+                        <Handshake className="h-2.5 w-2.5 mr-0.5" /> Partner
+                      </Badge>
+                    ) : acct ? (
+                      <Badge variant="outline" className={`rounded-full text-[10px] px-1.5 ${VERIFICATION_BADGE_CLASS[vStatus]}`} title={VERIFICATION_LABEL[vStatus]}>
                         {vStatus === "verified" ? <><ShieldCheck className="h-2.5 w-2.5 mr-0.5 inline" /> Verified</> :
                          vStatus === "pending" ? <><MailCheck className="h-2.5 w-2.5 mr-0.5 inline" /> Awaiting</> :
                          vStatus === "locked" ? <><Lock className="h-2.5 w-2.5 mr-0.5 inline" /> Locked</> :
                          vStatus === "admin_override" ? "Override" :
                          "Unverified"}
                       </Badge>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground text-[10px]">Account details unavailable</span>
-                  )}
-                  <span className="text-muted-foreground text-[10px]" title="Sent to them on this check so far">
-                    Released {formatUsdCents(releasedForRow(released, row))}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {canPay && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-6 text-[10px] px-2"
-                      onClick={() => onPay!(row.key)}
-                      title="Enter an amount for them below, then send with the normal confirmation"
-                    >
-                      <Send className="h-3 w-3 mr-1" /> Pay
-                    </Button>
-                  )}
-                  {row.kind === "partner" && row.sharedLive ? (
-                    <span className="text-muted-foreground text-[10px]" title="Unshare the check to remove them">
-                      Shared — unshare to remove
-                    </span>
-                  ) : (
+                    ) : null}
+                  </div>
+                  {!(row.kind === "partner" && row.sharedLive) && (
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-6 w-6"
+                      className="h-7 w-7 shrink-0 rounded-full"
                       onClick={() => setPendingRemoval(row)}
                       disabled={removing}
                       title="Remove from this check's stakeholders"
                       aria-label={`Remove ${row.name}`}
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-3.5 w-3.5" />
                     </Button>
                   )}
                 </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                  {row.kind !== "partner" && (
+                    <span>{acct ? "Payment account connected" : "Account details unavailable"}</span>
+                  )}
+                  <span title="Sent to them on this check so far">
+                    Released <span className="font-medium text-foreground">{formatUsdCents(releasedForRow(released, row))}</span>
+                  </span>
+                </div>
+                {((row.checkStakeholderId && fees.available) || canPay || (row.kind === "partner" && row.sharedLive)) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {row.checkStakeholderId && fees.available && (
+                      <StakeholderFeeEditor
+                        checkId={checkIntakeItemId}
+                        checkStakeholderId={row.checkStakeholderId}
+                        name={row.name}
+                        fee={fees.byId.get(row.checkStakeholderId) ?? null}
+                      />
+                    )}
+                    {canPay && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-full px-3 text-xs"
+                        onClick={() => onPay!(row.key)}
+                        title="Enter an amount for them below, then send with the normal confirmation"
+                      >
+                        <Send className="h-3.5 w-3.5 mr-1" /> Pay
+                      </Button>
+                    )}
+                    {row.kind === "partner" && row.sharedLive && (
+                      <span className="basis-full text-[11px] text-muted-foreground" title="Unshare the check to remove them">
+                        Shared — unshare to remove
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

@@ -4671,6 +4671,176 @@ export const AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS = Object.freeze({
   ]),
 });
 
+// Review fees, link days and an edited endorsement email staging pin: SQL 194 (owner 2026-12-14: in review "Add the % or
+// flat fee that stakeholder would received here", "Add email for payees", "Edit expiration days here"; while endorsing "IF
+// an email needs to be edited, the users can edit them and resend sooner than 24 hours"; "I want all of these built").
+// check_stakeholders fee_type, fee_percent and fee_amount, check_intake_items.endorsement_link_days and
+// check_endorsements.email_message with their CHECKs and column UPDATE for checksops and authenticated; the member UPDATE
+// policy aws_member_update_check_stakeholders; SQL 193's aws_endorsement_reminders_claim(timestamptz, integer) replaced in
+// place (same signature, result, attributes and grant) and the new aws_endorsement_reminder_messages(uuid[]), EXECUTE
+// checksops and the owner. Predecessor SQL 193; supersedes SQL 193 (release-sql-specs.mjs). Staging apply authorized
+// (wave 86) from staging read-live run 49408982343: SQL 193's claim in place, equal to the derived pre-state
+// (ops/production-sql-194-apply.md).
+export const AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE = Object.freeze({
+  key: 'sql194',
+  filename: 'aws/workflows/sql/194_review_fees_link_days_email_message.sql',
+  migration_id: '194_review_fees_link_days_email_message',
+  // The commit that last authored the file bytes.
+  commit: 'c928927d9e14279a563b0f99bbfecdb40f73ba72',
+  source_sha256: '6feabd61d86921e21af407a1aeda2cbdbc237feb8fce957f12f4ba50a2051358',
+  authorization: 'Owner approved 2026-12-14: staging apply (wave 86) from staging read-live run 49408982343',
+  execute: true,
+  // Staging read-live run 49408982343 (main a0a7227b, executor deploy run 49408208423 after inspect run 49407427429):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql193: true }. Equal to
+  // the derived pre-state, releaseStateHash('sql194', SQL 193's claim as SQL 193's bytes render it).
+  expected_live_definition_sha256: '5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38',
+  // Code-derived: releaseIntendedHash('sql194', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f',
+  // Code-derived: releaseSupersededIntendedHash('sql193', SQL 193's bytes, 'sql194', these bytes): SQL 193's intended
+  // state with aws_endorsement_reminders_claim as these bytes render it; re-derived by the tests. After SQL 194, SQL 193
+  // counts as applied only while its aws_endorsement_reminder_finish still matches.
+  superseded_intended_sha256: Object.freeze({ sql193: '4b6275d56ec5afa115908405f8ca0508c25b52be3f96578b18027dba687c282b' }),
+  // The function the file replaces and the one it creates.
+  function_identities: Object.freeze([
+    'public.aws_endorsement_reminders_claim(timestamp with time zone, integer)',
+    'public.aws_endorsement_reminder_messages(uuid[])',
+  ]),
+});
+
+// Automatic-deposit opt-in staging pin: SQL 195 (owner 2026-12-15: a scheduled job with no signed-in user submits check
+// deposits for the companies that opted in; no dollar limit per check, a temporary rollout to two companies, every member
+// of an opted-in company benefits, a kill switch must exist). Two new tables, public.tenant_auto_deposit_optins and the
+// append-only public.tenant_auto_deposit_optin_audit (RLS on, one SELECT policy each, SELECT only for checksops and
+// authenticated), the audit trigger on the first, and three new SECURITY DEFINER functions:
+// aws_tenant_auto_deposit_optin_audit_row() (the owner only), aws_set_tenant_auto_deposit_optin(uuid, boolean) and
+// aws_tenant_auto_deposit_optin(uuid) (EXECUTE checksops, authenticated and the owner). Predecessors SQL 97 and SQL 106;
+// supersedes nothing; the expected pre-state is the derived absent state (release-sql-specs.mjs). Staging apply
+// authorized (wave 87) from staging read-live run 49543936734: every object of the file absent, equal to the derived
+// pre-state (ops/production-sql-195-apply.md).
+export const AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN = Object.freeze({
+  key: 'sql195',
+  filename: 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql',
+  migration_id: '195_tenant_auto_deposit_optin',
+  // The commit that last authored the file bytes.
+  commit: '410cf4aac0303cf36453e5428796cdd62731567c',
+  source_sha256: 'b3176e35415cb2c9fb1aa339d9895291769a15eed61b4c1d73814e340e82f655',
+  authorization: 'Owner approved 2026-12-15: staging apply (wave 87) from staging read-live run 49543936734',
+  execute: true,
+  // Staging read-live run 49543936734 (main 9d601c6e, executor deploy run 49543066506 after inspect run 49542482499):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql97: true, sql106: true }.
+  // Equal to the derived pre-state, releaseStateHash('sql195', {}) (every object of the file absent).
+  expected_live_definition_sha256: '6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce',
+  // Code-derived: releaseIntendedHash('sql195', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d',
+  // The three functions the file creates.
+  function_identities: Object.freeze([
+    'public.aws_tenant_auto_deposit_optin_audit_row()',
+    'public.aws_set_tenant_auto_deposit_optin(uuid, boolean)',
+    'public.aws_tenant_auto_deposit_optin(uuid)',
+  ]),
+});
+
+// Automatic check payouts staging pin: SQL 196 (2026-12-15: once a check's deposit has cleared, a scheduled job with no
+// signed-in user sends each stakeholder the share set on the check; paid as soon as the deposit is cleared, no dollar
+// limit, the companies come from the job's input, a check is paid at most once). One new table,
+// public.check_auto_payouts (RLS on, one SELECT policy, SELECT only for checksops and authenticated), and five new
+// SECURITY DEFINER functions: aws_check_auto_payout_shares(uuid) (the owner only),
+// aws_set_check_auto_payout(uuid, boolean, uuid) and aws_check_auto_payout(uuid) (EXECUTE checksops, authenticated and
+// the owner), aws_auto_payouts_claim(timestamptz, integer, uuid[]) and aws_auto_payout_finish(uuid, text, text) (EXECUTE
+// checksops and the owner). Predecessors SQL 97 and SQL 106; supersedes nothing; the expected pre-state is the derived
+// absent state (release-sql-specs.mjs). Staging apply authorized (wave 88) from staging read-live run 49578297310: every
+// object of the file absent, equal to the derived pre-state (ops/production-sql-196-apply.md).
+export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
+  key: 'sql196',
+  filename: 'aws/workflows/sql/196_check_auto_payouts.sql',
+  migration_id: '196_check_auto_payouts',
+  // The commit that last authored the file bytes.
+  commit: 'c1efa8863d5f67b9b50610cd8dec6cc5be014efc',
+  source_sha256: '60307d0f8dbb9d56f989a418a55dc9423acfb276ffe3e3dfcf603da295f48224',
+  authorization: 'Owner approved 2026-12-15: staging apply (wave 88) from staging read-live run 49578297310',
+  execute: true,
+  // Staging read-live run 49578297310 (main 543d6742, executor deploy run 49577387028 after inspect run 49576447649):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql97: true, sql106: true }.
+  // Equal to the derived pre-state, releaseStateHash('sql196', {}) (every object of the file absent).
+  expected_live_definition_sha256: '3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3',
+  // Code-derived: releaseIntendedHash('sql196', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '7573f804a5d1e94e3544c593b0424ac57d7fc958febe559e41938cc7fef7abaa',
+  // The five functions the file creates.
+  function_identities: Object.freeze([
+    'public.aws_check_auto_payout_shares(uuid)',
+    'public.aws_set_check_auto_payout(uuid, boolean, uuid)',
+    'public.aws_check_auto_payout(uuid)',
+    'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])',
+    'public.aws_auto_payout_finish(uuid, text, text)',
+  ]),
+});
+
+// Automatic payout deposit-age fallback staging pin: SQL 197 (2026-12-17: asked what the backup should be when a deposit
+// never shows as cleared, the owner chose "Automatic after X days", with X "4 business days"). SQL 196's
+// public.aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (same signature, result, attributes and
+// grant): it also takes an armed check whose own company's deposit Check Alt accepted (submitted, with its reference) at
+// least 4 business days (Monday to Friday, UTC dates, no holidays) before the run, when no deposit of the check came back
+// returned or rejected, and records that claim as the 4-business-day fallback; everything else is SQL 196's, EXECUTE for
+// checksops and the owner. Predecessor SQL 196; supersedes SQL 196 (release-sql-specs.mjs). Staging apply authorized
+// (wave 89) from staging read-live run 50065737773: SQL 196's claim in place, equal to the derived pre-state
+// (ops/production-sql-197-apply.md).
+export const AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK = Object.freeze({
+  key: 'sql197',
+  filename: 'aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql',
+  migration_id: '197_auto_payout_deposit_age_fallback',
+  // The commit that last authored the file bytes.
+  commit: 'cfaacebf4d65b950c9bd514f7db6c29aa5650691',
+  source_sha256: '90bf6a99ba3983615a59d6096a6fa9cd01e7e3278510c8a5000d491234735e45',
+  authorization: 'Owner approved 2026-12-17: staging apply (wave 89) from staging read-live run 50065737773',
+  execute: true,
+  // Staging read-live run 50065737773 (main f1571e4f, executor deploy run 50064872613 after inspect run 50064232149):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql196: true }.
+  // Equal to the derived pre-state, releaseStateHash('sql197', { functions: { claim: SQL 196's intended claim } })
+  // (SQL 196's aws_auto_payouts_claim in place, as applied).
+  expected_live_definition_sha256: '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa',
+  // Code-derived: releaseIntendedHash('sql197', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b',
+  // Code-derived: releaseSupersededIntendedHash('sql196', SQL 196's bytes, 'sql197', these bytes): SQL 196's intended
+  // state with aws_auto_payouts_claim as these bytes render it; re-derived by the tests. After SQL 197, SQL 196 counts
+  // as applied only while its table, policy and other four functions still match.
+  superseded_intended_sha256: Object.freeze({ sql196: '5c61ee6e1d54629d11fff8ed46a7115dec68a370b057a6ed8e05104ae306b419' }),
+  // The one function the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])',
+  ]),
+});
+// Standard send fee staging pin: SQL 198 (owner 2026-12-17: wallet-aware send speeds, "$1.00 / $0.75 / $0.50", and "Add
+// the database change (Recommended)" for the $0.50). SQL 120's aws_send_speed_fee_type(text),
+// aws_send_speed_fee_cents(uuid, text) and aws_record_send_speed_fee() replaced in place (same signatures, results,
+// attributes and grant, EXECUTE for the owner only): 'standard' becomes moov_standard at a flat 50 cents, next-day and
+// same-day unchanged, and a recipient's existing fee is found whatever its send fee type; two columns on
+// tenant_maintenance_payments, standard_count and standard_usage_cents. Predecessor SQL 120; supersedes SQL 120
+// (release-sql-specs.mjs). The API that writes 'next_day' for a Next Day send must be live first. Pending until a
+// reviewed pin change records a staging read-live (ops/production-sql-198-apply.md).
+export const AUTHORIZED_SQL198_STANDARD_SEND_FEE = Object.freeze({
+  key: 'sql198',
+  filename: 'aws/workflows/sql/198_standard_send_fee.sql',
+  migration_id: '198_standard_send_fee',
+  // The commit that last authored the file bytes.
+  commit: '21afc67e76d422b35c0aa7b70fbddff53c45132a',
+  source_sha256: 'ea96b4a958d05f46a720362bfa11e32aca5c0db6e8fbeb88f3004e34da5990d1',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql198', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b',
+  // Code-derived: releaseSupersededIntendedHash('sql120', SQL 120's bytes, 'sql198', these bytes): SQL 120's intended
+  // state with the three send fee functions as these bytes render them; re-derived by the tests. After SQL 198, SQL 120
+  // counts as applied only while its other functions, its triggers and its index still match.
+  superseded_intended_sha256: Object.freeze({ sql120: '4c3991b8794004e3b1ec55c7f2453d74f358dac6f11ff41f5e4d3896208a8e90' }),
+  // The three functions the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_send_speed_fee_type(text)',
+    'public.aws_send_speed_fee_cents(uuid, text)',
+    'public.aws_record_send_speed_fee()',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4772,6 +4942,11 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql191: AUTHORIZED_SQL191_PUSH_OUTSTANDING_FROM_DEPOSIT,
   sql192: AUTHORIZED_SQL192_EXTERNAL_DISBURSEMENT_PAST_CHECK_AMOUNT,
   sql193: AUTHORIZED_SQL193_ENDORSEMENT_DAILY_REMINDERS,
+  sql194: AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE,
+  sql195: AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN,
+  sql196: AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS,
+  sql197: AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK,
+  sql198: AUTHORIZED_SQL198_STANDARD_SEND_FEE,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4788,7 +4963,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

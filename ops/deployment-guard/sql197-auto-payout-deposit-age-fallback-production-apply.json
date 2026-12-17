@@ -1,0 +1,66 @@
+{
+  "id": "sql197-auto-payout-deposit-age-fallback-production-apply",
+  "migration": "sql197",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql",
+  "migration_id": "197_auto_payout_deposit_age_fallback",
+  "staging_pin_commit": "cfaacebf4d65b950c9bd514f7db6c29aa5650691",
+  "source_sha256": "90bf6a99ba3983615a59d6096a6fa9cd01e7e3278510c8a5000d491234735e45",
+  "function_identities": [
+    "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
+  "authorization_phrase": "APPLY_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK",
+  "predecessors": [
+    "sql196"
+  ],
+  "order_note": "Predecessor SQL 196; supersedes SQL 196 (2026-12-17: SQL 196's job pays an armed check only once its own company's Check Alt deposit reads cleared, which the API writes only when Check Alt returns a depositDate; asked what the backup should be when that never shows, the owner chose \"Automatic after X days\", with X \"4 business days\"). SQL 197 replaces SQL 196's public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]) in place (same signature, RETURNS TABLE result, attributes and ACL: plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off, EXECUTE checksops and the owner). The only changes in its body: a row is also taken when a public.checkalt_deposits row of the check's own company was accepted by Check Alt (lower(status) 'submitted', checkalt_reference and submitted_at set; accepted at GREATEST(submitted_at, approved_at), the latest such row) at least 4 business days before the run (Monday to Friday UTC calendar dates after the acceptance date, up to and including the run's date; no holiday calendar) and no deposit row of the check reads returned or rejected; such a claim writes its own check_audit_log row ('Automatic payout started: 4 business days passed since Check Alt accepted the deposit', reason deposit_age_fallback, accepted_at, business_days, source sql197). Every other rule is SQL 196's, unchanged: enabled and armed rows of the listed companies only, a check still in its company, FOR UPDATE SKIP LOCKED, the Deposited stage and not returned (else stale check_not_payable), no payment_transfers row of the check that is not failed or canceled (else stale prior_payout), shares above the check over_allocated, shares changed since the turn-on stale, the rest claimed with a send_key set once; a claim because the deposit cleared writes SQL 196's audit row unchanged. Risk: a check paid on the fallback that the bank returns after day 4 has already been paid out. The engine refuses SQL 197 (predecessors_applied) unless SQL 196 reads applied; after SQL 197, SQL 196 counts as applied only while its table, policy and other four functions are as SQL 196 left them and the claim is SQL 197's (staging pin superseded_intended_sha256.sql196 5c61ee6e1d54629d11fff8ed46a7115dec68a370b057a6ed8e05104ae306b419). The file refuses (55000) sql197_prerequisite_missing without a table, column or function it reads (SQL 196's table, its shares function and the claim itself included) or role checksops, and sql197_definer_cannot_read unless the applying login reaches check_auto_payouts, check_intake_items, checkalt_deposits, check_stakeholders, check_audit_log and payment_transfers past RLS; the engine also refuses on functions_owned_by_login, function_acl_replaceable, function_results_match and definer_can_write_relations. Expected pre-state in both environments (SQL 196 applied): the claim as SQL 196 left it (release sql197 v1: 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa, releaseStateHash('sql197', { functions: SQL 196's claim })). No table, column, policy, grant on a table, trigger or row changes; no row is written by the apply. No Lambda change is part of this pin: the job (aws/functions/api/auto-payout.mjs) calls the claim as before. The website wording that says when stakeholders are paid is a separate SPA deploy step after this apply.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql197-auto-payout-deposit-age-fallback-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql197-auto-payout-deposit-age-fallback",
+    "one_shot_migration": "sql197",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-197-apply.md",
+    "tests": [
+      "aws/tests/release-sql197-executor.test.mjs",
+      "aws/tests/release-sql197-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql197-auto-payout-deposit-age-fallback-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 197: sql197-auto-payout-deposit-age-fallback-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql197-auto-payout-deposit-age-fallback); production-sql-one-shot.mjs --migration sql197. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the claim's attributes, result, body and ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 197 yet. Expected: prerequisites_missing [], predecessors { sql196: true }, SQL 196's claim in place, already_applied false. Expected release-engine fingerprint of that pre-state under sql197: 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa (releaseStateHash('sql197', { functions: SQL 196's claim }), read back on PostgreSQL 16 by aws/tests/release-sql197-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] (checkalt_deposits.approved_at, checkalt_reference and submitted_at included), a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
+    "note": "aws_auto_payouts_claim(timestamptz, integer, uuid[]) as the file defines it (SQL 196's signature and RETURNS TABLE result; the cleared-or-4-business-days deposit condition and the fallback audit row), SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any table, column, constraint, policy, RLS setting, grant on a table, trigger or other function; no row written at the apply. The fingerprint is releaseIntendedHash('sql197', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 197 (choice sql197-auto-payout-deposit-age-fallback) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql197-auto-payout-deposit-age-fallback-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

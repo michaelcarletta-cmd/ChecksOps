@@ -1,0 +1,15 @@
+{
+  "workstream_id": "invoice-branded-link",
+  "authorization": "Pending owner review (2026-12-16). Planning only: nothing is live or verified. invoice-provider.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Invoices show the company, not Moov (owner 2026-12-16, \"we can remove powered by Moov and have customers see each tenants name?\", choice \"Page and both links\"). invoice-provider.mjs: invoiceCustomerUrl now links the resend email to the company's own /invoice/<token> page on this app when there is no custom domain (before, it fell back to the provider-hosted payment link). It starts from the bytes the twelfth staging and production rebuild sections applied (staging apply 47207215857, production apply 47216240312): 083b286d -> 46fbbc14. No rebuild section lists the new bytes yet.",
+  "members": {
+    "invoice-provider.mjs": {
+      "live_sha256": "083b286dc42d35cb312dba4f383bf28b608e9946a46ed60824c3934a92556d21",
+      "accepted_sha256": "46fbbc14b0c950bdb80d6af2f386995d8a049e80721e4c262d024927a710e2f7",
+      "operation": "replace",
+      "previous_manifest": null
+    }
+  }
+}

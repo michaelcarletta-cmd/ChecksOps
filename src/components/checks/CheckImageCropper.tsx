@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, Scan, RotateCcw, RotateCw, Check as CheckIcon } from "lucide-react";
+import {
+  Check as CheckIcon,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Minus,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  Scan,
+} from "lucide-react";
 import { convertHeicToJpegIfNeeded } from "@/lib/convertHeic";
 import { DEFAULT_ENDORSEMENT_OVERRIDE } from "@/lib/endorsementLayout";
 import { ENDORSEMENT_WIDTH_PCT, ZONE_BOTTOM_PCT, ZONE_TOP_PCT } from "@/lib/endorsementDepositRender";
-import { endorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
-
-// Where the deposit renderer stamps the signatures, as fractions of the cropped back photo.
-const BACK_ENDORSEMENT_GUIDE = endorsementPhotoGuideBox({
-  xPct: DEFAULT_ENDORSEMENT_OVERRIDE.xPct,
-  widthPct: ENDORSEMENT_WIDTH_PCT,
-  topPct: ZONE_TOP_PCT,
-  bottomPct: ZONE_BOTTOM_PCT,
-});
+import {
+  DEFAULT_TALL_ENDORSEMENT_BOX,
+  ENDORSEMENT_GUIDE_SCALE_STEP,
+  endorsementGuideBoxAfterDrag,
+  endorsementGuideBoxScaled,
+  endorsementPhotoGuideBox,
+  type EndorsementGuideDragMode,
+  type EndorsementPhotoGuideBox,
+} from "@/lib/endorsementPhotoGuide";
 
 /**
  * CheckImageCropper — dialog that lets the user crop a photo down to the
@@ -29,25 +39,54 @@ interface Props {
   file: File | null;
   open: boolean;
   onCancel: () => void;
-  onConfirm: (croppedFile: File) => void;
+  /** placement is passed only when the box could be moved (movableEndorsementGuide on a back photo). */
+  onConfirm: (croppedFile: File, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => void;
   title?: string;
   /** "back" shows where the endorsement lines must sit and offers a 180° turn. */
   side?: "front" | "back";
+  /**
+   * The back photo must be tall (the check standing up), and the person drags the endorsement box
+   * anywhere and resizes it. Set it only where onConfirm saves the placement on the check: a box
+   * that moves but is not saved would show the stamp in the wrong place.
+   */
+  movableEndorsementGuide?: boolean;
 }
 
 const MIN_SIZE = 40; // min crop size in px (natural)
 
-export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Crop the check", side }: Props) {
+export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Crop the check", side, movableEndorsementGuide = false }: Props) {
   // A caller that does not pass side (Check Command Center, a protected file) titles the back crop "Crop back of check".
   const showEndorsementGuide = side ? side === "back" : /\bback\b/i.test(title);
+  const guideMovable = showEndorsementGuide && movableEndorsementGuide;
+  // The endorsement box the person placed, as fractions of the cropped photo (movable screens only).
+  const [movedGuideBox, setMovedGuideBox] = useState<EndorsementPhotoGuideBox>(DEFAULT_TALL_ENDORSEMENT_BOX);
+  // Movable screens work in two steps, so on a phone nothing competes with the box (owner 2026-12-16: "on a phone
+  // editing that endorse box is difficult to adjust"): "crop" (crop and rotate; the box is shown faintly) and
+  // "place" (only the cropped check and the box, which is dragged, or resized with buttons).
+  const [guideStep, setGuideStep] = useState<"crop" | "place">("crop");
+  const placingBox = guideMovable && guideStep === "place";
+  // Screens that cannot save a box keep the fixed guide where the stamp lands without one.
+  const fixedGuideBox = endorsementPhotoGuideBox({
+    xPct: DEFAULT_ENDORSEMENT_OVERRIDE.xPct,
+    widthPct: ENDORSEMENT_WIDTH_PCT,
+    topPct: ZONE_TOP_PCT,
+    bottomPct: ZONE_BOTTOM_PCT,
+  });
+  const guideBox = guideMovable ? movedGuideBox : fixedGuideBox;
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [rect, setRect] = useState<Rect | null>(null);
   const [busy, setBusy] = useState(false);
   const [passthrough, setPassthrough] = useState(false); // true for PDFs etc.
   const [srcFile, setSrcFile] = useState<File | null>(null);
+  // Whether this photo was already stood up tall automatically, and whether to say so.
+  const autoTurned = useRef(false);
+  const [autoTurnedNote, setAutoTurnedNote] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  // The cropped photo on the "place" step: its width is the cropped photo's width on screen.
+  const placeRef = useRef<HTMLDivElement>(null);
+  const placeCanvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   // Re-render when the displayed image size changes (dialog or window resize),
   // so the crop box stays on the image instead of drifting off its handles.
@@ -69,6 +108,10 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     setImgUrl(null);
     setRect(null);
     setNatural(null);
+    setMovedGuideBox(DEFAULT_TALL_ENDORSEMENT_BOX);
+    setGuideStep("crop");
+    autoTurned.current = false;
+    setAutoTurnedNote(false);
 
     (async () => {
       try {
@@ -119,12 +162,12 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     }
   }, [imgUrl, natural]);
 
-  // Turn the photo upside down, so the check's "endorse here" lines can sit inside the guide.
-  const rotateHalfTurn = useCallback(async () => {
+  // Turn the photo: upside down so the "endorse here" lines sit at the box's end, or sideways to stand it up tall.
+  const rotatePhoto = useCallback(async (quarterTurns: 1 | 2 | 3) => {
     if (!imgUrl || !srcFile) return;
     setBusy(true);
     try {
-      const rotated = await rotateImageFileHalfTurn(srcFile, imgUrl);
+      const rotated = await rotateImageFile(srcFile, imgUrl, quarterTurns);
       setRect(null);
       setNatural(null);
       setSrcFile(rotated);
@@ -136,16 +179,34 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     }
   }, [imgUrl, srcFile]);
 
+  // A turn the person asked for: after it, the screen no longer turns this photo by itself.
+  const manualRotate = (quarterTurns: 1 | 2 | 3) => {
+    autoTurned.current = true;
+    setAutoTurnedNote(false);
+    void rotatePhoto(quarterTurns);
+  };
+
   const handleImgLoad = () => {
     const img = imgRef.current;
     if (!img) return;
     const nat = { w: img.naturalWidth, h: img.naturalHeight };
     setNatural(nat);
+    // A check photographed long ways is stood up tall for the person, once per photo (owner 2026-12-15:
+    // "If someone takes a photo of the check long ways instead of tall it doesn't correct the box").
+    const acceptOrTurn = (r: Rect) => {
+      if (guideMovable && r.w > r.h && !autoTurned.current) {
+        autoTurned.current = true;
+        setAutoTurnedNote(true);
+        void rotatePhoto(1);
+        return;
+      }
+      setRect(r);
+    };
     // Auto-detect right away
     detectCheckBBox(img.src, nat.w, nat.h)
-      .then((r) => setRect(r))
+      .then(acceptOrTurn)
       .catch(() => {
-        setRect({ x: nat.w * 0.05, y: nat.h * 0.15, w: nat.w * 0.9, h: nat.h * 0.7 });
+        acceptOrTurn({ x: nat.w * 0.05, y: nat.h * 0.15, w: nat.w * 0.9, h: nat.h * 0.7 });
       });
   };
 
@@ -165,23 +226,29 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
   // Drag / resize
   const dragState = useRef<null | {
     mode: "move" | "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+    guideMode: EndorsementGuideDragMode | null;
     startX: number; startY: number;
     orig: Rect;
     scale: number;
+    guideBox: EndorsementPhotoGuideBox;
   }>(null);
 
-  const onPointerDown = (mode: NonNullable<typeof dragState.current>["mode"]) =>
+  const onPointerDown = (mode: NonNullable<typeof dragState.current>["mode"], guideMode: EndorsementGuideDragMode | null = null) =>
     (e: React.PointerEvent) => {
       if (!rect || !imgRef.current || !natural) return;
       e.preventDefault();
       e.stopPropagation();
       (e.target as Element).setPointerCapture(e.pointerId);
+      // On the "place" step the cropped photo is drawn on its own, at its own size.
+      const placeWidth = placingBox ? placeRef.current?.clientWidth ?? 0 : 0;
       dragState.current = {
         mode,
+        guideMode,
         startX: e.clientX,
         startY: e.clientY,
         orig: { ...rect },
-        scale: imgRef.current.clientWidth / natural.w,
+        scale: placeWidth > 0 ? placeWidth / rect.w : imgRef.current.clientWidth / natural.w,
+        guideBox: movedGuideBox,
       };
     };
 
@@ -190,6 +257,11 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     if (!st || !natural) return;
     const dx = (e.clientX - st.startX) / st.scale;
     const dy = (e.clientY - st.startY) / st.scale;
+    if (st.guideMode) {
+      // The box moves or resizes inside the crop; the crop itself does not move.
+      setMovedGuideBox(endorsementGuideBoxAfterDrag(st.guideBox, st.guideMode, dx / st.orig.w, dy / st.orig.h));
+      return;
+    }
     let { x, y, w, h } = st.orig;
 
     const clamp = () => {
@@ -221,13 +293,17 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
 
   const onPointerUp = () => { dragState.current = null; };
 
+  // The back of a check is photographed tall, the check standing up (owner 2026-12-15), so the endorsement fits its box.
+  const backCropIsWide = guideMovable && !!rect && rect.w > rect.h;
+
   const handleConfirm = async () => {
     if (passthrough && srcFile) { onConfirm(srcFile); return; }
     if (!rect || !imgUrl || !natural || !srcFile) return;
     setBusy(true);
     try {
       const cropped = await cropImageFile(srcFile, imgUrl, rect);
-      onConfirm(cropped);
+      if (guideMovable) onConfirm(cropped, { endorsementBox: movedGuideBox });
+      else onConfirm(cropped);
     } catch (e) {
       console.error("[CheckImageCropper] crop failed, using original file", e);
       onConfirm(srcFile);
@@ -236,13 +312,66 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     }
   };
 
+  // Step 2 draws only the cropped area of the loaded photo (the step-1 image, hidden but still loaded) onto a canvas
+  // at the size it is shown, and again whenever that size changes.
+  useEffect(() => {
+    if (!placingBox || !rect) return;
+    const holder = placeRef.current;
+    const canvas = placeCanvasRef.current;
+    const source = imgRef.current;
+    if (!holder || !canvas || !source) return;
+    const draw = () => {
+      const ratio = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+      const width = Math.max(1, Math.round(holder.clientWidth * ratio));
+      const height = Math.max(1, Math.round(holder.clientHeight * ratio));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx || !source.complete || source.naturalWidth === 0) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, width, height);
+    };
+    draw();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(draw);
+    observer.observe(holder);
+    return () => observer.disconnect();
+  }, [placingBox, rect]);
+
+  // Screens that save the box work in two steps; a fixed guide, a front photo or a PDF keeps the one step.
+  const twoStep = guideMovable && !passthrough;
+  // The Bigger, Smaller and Reset buttons on the "place" step: the same limits as a drag (no arrows: the box is dragged, owner 2026-12-16).
+  const scaleBox = (factor: number) => setMovedGuideBox((box) => endorsementGuideBoxScaled(box, factor));
+
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onCancel(); }}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className={`max-w-3xl max-h-[95vh] overflow-y-auto ${twoStep ? PHONE_FULL_SCREEN : ""}`}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
+        {!passthrough && showEndorsementGuide && !placingBox && (
+          // Always in view, above the photo, on every back-photo crop: the person turns the check until its
+          // "Endorse here" lines sit in the box.
+          <div data-back-photo-rotate className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">Rotate the check:</span>
+            <Button size="sm" variant="outline" onClick={() => manualRotate(3)} disabled={busy || !imgUrl}>
+              <RotateCcw className="h-4 w-4 mr-1.5" /> Left
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => manualRotate(1)} disabled={busy || !imgUrl}>
+              <RotateCw className="h-4 w-4 mr-1.5" /> Right
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => manualRotate(2)} disabled={busy || !imgUrl}>
+              <RotateCw className="h-4 w-4 mr-1.5" /> Upside down
+            </Button>
+          </div>
+        )}
+        {placingBox && (
+          <p data-endorsement-guide-move-hint className="rounded-md border border-amber-400/60 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <span className="font-semibold">Step 2 of 2:</span> drag the yellow box onto the &quot;Endorse here&quot;
+            lines; the signatures are stamped inside it. Drag a round corner to resize it, or use the buttons below.
+          </p>
+        )}
         {passthrough ? (
           <div className="p-4 text-sm text-muted-foreground">
             This file type can't be cropped — it will be uploaded as-is.
@@ -250,7 +379,8 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
         ) : (
           <div
             ref={containerRef}
-            className="relative w-full max-h-[75vh] overflow-auto bg-muted/30 rounded-md touch-none select-none"
+            // Hidden, not removed, on the "place" step: the photo is not loaded and auto-detected again on Back.
+            className={`relative w-full overflow-auto bg-muted/30 rounded-md touch-none select-none ${guideMovable ? "max-h-[50vh]" : "max-h-[75vh]"} ${placingBox ? "hidden" : ""}`}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
@@ -263,7 +393,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
                   ref={imgRef}
                   src={imgUrl}
                   alt="check to crop"
-                  className="block max-w-full max-h-[calc(75vh-3rem)] select-none"
+                  className={`block max-w-full select-none ${guideMovable ? "max-h-[calc(50vh-3rem)]" : "max-h-[calc(75vh-3rem)]"}`}
                   draggable={false}
                   onLoad={handleImgLoad}
                 />
@@ -290,17 +420,20 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
                         <div className="absolute inset-x-0 top-2/3 border-t border-white/40" />
                       </div>
                       {showEndorsementGuide && (
+                        // On the crop step the box is only shown (faintly where it can be moved): it is placed on step 2.
                         <div
                           data-endorsement-guide
-                          className="pointer-events-none absolute flex items-start justify-center rounded-sm border-2 border-dashed border-amber-400 bg-amber-300/20"
+                          className={`pointer-events-none absolute flex items-start justify-center rounded-sm border-2 border-dashed border-amber-400 bg-amber-300/20 ${
+                            guideMovable ? "opacity-50" : ""
+                          }`}
                           style={{
-                            left: `${BACK_ENDORSEMENT_GUIDE.left * 100}%`,
-                            top: `${BACK_ENDORSEMENT_GUIDE.top * 100}%`,
-                            width: `${BACK_ENDORSEMENT_GUIDE.width * 100}%`,
-                            height: `${BACK_ENDORSEMENT_GUIDE.height * 100}%`,
+                            left: `${guideBox.left * 100}%`,
+                            top: `${guideBox.top * 100}%`,
+                            width: `${guideBox.width * 100}%`,
+                            height: `${guideBox.height * 100}%`,
                           }}
                         >
-                          <span className="mt-1 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-black">
+                          <span className="pointer-events-none mt-1 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-black">
                             Endorse here
                           </span>
                         </div>
@@ -344,21 +477,133 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           </div>
         )}
 
-        {!passthrough && rect && Math.max(rect.w, rect.h) < 1300 && (
+        {placingBox && rect && natural && (
+          // Step 2: only the cropped check, as big as the screen allows, with the box and its corner knobs. No crop
+          // handles here, so nothing sits on top of the box's corners.
+          <div
+            data-endorsement-place-step
+            className={`relative w-full touch-none select-none rounded-md bg-muted/30 p-6 ${PLACE_CHROME}`}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          >
+            <div
+              ref={placeRef}
+              className="relative mx-auto"
+              style={{
+                width: `min(100%, calc(${PLACE_PHOTO_MAX_HEIGHT} * ${(rect.w / rect.h).toFixed(4)}))`,
+                aspectRatio: `${rect.w} / ${rect.h}`,
+              }}
+            >
+              {/* The cropped area is drawn onto a canvas from the loaded photo; the photo's URL is not written here. */}
+              <canvas
+                ref={placeCanvasRef}
+                role="img"
+                aria-label="cropped check"
+                className="absolute inset-0 block h-full w-full select-none"
+              />
+              <div
+                data-endorsement-guide
+                data-endorsement-guide-movable="true"
+                onPointerDown={onPointerDown("move", "move")}
+                className="absolute z-10 flex cursor-move items-start justify-center rounded-sm border-2 border-dashed border-amber-500 bg-amber-300/25"
+                style={{
+                  left: `${movedGuideBox.left * 100}%`,
+                  top: `${movedGuideBox.top * 100}%`,
+                  width: `${movedGuideBox.width * 100}%`,
+                  height: `${movedGuideBox.height * 100}%`,
+                }}
+              >
+                <span className="pointer-events-none mt-1 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-black">
+                  Endorse here
+                </span>
+              </div>
+              {/* Finger-sized corner knobs, above the box so a drag on a corner resizes instead of moving. */}
+              {GUIDE_CORNERS.map((corner) => (
+                <div
+                  key={corner}
+                  data-endorsement-guide-handle={corner}
+                  onPointerDown={onPointerDown("move", corner)}
+                  className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center ${handleCursor(corner)}`}
+                  style={{
+                    width: GUIDE_HANDLE_HIT,
+                    height: GUIDE_HANDLE_HIT,
+                    left: `${(movedGuideBox.left + (corner.includes("w") ? 0 : movedGuideBox.width)) * 100}%`,
+                    top: `${(movedGuideBox.top + (corner.includes("n") ? 0 : movedGuideBox.height)) * 100}%`,
+                  }}
+                >
+                  <span className="pointer-events-none h-6 w-6 rounded-full border-[3px] border-amber-600 bg-white shadow-md" />
+                </div>
+              ))}
+            </div>
+            {busy && (
+              <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+                <Loader2 className="h-6 w-6 animate-spin" />
+              </div>
+            )}
+          </div>
+        )}
+        {placingBox && (
+          // A backup for a drag: make the box bigger or smaller, or start again.
+          <div data-endorsement-guide-buttons className="flex flex-wrap items-center justify-center gap-1.5">
+            <Button variant="outline" className={GUIDE_BUTTON} onClick={() => scaleBox(1 / ENDORSEMENT_GUIDE_SCALE_STEP)} disabled={busy} aria-label="Make the box smaller" title="Smaller">
+              <Minus className="h-5 w-5" /><span className="sr-only sm:not-sr-only sm:ml-1">Smaller</span>
+            </Button>
+            <Button variant="outline" className={GUIDE_BUTTON} onClick={() => scaleBox(ENDORSEMENT_GUIDE_SCALE_STEP)} disabled={busy} aria-label="Make the box bigger" title="Bigger">
+              <Plus className="h-5 w-5" /><span className="sr-only sm:not-sr-only sm:ml-1">Bigger</span>
+            </Button>
+            <Button variant="outline" className={GUIDE_BUTTON} onClick={() => setMovedGuideBox(DEFAULT_TALL_ENDORSEMENT_BOX)} disabled={busy} aria-label="Put the box back where it started" title="Reset the box">
+              <RotateCcw className="h-5 w-5" /><span className="sr-only sm:not-sr-only sm:ml-1">Reset</span>
+            </Button>
+          </div>
+        )}
+
+        {!passthrough && !placingBox && rect && Math.max(rect.w, rect.h) < 1300 && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             Low resolution ({Math.round(rect.w)}×{Math.round(rect.h)} px). Deposits need roughly
             1300 px across the long edge — widen the crop or retake the photo closer and sharper,
             otherwise the bank may reject the image.
           </div>
         )}
-        {!passthrough && showEndorsementGuide && (
-          <div className="rounded-md border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            Line the check up so its printed &quot;Endorse here&quot; lines sit inside the dashed yellow box.
-            The signatures are stamped in that box. If the lines are on the other end, press{" "}
-            <span className="font-semibold">Turn upside down</span>, then adjust the crop.
+        {!passthrough && guideMovable && !placingBox && (
+          <div data-back-photo-sample className="flex items-center gap-3 rounded-md border px-3 py-2 text-xs">
+            <BackPhotoSample />
+            <span>
+              <span className="font-semibold">The check should stand up tall</span>, like the sample, with the
+              &quot;Endorse here&quot; lines at the top. A photo taken long ways is turned for you.
+            </span>
           </div>
         )}
-        {!passthrough && rect && (
+        {!passthrough && guideMovable && !placingBox && autoTurnedNote && !backCropIsWide && (
+          <div data-back-photo-auto-turned className="rounded-md border border-sky-400/60 bg-sky-50 px-3 py-2 text-sm font-medium text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+            We turned your photo so the check stands up tall. Are the &quot;Endorse here&quot; lines at the top? If they
+            are at the bottom, press <span className="font-bold">Upside down</span> above the photo.
+          </div>
+        )}
+        {!passthrough && !placingBox && backCropIsWide && (
+          <div data-back-photo-wide className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            This photo is wider than it is tall. The back of the check must stand up tall. Press{" "}
+            <span className="font-semibold">Rotate: Left</span> or <span className="font-semibold">Right</span> above the photo.
+          </div>
+        )}
+        {!passthrough && showEndorsementGuide && !placingBox && (
+          <div className="rounded-md border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {guideMovable ? (
+              <span data-endorsement-guide-crop-hint>
+                <span className="font-semibold">Step 1 of 2:</span> crop the check. The faint yellow box shows where the
+                signatures go; you place it on the check in the next step.{" "}
+              </span>
+            ) : (
+              <>
+                Line the check up so its printed &quot;Endorse here&quot; lines sit inside the dashed yellow box.
+                The signatures are stamped in that box.{" "}
+              </>
+            )}
+            If the lines are on the other end, press{" "}
+            <span className="font-semibold">Upside down</span>, then adjust the crop.
+          </div>
+        )}
+        {!passthrough && !placingBox && rect && (
           <p className="text-xs text-muted-foreground">
             Drag inside the box to move it. Drag a corner or any edge to resize it.
             Keep a thin margin of background visible on all four sides — a crop that touches the
@@ -366,10 +611,8 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           </p>
         )}
 
-
-
-        <DialogFooter className="gap-2 sm:gap-2">
-          {!passthrough && (
+        <DialogFooter className={`gap-2 sm:flex-wrap sm:gap-2 sm:space-x-0 ${placingBox ? "flex-row justify-end" : ""}`}>
+          {!passthrough && !placingBox && (
             <>
               <Button variant="outline" onClick={runAutoDetect} disabled={busy || !imgUrl}>
                 <Scan className="h-4 w-4 mr-1.5" /> Auto-detect
@@ -381,22 +624,58 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
               >
                 <RotateCcw className="h-4 w-4 mr-1.5" /> Reset
               </Button>
-              {showEndorsementGuide && (
-                <Button variant="outline" onClick={rotateHalfTurn} disabled={busy || !imgUrl}>
-                  <RotateCw className="h-4 w-4 mr-1.5" /> Turn upside down
-                </Button>
-              )}
             </>
           )}
+          {placingBox && (
+            // Back to the crop; the box stays where the person put it.
+            <Button data-endorsement-guide-back variant="outline" onClick={() => setGuideStep("crop")} disabled={busy}>
+              <ChevronLeft className="h-4 w-4 mr-1" /> Back
+            </Button>
+          )}
           <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
-          <Button onClick={handleConfirm} disabled={busy || (!passthrough && !rect)}>
-            <CheckIcon className="h-4 w-4 mr-1.5" /> Use this crop
-          </Button>
+          {twoStep && !placingBox ? (
+            <Button data-endorsement-guide-next onClick={() => setGuideStep("place")} disabled={busy || !rect || backCropIsWide}>
+              Next: place the endorse box <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          ) : (
+            <Button onClick={handleConfirm} disabled={busy || (!passthrough && !rect) || (!passthrough && backCropIsWide)}>
+              <CheckIcon className="h-4 w-4 mr-1.5" /> Use this crop
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
+
+/** Sample for the back photo: the check standing up tall with the endorsement box across the top (yes), not long ways (no). */
+function BackPhotoSample() {
+  return (
+    <svg viewBox="0 0 150 64" className="h-16 w-36 shrink-0" role="img" aria-label="Sample: photograph the back of the check standing up tall, not long ways">
+      <rect x="14" y="3" width="30" height="58" rx="2" fill="#f8fafc" stroke="#475569" strokeWidth="1.5" />
+      <rect x="17" y="7" width="24" height="13" fill="#fcd34d" fillOpacity="0.45" stroke="#f59e0b" strokeWidth="1.2" strokeDasharray="3 2" />
+      <path d="M20 11h18M20 14h18M20 17h18" stroke="#475569" strokeWidth="1" />
+      <path d="M50 30l4 4 8-9" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="84" y="18" width="58" height="30" rx="2" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.5" />
+      <path d="M105 25l16 16M121 25l-16 16" stroke="#dc2626" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const GUIDE_CORNERS = ["nw", "ne", "sw", "se"] as const;
+/** Finger-sized hit area for each corner of the endorsement box on the "place" step (at least 44 px). */
+const GUIDE_HANDLE_HIT = 48;
+/** The Bigger, Smaller and Reset buttons: at least 44 px tall and wide. */
+const GUIDE_BUTTON = "h-11 min-w-11 px-2.5";
+/**
+ * How tall the cropped check may be on the "place" step: most of a phone screen (the dialog title, the hint, the
+ * buttons and the padding take the rest), and never more than 78% of the window.
+ */
+const PLACE_PHOTO_MAX_HEIGHT = "min(78dvh, 100dvh - var(--place-chrome, 17rem))";
+/** Room for the title, hint, buttons and padding: less on a full-screen phone dialog than on a desktop one. */
+const PLACE_CHROME = "[--place-chrome:17rem] sm:[--place-chrome:22rem]";
+/** On a phone the two-step dialog takes the whole screen, so the check can be as big as possible. */
+const PHONE_FULL_SCREEN = "max-sm:w-full max-sm:max-w-none max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:gap-2 max-sm:p-3";
 
 /* ------------------------------------------------------------------ */
 /*  Handle styling                                                     */
@@ -575,15 +854,24 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /*  Crop → File                                                        */
 /* ------------------------------------------------------------------ */
 
-async function rotateImageFileHalfTurn(originalFile: File, url: string): Promise<File> {
+/** Turns the photo clockwise by quarter turns: 1 is a quarter turn right, 2 upside down, 3 a quarter turn left. */
+async function rotateImageFile(originalFile: File, url: string, quarterTurns: 1 | 2 | 3): Promise<File> {
   const img = await loadImage(url);
   const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
+  canvas.width = quarterTurns === 2 ? img.naturalWidth : img.naturalHeight;
+  canvas.height = quarterTurns === 2 ? img.naturalHeight : img.naturalWidth;
   const ctx = canvas.getContext("2d");
   if (!ctx) return originalFile;
-  ctx.translate(canvas.width, canvas.height);
-  ctx.rotate(Math.PI);
+  if (quarterTurns === 1) {
+    ctx.translate(canvas.width, 0);
+    ctx.rotate(Math.PI / 2);
+  } else if (quarterTurns === 3) {
+    ctx.translate(0, canvas.height);
+    ctx.rotate(-Math.PI / 2);
+  } else {
+    ctx.translate(canvas.width, canvas.height);
+    ctx.rotate(Math.PI);
+  }
   ctx.drawImage(img, 0, 0);
   const blob: Blob = await new Promise((res, rej) => {
     canvas.toBlob((b) => {

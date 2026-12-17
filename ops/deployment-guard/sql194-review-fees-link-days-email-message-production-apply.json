@@ -1,0 +1,543 @@
+{
+  "id": "sql194-review-fees-link-days-email-message-production-apply",
+  "migration": "sql194",
+  "authorization": "Applied to production on 2026-12-14; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 194 production pin change in the words recorded before (\"I want all of these built\", \"Start the SQL 194 staging read-live\", \"Merge 2391 first, then run the staging deploy\", \"Yes\" (opening the staging pin with the staging apply after it merges), \"Y yes\" (merging it, redeploying the executor and the staging apply), \"Run the production inspect\" and, approving this pin change, \"Yes\" to opening this production pin PR; the change merged as #2404 on the owner's \"Merge 2404 when green\") on the staging apply run 49415249428 (5195b0cd -> 116cf42a), and the one apply run recorded in applied (workstream prod-sql194-review-fees-link-days-email-message-20261214, from main 6fd8ef45, the merge of #2404) in the owner's message \"Yes\", the reply to \"Should I run the SQL 194 production apply now?\", which was passed to it verbatim as the approval statement. That approval covered that one run only. The record-and-retire change was opened on the owner's \"Yes, open the record PR\".",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/194_review_fees_link_days_email_message.sql",
+  "migration_id": "194_review_fees_link_days_email_message",
+  "staging_pin_commit": "c928927d9e14279a563b0f99bbfecdb40f73ba72",
+  "source_sha256": "6feabd61d86921e21af407a1aeda2cbdbc237feb8fce957f12f4ba50a2051358",
+  "function_identities": [
+    "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+    "public.aws_endorsement_reminder_messages(uuid[])"
+  ],
+  "expected_live_definition_sha256": "5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38",
+  "intended_replacement_sha256": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+  "authorization_phrase": "APPLY_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE",
+  "predecessors": [
+    "sql193"
+  ],
+  "order_note": "Predecessor SQL 193; supersedes SQL 193 (owner 2026-12-14: in review \"Add stakeholders in this stage. Add the % or flat fee that stakeholder would received here\", \"Add email for payees\", \"Edit expiration days here\"; while endorsing \"IF an email needs to be edited, the users can edit them and resend sooner than 24 hours\"; \"I want all of these built\"; fees pre-fill payouts, the edited message is used for resends and reminders). SQL 194 adds five nullable columns with no default (check_stakeholders fee_type, fee_percent numeric(7,4), fee_amount numeric(12,2); check_intake_items.endorsement_link_days integer; check_endorsements.email_message text) with six CHECKs (fee type, percent 0-100, amount >= 0, check_stakeholders_fee_consistent, link days 1-365, message <= 2000 characters), column UPDATE on each for checksops and authenticated, and the permissive UPDATE policy aws_member_update_check_stakeholders for authenticated (a member of the link's tenant). It replaces SQL 193's public.aws_endorsement_reminders_claim(timestamp with time zone, integer) in place (same signature, result, attributes and ACL; the link is kept working the check's endorsement_link_days, else 30) and creates public.aws_endorsement_reminder_messages(uuid[]) (sql, STABLE, SECURITY DEFINER, search_path = public, row_security = off; EXECUTE checksops and the owner). The engine refuses SQL 194 (predecessors_applied) unless SQL 193 reads applied; after SQL 194, SQL 193 counts as applied only while its aws_endorsement_reminder_finish is as SQL 193 left it and the claim is SQL 194's (staging pin superseded_intended_sha256.sql193 4b6275d56ec5afa115908405f8ca0508c25b52be3f96578b18027dba687c282b). The file refuses (55000) sql194_prerequisite_missing without a table or column it reads, SQL 193's claim, or role checksops or authenticated. The applying login must own the three tables (altered_relations_owned_by_login) and the replaced function, and reach check_endorsements, check_intake_items, tenants and tenant_email_settings past RLS (definer_can_write_relations). Expected pre-state in both environments (SQL 193 applied): the claim as SQL 193 left it, every other object absent (release sql194 v1: 5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38, releaseStateHash('sql194', { functions: SQL 193's claim })). No row is written by the apply. The API, reminder job and SPA changes that use these columns are separate reviewed steps.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql194-review-fees-link-days-email-message-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql194-review-fees-link-days-email-message",
+    "one_shot_migration": "sql194",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-194-apply.md",
+    "tests": [
+      "aws/tests/release-sql194-executor.test.mjs",
+      "aws/tests/release-sql194-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql194-review-fees-link-days-email-message-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 194: sql194-review-fees-link-days-email-message-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql194-review-fees-link-days-email-message); production-sql-one-shot.mjs --migration sql194. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two functions, the policy, the five columns with their grants and the six CHECKs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "recorded",
+    "date": "2026-12-14",
+    "ssm_command_id": "229a25e2-873b-458c-af1f-03f051ab0878",
+    "source_commit": "8d910a10c39f29bf85ab4f5b704fe95e16c1aaff",
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": "5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-14 (SSM command 229a25e2-873b-458c-af1f-03f051ab0878, AWS-RunShellScript, node scripts/deployment-guard/sql194-review-fees-link-days-email-message-production-apply.mjs --inspect, under the owner's \"Run the production inspect\", on the SQL53 runner i-0c35557c4e5385406 (started from stopped for this command at 23:14:01Z, SSM Online 23:14:14Z; the command ran 23:14:23Z-23:14:29Z; the runner was stopped again afterwards, read as stopped at 23:14:56Z) from main 8d910a10 (tarball source-8d910a10c39f29bf85ab4f5b704fe95e16c1aaff.tar.gz sha256 23e7220f03834afa37770f47e48d7e6fe942a667b0d6a2e925551df59aa69e46, checked by sha256sum -c on the runner against the expected value and the sidecar, SOURCE_COMMIT matched, staged by the transfer workflow sql53-temporary-transfer.yml run 49416614084)): ok true, read_only true, source_ok true, connected as checksops_admin, pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors { sql193: true }, predecessors_applied true, successors_applied [], precondition_failures []; aws_endorsement_reminders_claim(timestamp with time zone, integer) different (SQL 193's, ACL checksops EXECUTE and owner EXECUTE), aws_endorsement_reminder_messages(uuid[]) absent, the policy aws_member_update_check_stakeholders absent, the five columns and six CHECKs absent, definer_writes ok for check_endorsements, check_intake_items, tenants and tenant_email_settings. live_definition_sha256 5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38 (not the intended 116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f: already_applied false), the derived pre-state the earlier note below names, and the same pre-state staging read before its apply (read-live run 49408982343 and the staging apply's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). An earlier attempt the same day through production-sql-one-shot.mjs --phase inspect (SSM 5d241dca-ae10-4cff-b89e-693612cee25f, same tarball; runner started 23:12:33Z and stopped 23:13:28Z) was refused at its pin step with GUARD_APPLY_FORBIDDEN (execute false) before connecting; the one-shot reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 193. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 194 yet. Expected: prerequisites_missing [], predecessors { sql193: true }, SQL 193's claim in place and every other object absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql194: 5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38 (releaseStateHash('sql194', { functions: SQL 193's claim }), read back on PostgreSQL 16 by aws/tests/release-sql194-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+    "note": "check_stakeholders fee_type text, fee_percent numeric(7,4), fee_amount numeric(12,2), check_intake_items.endorsement_link_days integer and check_endorsements.email_message text, nullable, no default, column UPDATE for authenticated and checksops; the six CHECKs; the UPDATE policy aws_member_update_check_stakeholders (authenticated, permissive); aws_endorsement_reminders_claim as the file defines it (SQL 193's result) and aws_endorsement_reminder_messages(uuid[]) RETURNS TABLE(endorsement_id uuid, email_message text), both SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No row written at the apply. The fingerprint is releaseIntendedHash('sql194', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f."
+  },
+  "staging_acceptance": {
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49415249428",
+    "basis": "Guarded staging SQL executor apply of sql194-review-fees-link-days-email-message, run 49415249428 (2026-12-14, main 8d910a10, wave 86, staging pin PR #2403 merged to main as 8d910a10), under the owner's \"Y yes\" to merging it, redeploying the executor and running the staging apply, on the executor deployed by run 49414372860 after executor inspect run 49413635251 (CodeSha256 LVV0EXwUvrr3JrMzpVVyzXlXZOYRmqK7FfV1MMXlbyI= before, tOpwJieaiaTJxi9hV1uR4CqbzTupz5cTCu27J7dFSTw= after), from the staging pre-state read by read-live run 49408982343 (5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38, already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql193: true }): receipt result applied, before 5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38, after 116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f == intended. Read-live run 49415833574 (2026-12-14, main 8d910a10) then reported already_applied true, precondition_failures [], live 116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f. Staging's pre-state is production's (SQL 193's claim in place, every other object absent; 5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38 in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql194-executor.test.mjs (through the executor) and aws/tests/sql194-review-fees-link-days-email-message-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-14",
+    "result": "applied",
+    "source_commit": "6fd8ef45c558a9c15b780d18cf71c73164d55893",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-6fd8ef45c558a9c15b780d18cf71c73164d55893.tar.gz",
+      "sha256": "2543fb4eeb448d90092f46253206027e0f7b3b213378e8b4826792f7b9de3596"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql194-review-fees-link-days-email-message-20261214",
+    "one_use_id": "sql194-prod-e407c134-188c-492b-bba9-374d84235fd4",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Yes",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql194; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {
+        "sql193": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql193": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "state": "different"
+          },
+          {
+            "name": "aws_endorsement_reminder_messages(uuid[])",
+            "state": "absent"
+          }
+        ],
+        "policies": [
+          {
+            "name": "check_stakeholders aws_member_update_check_stakeholders",
+            "state": "absent"
+          }
+        ],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "check_stakeholders.fee_type",
+            "state": "absent"
+          },
+          {
+            "name": "check_stakeholders.fee_percent",
+            "state": "absent"
+          },
+          {
+            "name": "check_stakeholders.fee_amount",
+            "state": "absent"
+          },
+          {
+            "name": "check_intake_items.endorsement_link_days",
+            "state": "absent"
+          },
+          {
+            "name": "check_endorsements.email_message",
+            "state": "absent"
+          }
+        ],
+        "constraints": [
+          {
+            "name": "check_stakeholders check_stakeholders_fee_type_check",
+            "state": "absent"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_percent_check",
+            "state": "absent"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_amount_check",
+            "state": "absent"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_consistent",
+            "state": "absent"
+          },
+          {
+            "name": "check_intake_items check_intake_items_endorsement_link_days_check",
+            "state": "absent"
+          },
+          {
+            "name": "check_endorsements check_endorsements_email_message_check",
+            "state": "absent"
+          }
+        ],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_endorsement_reminder_messages(uuid[])",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_endorsements",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_email_settings",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 6fd8ef45c558a9c15b780d18cf71c73164d55893 (production-sql-one-shot 4ca4e876-cab2-4755-8d15-c3efcf014402, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 6fd8ef45c558a9c15b780d18cf71c73164d55893 (production-sql-one-shot 4ca4e876-cab2-4755-8d15-c3efcf014402, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "43/43 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 6fd8ef45c558a9c15b780d18cf71c73164d55893 (production-sql-one-shot 4ca4e876-cab2-4755-8d15-c3efcf014402, node --test)"
+      }
+    },
+    "one_shot_run_id": "4ca4e876-cab2-4755-8d15-c3efcf014402",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql194_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql194",
+      "workstream": "prod-sql194-review-fees-link-days-email-message-20261214",
+      "commit": "6fd8ef45c558a9c15b780d18cf71c73164d55893",
+      "sql_file": "aws/workflows/sql/194_review_fees_link_days_email_message.sql",
+      "before_hash": "5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38",
+      "after_hash": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+      "release_sql_inspect": {
+        "live_definition_sha256": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql193": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_endorsement_reminder_messages(uuid[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "check_stakeholders aws_member_update_check_stakeholders",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "check_stakeholders.fee_type",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders.fee_percent",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders.fee_amount",
+            "state": "intended"
+          },
+          {
+            "name": "check_intake_items.endorsement_link_days",
+            "state": "intended"
+          },
+          {
+            "name": "check_endorsements.email_message",
+            "state": "intended"
+          }
+        ],
+        "constraints": [
+          {
+            "name": "check_stakeholders check_stakeholders_fee_type_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_percent_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_amount_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_consistent",
+            "state": "intended"
+          },
+          {
+            "name": "check_intake_items check_intake_items_endorsement_link_days_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_endorsements check_endorsements_email_message_check",
+            "state": "intended"
+          }
+        ],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_endorsement_reminder_messages(uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_endorsements",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_email_settings",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "d53186150024859d80a7cb771b32c8d7477a02863aa3a48aa07940cb791de65a",
+      "unrelated_catalog_counts": {
+        "relations": 936,
+        "columns": 3684,
+        "constraints": 2387,
+        "policies": 482,
+        "functions": 1443,
+        "indexes": 687,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 199,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49415249428",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {
+        "sql193": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "116cf42a3d29e09c72d3eb6bd58a86b1e05122fdc7132fd2660812aaeeaa1e8f",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql193": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_endorsement_reminder_messages(uuid[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "check_stakeholders aws_member_update_check_stakeholders",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "check_stakeholders.fee_type",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders.fee_percent",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders.fee_amount",
+            "state": "intended"
+          },
+          {
+            "name": "check_intake_items.endorsement_link_days",
+            "state": "intended"
+          },
+          {
+            "name": "check_endorsements.email_message",
+            "state": "intended"
+          }
+        ],
+        "constraints": [
+          {
+            "name": "check_stakeholders check_stakeholders_fee_type_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_percent_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_amount_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_stakeholders check_stakeholders_fee_consistent",
+            "state": "intended"
+          },
+          {
+            "name": "check_intake_items check_intake_items_endorsement_link_days_check",
+            "state": "intended"
+          },
+          {
+            "name": "check_endorsements check_endorsements_email_message_check",
+            "state": "intended"
+          }
+        ],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_endorsement_reminder_messages(uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_endorsements",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_email_settings",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 49420285671 (staged main 6fd8ef45c558a9c15b780d18cf71c73164d55893; TARBALL_SHA256 2543fb4eeb448d90092f46253206027e0f7b3b213378e8b4826792f7b9de3596, checked by sha256sum -c on the runner before the command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "6feabd61d86921e21af407a1aeda2cbdbc237feb8fce957f12f4ba50a2051358",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "apply_ssm_command_id": "87af0216-532c-4b8f-b899-6bbac557da0d",
+    "readback_ssm_command_id": "22e2eb3a-81a3-4918-bab6-b7df0095e0bc",
+    "manifest_sha256": "2be8733c1c8a16ec759efe30256bd2a50ac949842d1cf907b3b5fbe79fefea32",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 63098c63f9faa84e8aab8ffcab285a0bc7b4c11b258af087a4c8e04f65cbb199 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. The apply command (SSM 87af0216-532c-4b8f-b899-6bbac557da0d, AWS-RunShellScript, Success, 23:34:21.5Z to 23:34:37.5Z, one-shot exit 0) wrote the whole output to /var/tmp/sql194-apply-20261214T233421Z.json on the runner (32538 bytes, sha256 ab3f1a9f5c1c9944a11e656957ece693573ccfc8d90cfc4fc084ae920986d3fd, printed by the same command) and printed a summary (ok, code, message, errors, run_id, steps, details.applied, manifest_deleted). The whole file was read back by the read-only SSM command 22e2eb3a-81a3-4918-bab6-b7df0095e0bc (stat, sha256sum and gzip | base64 only; Success, 23:40:07Z), decoded here to the same size and sha256 (top-level ok true, errors [], manifest_deleted true), and its details.applied equals the printed one. No separate --phase inspect command ran before the apply: the apply run's own inspect step (read-only, before anything was written) read live 5195b0cd... (live_matches_expected true, precondition_failures [], predecessor sql193 applied), the same pre-state as the read-only production inspect SSM 229a25e2-873b-458c-af1f-03f051ab0878 recorded in production_inspect. The command ran from transfer run 49420285671 on the runner, which was stopped (since 23:14:56Z after the production inspect) and started for it (start 23:33:58Z, SSM Online 23:34:11Z), then stopped (stop initiated 23:34:48Z, read as stopped by 23:35:15Z); it was started once more for the read-back only (start 23:39:52Z, SSM Online 23:40:07Z) and stopped again (stop initiated 23:40:12Z, read as stopped by 23:40:36Z). The approval statement \"Yes\" is the owner's reply to \"Should I run the SQL 194 production apply now?\", passed verbatim. Production acceptance: not reported by the owner when this was recorded; the code that uses the new columns (PRs #2401 and #2402) is not deployed."
+  },
+  "production_evidence": {
+    "2026-12-14 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql194-review-fees-link-days-email-message-20261214, main 6fd8ef45 (tarball 2543fb4e…, transfer run 49420285671, migration source 6feabd61… == pin), owner-approved run (approval statement \"Yes\", the owner's reply to \"Should I run the SQL 194 production apply now?\"), apply SSM 87af0216-532c-4b8f-b899-6bbac557da0d (Success, 23:34:21Z to 23:34:37Z), run_id 4ca4e876-cab2-4755-8d15-c3efcf014402, one_use_id sql194-prod-e407c134-188c-492b-bba9-374d84235fd4: all 11 steps ok, its inspect step read live 5195b0cd… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (43/43) ok (see applied.contract_results); 5195b0cd… -> 116cf42a…, result applied; post-apply inspect already_applied true, precondition_failures [], aws_endorsement_reminders_claim(timestamp with time zone, integer) and aws_endorsement_reminder_messages(uuid[]) intended (EXECUTE checksops and the owner), the five columns, six constraints and the check_stakeholders policy intended, unrelated catalog d5318615…. The whole output (32538 bytes, sha256 ab3f1a9f…) was read back by the read-only SSM 22e2eb3a-81a3-4918-bab6-b7df0095e0bc. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
+  }
+}

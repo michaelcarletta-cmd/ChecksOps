@@ -476,7 +476,38 @@ export const STAGING_WAVE1 = Object.freeze({
   // main 90f8a644 after executor inspect run 49363458031 and deploy run 49364166357: already_applied false,
   // precondition_failures [], prerequisites_missing [], both functions absent, the six definer relations writable. Equal to
   // the derived pre-state.
-  sql193: Object.freeze({ wave: 85, approved: '2026-12-14', run: '49365082782', live: '37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644' }),
+  // Applied by run 49377779471 (pin commit faa4db6a, executor deploy run 49376438789 at main faa4db6a; read-live run 49377111183
+  // before it read 37e05245..., already_applied false; receipt before 37e05245..., after 46aaf08f... = intended; read-live run
+  // 49378576363 already_applied true).
+  sql193: Object.freeze({ wave: 85, approved: '2026-12-14', run: '49365082782', live: '37e05245fc0b8ce448ef3c732b274eff2106735bd12a6e1bb6ed2847a5cca644', apply_run: '49377779471' }),
+  // Wave 86 (owner approved 2026-12-14: "Start the SQL 194 staging read-live", "Merge 2391 first, then run the staging
+  // deploy" and "Yes" to opening this pin with execute true and the staging apply after it merges): SQL 194, stakeholder
+  // fees, per-check link days and the edited endorsement email. Read at main a0a7227b after executor inspect run 49407427429
+  // and deploy run 49408208423: already_applied false, precondition_failures [], prerequisites_missing [], predecessors
+  // { sql193: true }. Equal to the derived pre-state (SQL 193's claim, every other object absent).
+  // Applied by run 49415249428 (pin commit 8d910a10, executor deploy run 49414372860 at main 8d910a10 after inspect run 49413635251;
+  // receipt before 5195b0cd..., after 116cf42a... = intended; read-live run 49415833574 already_applied true).
+  sql194: Object.freeze({ wave: 86, approved: '2026-12-14', run: '49408982343', live: '5195b0cd56a24f3f6ab81f13a3022fbe9234cd1fba5ea4590f154efadc8e5e38', apply_run: '49415249428' }),
+  // Wave 87 (owner approved 2026-12-15: "Yes deploy runner for SQL 195" and "I approve the SQL 195 staging pin and staging
+  // apply"): SQL 195, the per-company auto-deposit opt-in. Read at main 9d601c6e after executor inspect run 49542482499 and
+  // deploy run 49543066506: already_applied false, precondition_failures [], prerequisites_missing [], predecessors
+  // { sql97: true, sql106: true }. Equal to the derived pre-state (every object of the file absent).
+  // Applied by run 49550379507 (job 152562735683, pin commit 410cf4aa, at main c3346c43; receipt before 6d0b0b30...,
+  // after 76c69553... = intended, release_sql_inspect prerequisites_missing [], the trigger intended; no post-apply
+  // read-live run). Recorded with the SQL 195 validator plan (2026-12-15), which needs SQL 195's staging record.
+  sql195: Object.freeze({ wave: 87, approved: '2026-12-15', run: '49543936734', live: '6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce', apply_run: '49550379507' }),
+  // Wave 88 (owner approved 2026-12-15: "Then apply SQL 196 to staging", and "yes" to merging the SQL 196 staging pin PR when
+  // it is green): SQL 196, automatic stakeholder payouts for one check. Read at main 543d6742 after executor inspect run
+  // 49576447649 and deploy run 49577387028: already_applied false, precondition_failures [], prerequisites_missing [],
+  // predecessors { sql97: true, sql106: true }. Equal to the derived pre-state (every object of the file absent).
+  // Applied by run 49583948109 (pin commit e621877d, executor deploy run 49583126862 at main e621877d after inspect run 49582381907;
+  // receipt before 3736eaae..., after 7573f804... = intended; read-live run 49584705754 already_applied true).
+  sql196: Object.freeze({ wave: 88, approved: '2026-12-15', run: '49578297310', live: '3736eaae2e22f623129e228d89d53d311106a3b282ccca133ae8a8027ae0d9f3', apply_run: '49583948109' }),
+  // Wave 89 (owner approved 2026-12-17: "Merge both when green and deploy to staging", covering SQL 197's PR and its
+  // staging apply): SQL 197, the automatic payout 4-business-day deposit-age fallback. Read at main f1571e4f after executor
+  // inspect run 50064232149 and deploy run 50064872613: already_applied false, precondition_failures [],
+  // prerequisites_missing [], predecessors { sql196: true }. Equal to the derived pre-state (SQL 196's claim in place).
+  sql197: Object.freeze({ wave: 89, approved: '2026-12-17', run: '50065737773', live: '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -488,7 +519,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-85 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-89 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */

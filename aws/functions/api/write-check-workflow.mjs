@@ -210,6 +210,15 @@ const intakeCoerce = (values) => {
       out.expiration_days = n;
     }
   }
+  // SQL 194: the days this check's signing links work, 1-365; empty means the standard 30.
+  if ('endorsement_link_days' in values) {
+    if (values.endorsement_link_days === null || values.endorsement_link_days === '') out.endorsement_link_days = null;
+    else {
+      const n = Number(values.endorsement_link_days);
+      if (!Number.isInteger(n) || n < 1 || n > 365) return { error: 'invalid_field', field: 'endorsement_link_days' };
+      out.endorsement_link_days = n;
+    }
+  }
   if ('is_multi_payee' in values) {
     const flag = asBool(values.is_multi_payee);
     if (flag && flag.error) return flag;
@@ -391,6 +400,7 @@ const executeIntakeUpdate = async ({ client, values, filters }) => {
   }
   const built = buildSet(nextValues, {
     expiration_days: 'int',
+    endorsement_link_days: 'int',
     is_multi_payee: 'boolean',
     issue_date: 'date',
     amount: 'numeric',
@@ -514,6 +524,30 @@ const canWriteCheckStakeholders = async (client, tenantId) => (await client.quer
 )).rows[0]?.ok === true;
 
 /**
+ * SQL 194 (owner 2026-12-14: "Add the % or flat fee that stakeholder would received here"): a stakeholder's fee on
+ * one check, a percent of the check (0-100) or a flat amount (>= 0), or none. Only the matching number is kept, so
+ * the row always meets check_stakeholders_fee_consistent. The fee pre-fills that stakeholder's payout at
+ * disbursement; it moves no money.
+ */
+const STAKEHOLDER_FEE_COLUMNS = Object.freeze(['fee_type', 'fee_percent', 'fee_amount']);
+export const normalizeStakeholderFee = (values = {}) => {
+  const type = values.fee_type === undefined || values.fee_type === null || values.fee_type === '' ? null : values.fee_type;
+  if (type === null) return { fee_type: null, fee_percent: null, fee_amount: null };
+  if (type !== 'percent' && type !== 'flat') return { error: 'invalid_fee', statusCode: 400, field: 'fee_type' };
+  const raw = type === 'percent' ? values.fee_percent : values.fee_amount;
+  const number = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
+  if (typeof number !== 'number' || !Number.isFinite(number)) {
+    return { error: 'invalid_fee', statusCode: 400, field: type === 'percent' ? 'fee_percent' : 'fee_amount' };
+  }
+  if (type === 'percent') {
+    if (number < 0 || number > 100) return { error: 'invalid_fee', statusCode: 400, field: 'fee_percent' };
+    return { fee_type: 'percent', fee_percent: String(Math.round(number * 10000) / 10000), fee_amount: null };
+  }
+  if (number < 0 || number > 9999999999.99) return { error: 'invalid_fee', statusCode: 400, field: 'fee_amount' };
+  return { fee_type: 'flat', fee_percent: null, fee_amount: (Math.round(number * 100) / 100).toFixed(2) };
+};
+
+/**
  * check_stakeholders: link one of the check owner's own active saved stakeholder
  * accounts to the check, or remove a link. tenant_id, added_via and added_by are
  * server-derived; a partner row can never be written here.
@@ -556,6 +590,25 @@ const executeCheckStakeholders = async ({ client, mapping, op, values, filters }
   const linkId = eqFilter(filters, 'id');
   const invalid = requireUuid('id', linkId);
   if (invalid) return invalid;
+  if (op === 'update') {
+    const other = Object.keys(values || {}).find((column) => !STAKEHOLDER_FEE_COLUMNS.includes(column));
+    if (other) return { error: 'column_not_allowlisted', column: other, table: 'check_stakeholders', op };
+    const fee = normalizeStakeholderFee(values);
+    if (fee.error) return fee;
+    const rows = (await client.query(
+      `UPDATE public.check_stakeholders cs
+          SET fee_type = $2, fee_percent = $3::numeric, fee_amount = $4::numeric
+         FROM public.check_intake_items c
+        WHERE cs.id = $1::uuid
+          AND c.id = cs.check_intake_item_id
+          AND c.tenant_id = cs.tenant_id
+          AND (cs.tenant_id IN (SELECT public.aws_user_tenant_ids()) OR public.aws_can_write_tenant(cs.tenant_id))
+        RETURNING cs.*`,
+      [linkId, fee.fee_type, fee.fee_percent, fee.fee_amount],
+    )).rows;
+    if (!rows.length) return { error: 'rls_denied', message: 'stakeholder link not found or not writable' };
+    return { rows };
+  }
   const rows = (await client.query(
     `DELETE FROM public.check_stakeholders cs
      USING public.check_intake_items c

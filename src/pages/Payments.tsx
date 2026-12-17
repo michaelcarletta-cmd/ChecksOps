@@ -1,6 +1,5 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PaymentLedger } from "@/components/ledger/PaymentLedger";
 import { RecipientReport } from "@/components/ledger/RecipientReport";
 import { TaxSummary } from "@/components/ledger/TaxSummary";
@@ -23,34 +22,10 @@ import {
   Mail 
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PageShell } from "@/components/shell";
+import { PageHero, PageShell } from "@/components/shell";
+import { SectionCard } from "@/components/settings/SectionCard";
 import { isNativeApp } from "@/lib/nativeApp";
 
-
-const SectionCard = ({ 
-  title, 
-  icon, 
-  children, 
-  className,
-  accent 
-}: { 
-  title: string; 
-  icon: React.ReactNode; 
-  children: React.ReactNode;
-  className?: string;
-  accent?: string;
-}) => (
-  <Card className={cn("border-none bg-card/50 backdrop-blur-sm overflow-hidden", className)}>
-    <div className={cn("h-1 w-full", accent || "bg-primary/60")} />
-    <CardHeader className="pb-4">
-      <CardTitle className="text-xl font-semibold flex items-center gap-2">
-        {icon}
-        {title}
-      </CardTitle>
-    </CardHeader>
-    <CardContent>{children}</CardContent>
-  </Card>
-);
 
 const Payments = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -88,21 +63,12 @@ const Payments = () => {
 
   return (
     <PageShell width="wide" className="animate-in fade-in slide-in-from-bottom-2 duration-200">
-      {/* Hero Section */}
-      <div className="border-b border-border pb-4">
-        <div className="min-w-0 max-w-2xl">
-          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Financial Operations
-          </div>
-          <h1 className="text-fluid-2xl mb-2 font-semibold tracking-tight">
-            Payments &amp; Financials
-          </h1>
-          <p className="text-fluid-base leading-relaxed text-muted-foreground">
-            Manage your organization's cash flow, track transaction history, and generate financial reports for tax and compliance.
-          </p>
-        </div>
-      </div>
-
+      <PageHero
+        eyebrow="Financial Operations"
+        icon={<Receipt />}
+        title="Payments & Financials"
+        description="Track every payment in and out, send invoices, and get the reports you need for taxes and bookkeeping."
+      />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         {/* Phones (the app, and the website below the sm breakpoint) pick the section from a
@@ -126,9 +92,9 @@ const Payments = () => {
           </SelectContent>
         </Select>
         {!nativeApp && (
-          <TabsList className="hidden sm:inline-flex bg-muted/50 p-1 mb-8 overflow-x-auto w-full justify-start sm:w-auto h-auto">
+          <TabsList className="hidden sm:inline-flex rounded-full bg-muted p-1 mb-6 overflow-x-auto w-full justify-start sm:w-auto h-auto">
             {sections.map(({ value, label, Icon }) => (
-              <TabsTrigger key={value} value={value} className="gap-2 py-2">
+              <TabsTrigger key={value} value={value} className="gap-2 rounded-full px-4 py-1.5">
                 <Icon className="h-4 w-4" />
                 {label}
               </TabsTrigger>

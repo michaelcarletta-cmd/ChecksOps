@@ -1,0 +1,15 @@
+{
+  "workstream_id": "auto-deposit-dry-run-tenants",
+  "authorization": "Pending owner review (2026-12-15). Planning only: nothing is live or verified. auto-deposit-dry-run.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Auto-deposit dry run, listed companies only (owner 2026-12-15, \"Temporarily until it works I want those two companies to get the automation\": Freedom Adjustment and Property Pros Consulting). auto-deposit-dry-run.mjs reads only checks of the tenant ids its schedule definition lists (tenant_ids, 1 to 25 UUIDs) and answers 403 scheduled_tenants_required with no list; it stays read-only (one READ ONLY transaction, rolled back, no Check Alt call). It starts from the bytes the twentieth staging rebuild section added and applied (apply 49439797541): c46a7c0a -> 2af647f7. index.mjs does not change. No rebuild section lists the new bytes yet, so staging still runs the bytes without the company list. No IAM, schedule, secret, configuration or SQL change; no release-lock change. Not verified by this manifest. Planning only.",
+  "members": {
+    "auto-deposit-dry-run.mjs": {
+      "live_sha256": "c46a7c0ae95203b4ad2a2045a112deb490e593aa328233950edbaa7421af5094",
+      "accepted_sha256": "2af647f74aaeada433402ac73bd5be66cfdd40e19617d58c870058a87f69ec81",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/auto-deposit-dry-run-route-manifest-2026-12-15.json"
+    }
+  }
+}

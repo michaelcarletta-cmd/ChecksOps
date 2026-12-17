@@ -83,8 +83,18 @@ export const MIN_POST_WINDOW_MS = 8_000;
 export const READY_LEG_MAX_AGE_MS = 15 * 60_000;
 
 const ACCEPTED = new Set(['submitted', 'pending', 'processing', 'completed']);
-const SPEEDS = new Set(['standard', 'same_day']);
-const CREDIT_RAIL = { standard: 'ach-credit-standard', same_day: 'ach-credit-same-day' };
+/**
+ * Send speeds (owner 2026-12-17: "If the system sees that the wallet has enough money can it show same day and next day
+ * disbursements but if it sees there is not enough money in wallet it shows standard disbursement?"; fees "$1.00 /
+ * $0.75 / $0.50"). Same Day and Next Day are paid from the wallet alone; Standard is the one a short wallet can send,
+ * its shortfall pulled from the linked bank first (1-3 business days). Next Day and Standard both ride Moov's standard
+ * ACH credit; the speed written on each leg is what the fee is billed by (SQL 120, SQL 198).
+ */
+export const SEND_SPEEDS = Object.freeze(['standard', 'next_day', 'same_day']);
+const SPEEDS = new Set(SEND_SPEEDS);
+const CREDIT_RAIL = { standard: 'ach-credit-standard', next_day: 'ach-credit-standard', same_day: 'ach-credit-same-day' };
+/** The speeds a send may use only when the wallet covers it whole (no bank shortfall leg). */
+export const WALLET_ONLY_SPEEDS = Object.freeze(['next_day', 'same_day']);
 
 /** Sends need their own switch on top of the general transfer switch, which still stops everything. */
 export const sendPostEnabled = () => transferPostEnabled() && flagTrue('AWS_MOOV_SEND_POST_ENABLED');
@@ -105,8 +115,11 @@ export function isTenantAccountFor(account, tenantId) {
 }
 
 export const SEND_PURPOSES = Object.freeze(['send', 'payroll']);
-/** payroll_runs.speed keeps the payroll screen's names: the standard ACH credit is its Next Day. */
-export const PAYROLL_SPEED = Object.freeze({ standard: 'next_day', same_day: 'same_day' });
+/**
+ * payroll_runs.speed keeps the payroll screen's names. A payroll is Next Day or Same Day; an older screen's 'standard'
+ * is its Next Day and is read as 'next_day' (parseSendRequest), so its legs are billed as Next Day.
+ */
+export const PAYROLL_SPEED = Object.freeze({ standard: 'next_day', next_day: 'next_day', same_day: 'same_day' });
 
 /** Who a payroll payment may pay: one stakeholder, or (SQL 165) one vendor. */
 export const PAYROLL_RECIPIENT_KINDS = Object.freeze(new Set(['stakeholder', 'vendor']));
@@ -124,8 +137,9 @@ export function parseSendRequest(body = {}) {
   } else if (body.check_id !== undefined && body.check_id !== null && body.check_id !== '') {
     return { error: 'A payroll payment is not tied to a check.' };
   }
-  const speed = String(body.speed || 'standard');
-  if (!SPEEDS.has(speed)) return { error: "speed must be 'standard' or 'same_day'" };
+  let speed = String(body.speed || 'standard');
+  if (!SPEEDS.has(speed)) return { error: "speed must be 'standard', 'next_day' or 'same_day'" };
+  if (purpose === 'payroll' && speed === 'standard') speed = 'next_day';
   const list = Array.isArray(body.recipients) ? body.recipients : [];
   if (!list.length) return { error: 'Choose at least one recipient.' };
   if (list.length > MAX_RECIPIENTS) return { error: `At most ${MAX_RECIPIENTS} recipients per send.` };
@@ -660,6 +674,113 @@ async function runLegs({ client, mapping, claims, tenantId, environment, prefix,
   return { legs: await legsByPrefix(client, tenantId, prefix), incomplete };
 }
 
+/**
+ * Automatic payout (owner 2026-12-15: "Pay right away" once the deposit has cleared; "Yes, code once"). The scheduled
+ * job (auto-payout.mjs) has no one signed in, so it cannot hold the fresh wallet.fund step-up a send needs. What stands
+ * in for it is SQL 196's own record (aws/workflows/sql/196_check_auto_payouts.sql): the check's check_auto_payouts row,
+ * which the job's claim stamped 'claimed' with this send key, turned on by this user with a server-written
+ * payout.auto_arm code. The job passes { kind, tenantId, checkId, sendKey } as a handler argument; it is never read from
+ * a request body, the token's claims or deps, and no HTTP route passes it.
+ */
+export const AUTO_PAYOUT_AUTOMATION_KIND = 'auto_payout';
+/** financial_stepup_log.action_key of the code that turned a check's automatic payout on (check-auto-payout.mjs). */
+export const AUTO_PAYOUT_ARM_TOTP_ACTION = 'payout.auto_arm';
+/**
+ * The automatic payout's speed (owner 2026-12-17, asked which speed it should use: "Same Day if funded"): Same Day when
+ * the wallet covers the whole payout, else Standard (the shortfall pulled from the linked bank). If a recipient's bank
+ * has no same-day credit method, a funded payout goes Next Day instead of failing. Decided by runSend under the send
+ * lock, against the same balance the legs are planned on; a payout that already has legs keeps their speed.
+ * (Replaces the single AUTO_PAYOUT_SPEED 'standard' of 2026-12-15.)
+ */
+export const AUTO_PAYOUT_SPEEDS = Object.freeze({ funded: 'same_day', fundedFallback: 'next_day', short: 'standard' });
+export const autoPayoutSpeed = (totalCents, spendableCents) => (
+  Number.isSafeInteger(totalCents) && Number.isSafeInteger(spendableCents) && totalCents > 0 && totalCents <= spendableCents
+    ? AUTO_PAYOUT_SPEEDS.funded
+    : AUTO_PAYOUT_SPEEDS.short
+);
+/** New legs are planned only this soon after the claim; an older claim that never planned is not sent late. */
+export const AUTO_PAYOUT_PLAN_WINDOW_SECONDS = 5 * 60;
+
+export const isAutoPayoutAutomation = (automation) => (
+  automation !== null && typeof automation === 'object' && !Array.isArray(automation)
+  && automation.kind === AUTO_PAYOUT_AUTOMATION_KIND
+  && isUuid(String(automation.tenantId || '')) && isUuid(String(automation.checkId || ''))
+  && isUuid(String(automation.sendKey || ''))
+);
+
+export const AUTO_PAYOUT_AUTHORITY_SQL = `SELECT a.check_id::text AS check_id, a.tenant_id::text AS tenant_id, a.status,
+        a.send_key::text AS send_key, a.snapshot, a.enabled_by::text AS enabled_by, a.stepup_log_id::text AS stepup_log_id,
+        (a.claimed_at IS NOT NULL AND a.claimed_at > now() - make_interval(secs => $2::int)) AS plan_window_open,
+        EXISTS (
+          SELECT 1 FROM public.financial_stepup_log s
+           WHERE s.id = a.stepup_log_id
+             AND s.user_id = a.enabled_by
+             AND s.tenant_id = a.tenant_id
+             AND s.action_key = $3
+             AND s.succeeded IS TRUE
+             AND s.factor_type = 'totp'
+             AND (s.metadata->>'source') = 'app_financial_totp'
+        ) AS stepup_ok
+   FROM public.check_auto_payouts a
+  WHERE a.check_id = $1::uuid`;
+
+const snapshotCents = (value) => {
+  const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+};
+
+/**
+ * The send request of one claimed check, from the snapshot recorded at the turn-on and nothing else: every stakeholder
+ * with a share above 0, a partner organization wallet to wallet (else its bank), anyone else to their linked bank, as
+ * the Disburse screen maps them. Null when the snapshot is not one this can pay exactly (a share that is no whole
+ * number of cents, a stakeholder with neither account, a total that is not the sum, or more than the check).
+ */
+export function autoPayoutSendBody(row) {
+  const snapshot = row?.snapshot;
+  const list = Array.isArray(snapshot?.stakeholders) ? snapshot.stakeholders : null;
+  const total = snapshotCents(snapshot?.total_cents);
+  const checkAmount = snapshotCents(snapshot?.check_amount_cents);
+  if (!list || total === null || checkAmount === null || total <= 0 || total > checkAmount) return null;
+  const recipients = [];
+  let sum = 0;
+  for (const s of list) {
+    const cents = snapshotCents(s?.cents);
+    if (cents === null) return null;
+    if (cents === 0) continue;
+    sum += cents;
+    if (s.partner_tenant_id) recipients.push({ kind: 'partner', partner_tenant_id: String(s.partner_tenant_id), amount_cents: cents });
+    else if (s.stakeholder_account_id) recipients.push({ kind: 'stakeholder', stakeholder_account_id: String(s.stakeholder_account_id), amount_cents: cents });
+    else return null;
+  }
+  if (sum !== total) return null;
+  // The speed here is a placeholder: runSend decides it (autoPayoutSpeed) before anything is written.
+  return { idempotency_key: row.send_key, purpose: 'send', check_id: row.check_id, speed: AUTO_PAYOUT_SPEEDS.short, recipients };
+}
+
+/**
+ * What stands in for the caller's fresh step-up when the scheduled job sends: the check's row is 'claimed' with this
+ * send key in this company, this user turned it on, and the step-up row it names is that user's server-written
+ * payout.auto_arm code. Anything else, an unknown automation included, is refused; it is never read as "no step-up
+ * needed". That the user is still a member of the company is checked by the caller, as for every send.
+ */
+export async function loadAutoPayoutAuthority(client, { automation, userId, tenantId } = {}) {
+  if (!isAutoPayoutAutomation(automation)) return { ok: false, error: 'automation_unsupported' };
+  const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  const row = (await client.query(
+    AUTO_PAYOUT_AUTHORITY_SQL,
+    [automation.checkId, AUTO_PAYOUT_PLAN_WINDOW_SECONDS, AUTO_PAYOUT_ARM_TOTP_ACTION],
+  )).rows[0];
+  if (!row || row.status !== 'claimed' || !same(row.send_key, automation.sendKey)
+    || !same(row.tenant_id, automation.tenantId) || !same(row.tenant_id, tenantId)) {
+    return { ok: false, error: 'auto_payout_not_claimed' };
+  }
+  if (!userId || !same(row.enabled_by, userId)) return { ok: false, error: 'auto_payout_authorizer_mismatch' };
+  if (row.stepup_ok !== true || !row.stepup_log_id) return { ok: false, error: 'auto_payout_stepup_missing' };
+  const body = autoPayoutSendBody(row);
+  if (!body) return { ok: false, error: 'auto_payout_snapshot_invalid' };
+  return { ok: true, row, body };
+}
+
 /** Provider reads before any POST get their own timeout, so planning cannot hang. */
 export const MOOV_READ_TIMEOUT_MS = 8_000;
 const withReadTimeout = (fetchImpl) => (url, init = {}) => fetchImpl(url, { ...init, signal: init.signal || AbortSignal.timeout(MOOV_READ_TIMEOUT_MS) });
@@ -694,18 +815,34 @@ async function recordPayrollOutcome(client, mapping, claims, tenantId, legs, opt
   await commitAndContinue(client, mapping, claims);
 }
 
-async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetch, clock }) {
+async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetch, clock, automation = null }) {
   const fetchImpl = withReadTimeout(postFetch);
   const tenantId = ctx.tenantId;
   const environment = ctx.environment;
   const postsEnabled = () => environment !== 'production' || sendPostEnabled();
-  const request = parseSendRequest(body);
+  // The scheduled job: the request is built here from the claimed snapshot, never taken from the body.
+  const authority = automation == null
+    ? null
+    : await loadAutoPayoutAuthority(client, { automation, userId: mapping.application_user_id, tenantId });
+  if (authority && !authority.ok) {
+    return fail(authority.error, 403, { message: 'Automatic payout is not authorized for this check. Nothing was sent.' });
+  }
+  let request = parseSendRequest(authority ? authority.body : body);
   if (request.error) return fail('invalid_send_request', 400, { message: request.error });
   const prefix = `${SEND_KEY_PREFIX}${request.clickKey}:`;
-  const hash = requestHash(request);
+  let hash = requestHash(request);
+  // The automatic payout's speed is the server's (autoPayoutSpeed); once it has legs, it keeps theirs.
+  const adoptLegSpeed = (rows) => {
+    const speed = String(rows[0]?.speed || '');
+    if (!authority || !rows.length || !SPEEDS.has(speed) || speed === request.speed) return;
+    request = { ...request, speed };
+    hash = requestHash(request);
+  };
 
   const loginSession = loginSessionBinding(claims);
-  const stepUp = await loadSessionFundStepUp(client, { userId: mapping.application_user_id, tenantId, loginSession });
+  const stepUp = authority
+    ? { id: authority.row.stepup_log_id }
+    : await loadSessionFundStepUp(client, { userId: mapping.application_user_id, tenantId, loginSession });
   if (!stepUp) {
     return fail('totp_required', 401, { actionKey: WALLET_FUND_TOTP_ACTION, message: 'Enter your two-factor code to send this payment.' });
   }
@@ -734,6 +871,7 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
   }
 
   const existing = await legsByPrefix(client, tenantId, prefix);
+  adoptLegSpeed(existing);
   if (existing.length && existing.some((leg) => leg.provider_metadata?.request_hash !== hash)) {
     return fail('idempotency_key_reused', 409, { message: 'That request was already used for a different payment.' });
   }
@@ -754,8 +892,12 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`moov-send:${tenantId}`]);
   // A parallel request with the same key may have planned while this one waited.
   const planned = await legsByPrefix(client, tenantId, prefix);
+  adoptLegSpeed(planned);
   if (planned.some((leg) => leg.provider_metadata?.request_hash !== hash)) {
     return fail('idempotency_key_reused', 409, { message: 'That request was already used for a different payment.' });
+  }
+  if (authority && !planned.length && authority.row.plan_window_open !== true) {
+    return fail('auto_payout_claim_expired', 409, { message: 'This automatic payout was not started in time. Nothing was sent.' });
   }
   const account = await loadMoovAccount(client, tenantId, environment);
   if (!account?.provider_account_id) return fail('Set up your payment account first.', 409);
@@ -782,14 +924,6 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
     return fail('facilitator_changed', 409, { message: 'Payment settings changed since this payment was started. Nothing more was sent.' });
   }
   if (!legs.length) {
-    const destinations = await resolveDestinations({ client, tenantId, request, environment, fetchImpl });
-    if (destinations.error) {
-      return fail(destinations.error, 409, {
-        recipient: destinations.recipient,
-        recipient_name: destinations.name || null,
-        message: DESTINATION_MESSAGES[destinations.error] || 'A recipient is not ready to be paid.',
-      });
-    }
     const reserved = Number((await client.query(
       `SELECT COALESCE(sum(amount_cents), 0)::bigint AS cents FROM public.payment_transfers
        WHERE tenant_id = $1::uuid AND environment = $2 AND leg_role = $3
@@ -798,7 +932,34 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
          AND created_at > now() - interval '15 minutes'`,
       [tenantId, environment, SEND_LEG_ROLES.wallet],
     )).rows[0]?.cents ?? 0);
-    const plan = planSendLegs(destinations.resolved, Math.max(0, Number(wallet.available_cents ?? 0) - reserved));
+    const spendable = Math.max(0, Number(wallet.available_cents ?? 0) - reserved);
+    if (authority) {
+      const total = request.recipients.reduce((sum, r) => sum + r.amount_cents, 0);
+      request = { ...request, speed: autoPayoutSpeed(total, spendable) };
+      hash = requestHash(request);
+    }
+    let destinations = await resolveDestinations({ client, tenantId, request, environment, fetchImpl });
+    if (authority && destinations.error === 'recipient_bank_not_ready' && request.speed === AUTO_PAYOUT_SPEEDS.funded) {
+      request = { ...request, speed: AUTO_PAYOUT_SPEEDS.fundedFallback };
+      hash = requestHash(request);
+      destinations = await resolveDestinations({ client, tenantId, request, environment, fetchImpl });
+    }
+    if (destinations.error) {
+      return fail(destinations.error, 409, {
+        recipient: destinations.recipient,
+        recipient_name: destinations.name || null,
+        message: DESTINATION_MESSAGES[destinations.error] || 'A recipient is not ready to be paid.',
+      });
+    }
+    const plan = planSendLegs(destinations.resolved, spendable);
+    // Same Day and Next Day are for a wallet that covers the whole send; a short wallet sends Standard (owner
+    // 2026-12-17). A payroll keeps its own speeds (the payroll screen offers Next Day and Same Day only).
+    if (!payroll && WALLET_ONLY_SPEEDS.includes(request.speed) && plan.some((p) => p.bank_cents > 0)) {
+      return fail('speed_needs_funded_wallet', 409, {
+        speed: request.speed,
+        message: 'Your balance does not cover this payment, so it can only be sent as Standard (1-3 business days, the rest is pulled from your bank first). Nothing was sent.',
+      });
+    }
     let bank = null;
     if (plan.some((p) => p.bank_cents > 0)) {
       const banks = await connectedBanks(client, tenantId, account.provider_account_id, environment);
@@ -869,6 +1030,7 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
               source_moov_payment_method_id: source === 'wallet' ? wallet.provider_payment_method_id : bank.methodId,
               destination_moov_payment_method_id: p.destinationMethodId,
               stepup_id: stepUp.id,
+              ...(authority ? { automation: AUTO_PAYOUT_AUTOMATION_KIND } : {}),
               facilitator_account_id: facilitatorId,
             }),
             mapping.application_user_id,
@@ -908,12 +1070,28 @@ export const handleProductionMoovSend = (event, deps = {}) => handleMoovSend(eve
 /** Staging: the same send against the Moov sandbox, only while sandbox execution is on. */
 export const handleSandboxMoovSend = (event, deps = {}) => handleMoovSend(event, deps, 'sandbox');
 
-async function handleMoovSend(event, deps, environment) {
+/**
+ * The scheduled automatic payout job's way into the same send (auto-payout.mjs). The job has already bound its own
+ * transaction to the user who turned the payout on; `automation` names the claimed check and its send key, and
+ * `startedAt` is when the job's run began, so the send's time budget is the run's. No HTTP route calls this.
+ */
+export async function handleAutoPayoutMoovSend({ client, mapping, environment, automation, startedAt, deps = {} } = {}) {
+  if (!isAutoPayoutAutomation(automation) || !client || !mapping?.application_user_id
+    || !['production', 'sandbox'].includes(environment)) {
+    return fail('automation_unsupported', 403, { message: 'Automatic payout is not authorized. Nothing was sent.' });
+  }
+  return handleMoovSend(null, deps, environment, {
+    automation,
+    startedAt: Number.isFinite(startedAt) ? startedAt : null,
+    scope: { client, mapping, claims: {}, body: { tenant_id: automation.tenantId }, spoof: {} },
+  });
+}
+
+async function handleMoovSend(event, deps, environment, job = null) {
   // The budget counts from the start of the request (database connect and secrets included).
   const wall = deps.now || Date.now;
-  const startedAt = wall();
-  const { withIdentityWrite } = await import('../../data.mjs');
-  return withIdentityWrite(event, async ({ client, mapping, claims, body, spoof }) => {
+  const startedAt = job?.startedAt ?? wall();
+  const asCaller = async ({ client, mapping, claims, body, spoof }) => {
     const ctx = environment === 'production'
       ? await moovProductionReadContext({
         client, mapping, body, requireAdmin: false, loadProviderSecrets: deps.loadProviderSecrets,
@@ -935,7 +1113,7 @@ async function handleMoovSend(event, deps, environment) {
     const clock = { wall, remaining: () => SEND_TIME_BUDGET_MS - (wall() - startedAt) };
     try {
       const result = await withMoovContext({ ...ctx.moovContext, fetchImpl }, () => runSend({
-        client, mapping, claims, ctx, body, fetchImpl, clock,
+        client, mapping, claims, ctx, body, fetchImpl, clock, automation: job ? job.automation : null,
       }));
       return { ...result, ...meta };
     } catch (error) {
@@ -944,5 +1122,9 @@ async function handleMoovSend(event, deps, environment) {
       const status = error instanceof MoovError ? 502 : 500;
       return { ...fail('wallet_send_failed', status, { message: 'Something went wrong while sending. Part of the payment may have gone out; check the payment history before trying again.' }), ...meta };
     }
-  }, deps);
+  };
+  // Only the scheduled job hands over a transaction of its own; every request goes through the caller's identity.
+  if (job) return asCaller(job.scope);
+  const { withIdentityWrite } = await import('../../data.mjs');
+  return withIdentityWrite(event, asCaller, deps);
 }

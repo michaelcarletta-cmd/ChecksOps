@@ -258,9 +258,17 @@ export const POST_RESTORE_PUBLIC_TRIGGERS = Object.freeze([
     trigger: 'aws_partner_api_check_change',
     functionName: 'aws_partner_api_on_check_change',
   }),
+  // SQL 195 (195_tenant_auto_deposit_optin.sql), applied to staging 2026-12-15 (apply run 49550379507, wave 87); production
+  // not yet applied, so the production overlay of this validator waits on SQL 195 (sql_before): every change to a company's
+  // automatic check deposits opt-in row writes one row to its append-only audit table.
+  Object.freeze({
+    table: 'tenant_auto_deposit_optins',
+    trigger: 'aws_tenant_auto_deposit_optin_audit',
+    functionName: 'aws_tenant_auto_deposit_optin_audit_row',
+  }),
 ]);
 
-export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 199;
+export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 200;
 
 const unqualified = (value) => {
   const text = String(value || '');

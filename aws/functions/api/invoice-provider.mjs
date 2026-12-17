@@ -260,16 +260,17 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
  * The link a resent invoice email carries: the same rule as the Invoices page's copy link
- * (src/pages/payments/InvoicesTab.tsx brandedInvoiceUrl). With a custom domain, the branded
- * /invoice/<token> page there; without one, the provider-hosted payment link, else the app's own
- * /invoice/<token> page.
+ * (src/pages/payments/InvoicesTab.tsx brandedInvoiceUrl). Always the tenant-branded
+ * /invoice/<token> page: on the custom domain when there is one, else on the app's own origin.
+ * Only without a page token (or without any origin to put it on) the provider-hosted payment link.
  */
 export function invoiceCustomerUrl({ publicToken = null, paymentLinkUrl = null, customDomain = null, appOrigin = '' } = {}) {
   const host = String(customDomain || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const origin = String(appOrigin || '').trim().replace(/\/+$/, '');
   const token = publicToken ? encodeURIComponent(String(publicToken)) : null;
-  if (!host) return paymentLinkUrl || (token ? `${String(appOrigin).replace(/\/+$/, '')}/invoice/${token}` : null);
-  if (!token) return paymentLinkUrl || null;
-  return `https://${host}/invoice/${token}`;
+  if (token && host) return `https://${host}/invoice/${token}`;
+  if (token && origin) return `${origin}/invoice/${token}`;
+  return paymentLinkUrl || null;
 }
 
 const formatUsd = (value) => {

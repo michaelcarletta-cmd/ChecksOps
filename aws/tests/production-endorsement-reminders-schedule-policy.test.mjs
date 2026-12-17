@@ -103,12 +103,15 @@ test('the runbook and the READMEs document the one-time IAM step and the guarded
   assert.ok(runbook.includes('EndorsementRemindersScheduleDeploy'), 'the inline policy name the owner attaches');
 });
 
-test('the runbook says nothing is created yet and lists the production prerequisites in order', () => {
+test('the runbook records the production steps and lists the production prerequisites in order', () => {
   const runbook = read('ops/endorsement-reminders-schedule.md');
   const writer = read('scripts/deployment-guard/production-endorsement-reminders-schedule.mjs');
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   assert.ok(runbook.includes(pinned), 'the runbook names the pinned template sha256');
-  assert.ok(runbook.includes('Nothing in this runbook has been run yet'));
+  assert.ok(runbook.includes('**Production: created and switched\non, 2026-12-16**'));
+  const record = runbook.slice(runbook.indexOf('## Production\n'), runbook.indexOf('## Pause, resume, remove'));
+  for (const evidence of ['ChecksOpsProductionEndorsementRemindersScheduleDeploy', '10240-byte limit', '49814636380', '49814797924', 'VERIFIED', '#2481', '#2482', '49818248843', 'read as sent', 'prints no count']) assert.ok(record.includes(evidence), evidence);
+  assert.doesNotMatch(runbook, /2eff5f1a|435fecdf|f56ed221/);
   assert.ok(runbook.includes('AWS_ENDORSEMENT_REMINDERS_ENABLED'));
   const section = runbook.slice(runbook.indexOf('## Production\n'));
   const order = ['SQL 193', 'full-package rebuild', 'CREATE ENDORSEMENT REMINDER SCHEDULE IN PRODUCTION', 'AWS_ENDORSEMENT_REMINDERS_ENABLED=true'];

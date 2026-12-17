@@ -209,6 +209,12 @@
       "note": "Read-only production inspect of one organization's settlement-bank state (Condition One, fixed in the tool, or Property Pros with --target property-pros, matched by name inside the run with only the match count printed); there is no apply. Accepts exactly --inspect, optionally followed by --target condition-one|property-pros (every other argument, and any CHECKSOPS_DEPLOYMENT_GUARD_* or CHECKSOPS_SKIP_DEPLOYMENT_GUARD variable, is refused before a secret is read). Credentials come only from the pinned production checksops_admin secret through the Secrets Manager VPC endpoint (ops/deployment-guard/settlement-bank-state-inspect.json, the same RDS and secret as the Mortgage Desk access inspect). One BEGIN READ ONLY ... ROLLBACK of fixed SELECTs scoped to that tenant: whether the tenant exists; its payment_provider_accounts; its payment_provider_methods with presence booleans for provider ids; its payment_method_verifications; its payment_event_log rows of the last 30 days; its financial_stepup_log rows of the last 14 days; its stakeholder_accounts by status. Returns counts, code labels, booleans and minute timestamps only: never an id, a name, a bank name, account or routing digits, an amount, error text or a payload value."
     },
     {
+      "path": "scripts/deployment-guard/schedule-ids-production-inspect.mjs",
+      "classification": "SAFE",
+      "capabilities": ["schedule-ids-production-inspect"],
+      "note": "Read-only production lookup of the inputs the production automation schedules are created with; there is no apply. Accepts exactly --inspect (every other argument, and any CHECKSOPS_DEPLOYMENT_GUARD_* or CHECKSOPS_SKIP_DEPLOYMENT_GUARD variable, is refused before a secret is read). Credentials come only from the pinned production checksops_admin secret through the Secrets Manager VPC endpoint (ops/deployment-guard/schedule-ids-production-inspect.json, the same RDS and secret as the Mortgage Desk access inspect). One BEGIN READ ONLY ... ROLLBACK of fixed SELECTs: the tenants whose name or legal business name starts with the fixed keys freedomadjustment or propertyprosconsulting (at most 5 each), and the identity_accounts row of the SQL 137 platform-owner mailbox. Prints those tenant ids and that application_user_id, match counts, booleans and minute timestamps: never an email, a person's name, an amount, a bank detail or error text."
+    },
+    {
       "path": "scripts/deployment-guard/billing-trigger-inspect.mjs",
       "classification": "SAFE",
       "capabilities": ["billing-trigger-inspect"],
@@ -839,10 +845,40 @@
       "note": "Official production apply for SQL 193 (aws/workflows/sql/193_endorsement_daily_reminders.sql: owner 2026-12-14, 'Once a check is reviewed and started for endorsing, emails automatically go out and resend daily'; two new SECURITY DEFINER functions for the scheduled endorsement-reminders job, public.aws_endorsement_reminders_claim(timestamptz, integer) and public.aws_endorsement_reminder_finish(uuid, boolean, text), row security off, EXECUTE checksops and the owner; no predecessor; ops/production-sql-193-apply.md). --inspect is read-only (BEGIN READ ONLY); --apply needs a valid receipt and an authorized pin, which stays pending (execute false) until staging acceptance, a read-only production inspect and owner approval are recorded."
     },
     {
+      "path": "scripts/deployment-guard/sql194-review-fees-link-days-email-message-production-apply.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["sql194-production-apply"],
+      "note": "Official production apply for SQL 194 (aws/workflows/sql/194_review_fees_link_days_email_message.sql: owner 2026-12-14, 'Add the % or flat fee that stakeholder would received here', 'Edit expiration days here', 'IF an email needs to be edited, the users can edit them and resend sooner than 24 hours'; check_stakeholders fee_type, fee_percent and fee_amount with their CHECKs, check_intake_items.endorsement_link_days and check_endorsements.email_message, column UPDATE for checksops and authenticated, the member UPDATE policy aws_member_update_check_stakeholders, SQL 193's aws_endorsement_reminders_claim replaced in place and the new aws_endorsement_reminder_messages(uuid[]), EXECUTE checksops and the owner; predecessor and superseded sql193; ops/production-sql-194-apply.md). --inspect is read-only (BEGIN READ ONLY); --apply needs a valid receipt and an authorized pin, which stays pending (execute false) until staging acceptance, a read-only production inspect and owner approval are recorded."
+    },
+    {
+      "path": "scripts/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["sql195-production-apply"],
+      "note": "Official production apply for SQL 195 (aws/workflows/sql/195_tenant_auto_deposit_optin.sql: owner 2026-12-15, a scheduled job with no signed-in user is to submit check deposits for the companies that opted in, and a kill switch must exist; the new tables tenant_auto_deposit_optins and tenant_auto_deposit_optin_audit with ROW LEVEL SECURITY on, one SELECT policy each and SELECT only for checksops and authenticated, the audit trigger, aws_set_tenant_auto_deposit_optin(uuid, boolean) (any member of the company; turning on needs a deposit.auto_optin TOTP step-up from the last 900 seconds; the platform owner can only turn it off) and aws_tenant_auto_deposit_optin(uuid), EXECUTE checksops, authenticated and the owner; predecessors sql97 and sql106; ops/production-sql-195-apply.md). --inspect is read-only (BEGIN READ ONLY); --apply needs a valid receipt and an authorized pin, which stays pending (execute false) until staging acceptance, a read-only production inspect and owner approval are recorded."
+    },
+    {
+      "path": "scripts/deployment-guard/sql196-check-auto-payouts-production-apply.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["sql196-production-apply"],
+      "note": "Official production apply for SQL 196 (aws/workflows/sql/196_check_auto_payouts.sql: 2026-12-15, once a check's deposit has cleared a scheduled job with no signed-in user is to send each stakeholder the share set on the check, and a check is paid at most once; the new table check_auto_payouts with ROW LEVEL SECURITY on, one SELECT policy and SELECT only for checksops and authenticated, aws_check_auto_payout_shares(uuid) (the owner only), aws_set_check_auto_payout(uuid, boolean, uuid) (any member of the check's company; turning on needs a payout.auto_arm TOTP step-up from the last 900 seconds, shares that fit the check, a check that is not returned or already paid out and nothing sent from it; the platform owner can only turn it off) and aws_check_auto_payout(uuid), EXECUTE checksops, authenticated and the owner, and the job's aws_auto_payouts_claim(timestamptz, integer, uuid[]) and aws_auto_payout_finish(uuid, text, text), EXECUTE checksops and the owner; predecessors sql97 and sql106; ops/production-sql-196-apply.md). --inspect is read-only (BEGIN READ ONLY); --apply needs a valid receipt and an authorized pin, which stays pending (execute false) until staging acceptance, a read-only production inspect and owner approval are recorded."
+    },
+    {
+      "path": "scripts/deployment-guard/sql197-auto-payout-deposit-age-fallback-production-apply.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["sql197-production-apply"],
+      "note": "Official production apply for SQL 197 (aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql: 2026-12-17, the owner chose \"Automatic after X days\", with X \"4 business days\", as the backup when a deposit never shows as cleared; SQL 196's aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place, same signature, result, attributes and grant (EXECUTE checksops and the owner), so that it also takes an armed check whose own company's deposit Check Alt accepted at least 4 business days before the run when no deposit of the check came back returned or rejected, and records that claim as the fallback; predecessor and supersedes sql196; ops/production-sql-197-apply.md). --inspect is read-only (BEGIN READ ONLY); --apply needs a valid receipt and an authorized pin, which stays pending (execute false) until staging acceptance, a read-only production inspect and owner approval are recorded."
+    },
+    {
+      "path": "scripts/deployment-guard/sql198-standard-send-fee-production-apply.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["sql198-production-apply"],
+      "note": "Official production apply for SQL 198 (aws/workflows/sql/198_standard_send_fee.sql: owner 2026-12-17, a Standard send has its own $0.50 fee; SQL 120's aws_send_speed_fee_type(text) and aws_send_speed_fee_cents(uuid, text) replaced in place and tenant_maintenance_payments standard_count / standard_usage_cents). --inspect is read-only; --apply needs a production receipt from preflight --acquire-lease --receipt with explicit owner approval and a staging acceptance reference, the pin's execute true and expected_live_definition_sha256 matching the live fingerprint (ops/production-sql-198-apply.md)."
+    },
+    {
       "path": "scripts/deployment-guard/production-sql-one-shot.mjs",
       "classification": "GUARDED",
       "capabilities": ["production-sql-orchestrator"],
-      "note": "Runner-side orchestrator for one registered production SQL tool (sql71, sql76, sql77, sql78, sql79, sql80, sql81, sql82, sql83, sql84, sql85, sql86, sql87, sql88, sql89, sql90, sql91, sql92, sql93, sql94, sql95, sql96, sql97, sql98, sql99, sql100, sql101, sql102, sql103, sql104, sql105, sql106, sql108, sql109, sql110, sql111, sql112, sql113, sql114, sql115, sql116, sql117, sql118, sql119, sql120, sql121, sql122, sql123, sql124, sql125, sql126, sql127, sql128, sql129, sql130, sql131, sql132, sql133, sql134, sql135, sql136, sql137, sql138, sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193). Never connects to a database or AWS itself and never applies SQL: it verifies the transfer tarball, the tree and the migration bytes, then runs the registered tool's --inspect, the registry's accepted contracts, preflight.mjs --acquire-lease --receipt, the tool's evaluate and --apply, and a post-apply --inspect, each as a child process, stopping on the first failure. Refuses a pin with execute false, takes no receipt, manifest or input file, refuses to start with any CHECKSOPS_DEPLOYMENT_GUARD_* or node loader variable or node flag set, binds the tree to --expected-tarball-sha256 and SOURCE_COMMIT and re-compares it before preflight and before apply, gives children only an allowlisted environment, and sets CHECKSOPS_DEPLOYMENT_GUARD_APPLY=1 and the preflight-issued receipt path only for the single apply child. The tool's own enforceScriptGuard, receipt ownership, execute, phrase and one_use_id checks stay authoritative."
+      "note": "Runner-side orchestrator for one registered production SQL tool (sql71, sql76, sql77, sql78, sql79, sql80, sql81, sql82, sql83, sql84, sql85, sql86, sql87, sql88, sql89, sql90, sql91, sql92, sql93, sql94, sql95, sql96, sql97, sql98, sql99, sql100, sql101, sql102, sql103, sql104, sql105, sql106, sql108, sql109, sql110, sql111, sql112, sql113, sql114, sql115, sql116, sql117, sql118, sql119, sql120, sql121, sql122, sql123, sql124, sql125, sql126, sql127, sql128, sql129, sql130, sql131, sql132, sql133, sql134, sql135, sql136, sql137, sql138, sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198). Never connects to a database or AWS itself and never applies SQL: it verifies the transfer tarball, the tree and the migration bytes, then runs the registered tool's --inspect, the registry's accepted contracts, preflight.mjs --acquire-lease --receipt, the tool's evaluate and --apply, and a post-apply --inspect, each as a child process, stopping on the first failure. Refuses a pin with execute false, takes no receipt, manifest or input file, refuses to start with any CHECKSOPS_DEPLOYMENT_GUARD_* or node loader variable or node flag set, binds the tree to --expected-tarball-sha256 and SOURCE_COMMIT and re-compares it before preflight and before apply, gives children only an allowlisted environment, and sets CHECKSOPS_DEPLOYMENT_GUARD_APPLY=1 and the preflight-issued receipt path only for the single apply child. The tool's own enforceScriptGuard, receipt ownership, execute, phrase and one_use_id checks stay authoritative."
     },
     {
       "path": "scripts/deployment-guard/github-sql53-production-apply.mjs",
@@ -1011,6 +1047,54 @@
       "note": "Official staging writer for the checksops-staging-endorsement-reminders-schedule stack, run from guarded-staging-endorsement-reminders-schedule.yml. Requires a staging-endorsement-reminders-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
+      "path": "scripts/deployment-guard/github-staging-auto-deposit-dry-run-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-auto-deposit-dry-run-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-auto-deposit-dry-run-schedule (the daily, read-only auto-deposit-dry-run job). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase, then takes the staging-auto-deposit-dry-run-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; staging-auto-deposit-dry-run-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-auto-deposit-dry-run-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-auto-deposit-dry-run-schedule stack, run from guarded-staging-auto-deposit-dry-run-schedule.yml. Requires a staging-auto-deposit-dry-run-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-staging-auto-payout-dry-run-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-auto-payout-dry-run-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-auto-payout-dry-run-schedule (the read-only auto-payout-dry-run job, every 30 minutes). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase, then takes the staging-auto-payout-dry-run-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; staging-auto-payout-dry-run-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-auto-payout-dry-run-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-auto-payout-dry-run-schedule stack, run from guarded-staging-auto-payout-dry-run-schedule.yml. Requires a staging-auto-payout-dry-run-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-staging-auto-deposit-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-auto-deposit-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-auto-deposit-schedule (the live auto-deposit job, every 10 minutes; it submits check deposits, to the provider sandbox on staging). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase (the dry-run schedule's phrases are refused), then takes the staging-auto-deposit-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; staging-auto-deposit-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-auto-deposit-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-auto-deposit-schedule stack, run from guarded-staging-auto-deposit-schedule.yml. Requires a staging-auto-deposit-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-staging-auto-payout-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-auto-payout-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-auto-payout-schedule (the live auto-payout job, every 10 minutes at minute 5; it pays the stakeholders of cleared checks, through the provider sandbox on staging). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase (the dry-run schedule's phrases are refused), then takes the staging-auto-payout-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; staging-auto-payout-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-auto-payout-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-auto-payout-schedule stack, run from guarded-staging-auto-payout-schedule.yml. Requires a staging-auto-payout-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
       "path": "scripts/deployment-guard/github-production-endorsement-reminders-schedule.mjs",
       "classification": "SAFE",
       "capabilities": ["production-endorsement-reminders-schedule-preflight"],
@@ -1021,6 +1105,54 @@
       "classification": "GUARDED",
       "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
       "note": "Official production writer for the checksops-production-endorsement-reminders-schedule stack, run from guarded-production-endorsement-reminders-schedule.yml. Requires a production-endorsement-reminders-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-auto-deposit-dry-run-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-deposit-dry-run-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-deposit-dry-run-schedule (the daily, read-only auto-deposit-dry-run job). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-deposit-dry-run-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-deposit-dry-run-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-deposit-dry-run-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-deposit-dry-run-schedule stack, run from guarded-production-auto-deposit-dry-run-schedule.yml. Requires a production-auto-deposit-dry-run-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-auto-payout-dry-run-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-payout-dry-run-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-payout-dry-run-schedule (the read-only auto-payout-dry-run job, every 30 minutes). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-payout-dry-run-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-payout-dry-run-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-payout-dry-run-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-payout-dry-run-schedule stack, run from guarded-production-auto-payout-dry-run-schedule.yml. Requires a production-auto-payout-dry-run-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-auto-deposit-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-deposit-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-deposit-schedule (the live auto-deposit job, every 10 minutes; it submits real check deposits through Check Alt in production). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-deposit-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-deposit-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-deposit-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-deposit-schedule stack, run from guarded-production-auto-deposit-schedule.yml. Requires a production-auto-deposit-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
+      "path": "scripts/deployment-guard/github-production-auto-payout-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["production-auto-payout-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the production stack checksops-production-auto-payout-schedule (the live auto-payout job, every 10 minutes at minute 5; it pays the stakeholders of cleared checks through the production Moov send). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the prep Lambda; for create/set-state requires the inspect snapshot SHA-256, the exact approval phrase (the staging phrases are refused) and a staging acceptance reference, then takes the production-auto-payout-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; production-auto-payout-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/production-auto-payout-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official production writer for the checksops-production-auto-payout-schedule stack, run from guarded-production-auto-payout-schedule.yml. Requires a production-auto-payout-schedule cloudformation receipt + active lease + the production gate; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
       "path": "scripts/deployment-guard/github-production-onboarding-keys.mjs",

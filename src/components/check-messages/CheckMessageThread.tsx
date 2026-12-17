@@ -6,7 +6,7 @@ import { useTenantFilter } from "@/hooks/useTenantFilter";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Send, Trash2 } from "lucide-react";
-import { format } from "date-fns";
+import { format, isSameDay, isToday, isYesterday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { displayCheckMessageBody } from "@/lib/mortgageDeskReturn";
 import { isMortgageDeskThreadMessage } from "@/lib/mortgageDeskNoteDisplay";
@@ -222,7 +222,7 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
     <div className={`flex flex-col h-full min-h-[300px] ${className ?? ""}`}>
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto space-y-2 p-3 bg-muted/30 rounded-md border border-border"
+        className="flex-1 overflow-y-auto space-y-1 rounded-2xl border border-border/60 bg-muted/30 p-3"
       >
         {isLoading ? (
           <div className="flex items-center justify-center py-6">
@@ -233,56 +233,96 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
             No messages yet. Start the discussion.
           </p>
         ) : (
-          messages.map((m) => {
+          messages.map((m, i) => {
             const isMe = m.sender_id === user?.id;
             const profile = profiles[m.sender_id];
             const tenantName = m.sender_tenant_id ? tenants[m.sender_tenant_id] : null;
             const displayName = profile?.name || profile?.email || (isMe ? "You" : "Teammate");
+            const prev = messages[i - 1];
+            const sameDay = prev && isSameDay(new Date(prev.created_at), new Date(m.created_at));
+            // Back-to-back messages from one person within 5 minutes share one name line.
+            const grouped =
+              sameDay &&
+              prev.sender_id === m.sender_id &&
+              new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60 * 1000;
+            const daySeparator = !sameDay && (
+              <div className="flex justify-center py-2">
+                <span className="rounded-full bg-card px-3 py-0.5 text-[10px] font-medium text-muted-foreground shadow-sm">
+                  {messageDayLabel(m.created_at)}
+                </span>
+              </div>
+            );
             // A Mortgage Desk note renders as one compact, accented row (owner 2026-11-15), not a
             // full bubble; the full text stays reachable through "Show more".
             if (!isMe && isMortgageDeskThreadMessage(m.body)) {
               return (
-                <div key={m.id} className="flex justify-start">
-                  <MortgageDeskNoteRow
-                    body={m.body}
-                    createdAt={m.created_at}
-                    className="max-w-[90%] rounded-r-md bg-card/60 pr-2"
-                  />
+                <div key={m.id}>
+                  {daySeparator}
+                  <div className="flex justify-start pt-1">
+                    <MortgageDeskNoteRow
+                      body={m.body}
+                      createdAt={m.created_at}
+                      className="max-w-[90%] rounded-r-md bg-card/60 pr-2"
+                    />
+                  </div>
                 </div>
               );
             }
             return (
-              <div key={m.id} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
+              <div key={m.id}>
+                {daySeparator}
                 <div
-                  className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
-                    isMe
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-card border border-border text-foreground"
-                  }`}
+                  data-message-bubble
+                  className={`flex items-end gap-2 ${isMe ? "justify-end" : "justify-start"} ${grouped ? "pt-0.5" : "pt-2"}`}
                 >
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="text-[10px] font-medium opacity-80">{displayName}</span>
-                    {tenantName && (
-                      <span className="text-[10px] opacity-70">· {tenantName}</span>
-                    )}
-                    {m.source === "shared" && (
-                      <span className="text-[9px] tracking-wide opacity-60">Partner</span>
-                    )}
-                    <span className="text-[10px] opacity-60">
-                      {format(new Date(m.created_at), "MMM d, h:mm a")}
+                  {!isMe && (
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary ${
+                        grouped ? "invisible" : ""
+                      }`}
+                    >
+                      {senderInitials(displayName)}
                     </span>
-                    {isMe && m.source === "internal" && (
-                      <button
-                        type="button"
-                        onClick={() => deleteMutation.mutate(m.id)}
-                        className="opacity-50 hover:opacity-100"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                  )}
+                  <div className={`flex max-w-[78%] flex-col ${isMe ? "items-end" : "items-start"}`}>
+                    {!grouped && (
+                      <div className="mb-1 flex flex-wrap items-center gap-1.5 px-1 text-[10px] text-muted-foreground">
+                        <span className="font-medium text-foreground/80">{isMe ? "You" : displayName}</span>
+                        {tenantName && <span>· {tenantName}</span>}
+                        {m.source === "shared" && (
+                          <span className="rounded-full border border-border/60 px-1.5 text-[9px] tracking-wide">Partner</span>
+                        )}
+                      </div>
                     )}
+                    <div
+                      className={`group relative rounded-2xl px-3.5 py-2 text-sm shadow-sm ${
+                        isMe
+                          ? "rounded-br-md bg-[#0A84FF] text-white [.light_&]:bg-[#007AFF]"
+                          : "rounded-bl-md bg-[#26262A] text-white [.light_&]:bg-[#E9E9EB] [.light_&]:text-black"
+                      }`}
+                    >
+                      <p className="whitespace-pre-wrap break-words">{displayCheckMessageBody(m.body)}</p>
+                      <div
+                        className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
+                          isMe ? "text-white/75" : "text-white/50 [.light_&]:text-black/50"
+                        }`}
+                      >
+                        <span>{format(new Date(m.created_at), "h:mm a")}</span>
+                        {isMe && m.source === "internal" && (
+                          <button
+                            type="button"
+                            onClick={() => deleteMutation.mutate(m.id)}
+                            className="opacity-60 hover:opacity-100"
+                            title="Delete"
+                            aria-label="Delete message"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <p className="whitespace-pre-wrap break-words">{displayCheckMessageBody(m.body)}</p>
                 </div>
               </div>
             );
@@ -294,7 +334,7 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
           e.preventDefault();
           sendMutation.mutate(draft);
         }}
-        className="mt-2 flex gap-2 items-end"
+        className="mt-2 flex items-end gap-2 rounded-2xl border border-border/60 bg-card p-2 shadow-sm"
       >
         <Textarea
           value={draft}
@@ -302,7 +342,7 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
           placeholder={preferShared ? "Reply in partner discussion…" : "Type a message…"}
           rows={2}
           maxLength={5000}
-          className="resize-none text-sm"
+          className="min-h-[44px] resize-none rounded-xl border-0 bg-transparent text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -312,9 +352,10 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
         />
         <Button
           type="submit"
-          size="sm"
+          size="icon"
           disabled={sendMutation.isPending || !draft.trim()}
-          className="h-9"
+          className="h-10 w-10 shrink-0 rounded-full bg-[#0A84FF] text-white hover:bg-[#0068DA] [.light_&]:bg-[#007AFF]"
+          aria-label="Send message"
         >
           {sendMutation.isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -325,4 +366,17 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
       </form>
     </div>
   );
+}
+
+function senderInitials(name: string): string {
+  const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
+  const letters = (parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "");
+  return (letters || "?").toUpperCase();
+}
+
+function messageDayLabel(iso: string): string {
+  const d = new Date(iso);
+  if (isToday(d)) return "Today";
+  if (isYesterday(d)) return "Yesterday";
+  return format(d, "EEE, MMM d");
 }

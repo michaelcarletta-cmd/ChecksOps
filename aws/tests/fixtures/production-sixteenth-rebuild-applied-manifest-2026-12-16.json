@@ -1,0 +1,87 @@
+{
+  "workstream_id": "production-sixteenth-rebuild-applied",
+  "authorization": "Record only (2026-12-16): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Sixteenth production rebuild (the robot code and endorsement work) recorded against the production overlay plan. Not an overlay apply: guarded production rebuild apply run 49696437587 from main 88af2946a6a8ca74e005f0147d2db37a9036fd74, on the owner's words \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-16), with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49692899801, put a fresh build of main's whole API package live on checksops-production-prep-api: CodeSha256 +aqo6wbzd7fk/yHwkHgDKR+oqApYawAZ44uhiegk3Zc= (RevisionId 6300f728-d03a-42bd-a796-d36294ea165e) -> eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo= (RevisionId 890b9f97-59c2-4489-9cbf-2e4a0103fba8), candidate ZIP 79e012f9731576be9a734e2a12fbca6b936386481cba0e5ba05c5d858446607a, state VERIFIED, recorded in the sixteenth production section of ops/deployment-guard/lambda-rebuild-plan.json (#2471, merged d033c6de). Thirteen of its changed or added files are production overlay plan rows whose accepted bytes are main's: providers/parity/checkalt-functions.mjs REPLACE c54a58c9 -> 43bfba04 (inspect run 49706651773); write-allowlist.mjs REPLACE 8065973d -> 974c9ee4 (inspect run 49706742526); auth-financial-totp.mjs REPLACE 18907fbf -> 7a0a6340 (inspect run 49706886184); providers/production/checkalt-submit.mjs REPLACE a5bf5466 -> 4d6b6234 (inspect run 49707004291); providers/production/checkalt-authz.mjs REPLACE b5e0dc3d -> ebad536f (inspect run 49707125339); endorsement-composite.mjs REPLACE 15e3f691 -> 33f0a40c (inspect run 49707318908); check-endorsement.mjs REPLACE b273219a -> 1c779844 (inspect run 49707432882); auto-deposit-optin.mjs ADD 9bb8527a (inspect run 49707523057); check-auto-payout.mjs ADD 6e0fbdf0 (inspect run 49707630717); app-services.mjs REPLACE 31841d2d -> 29f7b8d9 (inspect run 49707751299); db-readonly-validate.mjs REPLACE a3e16399 -> 3d85465f (inspect run 49707890722); write-check-workflow.mjs REPLACE 931954c1 -> 01bf6a89 (inspect run 49708004877); providers/production/moov-send.mjs REPLACE 8b2d006e -> e01a7033 (inspect run 49708149451). Each was read by a read-only production overlay inspect on main d033c6de559723ba351df5bf0ffd357f597711b5 (2026-12-16, mode inspect, no approval phrase, mutation false): every one ALREADY_ACCEPTED, the member PRESENT at its accepted bytes, live CodeSha256 eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo= and RevisionId 890b9f97-59c2-4489-9cbf-2e4a0103fba8. Each accepted hash equals the sha256 of the file on main d033c6de and the sixteenth production section's accepted bytes. The rebuild's other changed or added files (email-templates.mjs, index.mjs, auto-deposit-dry-run.mjs, auto-deposit.mjs, auto-payout-dry-run.mjs, auto-payout.mjs, endorsement-reminder-sender.mjs) are not overlay plan members. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-rebuild state. SQL holds: no row's sql_before moved; the rebuild is not an overlay apply and is not gated by sql_before. SQL 196 (check auto payouts) is no row's sql_before; check-auto-payout.mjs answers 503 check_auto_payout_not_ready where SQL 196 is not applied. Not verified by this record: no route was called in production for this record, and production configuration was not read.",
+  "members": {
+    "providers/parity/checkalt-functions.mjs": {
+      "live_sha256": "43bfba040aeb068e057ff92431100fe46c763afbd40c88fbdde3c8511df41fd1",
+      "accepted_sha256": "43bfba040aeb068e057ff92431100fe46c763afbd40c88fbdde3c8511df41fd1",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json"
+    },
+    "write-allowlist.mjs": {
+      "live_sha256": "974c9ee4cb4a498779b52610b5ab09f828921226cc01e14d47b8e084ef9703e1",
+      "accepted_sha256": "974c9ee4cb4a498779b52610b5ab09f828921226cc01e14d47b8e084ef9703e1",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json"
+    },
+    "auth-financial-totp.mjs": {
+      "live_sha256": "7a0a63406bede19c8dc2b25eb0cb96ad1c3b8e6beeb0541b14be8d8facaea007",
+      "accepted_sha256": "7a0a63406bede19c8dc2b25eb0cb96ad1c3b8e6beeb0541b14be8d8facaea007",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json"
+    },
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b",
+      "accepted_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json"
+    },
+    "providers/production/checkalt-authz.mjs": {
+      "live_sha256": "ebad536f48fe533453bd6360dcb293b429e29230e234b131c674ca9c99f1acfa",
+      "accepted_sha256": "ebad536f48fe533453bd6360dcb293b429e29230e234b131c674ca9c99f1acfa",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-job-manifest-2026-12-15.json"
+    },
+    "endorsement-composite.mjs": {
+      "live_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9",
+      "accepted_sha256": "33f0a40c9525e1c35d2e28fc36576ac71effecb1e94d8063655a49e32c09a1b9",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-endorsement-stamp-fits-box-manifest-2026-12-15.json"
+    },
+    "check-endorsement.mjs": {
+      "live_sha256": "1c779844eaf31bb6edf6dec25bd572c69bded562a2e4f3a874f767f11805e78a",
+      "accepted_sha256": "1c779844eaf31bb6edf6dec25bd572c69bded562a2e4f3a874f767f11805e78a",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json"
+    },
+    "auto-deposit-optin.mjs": {
+      "live_sha256": "9bb8527a2e420f2848d404faf5a9c22ea09a60b47af06a1a8af7abe85c6a46a6",
+      "accepted_sha256": "9bb8527a2e420f2848d404faf5a9c22ea09a60b47af06a1a8af7abe85c6a46a6",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-optin-api-manifest-2026-12-15.json"
+    },
+    "check-auto-payout.mjs": {
+      "live_sha256": "6e0fbdf0e4c3287a833b399788bfc5a56886acc4f356653e6b0613c5f35f87d0",
+      "accepted_sha256": "6e0fbdf0e4c3287a833b399788bfc5a56886acc4f356653e6b0613c5f35f87d0",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-check-auto-payout-api-manifest-2026-12-15.json"
+    },
+    "app-services.mjs": {
+      "live_sha256": "29f7b8d902041bf55187cb4280eaf735e0a2e3a95f25a4a136c08dc7b7ca11fb",
+      "accepted_sha256": "29f7b8d902041bf55187cb4280eaf735e0a2e3a95f25a4a136c08dc7b7ca11fb",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-check-auto-payout-api-manifest-2026-12-15.json"
+    },
+    "db-readonly-validate.mjs": {
+      "live_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad",
+      "accepted_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql195-trigger-manifest-2026-12-15.json"
+    },
+    "write-check-workflow.mjs": {
+      "live_sha256": "01bf6a897a46e6c9af62b17cef4a9d37e7aa73c8f45c6dc6a570b029fed83b8b",
+      "accepted_sha256": "01bf6a897a46e6c9af62b17cef4a9d37e7aa73c8f45c6dc6a570b029fed83b8b",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-review-endorse-api-manifest-2026-12-14.json"
+    },
+    "providers/production/moov-send.mjs": {
+      "live_sha256": "e01a70336af3beb2c1e78634d8cac83181cffbaa91483b3a3aa91b070e24e421",
+      "accepted_sha256": "e01a70336af3beb2c1e78634d8cac83181cffbaa91483b3a3aa91b070e24e421",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-payout-job-manifest-2026-12-15.json"
+    }
+  }
+}

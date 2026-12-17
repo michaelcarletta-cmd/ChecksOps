@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { StatTile } from "@/components/shell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, startOfYear, endOfYear, startOfMonth, endOfMonth, subMonths } from "date-fns";
 import { Download, Search, TrendingUp, TrendingDown, DollarSign } from "lucide-react";
@@ -252,54 +253,35 @@ export function PaymentLedger() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="bg-emerald-500/5 border-emerald-500/10">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] tracking-wider font-semibold text-emerald-600/80">Disbursements (Settled)</p>
-              <p className="text-xl font-bold mt-0.5">${stats.totalOut.toLocaleString("en-US", { minimumFractionDigits: 2 })}</p>
-            </div>
-            <div className="h-8 w-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
-              <TrendingDown className="h-4 w-4 text-emerald-600" />
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card className="bg-blue-500/5 border-blue-500/10">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] tracking-wider font-semibold text-blue-600/80">Recipients</p>
-              <p className="text-xl font-bold mt-0.5">{stats.uniqueRecipients}</p>
-            </div>
-            <div className="h-8 w-8 rounded-full bg-blue-500/10 flex items-center justify-center">
-              <Search className="h-4 w-4 text-blue-600" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-purple-500/5 border-purple-500/10">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] tracking-wider font-semibold text-purple-600/80">Total Payments</p>
-              <p className="text-xl font-bold mt-0.5">{stats.count}</p>
-            </div>
-            <div className="h-8 w-8 rounded-full bg-purple-500/10 flex items-center justify-center">
-              <DollarSign className="h-4 w-4 text-purple-600" />
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatTile
+          label="Disbursements (Settled)"
+          value={`$${stats.totalOut.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+          icon={<TrendingDown />}
+          tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+        />
+        <StatTile
+          label="Recipients"
+          value={stats.uniqueRecipients}
+          icon={<Search />}
+          tone="bg-sky-500/10 text-sky-600 dark:text-sky-400"
+        />
+        <StatTile
+          label="Total Payments"
+          value={stats.count}
+          icon={<DollarSign />}
+          tone="bg-violet-500/10 text-violet-600 dark:text-violet-400"
+        />
       </div>
 
-
-      <Card>
-        <CardContent className="pt-3 pb-3">
+      <div className="rounded-xl border border-border/60 bg-muted/30 p-2">
           <div className="flex flex-wrap gap-2 items-center">
             <div className="relative flex-1 min-w-48">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input className="h-8 text-sm pl-8" placeholder="Search recipient, check #, customer, carrier..." value={search} onChange={(e) => setSearch(e.target.value)} />
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input className="h-9 rounded-lg bg-background text-sm pl-8" placeholder="Search recipient, check #, customer, carrier..." value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             <Select value={dateRange} onValueChange={(v) => setDateRange(v as DateRange)}>
-              <SelectTrigger className="h-8 text-sm w-36"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 rounded-lg bg-background text-sm w-36"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="this_month" className="text-xs">This month</SelectItem>
                 <SelectItem value="last_month" className="text-xs">Last month</SelectItem>
@@ -308,7 +290,7 @@ export function PaymentLedger() {
               </SelectContent>
             </Select>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-8 text-sm w-36"><SelectValue placeholder="All types" /></SelectTrigger>
+              <SelectTrigger className="h-9 rounded-lg bg-background text-sm w-36"><SelectValue placeholder="All types" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all" className="text-xs">All types</SelectItem>
                 {Object.entries(ACCOUNT_TYPE_LABELS).map(([v, l]) => (
@@ -317,7 +299,7 @@ export function PaymentLedger() {
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 text-sm w-32"><SelectValue placeholder="All status" /></SelectTrigger>
+              <SelectTrigger className="h-9 rounded-lg bg-background text-sm w-32"><SelectValue placeholder="All status" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all" className="text-xs">All status</SelectItem>
                 <SelectItem value="settled" className="text-xs">Settled</SelectItem>
@@ -326,24 +308,23 @@ export function PaymentLedger() {
                 <SelectItem value="failed" className="text-xs">Failed</SelectItem>
               </SelectContent>
             </Select>
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={exportCSV}>
+            <Button size="sm" variant="ghost" className="h-9 rounded-lg text-xs" onClick={exportCSV}>
               <Download className="h-3.5 w-3.5 mr-1" />Export CSV
             </Button>
           </div>
-        </CardContent>
-      </Card>
+      </div>
 
-      <Card>
+      <Card className="overflow-hidden rounded-2xl">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="p-6 text-center text-sm text-muted-foreground">Loading payments...</div>
           ) : filtered.length === 0 ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">No payments found for the selected filters.</div>
+            <div className="flex flex-col items-center gap-2 p-10 text-center text-sm text-muted-foreground"><Search className="h-5 w-5" />No payments found for the selected filters.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-xs text-muted-foreground">
+                  <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
                     <th className="text-left p-3 font-medium">Date</th>
                     <th className="text-left p-3 font-medium">Recipient</th>
                     <th className="text-left p-3 font-medium hidden md:table-cell">Type</th>
@@ -409,7 +390,7 @@ export function PaymentLedger() {
                         )}
                         <td className="p-3 text-right font-medium text-sm">${Number(p.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
                         <td className="p-3">
-                          <Badge variant="outline" className={`text-[10px] ${STATUS_COLORS[p.status] ?? ""}`}>
+                          <Badge variant="outline" className={`rounded-full text-[10px] capitalize ${STATUS_COLORS[p.status] ?? ""}`}>
                             {isSend && p.send_status === "in_transit" ? "sent" : p.status}{p.return_code && ` · ${p.return_code}`}
                           </Badge>
                         </td>
@@ -433,7 +414,7 @@ export function PaymentLedger() {
       </Card>
 
       {received.length > 0 && (
-        <Card>
+        <Card className="overflow-hidden rounded-2xl">
           <CardContent className="p-0">
             <div className="px-3 pt-3 pb-2 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
@@ -443,7 +424,7 @@ export function PaymentLedger() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-xs text-muted-foreground">
+                  <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
                     <th className="text-left p-3 font-medium">Date</th>
                     <th className="text-left p-3 font-medium">From</th>
                     <th className="text-left p-3 font-medium hidden md:table-cell">Check #</th>
@@ -467,7 +448,7 @@ export function PaymentLedger() {
                       </td>
                       <td className="p-3 text-right font-medium text-sm text-emerald-600">+${r.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
                       <td className="p-3">
-                        <Badge variant="outline" className={`text-[10px] ${STATUS_COLORS[r.status === "completed" ? "settled" : r.status === "returned" ? "returned" : "submitted"]}`}>
+                        <Badge variant="outline" className={`rounded-full text-[10px] capitalize ${STATUS_COLORS[r.status === "completed" ? "settled" : r.status === "returned" ? "returned" : "submitted"]}`}>
                           {r.status === "completed" ? "received" : r.status === "returned" ? "returned" : "in transit"}
                         </Badge>
                       </td>

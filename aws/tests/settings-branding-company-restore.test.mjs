@@ -13,7 +13,7 @@ const settings = read('src/components/white-label/WhiteLabelSettings.tsx');
 const emailSender = read('src/components/settings/EmailSenderSettings.tsx');
 const adminTenants = read('src/pages/admin/AdminTenants.tsx');
 const tenantContext = read('src/contexts/TenantContext.tsx');
-const checkCenter = read('src/components/white-label/WhiteLabelCheckCenter.tsx');
+const workspaceHeader = read('src/components/white-label/WorkspaceHeader.tsx');
 
 const ALLOWLISTED_TENANT_SAVE = [
   'invoice_default_terms',
@@ -135,7 +135,7 @@ test('company logo persists through tenants.logo_url, not company_branding.logo_
   assert.match(saveSettings, /await refreshTenant\(\)/);
   assert.match(tenantContext, /logo_url:/);
   assert.match(settings, /tenant\?\.logo_url/);
-  assert.match(checkCenter, /tenant\?\.logo_url/);
+  assert.match(workspaceHeader, /tenant\?\.logo_url/);
 });
 
 test('document letterhead uploads to the tenant-scoped branding path like the logo', () => {

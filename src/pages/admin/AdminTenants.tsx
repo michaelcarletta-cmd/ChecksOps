@@ -121,6 +121,8 @@ export default function AdminTenants() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Tenant | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  // The signed-in platform owner's application user ID, shown so a reviewed schedule can name its actor.
+  const [ownUserId, setOwnUserId] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -129,6 +131,7 @@ export default function AdminTenants() {
       const userId = session?.user?.id;
       // Prefer application UUID (matches is_master_owner()); email is secondary.
       setAuthorized(isPlatformOwner(email, userId));
+      setOwnUserId(userId || "");
       setAuthChecked(true);
     })();
   }, []);
@@ -159,7 +162,7 @@ export default function AdminTenants() {
   if (!authorized) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-6">
-        <Card className="max-w-md w-full">
+        <Card className="max-w-md w-full rounded-2xl border-border/60 shadow-sm">
           <CardHeader>
             <CardTitle>Access Restricted</CardTitle>
             <CardDescription>
@@ -232,6 +235,16 @@ export default function AdminTenants() {
           icon={<Building2 className="h-4 w-4 text-primary" />}
         />
 
+        {ownUserId && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Your user ID</span>
+            <code className="font-mono text-foreground">{ownUserId}</code>
+            <Button variant="outline" size="icon" className="h-7 w-7" aria-label="Copy your user ID" onClick={() => { navigator.clipboard.writeText(ownUserId); toast({ title: "Copied" }); }}>
+              <Copy className="w-3 h-3" />
+            </Button>
+          </div>
+        )}
+
         <Tabs
           value={activeTab}
           onValueChange={(value) => {
@@ -242,7 +255,7 @@ export default function AdminTenants() {
           }}
           className="w-full"
         >
-          <TabsList className="mb-6 w-full justify-start overflow-x-auto flex-nowrap">
+          <TabsList className="mb-6 h-auto w-full justify-start gap-1 overflow-x-auto flex-nowrap rounded-2xl bg-muted p-1 [&_button]:rounded-xl">
 
             <TabsTrigger value="tenants"><Building2 className="w-4 h-4 mr-1" /> Tenants</TabsTrigger>
             <TabsTrigger value="mortgage-agents"><Briefcase className="w-4 h-4 mr-1" /> Mortgage Agents</TabsTrigger>
@@ -257,7 +270,7 @@ export default function AdminTenants() {
             {loading ? (
               <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div>
             ) : tenants.length === 0 ? (
-              <Card><CardContent className="py-16 text-center text-muted-foreground">No tenants yet. Click "New Tenant" to add one.</CardContent></Card>
+              <Card className="rounded-2xl border-dashed border-border/60"><CardContent className="py-16 text-center text-muted-foreground">No tenants yet. Click "New Tenant" to add one.</CardContent></Card>
             ) : (
               <TenantManagementTable
                 tenants={tenants}
@@ -268,7 +281,7 @@ export default function AdminTenants() {
           </TabsContent>
           <TabsContent value="platform-finance">
             <Tabs defaultValue="banking" className="w-full">
-              <TabsList className="mb-4">
+              <TabsList className="mb-4 h-auto gap-1 rounded-2xl bg-muted p-1 [&_button]:rounded-xl">
                 <TabsTrigger value="banking"><Landmark className="w-4 h-4 mr-1" /> Banking</TabsTrigger>
                 <TabsTrigger value="treasury"><Wallet className="w-4 h-4 mr-1" /> Wallet &amp; P&amp;L</TabsTrigger>
               </TabsList>
@@ -389,7 +402,7 @@ function TenantDetail({ tenant, onBack, onUpdated }: { tenant: Tenant; onBack: (
 
         <Tabs defaultValue="billing" className="w-full">
 
-          <TabsList className="flex w-full flex-wrap h-auto justify-start gap-1 p-1">
+          <TabsList className="flex w-full flex-wrap h-auto justify-start gap-1 rounded-2xl p-1 [&_button]:rounded-xl">
             <TabsTrigger value="billing" className="flex-1 min-w-[100px] whitespace-nowrap"><Receipt className="w-4 h-4 mr-1" /> Billing & Usage</TabsTrigger>
             <TabsTrigger value="company" className="flex-1 min-w-[110px] whitespace-nowrap"><Building2 className="w-4 h-4 mr-1" /> Company</TabsTrigger>
             <TabsTrigger value="compliance" className="flex-1 min-w-[170px] whitespace-nowrap"><ShieldCheck className="w-4 h-4 mr-1" /> Compliance & Docs</TabsTrigger>
@@ -549,6 +562,16 @@ function CompanyTab({ tenant, onUpdated }: { tenant: Tenant; onUpdated: (t: Tena
             </p>
           </div>
           <Switch checked={isTest} onCheckedChange={setIsTest} />
+        </div>
+        <div className="space-y-2">
+          <Label>Company ID</Label>
+          <div className="flex gap-2">
+            <Input value={tenant.id} readOnly className="font-mono" aria-label="Company ID" />
+            <Button variant="outline" size="icon" aria-label="Copy company ID" onClick={() => { navigator.clipboard.writeText(tenant.id); toast({ title: "Copied" }); }}>
+              <Copy className="w-4 h-4" />
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Permanent. Identifies this company in schedules and support requests.</p>
         </div>
         {tenant.partner_code && (
           <div className="space-y-2">
@@ -1155,22 +1178,22 @@ function TenantUsageInlinePanel({ tenantId, tenantName }: { tenantId: string; te
         ) : (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-lg border bg-card p-3">
+              <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
                 <div className="text-[10px] text-muted-foreground tracking-wider">Check Processing Usage</div>
                 <div className="text-2xl font-bold mt-1">{checkCount}</div>
                 <div className="text-[10px] text-muted-foreground mt-1">Fees: {fmt(data?.amount_cents ?? 0)}</div>
               </div>
-              <div className="rounded-lg border bg-card p-3">
+              <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
                 <div className="text-[10px] text-muted-foreground tracking-wider">MortgageOps Usage</div>
                 <div className="text-2xl font-bold mt-1">{mortgageCount}</div>
                 <div className="text-[10px] text-muted-foreground mt-1">Fees: {fmt(data?.mortgage_amount_cents ?? 0)}</div>
               </div>
-              <div className="rounded-lg border bg-card p-3">
+              <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
                 <div className="text-[10px] text-muted-foreground tracking-wider">Disbursement Usage</div>
                 <div className="text-2xl font-bold mt-1">{moov?.count ?? 0}</div>
                 <div className="text-[10px] text-muted-foreground mt-1">Next Day {nextDay} · Same Day {sameDay}</div>
               </div>
-              <div className="rounded-lg border bg-card p-3">
+              <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
                 <div className="text-[10px] text-muted-foreground tracking-wider">Paid to ChecksOps</div>
                 <div className="text-2xl font-bold mt-1">{fmt(maintenancePaidCents)}</div>
                 <div className="text-[10px] text-muted-foreground mt-1">Maintenance fees</div>

@@ -34,7 +34,16 @@ import {
   secureToken,
 } from './db.mjs';
 import { readWallet, syncWallet } from './moov-wallet.mjs';
-import { matchSweepForWallet, readSweepHistory, readSweepSnapshot, resolveSweepAccount } from './sweep-read.mjs';
+import {
+  SWEEP_PULL_RAIL,
+  SWEEP_PUSH_RAIL_PREFERENCE,
+  matchSweepForWallet,
+  pickSettlementMethod,
+  railsFromPaymentMethods,
+  readSweepHistory,
+  readSweepSnapshot,
+  resolveSweepAccount,
+} from './sweep-read.mjs';
 import {
   buildIndividualKycPatch,
   dropTokenFromBody,
@@ -1022,10 +1031,57 @@ export const accountFileView = {
  * Possible values: `enabled`, `disabled`. Re-enable the existing config;
  * do not POST a replacement.
  */
-export function sweepConfigPatchBody(action, body = {}) {
+export function sweepConfigPatchBody(action, body = {}, methods = null) {
   if (action === 'disable') return { status: 'disabled' };
   if (action === 'enable') return { status: 'enabled' };
-  return body.patch || body;
+  // update: only the fields the provider takes, never the request body as sent by the page.
+  return sweepSettingsBody(body, methods);
+}
+
+/** Dollars as the provider's decimal string ("125.00") from whole cents. */
+export function sweepMinimumBalance(cents) {
+  const n = Math.max(0, Math.round(Number(cents) || 0));
+  return (n / 100).toFixed(2);
+}
+
+/** The sweep fields the page chose, in the provider's shape. */
+export function sweepSettingsBody(body = {}, methods = null) {
+  const out = {
+    status: String(body?.status ?? 'enabled').toLowerCase() === 'disabled' ? 'disabled' : 'enabled',
+    minimumBalance: sweepMinimumBalance(body?.minimum_balance_cents),
+  };
+  if (methods?.push) out.pushPaymentMethodID = methods.push;
+  if (methods?.pull) out.pullPaymentMethodID = methods.pull;
+  const descriptor = typeof body?.statement_descriptor === 'string' ? body.statement_descriptor.trim() : '';
+  if (descriptor) out.statementDescriptor = descriptor;
+  return out;
+}
+
+/**
+ * The payment methods of the tenant's own settlement bank for a sweep: push = the payout speed the
+ * page chose (one of SWEEP_PUSH_RAIL_PREFERENCE), pull = that bank's ACH debit. Same sources as the
+ * sweep snapshot (the stored bank row, then the provider's payment methods for that bank only).
+ */
+export async function resolveSweepPaymentMethods({ client, tenantId, environment, accountId, pushRail, fetchImpl }) {
+  const local = (await client.query(
+    `SELECT id, provider_payment_method_id, provider_bank_account_id, bank_name, last_four,
+            is_default, connection_status, verification_status, rail_payment_method_ids
+     FROM public.payment_provider_methods
+     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+       AND external_recipient_id IS NULL
+     ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST`,
+    [tenantId, environment],
+  )).rows;
+  const bank = pickSettlementMethod(local);
+  const methods = await moovFetch(`/accounts/${accountId}/payment-methods`, {
+    scopes: scopes.paymentMethodsRead(accountId), fetchImpl,
+  });
+  const railMap = {
+    ...(bank?.rail_payment_method_ids && typeof bank.rail_payment_method_ids === 'object' ? bank.rail_payment_method_ids : {}),
+    ...railsFromPaymentMethods(Array.isArray(methods) ? methods : [], bank?.provider_bank_account_id ?? null),
+  };
+  const rail = SWEEP_PUSH_RAIL_PREFERENCE.includes(pushRail) ? pushRail : null;
+  return { push: rail ? railMap[rail] ?? null : null, pull: railMap[SWEEP_PULL_RAIL] ?? null, rail };
 }
 
 export const sweepConfig = {
@@ -1077,19 +1133,34 @@ export const sweepConfig = {
         error: 'not_a_member',
       });
     }
-    if (action === 'create') {
-      const wallet = await syncWallet(client, {
-        tenantId: ctx.tenantId, accountId, environment, fetchImpl,
+    // The page sends a payout speed (push_rail); the provider takes the bank's payment method ids.
+    const chooseMethods = async () => {
+      const methods = await resolveSweepPaymentMethods({
+        client, tenantId: ctx.tenantId, environment, accountId, pushRail: body?.push_rail, fetchImpl,
       });
+      if (!methods.rail) return { error: fail('Choose a payout speed first.', 400, { code: 'push_rail_required' }) };
+      if (!methods.push || !methods.pull) {
+        return {
+          error: fail('Your bank is not ready for automatic payouts yet. Connect and verify it first.', 409, {
+            code: 'settlement_bank_not_ready',
+          }),
+        };
+      }
+      return { methods };
+    };
+    if (action === 'create') {
+      // Production never creates a provider wallet here: it uses the recorded one (WalletOps refresh).
+      const wallet = environment === 'production'
+        ? await readWallet(client, ctx.tenantId, environment, walletType)
+        : await syncWallet(client, { tenantId: ctx.tenantId, accountId, environment, fetchImpl });
+      if (!wallet?.provider_wallet_id) {
+        return fail('Refresh your wallet first, then turn on automatic payouts.', 409, { code: 'wallet_missing' });
+      }
+      const chosen = await chooseMethods();
+      if (chosen.error) return chosen.error;
       const created = await moovFetch(`/accounts/${accountId}/sweep-configs`, {
         method: 'POST', scopes: [`/accounts/${accountId}/wallets.write`], fetchImpl,
-        body: {
-          walletID: wallet.provider_wallet_id,
-          pushPaymentMethodID: body.push_payment_method_id,
-          pullPaymentMethodID: body.pull_payment_method_id,
-          minimumBalance: { currency: 'USD', value: Number(body.minimum_balance_cents) || 0 },
-          statementDescriptor: body.statement_descriptor ?? 'CHECKOPS',
-        },
+        body: { walletID: wallet.provider_wallet_id, ...sweepSettingsBody(body, chosen.methods) },
       });
       return jsonResult({ success: true, config: created, liveProviderCalled: true, environment });
     }
@@ -1112,9 +1183,15 @@ export const sweepConfig = {
           404,
         );
       }
+      let methods = null;
+      if (action === 'update') {
+        const chosen = await chooseMethods();
+        if (chosen.error) return chosen.error;
+        methods = chosen.methods;
+      }
       const updated = await moovFetch(`/accounts/${accountId}/sweep-configs/${id}`, {
         method: 'PATCH', scopes: [`/accounts/${accountId}/wallets.write`], fetchImpl,
-        body: sweepConfigPatchBody(action, body),
+        body: sweepConfigPatchBody(action, body, methods),
       });
       return jsonResult({ success: true, config: updated, liveProviderCalled: true, environment });
     }
@@ -1131,6 +1208,50 @@ const isModuleNotFound = (error) => error?.code === 'ERR_MODULE_NOT_FOUND';
  * bundle without invoice-actions.mjs / invoice-provider.mjs (production until
  * a rebuilt ZIP), so that bundle keeps today's behavior.
  */
+/**
+ * Production sweep saves (create / update / disable / enable) on the tenant's own production
+ * account: the same sweepConfig code staging runs, bound to the production context. Any member
+ * of the tenant (sweepConfig checks it); money tables are written under the money-write flag.
+ * providers.mjs routes here only while AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED is "true".
+ */
+export const SWEEP_WRITE_PRODUCTION_FLAG = 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED';
+export const moovSweepWriteProductionEnabled = () => (
+  String(process.env[SWEEP_WRITE_PRODUCTION_FLAG] || '') === 'true'
+);
+
+export async function handleProductionSweepWrite(event, deps = {}) {
+  const { withIdentityWrite } = await import('../../data.mjs');
+  const { moovProductionReadContext } = await import('./caller.mjs');
+  const { withMoovContext } = await import('./moov-client.mjs');
+  const { setMoneyWriteFlag } = await import('../../money-write-flag.mjs');
+  return withIdentityWrite(event, async ({ client, mapping, claims, body, spoof }) => {
+    const ctx = await moovProductionReadContext({
+      client,
+      mapping,
+      body,
+      requireAdmin: false,
+      loadProviderSecrets: deps.loadProviderSecrets,
+    });
+    const caller = { spoofFieldsIgnored: spoof, applicationUserId: mapping.application_user_id };
+    if (ctx.error) return { ...ctx, ...caller };
+    await setMoneyWriteFlag(client);
+    const fetchImpl = deps.fetchImpl || fetch;
+    let result;
+    try {
+      result = await withMoovContext({ ...ctx.moovContext, fetchImpl }, () => sweepConfig.run({
+        client, body, ctx, fetchImpl,
+      }));
+    } catch (error) {
+      if (!(error instanceof MoovError)) throw error;
+      const message = 'The payment provider did not accept the automatic payout settings.';
+      result = fail(message, error.status >= 400 && error.status < 500 ? error.status : 502, {
+        code: 'payment_provider_error',
+      });
+    }
+    return { ...result, ...caller, authUid: mapping.application_user_id, cognitoSub: claims.sub, environment: 'production' };
+  }, deps);
+}
+
 export const legacyInvoice = {
   run: async ({ client, body, ctx, fetchImpl }) => {
     const account = await loadMoovAccount(client, ctx.tenantId, 'sandbox');

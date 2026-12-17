@@ -83,6 +83,7 @@ import { AdminDeleteCheckButton } from "@/components/checks/AdminDeleteCheckButt
 import { ReuploadCheckImageButton } from "@/components/checks/ReuploadCheckImageButton";
 import { MORTGAGE_COMPANY_PAYEE_TYPE, mortgageCompanyNamesToSave } from "@/lib/mortgageCompaniesOnCheck";
 import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
+import { endorsementOverrideAtGuide, type EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import { EndorsementOverride } from "@/lib/endorsementLayout";
 import { LossDraftDetailPanel } from "@/components/loss-draft/LossDraftDetailPanel";
 import { ArrowDownToLine, FileBarChart, Loader2 } from "lucide-react";
@@ -97,6 +98,7 @@ import { PartnerPaidOutBadge } from "@/components/check-review/PartnerPaidOutBad
 import { DepositStatusPanel } from "@/components/check-review/DepositStatusPanel";
 import { SignatureStatusPanel } from "@/components/check-review/SignatureStatusPanel";
 import { ReviewSettlementTab } from "@/components/check-review/ReviewSettlementTab";
+import { confirmDepositWithSharesOverCheck } from "@/lib/payments/depositShareWarning";
 import { PostHomeownerUpdateCard } from "@/components/homeowner-ledger/PostHomeownerUpdateCard";
 import { Share2, CalendarRange, Scale } from "lucide-react";
 import { CheckProjectScheduleTab } from "@/components/homeowner-ledger/CheckProjectScheduleTab";
@@ -704,6 +706,7 @@ export default function CheckCommandCenter() {
     setBulkRunning(true);
     const labels = new Map(checks.map((c) => [c.id, c.label]));
     try {
+      if (!(await confirmDepositWithSharesOverCheck(checks.map((c) => c.id)))) return;
       const summary = await depositChecksInSequence(
         checks,
         (checkId) => runCheckAltDepositClick(checkId, { apiBaseUrl: awsApiBaseUrl(), requireStepUp: requireBulkStepUp }),
@@ -1489,9 +1492,16 @@ export default function CheckCommandCenter() {
 
   return (
     <div className="space-y-4 max-w-full overflow-x-clip">
-      <div className="flex flex-wrap items-start sm:items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">ChecksOps</h1>
+      <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm md:p-6">
+      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+      <div className="relative flex flex-wrap items-start sm:items-end justify-between gap-3">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Banknote className="h-3.5 w-3.5" />
+            </span>
+            Check Center
+          </h1>
           {isWhiteLabel ? (
             <ChecksHeaderOperatingBalance />
           ) : (
@@ -1502,7 +1512,7 @@ export default function CheckCommandCenter() {
           {/* Help moved to Settings → ChecksOps Guide */}
           <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="whitespace-nowrap"><Upload className="h-4 w-4 mr-2" /><span className="hidden sm:inline">Upload Check</span><span className="sm:hidden">Upload</span></Button>
+              <Button variant="success" className="h-10 whitespace-nowrap rounded-xl"><Upload className="h-4 w-4 mr-2" /><span className="hidden sm:inline">Upload Check</span><span className="sm:hidden">Upload</span></Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader><DialogTitle>Upload Insurance Check</DialogTitle></DialogHeader>
@@ -1516,6 +1526,7 @@ export default function CheckCommandCenter() {
           </Dialog>
         </div>
       </div>
+      </div>
 
       {/* Search bar — filter checks by name, claim #, check #, or carrier */}
       <div className="relative">
@@ -1524,7 +1535,7 @@ export default function CheckCommandCenter() {
           placeholder="Search by name, claim #, check #, payee, carrier, or amount..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-9 h-10"
+          className="pl-9 h-11 rounded-xl border-border/60 bg-card shadow-sm"
         />
         {searchQuery && (
           <Button
@@ -1588,18 +1599,20 @@ export default function CheckCommandCenter() {
                 data-active={isActive ? "true" : "false"}
                 aria-pressed={isActive}
                 onClick={() => handleTabChange(tab.key)}
-                className={`relative flex flex-col items-center gap-0.5 sm:gap-1.5 rounded-lg px-1 py-2 sm:p-4 transition-colors duration-100 border cursor-pointer ${
+                className={`relative flex flex-col items-center gap-0.5 sm:gap-1.5 rounded-xl sm:rounded-2xl px-1 py-2 sm:p-4 transition-colors duration-100 border cursor-pointer ${
                   isLast ? lastTileMobileSpan : ""
                 } ${
                   isActive
-                    ? "border-primary bg-primary/5"
-                    : "border-border bg-card hover:bg-muted/50"
+                    ? "border-primary/50 bg-primary/10"
+                    : "border-border/60 bg-card hover:bg-muted/40"
                 }`}
               >
-                <Icon className={`h-3.5 w-3.5 sm:h-5 sm:w-5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
+                <span className={`flex items-center justify-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl ${isActive ? "sm:bg-primary/15 text-primary" : "sm:bg-muted text-muted-foreground"}`}>
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </span>
                 <span className={`text-[10px] leading-tight sm:text-xs font-semibold text-center ${isActive ? "text-foreground" : "text-muted-foreground"}`}>{tab.label}</span>
                 {tab.count !== null && (
-                  <Badge className={`text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0 ${isActive ? "bg-foreground/10 text-foreground" : "bg-muted text-muted-foreground"}`}>
+                  <Badge className={`rounded-full text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0 tabular-nums ${isActive ? "bg-foreground/10 text-foreground" : "bg-muted text-muted-foreground"}`}>
                     {tab.count}
                   </Badge>
                 )}
@@ -1627,7 +1640,7 @@ export default function CheckCommandCenter() {
         {activeTab === "manager" && canAccessManager && (
           <div className="mt-3">
             <Tabs defaultValue={SHOW_CHECKALT ? "pending_approvals" : "reports"}>
-              <TabsList className="w-full flex-wrap h-auto gap-1 bg-muted/50">
+              <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-2xl bg-muted p-1">
                 {SHOW_CHECKALT && (
                   <>
                     <TabsTrigger value="pending_approvals" className="text-xs gap-1"><ShieldAlert className="h-3 w-3" />Waiting on Deposit</TabsTrigger>
@@ -1755,7 +1768,7 @@ export default function CheckCommandCenter() {
                       <TableBody>
                         {groupedBranchDeposit.map((group) => (
                           <Fragment key={group.key}>
-                            <TableRow className="bg-primary/20 hover:bg-primary/20 border-t-4 border-primary text-foreground font-semibold">
+                            <TableRow className="bg-muted/40 hover:bg-muted/40 border-t border-border/60 text-foreground font-semibold">
                               <TableCell colSpan={4} className="py-3">
                                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                                   <ClaimCheckFileHeader group={group} compact />
@@ -2706,13 +2719,13 @@ function ClaimCheckFileHeader({ group, compact = false, hideReadySignal = false 
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           {isCashJobGroup ? (
-            <Badge variant="secondary" className="text-[10px] tracking-wide border-amber-500/40 text-amber-500">Cash Job</Badge>
+            <Badge variant="secondary" className="rounded-full text-[10px] tracking-wide border-amber-500/40 text-amber-500">Cash Job</Badge>
           ) : (
-            <Badge variant="secondary" className="text-[10px] tracking-wide">Claim Check File</Badge>
+            <Badge variant="secondary" className="rounded-full text-[10px] tracking-wide">Claim Check File</Badge>
           )}
           <span className="font-semibold text-foreground break-words leading-tight">{displayCase(group.policyholderName)}</span>
           {!isCashJobGroup && (
-            <Badge variant="outline" className="font-mono text-[10px]">Claim #{group.claimNumber}</Badge>
+            <Badge variant="outline" className="rounded-full font-mono text-[10px]">Claim #{group.claimNumber}</Badge>
           )}
         </div>
         {!compact && (
@@ -2725,8 +2738,8 @@ function ClaimCheckFileHeader({ group, compact = false, hideReadySignal = false 
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        {hasBlocked && <Badge variant="outline" className="border-orange-500/30 text-orange-400 text-[10px]">Blocked / pending</Badge>}
-        {hasReady && !hideReadySignal && <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 text-[10px]">Ready signal</Badge>}
+        {hasBlocked && <Badge variant="outline" className="rounded-full border-orange-500/30 text-orange-400 text-[10px]">Blocked / pending</Badge>}
+        {hasReady && !hideReadySignal && <Badge variant="outline" className="rounded-full border-emerald-500/30 text-emerald-400 text-[10px]">Ready signal</Badge>}
         <div className="text-sm font-semibold tabular-nums text-foreground">
           ${group.totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
         </div>
@@ -2747,14 +2760,14 @@ function SummaryCard({
   color: string;
 }) {
   return (
-    <Card>
-      <CardContent className="p-4 flex items-center gap-3">
-        <div className={`p-2 rounded-lg bg-accent/50 ${color}`}>
-          <Icon className="h-5 w-5" />
+    <Card className="rounded-2xl">
+      <CardContent className="p-4 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{count}</p>
         </div>
-        <div>
-          <p className="text-2xl font-bold">{count}</p>
-          <p className="text-xs text-muted-foreground">{label}</p>
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted ${color}`}>
+          <Icon className="h-4 w-4" />
         </div>
       </CardContent>
     </Card>
@@ -2771,6 +2784,8 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
   
   const [frontFile, setFrontFile] = useState<File | null>(null);
   const [backFile, setBackFile] = useState<File | null>(null);
+  // Where the person put the endorsement box when cropping the back photo; the stamp follows it.
+  const [backGuideBox, setBackGuideBox] = useState<EndorsementPhotoGuideBox | null>(null);
   const [pendingCrop, setPendingCrop] = useState<{ file: File; side: "front" | "back" } | null>(null);
   const [claimId, setClaimId] = useState<string>("");
   const [claimSearch, setClaimSearch] = useState("");
@@ -2870,6 +2885,10 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
             back_image_deposit_path: null,
             endorsement_render_status: "idle",
             endorsement_render_meta: null,
+            // A new check has no saved placement yet, so the box position starts from the default.
+            ...(backPath && backGuideBox !== null
+              ? { endorsement_override: { ...endorsementOverrideAtGuide(null, backGuideBox) } }
+              : {}),
           })
           .eq("id", check.id);
         if (pathErr) throw new Error(pathErr.message);
@@ -2883,6 +2902,9 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
           back_image_deposit_path: null,
           endorsement_render_status: "idle",
           endorsement_render_meta: null,
+          ...(backPath && backGuideBox !== null
+            ? { endorsement_override: { ...endorsementOverrideAtGuide(null, backGuideBox) } }
+            : {}),
           claim_id: claimId || null,
           uploaded_by: user.id,
           ...(tenantId ? { tenant_id: tenantId } : {}),
@@ -2990,10 +3012,15 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
         open={!!pendingCrop}
         file={pendingCrop?.file ?? null}
         title={pendingCrop?.side === "back" ? "Crop back of check" : "Crop front of check"}
+        side={pendingCrop?.side}
+        movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped) => {
+        onConfirm={(cropped, placement) => {
           if (pendingCrop?.side === "front") setFrontFile(cropped);
-          else if (pendingCrop?.side === "back") setBackFile(cropped);
+          else if (pendingCrop?.side === "back") {
+            setBackFile(cropped);
+            setBackGuideBox(placement?.endorsementBox ?? null);
+          }
           setPendingCrop(null);
         }}
       />
@@ -3823,6 +3850,7 @@ function CheckDetailPanel({
     setDepositingWithCheckAlt(true);
     setDepositPhase("preparing");
     try {
+      if (!(await confirmDepositWithSharesOverCheck([checkId]))) return;
       const result = await runCheckAltDepositClick(checkId, {
         apiBaseUrl: awsApiBaseUrl(),
         requireStepUp,

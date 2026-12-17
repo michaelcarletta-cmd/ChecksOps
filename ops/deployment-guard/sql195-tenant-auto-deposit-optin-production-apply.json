@@ -1,0 +1,502 @@
+{
+  "id": "sql195-tenant-auto-deposit-optin-production-apply",
+  "migration": "sql195",
+  "authorization": "Applied to production on 2026-12-15; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 195 production pin change in the words recorded before (\"Yes deploy runner for SQL 195\", \"I approve the SQL 195 staging pin and staging apply\", \"Merge 2428\", \"Run production inspect\" and, approving this pin change, \"Yes\" to opening this production pin PR; the change merged as #2463 on the owner's \"Yes\" to \"Should I merge PR #2463 once its checks pass?\") on the staging apply run 49550379507 (6d0b0b30 -> 76c69553), and the one apply run recorded in applied (workstream prod-sql195-auto-deposit-optin-20261215, from main a5658511, the merge of #2463) in the owner's message \"Yes\", the reply to \"Should I run the SQL 195 production apply now?\", which was passed to it verbatim as the approval statement. That approval covered that one run only. Production was taken off hold for it by the owner's \"Yes, take production off hold and start with SQL 195\" (also passed as the approval statement of the read-only --phase inspect before it). The record-and-retire change was opened after the apply as step 5 of the runbook, under that go-ahead for the production path; the owner gave no separate words for it.",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/195_tenant_auto_deposit_optin.sql",
+  "migration_id": "195_tenant_auto_deposit_optin",
+  "staging_pin_commit": "410cf4aac0303cf36453e5428796cdd62731567c",
+  "source_sha256": "b3176e35415cb2c9fb1aa339d9895291769a15eed61b4c1d73814e340e82f655",
+  "function_identities": [
+    "public.aws_tenant_auto_deposit_optin_audit_row()",
+    "public.aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+    "public.aws_tenant_auto_deposit_optin(uuid)"
+  ],
+  "expected_live_definition_sha256": "6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce",
+  "intended_replacement_sha256": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+  "authorization_phrase": "APPLY_TENANT_AUTO_DEPOSIT_OPTIN",
+  "predecessors": [
+    "sql97",
+    "sql106"
+  ],
+  "order_note": "After SQL 97 and SQL 106, both applied to production on 2026-10-21 (owner 2026-12-15: a scheduled job with no signed-in user is to submit check deposits for the companies that opted in; no dollar limit per check, a temporary rollout to two companies, every member of an opted-in company benefits, a kill switch must exist). SQL 195 is the database side of a company's one-time opt-in to automatic check deposits. It creates two tables, public.tenant_auto_deposit_optins (one row per company: enabled, who turned it on, when and with which public.financial_stepup_log row, who turned it off; a foreign key to tenants ON DELETE CASCADE and one to financial_stepup_log) and the append-only public.tenant_auto_deposit_optin_audit, both with ROW LEVEL SECURITY on, one SELECT policy TO authenticated (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)) and SELECT only for checksops and authenticated; the trigger aws_tenant_auto_deposit_optin_audit on the first; and three SECURITY DEFINER functions (search_path = public, row_security = off): public.aws_tenant_auto_deposit_optin_audit_row() (the trigger function, EXECUTE for the owner only), public.aws_set_tenant_auto_deposit_optin(uuid, boolean) (any member of the company, the role ignored as in SQL 90; turning on needs the caller's own financial_stepup_log row for the company with action_key deposit.auto_optin, factor totp and source app_financial_totp from the last 900 seconds; turning off needs none and is also open to the platform owner, who cannot turn it on) and public.aws_tenant_auto_deposit_optin(uuid) (the flag, false with no row), the last two with EXECUTE for checksops, authenticated and the owner. The file refuses (55000) sql195_prerequisite_missing, sql195_definer_cannot_read and sql195_unexpected_table; the engine refuses on prerequisites_present, predecessors_applied (SQL 97: only the server writes an app_financial_totp step-up row; SQL 106: the step-up log is append-only), functions_owned_by_login, function_acl_replaceable, the created tables absent or as intended and definer_can_write_relations (tenants, tenant_users, financial_stepup_log). No change to any existing table, column, constraint, policy, RLS setting, grant, trigger, function or row. Expected pre-state in both environments: both tables, both policies, the trigger and the three functions absent (release sql195 v1: 6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce, releaseStateHash('sql195', {})). The action key deposit.auto_optin is not in the API's step-up allow-list yet, so nobody can turn an opt-in on until a later, separate API change; the scheduled job, its schedule, its switch and the two-company rollout list are separate reviewed steps; no API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql195-tenant-auto-deposit-optin",
+    "one_shot_migration": "sql195",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-195-apply.md",
+    "tests": [
+      "aws/tests/release-sql195-executor.test.mjs",
+      "aws/tests/release-sql195-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql195-tenant-auto-deposit-optin-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 195: sql195-tenant-auto-deposit-optin-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql195-tenant-auto-deposit-optin); production-sql-one-shot.mjs --migration sql195. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two tables with their columns, constraints, indexes, policies and grants, the trigger, and the three functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "recorded",
+    "date": "2026-12-15",
+    "ssm_command_id": "95cb486e-5f44-4af2-acb3-ea2fc8671a78",
+    "source_commit": "c3346c436c10fac90388f319a1f3e36f768a3817",
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": "6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-15 (SSM command 95cb486e-5f44-4af2-acb3-ea2fc8671a78, AWS-RunShellScript, node scripts/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.mjs --inspect, under the owner's \"Run production inspect\", on the SQL53 runner i-0c35557c4e5385406 (started from stopped for this command at 13:40:30Z, SSM Online 13:40:46Z; the command ran 13:40:56Z-13:41:03Z; the runner was stopped again afterwards, read as stopped at 13:41:32Z) from main c3346c43 (tarball source-c3346c436c10fac90388f319a1f3e36f768a3817.tar.gz sha256 b31c254e4b24b55f1f88c591685154b783dcb4f04b6bd153d5a890d3c5cc70e8, checked by sha256sum -c on the runner against the expected value, SOURCE_COMMIT matched, staged by the transfer workflow sql53-temporary-transfer.yml run 49552137588)): ok true, read_only true, source_ok true, connected as checksops_admin, pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors { sql97: true, sql106: true }, predecessors_applied true, successors_applied [], precondition_failures []; the three functions, both policies, both tables and the trigger absent, definer_writes ok for tenants, tenant_users and financial_stepup_log. live_definition_sha256 6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce (not the intended 76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d: already_applied false), the derived pre-state the earlier note below names, and the same pre-state staging read before its apply (read-live run 49543936734 and the staging apply's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). The one-shot's --phase inspect reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 193 and SQL 194. An earlier start of the runner the same day (StartInstances 13:34:47Z, StopInstances 13:35:18Z, both by the operator's own script, which stopped the runner when it was not SSM Online in time) sent no command and connected to nothing. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 195 yet. Expected: prerequisites_missing [], predecessors { sql97: true, sql106: true }, both tables, both policies, the trigger and the three functions absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql195: 6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce (releaseStateHash('sql195', {}), read back on PostgreSQL 16 by aws/tests/release-sql195-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a table, policy, trigger or function present), prerequisites_missing is not [], a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+    "note": "public.tenant_auto_deposit_optins and public.tenant_auto_deposit_optin_audit as the file creates them (ROW LEVEL SECURITY on, not forced; one SELECT policy each TO authenticated; SELECT only for checksops and authenticated), the trigger aws_tenant_auto_deposit_optin_audit AFTER INSERT OR DELETE OR UPDATE on the first, and aws_tenant_auto_deposit_optin_audit_row() RETURNS trigger (EXECUTE the owner), aws_set_tenant_auto_deposit_optin(uuid, boolean) RETURNS jsonb and aws_tenant_auto_deposit_optin(uuid) RETURNS boolean (EXECUTE checksops, authenticated and the owner), all SECURITY DEFINER, search_path public, row_security off, owned by the applying login. No change to any existing table, column, constraint, policy, RLS setting, grant, trigger or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql195', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d."
+  },
+  "staging_acceptance": {
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49550379507",
+    "basis": "Guarded staging SQL executor apply of sql195-tenant-auto-deposit-optin, run 49550379507 (2026-12-15, main c3346c43, wave 87, staging pin PR #2428 merged to main as c3346c43), under the owner's \"I approve the SQL 195 staging pin and staging apply\" and \"Merge 2428\", on the executor deployed by run 49549614746 after executor inspect run 49548784031 (CodeSha256 u5YjaVvuzVFcd1L827Wzx1l5j+LBDDEMkLVOzrmhdec= before, Eduyi5tTvCgZ7sqYHgsloEJPrAWVlKVISx4QpAkyLkY= after), from the staging pre-state read by read-live run 49543936734 (6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce, already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql97: true, sql106: true }): receipt result applied, before 6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce, after 76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d == intended. Read-live run 49551191094 (2026-12-15, main c3346c43) then reported already_applied true, precondition_failures [], live 76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d. Staging's pre-state is production's (every object of the file absent; 6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql195-executor.test.mjs (through the executor) and aws/tests/sql195-tenant-auto-deposit-optin-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-15",
+    "result": "applied",
+    "source_commit": "a5658511861dae00c63c3540ea3efc10b0bb0117",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-a5658511861dae00c63c3540ea3efc10b0bb0117.tar.gz",
+      "sha256": "f1c8c2702a3ad808f19bd0f240368661b765aa7cac5d0ec29a037c1d492911de"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql195-auto-deposit-optin-20261215",
+    "one_use_id": "sql195-prod-17382ca8-0386-446b-aa00-2ae313bdf2c3",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Yes",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql195; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {
+        "sql97": true,
+        "sql106": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql97": true,
+          "sql106": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_tenant_auto_deposit_optin_audit_row()",
+            "state": "absent"
+          },
+          {
+            "name": "aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_tenant_auto_deposit_optin(uuid)",
+            "state": "absent"
+          }
+        ],
+        "policies": [
+          {
+            "name": "tenant_auto_deposit_optins aws_select_tenant_auto_deposit_optins",
+            "state": "absent"
+          },
+          {
+            "name": "tenant_auto_deposit_optin_audit aws_select_tenant_auto_deposit_optin_audit",
+            "state": "absent"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "tenant_auto_deposit_optins",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          },
+          {
+            "name": "tenant_auto_deposit_optin_audit",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "tenant_auto_deposit_optins aws_tenant_auto_deposit_optin_audit",
+            "state": "absent"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_tenant_auto_deposit_optin_audit_row()",
+            "acl": []
+          },
+          {
+            "name": "aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+            "acl": []
+          },
+          {
+            "name": "aws_tenant_auto_deposit_optin(uuid)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_users",
+            "ok": true
+          },
+          {
+            "name": "financial_stepup_log",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a5658511861dae00c63c3540ea3efc10b0bb0117 (production-sql-one-shot 11d28473-9af6-4cac-b062-7e6011a3ee5d, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a5658511861dae00c63c3540ea3efc10b0bb0117 (production-sql-one-shot 11d28473-9af6-4cac-b062-7e6011a3ee5d, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a5658511861dae00c63c3540ea3efc10b0bb0117 (production-sql-one-shot 11d28473-9af6-4cac-b062-7e6011a3ee5d, node --test)"
+      }
+    },
+    "one_shot_run_id": "11d28473-9af6-4cac-b062-7e6011a3ee5d",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql195_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql195",
+      "workstream": "prod-sql195-auto-deposit-optin-20261215",
+      "commit": "a5658511861dae00c63c3540ea3efc10b0bb0117",
+      "sql_file": "aws/workflows/sql/195_tenant_auto_deposit_optin.sql",
+      "before_hash": "6d0b0b309d8ac8dcbc9dafd2acad0488e44cad7fe0c62907a6ffc10ba37971ce",
+      "after_hash": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+      "release_sql_inspect": {
+        "live_definition_sha256": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql97": true,
+          "sql106": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_tenant_auto_deposit_optin_audit_row()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_tenant_auto_deposit_optin(uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "tenant_auto_deposit_optins aws_select_tenant_auto_deposit_optins",
+            "state": "intended"
+          },
+          {
+            "name": "tenant_auto_deposit_optin_audit aws_select_tenant_auto_deposit_optin_audit",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "tenant_auto_deposit_optins",
+            "state": "intended",
+            "rls": true,
+            "column_count": 8,
+            "policy_count": 1
+          },
+          {
+            "name": "tenant_auto_deposit_optin_audit",
+            "state": "intended",
+            "rls": true,
+            "column_count": 8,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "tenant_auto_deposit_optins aws_tenant_auto_deposit_optin_audit",
+            "state": "intended"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_tenant_auto_deposit_optin_audit_row()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_tenant_auto_deposit_optin(uuid)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_users",
+            "ok": true
+          },
+          {
+            "name": "financial_stepup_log",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "e37802872afd3b679ee8af13b3720c753a42a5b89ed9aebe5b6a6d8457efcb3c",
+      "unrelated_catalog_counts": {
+        "relations": 936,
+        "columns": 3689,
+        "constraints": 2393,
+        "policies": 483,
+        "functions": 1445,
+        "indexes": 687,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 199,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49550379507",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {
+        "sql97": true,
+        "sql106": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "76c695535453494bf8136d8cf47ef475a415f064a5c4d62ededb0b2fa3fe237d",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql97": true,
+          "sql106": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_tenant_auto_deposit_optin_audit_row()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_tenant_auto_deposit_optin(uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "tenant_auto_deposit_optins aws_select_tenant_auto_deposit_optins",
+            "state": "intended"
+          },
+          {
+            "name": "tenant_auto_deposit_optin_audit aws_select_tenant_auto_deposit_optin_audit",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "tenant_auto_deposit_optins",
+            "state": "intended",
+            "rls": true,
+            "column_count": 8,
+            "policy_count": 1
+          },
+          {
+            "name": "tenant_auto_deposit_optin_audit",
+            "state": "intended",
+            "rls": true,
+            "column_count": 8,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "tenant_auto_deposit_optins aws_tenant_auto_deposit_optin_audit",
+            "state": "intended"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_tenant_auto_deposit_optin_audit_row()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_set_tenant_auto_deposit_optin(uuid, boolean)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_tenant_auto_deposit_optin(uuid)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_users",
+            "ok": true
+          },
+          {
+            "name": "financial_stepup_log",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 49677963066 (staged main a5658511861dae00c63c3540ea3efc10b0bb0117; TARBALL_SHA256 f1c8c2702a3ad808f19bd0f240368661b765aa7cac5d0ec29a037c1d492911de, checked by sha256sum -c on the runner before each command; SOURCE_COMMIT matched)",
+    "migration_source_sha256": "b3176e35415cb2c9fb1aa339d9895291769a15eed61b4c1d73814e340e82f655",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "d98839ae-0a54-4adf-aec5-0d4bae32a4a8",
+    "apply_ssm_command_id": "2a40293c-8ca8-46f0-9e46-f91cdee72050",
+    "readback_ssm_command_id": "192da5d4-4345-47eb-953f-7e495d0ea98d",
+    "manifest_sha256": "a6a724591a9989b2428c9a05375c14ad05b3aed68daf938598e26620f5329a44",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 66beb5170585a630fc67e5495fd033d5184b86c5fa23aac311d0553794c15c65 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the three SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. The apply command (SSM 2a40293c-8ca8-46f0-9e46-f91cdee72050, AWS-RunShellScript, Success, 23:56:29.490Z to 23:56:50.490Z, one-shot exit 0) printed four lines of its own (df, the two s3 downloads of the tarball and its sha256 sidecar, and sha256sum -c \"OK\") and then the one-shot's whole JSON output. The SSM agent's own copy of that stdout on the runner (/var/lib/amazon/ssm/i-0c35557c4e5385406/document/orchestration/2a40293c-8ca8-46f0-9e46-f91cdee72050/awsrunShellScript/0.awsrunShellScript/stdout; 29825 bytes, sha256 73961ca6d584235f0fcf25f932fcba211a7c3f3cfd986492c6aed36b99aed2b9; its JSON part, from byte 461, 29364 bytes, sha256 c554dce61070717771beb7ee1b5d273c9439b3aa1e331551e43444cc467e258b, top-level ok true, errors [], manifest_deleted true) was read back by the read-only SSM command 192da5d4-4345-47eb-953f-7e495d0ea98d (gzip | base64 of that file only) and decoded here to the same size and sha256; details.applied is taken from it. An earlier read-back attempt, SSM bfa6be6d-d74e-42d9-a0af-ed52ee2e9bac, failed on a wrong path glob (exit 2) and read nothing. The read-only --phase inspect before the apply (SSM d98839ae-0a54-4adf-aec5-0d4bae32a4a8, about 23:54Z, same commit and tarball) answered ok, live 6d0b0b30... matching the expected pre-state, precondition_failures [], and wrote nothing. All three commands ran from transfer run 49677963066 on the runner, which was started for each and stopped after each: started 23:53Z for the inspect and read as stopped at 23:55:02Z; started about 23:55:30Z for the apply and read as stopped at 23:57:31Z; started about 23:58Z for the first read-back (the failed one) and stopped, then started about 23:59Z for the read-back 192da5d4 and read as stopped at 2026-12-16T00:00:26Z. An automatic AWS Inspector SSM command (d56f64d8-82a5-440c-90f4-d4668c9d6c8d, AmazonInspector2-ConfigureInspectorSsmPluginLinux) ran on the runner at 23:56:05Z on boot; it is not part of this run. The approval statement \"Yes\" is the owner's reply to \"Should I run the SQL 195 production apply now?\", passed verbatim. Production acceptance: not reported by the owner when this was recorded; the API and job code that uses the opt-in is not deployed to production, and no company has turned automatic check deposits on or off there."
+  },
+  "production_evidence": {
+    "2026-12-15 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql195-auto-deposit-optin-20261215, main a5658511 (tarball f1c8c270…, transfer run 49677963066, migration source b3176e35… == pin), owner-approved run (approval statement \"Yes\", the owner's reply to \"Should I run the SQL 195 production apply now?\"), pre-apply --phase inspect SSM d98839ae-0a54-4adf-aec5-0d4bae32a4a8 (live 6d0b0b30…, matching the expected pre-state, precondition_failures []), apply SSM 2a40293c-8ca8-46f0-9e46-f91cdee72050 (Success, 23:56:29Z to 23:56:50Z), run_id 11d28473-9af6-4cac-b062-7e6011a3ee5d, one_use_id sql195-prod-17382ca8-0386-446b-aa00-2ae313bdf2c3: all 11 steps ok, its inspect step read live 6d0b0b30… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 6d0b0b30… -> 76c69553…, result applied; post-apply inspect already_applied true, precondition_failures [], both tables (RLS on), both policies, the trigger tenant_auto_deposit_optins aws_tenant_auto_deposit_optin_audit and the three functions intended (the setter and the reader EXECUTE authenticated, checksops and the owner; the trigger function the owner only), unrelated catalog e3780287…. The whole output (29825 bytes, sha256 73961ca6…) was read back by the read-only SSM 192da5d4-4345-47eb-953f-7e495d0ea98d. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
+  }
+}
