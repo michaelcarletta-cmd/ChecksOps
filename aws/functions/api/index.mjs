@@ -637,6 +637,26 @@ export const handler = async (event) => {
     }
   }
 
+  // Wallet top-up (wallet-topup.mjs, SQL 199): EventBridge Scheduler direct invocation of job 'wallet-topup-dry-run'
+  // (reports what it would pull; off unless AWS_WALLET_TOPUP_DRY_RUN_ENABLED is exactly 'true') or 'wallet-topup'
+  // (pulls from the company's bank to its wallet; off unless AWS_WALLET_TOPUP_ENABLED is exactly 'true') only.
+  if (path === '/scheduled/wallet-topup-dry-run' || path === '/scheduled/wallet-topup') {
+    const {
+      handleWalletTopupDryRunJob, handleWalletTopupJob, isWalletTopupDryRunInvocation, isWalletTopupInvocation,
+    } = await import('./wallet-topup.mjs');
+    const handler = isWalletTopupDryRunInvocation(event)
+      ? handleWalletTopupDryRunJob
+      : (isWalletTopupInvocation(event) ? handleWalletTopupJob : null);
+    if (handler) {
+      const report = await handler(event);
+      return json(report.statusCode || (report.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...report,
+      });
+    }
+  }
+
   // Daily endorsement reminders (endorsement-reminder-sender.mjs): EventBridge Scheduler direct invocation of job
   // 'endorsement-reminders' only.
   if (path === '/scheduled/endorsement-reminders') {
