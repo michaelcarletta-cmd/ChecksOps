@@ -230,21 +230,26 @@ test('pin: SQL 197 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.predecessors, ['sql196']);
   assert.deepEqual(spec.supersedes, ['sql196']);
   for (const absent of ['runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
-  // Only SQL 197 supersedes SQL 196; nothing supersedes, refuses after or depends on SQL 197.
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql196')), [KEY]);
+  // SQL 197 and SQL 199 (the wallet top-up robots, 2026-12-17) supersede SQL 196; only SQL 199 supersedes or depends on
+  // SQL 197, and nothing refuses after it.
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql196')), [KEY, 'sql199']);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
-  // No release migration but SQL 196 defines the claim, and none but SQL 196 any of its other functions.
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql199']);
+  // No release migration but SQL 196 and SQL 199 defines the claim, and none but SQL 196 any of its other functions.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
+    if (key === 'sql199') {
+      assert.deepEqual(touched.filter((identity) => SQL196_IDENTITIES.includes(identity)), [CLAIM], key);
+      continue;
+    }
     assert.ok(!touched.some((identity) => SQL196_IDENTITIES.includes(identity)) || key === 'sql196', key);
   }
-  // Under aws/ and supabase/migrations only SQL 196 and this file define the claim.
+  // Under aws/ and supabase/migrations only SQL 196, this file and SQL 199 define the claim.
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const definers = sqlFiles.filter((file) => /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.aws_auto_payouts_claim/i.test(fs.readFileSync(path.join(ROOT, file), 'utf8')));
-  assert.deepEqual(definers, [PINS.sql196.filename, pin.filename]);
+  assert.deepEqual(definers, [PINS.sql196.filename, pin.filename, PINS.sql199.filename]);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);

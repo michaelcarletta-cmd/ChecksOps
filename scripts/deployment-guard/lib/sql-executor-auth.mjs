@@ -4845,6 +4845,45 @@ export const AUTHORIZED_SQL198_STANDARD_SEND_FEE = Object.freeze({
     'public.aws_record_send_speed_fee()',
   ]),
 });
+// Wallet top-up staging pin: SQL 199 (owner 2026-12-17: "keep money in your wallet", "we would want that $10,000 to be
+// in the wallet by the time the check gets deposited", "add pull early to part 2", "Build Part 2"). Two new tables,
+// tenant_wallet_topup (the company's daily and early robots) and wallet_topup_pulls (every pull the job started), RLS on
+// with one SELECT policy each and SELECT only for checksops and authenticated; aws_set_wallet_topup(uuid, text, boolean,
+// uuid) (a member turns a robot on with their own fresh wallet.topup_authorize step-up, or off with none; the platform
+// owner only off), the job's aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamptz),
+// aws_wallet_topup_finish(uuid, text, text, text) and aws_wallet_topup_open_pulls(uuid[]) (checksops only); and SQL 197's
+// aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (same signature, result, attributes and grant)
+// so that a check whose early pull has not landed waits. Predecessors SQL 97, SQL 106 and SQL 197; supersedes SQL 197
+// and SQL 196 (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
+// (ops/production-sql-199-apply.md).
+export const AUTHORIZED_SQL199_WALLET_TOPUP = Object.freeze({
+  key: 'sql199',
+  filename: 'aws/workflows/sql/199_wallet_topup.sql',
+  migration_id: '199_wallet_topup',
+  // The commit that last authored the file bytes.
+  commit: 'c5068a1d0d8b0c3761a62f0c258dc5a41586cad9',
+  source_sha256: 'b0f3e1a90e98df3d67ef12e2031d22e00a470435929a0766b109563fba224a37',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql199', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3',
+  // Code-derived: releaseSupersededIntendedHash(<key>, its bytes, 'sql199', these bytes): SQL 197's and SQL 196's
+  // intended states with aws_auto_payouts_claim as these bytes render it; re-derived by the tests. After SQL 199, SQL
+  // 197 and SQL 196 each count as applied only when every other object of their own still matches.
+  superseded_intended_sha256: Object.freeze({
+    sql197: 'cea704dcdb0721b02ccfacae30e96df573786e8ce19f00f3aa4f3d1bb9ba57bd',
+    sql196: '96ea5a60e0bf73aba5f717db5cf979a75a638fcefce8b581157f15c7cf938928',
+  }),
+  // The four functions the file creates and the one it replaces.
+  function_identities: Object.freeze([
+    'public.aws_set_wallet_topup(uuid, text, boolean, uuid)',
+    'public.aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)',
+    'public.aws_wallet_topup_finish(uuid, text, text, text)',
+    'public.aws_wallet_topup_open_pulls(uuid[])',
+    'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])',
+  ]),
+});
 
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
@@ -4952,6 +4991,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql196: AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS,
   sql197: AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK,
   sql198: AUTHORIZED_SQL198_STANDARD_SEND_FEE,
+  sql199: AUTHORIZED_SQL199_WALLET_TOPUP,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4968,7 +5008,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

@@ -152,7 +152,7 @@ test('pin: the release pin shape, pending, in step with the staging pin, the one
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql197-auto-payout-deposit-age-fallback-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql197-production-apply"\]/);
-  assert.match(rows, /sql195, sql196, sql197, sql198\)/);
+  assert.match(rows, /sql195, sql196, sql197, sql198, sql199\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql197-executor.test.mjs', 'aws/tests/release-sql197-production-apply.test.mjs', 'aws/tests/sql197-auto-payout-deposit-age-fallback-pg.test.mjs']) {
@@ -182,8 +182,8 @@ test('order: predecessor and superseded SQL 196 (its claim replaced in place, sa
   const pairs = [...block.matchAll(/\('([a-z_]+)', '([a-z_]+)'\)/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(spec.prerequisites, [...objects, ...pairs.map(([table, column]) => `column public.${table}.${column}`)]);
   for (const column of ['approved_at', 'checkalt_reference', 'submitted_at']) assert.ok(spec.prerequisites.includes(`column public.checkalt_deposits.${column}`), column);
-  // Only SQL 196 and SQL 197 define the claim.
-  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY && k !== 'sql196')) {
+  // Only SQL 196, SQL 197 and SQL 199 (the wallet top-up robots, which supersedes SQL 197) define the claim.
+  for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY && k !== 'sql196' && k !== 'sql199')) {
     assert.ok(!(RELEASE_SQL_SPECS[key].functions || []).some((f) => f.identity === CLAIM), key);
   }
   assert.match(COMMITTED.order_note, /^Predecessor SQL 196; supersedes SQL 196 \(2026-12-17: /);
@@ -204,7 +204,7 @@ test('order: predecessor and superseded SQL 196 (its claim replaced in place, sa
   assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 89\); not applied anywhere\. The production pin is pending\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql197` \|/);
-  assert.match(oneShot, /`sql195`, `sql196`, `sql197`, `sql198`\) \|/);
+  assert.match(oneShot, /`sql195`, `sql196`, `sql197`, `sql198`, `sql199`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql197-auto-payout-deposit-age-fallback-production-apply\.mjs --inspect/);
 });
 
