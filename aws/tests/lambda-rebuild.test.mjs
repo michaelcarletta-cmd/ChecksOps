@@ -3522,15 +3522,33 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-test('the staging plan section accepts inspect run 50151636919: the wallet top-up robot rebuild (4 changed, 4 added, 0 removed, no dependency change)', () => {
+test('the staging plan section accepts inspect run 50151636919 and records apply 50156700910: the wallet top-up robot rebuild (4 changed, 4 added, 0 removed, no dependency change)', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
   const thirtySecond = staging.history[31];
   const twentySixth = staging.history[25];
   const twentyEighth = staging.history[27];
-  // Accepted, not applied: the apply runs only after this plan merges, with the owner's exact phrase for that run.
-  assert.equal(staging.status, 'accepted');
-  assert.equal(staging.applied, undefined);
+  // Applied 2026-12-17 (run 50156700910, job 154668411597) with the phrase "DEPLOY FULL API PACKAGE TO STAGING". The staging
+  // acceptance is the guarded apply and its verification.
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '50156700910');
+  assert.equal(staging.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50156700910');
+  assert.equal(staging.applied.main_commit, '51cbc86023c43326d278803d1578f615122dad48');
+  assert.equal(staging.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO STAGING');
+  assert.equal(staging.applied.code_sha256_before, staging.inspect.live_code_sha256);
+  assert.equal(staging.applied.revision_id_before, staging.inspect.live_revision_id);
+  assert.equal(staging.applied.candidate_zip_sha256, staging.inspect.candidate_zip_sha256);
+  assert.equal(staging.applied.code_sha256_after, '8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (f8179f1f...).
+  assert.equal(staging.applied.revision_id_after, 'bbe4daed-86d0-4242-b6a7-dc62aa080219');
+  assert.equal(staging.applied.applied_at, '2026-12-17T21:01:57.226Z');
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.deepEqual(staging.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: the live package is the candidate ZIP.
+  assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), staging.applied.candidate_zip_sha256);
+  for (const evidence of ['#2547', '#2557', '51cbc8602', '88bf2192', '154668411597', '24 of 24', 'github-staging-rebuild-50156700910', '2012065269a53dfdda1a6afff1dae86284911970b015712f52e1527b154b9fc9', 'f8179f1f-cd76-4244-a0a7-15859e62e511', 'f2942f4811506d51356ea0e8486db88ddb57b9e9f06ae3115276f17e7094b94d', '6812 members', 'same 54 variable names', 'Neither AWS_WALLET_TOPUP_DRY_RUN_ENABLED nor AWS_WALLET_TOPUP_ENABLED is among the 54 names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
+    assert.ok(staging.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(staging.history.length, 32);
   assert.equal(thirtySecond.inspect.run_id, '50114434679');
   assert.equal(thirtySecond.applied.run_id, '50118593579');
