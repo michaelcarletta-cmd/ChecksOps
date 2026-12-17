@@ -4,7 +4,7 @@
  *
  * A member of the check's company turns it on for one check with their own authenticator code; the
  * shares as they stand at that moment are recorded, and the stakeholders are paid when the deposit
- * clears. Turning it off needs no code.
+ * clears, or 4 business days after Check Alt accepts it (SQL 197). Turning it off needs no code.
  *
  * Pure helpers only (no React, no network), so aws/tests can import this file directly. The server
  * is the authority for every rule here.
@@ -17,7 +17,7 @@ export const CHECK_AUTO_PAYOUT_TOTP_ACTION = "payout.auto_arm";
 
 export const CHECK_AUTO_PAYOUT_TITLE = "Automatic payout";
 export const CHECK_AUTO_PAYOUT_DESCRIPTION =
-  "When this is on, each stakeholder is paid their share as soon as the deposit clears. You can turn it off any time before then.";
+  "When this is on, each stakeholder is paid their share as soon as the deposit clears, or 4 business days after Check Alt accepts it. You can turn it off any time before then.";
 /** The label of the On/Off switch. */
 export const CHECK_AUTO_PAYOUT_SWITCH_LABEL = "Pay stakeholders automatically after the check clears";
 /** What a payout costs: one line, the same wording as a payment sent by hand. */
@@ -214,8 +214,8 @@ export function checkAutoPayoutStatusLine(payout: CheckAutoPayout | null | undef
         return "The shares or the check amount changed after this was turned on. Turn it on again to pay the new amounts.";
       }
       return payout.snapshot
-        ? `On. ${checkAutoPayoutDollars(payout.snapshot.total_cents)} will be paid when the deposit clears.`
-        : "On. Stakeholders will be paid when the deposit clears.";
+        ? `On. ${checkAutoPayoutDollars(payout.snapshot.total_cents)} will be paid when the deposit clears or 4 business days after Check Alt accepts it.`
+        : "On. Stakeholders will be paid when the deposit clears or 4 business days after Check Alt accepts it.";
     case "claimed":
       return "The payout is being sent now.";
     case "paid":

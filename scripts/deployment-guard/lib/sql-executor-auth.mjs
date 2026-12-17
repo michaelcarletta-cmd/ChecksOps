@@ -4775,6 +4775,36 @@ export const AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS = Object.freeze({
   ]),
 });
 
+// Automatic payout deposit-age fallback staging pin: SQL 197 (2026-12-17: asked what the backup should be when a deposit
+// never shows as cleared, the owner chose "Automatic after X days", with X "4 business days"). SQL 196's
+// public.aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (same signature, result, attributes and
+// grant): it also takes an armed check whose own company's deposit Check Alt accepted (submitted, with its reference) at
+// least 4 business days (Monday to Friday, UTC dates, no holidays) before the run, when no deposit of the check came back
+// returned or rejected, and records that claim as the 4-business-day fallback; everything else is SQL 196's, EXECUTE for
+// checksops and the owner. Predecessor SQL 196; supersedes SQL 196 (release-sql-specs.mjs). Pending until a reviewed
+// pin change records a staging read-live (ops/production-sql-197-apply.md).
+export const AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK = Object.freeze({
+  key: 'sql197',
+  filename: 'aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql',
+  migration_id: '197_auto_payout_deposit_age_fallback',
+  // The commit that last authored the file bytes.
+  commit: 'cfaacebf4d65b950c9bd514f7db6c29aa5650691',
+  source_sha256: '90bf6a99ba3983615a59d6096a6fa9cd01e7e3278510c8a5000d491234735e45',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql197', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b',
+  // Code-derived: releaseSupersededIntendedHash('sql196', SQL 196's bytes, 'sql197', these bytes): SQL 196's intended
+  // state with aws_auto_payouts_claim as these bytes render it; re-derived by the tests. After SQL 197, SQL 196 counts
+  // as applied only while its table, policy and other four functions still match.
+  superseded_intended_sha256: Object.freeze({ sql196: '5c61ee6e1d54629d11fff8ed46a7115dec68a370b057a6ed8e05104ae306b419' }),
+  // The one function the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4879,6 +4909,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql194: AUTHORIZED_SQL194_REVIEW_FEES_LINK_DAYS_EMAIL_MESSAGE,
   sql195: AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN,
   sql196: AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS,
+  sql197: AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4895,7 +4926,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

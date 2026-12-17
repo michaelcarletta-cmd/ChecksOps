@@ -223,21 +223,27 @@ test('pin: SQL 196 staging-authorized from its read-live, code-derived, selectab
   }
   for (const absent of ['supersedes', 'runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
   assert.equal(pin.superseded_intended_sha256, undefined);
-  // Nothing supersedes, refuses after or depends on SQL 196.
+  // Only SQL 197 (the owner's 4-business-day fallback, 2026-12-17) supersedes SQL 196 and lists it as a predecessor;
+  // nothing refuses after it.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
-  // No other release migration creates, replaces, drops or re-grants a function, table or policy of this file.
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql197']);
+  // No other release migration creates, replaces, drops or re-grants a function, table or policy of this file, but SQL
+  // 197, which replaces the claim only.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
+    if (key === 'sql197') {
+      assert.deepEqual(touched, ['public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])']);
+      continue;
+    }
     assert.ok(!touched.some((identity) => IDENTITIES.includes(identity)), key);
     assert.doesNotMatch(JSON.stringify(other), /check_auto_payout|aws_auto_payout/, key);
   }
-  // Under aws/ and supabase/migrations only this file names the table or defines the functions.
+  // Under aws/ and supabase/migrations only this file and SQL 197 name the table or define the functions.
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const definers = sqlFiles.filter((file) => /check_auto_payout|aws_auto_payout/i.test(fs.readFileSync(path.join(ROOT, file), 'utf8')));
-  assert.deepEqual(definers, [pin.filename]);
+  assert.deepEqual(definers, [pin.filename, 'aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql']);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   // Production pin execute-authorized (owner-approved pin change of 2026-12-16) on the staging apply. Its pre-state is
