@@ -4,7 +4,7 @@
  * 2026-12-17: "$1.00 / $0.75 / $0.50" and "Add the database change (Recommended)".
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 198 included); this file covers what is new:
  *
- *   - the pin: staging-authorized (wave 90) from staging read-live run 50088234150, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); predecessor SQL 120,
+ *   - the pin: staging-authorized (wave 90) from staging read-live run 50088234150, code-derived, selectable, packed, in step with the applied and retired production pin; predecessor SQL 120,
  *     supersedes SQL 120 (its three send fee functions replaced in place), with superseded_intended_sha256.sql120 derived
  *     from the two files; SQL 120's own values unchanged;
  *   - the file and spec: SQL 120's three send fee functions with their signatures, results, attributes and ACL and new
@@ -146,7 +146,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 198 staging-authorized from its read-live, code-derived, selectable, packed, in step with the execute-authorized production pin (production pre-state recorded); predecessor SQL 120, supersedes SQL 120; the derived pre-state', () => {
+test('pin: SQL 198 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; predecessor SQL 120, supersedes SQL 120; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -181,7 +181,7 @@ test('pin: SQL 198 staging-authorized from its read-live, code-derived, selectab
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.ok(runbook.includes("**Status:** applied in staging (wave 90, 2026-12-17, apply run 50095621430); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `25c4bf44-13bb-469d-a0b6-1aa785986c19`, 2026-12-17) by the owner-approved pin change; not applied in production. The production apply waits for the production API rebuild carrying moov-send.mjs (PR #2528, Next Day legs write `'next_day'`), not live in production yet (step 0)."));
+  assert.ok(runbook.includes("**Status:** applied in staging (wave 90, 2026-12-17, apply run 50095621430); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `25c4bf44-13bb-469d-a0b6-1aa785986c19`, 2026-12-17) by the owner-approved pin change; applied to production (2026-12-17), after the production API rebuild carrying moov-send.mjs (PR #2528, Next Day legs write `'next_day'`) was live there (step 0); the production pin is retired (`execute: false`)."));
   assert.match(runbook, /must be deployed in an environment BEFORE this\nfile is applied there/);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
@@ -228,13 +228,14 @@ test('pin: SQL 198 staging-authorized from its read-live, code-derived, selectab
   // Production pin execute-authorized (owner-approved pin change of 2026-12-17) on the staging apply. Its pre-state is
   // production's own (read-only inspect SSM 25c4bf44): SQL 120's three send fee functions, the two columns absent, the
   // same as the staging pin's.
-  assert.equal(prod.execute, true);
-  assert.match(prod.authorization, /^Owner approved 2026-12-17 /);
+  // Then applied 2026-12-17 (the owner's "Apply SQL 197 and SQL 198 to production") and retired.
+  assert.equal(prod.execute, false);
+  assert.match(prod.authorization, /^Applied to production on 2026-12-17; execute is false again/);
+  assert.equal(prod.applied.result, 'applied');
   assert.equal(prod.expected_live_definition_sha256, prod.production_inspect.live_definition_sha256);
   assert.equal(prod.expected_live_definition_sha256, PRE);
   assert.equal(prod.expected_live_definition_sha256, pin.expected_live_definition_sha256);
   assert.notEqual(prod.expected_live_definition_sha256, pin.intended_replacement_sha256);
-  assert.equal(prod.applied, undefined);
   assert.equal(prod.production_inspect.status, 'recorded');
   assert.equal(prod.staging_acceptance.ok, true);
   assert.equal(prod.staging_acceptance.reference, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50095621430');

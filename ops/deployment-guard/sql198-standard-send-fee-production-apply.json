@@ -1,8 +1,8 @@
 {
   "id": "sql198-standard-send-fee-production-apply",
   "migration": "sql198",
-  "authorization": "Owner approved 2026-12-17 (the owner's words: \"Merge both when green and deploy to staging\", \"Yes\" to merging SQL 198's PR #2525 when green and putting it on staging after the buttons are live there and, approving the production inspect and this pin change, \"Start the production steps\", none of them the run-time words for a production apply run): production apply of SQL 198 after the staging apply below (production 98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae -> 69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id. The apply also waits for the production API rebuild carrying moov-send.mjs (PR #2528, the API that writes 'next_day' for a Next Day send), which is not live in production at this change (see order_note).",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-17; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 198 production pin change in the words recorded before (\"Merge both when green and deploy to staging\", \"Yes\" to merging SQL 198's PR #2525 when green and putting it on staging after the buttons are live there and, approving the production inspect and this pin change, \"Start the production steps\") on the staging apply run 50095621430 (98be0dcc -> 69b1d4c0); the change merged as #2540 (main 54d5b71d) and the one apply run recorded in applied (workstream prod-sql198-standard-send-fee-20261217, from main 54d5b71d, the merge of #2540) ran on the owner's message \"Apply SQL 197 and SQL 198 to production\", which was passed to it verbatim as the approval statement, after the production API rebuild carrying moov-send.mjs (PR #2528) was live in production (production rebuild apply run 50125628887, VERIFIED at 18:24:59Z). A first attempt in the same approval (one-shot run 785e4957-9cf8-49b5-9e6e-80a1b4971d6e) stopped at preflight with LEASE_HELD (SQL 197's lease) and wrote nothing. That approval covered that run only. The record-and-retire change was opened after the apply as step 5 of the runbook, under that go-ahead for the production path; the owner gave no separate words for it.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -64,5 +64,369 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50095621430",
     "basis": "Guarded staging SQL executor apply of sql198-standard-send-fee, run 50095621430 (2026-12-17, main 3dbc90b1, wave 90, staging pin PR #2534 merged to main as 3dbc90b1; pin commit 21afc67e), under the owner's \"Merge both when green and deploy to staging\" and \"Yes\" to merging SQL 198's PR #2525 when green and putting it on staging after the buttons are live there (staging rebuild run 50078838519, which carried PR #2528's API, so the staging API wrote 'next_day' for a Next Day send before this apply), on the executor deployed by run 50094372482 after executor inspect run 50093554047 (CodeSha256 tjIFtZtv3nVLXTu6tkKTPoMW0su/13mvxi+wxuG3PZM= before, 9sPTehax4EKy/GDsAaQOhAW4I82feH0JZ5AF8yXySnM= after), from the staging pre-state read by read-live run 50088234150 (98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae, already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql120: true }, event_type_checks 0): receipt result applied, before 98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae, after 69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b == intended. Read-live run 50096211104 (2026-12-17, main 3dbc90b1) then reported already_applied true, precondition_failures [], live 69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b. Staging's pre-state is production's (SQL 120's three send fee functions in place, the two columns absent; 98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql198-executor.test.mjs (through the executor) and aws/tests/sql198-standard-send-fee-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-17",
+    "result": "applied",
+    "source_commit": "54d5b71dd45943686fe8731644f369bfd1034a47",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-54d5b71dd45943686fe8731644f369bfd1034a47.tar.gz",
+      "sha256": "def961fcafd815f2a6e6a18878911fd17675a167520b3d82af07836c1cd70b89"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql198-standard-send-fee-20261217",
+    "one_use_id": "sql198-prod-ec41f767-3f0c-49cf-b1ac-82ace0343194",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Apply SQL 197 and SQL 198 to production",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql198; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {
+        "sql120": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "event_type_checks": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql120": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_send_speed_fee_type(text)",
+            "state": "different"
+          },
+          {
+            "name": "aws_send_speed_fee_cents(uuid, text)",
+            "state": "different"
+          },
+          {
+            "name": "aws_record_send_speed_fee()",
+            "state": "different"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "tenant_maintenance_payments.standard_count",
+            "state": "absent"
+          },
+          {
+            "name": "tenant_maintenance_payments.standard_usage_cents",
+            "state": "absent"
+          }
+        ],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_send_speed_fee_type(text)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_send_speed_fee_cents(uuid, text)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_record_send_speed_fee()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "check_billing_events",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "event_type_checks": 0
+        }
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 54d5b71dd45943686fe8731644f369bfd1034a47 (production-sql-one-shot a388ebfc-7d2e-4a26-a8f8-4ef7e201d603, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 54d5b71dd45943686fe8731644f369bfd1034a47 (production-sql-one-shot a388ebfc-7d2e-4a26-a8f8-4ef7e201d603, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 54d5b71dd45943686fe8731644f369bfd1034a47 (production-sql-one-shot a388ebfc-7d2e-4a26-a8f8-4ef7e201d603, node --test)"
+      }
+    },
+    "one_shot_run_id": "a388ebfc-7d2e-4a26-a8f8-4ef7e201d603",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql198_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql198",
+      "workstream": "prod-sql198-standard-send-fee-20261217",
+      "commit": "54d5b71dd45943686fe8731644f369bfd1034a47",
+      "sql_file": "aws/workflows/sql/198_standard_send_fee.sql",
+      "before_hash": "98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae",
+      "after_hash": "69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b",
+      "release_sql_inspect": {
+        "live_definition_sha256": "69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql120": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_send_speed_fee_type(text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_send_speed_fee_cents(uuid, text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_record_send_speed_fee()",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "tenant_maintenance_payments.standard_count",
+            "state": "intended"
+          },
+          {
+            "name": "tenant_maintenance_payments.standard_usage_cents",
+            "state": "intended"
+          }
+        ],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_send_speed_fee_type(text)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_send_speed_fee_cents(uuid, text)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_record_send_speed_fee()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "check_billing_events",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "event_type_checks": 0
+        }
+      },
+      "unrelated_catalog_sha256": "a3092f47c8a64feca1c459b5160350b662112f5938961abd8591280021702cd4",
+      "unrelated_catalog_counts": {
+        "relations": 944,
+        "columns": 3719,
+        "constraints": 2419,
+        "policies": 486,
+        "functions": 1450,
+        "indexes": 692,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 200,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50095621430",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {
+        "sql120": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "event_type_checks": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql120": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_send_speed_fee_type(text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_send_speed_fee_cents(uuid, text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_record_send_speed_fee()",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [
+          {
+            "name": "tenant_maintenance_payments.standard_count",
+            "state": "intended"
+          },
+          {
+            "name": "tenant_maintenance_payments.standard_usage_cents",
+            "state": "intended"
+          }
+        ],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_send_speed_fee_type(text)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_send_speed_fee_cents(uuid, text)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_record_send_speed_fee()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "check_billing_events",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "event_type_checks": 0
+        }
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 50127587586 (staged main 54d5b71dd45943686fe8731644f369bfd1034a47; TARBALL_SHA256 def961fcafd815f2a6e6a18878911fd17675a167520b3d82af07836c1cd70b89, checked by sha256sum -c on the runner before the command (the apply's stdout shows OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "ea96b4a958d05f46a720362bfa11e32aca5c0db6e8fbeb88f3004e34da5990d1",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "e5c9bb8e-56b3-408d-b607-a8d4835cf50f",
+    "apply_ssm_command_id": "f51504b5-fc59-47f8-aedb-1d94a811c8a0",
+    "first_attempt_ssm_command_id": "e5c9bb8e-56b3-408d-b607-a8d4835cf50f",
+    "manifest_sha256": "968665f7c6717e3dab9f67a8f6ebba57c1423754f3e25dd0ba4baead90f4bf79",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 b1adad4c3310ba37f320ebac58a0144bc02e973bb17e5d33c8061ed843a804d9 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. The apply command (SSM f51504b5-fc59-47f8-aedb-1d94a811c8a0, AWS-RunShellScript, Success, 2026-12-17T18:52:53.792Z to 18:53:05.792Z, EXIT=0, one-shot top-level ok true, errors [], manifest_deleted true) printed sha256sum -c \"OK\", SOURCE_COMMIT 54d5b71dd45943686fe8731644f369bfd1034a47 and EXIT=0, then the one-shot's whole output (stdout and stderr) gzip-compressed and base64-encoded, so that the SSM output's 24,000-character limit could not cut it; decoded, it is 24608 bytes of JSON, sha256 4df981d50fd78bdbf9d680d6ea42b233f608b42218e74e663485e11cf628645f, and details.applied is taken from it. The apply's own inspect step read live 98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae (live_matches_expected true, precondition_failures []) immediately before it. First attempt: the earlier SSM command e5c9bb8e-56b3-408d-b607-a8d4835cf50f (18:36:30.753Z to 18:37:02.753Z) ran SQL 197's inspect and apply first, then SQL 198's one-shot --phase inspect (exit 0; its output is lost, because that command's stdout was cut at 24,000 characters inside SQL 197's output) and SQL 198's --phase apply, one-shot run 785e4957-9cf8-49b5-9e6e-80a1b4971d6e, which stopped at preflight with LEASE_HELD (the lease of prod-sql197-auto-payout-fallback-20261217, acquired 18:36:48.755Z, expiry 18:51:48.755Z): its pre_apply_inspect read live 98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae (live_matches_expected true, already_applied false, precondition_failures []), no receipt was issued and nothing was written, its manifest was deleted, and its one_use_id sql198-prod-6a1dfa63-04d4-48fd-8232-295627207b0b was not used (that run's JSON is in the command's stderr). The apply recorded here ran after that lease expired, with a new one_use_id. Both commands ran from transfer run 50127587586 (main 54d5b71d, the merge of the pin PR #2540) on the runner, which was started for them (StartInstances 18:35:27Z, SSM Online 18:36:14Z) and stopped afterwards (StopInstances 18:53:13Z, read as stopped at 18:53:35Z). The approval statement \"Apply SQL 197 and SQL 198 to production\" is the owner's message of 2026-12-17, passed verbatim (--approval-scope sql198). Order: the production API rebuild carrying moov-send.mjs (PR #2528, the API that writes 'next_day' for a Next Day send) was live before this apply (production rebuild apply run 50125628887, VERIFIED at 18:24:59Z; this apply ran at 18:52:53Z). The apply replaced SQL 120's three send fee functions in place and added tenant_maintenance_payments.standard_count and standard_usage_cents; the file writes no row. From this apply on, a Standard send is billed the Standard fee (moov_standard, 50 cents) by these functions. Production acceptance: not reported by the owner when this was recorded. Not verified by this record: any send or invoice billed since the apply."
+  },
+  "production_evidence": {
+    "2026-12-17 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql198-standard-send-fee-20261217, main 54d5b71d (tarball def961fc…, transfer run 50127587586, migration source ea96b4a9… == pin), owner-approved run (approval statement \"Apply SQL 197 and SQL 198 to production\"), after the production API rebuild carrying moov-send.mjs was live (rebuild apply run 50125628887, VERIFIED 18:24:59Z). First attempt in SSM e5c9bb8e-56b3-408d-b607-a8d4835cf50f: --phase inspect (exit 0, output lost to that command's 24,000-character cut), then --phase apply run 785e4957-9cf8-49b5-9e6e-80a1b4971d6e stopped at preflight with LEASE_HELD (SQL 197's lease until 18:51:48.755Z; its inspect read live 98be0dcc…, precondition_failures []), nothing written. Apply SSM f51504b5-fc59-47f8-aedb-1d94a811c8a0 (Success, 18:52:53Z to 18:53:05Z), run_id a388ebfc-7d2e-4a26-a8f8-4ef7e201d603, one_use_id sql198-prod-ec41f767-3f0c-49cf-b1ac-82ace0343194: all 11 steps ok, its inspect step read live 98be0dcc… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 98be0dcc… -> 69b1d4c0…, result applied; post-apply inspect already_applied true, precondition_failures [], the three send fee functions intended (EXECUTE the owner only) and tenant_maintenance_payments.standard_count and standard_usage_cents intended, unrelated catalog a3092f47…. The whole output (24608 bytes, sha256 4df981d5…) was returned gzip+base64 in the command's stdout. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
