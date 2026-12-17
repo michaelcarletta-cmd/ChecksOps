@@ -72,4 +72,16 @@ secret until the API change is deployed to staging.
 After applying, tell Claude: a read-only check re-reads the policy and CloudTrail `PutRolePolicy`, and a record PR adds
 the result here.
 
-**Status:** planned, not applied.
+**Applied (2026-12-17), by the owner as `michael-admin`.**
+
+- Staging: CloudTrail `PutRolePolicy` for `ProcoreStagingSecrets` on `checksops-staging-ApiFunctionRole-7E7XRyLe3nyi`,
+  2026-12-17T17:40:45Z, event `3e1c270a-d51e-4ff1-a7a9-73b1eb096d84`, user `michael-admin`, no error. A read-only
+  `GetRolePolicy` afterwards (2026-12-17T17:41Z) equalled `staging-after.json`. The role now has 16 inline policies: the 15
+  in `staging-before-2026-12-17.json` plus `ProcoreStagingSecrets`. `SimulatePrincipalPolicy`: `GetSecretValue` `allowed`
+  on `checksops/staging/providers/procore-sandbox-F9tY5o` (Create, Describe, Put and Delete `implicitDeny`);
+  `CreateSecret`, `GetSecretValue` and `PutSecretValue` `allowed` on `checksops/staging/procore-tenant/<id>` (Describe and
+  Delete `implicitDeny`); all five `implicitDeny` on `checksops/production/procore-tenant/<id>`.
+
+No company secret exists yet and nothing reads one: the API change (#2537) is merged but not deployed to staging.
+
+**Status:** applied in staging (2026-12-17).
