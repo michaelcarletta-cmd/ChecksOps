@@ -4815,8 +4815,9 @@ export const AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK = Object.freeze(
 // attributes and grant, EXECUTE for the owner only): 'standard' becomes moov_standard at a flat 50 cents, next-day and
 // same-day unchanged, and a recipient's existing fee is found whatever its send fee type; two columns on
 // tenant_maintenance_payments, standard_count and standard_usage_cents. Predecessor SQL 120; supersedes SQL 120
-// (release-sql-specs.mjs). The API that writes 'next_day' for a Next Day send must be live first. Pending until a
-// reviewed pin change records a staging read-live (ops/production-sql-198-apply.md).
+// (release-sql-specs.mjs). The API that writes 'next_day' for a Next Day send must be live first. Staging apply
+// authorized (wave 90) from staging read-live run 50088234150: SQL 120's three send fee functions in place, the two
+// columns absent, equal to the derived pre-state (ops/production-sql-198-apply.md).
 export const AUTHORIZED_SQL198_STANDARD_SEND_FEE = Object.freeze({
   key: 'sql198',
   filename: 'aws/workflows/sql/198_standard_send_fee.sql',
@@ -4824,9 +4825,13 @@ export const AUTHORIZED_SQL198_STANDARD_SEND_FEE = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '21afc67e76d422b35c0aa7b70fbddff53c45132a',
   source_sha256: 'ea96b4a958d05f46a720362bfa11e32aca5c0db6e8fbeb88f3004e34da5990d1',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-17: staging apply (wave 90) from staging read-live run 50088234150',
+  execute: true,
+  // Staging read-live run 50088234150 (main 04270463, executor deploy run 50087074874 after inspect run 50086188708):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql120: true },
+  // event_type_checks 0. Equal to the derived pre-state, releaseStateHash('sql198', { functions: SQL 120's three send
+  // fee functions }) (SQL 120's functions in place, as applied; the two columns absent).
+  expected_live_definition_sha256: '98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae',
   // Code-derived: releaseIntendedHash('sql198', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b',
   // Code-derived: releaseSupersededIntendedHash('sql120', SQL 120's bytes, 'sql198', these bytes): SQL 120's intended

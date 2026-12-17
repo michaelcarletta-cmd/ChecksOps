@@ -4,7 +4,7 @@
  * 2026-12-17: "$1.00 / $0.75 / $0.50" and "Add the database change (Recommended)".
  * release-sql90-97-executor.test.mjs runs what every release key shares (SQL 198 included); this file covers what is new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 120,
+ *   - the pin: staging-authorized (wave 90) from staging read-live run 50088234150, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 120,
  *     supersedes SQL 120 (its three send fee functions replaced in place), with superseded_intended_sha256.sql120 derived
  *     from the two files; SQL 120's own values unchanged;
  *   - the file and spec: SQL 120's three send fee functions with their signatures, results, attributes and ACL and new
@@ -12,9 +12,9 @@
  *     two invoice columns, the event_type CHECK step not modelled (no_event_type_check); the expected pre-state derived
  *     from SQL 120's bytes;
  *   - on PostgreSQL 16 (SQL 120 applied as the owner): without SQL 120 the prerequisites and the predecessor refuse; the
- *     pre-state read back as derived; the committed pending pin and drift cannot apply; a CHECK on event_type refuses;
- *     one apply through the executor reaches the intended fingerprint, then is refused; SQL 120 still reads applied, now
- *     through SQL 198, and only while its other objects match; a re-run of SQL 198's bytes keeps the fingerprint.
+ *     pre-state read back as derived; the committed pin executable on it; a pending pin and drift cannot apply; a CHECK on
+ *     event_type refuses; one apply through the executor reaches the intended fingerprint, then is refused; SQL 120 still
+ *     reads applied, now through SQL 198, and only while its other objects match; a re-run of SQL 198's bytes keeps the fingerprint.
  * The behavior is aws/tests/sql198-standard-send-fee-pg.test.mjs.
  */
 import assert from 'node:assert/strict';
@@ -146,7 +146,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 198 pending, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 120, supersedes SQL 120; the derived pre-state', () => {
+test('pin: SQL 198 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 120, supersedes SQL 120; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -157,11 +157,13 @@ test('pin: SQL 198 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql198-standard-send-fee');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending: no staging read-live recorded yet.
+  // Staging apply authorized (owner approved 2026-12-17) from staging read-live run 50088234150: already_applied false,
+  // precondition_failures []. It read the derived pre-state (SQL 120's three send fee functions in place).
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-17: staging apply (wave 90) from staging read-live run 50088234150');
+  assert.equal(pin.expected_live_definition_sha256, PRE);
+  assert.equal(pin.expected_live_definition_sha256, '98be0dcc5c329964c575887f46071744c578514e45b8a3991d580ea48b3334ae');
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(PRE, pin.intended_replacement_sha256);
   assert.notEqual(PRE, releaseStateHash(KEY, {}), 'the pre-state is SQL 120\'s three functions, not an absent one');
@@ -179,7 +181,7 @@ test('pin: SQL 198 pending, code-derived, selectable, packed, in step with the p
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.ok(runbook.includes('**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).'));
+  assert.ok(runbook.includes('**Status:** staging pin execute-authorized (wave 90); not applied anywhere. The production pin is pending.'));
   assert.match(runbook, /must be deployed in an environment BEFORE this\nfile is applied there/);
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
@@ -350,7 +352,7 @@ test('reviewed file and spec: SQL 120\'s three send fee functions with new bodie
     ['added_columns_absent_or_intended']);
 });
 
-test('PostgreSQL 16: SQL 198 through the executor: SQL 120 required, the pre-state as derived, the pending pin, drift and a CHECK on event_type cannot apply, one apply on the intended fingerprint, then refused; SQL 120 reads applied through SQL 198 while its other objects match; a re-run of SQL 198 keeps the fingerprint', { timeout: 600000 }, async (t) => {
+test('PostgreSQL 16: SQL 198 through the executor: SQL 120 required, the pre-state as derived, the committed pin executable, a pending pin, drift and a CHECK on event_type cannot apply, one apply on the intended fingerprint, then refused; SQL 120 reads applied through SQL 198 while its other objects match; a re-run of SQL 198 keeps the fingerprint', { timeout: 600000 }, async (t) => {
   const reason = pgSkipReason();
   if (reason) {
     t.skip(reason);
@@ -411,8 +413,10 @@ test('PostgreSQL 16: SQL 198 through the executor: SQL 120 required, the pre-sta
     assert.equal(r.already_applied, false);
     assert.equal(r.live_definition_sha256, PRE, 'the live pre-state equals the one derived from SQL 120\'s bytes');
     assert.equal(await bodyOf(TYPE), old.aws_send_speed_fee_type.prosrc);
-    // The committed staging pin is pending: it cannot apply, even on exactly this pre-state.
-    assert.equal(r.pin_executable, false);
+    // The committed staging pin is staging-authorized on this state: executable, preconditions met.
+    assert.equal(r.pin_executable, true);
+    assert.equal(r.apply_preconditions_met, true);
+    // A pending pin cannot apply, even on exactly this pre-state (pend a copy of the committed pin).
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: PRE });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).ok, false);
     assert.equal(await bodyOf(TYPE), old.aws_send_speed_fee_type.prosrc);
