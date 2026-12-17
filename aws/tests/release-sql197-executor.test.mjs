@@ -5,16 +5,17 @@
  * owner chose "Automatic after X days", with X "4 business days". release-sql90-97-executor.test.mjs runs what every
  * release key shares (SQL 197 included); this file covers what is new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 196,
+ *   - the pin: staging-authorized (wave 89) from staging read-live run 50065737773, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 196,
  *     supersedes SQL 196 (its aws_auto_payouts_claim replaced in place), with superseded_intended_sha256.sql196 derived
  *     from the two files; SQL 196's own values unchanged;
  *   - the file and spec: the claim with SQL 196's signature, result, attributes and ACL and a body that differs from SQL
  *     196's only in the deposit condition and the fallback's audit row; the expected pre-state derived from SQL 196's
  *     bytes;
  *   - on PostgreSQL 16 (SQL 97, SQL 106 and SQL 196 applied as the owner): without SQL 196 the prerequisites and the
- *     predecessor refuse; the pre-state read back as derived; the committed pending pin and drift cannot apply; one apply
- *     through the executor reaches the intended fingerprint, then is refused; SQL 196 still reads applied, now through
- *     SQL 197, and only while its other objects match; a re-run of SQL 197's bytes keeps the fingerprint.
+ *     predecessor refuse; the pre-state read back as derived; the committed pin executable on it; a pending pin and drift
+ *     cannot apply; one apply through the executor reaches the intended fingerprint, then is refused; SQL 196 still reads
+ *     applied, now through SQL 197, and only while its other objects match; a re-run of SQL 197's bytes keeps the
+ *     fingerprint.
  * The behavior is aws/tests/sql197-auto-payout-deposit-age-fallback-pg.test.mjs.
  */
 import assert from 'node:assert/strict';
@@ -181,7 +182,7 @@ function claimOutside(prosrc) {
   return `${prosrc.slice(0, forAt)}<query>${prosrc.slice(orderAt, start)}<claimed audit>${prosrc.slice(end)}`;
 }
 
-test('pin: SQL 197 pending, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 196, supersedes SQL 196; the derived pre-state', () => {
+test('pin: SQL 197 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; predecessor SQL 196, supersedes SQL 196; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -192,11 +193,13 @@ test('pin: SQL 197 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql197-auto-payout-deposit-age-fallback');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
-  // Pending: no staging read-live recorded yet.
+  // Staging apply authorized (owner approved 2026-12-17) from staging read-live run 50065737773: already_applied false,
+  // precondition_failures []. It read the derived pre-state (SQL 196's claim in place).
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-17: staging apply (wave 89) from staging read-live run 50065737773');
+  assert.equal(pin.expected_live_definition_sha256, PRE);
+  assert.equal(pin.expected_live_definition_sha256, '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa');
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(PRE, pin.intended_replacement_sha256);
   assert.notEqual(PRE, releaseStateHash(KEY, {}), 'the pre-state is SQL 196\'s claim, not an absent one');
@@ -214,7 +217,7 @@ test('pin: SQL 197 pending, code-derived, selectable, packed, in step with the p
   }
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, PRE_STATE)}\n\`\`\``));
-  assert.ok(runbook.includes('**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).'));
+  assert.ok(runbook.includes('**Status:** staging pin execute-authorized (wave 89); not applied anywhere. The production pin is pending.'));
   assert.ok(runbook.includes('**No holiday calendar**'));
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
@@ -397,7 +400,7 @@ test('reviewed file and spec: SQL 196\'s claim with a new body that differs only
   assert.deepEqual(pre(fnRow({ result: 'SETOF record' })), ['function_results_match']);
 });
 
-test('PostgreSQL 16: SQL 197 through the executor: SQL 196 required, the pre-state as derived, the pending pin and drift cannot apply, one apply on the intended fingerprint, then refused; SQL 196 reads applied through SQL 197 while its other objects match; a re-run of SQL 197 keeps the fingerprint', { timeout: 600000 }, async (t) => {
+test('PostgreSQL 16: SQL 197 through the executor: SQL 196 required, the pre-state as derived, the committed pin executable, a pending pin and drift cannot apply, one apply on the intended fingerprint, then refused; SQL 196 reads applied through SQL 197 while its other objects match; a re-run of SQL 197 keeps the fingerprint', { timeout: 600000 }, async (t) => {
   const reason = pgSkipReason();
   if (reason) {
     t.skip(reason);
@@ -463,8 +466,10 @@ test('PostgreSQL 16: SQL 197 through the executor: SQL 196 required, the pre-sta
     assert.equal(r.already_applied, false);
     assert.equal(r.live_definition_sha256, PRE, 'the live pre-state equals the one derived from SQL 196\'s bytes');
     assert.equal(await bodyOf(CLAIM), old.aws_auto_payouts_claim.prosrc);
-    // The committed staging pin is pending: it cannot apply, even on exactly this pre-state.
-    assert.equal(r.pin_executable, false);
+    // The committed staging pin is staging-authorized on this state: executable, preconditions met.
+    assert.equal(r.pin_executable, true);
+    assert.equal(r.apply_preconditions_met, true);
+    // A pending pin cannot apply, even on exactly this pre-state (pend a copy of the committed pin).
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: PRE });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).ok, false);
     assert.equal(await bodyOf(CLAIM), old.aws_auto_payouts_claim.prosrc);
