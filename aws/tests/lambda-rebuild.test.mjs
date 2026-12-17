@@ -421,6 +421,31 @@ const autoDepositJobSuperseded = (name) => {
 // main's are this plan's; null for the ADD, which main did not have); procoreRowPre reads such a row as it stood before that
 // plan (on the applied record, accepting and expecting those bytes; the ADD row did not exist). It was the newest layer until
 // the wallet top-up robot plan (read back first, through it): walletSpeedsBefore and walletSpeedsRowPre apply it.
+// Procore side panel API (2026-12-17, planning only, owner "start the API step for the side panel"): procore.mjs REPLACEs
+// the bytes the Procore connection API plan's ADD row accepted (334ac722, which the nineteenth production section put live),
+// so that row becomes a REPLACE. No rebuild section lists the new bytes; the sections keep the hashes they recorded as
+// evidence. procorePanelBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's);
+// procorePanelRowPre reads such a row as it stood before that plan (the ADD row it replaced). It is the newest layer, so it
+// is read back first: walletTopupBefore and walletTopupRowPre apply it.
+const PROCORE_PANEL_MANIFEST = 'aws/tests/fixtures/production-procore-panel-api-manifest-2026-12-17.json';
+const PROCORE_PANEL = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PROCORE_PANEL_MANIFEST), 'utf8'));
+const procorePanelBefore = (name, onMain) => {
+  const entry = PROCORE_PANEL.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Procore side panel API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const procorePanelRowPre = (row) => {
+  if (!row || row.manifest !== PROCORE_PANEL_MANIFEST) return row;
+  const found = Object.entries(PROCORE_PANEL.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a Procore side panel API row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.operation, 'add', name);
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, manifest: entry.previous_manifest };
+};
 // Wallet top-up robot (2026-12-17, planning only, owner "Build Part 2"): wallet-topup-settings.mjs is a new ADD row;
 // app-services.mjs REPLACEs the same live bytes the Procore connection API plan's row expected (29f7b8d9), superseding that
 // plan's bytes (10804f9c), which no section or overlay applied; auth-financial-totp.mjs REPLACEs the bytes the sixteenth
@@ -432,7 +457,8 @@ const autoDepositJobSuperseded = (name) => {
 // index.mjs read-back chain, applies it first. walletTopupBefore is an overlay member's bytes before that plan (the superseded plan's accepted bytes, else its
 // live_sha256, when main's are this plan's; null for the ADD, which main did not have); walletTopupRowPre reads such a row as
 // it stood before that plan (the superseded plan's row, else the row its previous manifest records; the ADD row did not
-// exist). It is the newest layer, so it is read back first: procoreBefore and procoreRowPre apply it.
+// exist). It was the newest layer until the Procore side panel API plan (read back first, through it): procoreBefore and
+// procoreRowPre apply it.
 const WALLET_TOPUP_MANIFEST = 'aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json';
 const WALLET_TOPUP = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, WALLET_TOPUP_MANIFEST), 'utf8'));
 const WALLET_TOPUP_ROUTE_MANIFEST = 'aws/tests/fixtures/wallet-topup-route-manifest-2026-12-17.json';
@@ -441,7 +467,9 @@ const walletTopupSuperseded = (name) => {
   const entry = WALLET_TOPUP.members[name];
   return entry?.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
-const walletTopupBefore = (name, onMain) => {
+const walletTopupBefore = (name, onMain0) => {
+  // (The Procore side panel API plan, which came later, is read back first.)
+  const onMain = procorePanelBefore(name, onMain0);
   const entry = WALLET_TOPUP.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the wallet top-up robot plan's accepted bytes`);
@@ -449,7 +477,9 @@ const walletTopupBefore = (name, onMain) => {
   assert.equal(entry.operation, 'replace', name);
   return walletTopupSuperseded(name)?.accepted_sha256 ?? entry.live_sha256;
 };
-const walletTopupRowPre = (row) => {
+const walletTopupRowPre = (row0) => {
+  // (The Procore side panel API plan, which came later, is read back first.)
+  const row = procorePanelRowPre(row0);
   if (!row || row.manifest !== WALLET_TOPUP_MANIFEST) return row;
   const found = Object.entries(WALLET_TOPUP.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
   assert.ok(found, 'a wallet top-up robot row names its manifest entry');
@@ -3607,13 +3637,14 @@ test('the staging plan section accepts inspect run 50114434679 and records apply
   assert.equal(routerRow.expected_live_sha256, member.live_sha256);
   assert.equal(routerRow.manifest, PROCORE_MANIFEST);
   // The ADD: main's bytes and the Procore connection plan's; main did not have the file before that plan.
-  assert.equal(section.added[ADDED], mainBytes(ADDED));
+  // (The Procore side panel API plan, which came later, moved procore.mjs on: main's bytes before it, and its row before it.)
+  assert.equal(section.added[ADDED], procorePanelBefore(ADDED, mainBytes(ADDED)));
   assert.equal(PROCORE.members[ADDED].operation, 'add');
   assert.equal(PROCORE.members[ADDED].accepted_sha256, section.added[ADDED]);
   assert.equal(procoreBefore(ADDED, mainBytes(ADDED)), null);
-  assert.equal(overlayPlan.members[ADDED].operation, 'add');
-  assert.equal(overlayPlan.members[ADDED].accepted_sha256, section.added[ADDED]);
-  assert.equal(overlayPlan.members[ADDED].manifest, PROCORE_MANIFEST);
+  assert.equal(procorePanelRowPre(overlayPlan.members[ADDED]).operation, 'add');
+  assert.equal(procorePanelRowPre(overlayPlan.members[ADDED]).accepted_sha256, section.added[ADDED]);
+  assert.equal(procorePanelRowPre(overlayPlan.members[ADDED]).manifest, PROCORE_MANIFEST);
   assert.ok(overlayPlan.order.indexOf(ADDED) >= 0 && overlayPlan.order.indexOf(ADDED) < overlayPlan.order.indexOf(ROUTER));
   // No earlier rebuild section, in either environment, lists the new bytes or the new file. The nineteenth production section
   // (inspect 50119923177, which names this apply as its staging acceptance) lists the same member and addition, from the same
@@ -7286,12 +7317,13 @@ test('the production plan section accepts inspect run 50119923177 and records ap
   }
   // The ADD: main's bytes, the thirty-second staging section's, the Procore connection manifest's and the overlay ADD row's;
   // main did not have the file before that plan, and no earlier section in either environment lists it.
-  assert.equal(section.added[ADDED], mainBytes(ADDED));
+  // (The Procore side panel API plan, which came later, moved procore.mjs on: main's bytes before it, and its row before it.)
+  assert.equal(section.added[ADDED], procorePanelBefore(ADDED, mainBytes(ADDED)));
   assert.equal(section.added[ADDED], staging.added[ADDED]);
   assert.equal(walletSpeedsBefore(ADDED, mainBytes(ADDED)), null);
   assert.equal(PROCORE.members[ADDED].accepted_sha256, section.added[ADDED]);
-  assert.equal(overlay.members[ADDED].operation, 'add');
-  assert.equal(overlay.members[ADDED].accepted_sha256, section.added[ADDED]);
+  assert.equal(procorePanelRowPre(overlay.members[ADDED]).operation, 'add');
+  assert.equal(procorePanelRowPre(overlay.members[ADDED]).accepted_sha256, section.added[ADDED]);
   for (const other of [...staging.history, ...production.history]) {
     assert.equal(other.members?.[ADDED], undefined);
     assert.equal(other.added?.[ADDED], undefined);
