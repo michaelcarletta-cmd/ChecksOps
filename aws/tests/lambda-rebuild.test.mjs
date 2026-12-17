@@ -7103,7 +7103,7 @@ test('the production history keeps the eighteenth section (inspect 49966420626, 
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-test('the production plan section accepts inspect run 50119923177: the wallet-aware payout speeds and Procore connection rebuild (4 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50118593579 verified', () => {
+test('the production plan section accepts inspect run 50119923177 and records apply 50125628887: the wallet-aware payout speeds and Procore connection rebuild (4 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50118593579 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const eighteenth = production.history[17];
@@ -7115,9 +7115,29 @@ test('the production plan section accepts inspect run 50119923177: the wallet-aw
   const EMAIL = 'tenant-fee-invoice-email.mjs';
   const ADDED = 'procore.mjs';
   const NAMES = [ROUTER, SEND, ENGINE, EMAIL];
-  // Accepted, not applied: the owner has not given "DEPLOY FULL API PACKAGE TO PRODUCTION" for this rebuild yet.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-17 (run 50125628887, job 154559086225) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the
+  // staging reference the section names.
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50125628887');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50125628887');
+  assert.equal(production.applied.main_commit, '2aa6d914e2d29613bab517878b4aacb856200d1d');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'T8SAbC/eMmAchWcpj69wlNqTL4omJDSKVvLP/jejv2E=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (e296bec0...).
+  assert.equal(production.applied.revision_id_after, 'e60112f9-5c3f-46b9-aa74-5a8d3405d4c7');
+  assert.equal(production.applied.applied_at, '2026-12-17T18:24:59.294Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package staging runs.
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2546', '2aa6d914', '44ae6db8', '#2544', '154559086225', 'github-production-rebuild-50125628887', '73b1f1614f0d8a5cd903370c4c850fdf99737ca6ff56e3f82eba3ecdf5914de9', 'e296bec0-db0e-42e8-b146-b33a7aa3ffc6', '445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae', 'same 61 variable names', '6808 members', 'answered 200 ok for /health and /db-health', 'SQL 198', 'own owner-approved guarded step', '5859fc13', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assertEighteenthProductionApplied(raw);
   assert.equal(production.history.length, 18);
