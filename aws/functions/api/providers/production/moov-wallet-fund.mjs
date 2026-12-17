@@ -215,21 +215,29 @@ const publicTransfer = (row) => (row ? {
   submitted_at: row.submitted_at,
 } : null);
 
-async function fundProductionWallet({ client, mapping, claims, ctx, body, fetchImpl }) {
+async function fundProductionWallet({ client, mapping, claims, ctx, body, fetchImpl, automation = null }) {
   const tenantId = ctx.tenantId;
-  const walletType = body.wallet_type || 'operating';
+  // The wallet top-up job: the amount, the key and the authorization come from SQL 199's claimed pull, never the body.
+  const authority = automation == null
+    ? null
+    : await loadWalletTopupAuthority(client, { automation, userId: mapping.application_user_id, tenantId });
+  if (authority && !authority.ok) {
+    return fail(authority.error, 403, { message: 'This wallet top-up is not authorized. Nothing was sent.' });
+  }
+  const walletType = authority ? 'operating' : (body.wallet_type || 'operating');
   if (!['operating', 'trust'].includes(walletType)) return fail("wallet_type must be 'operating' or 'trust'", 400);
-  const amount = parseFundAmountCents(body.amount_cents);
+  const amount = authority ? authority.amountCents : parseFundAmountCents(body.amount_cents);
   if (amount === null) return fail('Amount must be a whole number of cents greater than zero.', 400);
-  const clickKey = String(body.idempotency_key || '').trim();
+  const clickKey = authority ? authority.pullId : String(body.idempotency_key || '').trim();
   if (!isUuid(clickKey)) return fail('idempotency_key is required', 400);
   const key = `${WALLET_FUND_KEY_PREFIX}${clickKey.toLowerCase()}`;
 
-  // Two-factor once per login.
-  const loginSession = loginSessionBinding(claims);
-  const stepUp = await loadSessionFundStepUp(client, {
-    userId: mapping.application_user_id, tenantId, loginSession,
-  });
+  // Two-factor once per login; for the job, the code the member entered when they turned the robot on.
+  const stepUp = authority
+    ? { id: authority.stepupLogId }
+    : await loadSessionFundStepUp(client, {
+      userId: mapping.application_user_id, tenantId, loginSession: loginSessionBinding(claims),
+    });
   if (!stepUp) {
     return fail('totp_required', 401, {
       actionKey: WALLET_FUND_TOTP_ACTION,
@@ -309,13 +317,14 @@ async function fundProductionWallet({ client, mapping, claims, ctx, body, fetchI
          RETURNING *`,
         [
           tenantId, ENVIRONMENT, key, amount,
-          String(body.description || 'Balance funding').slice(0, 128),
+          authority ? `Wallet top-up (${authority.kind})` : String(body.description || 'Balance funding').slice(0, 128),
           account.provider_account_id, sourceLocal, wallet.id,
           JSON.stringify({
             checksops_kind: 'wallet_funding',
             source_moov_payment_method_id: sourceMethodId,
             destination_moov_payment_method_id: wallet.provider_payment_method_id,
             stepup_id: stepUp.id,
+            ...(authority ? { wallet_topup_pull_id: authority.pullId, wallet_topup_kind: authority.kind } : {}),
           }),
           mapping.application_user_id,
         ],
@@ -426,6 +435,139 @@ async function fundProductionWallet({ client, mapping, claims, ctx, body, fetchI
     liveProviderCalled: true,
     message: 'Funding started. Bank transfers usually take 1–3 business days before the money can be spent.',
   });
+}
+
+/**
+ * The wallet top-up job (wallet-topup.mjs, SQL 199). It has no one signed in, so it cannot hold the fresh wallet.fund
+ * step-up a funding click needs. What stands in for it is SQL 199's own record: the pull row the job's claim wrote
+ * ('claimed', this company, acted_as = this user), made under the company's robot that this user turned on with a
+ * server-written wallet.topup_authorize code, and that robot still on. The job passes { kind, tenantId, pullId } as a
+ * handler argument; it is never read from a request body, the token's claims or deps, and no HTTP route passes it.
+ * The pull's id is the transfer's idempotency key (wallet-fund:<pull id>), so running it again never sends twice.
+ */
+export const WALLET_TOPUP_AUTOMATION_KIND = 'wallet_topup';
+/** financial_stepup_log.action_key of the code that turned a company's top-up robot on (SQL 199's setter). */
+export const WALLET_TOPUP_TOTP_ACTION = 'wallet.topup_authorize';
+
+export const isWalletTopupAutomation = (automation) => (
+  automation !== null && typeof automation === 'object' && !Array.isArray(automation)
+  && automation.kind === WALLET_TOPUP_AUTOMATION_KIND
+  && isUuid(String(automation.tenantId || '')) && isUuid(String(automation.pullId || ''))
+);
+
+export const WALLET_TOPUP_AUTHORITY_SQL = `SELECT p.id::text AS pull_id, p.tenant_id::text AS tenant_id, p.kind, p.status,
+        p.amount_cents, p.acted_as::text AS acted_as, p.stepup_log_id::text AS stepup_log_id,
+        (CASE p.kind WHEN 'daily' THEN w.daily_enabled AND w.daily_enabled_by = p.acted_as
+                     ELSE w.early_enabled AND w.early_enabled_by = p.acted_as END) AS robot_on,
+        EXISTS (
+          SELECT 1 FROM public.financial_stepup_log s
+           WHERE s.id = p.stepup_log_id
+             AND s.user_id = p.acted_as
+             AND s.tenant_id = p.tenant_id
+             AND s.action_key = $2
+             AND s.succeeded IS TRUE
+             AND s.factor_type = 'totp'
+             AND (s.metadata->>'source') = 'app_financial_totp'
+        ) AS stepup_ok
+   FROM public.wallet_topup_pulls p
+   LEFT JOIN public.tenant_wallet_topup w ON w.tenant_id = p.tenant_id
+  WHERE p.id = $1::uuid`;
+
+/**
+ * What stands in for the caller's fresh step-up when the top-up job funds: the pull is 'claimed' in this company for
+ * this user, its robot is still on and was turned on by this user, and its step-up row is that user's server-written
+ * wallet.topup_authorize code. Anything else, an unknown automation included, is refused.
+ */
+export async function loadWalletTopupAuthority(client, { automation, userId, tenantId } = {}) {
+  if (!isWalletTopupAutomation(automation)) return { ok: false, error: 'automation_unsupported' };
+  const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  const row = (await client.query(WALLET_TOPUP_AUTHORITY_SQL, [automation.pullId, WALLET_TOPUP_TOTP_ACTION])).rows[0];
+  if (!row || row.status !== 'claimed' || !same(row.pull_id, automation.pullId)
+    || !same(row.tenant_id, automation.tenantId) || !same(row.tenant_id, tenantId)) {
+    return { ok: false, error: 'wallet_topup_not_claimed' };
+  }
+  if (!userId || !same(row.acted_as, userId)) return { ok: false, error: 'wallet_topup_authorizer_mismatch' };
+  if (row.robot_on !== true) return { ok: false, error: 'wallet_topup_robot_off' };
+  if (row.stepup_ok !== true || !row.stepup_log_id) return { ok: false, error: 'wallet_topup_stepup_missing' };
+  const amountCents = parseFundAmountCents(row.amount_cents == null ? null : String(row.amount_cents));
+  if (amountCents === null) return { ok: false, error: 'wallet_topup_amount_invalid' };
+  return { ok: true, pullId: String(row.pull_id).toLowerCase(), kind: row.kind, amountCents, stepupLogId: row.stepup_log_id };
+}
+
+/**
+ * The wallet top-up job's funding of one claimed pull, acting as the member who turned the robot on, in the
+ * transaction the job opened (it sets request.app_user_id). Production: the same code as the funding click. Sandbox
+ * (staging): the parity funding (providers/parity/moov-money.mjs walletFund), after the same authority check, with the
+ * pull's key.
+ */
+export async function handleWalletTopupMoovFund({ client, mapping, environment, automation, deps = {} } = {}) {
+  if (!isWalletTopupAutomation(automation) || !client || !mapping?.application_user_id
+    || !['production', 'sandbox'].includes(environment)) {
+    return fail('automation_unsupported', 403, { message: 'This wallet top-up is not authorized. Nothing was sent.' });
+  }
+  const claims = {};
+  const body = { tenant_id: automation.tenantId };
+  const meta = { applicationUserId: mapping.application_user_id, environment, operation: OPERATION, automation: WALLET_TOPUP_AUTOMATION_KIND };
+  const fetchImpl = deps.fetchImpl || fetch;
+  if (environment === 'production') {
+    const ctx = await moovProductionReadContext({
+      client, mapping, body, requireAdmin: false, loadProviderSecrets: deps.loadProviderSecrets,
+    });
+    if (ctx.error) return { ...ctx, ...meta };
+    if (!financialPermissionsActivated() || providerSandboxExecutionEnabled()) {
+      return { ...fail('production_funding_disabled', 403, { message: 'Funding is not enabled.' }), ...meta };
+    }
+    if (!ctx.memberships.some((m) => m.tenant_id === ctx.tenantId)) {
+      return { ...fail('Forbidden', 403, { error: 'cross_tenant_denied' }), ...meta };
+    }
+    try {
+      const result = await withMoovContext({ ...ctx.moovContext, fetchImpl }, () => fundProductionWallet({
+        client, mapping, claims, ctx, body, fetchImpl, automation,
+      }));
+      return { ...result, ...meta };
+    } catch (error) {
+      const { isProviderNetworkError, providerEgressFailure } = await import('../../sandbox-credentials.mjs');
+      if (isProviderNetworkError(error)) return { ...providerEgressFailure('moov'), ...meta };
+      return { ...fail('wallet_fund_failed', error instanceof MoovError ? 502 : 500, { message: 'Funding could not be started. Nothing was sent.' }), ...meta };
+    }
+  }
+  const { moovParityContext } = await import('../parity/caller.mjs');
+  const ctx = await moovParityContext({ client, mapping, body, requireAdmin: false, loadSandbox: deps.loadSandboxCredentials });
+  if (ctx.error) return { ...ctx, ...meta };
+  if (!providerSandboxExecutionEnabled() || ctx.environment !== 'sandbox') {
+    return { ...fail('sandbox_funding_disabled', 403, { message: 'Funding is not enabled.' }), ...meta };
+  }
+  if (!ctx.memberships.some((m) => m.tenant_id === ctx.tenantId)) {
+    return { ...fail('Forbidden', 403, { error: 'cross_tenant_denied' }), ...meta };
+  }
+  const authority = await loadWalletTopupAuthority(client, { automation, userId: mapping.application_user_id, tenantId: ctx.tenantId });
+  if (!authority.ok) {
+    return { ...fail(authority.error, 403, { message: 'This wallet top-up is not authorized. Nothing was sent.' }), ...meta };
+  }
+  const { walletFund } = await import('../parity/moov-money.mjs');
+  const { setMoneyWriteFlag } = await import('../../money-write-flag.mjs');
+  try {
+    // The parity funding writes money tables: the same server-only flag the parity dispatch sets, after the
+    // authority check and before walletFund.run.
+    await setMoneyWriteFlag(client);
+    const result = await withMoovContext({ ...ctx.moovContext, fetchImpl }, () => walletFund.run({
+      client,
+      mapping,
+      ctx,
+      fetchImpl,
+      body: {
+        amount_cents: authority.amountCents,
+        wallet_type: 'operating',
+        idempotency_key: `${WALLET_FUND_KEY_PREFIX}${authority.pullId}`,
+        description: `Wallet top-up (${authority.kind})`,
+      },
+    }));
+    return { ...result, ...meta };
+  } catch (error) {
+    const { isProviderNetworkError, providerEgressFailure } = await import('../../sandbox-credentials.mjs');
+    if (isProviderNetworkError(error)) return { ...providerEgressFailure('moov'), ...meta };
+    return { ...fail('wallet_fund_failed', error instanceof MoovError ? 502 : 500, { message: 'Funding could not be started. Nothing was sent.' }), ...meta };
+  }
 }
 
 export async function handleProductionMoovWalletFund(event, deps = {}) {

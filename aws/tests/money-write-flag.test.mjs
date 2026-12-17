@@ -250,7 +250,18 @@ test('parity writer modules are reached only from the parity dispatch or flagged
   const sweepFlag = sweepWrite.indexOf('await setMoneyWriteFlag(client);');
   const sweepRun = sweepWrite.indexOf('sweepConfig.run(');
   assert.ok(ctxError > 0 && sweepFlag > ctxError && sweepRun > sweepFlag, 'sweep save: flag after the access check, before sweepConfig.run');
-  assert.deepEqual(importers('providers/parity/moov-money.mjs'), ['providers/parity/moov-functions.mjs']);
+  assert.deepEqual(importers('providers/parity/moov-money.mjs'), [
+    'providers/parity/moov-functions.mjs', 'providers/production/moov-wallet-fund.mjs',
+  ]);
+  // moov-wallet-fund.mjs reaches moov-money.mjs only for the wallet top-up job's sandbox funding, which sets the
+  // money-write flag after the authority check and before walletFund.run.
+  const fund = read('providers/production/moov-wallet-fund.mjs');
+  assert.equal([...fund.matchAll(/import\('\.\.\/parity\/moov-money\.mjs'\)/g)].length, 1);
+  const topup = fund.slice(fund.indexOf('export async function handleWalletTopupMoovFund'), fund.indexOf('export async function handleProductionMoovWalletFund'));
+  const authorityCheck = topup.indexOf('if (!authority.ok)');
+  const topupFlag = topup.indexOf('await setMoneyWriteFlag(client);');
+  const topupRun = topup.indexOf('walletFund.run(');
+  assert.ok(authorityCheck > 0 && topupFlag > authorityCheck && topupRun > topupFlag, 'wallet top-up: flag after the authority check, before walletFund.run');
   assert.deepEqual(importers('providers/parity/moov-rails.mjs'), [
     'providers/parity/moov-money.mjs', 'tenant-billing-engine.mjs',
   ]);
