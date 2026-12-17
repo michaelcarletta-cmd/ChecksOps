@@ -4889,6 +4889,32 @@ export const AUTHORIZED_SQL199_WALLET_TOPUP = Object.freeze({
   ]),
 });
 
+// Procore project links staging pin: SQL 200 (owner 2026-12-17: ChecksOps "inside Procore", "side panel next to
+// projects", a Procore project matches "a job/claim", "yes start the database PR"). One new table,
+// procore_project_links (which ChecksOps claim or cash job a Procore project goes with; RLS on, one SELECT policy, SELECT
+// only for checksops and authenticated), and two new functions, aws_procore_project_link_set(uuid, bigint, bigint, uuid,
+// uuid, uuid) and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) (checksops only; the caller is the member
+// and can write the tenant). No predecessor; supersedes nothing (release-sql-specs.mjs). Pending until a reviewed pin
+// change records a staging read-live (ops/production-sql-200-apply.md).
+export const AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS = Object.freeze({
+  key: 'sql200',
+  filename: 'aws/workflows/sql/200_procore_project_links.sql',
+  migration_id: '200_procore_project_links',
+  // The commit that last authored the file bytes.
+  commit: '5a9be1373b4b140ec8b7c76a3678018ee06e068f',
+  source_sha256: 'aeeff444447fc282322be95093cdb76a66713ed22f273b2eac40ef991cfd8f19',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql200', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857',
+  // The two functions the file creates.
+  function_identities: Object.freeze([
+    'public.aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)',
+    'public.aws_procore_project_link_clear(uuid, bigint, bigint, uuid)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4996,6 +5022,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql197: AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK,
   sql198: AUTHORIZED_SQL198_STANDARD_SEND_FEE,
   sql199: AUTHORIZED_SQL199_WALLET_TOPUP,
+  sql200: AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5012,7 +5039,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
