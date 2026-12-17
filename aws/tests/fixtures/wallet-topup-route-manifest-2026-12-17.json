@@ -1,0 +1,15 @@
+{
+  "workstream_id": "wallet-topup-route",
+  "authorization": "Pending owner review (2026-12-17). Planning only: nothing is live or verified. index.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Wallet top-up robot (2026-12-17; owner 2026-12-17 \"Build Part 2\"). index.mjs routes the scheduler-direct jobs wallet-topup-dry-run (rawPath /scheduled/wallet-topup-dry-run; off unless AWS_WALLET_TOPUP_DRY_RUN_ENABLED is exactly 'true') and wallet-topup (rawPath /scheduled/wallet-topup; off unless AWS_WALLET_TOPUP_ENABLED is exactly 'true') to wallet-topup.mjs (a new file, loaded on demand, with wallet-topup-plan.mjs and wallet-topup-balance.mjs), before the endorsement reminders route and scheduled.mjs, which do not change; the handler signature does not change and each job is handed the event only. The real job claims each pull through SQL 199 (committed before any provider call) and funds through providers/production/moov-wallet-fund.mjs, which the production plan moves in its own manifest (aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json). index.mjs starts from the bytes the Bedrock removal plan accepted: abbf6a47 -> cae01f95. It is on the overlay plan's do_not_overlay list, so no overlay row moves for it; wallet-topup.mjs, wallet-topup-plan.mjs and wallet-topup-balance.mjs are in no overlay plan. No rebuild section lists the new bytes yet. No schedule exists for either job and neither flag is set anywhere. SQL 199 is not on this main and is applied in neither staging nor production. No IAM, schedule, secret, configuration or SQL change. Not verified by this manifest. Planning only.",
+  "members": {
+    "index.mjs": {
+      "live_sha256": "abbf6a473d391047007399afe0f95b235f058ec559e23fca8bc886e6025606e0",
+      "accepted_sha256": "cae01f953eda1680e08a781bbaf70aea7c7c7397cc2adcb869247b621f420e44",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/bedrock-removal-manifest-2026-12-16.json"
+    }
+  }
+}

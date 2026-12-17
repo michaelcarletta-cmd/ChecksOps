@@ -1,0 +1,38 @@
+{
+  "workstream_id": "wallet-topup-robot",
+  "authorization": "Pending owner review (2026-12-17). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Wallet top-up robot (2026-12-17, planning only; owner 2026-12-17 \"Build Part 2\"). A company keeps the money above its target in its wallet and tops the wallet up from its bank (the daily robot), or pulls a check's payout from its bank when the check's deposit is accepted (the early robot); each company turns a robot on itself with a member's authenticator code. The database side is SQL 199 (aws/workflows/sql/199_wallet_topup.sql), which is not on this main and is applied in neither staging nor production. ADD wallet-topup-settings.mjs 1757d0b5 (the Class A route tenant-wallet-topup: action get reads the company's public.tenant_wallet_topup row and its last pulls, for a member of the company or the platform owner; action set calls public.aws_set_wallet_topup(uuid, text, boolean, uuid) as the signed-in user, passing for a turn-on only the caller's most recent wallet.topup_authorize step-up row of this login, within 900 seconds, and answering 401 totp_required when there is none; it moves no money; where SQL 199 is not applied (42883 or 42P01) it answers 503 wallet_topup_not_ready and writes nothing, so it is not held on SQL 199), then REPLACE app-services.mjs 29f7b8d9 -> f8f34cfe (the Class A name tenant-wallet-topup, dispatched to wallet-topup-settings.mjs, imported statically: the ADD comes first). It supersedes the Procore connection API plan's bytes (app-services.mjs 10804f9c; aws/tests/fixtures/production-procore-connection-api-manifest-2026-12-17.json), which were never applied to production: the live bytes the row expects are unchanged (29f7b8d9, the bytes the sixteenth production rebuild put live, apply run 49696437587) and the new bytes carry the procore-connection route as well. The Procore plan's ADD row (procore.mjs) is unchanged. REPLACE auth-financial-totp.mjs 7a0a6340 -> d9aa4f9a (POST /auth/mfa/step-up also accepts the action wallet.topup_authorize, bound to the company and this login like payout.auto_arm, for any member of the company; the key is the file's own constant, so it imports nothing new; an unknown action still answers 409 action_mismatch); it starts from the bytes the sixteenth production rebuild put live (its applied record); its hold stays SQL 132. REPLACE providers/production/moov-wallet-fund.mjs 33708347 -> b1949784 (the same funding, with one more way in: handleWalletTopupMoovFund, which only the wallet top-up job calls, with an automation argument it builds itself; with it the amount, the key and the authorization come from SQL 199's claimed pull row and the code the member entered when they turned the robot on, never from a body; the HTTP handler passes no such argument and behaves as before: the login-bound wallet.fund step-up, the body's amount); it starts from the bytes the 2026-10-13 WalletOps funding manifest accepted for its ADD row (aws/tests/fixtures/production-moov-wallet-fund-manifest-2026-10-13.json), unchanged on main until this change; its row changes from that ADD to this REPLACE. It imports nothing new statically. The scheduled jobs wallet-topup-dry-run and wallet-topup (wallet-topup.mjs, with wallet-topup-plan.mjs and wallet-topup-balance.mjs, routed by index.mjs) are in no overlay plan: index.mjs is on the do_not_overlay list, and they reach a function only through a full-package rebuild (aws/tests/fixtures/wallet-topup-route-manifest-2026-12-17.json). A read-only production inspect must confirm the live bytes of each REPLACE member before any apply; any other bytes stop as SOURCE_RECONCILIATION_REQUIRED. wallet-topup-settings.mjs imports only data.mjs, providers/production/moov-fund-authz.mjs and tenant-email-domain.mjs, all in the package. No new dependency. No IAM, schedule, secret, configuration or release-lock change in this manifest. This manifest changes no SQL and records none in sql_prerequisites: no member is held on SQL 199. No rebuild section lists the new bytes. Not accepted on staging yet. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "wallet-topup-settings.mjs": {
+      "live_sha256": null,
+      "accepted_sha256": "1757d0b54d18631186784e3aa579d61cb3cea4d97d875c50364191057dd83831",
+      "operation": "add",
+      "required_imports": [
+        "data.mjs",
+        "providers/production/moov-fund-authz.mjs",
+        "tenant-email-domain.mjs"
+      ]
+    },
+    "app-services.mjs": {
+      "live_sha256": "29f7b8d902041bf55187cb4280eaf735e0a2e3a95f25a4a136c08dc7b7ca11fb",
+      "accepted_sha256": "f8f34cfe662f35dde6666803b3f4c4374551fd60b737c48fd5178ba620b16c6e",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json",
+      "supersedes_unapplied_manifest": "aws/tests/fixtures/production-procore-connection-api-manifest-2026-12-17.json"
+    },
+    "auth-financial-totp.mjs": {
+      "live_sha256": "7a0a63406bede19c8dc2b25eb0cb96ad1c3b8e6beeb0541b14be8d8facaea007",
+      "accepted_sha256": "d9aa4f9aeb57bf2b20d2327b1d83a8bd6a051aaa6fb4b08a6fe8d5a3d842ddb0",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json"
+    },
+    "providers/production/moov-wallet-fund.mjs": {
+      "live_sha256": "33708347fbf548132256299be1bb56147e48f12074d45665cdcc4cc7ccd73b76",
+      "accepted_sha256": "b1949784c912a196ffe0005f5da5608e755bb287c184e592aa08d270281b26da",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-wallet-fund-manifest-2026-10-13.json"
+    }
+  }
+}

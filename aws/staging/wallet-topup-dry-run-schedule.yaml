@@ -1,0 +1,98 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Wallet top-up dry run (practice mode) for staging (stack
+  checksops-staging-wallet-topup-dry-run-schedule). Every 30 minutes
+  EventBridge Scheduler invokes checksops-staging-api directly with the job
+  wallet-topup-dry-run (aws/functions/api/wallet-topup.mjs): it reports
+  what the wallet top-up robots of the tenants named in the event would
+  pull from each company's bank to its wallet now, and why it would skip
+  the rest. It is read-only: one READ ONLY transaction that is always
+  rolled back, the wallet balances last stored from Moov, no Moov call, no
+  claim, no write. It moves no money. The job does nothing unless
+  AWS_WALLET_TOPUP_DRY_RUN_ENABLED is "true" on the function.
+  The invoke is IAM-authorized (this stack's role may only call
+  lambda:InvokeFunction on that one function); there is no shared secret.
+  Creating this stack is a staging deploy step, run only through
+  guarded-staging-wallet-topup-dry-run-schedule.yml
+  (ops/wallet-topup-dry-run-schedule.md).
+  State DISABLED pauses the job without deleting it.
+
+Parameters:
+  ActorApplicationUserId:
+    Type: String
+    AllowedPattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    Description: >
+      Platform-owner application_user_id (identity_accounts) the job runs as
+      under row security. The job refuses to read anything unless
+      public.is_platform_owner() is true for this id. No default: the id is
+      given for the create run and is not committed to the repository.
+  TenantIds:
+    Type: CommaDelimitedList
+    Description: >
+      The 1 to 25 tenant ids the dry run reports on, comma-separated
+      lower-case UUIDs with no spaces. No default: the ids are given for the
+      create run and are not committed to the repository. The guarded writer
+      checks every item, the count and duplicates before any AWS call.
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues:
+      - ENABLED
+      - DISABLED
+  ScheduleExpression:
+    Type: String
+    Default: cron(0/30 * * * ? *)
+    AllowedValues:
+      - cron(0/30 * * * ? *)
+      - cron(0 * * * ? *)
+      - cron(30 9 * * ? *)
+
+Resources:
+  WalletTopupDryRunScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: checksops-staging-wallet-topup-dry-run-schedule
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-staging-api-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-staging-api
+
+  WalletTopupDryRunSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: checksops-staging-wallet-topup-dry-run
+      Description: Wallet top-up dry run every 30 minutes (wallet-topup-dry-run). Read-only report; no pull, no Moov call, no money.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: America/New_York
+      State: !Ref ScheduleState
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-staging-api
+        RoleArn: !GetAtt WalletTopupDryRunScheduleRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+        Input: !Sub
+          - '{"checksops_scheduler":"eventbridge-scheduler","job":"wallet-topup-dry-run","rawPath":"/scheduled/wallet-topup-dry-run","requestContext":{"http":{"method":"POST"}},"actor_application_user_id":"${ActorApplicationUserId}","tenant_ids":["${Tenants}"]}'
+          - Tenants: !Join ['","', !Ref TenantIds]
+
+Outputs:
+  ScheduleName:
+    Value: !Ref WalletTopupDryRunSchedule
+  ScheduleRoleArn:
+    Value: !GetAtt WalletTopupDryRunScheduleRole.Arn

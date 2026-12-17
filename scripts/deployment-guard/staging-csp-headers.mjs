@@ -54,6 +54,11 @@ export const ENFORCING_COMMENT = 'Production baseline headers plus an enforcing 
 // 2026-10-30, user/claude-code): absent. detach restores exactly this.
 export const PREVIOUS_RESPONSE_HEADERS_POLICY_ID = null;
 export const TEMPLATE_PATH = 'aws/staging/cloudfront-security-headers.yaml';
+// The one cache behavior another guarded tool may own on this distribution: the Procore side panel
+// page (staging-procore-panel-frame.mjs, ops/deployment-guard/STAGING_PROCORE_PANEL_FRAME.md). This
+// tool changes only DefaultCacheBehavior and keeps every cache behavior as it is; any other behavior
+// is drift.
+export const PROCORE_PANEL_PATH_PATTERN = '/integrations/procore/panel*';
 
 export const DEPLOYMENT_TYPE = 'cloudfront-response-headers-policy';
 export const TARGET_ENVIRONMENT = 'staging';
@@ -175,6 +180,7 @@ export function normalizeSnapshot({ distribution, policies, policy, indexHtml })
       DefaultTargetOriginId: config.DefaultCacheBehavior?.TargetOriginId || null,
       DefaultResponseHeadersPolicyId: config.DefaultCacheBehavior?.ResponseHeadersPolicyId || null,
       CacheBehaviorCount: config.CacheBehaviors?.Quantity || 0,
+      CacheBehaviorPatterns: (config.CacheBehaviors?.Items || []).map((row) => row.PathPattern),
       config_sha256: hashJson(config),
     },
     policies_named: named.map((row) => row.Id),
@@ -212,7 +218,8 @@ export function classify(snapshot, desired, enforcing = null) {
   if (!eq(d.Aliases, [STAGING_ALIAS])) problems.push('aliases_drift');
   if (d.Status !== 'Deployed') problems.push('distribution_not_deployed');
   if (!d.ETag) problems.push('distribution_etag_missing');
-  if (d.CacheBehaviorCount !== 0) problems.push('cache_behaviors_drift');
+  const patterns = d.CacheBehaviorPatterns || [];
+  if (d.CacheBehaviorCount !== patterns.length || !(patterns.length === 0 || eq(patterns, [PROCORE_PANEL_PATH_PATTERN]))) problems.push('cache_behaviors_drift');
   if (snapshot.policies_named.length > 1) problems.push('duplicate_policy_name');
   if (snapshot.policies_named.includes(PRODUCTION_POLICY_ID) || snapshot.policy?.Id === PRODUCTION_POLICY_ID) problems.push('production_policy');
   const attached = d.DefaultResponseHeadersPolicyId;

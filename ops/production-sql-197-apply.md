@@ -50,7 +50,7 @@ step of its own, after this apply.
 SQL 196 counts as applied only while its table, policy and other four functions still match (staging pin
 `superseded_intended_sha256.sql196` `5c61ee6e1d54629d11fff8ed46a7115dec68a370b057a6ed8e05104ae306b419`).
 
-**Status:** applied in staging (wave 89, 2026-12-17, apply run 50075611160); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `25c4bf44-13bb-469d-a0b6-1aa785986c19`, 2026-12-17) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 89, 2026-12-17, apply run 50075611160); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `25c4bf44-13bb-469d-a0b6-1aa785986c19`, 2026-12-17) by the owner-approved pin change; applied to production (2026-12-17); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-17).** Run 50065737773 (main `f1571e4f`, after executor inspect run 50064232149, which read
 the live executor `NRWADmmGAclLNLu+95xyKFSum6ew+McnWHvgpsUZXj0=` without main's package (it adds only
@@ -89,6 +89,41 @@ one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pi
 below), as for SQL 194, SQL 195 and SQL 196. Recorded in the production pin (`production_inspect`,
 `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change ("Start the
 production steps").
+
+**Production apply (2026-12-17).** After the pin change (#2539, merged to main as `b69e611a`), transfer run 50127587586
+(`sql53-temporary-transfer.yml`) staged main `54d5b71d` (the merge of the SQL 198 pin change #2540, which contains #2539;
+tarball sha256 `def961fcafd815f2a6e6a18878911fd17675a167520b3d82af07836c1cd70b89`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Apply SQL 197 and SQL 198 to production" (passed verbatim as the
+approval statement, `--approval-scope sql197`, workstream `prod-sql197-auto-payout-fallback-20261217`). Runner: started
+for the run (StartInstances 18:35:27Z, SSM Online 18:36:14Z) and stopped after the SQL 198 apply (StopInstances
+18:53:13Z, read as stopped at 18:53:35Z).
+
+One SSM command (`e5c9bb8e-56b3-408d-b607-a8d4835cf50f`, 2026-12-17T18:36:30Z to 18:37:02Z, `set -euo pipefail`) ran
+SQL 197's `--phase inspect`, SQL 197's `--phase apply`, SQL 198's `--phase inspect` and SQL 198's `--phase apply`, in that
+order. One-shot `--phase inspect` (run `43eadd90-f488-46a6-bdca-bde9814e17f6`, the same commit and tarball): live
+`115dea5a…` matching the expected pre-state, `already_applied` false, `precondition_failures` `[]`, contracts 4/4, 6/6 and
+45/45; nothing written. One-shot `--phase apply` (run `fe6bcc43-818d-4140-bfab-2d4456f2a3b0`, one_use_id
+`sql197-prod-90469c9b-d231-43f5-940a-62adecbb4b70`, exit 0): all 11 steps ok; its inspect step read live `115dea5a…`
+(`live_matches_expected` true, `precondition_failures` `[]`, predecessor `sql196` applied); contracts claim-ledger (4/4),
+tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `115dea5a…` →
+`03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])`
+intended (EXECUTE `checksops` and the owner); unrelated catalog `f8e8c0f1…`; `manifest_sha256` `afb55aa6…`. The command's
+overall status is Failed only because SQL 198's apply after it stopped at preflight with `LEASE_HELD` (SQL 197's own lease,
+held until 18:51:48.755Z); that SQL 198 run wrote nothing. SQL 198 was applied afterwards by its own command (see
+`ops/production-sql-198-apply.md`).
+
+**Not captured.** The SSM output is cut at 24,000 characters, and the cut fell inside `details.applied.receipt` of the
+apply's output. No read-back of the runner's own copy of the stdout was made. So the pin's `applied` holds `details.applied`
+as captured (`date` to `one_shot_note`), with `receipt` and `post_apply_inspect` taken from `details.apply_result` and
+`details.post_apply_inspect` of the same output (printed in full before `details.applied`; the captured part of
+`details.applied.receipt` is a prefix of `details.apply_result`, and in SQL 198's whole output the two are equal); see
+`applied.not_captured` and `applied.receipt_source_note`. Not recorded: `manifest_deleted`, the rest of `details.applied` as
+printed, and a sha256 of the whole output or of `details.applied`. `source_staged_by`, `migration_source_sha256`, the SSM
+command ids, `manifest_sha256`, `steps` and an `operator_note` are added. `execute` is false again. The apply replaced one
+function and wrote no row. Not verified: the owner had not reported a production acceptance when this was recorded, and
+this record does not check whether the automatic payout job runs in production. This record does not change the overlay
+plan's `sql_prerequisites`.
 
 ## Fingerprint
 

@@ -5,8 +5,9 @@
  * Saving Automatic Funding in ChecksOps also sets the company's Moov sweep, so the screen and
  * Moov agree. The Moov sweep keeps the wallet at a target: below it Moov pulls money in from the
  * bank, above it Moov sends the extra to the bank, once each banking day. Moov has no
- * pull-only sweep, so only "Maintain a wallet reserve" with Automatic Funding on maps to a sweep;
- * any other choice turns the sweep off. The per-transfer and per-day limits are ChecksOps only:
+ * pull-only sweep, so only "Maintain a wallet reserve" with Automatic Funding on, and the extra
+ * sent to the bank, maps to a sweep; any other choice turns the sweep off (Part 2: keeping the
+ * extra in the wallet uses ChecksOps' own daily top-up instead). The per-transfer and per-day limits are ChecksOps only:
  * a Moov sweep has no such limits.
  *
  * Pure: no provider or API call is made here. The panel runs the returned step through the
@@ -37,6 +38,12 @@ export type AutoFundingSweepInput = {
   availablePushRails: string[];
   /** True when the sweep snapshot could not read Moov: its sweep may exist but is not shown. */
   providerUnavailable?: boolean;
+  /**
+   * Part 2 (owner 2026-12-17): the company keeps the extra in its wallet. ChecksOps' daily top-up
+   * robot (SQL 199) keeps the target, so the Moov sweep, which would send the extra to the bank,
+   * is turned off.
+   */
+  keepExtraInWallet?: boolean;
 };
 
 export type AutoFundingSweepStep =
@@ -59,8 +66,9 @@ const isRail = (value: unknown): value is SweepPushRailChoice =>
   typeof value === "string" && (AUTO_FUNDING_RAIL_PREFERENCE as string[]).includes(value);
 
 /** True when these settings mean "Moov keeps my wallet at the target". */
-export const wantsMoovSweep = (input: Pick<AutoFundingSweepInput, "autoFundingEnabled" | "strategy">) =>
-  input.autoFundingEnabled === true && input.strategy === "target_balance";
+export const wantsMoovSweep = (
+  input: Pick<AutoFundingSweepInput, "autoFundingEnabled" | "strategy" | "keepExtraInWallet">,
+) => input.autoFundingEnabled === true && input.strategy === "target_balance" && input.keepExtraInWallet !== true;
 
 /** The one Moov step that makes the sweep match the saved Automatic Funding settings. */
 export function planAutoFundingSweep(input: AutoFundingSweepInput): AutoFundingSweepStep {

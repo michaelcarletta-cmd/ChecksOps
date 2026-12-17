@@ -23,6 +23,7 @@ import {
   PREVIOUS_RESPONSE_HEADERS_POLICY_ID,
   PRODUCTION_DISTRIBUTION_ID,
   PRODUCTION_POLICY_ID,
+  PROCORE_PANEL_PATH_PATTERN,
   REPORT_ONLY_HEADER,
   TARGET_COMPONENT,
   actionFor,
@@ -720,4 +721,30 @@ test('the IAM source already allows enforce and revert: UpdateResponseHeadersPol
   const session = workflow.split('Configure staging CSP headers session (apply / enforce / revert / rollback)')[1].split('- name:')[0];
   assert.match(session, /"cloudfront:GetResponseHeadersPolicy","cloudfront:UpdateResponseHeadersPolicy"\],"Resource":"arn:aws:cloudfront::806168576068:response-headers-policy\/\*"/);
   assert.match(session, /"Effect":"Deny","Action":\["cloudfront:UpdateResponseHeadersPolicy","cloudfront:DeleteResponseHeadersPolicy"\],"Resource":"arn:aws:cloudfront::806168576068:response-headers-policy\/756a8f23-68dd-4f8a-8293-5a2fd08f919a"/);
+});
+
+test('the Procore side panel behavior is the one cache behavior this tool keeps as it is; any other is drift', async () => {
+  const withBehaviors = (items) => {
+    const aws = fakeAws();
+    aws.state.dist.config.CacheBehaviors = { Quantity: items.length, Items: items.map((PathPattern) => ({ ...aws.state.dist.config.DefaultCacheBehavior, PathPattern, ResponseHeadersPolicyId: 'stg-panel' })) };
+    return aws;
+  };
+  const desired = desiredPolicyConfig(INDEX, TEMPLATE);
+  assert.equal(PROCORE_PANEL_PATH_PATTERN, '/integrations/procore/panel*');
+  assert.equal(classify(withBehaviors([PROCORE_PANEL_PATH_PATTERN]).readState({}).snapshot, desired).state, 'READY');
+  for (const items of [['/api/*'], [PROCORE_PANEL_PATH_PATTERN, '/api/*'], ['/integrations/procore/*']]) {
+    const result = classify(withBehaviors(items).readState({}).snapshot, desired);
+    assert.equal(result.state, 'BLOCKED', items.join(','));
+    assert.ok(result.problems.includes('cache_behaviors_drift'));
+  }
+  // Apply with the panel behavior present changes only the default behavior and keeps the panel's.
+  const root = tmpRoot();
+  const aws = withBehaviors([PROCORE_PANEL_PATH_PATTERN]);
+  const before = structuredClone(aws.state.dist.config);
+  const result = await preflightChange('apply', root, aws);
+  assert.equal(runWriter(result, aws, root), 0);
+  const expected = structuredClone(before);
+  expected.DefaultCacheBehavior.ResponseHeadersPolicyId = aws.state.dist.config.DefaultCacheBehavior.ResponseHeadersPolicyId;
+  assert.deepEqual(aws.state.dist.config, expected);
+  assert.deepEqual(aws.state.dist.config.CacheBehaviors, before.CacheBehaviors);
 });

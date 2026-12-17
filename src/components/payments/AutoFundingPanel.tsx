@@ -27,6 +27,13 @@ import {
   autoFundingSweepBlockedMessage,
   planAutoFundingSweep,
 } from "@/lib/payments/autoFundingSweep";
+import { useWalletTopup } from "@/hooks/useWalletTopup";
+import {
+  PULL_STATUS_LABEL,
+  WALLET_TOPUP_DAILY_HINT,
+  WALLET_TOPUP_EARLY_WARNING,
+  walletTopupStoppedMessage,
+} from "@/lib/payments/walletTopup";
 
 const money = (cents: number) =>
   (Number(cents || 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -80,7 +87,12 @@ export function WalletBalanceStats() {
 export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
   const { settings, requests, banks, saveSettings, cancelFunding } = useAutoFunding();
   const sweep = useSweepConfig("operating");
+  const robots = useWalletTopup(sweep.tenantId);
   const { toast } = useToast();
+  const topup = robots.unavailable ? null : robots.topup.data ?? null;
+  // Part 2: the company keeps the extra in its wallet (ChecksOps' daily top-up instead of the Moov sweep).
+  const keepExtra = topup?.daily.enabled === true;
+  const stoppedMessage = walletTopupStoppedMessage(topup);
 
   const s = settings.data;
   const [strategy, setStrategy] = useState<FundingStrategy>("payment_shortage");
@@ -114,6 +126,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     auto_funding_enabled: boolean;
     funding_strategy: FundingStrategy;
     target_wallet_balance_cents: number;
+    keep_extra_in_wallet: boolean;
   }): Promise<{ ok: boolean; message: string | null }> {
     if (!sweep.tenantId || !sweep.enabled) return { ok: true, message: null };
     let snapshot;
@@ -130,6 +143,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       sweep: snapshot?.sweep_config ?? null,
       availablePushRails: snapshot?.available_push_rails ?? [],
       providerUnavailable: Boolean(snapshot?.provider_unavailable || snapshot?.stale),
+      keepExtraInWallet: next.keep_extra_in_wallet,
     });
     if (step.kind === "blocked") return { ok: false, message: autoFundingSweepBlockedMessage(step.reason) };
     if (step.kind === "none") return { ok: true, message: null };
@@ -155,7 +169,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     return {
       ok: true,
       message: step.kind === "disable"
-        ? "Moov sweep turned off."
+        ? (next.keep_extra_in_wallet ? "Moov sweep turned off: the extra now stays in your wallet." : "Moov sweep turned off.")
         : `Moov now keeps your wallet at ${money(step.minimumBalanceCents)} and sends anything above it to your bank each banking day.`,
     };
   }
@@ -175,11 +189,44 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       target_wallet_balance_cents: typeof patch.target_wallet_balance_cents === "number"
         ? patch.target_wallet_balance_cents
         : s?.target_wallet_balance_cents ?? toCents(target),
+      keep_extra_in_wallet: keepExtra,
     });
     if (moov.ok) {
       toast({ title: "Automatic funding updated", description: moov.message ?? undefined });
     } else {
       toast({ title: "Moov was not updated", description: moov.message ?? undefined, variant: "destructive" });
+    }
+  }
+
+  /**
+   * "Send extra above my target to my bank each banking day" (owner 2026-12-17). Off: the daily
+   * top-up robot is turned on (with the member's code) before the Moov sweep is turned off. On: the
+   * robot is turned off before the Moov sweep is turned on, so the two never pull at once.
+   */
+  async function setSendExtra(sendExtra: boolean) {
+    try {
+      await robots.setRobot.mutateAsync({ kind: "daily", enabled: !sendExtra });
+    } catch (e) {
+      toast({ title: "Nothing changed", description: (e as Error).message, variant: "destructive" });
+      return;
+    }
+    const moov = await syncMoovSweep({
+      auto_funding_enabled: Boolean(s?.auto_funding_enabled),
+      funding_strategy: s?.funding_strategy ?? strategy,
+      target_wallet_balance_cents: s?.target_wallet_balance_cents ?? toCents(target),
+      keep_extra_in_wallet: !sendExtra,
+    });
+    const title = sendExtra ? "The extra goes to your bank" : "The extra stays in your wallet";
+    if (moov.ok) toast({ title, description: moov.message ?? undefined });
+    else toast({ title: "Moov was not updated", description: moov.message ?? undefined, variant: "destructive" });
+  }
+
+  async function setPullEarly(enabled: boolean) {
+    try {
+      await robots.setRobot.mutateAsync({ kind: "early", enabled });
+      toast({ title: enabled ? "Pull early is on" : "Pull early is off" });
+    } catch (e) {
+      toast({ title: "Nothing changed", description: (e as Error).message, variant: "destructive" });
     }
   }
 
@@ -214,6 +261,16 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
         </div>
       )}
 
+      {stoppedMessage && (
+        <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <div className="min-w-0 break-words">
+            <p className="font-medium">Wallet top-ups turned off</p>
+            <p className="text-muted-foreground">{stoppedMessage}</p>
+          </div>
+        </div>
+      )}
+
       {/* Switch */}
       <div
         className={`flex items-center justify-between gap-4 rounded-xl border p-4 transition-colors ${
@@ -237,7 +294,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
           <p className="mt-0.5 text-xs text-muted-foreground">
             Top your wallet up from your own bank account when an approved payment is short.
           </p>
-          <MoovSweepLine sweep={sweep} />
+          <MoovSweepLine sweep={sweep} keepExtra={keepExtra} />
           {authorized && (
             <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
@@ -317,7 +374,11 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">{STRATEGY_HINT[strategy]}</p>
+            <p className="text-xs text-muted-foreground">
+              {strategy === "target_balance" && keepExtra
+                ? "ChecksOps tops your wallet up to your target from your bank each banking day. Anything above it stays in your wallet."
+                : STRATEGY_HINT[strategy]}
+            </p>
           </div>
         </div>
       </div>
@@ -325,7 +386,8 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       <div className="space-y-3">
         <SettingsHeading icon={<Gauge className="h-3.5 w-3.5" />} label="Limits" />
         <p className="text-xs text-muted-foreground">
-          The transfer limits are ChecksOps only. The Moov sweep does not use them.
+          The transfer limits apply to ChecksOps pulls (the daily top-up and pull early). The Moov
+          sweep does not use them.
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {strategy === "target_balance" && (
@@ -346,6 +408,69 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
           </div>
         </div>
       </div>
+
+      {topup && strategy === "target_balance" && s?.funding_strategy === "target_balance" && (
+        <div className="flex items-start justify-between gap-4 rounded-xl border p-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Send extra above my target to my bank each banking day</p>
+            <p className="mt-0.5 break-words text-xs text-muted-foreground">
+              {keepExtra
+                ? WALLET_TOPUP_DAILY_HINT
+                : "On: the Moov sweep keeps your target and sends anything above it to your bank."}
+            </p>
+          </div>
+          <Switch
+            checked={!keepExtra}
+            disabled={!canEdit || !authorized || robots.setRobot.isPending || saveSettings.isPending}
+            onCheckedChange={(checked) => setSendExtra(checked)}
+            className="shrink-0"
+          />
+        </div>
+      )}
+
+      {topup && (
+        <div
+          className={`space-y-2 rounded-xl border p-4 ${
+            topup.early.enabled ? "border-amber-500/40 bg-amber-500/5" : ""
+          }`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold">Pull early when a check is deposited</p>
+                <Badge variant="outline" className="rounded-full text-[10px]">
+                  {topup.early.enabled ? "On" : "Off"}
+                </Badge>
+              </div>
+              <p className="mt-1 flex items-start gap-1.5 break-words text-xs text-muted-foreground">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <span>{WALLET_TOPUP_EARLY_WARNING}</span>
+              </p>
+            </div>
+            <Switch
+              checked={topup.early.enabled}
+              disabled={!canEdit || !authorized || robots.setRobot.isPending}
+              onCheckedChange={(checked) => setPullEarly(checked)}
+              className="shrink-0"
+            />
+          </div>
+          {topup.pulls.length > 0 && (
+            <div className="divide-y overflow-hidden rounded-lg border">
+              {topup.pulls.slice(0, 5).map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                  <span className="min-w-0 truncate">
+                    {p.kind === "early" ? "Pull early" : "Daily top-up"} · {money(p.amount_cents)}
+                    {p.created_at ? ` · ${new Date(p.created_at).toLocaleDateString()}` : ""}
+                  </span>
+                  <Badge variant="outline" className="shrink-0 rounded-full text-[10px]">
+                    {PULL_STATUS_LABEL[p.status] ?? p.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="flex justify-end">
         <Button
@@ -479,10 +604,13 @@ function Stat({
 }
 
 /** What the company's Moov sweep is set to right now, read from Moov. */
-function MoovSweepLine({ sweep }: { sweep: ReturnType<typeof useSweepConfig> }) {
+function MoovSweepLine({ sweep, keepExtra }: { sweep: ReturnType<typeof useSweepConfig>; keepExtra: boolean }) {
   if (!sweep.enabled) return null;
   let text: string;
   if (sweep.isLoading) text = "Moov sweep: checking…";
+  else if (keepExtra && String(sweep.config?.status ?? "").toLowerCase() !== "enabled") {
+    text = "Moov sweep: off. ChecksOps tops your wallet up to your target each banking day; the extra stays in your wallet.";
+  }
   else if (sweep.error || sweep.snapshot?.provider_unavailable) text = "Moov sweep: could not be read right now.";
   else if (!sweep.config?.provider_sweep_config_id) text = "Moov sweep: not set up.";
   else if (String(sweep.config.status).toLowerCase() !== "enabled") text = "Moov sweep: off.";

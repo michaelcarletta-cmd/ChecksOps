@@ -281,6 +281,22 @@ inline policy, `ops/auto-payout-dry-run-schedule/staging-deploy-policy.json`, at
 the owner. The production stack is below. Runbook:
 `ops/auto-payout-dry-run-schedule.md`.
 
+The staging stack `checksops-staging-wallet-topup-dry-run-schedule` (the read-only wallet top-up
+dry run, job `wallet-topup-dry-run`, every 30 minutes; template
+`aws/staging/wallet-topup-dry-run-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/staging-wallet-topup-dry-run-schedule.mjs`) is created, paused and
+resumed through `guarded-staging-wallet-topup-dry-run-schedule.yml` the same way as the
+auto-payout dry run schedule above: `create` needs the stack, role and schedule absent, the
+platform-owner `actor_application_user_id`, 1 to 25 `tenant_ids` (lower-case UUIDs, no
+duplicates; neither has a default or is committed) and
+`CREATE WALLET TOPUP DRY RUN SCHEDULE IN STAGING`; `set-state` needs `PAUSE ...` or
+`RESUME WALLET TOPUP DRY RUN SCHEDULE IN STAGING`. The `staging-wallet-topup-dry-run-schedule`
+lease and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template
+with the actor id and tenant ids, or the target state. Its deploy-role statements are a separate
+policy, `ops/wallet-topup-dry-run-schedule/staging-deploy-policy.json`, attached once by the
+owner. There is no production stack for this job. Runbook:
+`ops/wallet-topup-dry-run-schedule.md`.
+
 The staging stack `checksops-staging-auto-deposit-schedule` (the live auto-deposit job, job
 `auto-deposit`, every 10 minutes: it submits check deposits, to the provider sandbox on staging;
 template `aws/staging/auto-deposit-schedule.yaml`, sha256 pinned in
