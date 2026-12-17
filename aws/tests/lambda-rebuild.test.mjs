@@ -1545,7 +1545,7 @@ test('the committed plan loads for both environments', () => {
 
 test('the production history keeps the first rebuild (inspect 39587583692, apply 39588578627) and every accepted hash is the bytes on main or a listed later change', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
-  assert.equal(raw.environments.production.history.length, 16);
+  assert.equal(raw.environments.production.history.length, 17);
   const production = raw.environments.production.history[0];
   assert.equal(production.status, 'applied');
   assert.equal(production.applied.run_id, '39588578627');
@@ -3481,8 +3481,12 @@ test('the staging plan section accepts inspect run 49956447868 and records apply
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   assert.equal(overlayPlan.members[NAME], undefined);
   assert.equal(overlayPlan.order.includes(NAME), false);
-  // No other rebuild section, in either environment, lists the new bytes: production does not have them.
-  for (const other of [...staging.history, raw.environments.production, ...raw.environments.production.history]) {
+  // No earlier rebuild section, in either environment, lists the new bytes. The eighteenth production section (inspect
+  // 49966420626, which names this apply as its staging acceptance) lists the same member, from the same live bytes.
+  assert.deepEqual(raw.environments.production.members[NAME], member);
+  assert.equal(raw.environments.production.inspect.staging_acceptance, staging.applied.run_url);
+  assert.equal(raw.environments.production.inspect.candidate_zip_sha256, staging.applied.candidate_zip_sha256);
+  for (const other of [...staging.history, ...raw.environments.production.history]) {
     assert.notEqual(other.members?.[NAME]?.accepted_sha256, member.accepted_sha256);
     // (The first production section added the file, with older bytes.)
     assert.notEqual(other.added?.[NAME], member.accepted_sha256);
@@ -3548,9 +3552,10 @@ test('the staging history keeps the twenty-ninth section (inspect 49840598166, a
   assert.deepEqual(staging.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
   // A Lambda CodeSha256 is the base64 of the package's SHA-256: the live package is the candidate ZIP.
   assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), staging.applied.candidate_zip_sha256);
-  // The seventeenth production section names this apply as its staging acceptance, with the same candidate ZIP.
-  assert.equal(raw.environments.production.inspect.staging_acceptance, staging.applied.run_url);
-  assert.equal(raw.environments.production.inspect.candidate_zip_sha256, staging.applied.candidate_zip_sha256);
+  // The seventeenth production section (history[16] since the eighteenth, inspect 49966420626) names this apply as its staging
+  // acceptance, with the same candidate ZIP.
+  assert.equal(raw.environments.production.history[16].inspect.staging_acceptance, staging.applied.run_url);
+  assert.equal(raw.environments.production.history[16].inspect.candidate_zip_sha256, staging.applied.candidate_zip_sha256);
   for (const evidence of ['#2485', '#2486', '651ff717b', '71347fc68', 'Yes, merge both when green and run it', '153592875738', 'github-staging-rebuild-49846230950', '11b52925068e01604bd2f88f165be1fb3a0f955e10ef044e074c3843579ef3b8', '3ae3ebc6-7836-4a29-bc02-a93e6e008720', 'f2942f4811506d51356ea0e8486db88ddb57b9e9f06ae3115276f17e7094b94d', '6807 members', 'same 54 variable names', '49806584563', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
@@ -3630,9 +3635,10 @@ test('the staging history keeps the twenty-ninth section (inspect 49840598166, a
   // The seventeenth production section (inspect 49846575163, applied by run 49855695519) accepts the same bytes, from the
   // same live bytes: the candidate this section's staging apply uploaded, which that apply put live. No other rebuild
   // section, in either environment, lists the new bytes.
+  // (It is history[16] since the eighteenth, inspect 49966420626.)
   assertSeventeenthProductionApplied(raw);
-  assert.deepEqual(raw.environments.production.members[NAME], member);
-  for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), ...raw.environments.production.history]) {
+  assert.deepEqual(raw.environments.production.history[16].members[NAME], member);
+  for (const other of [raw.environments.staging, ...raw.environments.staging.history.filter((entry) => entry !== staging), raw.environments.production, ...raw.environments.production.history.slice(0, 16)]) {
     assert.notEqual(other.members?.[NAME]?.accepted_sha256, member.accepted_sha256);
     assert.equal(other.added?.[NAME], undefined);
   }
@@ -6190,7 +6196,7 @@ test('the production history keeps the fifteenth section (inspect 48584011141, a
     assert.ok(production.applied.notes.includes(evidence), evidence);
   }
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 16);
+  assert.equal(raw.environments.production.history.length, 17);
   assert.equal(fourteenth.status, 'applied');
   assert.equal(fourteenth.applied.run_id, '47457490843');
   assert.equal(production.function_name, 'checksops-production-prep-api');
@@ -6299,7 +6305,7 @@ test('the production history keeps the sixteenth section (inspect 49693064485, a
     assert.ok(production.applied.notes.includes(evidence), evidence);
   }
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 16);
+  assert.equal(raw.environments.production.history.length, 17);
   assert.equal(fifteenth.status, 'applied');
   assert.equal(fifteenth.applied.run_id, '48590589163');
   assert.equal(production.function_name, 'checksops-production-prep-api');
@@ -6429,10 +6435,13 @@ test('the production history keeps the sixteenth section (inspect 49693064485, a
   assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
-test('the production plan section accepts inspect run 49846575163 and records apply 49855695519: the endorsement stamp grows the box rebuild (1 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 49846230950 verified', () => {
+test('the production history keeps the seventeenth section (inspect 49846575163, apply 49855695519): the endorsement stamp grows the box rebuild (1 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 49846230950 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
-  const production = raw.environments.production;
-  const sixteenth = production.history[15];
+  // The eighteenth section (inspect 49966420626, the invoice branded link rebuild) moved the seventeenth into history[16]
+  // verbatim.
+  const production = raw.environments.production.history[16];
+  const sixteenth = raw.environments.production.history[15];
+  const plan = { environments: { production: { function_name: raw.environments.production.function_name, ...production } } };
   // (The twenty-ninth staging section, apply 49846230950, is history[28] since the thirtieth, inspect 49956447868.)
   const staging = raw.environments.staging.history[28];
   // Applied 2026-12-16 (run 49855695519, job 153626686522) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the
@@ -6459,7 +6468,8 @@ test('the production plan section accepts inspect run 49846575163 and records ap
     assert.ok(production.applied.notes.includes(evidence), evidence);
   }
   assertSixteenthProductionApplied(raw);
-  assert.equal(production.history.length, 16);
+  assert.equal(production.history, undefined);
+  assert.equal(raw.environments.production.history.length, 17);
   assert.equal(sixteenth.status, 'applied');
   assert.equal(sixteenth.applied.run_id, '49696437587');
   assert.equal(production.function_name, 'checksops-production-prep-api');
@@ -6501,7 +6511,7 @@ test('the production plan section accepts inspect run 49846575163 and records ap
     assert.ok(production.inspect.notes.includes(evidence), evidence);
   }
   assert.ok(production.inspect.notes.includes(STAMP_GROW_MANIFEST));
-  const section = loadRebuildPlan(REPO_ROOT, 'production');
+  const section = production;
   const NAME = 'endorsement-composite.mjs';
   assert.deepEqual(Object.keys(section.members), [NAME]);
   assert.deepEqual(section.added, {});
@@ -6545,11 +6555,110 @@ test('the production plan section accepts inspect run 49846575163 and records ap
   assert.deepEqual(asInspected.details.problems.map((p) => [p.code, p.reason, p.name]), [['DEPLOYMENT_COLLISION', 'live_mismatch', NAME]]);
   assert.equal(asInspected.details.problems[0].expected_live_sha256, sixteenth.members[NAME].live_sha256);
   // The plan as committed makes the inspected live package READY; other live bytes and an unlisted member refuse.
-  const result = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const result = evaluateRebuild({ plan, environment: 'production', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(result.ok, true, result.message);
   assert.equal(result.details.state, 'READY');
   // The live bytes the sixteenth section listed for the file are a collision now, as the inspect read the reverse.
-  const stale = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { [NAME]: sixteenth.members[NAME].live_sha256 }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const stale = evaluateRebuild({ plan, environment: 'production', liveMemberHashes: { [NAME]: sixteenth.members[NAME].live_sha256 }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(stale.ok, false);
+  assert.equal(stale.code, 'DEPLOYMENT_COLLISION');
+  assert.deepEqual(stale.details.problems.map((p) => p.reason), ['live_mismatch']);
+  const extra = evaluateRebuild({ plan, environment: 'production', liveMemberHashes: { ...live, 'workflow-rpc.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'workflow-rpc.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(extra.ok, false);
+  assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
+  assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
+});
+
+test('the production plan section accepts inspect run 49966420626: the invoice branded link rebuild (1 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 49961053513 verified', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const production = raw.environments.production;
+  const seventeenth = production.history[16];
+  const staging = raw.environments.staging;
+  const NAME = 'invoice-provider.mjs';
+  // Accepted, not applied: the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION" (2026-12-17) is for the apply after this plan merges.
+  assert.equal(production.status, 'accepted');
+  assert.equal(production.applied, undefined);
+  assert.equal(production.function_name, 'checksops-production-prep-api');
+  assertSeventeenthProductionApplied(raw);
+  assert.equal(production.history.length, 17);
+  assert.equal(production.inspect.run_id, '49966420626');
+  assert.equal(production.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49966420626');
+  assert.equal(production.inspect.main_commit, '67c35fa296f9ac7b4d0ca4dd86d155844b97000d');
+  assert.equal(production.inspect.live_code_sha256, 'Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=');
+  assert.equal(production.inspect.live_revision_id, '60da76bc-f8ee-4f86-81ef-7522c48c98eb');
+  assert.equal(production.inspect.candidate_zip_sha256, '79440a7d98230465d7edf9605784463f1e046c42eb3ca5f05fc6fcc44e3ded00');
+  assert.equal(production.inspect.live_member_count, 6807);
+  assert.equal(production.inspect.candidate_member_count, 6807);
+  assert.equal(production.inspect.same, 230);
+  assert.equal(production.inspect.changed, 1);
+  assert.equal(production.inspect.added, 0);
+  assert.equal(production.inspect.removed, 0);
+  assert.deepEqual(production.inspect.dependency_counts, { live: 54, candidate: 54 });
+  // The live package: the seventeenth apply's 823HTv7N..., then the two recorded sweep overlay runs (ME4U0XXE..., then
+  // Eb7ed3ak...), then the production configuration apply 49876107894 (code unchanged), whose RevisionId the inspect read.
+  assert.notEqual(production.inspect.live_code_sha256, seventeenth.applied.code_sha256_after);
+  const sweep = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SWEEP_APPLIED_MANIFEST), 'utf8'));
+  for (const evidence of ['49867491435', '49867840925', `CodeSha256 ${seventeenth.applied.code_sha256_after} RevisionId ${seventeenth.applied.revision_id_after}`, `CodeSha256 ${production.inspect.live_code_sha256} RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23`]) {
+    assert.ok(sweep.notes.includes(evidence), evidence);
+  }
+  const configProduction = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.production;
+  const config = [configProduction, ...configProduction.history].find((entry) => entry.applied?.run_id === '49876107894').applied;
+  assert.equal(config.revision_id_before, '2b7662f6-d12d-44e9-8f15-2eabdf9e8a23');
+  assert.equal(config.revision_id_after, production.inspect.live_revision_id);
+  assert.equal(config.code_sha256, production.inspect.live_code_sha256);
+  // The staging acceptance is the staging apply run that uploaded and verified this same candidate ZIP.
+  assert.equal(production.inspect.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49961053513');
+  assert.equal(staging.applied.run_url, production.inspect.staging_acceptance);
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.equal(staging.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(staging.inspect.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  // Staging ran the same live package before its apply: the sweep overlays reached both functions with the same bytes.
+  assert.equal(staging.applied.code_sha256_before, production.inspect.live_code_sha256);
+  for (const evidence of ['#2499', '6084f7c17', '#2520', '67c35fa29', '#2521', '76f90fb7', 'we can remove powered by Moov and have customers see each tenants name?', 'Page and both links', 'DEPLOY FULL API PACKAGE TO STAGING',
+    'DEPLOY FULL API PACKAGE TO PRODUCTION', '154013840248', 'BLOCKED with 1 problem', 'SOURCE_RECONCILIATION_REQUIRED unlisted_change invoice-provider.mjs 083b286d... -> 46fbbc14...', '47216240312',
+    '49867491435', '49867840925', '49876107894', '49955397158', 'is not an overlay member', 'expected_live_code_sha256 Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=',
+    'approval phrase DEPLOY FULL API PACKAGE TO PRODUCTION', 'history[16]', 'Planning only until applied', 'Not verified by this record']) {
+    assert.ok(production.inspect.notes.includes(evidence), evidence);
+  }
+  assert.ok(production.inspect.notes.includes(INVOICE_LINK_MANIFEST));
+  assert.ok(production.inspect.notes.includes(SWEEP_APPLIED_MANIFEST.split('/').pop()));
+  const section = loadRebuildPlan(REPO_ROOT, 'production');
+  assert.deepEqual(Object.keys(section.members), [NAME]);
+  assert.deepEqual(section.added, {});
+  assert.deepEqual(section.removed, {});
+  assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
+  // The same member, from the same live bytes to the same accepted bytes, as the thirtieth staging section and the planning manifest.
+  const member = section.members[NAME];
+  assert.deepEqual(member, staging.members[NAME]);
+  assert.equal(member.accepted_sha256, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME))));
+  assert.equal(INVOICE_LINK.deploy_authorized, false);
+  assert.equal(INVOICE_LINK.members[NAME].live_sha256, member.live_sha256);
+  assert.equal(INVOICE_LINK.members[NAME].accepted_sha256, member.accepted_sha256);
+  // The live bytes are the twelfth production section's accepted bytes (applied by run 47216240312); no later section lists the file.
+  assert.equal(production.history[11].applied.run_id, '47216240312');
+  assert.equal(production.history[11].members[NAME].accepted_sha256, member.live_sha256);
+  for (const later of production.history.slice(12)) {
+    assert.equal(later.members[NAME], undefined);
+    assert.equal(later.added[NAME], undefined);
+    assert.equal(later.removed[NAME], undefined);
+  }
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.equal(overlay.members[NAME], undefined);
+  // What the inspect read, replayed: against the applied seventeenth section, which does not list the file, the live package
+  // and main's candidate stop as unlisted_change for invoice-provider.mjs alone.
+  const live = { [NAME]: member.live_sha256 };
+  const candidate = { [NAME]: member.accepted_sha256 };
+  const carried = Object.fromEntries(Object.entries(seventeenth.members).map(([name, entry]) => [name, entry.accepted_sha256]));
+  const seventeenthPlan = { environments: { production: { function_name: production.function_name, ...seventeenth } } };
+  const asInspected = evaluateRebuild({ plan: seventeenthPlan, environment: 'production', liveMemberHashes: { ...live, ...carried }, candidateMemberHashes: { ...candidate, ...carried }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(asInspected.ok, false);
+  assert.equal(asInspected.code, 'SOURCE_RECONCILIATION_REQUIRED');
+  assert.deepEqual(asInspected.details.problems.map((p) => [p.code, p.reason, p.name]), [['SOURCE_RECONCILIATION_REQUIRED', 'unlisted_change', NAME]]);
+  // The plan as committed makes the inspected live package READY; other live bytes and an unlisted member refuse.
+  const result = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.details.state, 'READY');
+  const stale = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { [NAME]: production.history[3].members[NAME].accepted_sha256 }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(stale.ok, false);
   assert.equal(stale.code, 'DEPLOYMENT_COLLISION');
   assert.deepEqual(stale.details.problems.map((p) => p.reason), ['live_mismatch']);
@@ -6572,9 +6681,10 @@ function assertSixteenthProductionApplied(raw) {
   for (const [name, bytes] of Object.entries(production.added)) assert.equal(bytes, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
 }
 
-// The current production section is the seventeenth (inspect 49846575163), applied by run 49855695519, and lists main's bytes.
+// The seventeenth production section (inspect 49846575163), applied by run 49855695519, lists main's bytes. It is history[16]
+// since the eighteenth (inspect 49966420626).
 function assertSeventeenthProductionApplied(raw) {
-  const production = raw.environments.production;
+  const production = raw.environments.production.history[16];
   assert.equal(production.inspect.run_id, '49846575163');
   assert.equal(production.status, 'applied');
   assert.equal(production.applied.run_id, '49855695519');

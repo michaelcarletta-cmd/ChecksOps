@@ -78,9 +78,11 @@ function LoginMfaGateCore({ children, auth }: { children: ReactNode; auth: GateA
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-4 rounded-lg border bg-card p-6 text-center shadow-sm">
-        <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-background p-4">
+      <div className="w-full max-w-md space-y-4 rounded-2xl border border-border/60 bg-card p-6 text-center shadow-sm">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <ShieldCheck className="h-7 w-7" />
+        </span>
         <h1 className="text-xl font-semibold">Two-factor sign-in</h1>
         <p className="text-sm text-muted-foreground">
           ChecksOps asks every user for a code from an authenticator app after signing in.
