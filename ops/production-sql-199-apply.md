@@ -67,7 +67,21 @@ claim). After SQL 199, each counts as applied only while every other object of i
 `superseded_intended_sha256.sql197` `cea704dcdb0721b02ccfacae30e96df573786e8ce19f00f3aa4f3d1bb9ba57bd` and `superseded_intended_sha256.sql196`
 `96ea5a60e0bf73aba5f717db5cf979a75a638fcefce8b581157f15c7cf938928`).
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 91); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-17).** Run 50132009682 (main `45c99315`, after executor inspect run 50130056442, which read
+the live executor `9sPTehax4EKy/GDsAaQOhAW4I82feH0JZ5AF8yXySnM=` without main's package (it adds only
+`sql/199_wallet_topup.sql` and supersedes the three release-engine modules, no collisions), and executor deploy run
+50130933876, which left it at `Z5lLptpuOXbnegiRdDCz6GkWUQw1h8URonqkSS7QrhM=`, under the owner's "Start SQL 199 staging
+read-live" and "Merge 2545 and read-live"): `already_applied` false, `precondition_failures` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{"sql97": true, "sql106": true, "sql197": true}`, `successors_applied`
+`[]`, SQL 197's `aws_auto_payouts_claim` in place (state `different` from SQL 199's), the two tables, two policies and
+four new functions `absent`. Live `0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094`, equal to the
+derived pre-state (below); intended `79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3`. Recorded in the
+staging pin (`expected_live_definition_sha256`, `execute: true`, wave 91) under the owner's "Yes" to this pin PR
+(recorded with wave 91 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this
+pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been
+read for SQL 199.
 
 ## Fingerprint
 

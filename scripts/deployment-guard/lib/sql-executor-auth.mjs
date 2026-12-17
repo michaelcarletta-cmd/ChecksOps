@@ -4854,8 +4854,8 @@ export const AUTHORIZED_SQL198_STANDARD_SEND_FEE = Object.freeze({
 // aws_wallet_topup_finish(uuid, text, text, text) and aws_wallet_topup_open_pulls(uuid[]) (checksops only); and SQL 197's
 // aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (same signature, result, attributes and grant)
 // so that a check whose early pull has not landed waits. Predecessors SQL 97, SQL 106 and SQL 197; supersedes SQL 197
-// and SQL 196 (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
-// (ops/production-sql-199-apply.md).
+// and SQL 196 (release-sql-specs.mjs). Staging apply authorized (wave 91) from staging read-live run 50132009682: SQL
+// 197's claim in place, everything else of SQL 199 absent, equal to the derived pre-state (ops/production-sql-199-apply.md).
 export const AUTHORIZED_SQL199_WALLET_TOPUP = Object.freeze({
   key: 'sql199',
   filename: 'aws/workflows/sql/199_wallet_topup.sql',
@@ -4863,9 +4863,13 @@ export const AUTHORIZED_SQL199_WALLET_TOPUP = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'c5068a1d0d8b0c3761a62f0c258dc5a41586cad9',
   source_sha256: 'b0f3e1a90e98df3d67ef12e2031d22e00a470435929a0766b109563fba224a37',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-17: staging apply (wave 91) from staging read-live run 50132009682',
+  execute: true,
+  // Staging read-live run 50132009682 (main 45c99315, executor deploy run 50130933876 after inspect run 50130056442):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql97: true, sql106: true,
+  // sql197: true }, successors_applied []. Equal to the derived pre-state (SQL 197's aws_auto_payouts_claim in place,
+  // the two tables, two policies and four new functions absent).
+  expected_live_definition_sha256: '0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094',
   // Code-derived: releaseIntendedHash('sql199', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3',
   // Code-derived: releaseSupersededIntendedHash(<key>, its bytes, 'sql199', these bytes): SQL 197's and SQL 196's
