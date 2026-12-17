@@ -44,7 +44,7 @@ it $0.50. The reverse order is safe: with that API live and this file not yet ap
 applied only while its other two functions, its triggers and its index still match (staging pin
 `superseded_intended_sha256.sql120` `4c3991b8794004e3b1ec55c7f2453d74f358dac6f11ff41f5e4d3896208a8e90`).
 
-**Status:** applied in staging (wave 90, 2026-12-17, apply run 50095621430); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `25c4bf44-13bb-469d-a0b6-1aa785986c19`, 2026-12-17) by the owner-approved pin change; not applied in production. The production apply waits for the production API rebuild carrying moov-send.mjs (PR #2528, Next Day legs write `'next_day'`), not live in production yet (step 0).
+**Status:** applied in staging (wave 90, 2026-12-17, apply run 50095621430); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `25c4bf44-13bb-469d-a0b6-1aa785986c19`, 2026-12-17) by the owner-approved pin change; applied to production (2026-12-17), after the production API rebuild carrying moov-send.mjs (PR #2528, Next Day legs write `'next_day'`) was live there (step 0); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-17).** Run 50088234150 (main `04270463`, after executor inspect run 50086188708, which read
 the live executor `phwGwqKVpy8Ocyw5iYzl861M3doLhPv0sEZC93rPVo8=` without main's package (it adds only
@@ -86,6 +86,43 @@ tool's own `--inspect` (step 2 below), as for SQL 193 to SQL 196. Recorded in th
 `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change ("Start the
 production steps"). The production apply (step 3) still waits for step 0 in production: the production API rebuild
 carrying moov-send.mjs (PR #2528) is not live yet.
+
+**Production apply (2026-12-17).** Step 0 first: the production API rebuild carrying moov-send.mjs (PR #2528) was live in
+production before the apply (production rebuild apply run 50125628887, VERIFIED at 18:24:59Z). After the pin change (#2540,
+merged to main as `54d5b71d`), transfer run 50127587586 (`sql53-temporary-transfer.yml`) staged main `54d5b71d` (tarball
+sha256 `def961fcafd815f2a6e6a18878911fd17675a167520b3d82af07836c1cd70b89`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Apply SQL 197 and SQL 198 to production" (passed verbatim as the
+approval statement, `--approval-scope sql198`, workstream `prod-sql198-standard-send-fee-20261217`). Runner: started for
+the SQL 197 and SQL 198 commands (StartInstances 18:35:27Z, SSM Online 18:36:14Z) and stopped afterwards (StopInstances
+18:53:13Z, read as stopped at 18:53:35Z).
+
+First attempt: SSM `e5c9bb8e-56b3-408d-b607-a8d4835cf50f` (18:36:30Z to 18:37:02Z) ran SQL 197's inspect and apply, then
+SQL 198's one-shot `--phase inspect` (exit 0; its output is lost, because the command's stdout was cut at 24,000
+characters inside SQL 197's output) and SQL 198's `--phase apply`, run `785e4957-9cf8-49b5-9e6e-80a1b4971d6e`. That run
+stopped at preflight with `LEASE_HELD`: SQL 197's lease (`prod-sql197-auto-payout-fallback-20261217`, acquired
+18:36:48.755Z, expiry 18:51:48.755Z) was still held. Its inspect read live `98be0dcc…` (`live_matches_expected` true,
+`precondition_failures` `[]`); no receipt was issued, nothing was written, its manifest was deleted and its one_use_id
+`sql198-prod-6a1dfa63-04d4-48fd-8232-295627207b0b` was not used. The command's status was Failed for that reason only.
+
+One-shot `--phase apply`, after the lease expired (SSM `f51504b5-fc59-47f8-aedb-1d94a811c8a0`, 2026-12-17T18:52:53Z to
+18:53:05Z, Success, EXIT=0, run `a388ebfc-7d2e-4a26-a8f8-4ef7e201d603`, one_use_id
+`sql198-prod-ec41f767-3f0c-49cf-b1ac-82ace0343194`): all 11 steps ok; its inspect step read live `98be0dcc…`
+(`live_matches_expected` true, `precondition_failures` `[]`, predecessor `sql120` applied); contracts claim-ledger (4/4),
+tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `98be0dcc…` →
+`69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, the three send fee functions intended (EXECUTE the owner only) and
+`tenant_maintenance_payments.standard_count` and `standard_usage_cents` intended; unrelated catalog `a3092f47…`;
+`manifest_sha256` `968665f7…`, `manifest_deleted` true. No separate read-only `--inspect` was run afterwards.
+
+The command printed `sha256sum -c` OK, `SOURCE_COMMIT` and `EXIT=0`, then the one-shot's whole output gzip-compressed and
+base64-encoded, so the SSM output's 24,000-character limit could not cut it. Decoded, it is 24608 bytes of JSON, sha256
+`4df981d50fd78bdbf9d680d6ea42b233f608b42218e74e663485e11cf628645f` (top-level `ok` true, `errors` `[]`). The pin's `applied`
+is `details.applied` unchanged (sha256 `b1adad4c3310ba37f320ebac58a0144bc02e973bb17e5d33c8061ed843a804d9` of its compact
+JSON), with `source_staged_by`, the SSM command ids (inspect and first attempt `e5c9bb8e`, apply `f51504b5`), `steps`,
+`manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again.
+The apply wrote no row. Not verified: the owner had not reported a production acceptance when this was recorded, and this
+record does not check any send or invoice billed since the apply. This record does not change the overlay plan's
+`sql_prerequisites`.
 
 ## Fingerprint
 
