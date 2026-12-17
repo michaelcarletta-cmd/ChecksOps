@@ -390,15 +390,54 @@ test('top-up: a short wallet sends the available part, then the shortfall bank â
   });
 });
 
-test('an empty wallet sends the whole amount from the bank; same-day uses the same-day rail', async () => {
+test('an empty wallet sends the whole amount from the bank as Standard; same-day uses the same-day rail', async () => {
   await withEnv(FLAGS, async () => {
     const client = fakeDb();
     const moov = moovStub({ available: 0 });
-    const result = await run(client, moov, { speed: 'same_day' });
+    const result = await run(client, moov, { speed: 'standard' });
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(moov.posts().length, 1);
     assert.deepEqual(moov.posts()[0].body.source, { paymentMethodID: 'pm-debit' });
-    assert.deepEqual(moov.posts()[0].body.destination, { paymentMethodID: 'pm-stk-sd' });
+    assert.deepEqual(moov.posts()[0].body.destination, { paymentMethodID: 'pm-stk-std' });
+    assert.deepEqual(client.committed.transfers.map((t) => [t.leg_role, t.speed]), [['send_bank', 'standard']]);
+
+    const funded = fakeDb();
+    const sameDay = moovStub();
+    const ok = await run(funded, sameDay, { speed: 'same_day' });
+    assert.equal(ok.ok, true, JSON.stringify(ok));
+    assert.deepEqual(sameDay.posts()[0].body.destination, { paymentMethodID: 'pm-stk-sd' });
+    assert.deepEqual(funded.committed.transfers.map((t) => [t.leg_role, t.speed]), [['send_wallet', 'same_day']]);
+  });
+});
+
+// Owner 2026-12-17: "If the system sees that the wallet has enough money can it show same day and next day
+// disbursements but if it sees there is not enough money in wallet it shows standard disbursement?"; "$1.00 / $0.75 /
+// $0.50". Same Day and Next Day are paid from the wallet alone; a short wallet sends Standard.
+test('wallet-aware speeds: Next Day rides the standard ACH credit and is written next_day; Same Day / Next Day are refused, nothing recorded, when the wallet is short', async () => {
+  await withEnv(FLAGS, async () => {
+    const client = fakeDb();
+    const moov = moovStub();
+    const result = await run(client, moov, { speed: 'next_day' });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(moov.posts()[0].body.destination, { paymentMethodID: 'pm-stk-std' });
+    assert.deepEqual(client.committed.transfers.map((t) => [t.leg_role, t.speed]), [['send_wallet', 'next_day']]);
+
+    for (const [speed, available, reserved] of [['next_day', 1000, 0], ['same_day', 1000, 0], ['same_day', 0, 0], ['next_day', 3000, 900]]) {
+      const short = fakeDb({ reservedCents: reserved });
+      const stub = moovStub({ available });
+      const refused = await run(short, stub, { speed });
+      assert.equal(refused.statusCode, 409, `${speed} ${available}`);
+      assert.equal(refused.error, 'speed_needs_funded_wallet');
+      assert.equal(refused.speed, speed);
+      assert.match(refused.message, /only be sent as Standard \(1-3 business days/);
+      assert.equal(stub.posts().length, 0);
+      assert.deepEqual([short.committed.transfers.length, short.committed.payroll.length], [0, 0]);
+    }
+    // The wallet exactly covers it: allowed.
+    const exact = fakeDb();
+    const stub = moovStub({ available: 2500 });
+    assert.equal((await run(exact, stub, { speed: 'same_day' })).ok, true);
+    assert.deepEqual(exact.committed.transfers.map((t) => [t.leg_role, t.speed, t.amount_cents]), [['send_wallet', 'same_day', 2500]]);
   });
 });
 
@@ -964,7 +1003,8 @@ test('payroll: one wallet â†’ stakeholder ACH credit, no check lookup, payroll_r
     assert.deepEqual(post.body.amount, { currency: 'USD', value: 150_000 });
     const [leg] = client.committed.transfers;
     assert.equal(leg.check_id, null);
-    assert.equal(leg.speed, 'standard');
+    // An older screen's 'standard' payroll is its Next Day: written 'next_day', so it is billed as Next Day.
+    assert.equal(leg.speed, 'next_day');
     assert.equal(leg.description, 'Payroll: Nov 1-15');
     assert.equal(leg.provider_metadata.purpose, 'payroll');
     const [row] = client.committed.payroll;
@@ -985,6 +1025,19 @@ test('payroll: same_day uses the same-day rail and records same_day', async () =
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.deepEqual(moov.posts()[0].body.destination, { paymentMethodID: 'pm-stk-sd' });
     assert.equal(client.committed.payroll[0].speed, 'same_day');
+  });
+});
+
+test('payroll keeps its own speeds: a short wallet still sends Next Day or Same Day (the shortfall from the bank), written as such', async () => {
+  await withEnv(FLAGS, async () => {
+    for (const speed of ['next_day', 'same_day']) {
+      const client = fakeDb();
+      const moov = moovStub({ available: 0 });
+      const result = await run(client, moov, payroll({ speed }));
+      assert.equal(result.ok, true, JSON.stringify(result));
+      assert.deepEqual(client.committed.transfers.map((t) => [t.leg_role, t.speed]), [['send_bank', speed]]);
+      assert.equal(client.committed.payroll[0].speed, speed);
+    }
   });
 });
 
@@ -1113,7 +1166,8 @@ test('the payroll dialog pays through the send route with the once-per-login wal
   assert.doesNotMatch(dialog, /functions\.invoke/);
   assert.match(dialog, /sendPayrollPayment\(/);
   assert.match(dialog, /actionKey: "wallet\.fund"/);
-  assert.match(dialog, /next_day: "standard", same_day: "same_day"/);
+  // Next Day is sent as "next_day" (billed $0.75), never "standard" (the $0.50 Standard send, owner 2026-12-17).
+  assert.match(dialog, /const SEND_SPEED: Record<Speed, "next_day" \| "same_day"> = \{ next_day: "next_day", same_day: "same_day" \};/);
   // The fee schedule lives in the shared helper (one source for the dialog and Revenue & Profit).
   const speedFees = fs.readFileSync(new URL('../../src/lib/payments/payrollSpeedFees.ts', import.meta.url), 'utf8');
   assert.match(dialog, /const SPEED_FEES = PAYROLL_SPEED_FEES;/);

@@ -23,6 +23,15 @@ import { useWallet } from "@/hooks/useWallet";
 import { useStepUp } from "@/hooks/useStepUp";
 import { PAYMENT_SUCCESS_TITLE, sendPayment, SendPaymentError, type SendRecipient } from "@/lib/payments/sends";
 import {
+  SEND_SPEED_FEES,
+  SEND_SPEED_LABELS,
+  STANDARD_SPEED_NOTE,
+  allowedSendSpeeds,
+  sendSpeedFor,
+  walletCoversSend,
+  type SendSpeed,
+} from "@/lib/payments/sendSpeeds";
+import {
   ExternalDisbursementError,
   newExternalDisbursementKey,
   recordExternalDisbursement,
@@ -111,9 +120,10 @@ export function DisbursementConsole({
   const [allocations, setAllocations] = useState<Record<string, string>>({});
   // What is being typed in a "% of check" box. The dollar amount in `allocations` is what is sent.
   const [pctDrafts, setPctDrafts] = useState<Record<string, string>>({});
-  const [deliverySpeed, setDeliverySpeed] = useState<"next_day" | "same_day" | "external">("next_day");
-  const SPEED_FEES: Record<string, number> = { next_day: 0.75, same_day: 1.00, external: 0.00 };
-  const SPEED_LABELS: Record<string, string> = { next_day: "Disbursement", same_day: "Same Day", external: "External / Manual" };
+  // A bank send's speed (Same Day / Next Day when the balance covers it, else Standard), or External / Manual.
+  const [deliverySpeed, setDeliverySpeed] = useState<SendSpeed | "external">("next_day");
+  const SPEED_FEES: Record<string, number> = { ...SEND_SPEED_FEES, external: 0.00 };
+  const SPEED_LABELS: Record<string, string> = { ...SEND_SPEED_LABELS, external: "External / Manual" };
   const [adminOverride, setAdminOverride] = useState(false);
   const { isAdmin } = usePermissions();
   // Moov is the disbursement rail.
@@ -377,6 +387,17 @@ export function DisbursementConsole({
     );
   }, [activeAllocationValues]);
 
+  // Which bank speeds the balance allows for this total (owner 2026-12-17): Same Day and Next Day when it covers the
+  // whole send, else (short, or the balance unknown) Standard only. A selected speed that is no longer offered switches
+  // to the one that is.
+  const walletCovers = walletCoversSend(walletAvailable, totalAllocatedDollars);
+  const allowedSpeeds = allowedSendSpeeds(walletAvailable, totalAllocatedDollars);
+  useEffect(() => {
+    if (deliverySpeed === "external") return;
+    const next = sendSpeedFor(deliverySpeed, allowedSpeeds);
+    if (next !== deliverySpeed) setDeliverySpeed(next);
+  }, [deliverySpeed, allowedSpeeds]);
+
   // A percentage is always of the check amount, whatever has already been disbursed.
   const pctToDollars = (pct: string) => {
     const n = parseFloat(pct);
@@ -455,7 +476,8 @@ export function DisbursementConsole({
 
       if (splits.length === 0) throw new Error("No allocations entered");
 
-      const sendSpeed: "standard" | "same_day" = deliverySpeed === "same_day" ? "same_day" : "standard";
+      // The speed sent is one the balance allows right now; the server checks it again (speed_needs_funded_wallet).
+      const sendSpeed: SendSpeed = sendSpeedFor(deliverySpeed === "external" ? "standard" : deliverySpeed, allowedSpeeds);
       const recipients: SendRecipient[] = splits.map((split) => {
         const acct = (accounts as any[]).find((a) => a.id === split.stakeholder_account_id);
         const amount_cents = Math.round(split.amount * 100);
@@ -780,12 +802,20 @@ export function DisbursementConsole({
           <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
             <Send className="h-3 w-3" /> How to pay
           </p>
-          {/* One $0.75 Disbursement, no Same Day or Next Day choice (owner 2026-12-15). It is sent at the next-day speed. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="How to pay">
-            {([
-              { value: "next_day", label: "Disbursement", fee: 0.75, Icon: Send, iconClass: "" },
-              { value: "external", label: "External / Manual", fee: 0, Icon: Banknote, iconClass: "text-emerald-500" },
-            ] as const).map(({ value, label, fee, Icon, iconClass }) => {
+          {/* Owner 2026-12-17 (replaces the single $0.75 Disbursement of 2026-12-15): "If the system sees that the
+              wallet has enough money can it show same day and next day disbursements but if it sees there is not
+              enough money in wallet it shows standard disbursement?" Fees "$1.00 / $0.75 / $0.50" per recipient. */}
+          <div className={`grid grid-cols-1 gap-2 ${allowedSpeeds.length > 1 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`} role="radiogroup" aria-label="How to pay">
+            {[
+              ...allowedSpeeds.map((speed) => ({
+                value: speed as SendSpeed | "external",
+                label: SEND_SPEED_LABELS[speed],
+                fee: SEND_SPEED_FEES[speed],
+                Icon: speed === "standard" ? Clock : Send,
+                iconClass: "",
+              })),
+              { value: "external" as const, label: "External / Manual", fee: 0, Icon: Banknote, iconClass: "text-emerald-500" },
+            ].map(({ value, label, fee, Icon, iconClass }) => {
               const checked = deliverySpeed === value;
               return (
                 <button
@@ -797,7 +827,7 @@ export function DisbursementConsole({
                     // Prevent the default focus-scroll that was jumping the Funds
                     // panel off-screen on mobile / short containers.
                     e.preventDefault();
-                    setDeliverySpeed(value as any);
+                    setDeliverySpeed(value);
                   }}
                   className={`flex flex-col items-center justify-between rounded-md border-2 p-2 cursor-pointer transition-colors ${
                     checked
@@ -812,6 +842,14 @@ export function DisbursementConsole({
               );
             })}
           </div>
+          {deliverySpeed !== "external" && !walletCovers && (
+            <p className="text-[11px] text-muted-foreground break-words">
+              {walletAvailable == null
+                ? "Your balance could not be read, so only Standard is offered. "
+                : "Your balance does not cover this payment, so only Standard is offered. "}
+              {STANDARD_SPEED_NOTE} Same Day and Next Day are offered when your balance covers the whole payment.
+            </p>
+          )}
         </div>
 
 
