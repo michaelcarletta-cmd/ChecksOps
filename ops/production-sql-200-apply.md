@@ -45,7 +45,19 @@ its own later steps (the panel's sign-in and link routes through a Lambda change
 `frame-ancestors` header through a website change), each after this pin is applied. No API, Lambda or SPA change is
 part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+**Status:** staging pin execute-authorized (wave 92); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-17).** Run 50170581991 (main `4600d82f`, after executor inspect run 50168702706, which read
+the live executor `Xsxz2uMMuah/7UplsfljUk1fSgeU83r8KipGY1l4cb8=` without main's package (it adds only
+`sql/200_procore_project_links.sql` and supersedes the three release-engine modules, no collisions), and executor deploy
+run 50169799650, which left it at `yInJzKSXjy6RqiwKOdF238vjmfLLfyLNNPU9iB13BJw=`, under the owner's "start SQL 200
+staging", "Yes" to merging PR 2550 and "Yes approved" to the executor deploy): `already_applied` false,
+`precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, `successors_applied` `[]`. Live
+`59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7`, equal to the derived absent pre-state (below); intended
+`8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 92) on the owner's approval of this pin PR (recorded with wave
+92 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
+executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 200.
 
 ## Order
 
