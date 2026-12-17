@@ -97,6 +97,20 @@ export const VOIDED_CHECK_STATUSES = new Set(['voided', 'void']);
 export const FEE_CHECK = 'check_processing';
 export const FEE_NEXT_DAY = 'moov_next_day';
 export const FEE_SAME_DAY = 'moov_same_day';
+// SQL 198 (owner 2026-12-17: "$1.00 / $0.75 / $0.50"): a Standard send (wallet short, the rest pulled from the linked
+// bank first) has its own flat $0.50 fee, recorded as moov_standard once SQL 198 is applied (STANDARD_SEND_FEE_READY_SQL:
+// its invoice columns exist). Before that, 'standard' is billed as next-day, exactly as SQL 120's trigger records it.
+export const FEE_STANDARD = 'moov_standard';
+export const DEFAULT_STANDARD_FEE_CENTS = 50;
+export const STANDARD_LINE_LABEL = 'Standard disbursements';
+export const STANDARD_SEND_FEE_READY_SQL = `SELECT EXISTS (
+  SELECT 1 FROM pg_catalog.pg_attribute a
+   WHERE a.attrelid = pg_catalog.to_regclass('public.tenant_maintenance_payments')
+     AND a.attname = 'standard_usage_cents' AND a.attnum > 0 AND NOT a.attisdropped) AS ready`;
+export async function loadStandardSendFeeReady(client) {
+  const row = (await client.query(STANDARD_SEND_FEE_READY_SQL).catch(() => ({ rows: [] }))).rows[0];
+  return row?.ready === true;
+}
 export const FEE_INSTANT = 'moov_instant';
 export const FEE_MORTGAGE_INITIAL = 'mortgage_ops_initial';
 // Read only (events recorded before SQL 160, still invoiced and listed); the API never records this type.
@@ -335,12 +349,17 @@ export const mortgageRequestIsAccepted = (request) => {
   return ['in_progress', 'completed'].includes(String(request.status || ''));
 };
 
-export const feeTypeForTransfer = (transfer) => {
+/**
+ * The send fee type of a leg, as SQL 120 / SQL 198's aws_send_speed_fee_type(text). standardFee: SQL 198 is applied
+ * (loadStandardSendFeeReady), so 'standard' is its own moov_standard; before it, 'standard' is next-day.
+ */
+export const feeTypeForTransfer = (transfer, { standardFee = false } = {}) => {
   const speed = String(transfer?.requested_speed || transfer?.speed || 'standard')
     .toLowerCase()
     .replace(/-/g, '_');
   if (['instant', 'rtp', 'instant_ach', 'moov_instant'].includes(speed)) return null;
   if (speed === 'same_day' || speed === 'moov_same_day') return FEE_SAME_DAY;
+  if (standardFee && (speed === 'standard' || speed === 'moov_standard')) return FEE_STANDARD;
   if (['standard', 'next_day', 'moov_next_day', 'ach'].includes(speed)) return FEE_NEXT_DAY;
   return null;
 };
@@ -748,15 +767,18 @@ export async function persistMoovUsageForPeriod(client, { tenant, period, persis
      FROM public.check_billing_events e
      LEFT JOIN public.payment_transfers t ON t.id = e.payment_transfer_id
      WHERE e.tenant_id = $1::uuid
-       AND e.event_type IN ('moov_next_day', 'moov_same_day', 'moov_instant')
+       AND e.event_type IN ('moov_next_day', 'moov_same_day', 'moov_standard', 'moov_instant')
        AND e.payment_transfer_id IS NOT NULL`,
     [tenantId],
   ).catch(() => ({ rows: [] }))).rows;
+  // One fee per recipient whatever its type (SQL 198): a recipient billed next-day before SQL 198 (its legs written
+  // 'standard') is not billed again as moov_standard.
   const existingByRecipient = new Map();
   for (const row of existing) {
-    const key = `${sendRecipientKey({ id: row.payment_transfer_id, provider_metadata: row.provider_metadata })}:${row.event_type}`;
+    const key = sendRecipientKey({ id: row.payment_transfer_id, provider_metadata: row.provider_metadata });
     if (!existingByRecipient.has(key)) existingByRecipient.set(key, row);
   }
+  const standardFee = await loadStandardSendFeeReady(client);
 
   const billed = new Map();
   const inPeriod = (at) => {
@@ -770,7 +792,7 @@ export async function persistMoovUsageForPeriod(client, { tenant, period, persis
 
   const skipped = [];
   for (const transfer of transfers) {
-    const feeType = feeTypeForTransfer(transfer);
+    const feeType = feeTypeForTransfer(transfer, { standardFee });
     if (!feeType) {
       skipped.push({ id: transfer.id, reason: 'instant_or_unknown_speed', speed: transfer.speed });
       continue;
@@ -779,7 +801,7 @@ export async function persistMoovUsageForPeriod(client, { tenant, period, persis
       skipped.push({ id: transfer.id, reason: 'not_qualifying', status: transfer.status });
       continue;
     }
-    const key = `${sendRecipientKey(transfer)}:${feeType}`;
+    const key = sendRecipientKey(transfer);
     const prior = existingByRecipient.get(key);
     if (prior) {
       if (prior.status === 'voided') skipped.push({ id: transfer.id, reason: 'fee_voided', event_id: prior.id });
@@ -787,7 +809,7 @@ export async function persistMoovUsageForPeriod(client, { tenant, period, persis
     }
     const unit = feeType === FEE_SAME_DAY
       ? resolveSameDayRateCents(tenant)
-      : resolveNextDayRateCents(tenant);
+      : feeType === FEE_STANDARD ? DEFAULT_STANDARD_FEE_CENTS : resolveNextDayRateCents(tenant);
     const billedAt = transfer.completed_at || transfer.created_at || bounds.startIso;
     if (!persist) {
       const preview = {
@@ -844,8 +866,9 @@ export async function persistMoovUsageForPeriod(client, { tenant, period, persis
   const created = [...billed.values()];
   const nextDay = created.filter((row) => row.event_type === FEE_NEXT_DAY);
   const sameDay = created.filter((row) => row.event_type === FEE_SAME_DAY);
+  const standard = created.filter((row) => row.event_type === FEE_STANDARD);
   const instant = created.filter((row) => row.event_type === FEE_INSTANT);
-  return { nextDay, sameDay, instant, skipped };
+  return { nextDay, sameDay, standard, instant, skipped };
 }
 
 const sumCents = (rows) => rows.reduce((sum, row) => sum + Number(row.unit_price_cents || 0), 0);
@@ -1106,7 +1129,7 @@ export async function loadUsageFeesForPeriod(client, { tenantId, period }) {
 }
 
 export function assembleInvoiceTotals({
-  tenant, period, checks, nextDay, sameDay, mortgageInitial = [], mortgageAdditional = [],
+  tenant, period, checks, nextDay, sameDay, standard = [], mortgageInitial = [], mortgageAdditional = [],
   mortgageSecondMortgagee = [], invoiceFees = [], failedDeposits = [], checkDefaultCents = null,
 }) {
   // SQL 151: a month the Starter Package covers carries no Monthly Maintenance (and so no discount).
@@ -1117,6 +1140,7 @@ export function assembleInvoiceTotals({
   const check_usage_cents = sumCents(checks);
   const next_day_usage_cents = sumCents(nextDay);
   const same_day_usage_cents = sumCents(sameDay);
+  const standard_usage_cents = sumCents(standard);
   const mortgage_ops_initial_amount_cents = sumCents(mortgageInitial);
   const mortgage_ops_additional_amount_cents = sumCents(mortgageAdditional);
   const mortgage_ops_second_mortgagee_amount_cents = sumCents(mortgageSecondMortgagee);
@@ -1128,6 +1152,7 @@ export function assembleInvoiceTotals({
   const usage_total_cents = check_usage_cents
     + next_day_usage_cents
     + same_day_usage_cents
+    + standard_usage_cents
     + mortgage_ops_usage_cents
     + invoice_fee_amount_cents
     + failed_deposit_amount_cents;
@@ -1144,6 +1169,8 @@ export function assembleInvoiceTotals({
     next_day_usage_cents,
     same_day_count: sameDay.length,
     same_day_usage_cents,
+    standard_count: standard.length,
+    standard_usage_cents,
     mortgage_ops_initial_count: mortgageInitial.length,
     mortgage_ops_initial_amount_cents,
     mortgage_ops_additional_count: mortgageAdditional.length,
@@ -1160,6 +1187,7 @@ export function assembleInvoiceTotals({
     per_check_rate_cents: resolveCheckRateCents(tenant, checkDefaultCents),
     next_day_rate_cents: resolveNextDayRateCents(tenant),
     same_day_rate_cents: resolveSameDayRateCents(tenant),
+    standard_rate_cents: DEFAULT_STANDARD_FEE_CENTS,
     mortgage_ops_initial_rate_cents: resolveMortgageInitialRateCents(tenant),
     mortgage_ops_additional_rate_cents: resolveMortgageAdditionalRateCents(tenant),
     mortgage_ops_second_mortgagee_rate_cents: SECOND_MORTGAGEE_FEE_CENTS,
@@ -1185,6 +1213,7 @@ export async function buildConsolidatedInvoice(client, {
     checks: checks.included,
     nextDay: moov.nextDay,
     sameDay: moov.sameDay,
+    standard: moov.standard || [],
     mortgageInitial: mortgage.initial,
     mortgageAdditional: mortgage.additional,
     mortgageSecondMortgagee: mortgage.secondMortgagee,
@@ -1216,6 +1245,16 @@ export async function buildConsolidatedInvoice(client, {
       source_kind: FEE_SAME_DAY,
       source_id: row.id || row.payment_transfer_id,
       fee_type: FEE_SAME_DAY,
+      unit_price_cents: row.unit_price_cents,
+      amount_cents: row.unit_price_cents,
+      billed_at: row.billed_at,
+      invoice_id: row.invoice_id,
+      payment_transfer_id: row.payment_transfer_id,
+    })),
+    ...(moov.standard || []).map((row) => ({
+      source_kind: FEE_STANDARD,
+      source_id: row.id || row.payment_transfer_id,
+      fee_type: FEE_STANDARD,
       unit_price_cents: row.unit_price_cents,
       amount_cents: row.unit_price_cents,
       billed_at: row.billed_at,
@@ -1290,6 +1329,7 @@ export async function buildConsolidatedInvoice(client, {
       checks: checks.included,
       next_day: moov.nextDay,
       same_day: moov.sameDay,
+      standard: moov.standard || [],
       mortgage_ops_initial: mortgage.initial,
       mortgage_ops_additional: mortgage.additional,
       mortgage_ops_second_mortgagee: mortgage.secondMortgagee,
@@ -1392,6 +1432,8 @@ const USAGE_FEE_OCCURRENCE_COLUMNS = [
 const SECOND_MORTGAGEE_OCCURRENCE_COLUMNS = [
   'mortgage_ops_second_mortgagee_count', 'mortgage_ops_second_mortgagee_amount_cents',
 ];
+// SQL 198.
+const STANDARD_OCCURRENCE_COLUMNS = ['standard_count', 'standard_usage_cents'];
 
 export async function createOrGetOccurrence(client, {
   tenantId, period, readiness, destination, recordedBy = null,
@@ -1467,24 +1509,24 @@ export async function createOrGetOccurrence(client, {
   // SQL 153 adds the 2nd mortgage company columns. They are written only when the period has
   // such a charge, which the API records only once SQL 153 is applied (SECOND_MORTGAGEE_READY_SQL),
   // so a period without one writes exactly the columns it wrote before SQL 153.
+  // SQL 198 adds the Standard send fee columns, written the same way: only when the period has a Standard fee, which
+  // is recorded as its own type only once SQL 198 is applied (STANDARD_SEND_FEE_READY_SQL).
   const hasSecondMortgagee = secondMortgageeParams.some((value) => Number(value) !== 0);
-  const inserted = (hasSecondMortgagee
-    ? await queryWithColumnFallback(
-      client,
-      'tenant_monthly_occurrence_insert',
-      occurrenceInsertSql([...USAGE_FEE_OCCURRENCE_COLUMNS, ...SECOND_MORTGAGEE_OCCURRENCE_COLUMNS]),
-      occurrenceInsertSql(SECOND_MORTGAGEE_OCCURRENCE_COLUMNS),
-      [...params, ...usageFeeParams, ...secondMortgageeParams],
-      [...params, ...secondMortgageeParams],
-    )
-    : await queryWithColumnFallback(
-      client,
-      'tenant_monthly_occurrence_insert',
-      occurrenceInsertSql(USAGE_FEE_OCCURRENCE_COLUMNS),
-      occurrenceInsertSql(),
-      [...params, ...usageFeeParams],
-      params,
-    )).rows[0];
+  const standardParams = [invoice.standard_count ?? 0, invoice.standard_usage_cents ?? 0];
+  const hasStandard = standardParams.some((value) => Number(value) !== 0);
+  const optionalColumns = [
+    ...(hasSecondMortgagee ? SECOND_MORTGAGEE_OCCURRENCE_COLUMNS : []),
+    ...(hasStandard ? STANDARD_OCCURRENCE_COLUMNS : []),
+  ];
+  const optionalParams = [...(hasSecondMortgagee ? secondMortgageeParams : []), ...(hasStandard ? standardParams : [])];
+  const inserted = (await queryWithColumnFallback(
+    client,
+    'tenant_monthly_occurrence_insert',
+    occurrenceInsertSql([...USAGE_FEE_OCCURRENCE_COLUMNS, ...optionalColumns]),
+    occurrenceInsertSql(optionalColumns),
+    [...params, ...usageFeeParams, ...optionalParams],
+    [...params, ...optionalParams],
+  )).rows[0];
   return { ok: true, occurrence: inserted, created: true, idempotency_key: key };
 }
 
@@ -2051,7 +2093,7 @@ async function loadPeriodOccurrence(client, tenantId, period) {
 }
 
 const lineSource = (row, feeType) => (
-  [FEE_NEXT_DAY, FEE_SAME_DAY, FEE_INSTANT].includes(feeType)
+  [FEE_NEXT_DAY, FEE_SAME_DAY, FEE_STANDARD, FEE_INSTANT].includes(feeType)
     ? `transfer:${row.payment_transfer_id || row.source_id || ''}`
     : `event:${row.id || ''}`
 );
@@ -2063,6 +2105,7 @@ export function invoiceLineItems(invoice) {
     [FEE_CHECK, lines.checks],
     [FEE_NEXT_DAY, lines.next_day],
     [FEE_SAME_DAY, lines.same_day],
+    [FEE_STANDARD, lines.standard],
     [FEE_MORTGAGE_INITIAL, lines.mortgage_ops_initial],
     [FEE_MORTGAGE_ADDITIONAL, lines.mortgage_ops_additional],
     [FEE_MORTGAGE_SECOND_MORTGAGEE, lines.mortgage_ops_second_mortgagee],
@@ -2101,6 +2144,7 @@ export function invoiceSummaryLines(invoice) {
     { key: FEE_CHECK, label: 'Check processing', count: invoice.check_count, amount_cents: invoice.check_usage_cents },
     { key: FEE_NEXT_DAY, label: 'Next-day deposits', count: invoice.next_day_count, amount_cents: invoice.next_day_usage_cents },
     { key: FEE_SAME_DAY, label: 'Same-day deposits', count: invoice.same_day_count, amount_cents: invoice.same_day_usage_cents },
+    { key: FEE_STANDARD, label: STANDARD_LINE_LABEL, count: invoice.standard_count ?? 0, amount_cents: invoice.standard_usage_cents ?? 0 },
     {
       key: FEE_MORTGAGE_INITIAL,
       label: 'MortgageOps initial requests',
@@ -2222,6 +2266,8 @@ export async function previewTenantPeriodCharge(client, {
       next_day_usage_cents: invoice.next_day_usage_cents,
       same_day_count: invoice.same_day_count,
       same_day_usage_cents: invoice.same_day_usage_cents,
+      standard_count: invoice.standard_count,
+      standard_usage_cents: invoice.standard_usage_cents,
       mortgage_ops_initial_count: invoice.mortgage_ops_initial_count,
       mortgage_ops_initial_amount_cents: invoice.mortgage_ops_initial_amount_cents,
       mortgage_ops_additional_count: invoice.mortgage_ops_additional_count,
@@ -3024,6 +3070,8 @@ export async function buildTenantBillingSnapshot(client, tenantId, dest, { now =
       next_day_usage_cents: invoice.next_day_usage_cents,
       same_day_count: invoice.same_day_count,
       same_day_usage_cents: invoice.same_day_usage_cents,
+      standard_count: invoice.standard_count,
+      standard_usage_cents: invoice.standard_usage_cents,
       mortgage_ops_initial_count: invoice.mortgage_ops_initial_count,
       mortgage_ops_initial_amount_cents: invoice.mortgage_ops_initial_amount_cents,
       mortgage_ops_additional_count: invoice.mortgage_ops_additional_count,
@@ -3053,6 +3101,8 @@ export async function buildTenantBillingSnapshot(client, tenantId, dest, { now =
       next_day_usage_cents: pullPreview.next_day_usage_cents,
       same_day_count: pullPreview.same_day_count,
       same_day_usage_cents: pullPreview.same_day_usage_cents,
+      standard_count: pullPreview.standard_count,
+      standard_usage_cents: pullPreview.standard_usage_cents,
       mortgage_ops_initial_count: pullPreview.mortgage_ops_initial_count,
       mortgage_ops_initial_amount_cents: pullPreview.mortgage_ops_initial_amount_cents,
       mortgage_ops_additional_count: pullPreview.mortgage_ops_additional_count,
