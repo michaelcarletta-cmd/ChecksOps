@@ -128,7 +128,7 @@ export function SharedCheckThread({ checkId }: SharedCheckThreadProps) {
   };
 
   return (
-    <div className="flex flex-col h-[500px] border border-border/60 rounded-md bg-card/30">
+    <div className="flex flex-col h-[500px] overflow-hidden rounded-2xl border border-border/60 bg-card/30 shadow-sm">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border/60">
         <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
         <span className="text-xs font-medium">Partner discussion</span>
@@ -137,7 +137,7 @@ export function SharedCheckThread({ checkId }: SharedCheckThreadProps) {
         </span>
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto bg-muted/30 p-3 space-y-3">
         {isLoading ? (
           <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
             <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
@@ -154,22 +154,23 @@ export function SharedCheckThread({ checkId }: SharedCheckThreadProps) {
             const senderName = profile?.full_name || profile?.email || "Unknown user";
             const tenantName = tenantMap.get(m.sender_tenant_id) ?? "—";
             return (
-              <div key={m.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}>
-                <div className="flex items-center gap-2 mb-0.5 text-[10px] text-muted-foreground">
-                  <span className="font-medium text-foreground/80">{senderName}</span>
+              <div key={m.id} data-message-bubble className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}>
+                <div className="mb-1 flex items-center gap-1.5 px-1 text-[10px] text-muted-foreground">
+                  <span className="font-medium text-foreground/80">{isMe ? "You" : senderName}</span>
                   <span>·</span>
                   <span>{tenantName}</span>
-                  <span>·</span>
-                  <span>{formatDistanceToNow(new Date(m.created_at), { addSuffix: true })}</span>
                 </div>
                 <div
-                  className={`max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                  className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-sm whitespace-pre-wrap break-words ${
                     isMe
-                      ? "bg-primary/15 text-foreground border border-primary/30"
-                      : "bg-muted/50 text-foreground border border-border/60"
+                      ? "rounded-br-md bg-[#0A84FF] text-white [.light_&]:bg-[#007AFF]"
+                      : "rounded-bl-md bg-[#26262A] text-white [.light_&]:bg-[#E9E9EB] [.light_&]:text-black"
                   }`}
                 >
                   {m.body}
+                  <div className={`mt-1 text-right text-[10px] ${isMe ? "text-white/75" : "text-white/50 [.light_&]:text-black/50"}`}>
+                    {formatDistanceToNow(new Date(m.created_at), { addSuffix: true })}
+                  </div>
                 </div>
               </div>
             );
