@@ -2,6 +2,7 @@ import type { ReactNode, MouseEvent, FocusEvent } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { displayCase } from "@/lib/displayCase";
+import { Banknote, FileText } from "lucide-react";
 
 /*
  * Compact check list — the dense layout of the Review tab's Manual Review
@@ -54,31 +55,41 @@ export function CompactClaimGroupHeader({
 }) {
   const shownDetails = (details ?? []).filter((d) => d !== null && d !== undefined && d !== false && d !== "");
   return (
-    <div className="rounded-md border-t-4 border-primary bg-primary/20 px-3 py-3 text-foreground font-semibold">
-      <div className="flex flex-wrap items-center gap-2">
-        {leading}
-        {cashJob ? (
-          <>
-            <Badge variant="secondary" className="text-[10px] tracking-wide border-amber-500/40 text-amber-500">Cash Job</Badge>
-            <span className="font-semibold text-foreground truncate">{displayCase(policyholderName)}</span>
-            {cashJob.name && <Badge variant="outline" className="text-[10px]">{cashJob.name}</Badge>}
-          </>
-        ) : (
-          <>
-            <Badge variant="secondary" className="text-[10px] tracking-wide">Claim Check File</Badge>
-            <span className="font-semibold text-foreground truncate">{displayCase(policyholderName)}</span>
-            <Badge variant="outline" className="font-mono text-[10px]">Claim #{claimNumber}</Badge>
-          </>
-        )}
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-muted-foreground">
-        <span>{count} {count === 1 ? noun[0] : noun[1]}</span>
-        {shownDetails.map((detail, i) => (
-          <span key={i} className="contents">
-            <span>•</span>
-            <span>{detail}</span>
-          </span>
-        ))}
+    <div className="flex items-start gap-3 rounded-2xl border border-border/60 bg-card px-3 py-3 text-foreground shadow-sm">
+      {leading && <div className="flex h-9 shrink-0 items-center">{leading}</div>}
+      <span
+        aria-hidden="true"
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+          cashJob ? "bg-amber-500/10 text-amber-500" : "bg-primary/10 text-primary"
+        }`}
+      >
+        {cashJob ? <Banknote className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {cashJob ? (
+            <>
+              <Badge variant="secondary" className="rounded-full text-[10px] tracking-wide border-amber-500/40 text-amber-500">Cash Job</Badge>
+              <span className="font-semibold text-foreground truncate">{displayCase(policyholderName)}</span>
+              {cashJob.name && <Badge variant="outline" className="rounded-full text-[10px]">{cashJob.name}</Badge>}
+            </>
+          ) : (
+            <>
+              <Badge variant="secondary" className="rounded-full text-[10px] tracking-wide">Claim Check File</Badge>
+              <span className="font-semibold text-foreground truncate">{displayCase(policyholderName)}</span>
+              <Badge variant="outline" className="rounded-full font-mono text-[10px]">Claim #{claimNumber}</Badge>
+            </>
+          )}
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-muted-foreground">
+          <span>{count} {count === 1 ? noun[0] : noun[1]}</span>
+          {shownDetails.map((detail, i) => (
+            <span key={i} className="contents">
+              <span>•</span>
+              <span>{detail}</span>
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -127,9 +138,15 @@ export function CompactCheckRow({
       #{checkNumber || "Pending"}
     </span>
   );
+  // Indented under its claim file header, with a thin connector line, so the
+  // checks read as part of that file rather than as separate boxes.
   return (
+    <div
+      data-claim-file-check
+      className="relative pl-11 before:pointer-events-none before:absolute before:-top-2 before:bottom-0 before:left-[30px] before:w-px before:bg-border after:pointer-events-none after:absolute after:left-[30px] after:top-1/2 after:h-px after:w-[14px] after:bg-border"
+    >
     <Card
-      className={`${interactive ? "cursor-pointer" : ""} transition-colors hover:bg-accent/30 ${
+      className={`rounded-xl border-border/60 shadow-sm ${interactive ? "cursor-pointer" : ""} transition-colors hover:bg-muted/40 ${
         selected ? "ring-1 ring-primary bg-accent/50" : ""
       }${className ? ` ${className}` : ""}`}
       onClick={interactive ? onClick : undefined}
@@ -172,5 +189,6 @@ export function CompactCheckRow({
         )}
       </CardContent>
     </Card>
+    </div>
   );
 }

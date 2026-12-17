@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { 
-  LogOut, Building2, Users, Link2, CreditCard, Palette, ArrowLeft,
+  LogOut, Building2, Users, Link2, CreditCard, Palette,
   Loader2, Save, Trash2, Receipt, Banknote, HelpCircle,
   ArrowDownToLine, FileBarChart, Gift, ShieldCheck, FileText
 } from "lucide-react";
@@ -38,6 +38,9 @@ import { ContractorServiceAreaCard } from "@/components/networking/ContractorSer
 import { ContractorLeadsCard } from "@/components/networking/ContractorLeadsCard";
 import { ContractorVerificationStatusCard } from "@/components/networking/ContractorVerificationStatusCard";
 import { Search as SearchIcon } from "lucide-react";
+import { Settings as SettingsIcon } from "lucide-react";
+import { PageHero } from "@/components/shell";
+import { WorkspaceNav } from "@/components/white-label/WorkspaceHeader";
 
 
 import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
@@ -153,7 +156,7 @@ export function WhiteLabelSettings() {
             <span className="text-sm font-medium">{tenant?.name || "Settings"}</span>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 md:gap-2">
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="ghost" size="icon" title="ChecksOps Guide" aria-label="Open ChecksOps Guide">
@@ -164,19 +167,20 @@ export function WhiteLabelSettings() {
               <CheckCenterHelpPanel />
             </DialogContent>
           </Dialog>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={`${tenantBase}/checks`}>
-              <ArrowLeft className="h-4 w-4 mr-1" /> Back to Checks
-            </Link>
-          </Button>
+          {tenant && <WorkspaceNav basePath={tenantBase} />}
           <Button variant="ghost" size="icon" onClick={() => supabase.auth.signOut()} title="Sign Out">
             <LogOut className="h-4 w-4" />
           </Button>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto p-4 md:p-8">
-        <h1 className="text-xl font-bold mb-6">Settings</h1>
+      <main className="max-w-5xl mx-auto space-y-6 p-4 md:p-8">
+        <PageHero
+          eyebrow={tenant?.name || "Your organization"}
+          icon={<SettingsIcon />}
+          title="Settings"
+          description="Your company profile, team, bank account, branding and compliance in one place."
+        />
 
         <Tabs
           value={activeTab}
@@ -192,16 +196,16 @@ export function WhiteLabelSettings() {
           }}
           className="space-y-6"
         >
-          <TabsList className="w-full flex-wrap h-auto gap-1 bg-muted/50">
-            <TabsTrigger value="profile" className="text-xs gap-1"><Building2 className="h-3 w-3" />Profile</TabsTrigger>
-            <TabsTrigger value="usage" className="text-xs gap-1"><Receipt className="h-3 w-3" />Usage</TabsTrigger>
-            {canManageTenant && <TabsTrigger value="users" className="text-xs gap-1"><Users className="h-3 w-3" />Users</TabsTrigger>}
-            {canManageTenant && <TabsTrigger value="partners" className="text-xs gap-1"><Link2 className="h-3 w-3" />Partners</TabsTrigger>}
-            {canManageTenant && <TabsTrigger value="banking" className="text-xs gap-1"><Banknote className="h-3 w-3" />Bank Account/Stakeholders</TabsTrigger>}
-            {canManageTenant && <TabsTrigger value="branding" className="text-xs gap-1"><Palette className="h-3 w-3" />Branding</TabsTrigger>}
-            <TabsTrigger value="referrals" className="text-xs gap-1"><Gift className="h-3 w-3" />Referrals</TabsTrigger>
-            {canViewCompliance && <TabsTrigger value="compliance" className="text-xs gap-1"><ShieldCheck className="h-3 w-3" />Compliance & Docs</TabsTrigger>}
-            <TabsTrigger value="directory" className="text-xs gap-1"><SearchIcon className="h-3 w-3" />Find-a-Pro Directory</TabsTrigger>
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-2xl bg-muted p-1">
+            <TabsTrigger value="profile" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Building2 className="h-3 w-3" />Profile</TabsTrigger>
+            <TabsTrigger value="usage" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Receipt className="h-3 w-3" />Usage</TabsTrigger>
+            {canManageTenant && <TabsTrigger value="users" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Users className="h-3 w-3" />Users</TabsTrigger>}
+            {canManageTenant && <TabsTrigger value="partners" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Link2 className="h-3 w-3" />Partners</TabsTrigger>}
+            {canManageTenant && <TabsTrigger value="banking" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Banknote className="h-3 w-3" />Bank Account/Stakeholders</TabsTrigger>}
+            {canManageTenant && <TabsTrigger value="branding" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Palette className="h-3 w-3" />Branding</TabsTrigger>}
+            <TabsTrigger value="referrals" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Gift className="h-3 w-3" />Referrals</TabsTrigger>
+            {canViewCompliance && <TabsTrigger value="compliance" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><ShieldCheck className="h-3 w-3" />Compliance & Docs</TabsTrigger>}
+            <TabsTrigger value="directory" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><SearchIcon className="h-3 w-3" />Find-a-Pro Directory</TabsTrigger>
           </TabsList>
 
 

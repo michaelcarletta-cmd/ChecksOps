@@ -36,17 +36,19 @@ export default function AdminMortgageOps() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="border-b border-border bg-card">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex items-center gap-3">
+      <div className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate("/admin/tenants?tab=mortgage-agents")}>
             <ArrowLeft className="w-4 h-4 mr-1" /> Tenant Management
           </Button>
           <Button variant="ghost" size="sm" onClick={() => navigate("/admin/tenants")}>
             <Home className="w-4 h-4 mr-1" /> Home
           </Button>
-          <Briefcase className="w-6 h-6 text-primary" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Briefcase className="w-5 h-5" />
+          </span>
           <div>
-            <h1 className="text-xl font-semibold">Mortgage Agents</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Mortgage Agents</h1>
             <p className="text-xs text-muted-foreground">Alias of Tenant Management → Mortgage Agents</p>
           </div>
         </div>
