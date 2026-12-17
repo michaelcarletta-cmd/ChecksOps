@@ -248,23 +248,26 @@ export function CheckMessagesPanel({ onOpenCheck }: CheckMessagesPanelProps = {}
 
   return (
     <div>
-      {/* Conversations list */}
-      <Card className="bg-card border-border h-[70vh] flex flex-col">
+      {/* Conversations list: each conversation is its own card, like the claim check files. */}
+      <Card className="flex h-[70vh] flex-col rounded-2xl border-border/60 bg-card/60 shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <MessageSquare className="h-4 w-4" /> Conversations
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <MessageSquare className="h-4 w-4" />
+            </span>
+            Conversations
           </CardTitle>
           <div className="relative mt-2">
-            <Search className="h-3.5 w-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search check #, insured, payee, carrier, claim…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-8 pl-7 text-xs"
+              className="h-9 rounded-xl pl-8 text-xs"
             />
           </div>
         </CardHeader>
-        <CardContent className="flex-1 overflow-y-auto p-2 space-y-1">
+        <CardContent className="flex-1 space-y-2 overflow-y-auto p-3 pt-1">
           {isLoading ? (
             <div className="flex items-center justify-center py-6">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -277,56 +280,65 @@ export function CheckMessagesPanel({ onOpenCheck }: CheckMessagesPanelProps = {}
             rows.map((r) => {
               const c = r.check!;
               const isActive = selectedId === r.check_id;
+              const unread = r.unread_count > 0;
               const threadTitle = displayCaseOrNull(threadTitleForCheck(c, caseNames));
               const claimNumber = claimFromEmbed(c.claims)?.claim_number;
               return (
                 <button
                   key={r.check_id}
                   type="button"
+                  data-message-thread-card
                   onClick={() => openThread(r.check_id)}
-                  className={`w-full text-left p-2 rounded-md transition-colors border ${
+                  className={`flex w-full items-start gap-3 rounded-2xl border bg-card px-3 py-3 text-left shadow-sm transition-colors ${
                     isActive
-                      ? "bg-primary/10 border-primary/40"
-                      : "border-transparent hover:bg-muted/50"
+                      ? "border-primary/50 bg-primary/5"
+                      : unread
+                        ? "border-primary/30 [@media(hover:hover)]:hover:bg-muted/40"
+                        : "border-border/60 [@media(hover:hover)]:hover:bg-muted/40"
                   }`}
-
-
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold truncate">
-                          #{c.check_number || "—"}
-                        </span>
-                        {claimNumber && (
-                          <Badge variant="outline" className="text-[9px] h-4 px-1">
-                            {claimNumber}
-                          </Badge>
-                        )}
-                      </div>
-                      {threadTitle && (
-                        <div className="text-[11px] font-medium text-foreground truncate" title={threadTitle}>
-                          {threadTitle}
-                        </div>
-                      )}
-                      {c.carrier_name && (
-                        <div className="text-[10px] text-muted-foreground truncate">
-                          {displayCase(c.carrier_name)}
-                        </div>
-                      )}
-
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      unread ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"
+                    }`}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`truncate text-sm ${unread ? "font-semibold" : "font-medium"} text-foreground`}
+                        title={threadTitle ?? undefined}
+                      >
+                        {threadTitle ?? `Check #${c.check_number || "—"}`}
+                      </span>
                       {r.last_message_at && (
-                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                        <span className="shrink-0 text-[10px] text-muted-foreground">
                           {formatDistanceToNow(new Date(r.last_message_at), { addSuffix: true })}
-                        </div>
+                        </span>
                       )}
                     </div>
-                    {r.unread_count > 0 && (
-                      <Badge variant="destructive" className="h-5 min-w-5 text-[10px] px-1.5">
-                        {r.unread_count}
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="secondary" className="rounded-full px-2 text-[10px] font-medium">
+                        #{c.check_number || "—"}
                       </Badge>
-                    )}
+                      {claimNumber && (
+                        <Badge variant="outline" className="rounded-full px-2 text-[10px]">
+                          {claimNumber}
+                        </Badge>
+                      )}
+                      {c.carrier_name && (
+                        <span className="truncate text-[11px] text-muted-foreground">
+                          {displayCase(c.carrier_name)}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {unread && (
+                    <Badge variant="destructive" className="h-5 min-w-5 shrink-0 self-center rounded-full px-1.5 text-[10px]">
+                      {r.unread_count}
+                    </Badge>
+                  )}
                 </button>
               );
             })
