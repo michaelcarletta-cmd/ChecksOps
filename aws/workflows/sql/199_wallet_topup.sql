@@ -62,9 +62,11 @@
 --      c) public.aws_wallet_topup_finish(p_pull_id uuid, p_status text, p_moov_transfer_id text, p_error text) RETURNS
 --         jsonb: the job records what happened. claimed -> submitted, failed or unknown; submitted -> submitted,
 --         completed, failed or returned; unknown -> any of those or unknown again; completed, failed and returned are final (55000
---         wallet_topup_pull_final); anything else is 22023 wallet_topup_finish_invalid. A failed or returned pull turns both robots of the company off with stopped_at and
---         stopped_reason ('pull_failed' or 'pull_returned'). Returns {ok, pull_id, status, robots_stopped}. EXECUTE:
---         checksops only.
+--         wallet_topup_pull_final); anything else is 22023 wallet_topup_finish_invalid. A returned pull, and a failed
+--         pull that reached Moov (the row has a moov_transfer_id after the update), turn both robots of the company off
+--         with stopped_at and stopped_reason ('pull_returned' or 'pull_failed'); a pull that failed before Moov gave it a
+--         transfer id (never sent) is recorded 'failed' and the robots stay as they are. Returns {ok, pull_id, status,
+--         robots_stopped}. EXECUTE: checksops only.
 --      d) public.aws_wallet_topup_open_pulls(p_tenant_ids uuid[]) RETURNS TABLE (pull_id, tenant_id, kind, check_id,
 --         amount_cents, status, moov_transfer_id, acted_as, created_at): the pulls of the listed companies that are
 --         claimed, submitted or unknown, oldest first, for the job to follow up. EXECUTE: checksops only.
@@ -479,7 +481,9 @@ BEGIN
          updated_at = now()
    WHERE p.id = p_pull_id
   RETURNING p.* INTO v_row;
-  IF p_status IN ('failed', 'returned') THEN
+  -- A returned pull, or a failed one that reached Moov, stops both robots; one that failed before Moov gave it a
+  -- transfer id was never sent and stops nothing.
+  IF p_status = 'returned' OR (p_status = 'failed' AND v_row.moov_transfer_id IS NOT NULL) THEN
     UPDATE public.tenant_wallet_topup w
        SET daily_enabled = false, early_enabled = false, stopped_at = now(),
            stopped_reason = CASE WHEN p_status = 'returned' THEN 'pull_returned' ELSE 'pull_failed' END,
@@ -493,9 +497,11 @@ BEGIN
             CASE p_status
               WHEN 'completed' THEN 'Pull early finished: the money is in the wallet'
               WHEN 'returned' THEN 'Pull early came back: the bank returned it; both wallet top-up robots are off'
-              ELSE 'Pull early failed: nothing was moved; both wallet top-up robots are off' END,
+              WHEN 'failed' THEN CASE WHEN v_stopped
+                THEN 'Pull early failed: nothing was moved; both wallet top-up robots are off'
+                ELSE 'Pull early failed before it was sent: nothing was moved' END END,
             jsonb_build_object('pull_id', v_row.id, 'amount_cents', v_row.amount_cents, 'automatic', true,
-                               'source', 'sql199'));
+                               'robots_stopped', v_stopped, 'source', 'sql199'));
   END IF;
   RETURN jsonb_build_object('ok', true, 'pull_id', v_row.id, 'status', v_row.status, 'robots_stopped', v_stopped);
 END
@@ -706,7 +712,7 @@ COMMENT ON FUNCTION public.aws_set_wallet_topup(uuid, text, boolean, uuid) IS
 COMMENT ON FUNCTION public.aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamptz) IS
   'SQL 199: the top-up job takes one pull for a company whose robot is on, capped at the company''s maximum per transfer and per UTC day; one daily pull per date, one early pull per check. checksops only.';
 COMMENT ON FUNCTION public.aws_wallet_topup_finish(uuid, text, text, text) IS
-  'SQL 199: the top-up job records a pull''s outcome; a failed or returned pull turns both robots of the company off. checksops only.';
+  'SQL 199: the top-up job records a pull''s outcome; a returned pull, or a failed one that reached Moov (it has a transfer id), turns both robots of the company off. checksops only.';
 COMMENT ON FUNCTION public.aws_wallet_topup_open_pulls(uuid[]) IS
   'SQL 199: the claimed, submitted or unknown pulls of the listed companies, oldest first. checksops only.';
 COMMENT ON FUNCTION public.aws_auto_payouts_claim(timestamptz, integer, uuid[]) IS
