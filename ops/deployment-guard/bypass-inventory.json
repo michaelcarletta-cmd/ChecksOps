@@ -1092,6 +1092,18 @@
       "note": "Official staging writer for the checksops-staging-auto-payout-dry-run-schedule stack, run from guarded-staging-auto-payout-dry-run-schedule.yml. Requires a staging-auto-payout-dry-run-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
+      "path": "scripts/deployment-guard/github-staging-wallet-topup-dry-run-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-wallet-topup-dry-run-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-wallet-topup-dry-run-schedule (the read-only wallet-topup-dry-run job, every 30 minutes). For create, validates the actor id and the 1 to 25 tenant ids (lower-case UUIDs, no duplicates) before any AWS read. Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase, then takes the staging-wallet-topup-dry-run-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template with the actor id and tenant ids, or the target state. Never writes AWS; staging-wallet-topup-dry-run-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-wallet-topup-dry-run-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack","cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-wallet-topup-dry-run-schedule stack, run from guarded-staging-wallet-topup-dry-run-schedule.yml. Requires a staging-wallet-topup-dry-run-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and the validated ActorApplicationUserId and TenantIds parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
       "path": "scripts/deployment-guard/github-staging-auto-deposit-schedule.mjs",
       "classification": "SAFE",
       "capabilities": ["staging-auto-deposit-schedule-preflight"],
