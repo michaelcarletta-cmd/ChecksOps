@@ -1,0 +1,37 @@
+{
+  "read_at": "2026-12-17T16:58:17Z",
+  "read_by": "claude-code session (iam:GetRole, iam:ListRolePolicies, secretsmanager:DescribeSecret, iam:SimulatePrincipalPolicy)",
+  "role": "checksops-staging-ApiFunctionRole-7E7XRyLe3nyi",
+  "app_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/providers/procore-sandbox-F9tY5o",
+  "app_secret_kms_key": "default aws/secretsmanager (DescribeSecret returned no KmsKeyId)",
+  "simulated_tenant_resource_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/procore-tenant/00000000-0000-0000-0000-000000000000-AbCdEf",
+  "inline_policy_names": [
+    "ApiFunctionRolePolicy0",
+    "ApiFunctionRolePolicy1",
+    "ApiFunctionRolePolicy2",
+    "ApiFunctionRolePolicy3",
+    "ApiFunctionRolePolicy4",
+    "ApiFunctionRolePolicy5",
+    "ApiFunctionRolePolicyClassA",
+    "ApiFunctionRolePolicyS3Delete",
+    "ApiFunctionRolePolicySesIdentity",
+    "AzureDiStagingSecretRead",
+    "BedrockErgoInvokeAccess",
+    "CheckAltTenantFiKeySecrets",
+    "PartnerWebhookSigningSecretRead",
+    "StagingFinancialTotpWrapKeyRead",
+    "TeamTwoFactorResetCognito"
+  ],
+  "policy_ProcoreStagingSecrets": "absent",
+  "simulate_app_secret": {
+    "secretsmanager:DescribeSecret": "implicitDeny",
+    "secretsmanager:GetSecretValue": "implicitDeny"
+  },
+  "simulate_tenant_path": {
+    "secretsmanager:CreateSecret": "implicitDeny",
+    "secretsmanager:DescribeSecret": "implicitDeny",
+    "secretsmanager:DeleteSecret": "implicitDeny",
+    "secretsmanager:GetSecretValue": "implicitDeny",
+    "secretsmanager:PutSecretValue": "implicitDeny"
+  }
+}
