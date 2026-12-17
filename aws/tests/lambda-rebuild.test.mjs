@@ -419,11 +419,58 @@ const autoDepositJobSuperseded = (name) => {
 // the sixteenth production section put live (its applied record's, 29f7b8d9). The thirty-second staging section (inspect
 // 50114434679) lists the new bytes; the sections keep the hashes they recorded as evidence. procoreBefore is a file's bytes before that plan (its live_sha256, when
 // main's are this plan's; null for the ADD, which main did not have); procoreRowPre reads such a row as it stood before that
-// plan (on the applied record, accepting and expecting those bytes; the ADD row did not exist). It is the newest layer, so it
-// is read back first: walletSpeedsBefore and walletSpeedsRowPre apply it.
+// plan (on the applied record, accepting and expecting those bytes; the ADD row did not exist). It was the newest layer until
+// the wallet top-up robot plan (read back first, through it): walletSpeedsBefore and walletSpeedsRowPre apply it.
+// Wallet top-up robot (2026-12-17, planning only, owner "Build Part 2"): wallet-topup-settings.mjs is a new ADD row;
+// app-services.mjs REPLACEs the same live bytes the Procore connection API plan's row expected (29f7b8d9), superseding that
+// plan's bytes (10804f9c), which no section or overlay applied; auth-financial-totp.mjs REPLACEs the bytes the sixteenth
+// production section put live (its applied record's, 7a0a6340); providers/production/moov-wallet-fund.mjs REPLACEs the bytes
+// its 2026-10-13 ADD row accepted (33708347). index.mjs, not an overlay member, REPLACEs the bytes the Bedrock removal plan
+// accepted (abbf6a47, applied by the twenty-eighth staging section) to route the scheduler-direct jobs wallet-topup-dry-run
+// and wallet-topup (its own route manifest). No rebuild section lists the new bytes; the sections keep the hashes they
+// recorded as evidence. walletTopupRouteBefore reads index.mjs back (its live_sha256, else main's); bedrockRemovalBefore, the
+// index.mjs read-back chain, applies it first. walletTopupBefore is an overlay member's bytes before that plan (the superseded plan's accepted bytes, else its
+// live_sha256, when main's are this plan's; null for the ADD, which main did not have); walletTopupRowPre reads such a row as
+// it stood before that plan (the superseded plan's row, else the row its previous manifest records; the ADD row did not
+// exist). It is the newest layer, so it is read back first: procoreBefore and procoreRowPre apply it.
+const WALLET_TOPUP_MANIFEST = 'aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json';
+const WALLET_TOPUP = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, WALLET_TOPUP_MANIFEST), 'utf8'));
+const WALLET_TOPUP_ROUTE_MANIFEST = 'aws/tests/fixtures/wallet-topup-route-manifest-2026-12-17.json';
+const WALLET_TOPUP_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, WALLET_TOPUP_ROUTE_MANIFEST), 'utf8'));
+const walletTopupSuperseded = (name) => {
+  const entry = WALLET_TOPUP.members[name];
+  return entry?.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
+};
+const walletTopupBefore = (name, onMain) => {
+  const entry = WALLET_TOPUP.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the wallet top-up robot plan's accepted bytes`);
+  if (entry.operation === 'add') return null;
+  assert.equal(entry.operation, 'replace', name);
+  return walletTopupSuperseded(name)?.accepted_sha256 ?? entry.live_sha256;
+};
+const walletTopupRowPre = (row) => {
+  if (!row || row.manifest !== WALLET_TOPUP_MANIFEST) return row;
+  const found = Object.entries(WALLET_TOPUP.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
+  assert.ok(found, 'a wallet top-up robot row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const superseded = walletTopupSuperseded(name);
+  if (superseded) {
+    assert.equal(superseded.live_sha256, entry.live_sha256, name);
+    return { ...row, accepted_sha256: superseded.accepted_sha256, expected_live_sha256: superseded.live_sha256, manifest: entry.supersedes_unapplied_manifest };
+  }
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  // The 2026-10-13 ADD row (moov-wallet-fund.mjs) expected no live bytes; an applied record expects its accepted bytes.
+  if (previous.operation === 'add') return { ...row, operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, manifest: entry.previous_manifest };
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
 const PROCORE_MANIFEST = 'aws/tests/fixtures/production-procore-connection-api-manifest-2026-12-17.json';
 const PROCORE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PROCORE_MANIFEST), 'utf8'));
-const procoreBefore = (name, onMain) => {
+const procoreBefore = (name, onMain0) => {
+  // (The wallet top-up robot plan, which came later, is read back first.)
+  const onMain = walletTopupBefore(name, onMain0);
   const entry = PROCORE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Procore connection API plan's accepted bytes`);
@@ -431,7 +478,9 @@ const procoreBefore = (name, onMain) => {
   assert.equal(entry.operation, 'replace', name);
   return entry.live_sha256;
 };
-const procoreRowPre = (row) => {
+const procoreRowPre = (row0) => {
+  // (The wallet top-up robot plan, which came later, is read back first.)
+  const row = walletTopupRowPre(row0);
   if (!row || row.manifest !== PROCORE_MANIFEST) return row;
   const found = Object.entries(PROCORE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
   assert.ok(found, 'a Procore connection API row names its manifest entry');
@@ -854,9 +903,16 @@ const invoiceLinkBefore = (name, onMain0) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the invoice branded link plan's accepted bytes`);
   return entry.live_sha256;
 };
+const walletTopupRouteBefore = (name, onMain) => {
+  const entry = WALLET_TOPUP_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the wallet top-up route plan's accepted bytes`);
+  return entry.live_sha256;
+};
 const bedrockRemovalBefore = (name, onMain0) => {
-  // (The invoice branded link plan, which came later, is read back first.)
-  const onMain = invoiceLinkBefore(name, onMain0);
+  // (The invoice branded link plan, which came later, is read back first; and before it the wallet top-up route plan,
+  // 2026-12-17, planning only, the newest plan that moves index.mjs.)
+  const onMain = invoiceLinkBefore(name, walletTopupRouteBefore(name, onMain0));
   const entry = BEDROCK_REMOVAL.members[name];
   if (!entry) return onMain;
   if (entry.operation === 'remove') assert.equal(onMain, null, `${name}: the Bedrock removal plan removes it, so main does not have it`);
@@ -3539,15 +3595,17 @@ test('the staging plan section accepts inspect run 50114434679 and records apply
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   // The REPLACE: accepted is main's bytes and the Procore connection plan's; live is main's bytes before that plan.
   const member = section.members[ROUTER];
-  assert.equal(member.accepted_sha256, mainBytes(ROUTER));
+  // (The wallet top-up robot plan, which came later, changed app-services.mjs on main: read its bytes back first.)
+  assert.equal(member.accepted_sha256, walletTopupBefore(ROUTER, mainBytes(ROUTER)));
   assert.notEqual(member.live_sha256, member.accepted_sha256);
   assert.equal(PROCORE.members[ROUTER].operation, 'replace');
   assert.equal(PROCORE.members[ROUTER].accepted_sha256, member.accepted_sha256);
   assert.equal(procoreBefore(ROUTER, mainBytes(ROUTER)), member.live_sha256);
   assert.ok(staging.inspect.notes.includes(`${ROUTER} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`));
-  assert.equal(overlayPlan.members[ROUTER].accepted_sha256, member.accepted_sha256);
-  assert.equal(overlayPlan.members[ROUTER].expected_live_sha256, member.live_sha256);
-  assert.equal(overlayPlan.members[ROUTER].manifest, PROCORE_MANIFEST);
+  const routerRow = walletTopupRowPre(overlayPlan.members[ROUTER]);
+  assert.equal(routerRow.accepted_sha256, member.accepted_sha256);
+  assert.equal(routerRow.expected_live_sha256, member.live_sha256);
+  assert.equal(routerRow.manifest, PROCORE_MANIFEST);
   // The ADD: main's bytes and the Procore connection plan's; main did not have the file before that plan.
   assert.equal(section.added[ADDED], mainBytes(ADDED));
   assert.equal(PROCORE.members[ADDED].operation, 'add');
@@ -4161,8 +4219,15 @@ test('the staging history keeps the twenty-eighth section (inspect 49687536157, 
   // Accepted is main's bytes and the Bedrock removal plan's; live is that plan's live, the bytes before it.
   assert.equal(BEDROCK_REMOVAL.deploy_authorized, false);
   assert.deepEqual(Object.keys(BEDROCK_REMOVAL.members).sort(), [...CHANGED, ...REMOVED].sort());
+  // (The wallet top-up route plan, 2026-12-17, planning only, moved index.mjs on from the bytes this section applied: onMain is
+  // a file's bytes before that plan. This section does not cover a main that carries it.)
+  const onMain = (name) => walletTopupRouteBefore(name, mainBytes(name));
+  assert.equal(WALLET_TOPUP_ROUTE.deploy_authorized, false);
+  assert.equal(WALLET_TOPUP_ROUTE.members['index.mjs'].previous_manifest, BEDROCK_REMOVAL_MANIFEST);
+  assert.equal(WALLET_TOPUP_ROUTE.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
+  assert.notEqual(mainBytes('index.mjs'), section.members['index.mjs'].accepted_sha256);
   for (const name of CHANGED) {
-    assert.equal(section.members[name].accepted_sha256, mainBytes(name), name);
+    assert.equal(section.members[name].accepted_sha256, onMain(name), name);
     assert.notEqual(section.members[name].live_sha256, section.members[name].accepted_sha256, name);
     assert.equal(BEDROCK_REMOVAL.members[name].operation, 'replace', name);
     assert.equal(BEDROCK_REMOVAL.members[name].accepted_sha256, section.members[name].accepted_sha256, name);
@@ -4362,7 +4427,8 @@ test('the staging history keeps the twenty-seventh section (inspect 49648041013,
   assert.equal(BEDROCK_REMOVAL.deploy_authorized, false);
   assert.equal(BEDROCK_REMOVAL.members['index.mjs'].previous_manifest, AUTO_PAYOUT_ROUTE_MANIFEST);
   assert.equal(BEDROCK_REMOVAL.members['index.mjs'].live_sha256, section.members['index.mjs'].accepted_sha256);
-  assert.equal(BEDROCK_REMOVAL.members['index.mjs'].accepted_sha256, mainBytes('index.mjs'));
+  // (Main's index.mjs moved on again with the wallet top-up route plan, 2026-12-17, planning only: read back through it.)
+  assert.equal(BEDROCK_REMOVAL.members['index.mjs'].accepted_sha256, walletTopupRouteBefore('index.mjs', mainBytes('index.mjs')));
   assert.notEqual(mainBytes('index.mjs'), section.members['index.mjs'].accepted_sha256);
   for (const name of ['providers/production/moov-send.mjs', ADDED]) assert.equal(BEDROCK_REMOVAL.members[name], undefined, name);
   const PLANNED = { 'index.mjs': AUTO_PAYOUT_ROUTE, 'providers/production/moov-send.mjs': AUTO_PAYOUT_JOB };
@@ -4575,7 +4641,9 @@ test('the staging history keeps the twenty-sixth section (inspect 49629913566, a
     assert.equal(overlayPlan.members[name].operation, 'replace', name);
     // (Read before the sixteenth production rebuild record, 2026-12-16, which put these bytes live: rebuild16RecordRowPre.)
     assert.equal(rebuild16RecordRowPre(overlayPlan.members[name]).manifest, AUTO_DEPOSIT_JOB_MANIFEST, name);
-    assert.equal(overlayPlan.members[name].accepted_sha256, section.members[name].accepted_sha256, name);
+    // (Read before the wallet top-up robot plan, 2026-12-17, planning only, which moved auth-financial-totp.mjs on from these
+    // bytes: walletTopupRowPre.)
+    assert.equal(walletTopupRowPre(overlayPlan.members[name]).accepted_sha256, section.members[name].accepted_sha256, name);
   }
   for (const name of ['index.mjs', ADDED]) {
     assert.ok(!overlayPlan.order.includes(name), name);
@@ -7204,9 +7272,10 @@ test('the production plan section accepts inspect run 50119923177 and records ap
   for (const NAME of NAMES) {
     // Accepted is main's bytes and the planning manifests'; live is main's bytes before those plans.
     const member = section.members[NAME];
-    assert.equal(member.accepted_sha256, mainBytes(NAME));
+    // (The wallet top-up robot plan, which came later, changed app-services.mjs on main: read its bytes back first.)
+    assert.equal(member.accepted_sha256, walletTopupBefore(NAME, mainBytes(NAME)));
     assert.equal(walletSpeedsBefore(NAME, mainBytes(NAME)), member.live_sha256);
-    assert.equal(overlay.members[NAME].accepted_sha256, member.accepted_sha256);
+    assert.equal(walletTopupRowPre(overlay.members[NAME]).accepted_sha256, member.accepted_sha256);
     assert.equal((NAME === ROUTER ? PROCORE : WALLET_SPEEDS).members[NAME].accepted_sha256, member.accepted_sha256);
     assert.ok(production.inspect.notes.includes(`${NAME} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`), NAME);
     // No earlier production section lists the new bytes: production does not have them.
@@ -7298,7 +7367,9 @@ function assertSixteenthProductionApplied(raw) {
   assert.equal(production.status, 'applied');
   assert.equal(production.applied.run_id, '49696437587');
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, stampGrowBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), name);
+  // (index.mjs, which this section lists, moved on with the wallet top-up route plan, 2026-12-17, planning only, and three
+  // overlay members with the wallet top-up robot plan: both are read back. This section does not cover a main that carries them.)
+  for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, stampGrowBefore(name, walletTopupRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), name);
   for (const [name, bytes] of Object.entries(production.added)) assert.equal(bytes, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
 }
 
@@ -8135,5 +8206,52 @@ test('Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow
     for (const [index, section] of sections.entries()) {
       for (const key of ['members', 'added', 'removed']) assert.equal(section[key]?.[NAME], undefined, `${environment} ${index} ${key}`);
     }
+  }
+});
+
+test('wallet top-up robot (2026-12-17, planning only): index.mjs moves on from the Bedrock removal bytes the twenty-eighth staging section applied; no rebuild section lists the new bytes or the new files yet', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const route = WALLET_TOPUP_ROUTE.members['index.mjs'];
+  assert.equal(WALLET_TOPUP_ROUTE.workstream_id, 'wallet-topup-route');
+  assert.equal(WALLET_TOPUP_ROUTE.deploy_authorized, false);
+  assert.match(WALLET_TOPUP_ROUTE.authorization, /^Pending owner review \(2026-12-17\)\. Planning only/);
+  assert.deepEqual(Object.keys(WALLET_TOPUP_ROUTE.members), ['index.mjs']);
+  // From the Bedrock removal plan's accepted bytes (the twenty-eighth staging section's, apply 49692899801) to main's.
+  const twentyEighth = raw.environments.staging.history[27];
+  assert.equal(twentyEighth.inspect.run_id, '49687536157');
+  assert.deepEqual(route, { live_sha256: BEDROCK_REMOVAL.members['index.mjs'].accepted_sha256, accepted_sha256: mainBytes('index.mjs'), operation: 'replace', previous_manifest: BEDROCK_REMOVAL_MANIFEST });
+  assert.equal(twentyEighth.members['index.mjs'].accepted_sha256, route.live_sha256);
+  assert.notEqual(route.live_sha256, route.accepted_sha256);
+  assert.ok(WALLET_TOPUP_ROUTE.notes.includes(`${route.live_sha256.slice(0, 8)} -> ${route.accepted_sha256.slice(0, 8)}`));
+  for (const text of ['"Build Part 2"', '/scheduled/wallet-topup-dry-run', '/scheduled/wallet-topup', "AWS_WALLET_TOPUP_DRY_RUN_ENABLED is exactly 'true'",
+    "AWS_WALLET_TOPUP_ENABLED is exactly 'true'", 'do_not_overlay', 'No rebuild section lists the new bytes yet', 'No schedule exists for either job',
+    'SQL 199 is not on this main and is applied in neither staging nor production', WALLET_TOPUP_MANIFEST, 'Planning only']) {
+    assert.ok(WALLET_TOPUP_ROUTE.notes.includes(text), text);
+  }
+  // index.mjs loads the job file on demand for exactly the two paths; the job files are new on main.
+  const index = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/index.mjs'), 'utf8');
+  assert.match(index, /if \(path === '\/scheduled\/wallet-topup-dry-run' \|\| path === '\/scheduled\/wallet-topup'\) \{/);
+  assert.match(index, /await import\('\.\/wallet-topup\.mjs'\);/);
+  const NEW_FILES = ['wallet-topup.mjs', 'wallet-topup-plan.mjs', 'wallet-topup-balance.mjs', 'wallet-topup-settings.mjs'];
+  for (const name of NEW_FILES) assert.ok(mainBytes(name), name);
+  // No section, in either environment, lists main's index.mjs, the robot's overlay bytes or the new files yet; the
+  // sections keep the hashes they recorded.
+  const sections = ['staging', 'production'].flatMap((env) => [raw.environments[env], ...raw.environments[env].history]);
+  const newBytes = new Set([route.accepted_sha256, ...Object.values(WALLET_TOPUP.members).map((entry) => entry.accepted_sha256)]);
+  for (const section of sections) {
+    for (const entry of Object.values(section.members ?? {})) assert.ok(!newBytes.has(entry.accepted_sha256), section.inspect?.run_id);
+    for (const name of NEW_FILES) assert.equal(section.added?.[name], undefined, `${name} ${section.inspect?.run_id}`);
+  }
+  // The overlay members read back to the bytes before the plan; index.mjs and the job files are not overlay members.
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.ok(overlay.do_not_overlay.includes('index.mjs'));
+  for (const name of ['wallet-topup.mjs', 'wallet-topup-plan.mjs', 'wallet-topup-balance.mjs']) assert.equal(overlay.members[name], undefined, name);
+  for (const [name, entry] of Object.entries(WALLET_TOPUP.members)) {
+    assert.equal(overlay.members[name].manifest, WALLET_TOPUP_MANIFEST, name);
+    assert.equal(overlay.members[name].accepted_sha256, mainBytes(name), name);
+    assert.equal(walletTopupBefore(name, mainBytes(name)), entry.operation === 'add' ? null : (walletTopupSuperseded(name)?.accepted_sha256 ?? entry.live_sha256), name);
+    const pre = walletTopupRowPre(overlay.members[name]);
+    if (entry.operation === 'add') assert.equal(pre, undefined, name);
+    else assert.notEqual(pre.manifest, WALLET_TOPUP_MANIFEST, name);
   }
 });
