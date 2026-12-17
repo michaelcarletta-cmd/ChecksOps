@@ -1,8 +1,8 @@
 {
   "id": "sql197-auto-payout-deposit-age-fallback-production-apply",
   "migration": "sql197",
-  "authorization": "pending",
-  "execute": false,
+  "authorization": "Owner approved 2026-12-17 (the owner's words: \"Merge both when green and deploy to staging\", covering the SQL 197 staging pin PR and its staging apply, and, approving the production inspect and this pin change, \"Start the production steps\", none of them the run-time words for a production apply run): production apply of SQL 197 after the staging apply below (production 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa -> 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id",
+  "execute": true,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -13,7 +13,7 @@
   "function_identities": [
     "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])"
   ],
-  "expected_live_definition_sha256": null,
+  "expected_live_definition_sha256": "115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa",
   "intended_replacement_sha256": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
   "authorization_phrase": "APPLY_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK",
   "predecessors": [
@@ -43,24 +43,24 @@
     "note": "Guarded tooling for SQL 197: sql197-auto-payout-deposit-age-fallback-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql197-auto-payout-deposit-age-fallback); production-sql-one-shot.mjs --migration sql197. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the claim's attributes, result, body and ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
   },
   "production_inspect": {
-    "status": "pending",
-    "date": null,
-    "ssm_command_id": null,
-    "source_commit": null,
+    "status": "recorded",
+    "date": "2026-12-17",
+    "ssm_command_id": "25c4bf44-13bb-469d-a0b6-1aa785986c19",
+    "source_commit": "5b368c4c2edf075e9b6b16c4da542bdddfb788ab",
     "read_only": true,
     "connected_as": "checksops_admin",
-    "live_definition_sha256": null,
-    "apply_preconditions_met": null,
-    "precondition_failures": null,
-    "note": "Pending: no release-engine production inspect has been run for SQL 197 yet. Expected: prerequisites_missing [], predecessors { sql196: true }, SQL 196's claim in place, already_applied false. Expected release-engine fingerprint of that pre-state under sql197: 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa (releaseStateHash('sql197', { functions: SQL 196's claim }), read back on PostgreSQL 16 by aws/tests/release-sql197-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] (checkalt_deposits.approved_at, checkalt_reference and submitted_at included), a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+    "live_definition_sha256": "115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-17 (SSM command 25c4bf44-13bb-469d-a0b6-1aa785986c19, AWS-RunShellScript, node scripts/deployment-guard/sql197-auto-payout-deposit-age-fallback-production-apply.mjs --inspect, under the owner's \"Start the production steps\", on the SQL53 runner i-0c35557c4e5385406 (started from stopped for this command at about 17:01:10Z; the command ran 17:02:17Z-17:02:24Z; the runner was stopped again afterwards (StopInstances 17:02:32Z), read as stopped at 17:02:54Z) from main 5b368c4c (tarball sha256 e30e9aa127057fcbb477c6bfde4b81a87f0ba5d44d428671f298469e183cf889, checked by sha256sum -c on the runner against the expected value, SOURCE_COMMIT matched, staged by the transfer workflow sql53-temporary-transfer.yml run 50107908599)): ok true, read_only true, source_ok true, connected as checksops_admin, pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors { sql196: true }, predecessors_applied true, successors_applied [], precondition_failures []; SQL 196's claim in place (aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]) state different from SQL 197's, acl checksops EXECUTE and owner EXECUTE), definer_writes ok for check_auto_payouts, check_intake_items, checkalt_deposits, check_stakeholders, check_audit_log and payment_transfers. live_definition_sha256 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa (not the intended 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b: already_applied false), the derived pre-state the earlier note below names, and the same pre-state staging read before its apply (read-live run 50065737773 and the staging apply's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). The one-shot's --phase inspect reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 194, SQL 195 and SQL 196. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 197 yet. Expected: prerequisites_missing [], predecessors { sql196: true }, SQL 196's claim in place, already_applied false. Expected release-engine fingerprint of that pre-state under sql197: 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa (releaseStateHash('sql197', { functions: SQL 196's claim }), read back on PostgreSQL 16 by aws/tests/release-sql197-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [] (checkalt_deposits.approved_at, checkalt_reference and submitted_at included), a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
   },
   "intended_post_state": {
     "fingerprint": "03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b",
     "note": "aws_auto_payouts_claim(timestamptz, integer, uuid[]) as the file defines it (SQL 196's signature and RETURNS TABLE result; the cleared-or-4-business-days deposit condition and the fallback audit row), SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any table, column, constraint, policy, RLS setting, grant on a table, trigger or other function; no row written at the apply. The fingerprint is releaseIntendedHash('sql197', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b."
   },
   "staging_acceptance": {
-    "ok": false,
-    "reference": null,
-    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 197 (choice sql197-auto-payout-deposit-age-fallback) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql197-auto-payout-deposit-age-fallback-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50075611160",
+    "basis": "Guarded staging SQL executor apply of sql197-auto-payout-deposit-age-fallback, run 50075611160 (2026-12-17, main 7134ece4, wave 89, staging pin PR #2531 merged to main as 7134ece4), under the owner's \"Merge both when green and deploy to staging\", on the executor deployed by run 50074438234 after executor inspect run 50073585900 (CodeSha256 EUf31SYnFR5SPwTU5LrEHpqcq5HKQn/PaF8ouyPG4fs= before, phwGwqKVpy8Ocyw5iYzl861M3doLhPv0sEZC93rPVo8= after), from the staging pre-state read by read-live run 50065737773 (115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa, already_applied false, precondition_failures [], prerequisites_missing [], predecessors { sql196: true }): receipt result applied, before 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa, after 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b == intended. Read-live run 50076509644 (2026-12-17, main 7134ece4) then reported already_applied true, precondition_failures [], live 03235521a18fa8820c929369d11c9a7747fe364ea38824b6350367fdf15a898b. Staging's pre-state is production's (SQL 196's claim in place; 115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql197-executor.test.mjs (through the executor) and aws/tests/sql197-auto-payout-deposit-age-fallback-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
   }
 }

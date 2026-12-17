@@ -507,7 +507,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // staging apply): SQL 197, the automatic payout 4-business-day deposit-age fallback. Read at main f1571e4f after executor
   // inspect run 50064232149 and deploy run 50064872613: already_applied false, precondition_failures [],
   // prerequisites_missing [], predecessors { sql196: true }. Equal to the derived pre-state (SQL 196's claim in place).
-  sql197: Object.freeze({ wave: 89, approved: '2026-12-17', run: '50065737773', live: '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa' }),
+  // Applied by run 50075611160 (pin commit 7134ece4, executor deploy run 50074438234 at main 7134ece4 after inspect run 50073585900;
+  // receipt before 115dea5a..., after 03235521... = intended; read-live run 50076509644 already_applied true).
+  sql197: Object.freeze({ wave: 89, approved: '2026-12-17', run: '50065737773', live: '115dea5ad8d62aa21d55f6895049e50960eb7fba167fe6c1132119fabdc03dfa', apply_run: '50075611160' }),
   // Wave 90 (owner approved 2026-12-17: "Merge both when green and deploy to staging", then "Yes" to merging SQL 198's PR
   // #2525 when green and putting it on staging after the buttons are live there; staging rebuild run 50078838519
   // VERIFIED): SQL 198, the $0.50 Standard send fee. Read at main 04270463 after executor inspect run 50086188708 and
