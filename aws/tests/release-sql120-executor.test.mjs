@@ -167,9 +167,11 @@ test('pin: SQL 120 staging-authorized from its read-live, code-derived, selectab
   assert.equal(spec.runs_before, undefined);
   assert.equal(spec.supersedes, undefined);
   assert.equal(spec.refuse_after, undefined);
+  // SQL 198 (owner 2026-12-17: a Standard send has its own $0.50 fee) replaces two of SQL 120's functions in place: it
+  // is SQL 120's only successor and supersedes it (release-sql198-executor.test.mjs).
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql198']);
   const prod = productionPin();
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
   assert.equal(prod.intended_post_state.fingerprint, pin.intended_replacement_sha256);

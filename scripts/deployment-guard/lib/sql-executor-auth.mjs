@@ -4809,6 +4809,37 @@ export const AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK = Object.freeze(
     'public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])',
   ]),
 });
+// Standard send fee staging pin: SQL 198 (owner 2026-12-17: wallet-aware send speeds, "$1.00 / $0.75 / $0.50", and "Add
+// the database change (Recommended)" for the $0.50). SQL 120's aws_send_speed_fee_type(text),
+// aws_send_speed_fee_cents(uuid, text) and aws_record_send_speed_fee() replaced in place (same signatures, results,
+// attributes and grant, EXECUTE for the owner only): 'standard' becomes moov_standard at a flat 50 cents, next-day and
+// same-day unchanged, and a recipient's existing fee is found whatever its send fee type; two columns on
+// tenant_maintenance_payments, standard_count and standard_usage_cents. Predecessor SQL 120; supersedes SQL 120
+// (release-sql-specs.mjs). The API that writes 'next_day' for a Next Day send must be live first. Pending until a
+// reviewed pin change records a staging read-live (ops/production-sql-198-apply.md).
+export const AUTHORIZED_SQL198_STANDARD_SEND_FEE = Object.freeze({
+  key: 'sql198',
+  filename: 'aws/workflows/sql/198_standard_send_fee.sql',
+  migration_id: '198_standard_send_fee',
+  // The commit that last authored the file bytes.
+  commit: '21afc67e76d422b35c0aa7b70fbddff53c45132a',
+  source_sha256: 'ea96b4a958d05f46a720362bfa11e32aca5c0db6e8fbeb88f3004e34da5990d1',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql198', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '69b1d4c05efb261338e2ae5d745b171567d173552e25c2893a592ae4f851702b',
+  // Code-derived: releaseSupersededIntendedHash('sql120', SQL 120's bytes, 'sql198', these bytes): SQL 120's intended
+  // state with the three send fee functions as these bytes render them; re-derived by the tests. After SQL 198, SQL 120
+  // counts as applied only while its other functions, its triggers and its index still match.
+  superseded_intended_sha256: Object.freeze({ sql120: '4c3991b8794004e3b1ec55c7f2453d74f358dac6f11ff41f5e4d3896208a8e90' }),
+  // The three functions the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_send_speed_fee_type(text)',
+    'public.aws_send_speed_fee_cents(uuid, text)',
+    'public.aws_record_send_speed_fee()',
+  ]),
+});
 
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
@@ -4915,6 +4946,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql195: AUTHORIZED_SQL195_TENANT_AUTO_DEPOSIT_OPTIN,
   sql196: AUTHORIZED_SQL196_CHECK_AUTO_PAYOUTS,
   sql197: AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK,
+  sql198: AUTHORIZED_SQL198_STANDARD_SEND_FEE,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -4931,7 +4963,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

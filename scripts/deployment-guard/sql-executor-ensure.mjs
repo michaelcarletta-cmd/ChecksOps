@@ -169,6 +169,7 @@ export const EXECUTOR_PACK_MEMBERS = Object.freeze([
   ['aws/workflows/sql/195_tenant_auto_deposit_optin.sql', 'sql/195_tenant_auto_deposit_optin.sql'],
   ['aws/workflows/sql/196_check_auto_payouts.sql', 'sql/196_check_auto_payouts.sql'],
   ['aws/workflows/sql/197_auto_payout_deposit_age_fallback.sql', 'sql/197_auto_payout_deposit_age_fallback.sql'],
+  ['aws/workflows/sql/198_standard_send_fee.sql', 'sql/198_standard_send_fee.sql'],
   ['aws/functions/api/rds-global-bundle.pem', 'rds-global-bundle.pem'],
   ['scripts/deployment-guard/lib/sql-apply.mjs', 'lib/sql-apply.mjs'],
   ['scripts/deployment-guard/lib/sql-executor-auth.mjs', 'lib/sql-executor-auth.mjs'],

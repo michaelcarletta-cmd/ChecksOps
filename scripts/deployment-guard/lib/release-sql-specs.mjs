@@ -14353,6 +14353,106 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.payment_transfers"
     ]
   },
+  // SQL 198 (owner 2026-12-17: "If the system sees that the wallet has enough money can it show same day and next day
+  // disbursements but if it sees there is not enough money in wallet it shows standard disbursement?", fees "$1.00 /
+  // $0.75 / $0.50", and "Add the database change (Recommended)" for the $0.50): a Standard send has its own fee. SQL
+  // 120's public.aws_send_speed_fee_type(text), public.aws_send_speed_fee_cents(uuid, text) and the trigger function
+  // public.aws_record_send_speed_fee() replaced in place (same identities, results, attributes and ACL, EXECUTE for the
+  // owner only): 'standard' / 'moov_standard' -> moov_standard at a flat 50 cents; 'next_day' / 'moov_next_day' / 'ach'
+  // / no speed -> moov_next_day and 'same_day' / 'moov_same_day' -> moov_same_day at the tenant rates as before; the
+  // trigger function finds a recipient's existing fee whatever its send fee type (a fee recorded as moov_next_day
+  // before SQL 198 is neither billed twice nor left unvoided). Two columns on tenant_maintenance_payments,
+  // standard_count and standard_usage_cents (integer NOT NULL DEFAULT 0, no grant), the invoice breakdown. The file's
+  // step 1 (admit 'moov_standard' in a live CHECK on check_billing_events.event_type, as SQL 153) is NOT MODELLED, as
+  // SQL 153's: the tooling requires no such CHECK (no_event_type_check, the catalog count event_type_checks = 0), so
+  // step 1 is a no-op wherever it applies. Predecessor and supersedes SQL 120 with superseded_intended_sha256.sql120
+  // (SQL 120's other two functions, triggers and index are not replaced, so SQL 120 counts as applied through SQL 198
+  // only while they still match). Prerequisites: the file's own sql198_prerequisite_missing list. definer_writes: the
+  // relations the replaced DEFINER functions read or write with row security off. altered_relations: ALTER TABLE needs
+  // the owner.
+  sql198: {
+    "key": "sql198",
+    "label": "SQL 198",
+    "choice": "sql198-standard-send-fee",
+    "production_pin_rel": "ops/deployment-guard/sql198-standard-send-fee-production-apply.json",
+    "script": "sql198-standard-send-fee-production-apply",
+    "prerequisites": [
+      "public.tenants",
+      "public.check_billing_events",
+      "public.tenant_maintenance_payments",
+      "public.aws_send_speed_fee_type(text)",
+      "public.aws_send_speed_fee_cents(uuid, text)",
+      "public.aws_record_send_speed_fee()",
+      "column public.tenants.id",
+      "column public.tenants.next_day_rate_cents",
+      "column public.tenants.same_day_rate_cents",
+      "column public.check_billing_events.event_type",
+      "column public.tenant_maintenance_payments.id"
+    ],
+    "predecessors": [
+      "sql120"
+    ],
+    "supersedes": [
+      "sql120"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_send_speed_fee_type(text)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_send_speed_fee_cents(uuid, text)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      },
+      {
+        "identity": "public.aws_record_send_speed_fee()",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "added_columns": [
+      {
+        "table": "public.tenant_maintenance_payments",
+        "column": "standard_count",
+        "type": "integer",
+        "notnull": true,
+        "default": "0",
+        "acl": []
+      },
+      {
+        "table": "public.tenant_maintenance_payments",
+        "column": "standard_usage_cents",
+        "type": "integer",
+        "notnull": true,
+        "default": "0",
+        "acl": []
+      }
+    ],
+    "extra_preconditions": [
+      "no_event_type_check"
+    ],
+    "counts": {
+      "event_type_checks": {
+        "requires": [
+          "public.check_billing_events"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_constraint c WHERE c.conrelid = pg_catalog.to_regclass('public.check_billing_events') AND c.contype = 'c' AND (SELECT a.attnum FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'event_type' AND NOT a.attisdropped) = ANY (c.conkey)"
+      }
+    },
+    "definer_writes": [
+      "public.tenants",
+      "public.check_billing_events"
+    ],
+    "altered_relations": [
+      "public.check_billing_events",
+      "public.tenant_maintenance_payments"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
