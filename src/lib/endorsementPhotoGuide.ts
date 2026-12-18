@@ -128,9 +128,9 @@ export function endorsementGuideBoxScaled(start: EndorsementPhotoGuideBox, facto
 }
 
 /**
- * The endorsement_override to save with a new back photo: the check's saved pay-to choice and other
- * settings (or the defaults), with the box the person placed. xPct is set to the box centre so a
- * stamp that does not know boxes yet still lands near it.
+ * The endorsement_override to save with a new back photo: the check's saved settings (or the
+ * defaults; pay-to is always on, owner 2026-12-18), with the box the person placed. xPct is set
+ * to the box centre so a stamp that does not know boxes yet still lands near it.
  */
 export function endorsementOverrideAtGuide(
   saved: Partial<EndorsementOverride> | null | undefined,
