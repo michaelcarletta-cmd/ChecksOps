@@ -13,6 +13,7 @@ import {
   approvalPhrase,
   loadPlan,
   localImports,
+  namedImports,
   optionalImportProblems,
   resolvePlannedMember,
   run,
@@ -35,7 +36,8 @@ const ENV = {
 const API = path.join(ROOT, 'aws/functions/api');
 // First endorsement emails API (2026-12-18, planning only, owner 2026-12-18 "server side"): first-endorsement-emails.mjs is a
 // new ADD row just before workflow.mjs, the first member that imports it; it imports only names the live check-endorsement.mjs
-// and data.mjs already export (like login-mfa.mjs, whose imports sit later in the order and are live members). workflow.mjs
+// (by a destructured dynamic import() on the send path) and data.mjs already export (like login-mfa.mjs, whose imports sit
+// later in the order and are live members). workflow.mjs
 // and workflow-rpc.mjs REPLACE the bytes their applied records put live, holds kept. No SQL. Its own test is at the end. It is
 // the newest layer: firstEmailsMain is a member's bytes before that plan (its live_sha256, else main's), firstEmailsPre
 // restates the plan as it stood before it (the ADD row and its order entry gone, each REPLACE row back on its applied record,
@@ -18349,8 +18351,15 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
   const addImports = localImports(addSource, ADD);
   assert.deepEqual(addImports, ['check-endorsement.mjs', 'data.mjs']);
   assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: onMain(ADD), operation: 'add', required_imports: addImports });
-  assert.deepEqual([...addSource.matchAll(/^import \{ ([^}]+) \} from '\.\/([^']+)';$/gm)].map((m) => [m[2], m[1]]),
-    [['check-endorsement.mjs', 'runAuthenticatedEndorsement'], ['data.mjs', 'withIdentity, withIdentityWrite']]);
+  // data.mjs statically; check-endorsement.mjs by a destructured dynamic import() on the send path only (so loading an
+  // importer never loads email.mjs and the SES client), which the guard's link check reads like a static one.
+  assert.deepEqual([...addSource.matchAll(/^import \{ ([^}]+) \} from '\.\/([^']+)';$/gm)].map((m) => [m[2], m[1]]), [['data.mjs', 'withIdentity, withIdentityWrite']]);
+  assert.deepEqual([...addSource.matchAll(/^import .* from '(\.[^']+)';$/gm)].map((m) => m[1]), ['./data.mjs']);
+  assert.match(addSource, /^\s+const \{ runAuthenticatedEndorsement \} = await import\('\.\/check-endorsement\.mjs'\);$/m);
+  assert.deepEqual(namedImports(addSource, ADD), [
+    { module: 'data.mjs', names: ['withIdentity', 'withIdentityWrite'] },
+    { module: 'check-endorsement.mjs', names: ['runAuthenticatedEndorsement'] },
+  ]);
   const endorsementRow = PLAN.members['check-endorsement.mjs'];
   assert.equal(endorsementRow.operation, 'replace');
   assert.equal(endorsementRow.accepted_sha256, endorsementRow.expected_live_sha256);

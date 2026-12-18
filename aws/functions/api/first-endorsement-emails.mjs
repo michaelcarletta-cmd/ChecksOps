@@ -7,10 +7,11 @@
  *
  * Each email goes through check-endorsement.mjs's send_endorsement_request action (runAuthenticatedEndorsement),
  * under the same signed-in identity and in its own transaction: a failed email never undoes the move, and a
- * move that rolled back never sends. This module imports only names check-endorsement.mjs and data.mjs already
- * export, so it links against their live bytes.
+ * move that rolled back never sends. This module uses only names check-endorsement.mjs and data.mjs already
+ * export, so it links against their live bytes. check-endorsement.mjs (and through it email.mjs and the SES
+ * client) is loaded only when there is an email to send, the way auto-deposit.mjs loads the production submit:
+ * importing workflow.mjs or workflow-rpc.mjs does not load the email stack.
  */
-import { runAuthenticatedEndorsement } from './check-endorsement.mjs';
 import { withIdentity, withIdentityWrite } from './data.mjs';
 
 /** Statuses that mean the payee has endorsed or is out of the request (planEndorsementResend's "signed"). */
@@ -186,6 +187,8 @@ export const runFirstEndorsementEmails = async ({
         if (!isInEndorsing(check)) return { ok: false, statusCode: 409, skipReason: 'not_in_endorsing' };
         const reason = await recheckFirstEmail(ctx.client, target);
         if (reason) return { ok: false, statusCode: 409, skipReason: reason };
+        // Loaded on first use (a load failure counts the email as failed); the overlay guard link-checks this name.
+        const { runAuthenticatedEndorsement } = await import('./check-endorsement.mjs');
         return runAuthenticatedEndorsement({
           ...ctx,
           body: { action: 'send_endorsement_request', method: 'email', ...target },
