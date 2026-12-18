@@ -1,0 +1,15 @@
+{
+  "id": "checkalt-tenant-accounts-inspect",
+  "read_only": true,
+  "apply": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "tool": "scripts/deployment-guard/checkalt-tenant-accounts-inspect.mjs",
+  "runbook": "ops/production-checkalt-tenant-accounts-inspect.md",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "note": "Inspect-only configuration (no pin, no execute, no apply). Same production RDS and checksops_admin secret as ops/deployment-guard/mortgage-desk-access-production-inspect.json. The tool takes only --inspect and runs one BEGIN READ ONLY ... ROLLBACK of fixed SELECTs over public.checkalt_tenant_accounts, public.tenants and public.checkalt_config: per account row the first 8 hex characters of the tenant id, system tenant and Property Pros name flags, the Check Alt user id when it is a plain user name, the last 4 digits and digit count of the deposit account number, the business unit id and name, the email domain, whether names are set, enabled, minute timestamps and whether the account number or user id is also on another tenant; the platform row's business_unit, merchant, last 4 digits of depositor_account_id, fi_key set or not and default_enabled. Never a whole id, a person's name, a whole account number, an email address or an FI key.",
+  "production_inspect": null
+}
