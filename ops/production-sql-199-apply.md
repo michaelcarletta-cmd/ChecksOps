@@ -67,7 +67,7 @@ claim). After SQL 199, each counts as applied only while every other object of i
 `superseded_intended_sha256.sql197` `cea704dcdb0721b02ccfacae30e96df573786e8ce19f00f3aa4f3d1bb9ba57bd` and `superseded_intended_sha256.sql196`
 `96ea5a60e0bf73aba5f717db5cf979a75a638fcefce8b581157f15c7cf938928`).
 
-**Status:** staging pin execute-authorized (wave 91); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 91, 2026-12-17, apply run 50149355942); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `dd94f37b-a5bd-46ab-9d4f-37455fb94768`, 2026-12-18) by the owner-approved pin change; applied to production (2026-12-18); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-17).** Run 50132009682 (main `45c99315`, after executor inspect run 50130056442, which read
 the live executor `9sPTehax4EKy/GDsAaQOhAW4I82feH0JZ5AF8yXySnM=` without main's package (it adds only
@@ -82,6 +82,64 @@ staging pin (`expected_live_definition_sha256`, `execute: true`, wave 91) under 
 (recorded with wave 91 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this
 pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been
 read for SQL 199.
+
+**Staging apply (2026-12-17).** After the staging pin change (#2554, merged to main as `4d8f28a6`), read-live run
+50146281541 (main `3323bcc8`) read `0b2d6b74…` again (`already_applied` false, `precondition_failures` `[]`), executor
+inspect run 50147809661 read the live executor and deploy run 50148667202 deployed main `4d8f28a6` (CodeSha256
+`Xsxz2uMMuah/7UplsfljUk1fSgeU83r8KipGY1l4cb8=`). Apply run 50149355942 applied SQL 199 in staging (wave 91, pin commit
+`6b4b57ee`) under the owner's "Merge 2554 and apply": receipt result `applied`, before `0b2d6b74…`, after `79cbcb01…`
+(the pin's intended). Read-live run 50150158324 (main `4d8f28a6`) then read the intended `79cbcb01…` (`already_applied`
+true, `precondition_failures` `[]`). This is the production pin's staging acceptance; production's pre-state is read by
+the production inspect. The staging wallet top-up practice run (`ops/wallet-topup-dry-run-schedule.md`) has since read
+these tables, and the owner accepted it for the daily robot on 2026-12-18.
+
+**Production inspect (2026-12-18).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql199-wallet-topup-production-apply.mjs --inspect`) through SSM
+`dd94f37b-a5bd-46ab-9d4f-37455fb94768` (AWS-RunShellScript, 13:53:30Z-13:53:35Z) on `i-0c35557c4e5385406` (under the
+owner's "Skip pull early, start production steps"; the runner was started from stopped for it, SSM Online at about
+13:53:09Z, and read as stopped again at 13:54:06Z), main `3e253ce8` (tarball sha256
+`b67a769897a427115dcbb05eddcc8be7dbba6cec367b548c318515263f753867`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 50308970895): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{"sql97": true, "sql106": true, "sql197": true}`, `precondition_failures`
+`[]`; the two tables, their policies and the four new functions absent, SQL 197's claim in place (`different` from SQL
+199's), every relation the definer reads reachable. Live `0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094`,
+the derived pre-state and staging's pre-state. The one-shot's `--phase inspect` reads only an execute-authorized pin, so
+the pre-pin read is the tool's own `--inspect`, as for SQL 193 to SQL 200. Recorded in the production pin
+(`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin
+change.
+
+**Production apply (2026-12-18).** After the pin change (#2568, merged to main as `dedcf966` on the owner's "Merge 2568
+when green"), transfer run 50312591894 (`sql53-temporary-transfer.yml`) staged main `dedcf966` (tarball sha256
+`e4d8c882e769dd55aeb7b0e3652cb5400548087e20692329a51fb072e5a88dd9`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Yes", answering "Do you approve the SQL 199 change on the
+production database?" (passed verbatim as the approval statement, `--approval-scope sql199`, workstream
+`prod-sql199-wallet-topup-20261218`). Runner: started from stopped for the two commands (running and SSM Online at about
+14:13:55Z) and stopped afterwards (read as stopped at 14:15:49Z).
+
+One-shot `--phase inspect` (SSM `b0783449-d103-40c8-8ea8-826a177b8168`, 14:14:17Z to 14:14:31Z, Success, EXIT=0, run
+`24910de3-f96b-4727-bc38-e35b6d6c9b89`): live `0b2d6b74…` (`live_matches_expected` true, `already_applied` false,
+`precondition_failures` `[]`), contracts ok.
+
+One-shot `--phase apply` (SSM `2cc5e984-42d1-4ae0-8a47-0aa19875c9bc`, 2026-12-18T14:14:55Z to 14:15:16Z, Success, EXIT=0, run
+`a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42`, one_use_id `sql199-prod-244eabc8-2d65-4ae9-80df-335b51b60215`): all 11 steps ok; its
+inspect step read live `0b2d6b74…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger
+(4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `0b2d6b74…` →
+`79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `tenant_wallet_topup` (RLS on, 13 columns, one policy) and
+`wallet_topup_pulls` (RLS on, 14 columns, one policy), their policies, the four new functions and the replaced claim
+intended; unrelated catalog `25068bc9…`; `manifest_sha256` `6c4e4a19…`, `manifest_deleted` true.
+
+Each command printed `sha256sum -c` OK, `SOURCE_COMMIT_OK` and `EXIT=0`, then the one-shot's output gzip-compressed and
+base64-encoded, so the SSM output's 24,000-character limit could not cut it. The apply's, decoded, is 36696 bytes of JSON,
+sha256 `9959db7a7d7bbebe70110fd1b5ee11407961ccf135271d777f63bf9cae3b53bb` (top-level `ok` true, `errors` `[]`). The pin's
+`applied` is `details.applied` unchanged (sha256 `141a6b977901f8612e9416cff2ee7dce07db827d405eea9e63aa25a1a7099e74` of its
+compact JSON), with `source_staged_by`, the SSM command ids (inspect `b0783449`, apply `2cc5e984`), `steps`,
+`manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again.
+The apply wrote no row. The replaced `aws_auto_payouts_claim` is live; with no `wallet_topup_pulls` row its added
+condition holds for every check. Not verified: the owner had not reported a production acceptance when this was recorded.
+Nothing in production calls the new functions yet: the wallet top-up job and its API calls (production overlay plan,
+planning only) and the Automatic Funding screen are separate changes.
 
 ## Fingerprint
 

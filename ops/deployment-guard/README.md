@@ -158,6 +158,7 @@ node scripts/deployment-guard/sql196-check-auto-payouts-production-apply.mjs --i
 node scripts/deployment-guard/sql197-auto-payout-deposit-age-fallback-production-apply.mjs --inspect   # automatic payout after 4 business days when the deposit never shows as cleared (2026-12-17): SQL 196's aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (checksops only), also taking an armed check whose deposit Check Alt accepted at least 4 business days before the run and that did not come back returned or rejected; predecessor and supersedes SQL 196; ops/production-sql-197-apply.md
 node scripts/deployment-guard/sql198-standard-send-fee-production-apply.mjs --inspect   # a Standard send has its own $0.50 fee (owner 2026-12-17: "$1.00 / $0.75 / $0.50"): SQL 120's aws_send_speed_fee_type(text) and aws_send_speed_fee_cents(uuid, text) replaced in place ('standard' -> moov_standard at 50 cents; next-day and same-day unchanged) and tenant_maintenance_payments standard_count / standard_usage_cents; predecessor and supersedes SQL 120; apply only after the API that writes 'next_day' for Next Day is live (ops/production-sql-198-apply.md)
 node scripts/deployment-guard/sql199-wallet-topup-production-apply.mjs --inspect   # the wallet top-up robots, the database side (owner 2026-12-17: "add pull early to part 2", "Build Part 2"): tenant_wallet_topup and wallet_topup_pulls, aws_set_wallet_topup(uuid, text, boolean, uuid) (any member of the company; turning a robot on needs a wallet.topup_authorize TOTP step-up from the last 900 seconds; the platform owner can only turn off), the job's aws_wallet_topup_claim / aws_wallet_topup_finish / aws_wallet_topup_open_pulls (checksops only), and SQL 197's aws_auto_payouts_claim replaced in place so that a check whose early pull has not landed waits; predecessors SQL 97, SQL 106 and SQL 197; supersedes SQL 197 and SQL 196; ops/production-sql-199-apply.md
+node scripts/deployment-guard/sql200-procore-project-links-production-apply.mjs --inspect   # which ChecksOps job a Procore project goes with, for the Procore side panel (owner 2026-12-17: "side panel next to projects", a Procore project matches "a job/claim"): procore_project_links (one claim or cash job per Procore project per company), aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid) and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) (checksops only; the caller is a member who can write the company); no predecessor; ops/production-sql-200-apply.md
 # Production SQL 71, 77-89 and 90-102 on the runner, one invocation (ops/production-sql-one-shot.md)
 node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql80 --phase inspect ...
 node scripts/deployment-guard/verify-live.mjs --input path/to/live.json
@@ -279,6 +280,22 @@ with the actor id and tenant ids, or the target state. Its deploy-role statement
 inline policy, `ops/auto-payout-dry-run-schedule/staging-deploy-policy.json`, attached once by
 the owner. The production stack is below. Runbook:
 `ops/auto-payout-dry-run-schedule.md`.
+
+The staging stack `checksops-staging-wallet-topup-dry-run-schedule` (the read-only wallet top-up
+dry run, job `wallet-topup-dry-run`, every 30 minutes; template
+`aws/staging/wallet-topup-dry-run-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/staging-wallet-topup-dry-run-schedule.mjs`) is created, paused and
+resumed through `guarded-staging-wallet-topup-dry-run-schedule.yml` the same way as the
+auto-payout dry run schedule above: `create` needs the stack, role and schedule absent, the
+platform-owner `actor_application_user_id`, 1 to 25 `tenant_ids` (lower-case UUIDs, no
+duplicates; neither has a default or is committed) and
+`CREATE WALLET TOPUP DRY RUN SCHEDULE IN STAGING`; `set-state` needs `PAUSE ...` or
+`RESUME WALLET TOPUP DRY RUN SCHEDULE IN STAGING`. The `staging-wallet-topup-dry-run-schedule`
+lease and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template
+with the actor id and tenant ids, or the target state. Its deploy-role statements are a separate
+policy, `ops/wallet-topup-dry-run-schedule/staging-deploy-policy.json`, attached once by the
+owner. There is no production stack for this job. Runbook:
+`ops/wallet-topup-dry-run-schedule.md`.
 
 The staging stack `checksops-staging-auto-deposit-schedule` (the live auto-deposit job, job
 `auto-deposit`, every 10 minutes: it submits check deposits, to the provider sandbox on staging;

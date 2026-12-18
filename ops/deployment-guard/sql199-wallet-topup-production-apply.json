@@ -1,7 +1,7 @@
 {
   "id": "sql199-wallet-topup-production-apply",
   "migration": "sql199",
-  "authorization": "pending",
+  "authorization": "Applied to production on 2026-12-18; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 199 production pin change in the words recorded before (\"Build Part 2\", \"Start SQL 199 staging read-live\", \"Merge 2545 and read-live\", \"Merge 2554 and apply\" for the SQL 199 apply on the staging database, \"Skip pull early, start production steps\" for the read-only production check for SQL 199 and \"Yes, open the SQL 199 pin PR\") on the staging apply run 50149355942 (0b2d6b74 -> 79cbcb01); the change merged as #2568 (main dedcf966) on the owner's \"Merge 2568 when green\", and the one apply run recorded in applied (workstream prod-sql199-wallet-topup-20261218, from main dedcf966, the merge of #2568) ran on the owner's message \"Yes\" answering \"Do you approve the SQL 199 change on the production database?\", which was passed to it verbatim as the approval statement. That approval covered that run only. The record-and-retire change is step 5 of the runbook, named in that same question as the step after the apply.",
   "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
@@ -17,7 +17,7 @@
     "public.aws_wallet_topup_open_pulls(uuid[])",
     "public.aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])"
   ],
-  "expected_live_definition_sha256": null,
+  "expected_live_definition_sha256": "0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094",
   "intended_replacement_sha256": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
   "authorization_phrase": "APPLY_WALLET_TOPUP",
   "predecessors": [
@@ -49,24 +49,593 @@
     "note": "Guarded tooling for SQL 199: sql199-wallet-topup-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql199-wallet-topup); production-sql-one-shot.mjs --migration sql199. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two tables (columns, constraints, indexes, RLS, policies and grants), the two policies, and the five functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
   },
   "production_inspect": {
-    "status": "pending",
-    "date": null,
-    "ssm_command_id": null,
-    "source_commit": null,
+    "status": "recorded",
+    "date": "2026-12-18",
+    "ssm_command_id": "dd94f37b-a5bd-46ab-9d4f-37455fb94768",
+    "source_commit": "3e253ce81a172ac9bd3c5b27c43e8bc213dc531e",
     "read_only": true,
     "connected_as": "checksops_admin",
-    "live_definition_sha256": null,
-    "apply_preconditions_met": null,
-    "precondition_failures": null,
-    "note": "Pending: no release-engine production inspect has been run for SQL 199 yet, and SQL 197 is not yet applied to production. Expected once SQL 197 is: prerequisites_missing [], predecessors { sql97: true, sql106: true, sql197: true }, SQL 197's claim in place, the two tables, their policies and the four new functions absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql199: 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094 (releaseStateHash('sql199', { functions: { claim: SQL 197's claim } }), read back on PostgreSQL 16 by aws/tests/release-sql199-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [], a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+    "live_definition_sha256": "0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-18 (SSM command dd94f37b-a5bd-46ab-9d4f-37455fb94768, AWS-RunShellScript, node scripts/deployment-guard/sql199-wallet-topup-production-apply.mjs --inspect, under the owner's \"Skip pull early, start production steps\" (the read-only production check for SQL 199), on the SQL53 runner i-0c35557c4e5385406 (started from stopped for this command, SSM Online at about 13:53:09Z; the command ran 13:53:30Z-13:53:35Z; the runner was stopped again afterwards and read as stopped at 13:54:06Z) from main 3e253ce8 (tarball source-3e253ce81a172ac9bd3c5b27c43e8bc213dc531e.tar.gz sha256 b67a769897a427115dcbb05eddcc8be7dbba6cec367b548c318515263f753867, checked by sha256sum -c on the runner against the expected value, SOURCE_COMMIT matched, staged by the transfer workflow sql53-temporary-transfer.yml run 50308970895); exit 0, output sha256 ccb3cd03675cb5eb142e3a9bb6b9fd50c5a3ea0a02c14645f7bb60cf2c3376a7): ok true, read_only true, source_ok true, connected as checksops_admin, pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors {\"sql97\": true, \"sql106\": true, \"sql197\": true}, predecessors_applied true, successors_applied [], precondition_failures []; the tables tenant_wallet_topup and wallet_topup_pulls (rls false, column_count 0, policy_count 0), their policies and the four new functions absent (acl [] each), aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]) different (SQL 197's, acl checksops EXECUTE, owner EXECUTE), definer_writes ok for tenants, tenant_users, financial_stepup_log, tenant_wallet_funding_settings, check_auto_payouts, check_intake_items, checkalt_deposits, check_stakeholders, check_audit_log and payment_transfers. live_definition_sha256 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094 (not the intended 79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3: already_applied false), the derived pre-state the order note names, and the same pre-state staging read before its apply (read-live runs 50132009682 and 50146281541 and the staging apply's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). The one-shot's --phase inspect reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 193 to SQL 200. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 199 yet, and SQL 197 is not yet applied to production. Expected once SQL 197 is: prerequisites_missing [], predecessors { sql97: true, sql106: true, sql197: true }, SQL 197's claim in place, the two tables, their policies and the four new functions absent, the definer relations reachable (definer_can_write_relations), already_applied false. Expected release-engine fingerprint of that pre-state under sql199: 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094 (releaseStateHash('sql199', { functions: { claim: SQL 197's claim } }), read back on PostgreSQL 16 by aws/tests/release-sql199-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [], a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
   },
   "intended_post_state": {
     "fingerprint": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
     "note": "public.tenant_wallet_topup and public.wallet_topup_pulls as the file creates them (columns, CHECKs, foreign keys, the two unique partial indexes and the status index), RLS on and not forced, one SELECT policy each, SELECT only for checksops and authenticated, owned by the applying login; aws_set_wallet_topup(uuid, text, boolean, uuid) RETURNS jsonb (EXECUTE checksops, authenticated and the owner), aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamptz) RETURNS jsonb, aws_wallet_topup_finish(uuid, text, text, text) RETURNS jsonb and aws_wallet_topup_open_pulls(uuid[]) RETURNS TABLE (EXECUTE checksops and the owner), and aws_auto_payouts_claim(timestamptz, integer, uuid[]) with SQL 197's signature, result and ACL and the early-pull hold, all plpgsql or sql, SECURITY DEFINER, search_path public, row_security off, owned by the applying login. No change to any other table, column, constraint, policy, RLS setting, grant on an existing table, trigger or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql199', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3."
   },
   "staging_acceptance": {
-    "ok": false,
-    "reference": null,
-    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 199 (choice sql199-wallet-topup) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql199-wallet-topup-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50149355942",
+    "basis": "Guarded staging SQL executor apply of sql199-wallet-topup, run 50149355942 (2026-12-17, main 4d8f28a6, wave 91, staging pin PR #2554 merged to main as 4d8f28a6; pin commit 6b4b57ee), under the owner's \"Merge 2554 and apply\", on the executor deployed by run 50148667202 (CodeSha256 Xsxz2uMMuah/7UplsfljUk1fSgeU83r8KipGY1l4cb8= after) after executor inspect run 50147809661, from the staging pre-state read by read-live run 50132009682 (main 45c99315) and again by read-live run 50146281541 at main 3323bcc8 (0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094, already_applied false, precondition_failures [], prerequisites_missing [], predecessors {\"sql97\": true, \"sql106\": true, \"sql197\": true}): receipt result applied, before 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094, after 79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3 == intended. Read-live run 50150158324 (2026-12-17, main 4d8f28a6) then reported already_applied true, precondition_failures [], live 79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3. Staging's pre-state is production's (the two tables, their policies and the four new functions absent, the claim as SQL 197 left it; 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094 in both), so production's transition is the one staging made. Since then the staging wallet top-up practice run (ops/wallet-topup-dry-run-schedule.md, accepted 2026-12-18 for the daily robot) read these tables and functions. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql199-executor.test.mjs (through the executor) and aws/tests/sql199-wallet-topup-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-18",
+    "result": "applied",
+    "source_commit": "dedcf966e5233648764a30e70e990b805903db39",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-dedcf966e5233648764a30e70e990b805903db39.tar.gz",
+      "sha256": "e4d8c882e769dd55aeb7b0e3652cb5400548087e20692329a51fb072e5a88dd9"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql199-wallet-topup-20261218",
+    "one_use_id": "sql199-prod-244eabc8-2d65-4ae9-80df-335b51b60215",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Yes",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql199; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {
+        "sql97": true,
+        "sql106": true,
+        "sql197": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql97": true,
+          "sql106": true,
+          "sql197": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_set_wallet_topup(uuid, text, boolean, uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_wallet_topup_finish(uuid, text, text, text)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_wallet_topup_open_pulls(uuid[])",
+            "state": "absent"
+          },
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "state": "different"
+          }
+        ],
+        "policies": [
+          {
+            "name": "tenant_wallet_topup aws_select_tenant_wallet_topup",
+            "state": "absent"
+          },
+          {
+            "name": "wallet_topup_pulls aws_select_wallet_topup_pulls",
+            "state": "absent"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "tenant_wallet_topup",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          },
+          {
+            "name": "wallet_topup_pulls",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_set_wallet_topup(uuid, text, boolean, uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+            "acl": []
+          },
+          {
+            "name": "aws_wallet_topup_finish(uuid, text, text, text)",
+            "acl": []
+          },
+          {
+            "name": "aws_wallet_topup_open_pulls(uuid[])",
+            "acl": []
+          },
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_users",
+            "ok": true
+          },
+          {
+            "name": "financial_stepup_log",
+            "ok": true
+          },
+          {
+            "name": "tenant_wallet_funding_settings",
+            "ok": true
+          },
+          {
+            "name": "check_auto_payouts",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at dedcf966e5233648764a30e70e990b805903db39 (production-sql-one-shot a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at dedcf966e5233648764a30e70e990b805903db39 (production-sql-one-shot a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at dedcf966e5233648764a30e70e990b805903db39 (production-sql-one-shot a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42, node --test)"
+      }
+    },
+    "one_shot_run_id": "a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql199_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql199",
+      "workstream": "prod-sql199-wallet-topup-20261218",
+      "commit": "dedcf966e5233648764a30e70e990b805903db39",
+      "sql_file": "aws/workflows/sql/199_wallet_topup.sql",
+      "before_hash": "0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094",
+      "after_hash": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
+      "release_sql_inspect": {
+        "live_definition_sha256": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql97": true,
+          "sql106": true,
+          "sql197": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_set_wallet_topup(uuid, text, boolean, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_wallet_topup_finish(uuid, text, text, text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_wallet_topup_open_pulls(uuid[])",
+            "state": "intended"
+          },
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "tenant_wallet_topup aws_select_tenant_wallet_topup",
+            "state": "intended"
+          },
+          {
+            "name": "wallet_topup_pulls aws_select_wallet_topup_pulls",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "tenant_wallet_topup",
+            "state": "intended",
+            "rls": true,
+            "column_count": 13,
+            "policy_count": 1
+          },
+          {
+            "name": "wallet_topup_pulls",
+            "state": "intended",
+            "rls": true,
+            "column_count": 14,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_set_wallet_topup(uuid, text, boolean, uuid)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_wallet_topup_finish(uuid, text, text, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_wallet_topup_open_pulls(uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_users",
+            "ok": true
+          },
+          {
+            "name": "financial_stepup_log",
+            "ok": true
+          },
+          {
+            "name": "tenant_wallet_funding_settings",
+            "ok": true
+          },
+          {
+            "name": "check_auto_payouts",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "25068bc91164c40f87c19c0ac38b5e473539e2892c98ae8e8ea07ee7ab86fb48",
+      "unrelated_catalog_counts": {
+        "relations": 949,
+        "columns": 3730,
+        "constraints": 2433,
+        "policies": 487,
+        "functions": 1454,
+        "indexes": 696,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 200,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50149355942",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {
+        "sql97": true,
+        "sql106": true,
+        "sql197": true
+      },
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "79cbcb01f1d4d0e16ec3eaec49eaafb9bd6a5c4b76b481876aa43bc4ac3471c3",
+        "prerequisites_missing": [],
+        "predecessors": {
+          "sql97": true,
+          "sql106": true,
+          "sql197": true
+        },
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_set_wallet_topup(uuid, text, boolean, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_wallet_topup_finish(uuid, text, text, text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_wallet_topup_open_pulls(uuid[])",
+            "state": "intended"
+          },
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "tenant_wallet_topup aws_select_tenant_wallet_topup",
+            "state": "intended"
+          },
+          {
+            "name": "wallet_topup_pulls aws_select_wallet_topup_pulls",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "tenant_wallet_topup",
+            "state": "intended",
+            "rls": true,
+            "column_count": 13,
+            "policy_count": 1
+          },
+          {
+            "name": "wallet_topup_pulls",
+            "state": "intended",
+            "rls": true,
+            "column_count": 14,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_set_wallet_topup(uuid, text, boolean, uuid)",
+            "acl": [
+              "authenticated EXECUTE",
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_wallet_topup_claim(uuid, text, uuid, bigint, timestamp with time zone)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_wallet_topup_finish(uuid, text, text, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_wallet_topup_open_pulls(uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_auto_payouts_claim(timestamp with time zone, integer, uuid[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "tenants",
+            "ok": true
+          },
+          {
+            "name": "tenant_users",
+            "ok": true
+          },
+          {
+            "name": "financial_stepup_log",
+            "ok": true
+          },
+          {
+            "name": "tenant_wallet_funding_settings",
+            "ok": true
+          },
+          {
+            "name": "check_auto_payouts",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_stakeholders",
+            "ok": true
+          },
+          {
+            "name": "check_audit_log",
+            "ok": true
+          },
+          {
+            "name": "payment_transfers",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 50312591894 (staged main dedcf966e5233648764a30e70e990b805903db39; TARBALL_SHA256 e4d8c882e769dd55aeb7b0e3652cb5400548087e20692329a51fb072e5a88dd9, checked by sha256sum -c on the runner before the command (the apply's stdout shows OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "b0f3e1a90e98df3d67ef12e2031d22e00a470435929a0766b109563fba224a37",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "b0783449-d103-40c8-8ea8-826a177b8168",
+    "apply_ssm_command_id": "2cc5e984-42d1-4ae0-8a47-0aa19875c9bc",
+    "manifest_sha256": "6c4e4a196eb1b924e6ba82f7ed7918c74cf2d8d188c4a283510e6c5d04595908",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 141a6b977901f8612e9416cff2ee7dce07db827d405eea9e63aa25a1a7099e74 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Inspect: SSM b0783449-d103-40c8-8ea8-826a177b8168 (AWS-RunShellScript, Success, 2026-12-18T14:14:17.298Z to 14:14:31.298Z, EXIT=0), one-shot --phase inspect run 24910de3-f96b-4727-bc38-e35b6d6c9b89: live 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094 (live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures []), contracts ok; its whole output, sha256 c0cfee06a87278a965ebf230776a6b6066bdcc9ba87d41b036de4c667af680ff, was returned gzip+base64 in the command's stdout. Apply: SSM 2cc5e984-42d1-4ae0-8a47-0aa19875c9bc (AWS-RunShellScript, Success, 2026-12-18T14:14:55.851Z to 14:15:16.851Z, EXIT=0, one-shot top-level ok true, errors [], manifest_deleted true) printed sha256sum -c \"OK\", SOURCE_COMMIT_OK and EXIT=0, then the one-shot's stdout gzip-compressed and base64-encoded, so that the SSM output's 24,000-character limit could not cut it; decoded, it is 36696 bytes of JSON, sha256 9959db7a7d7bbebe70110fd1b5ee11407961ccf135271d777f63bf9cae3b53bb, and details.applied is taken from it (stderr was empty). The apply's own inspect step read live 0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094 (live_matches_expected true, precondition_failures []) immediately before it. Both commands ran from transfer run 50312591894 (main dedcf966, the merge of the pin PR #2568) on the runner, which was started from stopped for them (running and SSM Online at about 14:13:55Z) and stopped afterwards (read as stopped at 14:15:49Z). The approval statement \"Yes\" is the owner's message of 2026-12-18 answering \"Do you approve the SQL 199 change on the production database?\", passed verbatim (--approval-scope sql199). The apply created public.tenant_wallet_topup (RLS on, one SELECT policy, 13 columns) and public.wallet_topup_pulls (RLS on, one SELECT policy, 14 columns), the four SECURITY DEFINER functions aws_set_wallet_topup, aws_wallet_topup_claim, aws_wallet_topup_finish and aws_wallet_topup_open_pulls, and replaced SQL 197's aws_auto_payouts_claim in place; the file writes no row. Nothing in production calls the new functions yet: the wallet top-up job and its API calls (production overlay plan, planning only) and the Automatic Funding screen are separate changes, and no robot runs until a member turns one on with a fresh authenticator code. The replaced aws_auto_payouts_claim is live now: with no wallet_topup_pulls row, its added condition holds for every check. Production acceptance: not reported by the owner when this was recorded."
+  },
+  "production_evidence": {
+    "2026-12-18 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql199-wallet-topup-20261218, main dedcf966 (tarball e4d8c882…, transfer run 50312591894, migration source b0f3e1a9… == pin), owner-approved run (approval statement \"Yes\"). Inspect SSM b0783449-d103-40c8-8ea8-826a177b8168 (run 24910de3-f96b-4727-bc38-e35b6d6c9b89): live 0b2d6b74…, precondition_failures []. Apply SSM 2cc5e984-42d1-4ae0-8a47-0aa19875c9bc (Success, 14:14:55Z to 14:15:16Z), run_id a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42, one_use_id sql199-prod-244eabc8-2d65-4ae9-80df-335b51b60215: all 11 steps ok, its inspect step read live 0b2d6b74… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 0b2d6b74… -> 79cbcb01…, result applied; post-apply inspect already_applied true, precondition_failures [], both tables, their policies, the four new functions and the replaced claim intended, unrelated catalog 25068bc9…. The whole output (36696 bytes, sha256 9959db7a…) was returned gzip+base64 in the command's stdout. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }

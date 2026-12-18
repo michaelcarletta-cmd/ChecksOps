@@ -61,7 +61,7 @@ test('lambda-config is a registered deployment type and the component carries th
 });
 
 const PARTNER_WEBHOOK_KEYS = ['AWS_PARTNER_WEBHOOK_ENVIRONMENT', 'AWS_PARTNER_WEBHOOK_SENDER_ENABLED'];
-// Staging's section records the endorsement reminders flag apply (run 49806584563) and lists no change: the next one
+// Staging's section records the wallet top-up dry run flag apply (run 50208335072) and lists no change: the next one
 // starts from a fresh inspect.
 const assertStagingStartsTheNextChangeEmpty = () => {
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
@@ -182,7 +182,7 @@ test('the committed plan keeps the dead credential-key removals (runs 3965802303
     assert.equal(row.inspect.live_revision_id, want.revision);
     assert.equal(row.inspect.live_variable_count, want.count);
     // The earlier changes stay in history, oldest first.
-    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001', '49445452196', '49611429093', '49646007170', '49661153022', '49673578343'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843']);
+    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001', '49445452196', '49611429093', '49646007170', '49661153022', '49673578343', '49806584563'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843']);
     assert.equal(row.applied.run_id, want.run);
     assert.equal(row.applied.main_commit, 'fdde89459b5fb3a6669427677141ce955eaa9aac');
     assert.equal(row.applied.state, 'VERIFIED');
@@ -258,7 +258,7 @@ test('the committed plan records the production onboarding keys config (run 4110
   // Both values are production KMS key ARNs, never a staging key.
   for (const arn of [documents, pii]) assert.match(arn, /^arn:aws:kms:us-east-1:806168576068:key\/[0-9a-f-]{36}$/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the wallet top-up dry run flag, apply 50208335072, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -291,7 +291,7 @@ test('the committed plan records production sends on (run 41953736410); producti
   const sendSource = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/production/moov-send.mjs'), 'utf8');
   assert.match(sendSource, /export const sendPostEnabled = \(\) => transferPostEnabled\(\) && flagTrue\('AWS_MOOV_SEND_POST_ENABLED'\);/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the wallet top-up dry run flag, apply 50208335072, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -834,7 +834,7 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the wallet top-up dry run flag, apply 50208335072, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -903,7 +903,7 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.match(apns, /production: 'checksops\/production\/apns'/);
   // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
   for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the wallet top-up dry run flag, apply 50208335072, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -913,7 +913,7 @@ test('the committed plan records the partner webhook sender flags on in staging 
   const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[5] };
   assert.deepEqual(Object.keys(raw.environments.staging.history[5]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 12);
   assert.equal(row.inspect.run_id, '48411665091');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48411665091');
   assert.equal(row.inspect.main_commit, '338e3d1ef7f1f4a1b3852f899cc39b937c0d9063');
@@ -983,7 +983,7 @@ test('the committed plan records the auto-deposit dry run flag on in staging (in
   assert.deepEqual(Object.keys(raw.environments.staging.history[6]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 12);
   assert.equal(raw.environments.staging.history[5].applied.run_id, '48415859001');
   assert.equal(row.inspect.run_id, '49440808476');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49440808476');
@@ -1042,7 +1042,7 @@ test('the committed plan records the auto-payout dry run flag on in staging (ins
   assert.deepEqual(Object.keys(raw.environments.staging.history[7]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_PAYOUT_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 12);
   assert.equal(raw.environments.staging.history[6].applied.run_id, '49445452196');
   assert.equal(row.inspect.run_id, '49607748729');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49607748729');
@@ -1105,7 +1105,7 @@ test('the committed plan records the automatic check deposit flag on in staging 
   assert.deepEqual(Object.keys(raw.environments.staging.history[8]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_DEPOSIT_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 12);
   assert.equal(raw.environments.staging.history[7].applied.run_id, '49611429093');
   assert.equal(row.inspect.run_id, '49635660460');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49635660460');
@@ -1178,7 +1178,7 @@ test('the committed plan records the automatic payout flag on in staging (inspec
   assert.deepEqual(Object.keys(raw.environments.staging.history[9]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_PAYOUT_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 12);
   assert.equal(raw.environments.staging.history[8].applied.run_id, '49646007170');
   assert.equal(row.inspect.run_id, '49651649489');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49651649489');
@@ -1253,7 +1253,7 @@ test('the committed plan records the endorsement auto-advance flag on in staging
   assert.deepEqual(Object.keys(staging.history[10]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_ENDORSEMENT_AUTO_ADVANCE', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(staging.history.length, 11);
+  assert.equal(staging.history.length, 12);
   assert.equal(staging.history[9].applied.run_id, '49661153022');
   assert.equal(row.inspect.run_id, '49669505619');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49669505619');
@@ -1319,14 +1319,14 @@ test('the committed plan records the endorsement auto-advance flag on in staging
   assert.equal(raw.environments.production.unset.AWS_ENDORSEMENT_AUTO_ADVANCE, undefined);
 });
 
-test('the committed plan records the endorsement reminders flag on in staging (inspect 49803619671, apply 49806584563) and starts the next change empty', () => {
+test('the committed plan records the endorsement reminders flag on in staging (inspect 49803619671, apply 49806584563); staging keeps it in history', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
-  const section = loadConfigPlan(REPO_ROOT, 'staging');
-  const row = raw.environments.staging;
-  assert.equal(section.status, 'applied');
+  // The wallet top-up dry run flag plan (inspect 50206370755) moved it into history[11] verbatim.
+  const staging = raw.environments.staging;
+  assert.deepEqual(Object.keys(staging.history[11]), ['inspect', 'applied']);
+  const row = { function_name: staging.function_name, history: staging.history.slice(0, 11), ...staging.history[11] };
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
+  assert.equal(staging.history.length, 12);
   assert.doesNotMatch('AWS_ENDORSEMENT_REMINDERS_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   assert.equal(row.history.length, 11);
   assert.equal(row.history[10].applied.run_id, '49673578343');
@@ -1381,6 +1381,68 @@ test('the committed plan records the endorsement reminders flag on in staging (i
   // Production recorded the same key on (inspect 49812802753, apply 49818248843; history[11]), checked in its own test.
   assert.deepEqual(raw.environments.production.history[11].applied.applied_change.set.AWS_ENDORSEMENT_REMINDERS_ENABLED, { from: null, to: 'true' });
   assert.equal(raw.environments.production.history[11].applied.applied_change.unset.AWS_ENDORSEMENT_REMINDERS_ENABLED, undefined);
+});
+
+test('the committed plan records the wallet top-up dry run flag on in staging (inspect 50206370755, apply 50208335072) and starts the next change empty', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'staging');
+  const row = raw.environments.staging;
+  assert.equal(section.status, 'applied');
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assertStagingStartsTheNextChangeEmpty();
+  assert.doesNotMatch('AWS_WALLET_TOPUP_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  // The applied change is the practice flag alone; the pulling job's flag was not part of it.
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_WALLET_TOPUP_DRY_RUN_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '50208335072');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50208335072');
+  assert.equal(row.applied.main_commit, 'cec89d4ad3d44ae29724c023a29cf0c9b9b43b51');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '6c722574-c875-4744-8721-1cbe317bdae9');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'c24b504e65645ba8f7a54245101a8894ca7226b19700b40b25c81a97d74afc0f');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-18T02:19:08.610Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '1bdb61f485d8400c461d3c309d3e00455636a30d88cf747884ba4e7336790cd1');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO STAGING"', '#2563', 'cec89d4', '7fd2a66', '50208189821', '154845826895', '154846315178', 'github-staging-config-50208335072', 'c8d286e0eb2a2f5b05d3715f5bab4b376f4d85cca28dc0c6e07d5bf80bb84632', '55 variables', 'GetFunctionConfiguration', 'AWS_WALLET_TOPUP_ENABLED absent', 'It moves no money', 'wallet_topup_dry_run_disabled', 'moneyMoved false', 'robots 0', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.equal(row.history.length, 12);
+  assert.equal(row.history[11].applied.run_id, '49806584563');
+  assert.equal(row.inspect.run_id, '50206370755');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50206370755');
+  assert.equal(row.inspect.main_commit, '98d4f5a1ad2bc242b41ce64a0236effa020cb687');
+  assert.equal(row.inspect.live_variable_count, 54);
+  assert.equal(row.inspect.live_revision_id, 'bbe4daed-86d0-4242-b6a7-dc62aa080219');
+  assert.equal(row.inspect.live_configuration_sha256, '1f99e01d6545262adc792e4249f5d0d75f15b4bda73ddc31912244ea803369b6');
+  // The live package is the one the thirty-third staging rebuild's apply recorded (run 50156700910).
+  assert.equal(row.inspect.live_code_sha256, '8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=');
+  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  assert.equal(rebuild.applied.run_id, '50156700910');
+  assert.equal(rebuild.applied.code_sha256_after, row.inspect.live_code_sha256);
+  assert.equal(rebuild.applied.revision_id_after, row.inspect.live_revision_id);
+  for (const evidence of ['"Yes"', 'PENDING_PLAN', 'runWalletTopupDryRun', 'wallet_topup_dry_run_disabled', '50203964846', '#2561', '#2558', 'ChecksOpsStagingWalletTopupDryRunScheduleDeploy', 'READ ONLY', 'moves no money', 'AWS_WALLET_TOPUP_ENABLED is not set by this plan', 'APPLY API CONFIGURATION TO STAGING', 'Planning only until applied', 'Production is not touched', 'history[11]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads: off unless exactly "true".
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/wallet-topup.mjs'), 'utf8');
+  assert.ok(job.includes("export const walletTopupDryRunEnabled = () => process.env.AWS_WALLET_TOPUP_DRY_RUN_ENABLED === 'true';"));
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_WALLET_TOPUP_DRY_RUN_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_WALLET_TOPUP_DRY_RUN_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
 
 test('the committed plan records the partner webhook sender flags on in production (inspect 48602243307, apply 48606344958); production keeps it in history', () => {

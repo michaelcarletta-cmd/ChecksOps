@@ -147,7 +147,7 @@ export const PULL_STATUS_LABEL: Record<string, string> = {
 };
 
 export const WALLET_TOPUP_EARLY_WARNING =
-  "When Check Alt accepts a check's deposit, ChecksOps pulls what that check will pay out from your bank. "
+  "When a check is deposited, ChecksOps pulls what that check will pay out from your bank. "
   + "Bank pulls take 1–3 banking days, and the money must already be in your bank when the pull runs. "
   + "Payouts for that check wait until the pulled money arrives. If your bank refuses or sends back a pull, "
   + "the wallet top-ups turn off and you will see why here.";
