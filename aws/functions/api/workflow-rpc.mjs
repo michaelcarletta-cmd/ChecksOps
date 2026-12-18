@@ -20,6 +20,7 @@ import {
   executeMortgageDeskRpc,
   runMortgageDeskReturnEmail,
 } from './mortgage-desk-return.mjs';
+import { sendFirstEndorsementEmailsAfterCommit } from './check-endorsement.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isUuid = (value) => UUID_RE.test(String(value || ''));
@@ -2329,7 +2330,26 @@ export const handleSafeWriteRpc = async (event, deps = {}) => {
     }
     return ok({ mapping, claims, spoof, data: executed.data });
   }, deps);
-  return maybeEmailMortgageDeskReturn(event, { name, body, result, deps });
+  const emailed = await maybeEmailMortgageDeskReturn(event, { name, body, result, deps });
+  return maybeEmailFirstEndorsementRequests(event, { name, body, result: emailed, deps });
+};
+
+/**
+ * After the loss draft's "Send for Endorsements" has committed and moved its check into Endorsing, send the
+ * first signing-request email to each payee that never got one (check-endorsement.mjs
+ * sendFirstEndorsementEmailsAfterCommit: each email in its own transaction, so a failed email never undoes
+ * the move; a check that did not move, e.g. already deposited, is not in Endorsing and gets none). The
+ * counts are reported on the response as data.first_endorsement_emails.
+ */
+const maybeEmailFirstEndorsementRequests = async (event, { name, body, result, deps }) => {
+  if (name !== 'loss_draft_action' || !result?.ok) return result;
+  const args = body?.args && typeof body.args === 'object' ? body.args : {};
+  if (String(arg(args, 'p_action') || '').trim() !== 'send_for_endorsements') return result;
+  const lossDraftId = arg(args, 'p_loss_draft_id');
+  if (!isUuid(lossDraftId)) return result;
+  const firstEmails = await sendFirstEndorsementEmailsAfterCommit(event, { lossDraftId }, deps);
+  const data = result.data && typeof result.data === 'object' ? result.data : {};
+  return { ...result, data: { ...data, first_endorsement_emails: firstEmails } };
 };
 
 /**
