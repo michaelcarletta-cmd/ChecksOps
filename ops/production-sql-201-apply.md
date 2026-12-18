@@ -68,7 +68,20 @@ other `checkalt_deposits` row; no `check_billing_events` row (a `failed_deposit`
 error, if any, stays; SQL 152 records at most one per deposit row, so another error on the retry adds none). No API,
 Lambda or SPA change.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+**Status:** staging pin execute-authorized (wave 93); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-18).** Run 50361807566 (main `6be82dfd`, after executor inspect run 50359894910, which read
+the live executor `IKRU7rKRI83n3NesXFk7IOTU/4tKka5V9R6EFUA2E2s=` without main's package (it adds only
+`sql/201_checkalt_reset_error_attempt.sql` and supersedes the three release-engine modules, no collisions), and executor
+deploy run 50360911034, which left it at `i1Bn0eEYlKCff5EJE4rmH8YkKV9cEZy0LuunODHbEH8=`, under the owner's "I re-registered
+it, start SQL 201", "Yes" to merging PR 2582 and "yes, run the staging deploy then the read-live"): `already_applied` false,
+`precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, `checkalt_error_attempts_in_window` 0.
+Live `4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f`, equal to the derived absent pre-state (below); intended
+`3cab858b27c5098d3990cde3799062819acada543d16427f027cc59059ef3aa9`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 93) on the owner's approval of this pin PR ("yes, open the
+staging pin PR"; recorded with wave 93 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run
+after this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has
+not been read for SQL 201.
 
 ## Order
 
