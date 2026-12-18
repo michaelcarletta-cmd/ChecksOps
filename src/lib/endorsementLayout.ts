@@ -26,7 +26,8 @@ export const DEFAULT_ENDORSEMENT_OVERRIDE: EndorsementOverride = {
   yPct: 0.5,
   scale: 1,
   rotationDeg: 0,
-  showPayToOrder: false,
+  // Always on (owner 2026-12-18: "Pay to the order should be on every automated check").
+  showPayToOrder: true,
 };
 
 export function getEndorsementLayout(
@@ -70,6 +71,8 @@ export function clampEndorsementOverride(
     yPct: Math.min(0.95, Math.max(0.03, next.yPct)),
     scale: Math.min(4, Math.max(0.4, next.scale)),
     rotationDeg: normalizeRotation(next.rotationDeg),
-    showPayToOrder: Boolean(next.showPayToOrder),
+    // Always on (owner 2026-12-18): a saved showPayToOrder: false is ignored, as on the server
+    // (aws/functions/api/endorsement-composite.mjs). A blank Company Name still omits the pay-to lines.
+    showPayToOrder: true,
   };
 }

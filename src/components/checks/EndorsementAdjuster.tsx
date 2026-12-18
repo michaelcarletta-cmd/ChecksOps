@@ -364,7 +364,8 @@ export function EndorsementAdjuster({
       clientSignatures: clientEndorsements,
       companySignature: companyEndorsement,
       companyName,
-      showPayToOrder: override.showPayToOrder,
+      // Always on (owner 2026-12-18), as renderDepositImage and the server stamp draw it.
+      showPayToOrder: true,
     },
     previewLayout,
   );
@@ -480,8 +481,7 @@ export function EndorsementAdjuster({
     override.xPct !== savedOverrideRef.current.xPct ||
     override.yPct !== savedOverrideRef.current.yPct ||
     override.scale !== savedOverrideRef.current.scale ||
-    override.rotationDeg !== savedOverrideRef.current.rotationDeg ||
-    override.showPayToOrder !== savedOverrideRef.current.showPayToOrder;
+    override.rotationDeg !== savedOverrideRef.current.rotationDeg;
 
   const handleSavePosition = async () => {
     setStatus("saving_position");
@@ -971,23 +971,20 @@ export function EndorsementAdjuster({
             lineHeight: 1,
           }}
         >
-          {override.showPayToOrder && (
+          {/* Always shown (owner 2026-12-18); a blank Company Name leaves the pay-to lines out. */}
+          {companyName && (
             <>
-              {companyName && (
-                <>
-                  <div style={{ fontSize: payToFontPx, fontWeight: 600, marginBottom: lineGapPx }}>
-                    Pay to the order of
-                  </div>
-                  <div style={{ fontSize: companyFontPx, fontWeight: 700, marginBottom: lineGapPx }}>
-                    {companyName}
-                  </div>
-                </>
-              )}
-              <div style={{ fontSize: payToFontPx, fontWeight: 700, marginBottom: rowGap * displayScale }}>
-                For Mobile Deposit Only
+              <div style={{ fontSize: payToFontPx, fontWeight: 600, marginBottom: lineGapPx }}>
+                Pay to the order of
+              </div>
+              <div style={{ fontSize: companyFontPx, fontWeight: 700, marginBottom: lineGapPx }}>
+                {companyName}
               </div>
             </>
           )}
+          <div style={{ fontSize: payToFontPx, fontWeight: 700, marginBottom: rowGap * displayScale }}>
+            For Mobile Deposit Only
+          </div>
 
           {clientRows.map((row, rowIndex) => (
             <div
@@ -1205,24 +1202,6 @@ export function EndorsementAdjuster({
                 setOverride((p) => clampEndorsementOverride({ ...p, scale: v }))
               }
             />
-          </div>
-
-          {/* Pay to order toggle */}
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setOverride((p) =>
-                  clampEndorsementOverride({
-                    ...p,
-                    showPayToOrder: !p.showPayToOrder,
-                  }),
-                )
-              }
-            >
-              {override.showPayToOrder ? "Remove Pay to Order Text" : "Add Pay to Order Text"}
-            </Button>
           </div>
 
           {/* Action bar */}
