@@ -539,7 +539,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // Read at main 6be82dfd after executor inspect run 50359894910 and deploy run 50360911034: already_applied false,
   // precondition_failures [], prerequisites_missing [], predecessors {}, checkalt_error_attempts_in_window 0. Equal to
   // the derived absent pre-state (releaseStateHash('sql201', {})).
-  sql201: Object.freeze({ wave: 93, approved: '2026-12-18', run: '50361807566', live: '4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f' }),
+  // Applied by run 50369228292 (pin commit c0f4f44f, executor deploy run 50367968427 at main 04e67758 after inspect run 50367394045;
+  // read-live run 50368586310 live 4ca28f9f...; result applied, after 3cab858b... = intended, zero-row path; read-live run 50369852464 already_applied true).
+  sql201: Object.freeze({ wave: 93, approved: '2026-12-18', run: '50361807566', live: '4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f', apply_run: '50369228292' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 

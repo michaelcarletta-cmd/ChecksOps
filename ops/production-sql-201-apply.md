@@ -68,7 +68,7 @@ other `checkalt_deposits` row; no `check_billing_events` row (a `failed_deposit`
 error, if any, stays; SQL 152 records at most one per deposit row, so another error on the retry adds none). No API,
 Lambda or SPA change.
 
-**Status:** staging pin execute-authorized (wave 93); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 93, 2026-12-18, apply run 50369228292; the zero-row path, staging held no error attempt); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `f509c3d8-39f5-4e05-9cd7-7b112c0a1ea0`, 2026-12-18; `checkalt_error_attempts_in_window` 1) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-18).** Run 50361807566 (main `6be82dfd`, after executor inspect run 50359894910, which read
 the live executor `IKRU7rKRI83n3NesXFk7IOTU/4tKka5V9R6EFUA2E2s=` without main's package (it adds only
@@ -82,6 +82,34 @@ Live `4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f`, equal t
 staging pin PR"; recorded with wave 93 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run
 after this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production has
 not been read for SQL 201.
+
+**Staging apply (2026-12-18).** Under the owner's "merge 2586 when green, then run the staging deploy and apply", after the
+staging pin change (#2586, merged to main as `04e67758`), executor inspect run 50367394045 (main `04e67758`) read the live
+executor `i1Bn0eEYlKCff5EJE4rmH8YkKV9cEZy0LuunODHbEH8=` without the new pin (it supersedes only `lib/sql-executor-auth.mjs`,
+no collisions) and deploy run 50367968427 deployed it (CodeSha256 `UP24bt8Rnabpc1qkVoFhtXbDrU3eEvLCsk2dsm8KZis=`).
+Read-live run 50368586310 read `4ca28f9f…` again (`pin_executable` true, `apply_preconditions_met` true,
+`precondition_failures` `[]`, `checkalt_error_attempts_in_window` 0). Apply run 50369228292 applied SQL 201 in staging
+(wave 93, pin commit `c0f4f44f`): result `applied`, `ok` true, live after `3cab858b…` (the pin's intended). Read-live run
+50369852464 then read the intended `3cab858b…` (`already_applied` true, `checkalt_error_attempts_in_window` 0,
+`checkalt_error_reset_attempts_in_window` 0: staging held no error attempt, so the apply took the zero-row path and reset
+nothing). This is the production pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-18).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql201-checkalt-reset-error-attempt-production-apply.mjs --inspect`) through SSM
+`f509c3d8-39f5-4e05-9cd7-7b112c0a1ea0` (AWS-RunShellScript, 19:24:33Z-19:24:37Z, Success) on `i-0c35557c4e5385406`
+(under the owner's "yes, open the record PR then run the production check"; no separate staging record PR, the staging
+apply is recorded in this pin change; the runner was started from stopped for it, SSM Online by about 19:24:21Z, and
+read as stopped again at 19:25:08Z), main `04e67758` (tarball sha256
+`b0a6eea4a1da2828dd85450ca08346217e777f8be6696dfbc133552b8f96802a`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 50370584788): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the function absent (`acl` `[]`),
+`checkalt_deposits` and `check_intake_items` writable by the definer; counts `checkalt_error_attempts_in_window` **1**
+and `checkalt_error_reset_attempts_in_window` 0. Live `4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f`,
+the derived absent pre-state and staging's pre-state. The one-shot's `--phase inspect` reads only an execute-authorized
+pin, so the pre-pin read is the tool's own `--inspect` (step 2 below), as for SQL 193 to SQL 200. Recorded in the
+production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the
+owner-approved pin change.
 
 ## Order
 
