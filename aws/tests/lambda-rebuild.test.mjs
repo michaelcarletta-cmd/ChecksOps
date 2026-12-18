@@ -7944,7 +7944,7 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 50358459353: the first endorsement emails rebuild (2 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50356351382 verified', () => {
+test('the production plan section accepts inspect run 50358459353 and records apply 50364300889: the first endorsement emails rebuild (2 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50356351382 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const twentieth = production.history[19];
@@ -7953,9 +7953,31 @@ test('the production plan section accepts inspect run 50358459353: the first end
   const WORKFLOW = 'workflow.mjs';
   const ADD = 'first-endorsement-emails.mjs';
   const CHANGED = [RPC, WORKFLOW];
-  // Accepted, not applied: the owner has not given "DEPLOY FULL API PACKAGE TO PRODUCTION" for this rebuild yet.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-18 (run 50364300889, job 155374247322) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the
+  // staging reference the section names.
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50364300889');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50364300889');
+  assert.equal(production.applied.main_commit, 'c72f70853af3360963bb8f3d091e2ba1d1a2a4d2');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'JGUmrEQEY/2ohEWljcKxxE7gx8SjqIeYLPPazr1KFeI=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (269e9fae...).
+  assert.equal(production.applied.revision_id_after, '89f5642d-ca65-4f8d-9ad9-04ecbf58388c');
+  assert.equal(production.applied.applied_at, '2026-12-18T18:48:33.543Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package staging runs.
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2585', 'c72f70853', '2de0c162', '155374247322', '24 of 24', 'github-production-rebuild-50364300889', 'f75f8911bef60cb88e3dbbc727e8b8ae9416d2ecd143e3b14a8138d5ca523ff0', '269e9fae-de9e-4dd7-8cd8-a08df358bcce', '445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae', 'same 61 variable names', '6813 members', 'answered 200 ok for /health and /db-health', 'need a plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
+  // The configuration hash is the twentieth apply's: the configuration did not change.
+  assert.ok(twentieth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history.length, 20);
   assert.equal(twentieth.inspect.run_id, '50316872565');
