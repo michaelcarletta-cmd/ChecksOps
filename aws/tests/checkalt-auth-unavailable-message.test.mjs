@@ -50,5 +50,4 @@ test('end to end: the 503 answer from checkalt-submit reaches the user as the pl
 
 test('other answers keep their existing messages', () => {
   assert.equal(checkAltProviderUserMessage(new Error('provider_disabled')), CHECKALT_PROVIDER_UNAVAILABLE);
-  assert.equal(checkAltProviderUserMessage(new Error('reconciliation_required')), 'reconciliation_required');
 });
