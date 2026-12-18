@@ -198,6 +198,9 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   // production context behind AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED. A REPLACE row of the production overlay plan (see
   // OVERLAY_PLAN_CHANGES), not a member of the current rebuild section.
   'providers/parity/moov-onboard.mjs': 'changed',
+  // Negative Moov wallet balance (2026-12-18, planning only): a provider balance below zero is saved as 0. A REPLACE row of
+  // the production overlay plan (see OVERLAY_PLAN_CHANGES), not a member of the current rebuild section.
+  'providers/parity/moov-wallet.mjs': 'changed',
 };
 // Members of the current (third) rebuild sections that main changed after those rebuilds were
 // applied (staging run 39666390516, production run 39669873076 of main 008af40e2). The sections keep
@@ -441,9 +444,35 @@ const autoDepositJobSuperseded = (name) => {
 // this plan's; null for the ADD, which main did not have); firstEmailsRowPre reads such a row as it stood before that plan
 // (the row its applied record states; the ADD row did not exist). It is the newest layer, so it is read back first:
 // walletTopupBefore and walletTopupRowPre apply it.
+// Negative Moov wallet balance (2026-12-18, planning only): providers/parity/moov-wallet.mjs REPLACEs the bytes production runs
+// (the first production section put them live; the row still named the planning manifest those bytes came from). No section
+// lists the new bytes; the sections keep the hashes they recorded as evidence. negWalletBefore is a file's bytes before that
+// plan (its live_sha256, when main's are this plan's); negWalletRowPre reads such a row as it stood before that plan (on its
+// previous manifest, accepting the bytes this plan starts from and expecting that manifest's live bytes). It is the newest
+// layer, so it is read back first: firstEmailsBefore and firstEmailsRowPre apply it.
+const NEG_WALLET_MANIFEST = 'aws/tests/fixtures/production-negative-wallet-balance-manifest-2026-12-18.json';
+const NEG_WALLET = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, NEG_WALLET_MANIFEST), 'utf8'));
+const negWalletBefore = (name, onMain) => {
+  const entry = NEG_WALLET.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the negative wallet balance plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const negWalletRowPre = (row) => {
+  if (!row || row.manifest !== NEG_WALLET_MANIFEST) return row;
+  const found = Object.entries(NEG_WALLET.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a negative wallet balance row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
 const FIRST_EMAILS_MANIFEST = 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json';
 const FIRST_EMAILS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FIRST_EMAILS_MANIFEST), 'utf8'));
-const firstEmailsBefore = (name, onMain) => {
+const firstEmailsBefore = (name, onMain0) => {
+  // (The negative wallet balance plan, which came later, is read back first.)
+  const onMain = negWalletBefore(name, onMain0);
   const entry = FIRST_EMAILS.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the first endorsement emails API plan's accepted bytes`);
@@ -451,7 +480,9 @@ const firstEmailsBefore = (name, onMain) => {
   assert.equal(entry.operation, 'replace', name);
   return entry.live_sha256;
 };
-const firstEmailsRowPre = (row) => {
+const firstEmailsRowPre = (row0) => {
+  // (The negative wallet balance plan, which came later, is read back first.)
+  const row = negWalletRowPre(row0);
   if (!row || row.manifest !== FIRST_EMAILS_MANIFEST) return row;
   const found = Object.entries(FIRST_EMAILS.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
   assert.ok(found, 'a first endorsement emails API row names its manifest entry');
@@ -1576,6 +1607,8 @@ const vendorApiPre = (row0) => {
 };
 // Listed changes that go through the production overlay plan, never the current rebuild section.
 const OVERLAY_PLAN_CHANGES = new Set([
+  // Negative Moov wallet balance (2026-12-18, planning only): a REPLACE row of the production plan; no section lists it yet.
+  'providers/parity/moov-wallet.mjs',
   // Automatic payout sweep save (2026-12-16, planning only): a REPLACE row of the production plan; no section lists it yet.
   'providers/parity/moov-onboard.mjs',
   // (package.json and package-lock.json were listed here for the Bedrock helper, 2026-12-14; the Bedrock removal plan,
