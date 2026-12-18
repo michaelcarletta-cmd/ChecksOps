@@ -12463,7 +12463,13 @@ test('Claim Ledger relink API (owner 2026-11-14, SQL 167): workflow-rpc.mjs REPL
   assert.equal(rebuild.applied.state, 'VERIFIED');
   assert.deepEqual(Object.keys(rebuild.members).sort(), ['mortgage-ops-usage.mjs', 'tenant-billing-engine.mjs']);
   assert.equal(rebuild.members[RPC], undefined);
-  assert.equal(rebuildPlan.members[RPC], undefined);
+  // The twenty-first production section (inspect 50358459353, the first endorsement emails rebuild, planning only) is the first
+  // production section to list workflow-rpc.mjs: from the bytes the first endorsement emails API plan expects live to its
+  // accepted bytes (lambda-rebuild.test.mjs checks that row).
+  const firstEmails = JSON.parse(fs.readFileSync(path.join(ROOT, 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json'), 'utf8')).members[RPC];
+  assert.equal(rebuildPlan.inspect.run_id, '50358459353');
+  assert.deepEqual(rebuildPlan.members[RPC], { live_sha256: firstEmails.live_sha256, accepted_sha256: firstEmails.accepted_sha256 });
+  for (const section of rebuildPlan.history) assert.equal(section.members[RPC], undefined, section.inspect?.run_id);
   // SQL 167: applied in staging (recorded in its production pin's staging_acceptance and the staging SQL record) and in
   // production (its applied record, #1910), which sql_prerequisites cites.
   const pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql167-claim-ledger-relink-check-production-apply.json'), 'utf8'));
