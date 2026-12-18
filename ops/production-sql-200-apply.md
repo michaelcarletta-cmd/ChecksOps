@@ -45,7 +45,7 @@ its own later steps (the panel's sign-in and link routes through a Lambda change
 `frame-ancestors` header through a website change), each after this pin is applied. No API, Lambda or SPA change is
 part of this pin.
 
-**Status:** applied in staging (wave 92, 2026-12-18, apply run 50197889133); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `1e0be375-2262-4aab-a267-f878b674b114`, 2026-12-18) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 92, 2026-12-18, apply run 50197889133); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `1e0be375-2262-4aab-a267-f878b674b114`, 2026-12-18) by the owner-approved pin change; applied to production (2026-12-18); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-17).** Run 50170581991 (main `4600d82f`, after executor inspect run 50168702706, which read
 the live executor `Xsxz2uMMuah/7UplsfljUk1fSgeU83r8KipGY1l4cb8=` without main's package (it adds only
@@ -82,6 +82,35 @@ absent, `claims`, `cash_jobs` and `check_intake_items` writable by the definer. 
 The one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pin read is the tool's own `--inspect`
 (step 2 below), as for SQL 193 to SQL 198. Recorded in the production pin (`production_inspect`,
 `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change.
+
+**Production apply (2026-12-18).** After the pin change (#2562, merged to main as `977dcc66` on the owner's "Yes"),
+transfer run 50289348296 (`sql53-temporary-transfer.yml`) staged main `977dcc66` (tarball sha256
+`c3267211f1cbef95f840ea5624983aa88aaa1ed42d276cb677cccaf585f96203`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Yes", answering "Do you approve the SQL 200 change on the
+production database?" (passed verbatim as the approval statement, `--approval-scope sql200`, workstream
+`prod-sql200-procore-project-links-20261218`). Runner: started from stopped for the two commands (running and SSM Online at
+11:52:57Z) and stopped afterwards (read as stopped at 11:54:53Z).
+
+One-shot `--phase inspect` (SSM `07d73405-b866-4824-9f95-9a5d9bef1b4b`, 11:53:10Z to 11:53:25Z, Success, EXIT=0, run
+`0fb8ebc3-7058-4b20-8b34-110638d00af4`): live `59c91b7a…` (`live_matches_expected` true, `already_applied` false,
+`precondition_failures` `[]`), contracts ok.
+
+One-shot `--phase apply` (SSM `5ce8bf15-dc38-4506-811e-b9f35b9b5a63`, 2026-12-18T11:54:10Z to 11:54:24Z, Success, EXIT=0, run
+`27f7667f-4965-4ca3-bfe0-e17f88eb3879`, one_use_id `sql200-prod-54a5ecc8-9d54-41f5-bc62-58532a73a76c`): all 11 steps ok; its inspect step read
+live `59c91b7a…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts claim-ledger (4/4),
+tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `59c91b7a…` →
+`8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `procore_project_links` (RLS on, 9 columns, one policy), its policy
+and both functions intended; unrelated catalog `53478ae9…`; `manifest_sha256` `86b4ae24…`, `manifest_deleted` true.
+
+Each command printed `sha256sum -c` OK, `SOURCE_COMMIT_OK` and `EXIT=0`, then the one-shot's output gzip-compressed and
+base64-encoded, so the SSM output's 24,000-character limit could not cut it. The apply's, decoded, is 24090 bytes of JSON,
+sha256 `85a8b9782e6aa1ae05b8710947ac809230952135bb9c1dc2d6ce787042ec9370` (top-level `ok` true, `errors` `[]`). The pin's
+`applied` is `details.applied` unchanged (sha256 `a3088d742b4d207b5ffc09562646b1f1c2761e8eceb615d7db866ce91e06f349` of its
+compact JSON), with `source_staged_by`, the SSM command ids (inspect `07d73405`, apply `5ce8bf15`), `steps`,
+`manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again.
+The apply wrote no row. Not verified: the owner had not reported a production acceptance when this was recorded. Nothing
+calls the functions yet: the API (PR #2552) and the side panel page (PR #2553) are separate changes.
 
 ## Order
 
