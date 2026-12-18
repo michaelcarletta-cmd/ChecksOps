@@ -14834,6 +14834,78 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 201: the one Check Alt deposit attempt Check Alt answered not-ok because the depositor account was not
+  // registered goes back to queued (owner 2026-12-18: "I spoke with Chec Alt and they advise that the account wasn't
+  // registered and asked that we re-register it and try the deposit again", then "I re-registered it, start SQL 201").
+  // The 14:25 UTC press was posted, Check Alt answered not-ok, and the row was saved status 'error', failure_class
+  // 'provider_error', provider_http_attempted_at set, no reference; every later press answers reconciliation_required.
+  // SQL 174's shape: one owner-only SECURITY DEFINER function, aws_checkalt_reset_error_attempt(timestamptz,
+  // timestamptz) (search_path public, pg_temp; row_security off; EXECUTE for the owner only), which the file calls once
+  // for the minute 2026-12-18 14:25 UTC: exactly one error attempt is reset (failure_class and last_error cleared too,
+  // since persistProviderOutcome COALESCEs them), none is a no-op, more than one raises. The fingerprint is the
+  // function's (the row is data); the data rule is the declared count checkalt_error_attempts_in_window (the function's
+  // own matching rule, aggregate only: never ids, amounts or names) and the per-environment precondition
+  // checkalt_error_attempt_in_window, as SQL 174's: production must hold exactly one such attempt before the apply (the
+  // checkalt-deposit-state-inspect of PR 2571, SSM 35eceb33, found one), staging none (the row exists only in
+  // production; the staging apply proves the file, the owner-only function and the zero-row path).
+  // checkalt_error_reset_attempts_in_window counts the rows the function has already reset (informational, for the
+  // record). definer_writes: the function updates checkalt_deposits and reads check_intake_items past RLS (row_security
+  // off). No predecessor; the four status triggers on checkalt_deposits (SQL 120, 121, 123, 152) do nothing for error ->
+  // queued, so none is a predecessor.
+  sql201: {
+    "key": "sql201",
+    "label": "SQL 201",
+    "choice": "sql201-checkalt-reset-error-attempt",
+    "production_pin_rel": "ops/deployment-guard/sql201-checkalt-reset-error-attempt-production-apply.json",
+    "script": "sql201-checkalt-reset-error-attempt-production-apply",
+    "prerequisites": [
+      "public.checkalt_deposits",
+      "public.check_intake_items",
+      "column public.check_intake_items.deposited_at",
+      "column public.check_intake_items.id",
+      "column public.checkalt_deposits.check_intake_item_id",
+      "column public.checkalt_deposits.checkalt_reference",
+      "column public.checkalt_deposits.created_at",
+      "column public.checkalt_deposits.failure_class",
+      "column public.checkalt_deposits.id",
+      "column public.checkalt_deposits.last_error",
+      "column public.checkalt_deposits.last_status_payload",
+      "column public.checkalt_deposits.provider_http_attempted_at",
+      "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.updated_at"
+    ],
+    "predecessors": [],
+    "counts": {
+      "checkalt_error_attempts_in_window": {
+        "requires": [
+          "public.checkalt_deposits",
+          "public.check_intake_items"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM public.checkalt_deposits d\nJOIN public.check_intake_items c ON c.id = d.check_intake_item_id\nWHERE d.checkalt_reference IS NULL AND d.status = 'error'\nAND d.failure_class = 'provider_error' AND d.last_error IS NOT NULL AND d.last_status_payload->>'phase' = 'provider_outcome'\nAND d.provider_http_attempted_at >= '2026-12-18 14:25:00+00'::timestamptz AND d.provider_http_attempted_at < '2026-12-18 14:26:00+00'::timestamptz\nAND d.created_at >= '2026-12-18 14:25:00+00'::timestamptz AND d.created_at < '2026-12-18 14:26:00+00'::timestamptz\nAND c.deposited_at IS NULL\nAND NOT EXISTS (SELECT 1 FROM public.checkalt_deposits o WHERE o.check_intake_item_id = d.check_intake_item_id AND o.id <> d.id)"
+      },
+      "checkalt_error_reset_attempts_in_window": {
+        "requires": [
+          "public.checkalt_deposits"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM public.checkalt_deposits d\nWHERE d.status = 'queued' AND d.provider_http_attempted_at IS NULL AND d.checkalt_reference IS NULL\nAND d.created_at >= '2026-12-18 14:25:00+00'::timestamptz AND d.created_at < '2026-12-18 14:26:00+00'::timestamptz\nAND d.last_status_payload->'stranded_reset'->>'migration' = '201'"
+      }
+    },
+    "extra_preconditions": [
+      "checkalt_error_attempt_in_window"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_checkalt_reset_error_attempt(timestamp with time zone, timestamp with time zone)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.checkalt_deposits",
+      "public.check_intake_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
