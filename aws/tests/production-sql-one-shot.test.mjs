@@ -832,10 +832,10 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 200's pin was execute-authorized (owner-approved pin change of 2026-12-18, "Yes" to opening the SQL 200 production pin PR, #2562,
 // after the read-only production inspect SSM 1e0be375 recorded as its pre-state (every object of the file absent), the guarded staging
 // apply run 50197889133 from the same pre-state) until its record-and-retire change after its 2026-12-18 apply ("Yes").
-// SQL 199's pin is execute-authorized (owner-approved pin change of 2026-12-18, "Yes, open the SQL 199 pin PR", after the read-only
-// production inspect SSM dd94f37b recorded as its pre-state (SQL 197's claim, every new object of the file absent), the guarded staging
-// apply run 50149355942 from the same pre-state) until its record-and-retire change.
-const EXECUTE_AUTHORIZED = Object.freeze(['sql199']);
+// SQL 199's pin was execute-authorized (owner-approved pin change of 2026-12-18, "Yes, open the SQL 199 pin PR", #2568, after the
+// read-only production inspect SSM dd94f37b recorded as its pre-state (SQL 197's claim, every new object of the file absent), the guarded
+// staging apply run 50149355942 from the same pre-state) until its record-and-retire change after its 2026-12-18 apply ("Yes").
+const EXECUTE_AUTHORIZED = Object.freeze([]);
 // SQL 95's and SQL 99's production applies of 2026-10-21 (main dcd865256) and SQL 106's and SQL 97's
 // (main 7124a160b; both runs passed the SQL 106 workstream id), recorded in applied.
 const APPLIED_2026_10_21 = Object.freeze({
@@ -956,6 +956,8 @@ const APPLIED_2026_10_21 = Object.freeze({
   // SQL 187's production apply of 2026-12-08 (main 9376da673), on the owner's "Run the SQL 187 production apply".
   sql187: Object.freeze({ ssm: '5c3d07ea-0973-4057-b751-5dba1dbea099', run: 'c19da6d2-92d9-4aa5-946f-8c40c0b0bcb8', one_use_id: 'sql187-prod-8a874ebe-2193-4b9b-8bf0-408a5f74d1c3', workstream: 'prod-sql187-partner-api-connections-20261208', approval: 'Run the SQL 187 production apply' }),
   // SQL 192's production apply of 2026-12-14 (main c83a124a), on the owner's "Yes" to "Do you want me to run the SQL 192 production apply?".
+  // SQL 199's production apply of 2026-12-18 (main dedcf966), on the owner's "Yes" to "Do you approve the SQL 199 change on the production database?".
+  sql199: Object.freeze({ ssm: '2cc5e984-42d1-4ae0-8a47-0aa19875c9bc', run: 'a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42', one_use_id: 'sql199-prod-244eabc8-2d65-4ae9-80df-335b51b60215', workstream: 'prod-sql199-wallet-topup-20261218', approval: 'Yes' }),
   // SQL 200's production apply of 2026-12-18 (main 977dcc66), on the owner's "Yes" to "Do you approve the SQL 200 change on the production database?".
   sql200: Object.freeze({ ssm: '5ce8bf15-dc38-4506-811e-b9f35b9b5a63', run: '27f7667f-4965-4ca3-bfe0-e17f88eb3879', one_use_id: 'sql200-prod-54a5ecc8-9d54-41f5-bc62-58532a73a76c', workstream: 'prod-sql200-procore-project-links-20261218', approval: 'Yes' }),
   // SQL 198's production apply of 2026-12-17 (main 54d5b71d), on the owner's "Apply SQL 197 and SQL 198 to production".
