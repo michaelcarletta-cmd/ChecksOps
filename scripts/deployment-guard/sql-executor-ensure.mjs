@@ -172,6 +172,7 @@ export const EXECUTOR_PACK_MEMBERS = Object.freeze([
   ['aws/workflows/sql/198_standard_send_fee.sql', 'sql/198_standard_send_fee.sql'],
   ['aws/workflows/sql/199_wallet_topup.sql', 'sql/199_wallet_topup.sql'],
   ['aws/workflows/sql/200_procore_project_links.sql', 'sql/200_procore_project_links.sql'],
+  ['aws/workflows/sql/201_checkalt_reset_error_attempt.sql', 'sql/201_checkalt_reset_error_attempt.sql'],
   ['aws/functions/api/rds-global-bundle.pem', 'rds-global-bundle.pem'],
   ['scripts/deployment-guard/lib/sql-apply.mjs', 'lib/sql-apply.mjs'],
   ['scripts/deployment-guard/lib/sql-executor-auth.mjs', 'lib/sql-executor-auth.mjs'],

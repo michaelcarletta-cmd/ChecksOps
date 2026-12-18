@@ -534,6 +534,14 @@ export const STAGING_WAVE1 = Object.freeze({
   // Applied by run 50197889133 (pin commit 380a5621, executor deploy run 50182605087 at main 0923fc2b after inspect run 50174793750;
   // receipt before 59c91b7a..., after 8b13d4e4... = intended; read-live run 50198404135 already_applied true).
   sql200: Object.freeze({ wave: 92, approved: '2026-12-17', run: '50170581991', live: '59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7', apply_run: '50197889133' }),
+  // Wave 93 (owner approved 2026-12-18: "I re-registered it, start SQL 201", "Yes" to merging PR 2582, "yes, run the
+  // staging deploy then the read-live", then "yes, open the staging pin PR"): SQL 201, the Check Alt error-attempt reset.
+  // Read at main 6be82dfd after executor inspect run 50359894910 and deploy run 50360911034: already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, checkalt_error_attempts_in_window 0. Equal to
+  // the derived absent pre-state (releaseStateHash('sql201', {})).
+  // Applied by run 50369228292 (pin commit c0f4f44f, executor deploy run 50367968427 at main 04e67758 after inspect run 50367394045;
+  // read-live run 50368586310 live 4ca28f9f...; result applied, after 3cab858b... = intended, zero-row path; read-live run 50369852464 already_applied true).
+  sql201: Object.freeze({ wave: 93, approved: '2026-12-18', run: '50361807566', live: '4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f', apply_run: '50369228292' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -545,7 +553,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-92 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-93 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */

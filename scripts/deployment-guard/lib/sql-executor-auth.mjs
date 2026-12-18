@@ -4919,6 +4919,35 @@ export const AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS = Object.freeze({
   ]),
 });
 
+// Check Alt error attempt staging pin: SQL 201 (owner 2026-12-18: "I spoke with Chec Alt and they advise that the
+// account wasn't registered and asked that we re-register it and try the deposit again", then "I re-registered it,
+// start SQL 201"). One new owner-only SECURITY DEFINER function, aws_checkalt_reset_error_attempt, which the file calls
+// once for the minute 2026-12-18 14:25 UTC to put the one deposit attempt Check Alt answered not-ok (status error,
+// failure_class provider_error) back to queued. No predecessor (release-sql-specs.mjs); staging must hold no such
+// attempt in the window (checkalt_error_attempt_in_window), production exactly one. Staging apply authorized (wave 93)
+// from staging read-live run 50361807566: the function absent, no error attempt in the window, equal to the derived
+// pre-state (ops/production-sql-201-apply.md).
+export const AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT = Object.freeze({
+  key: 'sql201',
+  filename: 'aws/workflows/sql/201_checkalt_reset_error_attempt.sql',
+  migration_id: '201_checkalt_reset_error_attempt',
+  // The commit that last authored the file bytes.
+  commit: 'bea02400d40c638c9920e952a4785cae98de5a77',
+  source_sha256: '9cdeb2069d11443a406b43bffa349e1fff414234310f6fb2970ea66fb5aa48a1',
+  authorization: 'Owner approved 2026-12-18: staging apply (wave 93) from staging read-live run 50361807566',
+  execute: true,
+  // Staging read-live run 50361807566 (main 6be82dfd, executor deploy run 50360911034 after inspect run 50359894910):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors {},
+  // checkalt_error_attempts_in_window 0. Equal to the derived pre-state (the function absent).
+  expected_live_definition_sha256: '4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f',
+  // Code-derived: releaseIntendedHash('sql201', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '3cab858b27c5098d3990cde3799062819acada543d16427f027cc59059ef3aa9',
+  // The file creates and sets the ACL of this function.
+  function_identities: Object.freeze([
+    'public.aws_checkalt_reset_error_attempt(timestamp with time zone, timestamp with time zone)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -5027,6 +5056,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql198: AUTHORIZED_SQL198_STANDARD_SEND_FEE,
   sql199: AUTHORIZED_SQL199_WALLET_TOPUP,
   sql200: AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS,
+  sql201: AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5043,7 +5073,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
