@@ -4,7 +4,7 @@
  * lib/checkalt-tenant-accounts-inspect.mjs, ops/production-checkalt-tenant-accounts-inspect.md):
  *
  *   - the configuration is inspect-only, bound to the same production RDS and checksops_admin
- *     secret as the Mortgage Desk access inspect, and nothing has been run; the tool is
+ *     secret as the Mortgage Desk access inspect, and records the 2026-12-18 run; the tool is
  *     inventoried SAFE and is not a one-shot apply entry;
  *   - the CLI accepts exactly --inspect and refuses every other argument and any
  *     deployment-guard environment variable before reading a secret or connecting;
@@ -56,7 +56,7 @@ const quiet = async (fn) => {
 
 // --- configuration, inventory, statements ------------------------------------------------
 
-test('the configuration is inspect-only, bound to the Mortgage Desk inspect\'s RDS and admin secret, and nothing has been run', () => {
+test('the configuration is inspect-only, bound to the Mortgage Desk inspect\'s RDS and admin secret, and records the 2026-12-18 run', () => {
   const config = loadInspectConfig(ROOT);
   const desk = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/mortgage-desk-access-production-inspect.json'), 'utf8'));
   assert.equal(config.id, 'checkalt-tenant-accounts-inspect');
@@ -66,7 +66,13 @@ test('the configuration is inspect-only, bound to the Mortgage Desk inspect\'s R
   assert.equal(config.tool, TOOL);
   assert.equal(config.execute, undefined);
   assert.equal(config.authorization_phrase, undefined);
-  assert.equal(config.production_inspect, null, 'nothing has been run');
+  assert.equal(config.production_inspect.status, 'completed');
+  assert.deepEqual(config.production_inspect.ssm_command_ids, ['9518950f-8f4b-4955-b411-c8c44a00029e']);
+  assert.equal(config.production_inspect.source_commit, '1638d0fb47d7b0cbe2572f4f151c77fc7d788c28');
+  assert.deepEqual(config.production_inspect.result.accounts.map((a) => [a.tenant_ref, a.registered_minute]),
+    [['2eff5f1a', '2026-07-17T20:09Z'], ['435fecdf', '2026-12-04T19:34Z'], ['4f172140', '2026-12-04T19:32Z']]);
+  // The only whole uuid recorded is the SSM command id: no tenant id.
+  assert.doesNotMatch(JSON.stringify(config.production_inspect).replaceAll('9518950f-8f4b-4955-b411-c8c44a00029e', ''), UUID_RE);
   for (const key of ['admin_login', 'rds_identifier', 'rds_host', 'admin_secret_arn']) assert.equal(config[key], desk[key], key);
   assert.ok(fs.existsSync(path.join(ROOT, config.runbook)));
 });

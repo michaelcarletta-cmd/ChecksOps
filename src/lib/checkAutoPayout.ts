@@ -214,8 +214,8 @@ export function checkAutoPayoutStatusLine(payout: CheckAutoPayout | null | undef
         return "The shares or the check amount changed after this was turned on. Turn it on again to pay the new amounts.";
       }
       return payout.snapshot
-        ? `On. ${checkAutoPayoutDollars(payout.snapshot.total_cents)} will be paid when the deposit clears or 4 business days after Check Alt accepts it.`
-        : "On. Stakeholders will be paid when the deposit clears or 4 business days after Check Alt accepts it.";
+        ? `On. ${checkAutoPayoutDollars(payout.snapshot.total_cents)} will be paid when the deposit clears.`
+        : "On. Stakeholders will be paid when the deposit clears.";
     case "claimed":
       return "The payout is being sent now.";
     case "paid":
