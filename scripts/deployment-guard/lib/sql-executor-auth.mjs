@@ -4924,8 +4924,9 @@ export const AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS = Object.freeze({
 // start SQL 201"). One new owner-only SECURITY DEFINER function, aws_checkalt_reset_error_attempt, which the file calls
 // once for the minute 2026-12-18 14:25 UTC to put the one deposit attempt Check Alt answered not-ok (status error,
 // failure_class provider_error) back to queued. No predecessor (release-sql-specs.mjs); staging must hold no such
-// attempt in the window (checkalt_error_attempt_in_window), production exactly one. Pending until a reviewed pin change
-// records a staging read-live (ops/production-sql-201-apply.md).
+// attempt in the window (checkalt_error_attempt_in_window), production exactly one. Staging apply authorized (wave 93)
+// from staging read-live run 50361807566: the function absent, no error attempt in the window, equal to the derived
+// pre-state (ops/production-sql-201-apply.md).
 export const AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT = Object.freeze({
   key: 'sql201',
   filename: 'aws/workflows/sql/201_checkalt_reset_error_attempt.sql',
@@ -4933,9 +4934,12 @@ export const AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'bea02400d40c638c9920e952a4785cae98de5a77',
   source_sha256: '9cdeb2069d11443a406b43bffa349e1fff414234310f6fb2970ea66fb5aa48a1',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-18: staging apply (wave 93) from staging read-live run 50361807566',
+  execute: true,
+  // Staging read-live run 50361807566 (main 6be82dfd, executor deploy run 50360911034 after inspect run 50359894910):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors {},
+  // checkalt_error_attempts_in_window 0. Equal to the derived pre-state (the function absent).
+  expected_live_definition_sha256: '4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f',
   // Code-derived: releaseIntendedHash('sql201', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '3cab858b27c5098d3990cde3799062819acada543d16427f027cc59059ef3aa9',
   // The file creates and sets the ACL of this function.
