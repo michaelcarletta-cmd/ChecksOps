@@ -7559,7 +7559,7 @@ test('the production history keeps the nineteenth section (inspect 50119923177, 
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 50316872565: the wallet top-up robot rebuild (4 changed, 4 added, 0 removed, no dependency change), the candidate the staging apply 50156700910 verified', () => {
+test('the production plan section accepts inspect run 50316872565 and records apply 50322408537: the wallet top-up robot rebuild (4 changed, 4 added, 0 removed, no dependency change), the candidate the staging apply 50156700910 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const nineteenth = production.history[18];
@@ -7571,9 +7571,31 @@ test('the production plan section accepts inspect run 50316872565: the wallet to
   const FUND = 'providers/production/moov-wallet-fund.mjs';
   const CHANGED = [ROUTER, TOTP, INDEX, FUND];
   const ADDED = ['wallet-topup-balance.mjs', 'wallet-topup-plan.mjs', 'wallet-topup-settings.mjs', 'wallet-topup.mjs'];
-  // Accepted, not applied: the owner has not given "DEPLOY FULL API PACKAGE TO PRODUCTION" for this rebuild yet.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-18 (run 50322408537, job 155228426018) on the owner's "DEPLOY FULL API PACKAGE TO PRODUCTION", from the
+  // staging reference the section names.
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50322408537');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50322408537');
+  assert.equal(production.applied.main_commit, '19d9808026d03f30d3baca77d7c60fefca51eddf');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, '8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (6f9fa5db...).
+  assert.equal(production.applied.revision_id_after, 'e9e6b672-92c7-403e-a880-0beae5885887');
+  assert.equal(production.applied.applied_at, '2026-12-18T15:05:51.182Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package staging runs.
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2570', '19d98080', '776d24ef', '155228426018', '24 of 24', 'github-production-rebuild-50322408537', '1a2d81d6055bd1c607aecdc36854b4d4460a62d1e3189f3bdfb55e370bcf85d7', '6f9fa5db-fe5c-4c66-9f5f-e3d2f17a7ef1', '445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae', 'same 61 variable names', '6812 members', 'Neither AWS_WALLET_TOPUP_DRY_RUN_ENABLED nor AWS_WALLET_TOPUP_ENABLED is among the 61 names', 'answered 200 ok for /health and /db-health', 'need a plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
+  // The configuration hash is the nineteenth apply's: the configuration did not change.
+  assert.ok(nineteenth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history.length, 19);
   assert.equal(nineteenth.inspect.run_id, '50119923177');
