@@ -1422,8 +1422,11 @@ test('the committed plan records the wallet top-up dry run flag on in staging (i
   assert.equal(row.inspect.live_configuration_sha256, '1f99e01d6545262adc792e4249f5d0d75f15b4bda73ddc31912244ea803369b6');
   // The live package is the one the thirty-third staging rebuild's apply recorded (run 50156700910).
   assert.equal(row.inspect.live_code_sha256, '8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=');
-  const rebuild = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
-  assert.equal(rebuild.applied.run_id, '50156700910');
+  // (Found by its apply run id: the thirty-fourth staging section, inspect 50352441705, moved it into history[32].)
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const rebuilds = [...rebuildPlan.history, rebuildPlan].filter((section) => section.applied?.run_id === '50156700910');
+  assert.equal(rebuilds.length, 1);
+  const rebuild = rebuilds[0];
   assert.equal(rebuild.applied.code_sha256_after, row.inspect.live_code_sha256);
   assert.equal(rebuild.applied.revision_id_after, row.inspect.live_revision_id);
   for (const evidence of ['"Yes"', 'PENDING_PLAN', 'runWalletTopupDryRun', 'wallet_topup_dry_run_disabled', '50203964846', '#2561', '#2558', 'ChecksOpsStagingWalletTopupDryRunScheduleDeploy', 'READ ONLY', 'moves no money', 'AWS_WALLET_TOPUP_ENABLED is not set by this plan', 'APPLY API CONFIGURATION TO STAGING', 'Planning only until applied', 'Production is not touched', 'history[11]']) {
