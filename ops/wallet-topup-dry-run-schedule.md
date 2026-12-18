@@ -1,8 +1,9 @@
 # Wallet top-up dry run schedule
 
-Nothing in this runbook has been run yet: no stack, role or schedule exists in staging, and the
-schedule has invoked nothing. This change only adds the staging template, the guarded workflow,
-its preflight, its writer, the deploy-role policy file and tests. There is no production
+Status, 2026-12-18: staging steps 1 to 3 are done (see **Record** at the end of the staging
+section); steps 4 (the flag) and 5 (acceptance) are not. The stack and its schedule exist in
+staging and invoke the job every 30 minutes, but `AWS_WALLET_TOPUP_DRY_RUN_ENABLED` is not set,
+so each run answers `wallet_topup_dry_run_disabled` and reads nothing. There is no production
 template, workflow, writer or policy for this job; production is a later, separate change.
 
 Every 30 minutes EventBridge Scheduler invokes the API Lambda directly with job
@@ -181,6 +182,33 @@ Approval for one step never covers the next.
    `unknownTenants`, `robots`, each `pulls` entry (`tenant_id`, `kind`, `check_id`,
    `amount_cents`, `outcome` `would_pull`) and each `skipped` reason, and that every `tenant_id` in it is one of the
    tenants given. Record it in its own PR.
+
+**Record.** Status, 2026-12-18: steps 1 to 3 are done; steps 4 and 5 are not.
+
+- **IAM (step 2), done 2026-12-18.** The inline `put-role-policy` was not tried. With the
+  owner's "Yes" to the customer-managed alternative, the owner created
+  `ChecksOpsStagingWalletTopupDryRunScheduleDeploy` from the committed file and attached it to
+  `ChecksOpsGitHubStagingLambdaOverlay` by hand (created 01:32:06 UTC, policy version v1). Read
+  back afterwards: the live document's sorted compact JSON sha256
+  `024b585fcea3ed9ff165fdc751acff34011b72c1e8852e42ad9d65956615f6f4` equals the committed
+  file's, and the role's attached managed policies are this one,
+  `ChecksOpsStagingEndorsementRemindersScheduleDeploy` and `ChecksOpsStagingAutoPayoutScheduleDeploy`.
+  The `WalletTopupDryRunScheduleDeploy` inline policy does not exist.
+- **The run inputs.** The actor and the one tenant are the ones the staging auto-payout dry
+  run schedule already uses, read from that live stack's parameters
+  (`DescribeStacks` on `checksops-staging-auto-payout-dry-run-schedule`, read-only). They were
+  given for the run and are committed nowhere. That the actor is still a platform owner under
+  `public.is_platform_owner()` was not re-read for this run.
+- **This stack (step 3), done 2026-12-18.** Inspect run 50201960608 (main 0923fc2b4, read-only:
+  stack, role and schedule absent, template sha256 `eb64c49f…`, API Lambda RevisionId
+  bbe4daed, snapshot
+  `30cc22dec4e909bbdaa4e616627b50d1a681131bcab97502a135604a2cb22ee8`), then create run
+  50203964846 (same main, same snapshot) with the owner's words
+  `CREATE WALLET TOPUP DRY RUN SCHEDULE IN STAGING`: `CREATE_COMPLETE`, verify `VERIFIED`,
+  schedule `ENABLED`, `cron(0/30 * * * ? *)`, 1 tenant, API Lambda RevisionId unchanged,
+  after-snapshot `0257aa14621f5eaeb7bee3d61f50c5039baf87f7c1d3ff6146819010a5327c27`.
+- **Not done.** The flag (step 4) is its own lambda-config plan PR and approval; the pulling
+  job's `AWS_WALLET_TOPUP_ENABLED` stays unset. No run of the job has been read.
 
 ## Pause, resume, change, remove
 
