@@ -34,6 +34,39 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Negative Moov wallet balance (2026-12-18, planning only, owner 2026-12-18 "Yes build the fix"): providers/parity/moov-wallet.mjs
+// REPLACE from the bytes production runs (the first production rebuild put them live; the row still named the planning
+// manifest those bytes came from), no SQL; its own test is at the end. It is the newest layer: negWalletMain is a member's
+// bytes before that plan (its live_sha256, else main's), negWalletPre restates the plan as it stood before it (the row back on
+// its previous manifest, accepting the bytes this plan starts from and expecting that manifest's live bytes, and the notes
+// without its sentence), and negWalletMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the
+// ones this plan moved on from. payToAlwaysMain, payToAlwaysPre and payToAlwaysMainStandsIn apply it first, so every older
+// read-back goes through it.
+const NEG_WALLET_REL = 'aws/tests/fixtures/production-negative-wallet-balance-manifest-2026-12-18.json';
+const NEG_WALLET = JSON.parse(fs.readFileSync(path.join(ROOT, NEG_WALLET_REL), 'utf8'));
+const negWalletMain = (member) => NEG_WALLET.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const NEG_WALLET_NOTE = ' Negative Moov wallet balance (2026-12-18, planning only)';
+const negWalletPre = (plan) => {
+  for (const [name, entry] of Object.entries(NEG_WALLET.members)) {
+    if (plan.members[name]?.manifest !== NEG_WALLET_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(NEG_WALLET_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_NEG_WALLET = negWalletPre(structuredClone(PLAN));
+/** A replay of a plan before the negative wallet balance plan: main's bytes stand in for the ones it moved on from. */
+const negWalletMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(NEG_WALLET.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Endorsement pay to the order always on (2026-12-18, planning only, owner 2026-12-18 "Pay to the order should be on every
 // automated check" and "Remove the button"): endorsement-composite.mjs REPLACEs the bytes the seventeenth production rebuild put
 // live (its applied record's). No SQL, no new import, no new member. Its own test is at the end. It is the newest layer:
@@ -45,8 +78,11 @@ const API = path.join(ROOT, 'aws/functions/api');
 const PAY_TO_ALWAYS_REL = 'aws/tests/fixtures/production-endorsement-pay-to-order-always-manifest-2026-12-18.json';
 const PAY_TO_ALWAYS = JSON.parse(fs.readFileSync(path.join(ROOT, PAY_TO_ALWAYS_REL), 'utf8'));
 const PAY_TO_ALWAYS_NOTE = ' Endorsement pay to the order always on (owner 2026-12-18, planning only)';
-const payToAlwaysMain = (member) => PAY_TO_ALWAYS.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the negative wallet balance plan, 2026-12-18, which moved moov-wallet.mjs on.)
+const payToAlwaysMain = (member) => PAY_TO_ALWAYS.members[member]?.live_sha256 ?? negWalletMain(member);
 const payToAlwaysPre = (plan) => {
+  // (The negative wallet balance plan, which came later, is read back first.)
+  negWalletPre(plan);
   for (const [name, entry] of Object.entries(PAY_TO_ALWAYS.members)) {
     if (plan.members[name]?.manifest !== PAY_TO_ALWAYS_REL) continue;
     // The row as its applied record states it: those bytes accepted and expected live.
@@ -67,7 +103,8 @@ const payToAlwaysMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the negative wallet balance plan, 2026-12-18, moved on from.)
+  return negWalletMainStandsIn(plan);
 };
 // First endorsement emails API (2026-12-18, planning only, owner 2026-12-18 "server side"): first-endorsement-emails.mjs is a
 // new ADD row just before workflow.mjs, the first member that imports it; it imports only names the live check-endorsement.mjs
@@ -3110,7 +3147,8 @@ const applyEnv = (member, extra = {}) => ({
   ...ENV,
   CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'apply',
   CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member,
-  CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: (member === 'providers.mjs' ? PROVIDERS_PRE : member === 'workflow.mjs' ? WORKFLOW_PRE : member === 'auth-financial-totp.mjs' ? TOTP_PRE : member === 'providers/production/checkalt-register.mjs' ? REGISTER_PRE : member === 'admin-reset-totp.mjs' ? ADMIN_RESET_PRE : MORTGAGE_DESK_PRE[member] ?? MOOV_WEBHOOK_PRE[member] ?? RECORDED_2026_11_PRE[member]?.expected_live_sha256 ?? (RECORD_2026_11_11[member] ? PLAN_1111_PRE.members[member].expected_live_sha256 : undefined) ?? PLAN_PRE_OVERLAY_RECORD.members[member]?.expected_live_sha256 ?? PLAN.members[member].expected_live_sha256) || '',
+  // (A negative wallet balance plan member, 2026-12-18: its row expects the bytes production runs, which no older read-back states.)
+  CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: (NEG_WALLET.members[member] ? PLAN.members[member].expected_live_sha256 : member === 'providers.mjs' ? PROVIDERS_PRE : member === 'workflow.mjs' ? WORKFLOW_PRE : member === 'auth-financial-totp.mjs' ? TOTP_PRE : member === 'providers/production/checkalt-register.mjs' ? REGISTER_PRE : member === 'admin-reset-totp.mjs' ? ADMIN_RESET_PRE : MORTGAGE_DESK_PRE[member] ?? MOOV_WEBHOOK_PRE[member] ?? RECORDED_2026_11_PRE[member]?.expected_live_sha256 ?? (RECORD_2026_11_11[member] ? PLAN_1111_PRE.members[member].expected_live_sha256 : undefined) ?? PLAN_PRE_OVERLAY_RECORD.members[member]?.expected_live_sha256 ?? PLAN.members[member].expected_live_sha256) || '',
   CHECKSOPS_STAGING_ACCEPTANCE_REFERENCE: ACCEPTANCE,
   CHECKSOPS_PRODUCTION_APPROVAL: approvalPhrase(member),
   ...extra,
@@ -18556,16 +18594,18 @@ test('Endorsement pay to the order always on (2026-12-18, planning only): endors
   assert.equal(payToAlwaysMainStandsIn(before).members[MEMBER].accepted_sha256, onMain);
   // Nothing else in the plan moves.
   const others = structuredClone(before);
-  others.members[MEMBER] = PLAN.members[MEMBER];
-  assert.deepEqual(others.members, PLAN.members);
-  assert.deepEqual(before.order, PLAN.order);
-  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(PAY_TO_ALWAYS_NOTE));
-  assert.ok(PLAN.notes.includes(`${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${PAY_TO_ALWAYS_REL}. Nothing deployed.`));
+  // (Read as the plan stood before the negative wallet balance plan, 2026-12-18, which came later and moved moov-wallet.mjs on.)
+  const after = PLAN_PRE_NEG_WALLET;
+  others.members[MEMBER] = after.members[MEMBER];
+  assert.deepEqual(others.members, after.members);
+  assert.deepEqual(before.order, after.order);
+  assert.deepEqual(before.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, after.live_identity_at_plan);
+  assert.ok(after.notes.startsWith(before.notes));
+  assert.ok(after.notes.slice(before.notes.length).startsWith(PAY_TO_ALWAYS_NOTE));
+  assert.ok(after.notes.includes(`${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(after.notes.endsWith(`Manifest ${PAY_TO_ALWAYS_REL}. Nothing deployed.`));
   // No new module: the same local imports as the applied bytes had, all in the package.
   const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
   assert.deepEqual(localImports(source, MEMBER).sort(), [
@@ -18613,4 +18653,51 @@ test('Endorsement pay to the order always on (2026-12-18, planning only): endors
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
+});
+test('Negative Moov wallet balance (2026-12-18, planning only): providers/parity/moov-wallet.mjs REPLACE from the bytes production runs; no SQL, nothing else moves', async () => {
+  const NAME = 'providers/parity/moov-wallet.mjs';
+  const manifest = NEG_WALLET;
+  assert.deepEqual(Object.keys(manifest.members), [NAME]);
+  assert.equal(manifest.deploy_authorized, false);
+  const entry = manifest.members[NAME];
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  // Main's bytes accepted; it starts from the bytes the 2026-10-13 plan accepted, which production runs.
+  assert.deepEqual(entry, {
+    live_sha256: '100d7214ecab2860158654b9e52b5f430c2cb53f2794b690a9cfd3247bff6882',
+    accepted_sha256: onMain,
+    operation: 'replace',
+    previous_manifest: 'aws/tests/fixtures/production-moov-wallet-sync-manifest-2026-10-13.json',
+  });
+  const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[NAME];
+  assert.equal(previous.accepted_sha256, entry.live_sha256);
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: NEG_WALLET_REL });
+  // Read before this plan, the row is the 2026-10-13 one.
+  const before = PLAN_PRE_NEG_WALLET;
+  assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, sql_before: null, manifest: entry.previous_manifest });
+  // Nothing else in the plan moves; the notes gain one sentence.
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(PLAN.members).sort());
+  for (const name of Object.keys(PLAN.members)) if (name !== NAME) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(NEG_WALLET_NOTE));
+  assert.ok(PLAN.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${NEG_WALLET_REL}. Nothing deployed.`));
+  // It imports nothing new: only moov-client.mjs, as before.
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, NAME), 'utf8'), NAME), ['providers/parity/moov-client.mjs']);
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Apply (dry): the run's own approval plans one REPLACE and writes nothing.
+  const { deps, calls } = applyDeps(NAME);
+  const planned = await run(applyEnv(NAME), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
 });

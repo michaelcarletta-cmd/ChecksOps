@@ -1,0 +1,15 @@
+{
+  "workstream_id": "moov-negative-wallet-balance",
+  "authorization": "Pending owner review (2026-12-18). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Negative Moov wallet balance (owner 2026-12-18, planning only; owner 2026-12-18 \"But why can't we send money standard if it's negative\", then \"Yes build the fix\"). Moov reported a tenant's wallet available balance below zero; the balance refresh saved that value into payment_wallets, whose payment_wallets_available_nonneg check refused it, so moov-wallet-sync and every moov-disburse send (which refreshes the wallet first) failed with a 500. REPLACE providers/parity/moov-wallet.mjs 100d7214 -> 0fee86a3: a negative provider balance is saved as 0 (nothing in the wallet to spend), Moov's own value is returned to the caller as provider_available_cents and logged as moov_wallet_negative; a Standard send then plans every cent from the linked bank straight to the recipient. It starts from the bytes production runs. A read-only production inspect must confirm the live bytes before any apply; any other bytes stop as SOURCE_RECONCILIATION_REQUIRED. No SQL; no sql_prerequisites entry; the check constraint is unchanged. No new member, no new import, no new dependency. No IAM, schedule, secret, configuration or release-lock change. No rebuild section lists the new bytes. Not accepted on staging yet. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "providers/parity/moov-wallet.mjs": {
+      "live_sha256": "100d7214ecab2860158654b9e52b5f430c2cb53f2794b690a9cfd3247bff6882",
+      "accepted_sha256": "0fee86a3b8bdf0191427ccf5c9429f9cdd5f9164a5db8698db9b8d2345aff796",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-moov-wallet-sync-manifest-2026-10-13.json"
+    }
+  }
+}

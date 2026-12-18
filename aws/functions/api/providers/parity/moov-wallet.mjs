@@ -27,11 +27,30 @@ function walletBalances(wallet) {
     ? Math.round(Number(wallet.availableBalance.valueDecimal) * 100)
     : Number(wallet?.availableBalance?.value ?? 0);
   const pending = Number(wallet?.pendingBalance?.value ?? 0);
+  const providerAvailable = Number.isFinite(available) ? available : 0;
   return {
     walletID: wallet?.walletID ?? wallet?.walletId,
-    availableCents: Number.isFinite(available) ? available : 0,
+    // Moov can report a wallet below zero (a returned or reversed transfer, a fee). payment_wallets
+    // keeps available_cents >= 0 (payment_wallets_available_nonneg), so a negative balance is saved
+    // as 0: nothing in the wallet to spend. Saving the raw value failed the whole refresh and every
+    // send, Standard included, although a Standard send's shortfall comes from the linked bank
+    // straight to the recipient (owner report 2026-12-18). The raw value is kept for the caller.
+    availableCents: Math.max(0, providerAvailable),
+    providerAvailableCents: providerAvailable,
     pendingCents: Number.isFinite(pending) ? pending : 0,
   };
+}
+
+/** The saved wallet row, plus Moov's own available balance when it is below zero. */
+function withProviderBalance(row, provider) {
+  if (!row || !(provider.providerAvailableCents < 0)) return row;
+  console.warn(JSON.stringify({
+    service: 'checksops-api',
+    event: 'moov_wallet_negative',
+    wallet_id: row.id ?? null,
+    provider_available_cents: provider.providerAvailableCents,
+  }));
+  return { ...row, provider_available_cents: provider.providerAvailableCents };
 }
 
 async function ensureProviderWallet(accountId, walletType, name, knownWalletId, fetchImpl) {
@@ -154,7 +173,7 @@ export async function syncWalletReadOnly(client, args) {
   if (!provider.walletID) return { error: 'wallet_not_found' };
   const pmId = await walletPaymentMethodId(args.accountId, provider.walletID, args.fetchImpl);
 
-  return (await client.query(
+  return withProviderBalance((await client.query(
     `INSERT INTO public.payment_wallets
       (tenant_id, provider, environment, wallet_type, name, provider_wallet_id,
        provider_account_id, provider_payment_method_id, available_cents, pending_cents,
@@ -171,7 +190,7 @@ export async function syncWalletReadOnly(client, args) {
      RETURNING *`,
     [args.tenantId, args.environment, walletType, name, provider.walletID,
       args.accountId, pmId, provider.availableCents, provider.pendingCents],
-  )).rows[0];
+  )).rows[0], provider);
 }
 
 export async function writeLedgerEntry(client, entry) {
