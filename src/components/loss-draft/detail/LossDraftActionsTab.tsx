@@ -24,6 +24,7 @@ import {
   Clock, AlertTriangle, Eye, EyeOff, Shield, RotateCcw, PackageCheck, Upload, Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { describeFirstEndorsementEmails } from "@/lib/firstEndorsementEmails";
 import { choiceButtonClass } from "@/lib/ui/choiceButton";
 import { format } from "date-fns";
 import { MortgageContactCard } from "../MortgageContactCard";
@@ -195,6 +196,8 @@ export function LossDraftActionsTab({ lossDraftId, draft, onChanged, onClosed }:
         });
       } else if (action === "send_for_endorsements") {
         toast({ title: "Sent to Endorsing", description: "The check is in Endorsing and this loss draft file is closed." });
+        const firstEmails = describeFirstEndorsementEmails((data as { first_endorsement_emails?: unknown } | null)?.first_endorsement_emails);
+        if (firstEmails) toast(firstEmails);
       } else if ((data as { release_recorded?: boolean } | null)?.release_recorded === false) {
         toast({
           title: "Release recorded",
