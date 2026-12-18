@@ -1,6 +1,6 @@
 # ClaimTitan integration: connect and claim import (design)
 
-Status: **design, for owner review**. Nothing here is built, applied or deployed. Each later step is its own
+Status: **design, owner decisions D1–D5 accepted 2026-12-18 (§10)**. Nothing here is built, applied or deployed. Each later step is its own
 reviewed PR and its own owner approval (CLAUDE.md, "How ChecksOps ships").
 
 Owner request (2026-12-18): "Can we start looking at claim titan integration and ChecksOps with what we have",
@@ -208,7 +208,7 @@ linked ChecksOps claim. Which id ClaimTitan sends is question Q1 (§10).
 
 ## 10. Owner decisions and open questions
 
-Decisions:
+Decisions (accepted by the owner as written, 2026-12-18: "Yes"):
 
 - **D1. Connect with email and password** (exchanged once, never stored), as in §3–4. The alternative, the
   admin pasting a token they obtained themselves, is supported by the same code path if preferred.
@@ -236,7 +236,7 @@ To verify before building (read-only):
 
 ## 11. Delivery plan (one PR, one approval each)
 
-1. **This design** (docs only). Owner reviews and records D1–D5.
+1. **This design** (docs only). D1–D5 accepted 2026-12-18.
 2. **Migration** for `claimtitan_connections` and `claimtitan_claim_links`, with tests; staging read-live and
    apply, production inspect, pin, apply, record (`/guarded-step`).
 3. **API routes:** connect (login, team pick), disconnect (logout), status, preview, import, manual link.
