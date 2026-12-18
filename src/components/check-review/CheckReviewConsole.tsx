@@ -49,6 +49,7 @@ import { ReuploadCheckImageButton } from "@/components/checks/ReuploadCheckImage
 import { AdminDeleteCheckButton } from "@/components/checks/AdminDeleteCheckButton";
 import { SendCheckTrackingLinkButton } from "@/components/homeowner-ledger/SendCheckTrackingLinkButton";
 import { PostHomeownerUpdateCard } from "@/components/homeowner-ledger/PostHomeownerUpdateCard";
+import { describeFirstEndorsementEmails } from "@/lib/firstEndorsementEmails";
 
 
 /* ------------------------------------------------------------------ */
@@ -943,7 +944,7 @@ export function ReviewDecisionPanel({
       });
 
       if (error) throw error;
-      const result = data as { new_stage?: string } | null;
+      const result = data as { new_stage?: string; first_endorsement_emails?: unknown } | null;
       // Guard: RPC must return a stage — if not, something went silently wrong
       if (!result?.new_stage) {
         throw new Error(
@@ -985,6 +986,9 @@ export function ReviewDecisionPanel({
         title: "Check routed successfully",
         description: `Moved to: ${stageLabel[data?.new_stage] ?? data?.new_stage}`,
       });
+      // Moving into Endorsing sends the first signing-request emails on the server (counts only).
+      const firstEmails = describeFirstEndorsementEmails(data?.first_endorsement_emails);
+      if (firstEmails) toast(firstEmails);
       const second = data?.secondLossDraft;
       if (second?.kind === "added") {
         toast({
