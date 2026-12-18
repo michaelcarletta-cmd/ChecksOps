@@ -5,6 +5,7 @@ import {
   runCheckAltDepositClick,
   type DepositPhase,
 } from "@/lib/checkaltDepositOrchestrator";
+import { BANK_NOT_CONFIRMED_USER_ERROR } from "@/lib/awsCheckAltMoneyPath";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -3751,6 +3752,15 @@ function CheckDetailPanel({
       toast({ title: "Deposits are off", description: DEPOSITS_DISABLED_MESSAGE, variant: "destructive" });
       return;
     }
+    // The bank did not confirm an earlier deposit of this check: it may still hold it. Ask before recording a
+    // deposit made another way, so the check is not deposited twice.
+    const lastBankAttempt = (check.checkalt_deposits ?? [])
+      .slice()
+      .sort((a: any, b: any) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""))[0];
+    if (lastBankAttempt && String(lastBankAttempt.status) === "error" && typeof window !== "undefined"
+      && !window.confirm(`${BANK_NOT_CONFIRMED_USER_ERROR} Make sure it is not already in your bank account, so the check is not deposited twice. Mark it deposited?`)) {
+      return;
+    }
     setMovingToDeposited(true);
     const rollbackStage = optimisticStage(qc, [checkId], "deposited");
     try {
@@ -3836,6 +3846,34 @@ function CheckDetailPanel({
 
     } finally {
       setMovingToDeposited(false);
+    }
+  };
+
+  // Shows the endorsed check images for a deposit in the bank's mobile app: the deposit path when CheckAlt is
+  // off, and the backup when the bank did not confirm a CheckAlt deposit.
+  const openMobileDepositView = async () => {
+    setOpeningDepositView(true);
+    try {
+      const finalUrl = await ensureDepositReadyBackImage();
+      if (finalUrl) {
+        setDepositViewerUrl(finalUrl);
+        setDepositViewerOpen(true);
+      } else {
+        toast({
+          title: "No deposit image",
+          description: "Could not generate or find the final endorsed back image.",
+          variant: "destructive",
+        });
+      }
+    } catch (err: any) {
+      console.error("[OPEN-DEPOSIT-VIEW]", err);
+      toast({
+        title: "Deposit image failed",
+        description: err?.message ?? "An error occurred generating the deposit image.",
+        variant: "destructive",
+      });
+    } finally {
+      setOpeningDepositView(false);
     }
   };
 
@@ -4531,6 +4569,8 @@ function CheckDetailPanel({
                       .slice()
                       .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""))[0];
                     const caRejected = latestCA && ["rejected", "returned", "error"].includes(String(latestCA.status));
+                    // The bank answered not-ok, so it is not known whether it took the deposit.
+                    const bankNotConfirmed = Boolean(latestCA) && String(latestCA.status) === "error";
                     const rejPayload = (latestCA?.last_status_payload as any) ?? null;
                     const rejCode = rejPayload?.status ?? rejPayload?.statusCode ?? null;
                     const rejDesc = rejPayload?.statusDescription ?? rejPayload?.description ?? null;
@@ -4538,10 +4578,28 @@ function CheckDetailPanel({
                       <>
                         {caRejected && check.check_stage !== "deposited" && check.status !== "deposited" && (
                           <div className="rounded-md border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-300 mt-1">
-                            <div className="font-medium">Deposit {latestCA?.status} {rejCode ? `(code ${rejCode})` : ""}</div>
-                            {rejDesc && <div className="text-red-200/80 mt-0.5">{String(rejDesc)}</div>}
-                            {(!checkAltEnabled || canDepositWithCheckAlt) && (
+                            <div className="font-medium">
+                              {bankNotConfirmed ? BANK_NOT_CONFIRMED_USER_ERROR : `Deposit ${latestCA?.status} ${rejCode ? `(code ${rejCode})` : ""}`}
+                            </div>
+                            {rejDesc && !bankNotConfirmed && <div className="text-red-200/80 mt-0.5">{String(rejDesc)}</div>}
+                            {bankNotConfirmed ? (
+                              <div className="text-red-200/60 mt-1">
+                                Look for it in your bank account first. If it is not there, deposit it with your bank's mobile app or mark it deposited below.
+                              </div>
+                            ) : (!checkAltEnabled || canDepositWithCheckAlt) && (
                               <div className="text-red-200/60 mt-1">Click below to resubmit deposit.</div>
+                            )}
+                            {bankNotConfirmed && checkAltEnabled && !isSharedView && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="w-full mt-2"
+                                disabled={openingDepositView}
+                                onClick={openMobileDepositView}
+                              >
+                                <FileImage className="h-4 w-4 mr-2" />
+                                {openingDepositView ? "Preparing..." : "Open for Mobile Deposit"}
+                              </Button>
                             )}
                           </div>
                         )}
@@ -4581,31 +4639,7 @@ function CheckDetailPanel({
                          variant="success"
                          className="w-full mt-1"
                          disabled={openingDepositView}
-                        onClick={async () => {
-                          setOpeningDepositView(true);
-                          try {
-                            const finalUrl = await ensureDepositReadyBackImage();
-                            if (finalUrl) {
-                              setDepositViewerUrl(finalUrl);
-                              setDepositViewerOpen(true);
-                            } else {
-                              toast({
-                                title: "No deposit image",
-                                description: "Could not generate or find the final endorsed back image.",
-                                variant: "destructive",
-                              });
-                            }
-                          } catch (err: any) {
-                            console.error("[OPEN-DEPOSIT-VIEW]", err);
-                            toast({
-                              title: "Deposit image failed",
-                              description: err?.message ?? "An error occurred generating the deposit image.",
-                              variant: "destructive",
-                            });
-                          } finally {
-                            setOpeningDepositView(false);
-                          }
-                        }}
+                        onClick={openMobileDepositView}
                       >
                         <FileImage className="h-4 w-4 mr-2" />
                         {openingDepositView ? "Preparing..." : "Open for Mobile Deposit"}
