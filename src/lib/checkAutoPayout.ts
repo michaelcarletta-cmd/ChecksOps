@@ -17,7 +17,7 @@ export const CHECK_AUTO_PAYOUT_TOTP_ACTION = "payout.auto_arm";
 
 export const CHECK_AUTO_PAYOUT_TITLE = "Automatic payout";
 export const CHECK_AUTO_PAYOUT_DESCRIPTION =
-  "When this is on, each stakeholder is paid their share as soon as the deposit clears, or 4 business days after Check Alt accepts it. You can turn it off any time before then.";
+  "When this is on, each stakeholder is paid their share as soon as the deposit clears. You can turn it off any time before then.";
 /** The label of the On/Off switch. */
 export const CHECK_AUTO_PAYOUT_SWITCH_LABEL = "Pay stakeholders automatically after the check clears";
 /** What a payout costs: one line, the same wording as a payment sent by hand. */
