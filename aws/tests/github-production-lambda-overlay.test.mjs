@@ -18617,10 +18617,16 @@ test('Endorsement pay to the order always on (2026-12-18, planning only): endors
   ]);
   assert.match(source, /export const clampEndorsementOverride = /);
   assert.doesNotMatch(source, /showPayToOrder: Boolean\(next\.showPayToOrder\)/);
-  // No rebuild section, in either environment, lists the new bytes.
+  // No rebuild section lists the new bytes, apart from the thirty-fifth staging section (inspect 50389911342), which lists
+  // them from the same live bytes as this plan.
   const rebuildPlan = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const PAY_TO_STAGING_INSPECT = '50389911342';
+  const listing = [...rebuildPlan.environments.staging.history, rebuildPlan.environments.staging].filter((section) => section.inspect?.run_id === PAY_TO_STAGING_INSPECT);
+  assert.equal(listing.length, 1);
+  assert.deepEqual(listing[0].members[MEMBER], { live_sha256: entry.live_sha256, accepted_sha256: onMain });
   for (const [environment, env] of Object.entries(rebuildPlan.environments)) {
     for (const section of [...(env.history || []), env]) {
+      if (section.inspect?.run_id === PAY_TO_STAGING_INSPECT) continue;
       assert.notEqual(section.members?.[MEMBER]?.accepted_sha256, onMain, `${environment} ${section.inspect?.run_id}`);
     }
   }
