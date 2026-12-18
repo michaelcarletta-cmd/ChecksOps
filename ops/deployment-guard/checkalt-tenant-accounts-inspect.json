@@ -1,0 +1,107 @@
+{
+  "id": "checkalt-tenant-accounts-inspect",
+  "read_only": true,
+  "apply": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "tool": "scripts/deployment-guard/checkalt-tenant-accounts-inspect.mjs",
+  "runbook": "ops/production-checkalt-tenant-accounts-inspect.md",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "note": "Inspect-only configuration (no pin, no execute, no apply). Same production RDS and checksops_admin secret as ops/deployment-guard/mortgage-desk-access-production-inspect.json. The tool takes only --inspect and runs one BEGIN READ ONLY ... ROLLBACK of fixed SELECTs over public.checkalt_tenant_accounts, public.tenants and public.checkalt_config: per account row the first 8 hex characters of the tenant id, system tenant and Property Pros name flags, the Check Alt user id when it is a plain user name, the last 4 digits and digit count of the deposit account number, the business unit id and name, the email domain, whether names are set, enabled, minute timestamps and whether the account number or user id is also on another tenant; the platform row's business_unit, merchant, last 4 digits of depositor_account_id, fi_key set or not and default_enabled. Never a whole id, a person's name, a whole account number, an email address or an FI key.",
+  "production_inspect": {
+    "status": "completed",
+    "date": "2026-12-18",
+    "question": "What does ChecksOps hold for each tenant's Check Alt registration (user id, account, business unit) and for the platform Check Alt configuration, to compare with Check Alt?",
+    "source_commit": "1638d0fb47d7b0cbe2572f4f151c77fc7d788c28",
+    "transfer_run": 50330884138,
+    "tarball_sha256": "4dc6c9a15647027c3591f938b5134dae6f308f7792d49e783a802a4a42d1f07c",
+    "owner_approval": "yes, run the tenant accounts check after merge",
+    "runner": "i-0c35557c4e5385406",
+    "ssm_command_ids": [
+      "9518950f-8f4b-4955-b411-c8c44a00029e"
+    ],
+    "execution_started_at": "2026-12-18T15:52:37.651Z",
+    "execution_ended_at": "2026-12-18T15:52:42.651Z",
+    "output_json_sha256": "9ba04a2b995051b6dce2c157097fef9e42b21051e79fd649918b3a7ae11dd801",
+    "server_major_version": 18,
+    "result": {
+      "transaction_read_only": true,
+      "current_user": "checksops_admin",
+      "row_security": {
+        "checkalt_config": false,
+        "checkalt_tenant_accounts": false,
+        "tenants": false
+      },
+      "accounts": [
+        {
+          "tenant_ref": "2eff5f1a",
+          "tenant_is_system": false,
+          "tenant_is_property_pros": false,
+          "tenant_found": true,
+          "tenant_account_rows": 1,
+          "sso_user_id": "mcarletta",
+          "account_last4": "4573",
+          "account_digits": 10,
+          "bus_unit_id": "(none)",
+          "bus_unit_name": "(none)",
+          "email_domain": "freedomadj.com",
+          "names_set": true,
+          "enabled": true,
+          "registered_minute": "2026-07-17T20:09Z",
+          "updated_minute": "2026-10-15T01:04Z",
+          "account_on_other_tenant": false,
+          "user_on_other_tenant": true
+        },
+        {
+          "tenant_ref": "435fecdf",
+          "tenant_is_system": false,
+          "tenant_is_property_pros": true,
+          "tenant_found": true,
+          "tenant_account_rows": 1,
+          "sso_user_id": "mcarletta",
+          "account_last4": "4797",
+          "account_digits": 10,
+          "bus_unit_id": "210101",
+          "bus_unit_name": "Veterans Ventures LLC",
+          "email_domain": "freedomadj.com",
+          "names_set": true,
+          "enabled": true,
+          "registered_minute": "2026-12-04T19:34Z",
+          "updated_minute": "2026-12-14T15:50Z",
+          "account_on_other_tenant": false,
+          "user_on_other_tenant": true
+        },
+        {
+          "tenant_ref": "4f172140",
+          "tenant_is_system": false,
+          "tenant_is_property_pros": false,
+          "tenant_found": true,
+          "tenant_account_rows": 1,
+          "sso_user_id": "mcarletta",
+          "account_last4": "6051",
+          "account_digits": 10,
+          "bus_unit_id": "207941",
+          "bus_unit_name": "Condition One Commercial",
+          "email_domain": "freedomadj.com",
+          "names_set": true,
+          "enabled": true,
+          "registered_minute": "2026-12-04T19:32Z",
+          "updated_minute": "2026-12-05T18:12Z",
+          "account_on_other_tenant": false,
+          "user_on_other_tenant": true
+        }
+      ],
+      "platform": {
+        "business_unit": "147159",
+        "merchant": "lockbox5",
+        "depositor_account_last4": "4573",
+        "fi_key_set": true,
+        "default_enabled": true
+      }
+    },
+    "note": "Owner 2026-12-18, comparing Check Alt's API traffic log of two 2026-12-04 useraccount/register calls made under Freedom Adjustment's FI key: \"yes, run the tenant accounts check after merge\" (PR #2573, merged as 1638d0f). Transfer run 50330884138 staged main 1638d0f; the runner was stopped with no SSM command in progress, was started, ran SSM 9518950f (Success, ResponseCode 0, stderr empty) of --inspect, and was stopped again (read as stopped). output_json_sha256 is the sha256 of the printed JSON (from its first line through the trailing newline). Answer: three rows, all with Check Alt user mcarletta and a freedomadj.com email. Property Pros (435fecdf, account ending 4797, business unit 210101 'Veterans Ventures LLC') was registered at 2026-12-04T19:34Z and C1C (4f172140, account ending 6051, business unit 207941 'Condition One Commercial') at 19:32Z: the same minutes, two minutes apart, as the two calls in Check Alt's log under Freedom Adjustment's FI key, and neither has been registered again since. Freedom Adjustment (2eff5f1a; is_system_tenant false) has account ending 4573, the platform depositor account, and no business unit saved. Whether Check Alt holds these accounts under each tenant's own FI key is not visible here and is the question for Check Alt."
+  }
+}

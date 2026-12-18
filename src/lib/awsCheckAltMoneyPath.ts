@@ -34,6 +34,11 @@ export const CHECKALT_APPROVE_USER_ERROR =
 export const CHECKALT_AUTH_UNAVAILABLE_USER_ERROR =
   "CheckAlt's sign-in is unavailable right now. Nothing was sent to CheckAlt for this deposit. Press Deposit again in a minute.";
 
+/** Owner 2026-12-18: "It should say Bank did not confirm this deposit. Leave check alt out of it". Shown when the
+ * bank answered not-ok (checkalt-submit 502, no error code in the body) or an earlier unconfirmed attempt blocks a
+ * new press (reconciliation_required). */
+export const BANK_NOT_CONFIRMED_USER_ERROR = "Bank did not confirm this deposit.";
+
 const isCheckAltArtifactPath = (value: unknown) =>
   /\.checkalt\.jpe?g$/i.test(String(value || ""));
 
@@ -99,6 +104,9 @@ export const requireAwsCheckAltMoneyPath = requireAwsCheckAltProviderPath;
 
 export const checkAltProviderUserMessage = (error: unknown): string => {
   const msg = error instanceof Error ? error.message : String(error || "");
+  if (/^reconciliation_required$|^FunctionsHttpError:checkalt-submit-deposit$/i.test(msg)) {
+    return BANK_NOT_CONFIRMED_USER_ERROR;
+  }
   if (/checkalt_approve_failed|approval_failed/i.test(msg)) {
     return CHECKALT_APPROVE_USER_ERROR;
   }

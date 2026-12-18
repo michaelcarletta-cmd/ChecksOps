@@ -20,6 +20,7 @@ import {
 } from './providers/production/checkalt-eligibility.mjs';
 import { isCheckScopedPathFor, normalizePath, pathCandidates, s3KeyFor } from './storage-paths.mjs';
 import { setMoneyWriteFlag } from './money-write-flag.mjs';
+import { sendFirstEndorsementEmailsAfterCommit } from './first-endorsement-emails.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -594,7 +595,7 @@ export const handleCheckTransition = async (event, deps = {}) => {
   if (gate.blocked) {
     return withIdentity(event, async () => gate.blocked, deps);
   }
-  return withIdentityWrite(event, async ({ client, mapping, claims, body, spoof }) => {
+  const result = await withIdentityWrite(event, async ({ client, mapping, claims, body, spoof }) => {
     if (body.sql || body.query || body.rawSql) {
       return denied(spoof, { error: 'generic_sql_denied' });
     }
@@ -713,6 +714,19 @@ export const handleCheckTransition = async (event, deps = {}) => {
       },
     });
   }, deps);
+  return emailFirstEndorsementRequests(event, result, deps);
+};
+
+/**
+ * After a move into Endorsing has committed (start_endorsing: the Review decision "Endorsing" and the
+ * transition itself), send the first signing-request email to each payee that never got one
+ * (first-endorsement-emails.mjs sendFirstEndorsementEmailsAfterCommit: each email in its own transaction, so a
+ * failed email never undoes the move). The counts are reported as data.first_endorsement_emails.
+ */
+const emailFirstEndorsementRequests = async (event, result, deps) => {
+  if (!result?.ok || result.action !== 'start_endorsing' || !result.data?.id) return result;
+  const firstEmails = await sendFirstEndorsementEmailsAfterCommit(event, { checkId: result.data.id }, deps);
+  return { ...result, data: { ...result.data, first_endorsement_emails: firstEmails } };
 };
 
 // Owner 2026-11-16 ("Delete, keep charge (Recommended)"): a check with a ChecksOps charge can be deleted; the

@@ -57,7 +57,7 @@ test('copy: short and plain', () => {
   assert.equal(CHECK_AUTO_PAYOUT_TITLE, 'Automatic payout');
   assert.equal(
     CHECK_AUTO_PAYOUT_DESCRIPTION,
-    'When this is on, each stakeholder is paid their share as soon as the deposit clears, or 4 business days after Check Alt accepts it. You can turn it off any time before then.',
+    'When this is on, each stakeholder is paid their share as soon as the deposit clears. You can turn it off any time before then.',
   );
   const messages = [...lib.slice(lib.indexOf('const MESSAGES'), lib.indexOf('};', lib.indexOf('const MESSAGES'))).matchAll(/: "([^"]+)"/g)].map((m) => m[1]);
   assert.ok(messages.length >= 15);
@@ -158,8 +158,8 @@ test('where it stands, who and when, and whether it can still be changed', () =>
   const on = { ...OFF, enabled: true, status: 'armed', snapshot: SHARES, current: SHARES, matches_snapshot: true, enabled_at: '2026-12-15T15:00:00.000Z', enabled_by_name: 'Ada Lovelace' };
   assert.equal(checkAutoPayoutDollars(35000), '$350.00');
   assert.equal(checkAutoPayoutDollars(123456), '$1,234.56');
-  assert.equal(checkAutoPayoutStatusLine(on), 'On. $350.00 will be paid when the deposit clears or 4 business days after Check Alt accepts it.');
-  assert.equal(checkAutoPayoutStatusLine({ ...on, snapshot: null }), 'On. Stakeholders will be paid when the deposit clears or 4 business days after Check Alt accepts it.');
+  assert.equal(checkAutoPayoutStatusLine(on), 'On. $350.00 will be paid when the deposit clears.');
+  assert.equal(checkAutoPayoutStatusLine({ ...on, snapshot: null }), 'On. Stakeholders will be paid when the deposit clears.');
   assert.match(checkAutoPayoutStatusLine({ ...on, matches_snapshot: false }), /^The shares or the check amount changed after this was turned on\./);
   assert.equal(checkAutoPayoutStatusLine({ ...on, status: 'paid' }), 'Every stakeholder was paid.');
   assert.match(checkAutoPayoutStatusLine({ ...on, status: 'stale', last_error: 'prior_payout' }), /a payment was already sent/);
