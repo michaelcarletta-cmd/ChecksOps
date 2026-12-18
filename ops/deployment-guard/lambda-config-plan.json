@@ -4,18 +4,23 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
-      "set": {},
+      "status": "planned",
+      "set": {
+        "AWS_WALLET_TOPUP_DRY_RUN_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "49803619671",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49803619671",
-        "main_commit": "1a31f3dd0293774b449572809b0ad62a442bfbab",
-        "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "live_revision_id": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
-        "live_configuration_sha256": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
-        "live_variable_count": 53,
-        "notes": "Owner, 2026-12-16: \"Start the 24-hour reminders in staging\", then \"Yes\" to the one-time IAM step, \"Yes\" to attaching it as a separate managed policy, and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING\" for the schedule. This plan is the last staging step of ops/endorsement-reminders-schedule.md: the flag. Why: runEndorsementReminders (aws/functions/api/endorsement-reminder-sender.mjs) claims nothing and changes nothing unless endorsementRemindersEnabled() is true, and the key is absent on staging. Until then each run of the schedule answers that it is disabled. What is already in place on staging: SQL 193 (aws_endorsement_reminders_claim and aws_endorsement_reminder_finish); the live package eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo= carries endorsement-reminder-sender.mjs and its index.mjs route; the stack checksops-staging-endorsement-reminders-schedule was created by run 49803226225 (VERIFIED: ENABLED, cron(0/15 9-10 * * ? *) America/New_York, target checksops-staging-api) after #2479 shortened the template Description (the first create, run 49798052817, failed at CreateStack and created nothing). The deploy role's rights for that stack are the managed policy ChecksOpsStagingEndorsementRemindersScheduleDeploy, created from ops/endorsement-reminders-schedule/staging-deploy-policy.json and attached on 2026-12-16 because the role's inline policies were at the 10240-byte limit. What the flag does: each scheduled run claims the endorsements still waiting for a signature (sent, unsigned, not a mortgage company, with an email and a link, fewer than 30 emails, the last one at least 20 hours old, the check not deposited or closed), stamps each one first so no run sends it twice, and sends each payee one reminder email (the signing request's email, subject marked Reminder:), recording the outcome in the audit logs (auto_reminder_sent or auto_reminder_failed). It is a Lambda-wide flag: it applies to every company on staging. It moves no money, changes no check status and signs nothing. On staging the email goes through the same mailers as the first request (AWS_EMAIL_MODE is among the live names). endorsementRemindersEnabled reads the value trimmed and lower-cased and compares it with true; the plan sets exactly true. The key is not credential-like: it is a flag. Inspect run 49803619671 (job 153441855048, main 1a31f3d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and this key not among them, so from is null. CodeSha256 eeAS+XMV..., RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c... are not the values the previous section's apply 49673578343 left: a full-package rebuild ran in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no run of the schedule was read; which endorsements on staging are due a reminder was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped). The previous section (endorsement auto-advance flag on, inspect 49669505619, apply 49673578343) is history[10], verbatim."
+        "run_id": "50206370755",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50206370755",
+        "main_commit": "98d4f5a1ad2bc242b41ce64a0236effa020cb687",
+        "live_code_sha256": "8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=",
+        "live_revision_id": "bbe4daed-86d0-4242-b6a7-dc62aa080219",
+        "live_configuration_sha256": "1f99e01d6545262adc792e4249f5d0d75f15b4bda73ddc31912244ea803369b6",
+        "live_variable_count": 54,
+        "notes": "Owner, 2026-12-18: \"Yes\" when asked whether to build the PR that turns on the staging practice switch. This plan is step 4 of ops/wallet-topup-dry-run-schedule.md: the flag. Why: runWalletTopupDryRun (aws/functions/api/wallet-topup.mjs) answers wallet_topup_dry_run_disabled and opens no database connection unless AWS_WALLET_TOPUP_DRY_RUN_ENABLED is exactly true, and the key is absent on staging (read-only inspect 50206370755 on main 98d4f5a read PENDING_PLAN, 54 variables, neither wallet top-up key present). What is already in place on staging: SQL 199 (apply 50149355942, read-live 50150158324); the live package 8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew= from the thirty-third staging rebuild (apply 50156700910, #2558) carries wallet-topup.mjs and its index.mjs route; the stack checksops-staging-wallet-topup-dry-run-schedule was created by run 50203964846 (VERIFIED: ENABLED, cron(0/30 * * * ? *) America/New_York, 1 tenant, recorded in #2561) with the deploy rights of the managed policy ChecksOpsStagingWalletTopupDryRunScheduleDeploy. What the flag does: each scheduled run reads, in one READ ONLY transaction that is always rolled back, the listed companies' wallet top-up robots and the wallet balance last stored from Moov, and logs what the daily and pull-early robots would pull and why it would skip the rest. It calls no provider, posts no transfer and moves no money. The pulling job's flag AWS_WALLET_TOPUP_ENABLED is not set by this plan and stays absent. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId. Production is not touched. Not verified by this plan: no run of the job has been read; the staging acceptance (step 5) is the first run after the apply. The previous staging section (endorsement reminders flag, apply 49806584563) moved to history[11] verbatim."
       },
       "history": [
         {
@@ -487,37 +492,49 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49806584563",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49806584563",
-        "main_commit": "5c5001a5c566abd6f4680b1d8056fa996a05ed19",
-        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "d8f0ad8a4458a4d920b852f1bde971e2195684a4ddd407e50c25cf4b31d27ed3",
-        "revision_id_before": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
-        "revision_id_after": "e3684a92-f8b9-4ac1-9c36-194b1116a52a",
-        "configuration_sha256_before": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
-        "configuration_sha256_after": "1ed1179c4930b3ae73526256b94da6849d7364482c3aa53b25192a0f8678fba7",
-        "applied_at": "2026-12-16T13:22:14.585Z",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "state": "VERIFIED",
-        "notes": "Owner, 2026-12-16: \"merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2480 merged as 5c5001a with 8 of 8 checks green on 972926f). A fresh read-only inspect on main 5c5001a (run 49806458078, job 153451749770, mutation false) read READY with one change on RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c..., 53 variables, change sha256 d8f0ad8a...: the values the plan's inspect 49803619671 recorded. Apply run 49806584563 (job 153452198742, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49806584563 (acquired 2026-12-16T13:22:12.412Z), receipt MAC d5fefa9faaf4a9c788c58788c6473ea18b5ee6a2121df4fec92adfabb5f6d737 consumed, the same RevisionId re-read immediately before the write, update RevisionId bef813f1-ecd4-4194-b754-1aee9179661f while the update was still in progress. Verify step VERIFIED (54 variables: 53 + 1 set; the key reads live \"true\", already_accepted), RevisionId e3684a92-f8b9-4ac1-9c36-194b1116a52a, configuration 1ed1179c.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, 54 variables and the key \"true\". With the flag on, each run of the schedule checksops-staging-endorsement-reminders (created by run 49803226225) claims the endorsements due a reminder and sends each payee one reminder email, for every company on staging; it moves no money. Not verified by this record: no run of the schedule has happened yet (the first is 9:00 New York the next morning), so no reminder has been read as sent; which endorsements are due was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped).",
-        "applied_change": {
-          "set": {
-            "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49803619671",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49803619671",
+            "main_commit": "1a31f3dd0293774b449572809b0ad62a442bfbab",
+            "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "live_revision_id": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
+            "live_configuration_sha256": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
+            "live_variable_count": 53,
+            "notes": "Owner, 2026-12-16: \"Start the 24-hour reminders in staging\", then \"Yes\" to the one-time IAM step, \"Yes\" to attaching it as a separate managed policy, and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING\" for the schedule. This plan is the last staging step of ops/endorsement-reminders-schedule.md: the flag. Why: runEndorsementReminders (aws/functions/api/endorsement-reminder-sender.mjs) claims nothing and changes nothing unless endorsementRemindersEnabled() is true, and the key is absent on staging. Until then each run of the schedule answers that it is disabled. What is already in place on staging: SQL 193 (aws_endorsement_reminders_claim and aws_endorsement_reminder_finish); the live package eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo= carries endorsement-reminder-sender.mjs and its index.mjs route; the stack checksops-staging-endorsement-reminders-schedule was created by run 49803226225 (VERIFIED: ENABLED, cron(0/15 9-10 * * ? *) America/New_York, target checksops-staging-api) after #2479 shortened the template Description (the first create, run 49798052817, failed at CreateStack and created nothing). The deploy role's rights for that stack are the managed policy ChecksOpsStagingEndorsementRemindersScheduleDeploy, created from ops/endorsement-reminders-schedule/staging-deploy-policy.json and attached on 2026-12-16 because the role's inline policies were at the 10240-byte limit. What the flag does: each scheduled run claims the endorsements still waiting for a signature (sent, unsigned, not a mortgage company, with an email and a link, fewer than 30 emails, the last one at least 20 hours old, the check not deposited or closed), stamps each one first so no run sends it twice, and sends each payee one reminder email (the signing request's email, subject marked Reminder:), recording the outcome in the audit logs (auto_reminder_sent or auto_reminder_failed). It is a Lambda-wide flag: it applies to every company on staging. It moves no money, changes no check status and signs nothing. On staging the email goes through the same mailers as the first request (AWS_EMAIL_MODE is among the live names). endorsementRemindersEnabled reads the value trimmed and lower-cased and compares it with true; the plan sets exactly true. The key is not credential-like: it is a flag. Inspect run 49803619671 (job 153441855048, main 1a31f3d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and this key not among them, so from is null. CodeSha256 eeAS+XMV..., RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c... are not the values the previous section's apply 49673578343 left: a full-package rebuild ran in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no run of the schedule was read; which endorsements on staging are due a reminder was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped). The previous section (endorsement auto-advance flag on, inspect 49669505619, apply 49673578343) is history[10], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49806584563",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49806584563",
+            "main_commit": "5c5001a5c566abd6f4680b1d8056fa996a05ed19",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "d8f0ad8a4458a4d920b852f1bde971e2195684a4ddd407e50c25cf4b31d27ed3",
+            "revision_id_before": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
+            "revision_id_after": "e3684a92-f8b9-4ac1-9c36-194b1116a52a",
+            "configuration_sha256_before": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
+            "configuration_sha256_after": "1ed1179c4930b3ae73526256b94da6849d7364482c3aa53b25192a0f8678fba7",
+            "applied_at": "2026-12-16T13:22:14.585Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "state": "VERIFIED",
+            "notes": "Owner, 2026-12-16: \"merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2480 merged as 5c5001a with 8 of 8 checks green on 972926f). A fresh read-only inspect on main 5c5001a (run 49806458078, job 153451749770, mutation false) read READY with one change on RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c..., 53 variables, change sha256 d8f0ad8a...: the values the plan's inspect 49803619671 recorded. Apply run 49806584563 (job 153452198742, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49806584563 (acquired 2026-12-16T13:22:12.412Z), receipt MAC d5fefa9faaf4a9c788c58788c6473ea18b5ee6a2121df4fec92adfabb5f6d737 consumed, the same RevisionId re-read immediately before the write, update RevisionId bef813f1-ecd4-4194-b754-1aee9179661f while the update was still in progress. Verify step VERIFIED (54 variables: 53 + 1 set; the key reads live \"true\", already_accepted), RevisionId e3684a92-f8b9-4ac1-9c36-194b1116a52a, configuration 1ed1179c.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, 54 variables and the key \"true\". With the flag on, each run of the schedule checksops-staging-endorsement-reminders (created by run 49803226225) claims the endorsements due a reminder and sends each payee one reminder email, for every company on staging; it moves no money. Not verified by this record: no run of the schedule has happened yet (the first is 9:00 New York the next morning), so no reminder has been read as sent; which endorsements are due was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped).",
+            "applied_change": {
+              "set": {
+                "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     },
     "production": {
       "function_name": "checksops-production-prep-api",
