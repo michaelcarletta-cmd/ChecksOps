@@ -45,7 +45,7 @@ its own later steps (the panel's sign-in and link routes through a Lambda change
 `frame-ancestors` header through a website change), each after this pin is applied. No API, Lambda or SPA change is
 part of this pin.
 
-**Status:** staging pin execute-authorized (wave 92); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 92, 2026-12-18, apply run 50197889133); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `1e0be375-2262-4aab-a267-f878b674b114`, 2026-12-18) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-17).** Run 50170581991 (main `4600d82f`, after executor inspect run 50168702706, which read
 the live executor `Xsxz2uMMuah/7UplsfljUk1fSgeU83r8KipGY1l4cb8=` without main's package (it adds only
@@ -58,6 +58,30 @@ staging", "Yes" to merging PR 2550 and "Yes approved" to the executor deploy): `
 (`expected_live_definition_sha256`, `execute: true`, wave 92) on the owner's approval of this pin PR (recorded with wave
 92 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
 executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 200.
+
+**Staging apply (2026-12-18).** After the staging pin change (#2560, merged to main as `0923fc2b`), executor inspect run
+50174793750 read the live executor without the new pin (it supersedes only `lib/sql-executor-auth.mjs`, no collisions) and
+deploy run 50182605087 deployed main `0923fc2b` (CodeSha256 `IKRU7rKRI83n3NesXFk7IOTU/4tKka5V9R6EFUA2E2s=`). Read-live run
+50183180197 (main `0923fc2b`) read `59c91b7a…` again (`pin_executable` true, `apply_preconditions_met` true). Apply run
+50197889133 applied SQL 200 in staging (wave 92, pin commit `380a5621`) under the owner's "Yes" to the staging apply:
+receipt result `applied`, before `59c91b7a…`, after `8b13d4e4…` (the pin's intended). Read-live run 50198404135 (main
+`0923fc2b`) then read the intended `8b13d4e4…` (`already_applied` true, `precondition_failures` `[]`). This is the
+production pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-18).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql200-procore-project-links-production-apply.mjs --inspect`) through SSM
+`1e0be375-2262-4aab-a267-f878b674b114` (AWS-RunShellScript, 01:30:24Z-01:30:29Z) on `i-0c35557c4e5385406` (under the
+owner's "Yes" to the read-only production check; the runner was started from stopped for it, SSM Online at about
+01:30:09Z, and read as stopped again at 01:31:02Z), main `0923fc2b` (tarball sha256
+`da23eb1dae617b2a1f5440ff57422ab6e490ee8d21c8b73ffb43072210ec862c`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 50201298903): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the table, its policy and both functions
+absent, `claims`, `cash_jobs` and `check_intake_items` writable by the definer. Live
+`59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7`, the derived absent pre-state and staging's pre-state.
+The one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pin read is the tool's own `--inspect`
+(step 2 below), as for SQL 193 to SQL 198. Recorded in the production pin (`production_inspect`,
+`expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change.
 
 ## Order
 
