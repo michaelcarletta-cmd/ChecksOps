@@ -5,12 +5,15 @@
  * release-sql90-97-production-apply.test.mjs runs every release key (SQL 199 included) through the shared refusals; this
  * file covers SQL 199's own:
  *
- *   - the pin has the release pin shape, is pending (execute false, no pre-state, no approval) and is in step with the
+ *   - the pin has the release pin shape; it is execute-authorized (owner-approved pin change of 2026-12-18) with the
+ *     recorded production pre-state (read-only inspect SSM dd94f37b; SQL 197's claim and every new object of the file
+ *     absent, the same as staging's) and the staging apply (run 50149355942) as its acceptance; it is in step with the
  *     staging pin, the one-shot, the bypass inventory and the test lists;
  *   - predecessors SQL 97, SQL 106 and SQL 197, supersedes SQL 197 and SQL 196 (the claim replaced in place); the
  *     prerequisites are the file's own list; no overlay plan entry; the order (SQL 197 first) is stated; the runbook,
  *     one-shot doc and README name it;
- *   - the pending pin refuses before connecting; an approved, accepted copy evaluates for the manifest built from it,
+ *   - the pending (pre-authorization) pin refuses before connecting; the committed pin allows only the manifest bound
+ *     to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it,
  *     and refuses with execute false, another live hash, another staging reference or a wrong phrase; the CLI spends no
  *     receipt.
  * The behavior on PostgreSQL 16 is aws/tests/sql199-wallet-topup-pg.test.mjs; the executor path is
@@ -55,6 +58,15 @@ const SQL197_STATE = releaseIntendedState('sql197', fs.readFileSync(path.join(RO
 const DERIVED_PRE = releaseStateHash(KEY, { functions: { [CLAIM]: SQL197_STATE.functions[CLAIM] } });
 const COMMITTED = loadReleaseProductionPin(KEY, ROOT);
 const SQL96_PIN = loadReleaseProductionPin('sql96', ROOT);
+// SQL 199's recorded production pre-state (read-only inspect of 2026-12-18, SSM dd94f37b, main 3e253ce8): SQL 197's claim,
+// the two tables, their policies and the four new functions absent; the derived pre-state, the same one staging read before its apply.
+const PRODUCTION_PRE = '0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094';
+// The guarded staging apply (from the same pre-state).
+const STAGING_ACCEPTANCE_REF = 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50149355942';
+// The owner's words for SQL 199, quoted in the authorization.
+const OWNER_WORDS = Object.freeze(['"Build Part 2"', '"Start SQL 199 staging read-live"', '"Merge 2545 and read-live"',
+  '"Merge 2554 and apply" for the SQL 199 apply on the staging database', '"Skip pull early, start production steps" for the read-only production check for SQL 199',
+  '"Yes, open the SQL 199 pin PR"']);
 const STAGING_REF = 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/0000000000';
 const PRE = 'e'.repeat(64);
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -101,7 +113,7 @@ const approved = (extra = {}) => Object.freeze({
   ...extra,
 });
 
-test('pin: the release pin shape, pending, in step with the staging pin, the one-shot, the inventory and the test lists', () => {
+test('pin: the release pin shape, execute-authorized on the staging apply, in step with the staging pin, the one-shot, the inventory and the test lists', () => {
   const pin = COMMITTED;
   const staging = STAGING[KEY];
   const shape = new Set(keyPaths(SQL96_PIN).filter((k) => !/^(applied|production_evidence)(\.|$)/.test(k)));
@@ -109,22 +121,53 @@ test('pin: the release pin shape, pending, in step with the staging pin, the one
   assert.deepEqual(keyPaths(pin).filter((k) => !shape.has(k)), []);
   assert.equal(pin.id, RELEASE_SQL_SPECS[KEY].production_pin_rel.split('/').pop().replace(/\.json$/, ''));
   assert.equal(pin.migration, KEY);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  // Owner-approved pin change of 2026-12-18: the read-only production inspect (SSM dd94f37b, main 3e253ce8) recorded as
+  // the pre-state; the staging apply (run 50149355942, from the same pre-state) as the acceptance.
+  assert.equal(pin.execute, true);
+  assert.match(pin.authorization, /^Owner approved 2026-12-18 /);
+  for (const words of OWNER_WORDS) assert.ok(pin.authorization.includes(words), words);
+  assert.ok(pin.authorization.includes('none of them the run-time words for a production apply run'));
+  assert.ok(pin.authorization.includes(`${PRODUCTION_PRE} -> ${pin.intended_replacement_sha256}`));
+  assert.match(pin.authorization, /execute true takes effect only when this change is merged\. It does not itself run or approve a run/);
+  assert.match(pin.authorization, /each apply still needs the owner's run-time approval/);
+  assert.match(pin.authorization, /No API, Lambda or SPA change is part of this pin/);
+  assert.equal(pin.expected_live_definition_sha256, PRODUCTION_PRE);
+  assert.equal(PRODUCTION_PRE, DERIVED_PRE);
+  // Staging's pre-state is production's: SQL 197's claim and every new object of the file absent in both.
+  assert.equal(pin.expected_live_definition_sha256, staging.expected_live_definition_sha256);
+  assert.notEqual(pin.expected_live_definition_sha256, pin.intended_replacement_sha256);
   assert.equal(pin.applied, undefined);
   assert.equal(pin.production_evidence, undefined);
-  assert.equal(pin.production_inspect.status, 'pending');
-  for (const k of ['date', 'ssm_command_id', 'source_commit', 'live_definition_sha256', 'apply_preconditions_met', 'precondition_failures']) {
-    assert.equal(pin.production_inspect[k], null, k);
-  }
-  for (const text of ['prerequisites_missing []', 'predecessors { sql97: true, sql106: true, sql197: true }', 'SQL 197\'s claim in place',
+  assert.equal(pin.production_inspect.status, 'recorded');
+  assert.equal(pin.production_inspect.date, '2026-12-18');
+  assert.equal(pin.production_inspect.live_definition_sha256, PRODUCTION_PRE);
+  assert.equal(pin.production_inspect.ssm_command_id, 'dd94f37b-a5bd-46ab-9d4f-37455fb94768');
+  assert.equal(pin.production_inspect.source_commit, '3e253ce81a172ac9bd3c5b27c43e8bc213dc531e');
+  assert.equal(pin.production_inspect.read_only, true);
+  assert.equal(pin.production_inspect.connected_as, 'checksops_admin');
+  assert.equal(pin.production_inspect.apply_preconditions_met, false);
+  assert.deepEqual(pin.production_inspect.precondition_failures, []);
+  for (const text of ['b67a769897a427115dcbb05eddcc8be7dbba6cec367b548c318515263f753867', 'run 50308970895',
+    'already_applied false, missing_dependencies [], prerequisites_missing [], predecessors {"sql97": true, "sql106": true, "sql197": true}, predecessors_applied true, successors_applied [], precondition_failures []',
+    'ok true, read_only true, source_ok true, connected as checksops_admin, pin_execute false',
+    'aws_auto_payouts_claim(timestamp with time zone, integer, uuid[]) different (SQL 197\'s',
+    'definer_writes ok for tenants, tenant_users, financial_stepup_log, tenant_wallet_funding_settings, check_auto_payouts, check_intake_items, checkalt_deposits, check_stakeholders, check_audit_log and payment_transfers',
+'prerequisites_missing []', 'predecessors { sql97: true, sql106: true, sql197: true }', 'SQL 197\'s claim in place',
     'the two tables, their policies and the four new functions absent', 'already_applied false', 'precondition_failures',
     'definer_can_write_relations', DERIVED_PRE]) {
     assert.ok(pin.production_inspect.note.includes(text), text);
   }
-  assert.deepEqual([pin.staging_acceptance.ok, pin.staging_acceptance.reference], [false, null]);
-  assert.match(pin.staging_acceptance.basis, /read-live and the staging apply of SQL 199/);
+  assert.match(pin.production_inspect.note, /If already_applied is true, prerequisites_missing is not \[\] or precondition_failures is not \[\], stop/);
+  assert.ok(pin.production_inspect.note.includes(' Earlier: Pending: '));
+  assert.deepEqual([pin.staging_acceptance.ok, pin.staging_acceptance.reference], [true, STAGING_ACCEPTANCE_REF]);
+  assert.match(pin.staging_acceptance.basis, /^Guarded staging SQL executor apply of sql199-wallet-topup, run 50149355942/);
+  assert.match(pin.staging_acceptance.basis, /wave 91/);
+  assert.match(pin.staging_acceptance.basis, /executor inspect run 50147809661/);
+  assert.match(pin.staging_acceptance.basis, /read-live run 50132009682/);
+  assert.ok(pin.staging_acceptance.basis.includes(`before ${staging.expected_live_definition_sha256}, after ${pin.intended_replacement_sha256} == intended`));
+  assert.match(pin.staging_acceptance.basis, /Read-live run 50150158324 .* then reported already_applied true/);
+  assert.match(pin.staging_acceptance.basis, /Staging's pre-state is production's/);
+  assert.deepEqual(Object.keys(pin.staging_acceptance).sort(), ['basis', 'ok', 'reference']);
   assert.equal(pin.filename, SQL199_FILE);
   assert.equal(pin.source_sha256, staging.source_sha256);
   assert.equal(pin.source_sha256, sha(fs.readFileSync(path.join(ROOT, SQL199_FILE))));
@@ -222,22 +265,36 @@ test('order: predecessors SQL 97, SQL 106 and SQL 197, supersedes SQL 197 and SQ
     'executor package refresh through the guarded staging executor', '**Order (both environments).**']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 91\); not applied anywhere\. The production pin is pending\./);
+  assert.ok(runbook.includes("**Status:** applied in staging (wave 91, 2026-12-17, apply run 50149355942); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `dd94f37b-a5bd-46ab-9d4f-37455fb94768`, 2026-12-18) by the owner-approved pin change; not applied in production."));
+  assert.match(runbook, /\*\*Staging apply \(2026-12-17\)\.\*\* /);
+  assert.match(runbook, /\*\*Production inspect \(2026-12-18\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql199` \|/);
   assert.match(oneShot, /`sql197`, `sql198`, `sql199`, `sql200`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql199-wallet-topup-production-apply\.mjs --inspect/);
 });
 
-test('the pending pin refuses before connecting; an approved copy allows only its own manifest; execute false, other hashes and phrases refuse', async () => {
-  const noPre = await evaluateReleaseProductionApply(KEY, manifest({ ...COMMITTED, expected_live_definition_sha256: PRE }), { root: ROOT });
+test('the pending (pre-authorization) pin refuses before connecting; the committed pin allows only its own manifest; execute false, other hashes and phrases refuse', async () => {
+  // The pin before its owner-approved change: no pre-state, no owner approval, no staging acceptance.
+  const PENDING = Object.freeze({ ...COMMITTED, authorization: 'pending', execute: false, expected_live_definition_sha256: null, staging_acceptance: { ok: false, reference: null, basis: 'Pending' } });
+  const noPre = await evaluateReleaseProductionApply(KEY, manifest({ ...PENDING, expected_live_definition_sha256: PRE }), { root: ROOT, pin: PENDING });
   assert.equal(noPre.code, CODES.SQL_COLLISION);
-  const withPre = { ...COMMITTED, expected_live_definition_sha256: PRE };
+  const withPre = { ...PENDING, expected_live_definition_sha256: PRE };
   assert.equal((await evaluateReleaseProductionApply(KEY, manifest(withPre), { root: ROOT, pin: withPre })).code, CODES.PRODUCTION_APPROVAL_REQUIRED);
   assert.equal((await executeReleaseProductionApply(KEY, manifest(withPre), { root: ROOT, pin: withPre, connect: neverConnect, consumedPath: consumedPath() })).ok, false);
   // execute true alone does not authorize it.
   const flipped = { ...withPre, execute: true };
   assert.equal((await evaluateReleaseProductionApply(KEY, manifest(flipped), { root: ROOT, pin: flipped })).code, CODES.PRODUCTION_APPROVAL_REQUIRED);
+
+  // The committed (authorized) pin allows only the manifest bound to its recorded pre-state: not another hash, not the
+  // intended state.
+  const committedOk = await evaluateReleaseProductionApply(KEY, manifest(COMMITTED), { root: ROOT });
+  assert.equal(committedOk.ok, true, JSON.stringify(committedOk));
+  assert.equal(committedOk.details.sql199_production_apply_allowed, true);
+  assert.equal(committedOk.details.staging_acceptance, STAGING_ACCEPTANCE_REF);
+  assert.equal((await evaluateReleaseProductionApply(KEY, { ...manifest(COMMITTED), live_definition_sha256: PRE, expected_live_definition_sha256: PRE }, { root: ROOT })).code, CODES.SQL_COLLISION);
+  const onIntended = COMMITTED.intended_replacement_sha256;
+  assert.equal((await evaluateReleaseProductionApply(KEY, { ...manifest(COMMITTED), live_definition_sha256: onIntended, expected_live_definition_sha256: onIntended }, { root: ROOT })).ok, false);
 
   const pin = approved();
   const allowed = await evaluateReleaseProductionApply(KEY, manifest(pin), { root: ROOT, pin });
@@ -257,7 +314,7 @@ test('the pending pin refuses before connecting; an approved copy allows only it
   // A tampered file hash is a reconciliation stop.
   assert.equal(readPinnedReleaseSql(KEY, ROOT, { ...COMMITTED, source_sha256: 'f'.repeat(64) }).code, CODES.SQL_COLLISION);
 
-  // CLI: --apply with the committed (pending) pin, read from disk, refuses without connecting
+  // CLI: --apply with the committed pin, read from disk, and a manifest on another pre-state refuses without connecting
   // or spending a receipt; credential flags are refused.
   const file = path.join(os.tmpdir(), `sql199-cli-${process.pid}.json`);
   fs.writeFileSync(file, JSON.stringify(manifest(pin)));
