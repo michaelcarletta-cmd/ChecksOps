@@ -70,6 +70,15 @@ This runs only after the change is merged to main and the owner approves the run
 5. Record the date, SSM command id, source commit and the answer in `production_inspect` of the
    configuration file, in a reviewed change.
 
+**Result (2026-12-18).** Owner: "yes, run the tenant accounts check after merge". SSM
+`9518950f-8f4b-4955-b411-c8c44a00029e` on main `1638d0f` (transfer run 50330884138), runner stopped
+again. Three rows, all Check Alt user `mcarletta`: Property Pros (`435fecdf`, account ending 4797,
+business unit 210101 "Veterans Ventures LLC") registered 2026-12-04 19:34Z and C1C (`4f172140`,
+account ending 6051, business unit 207941 "Condition One Commercial") at 19:32Z, the same minutes
+as the two calls in Check Alt's log under Freedom Adjustment's FI key; neither registered since.
+Freedom Adjustment (`2eff5f1a`): account ending 4573 (the platform depositor account), no business
+unit. The full record is `production_inspect` in the configuration file.
+
 ## Reading the answer
 
 - `row_security` has a `true`: the rows are what `checksops_admin` can see, not every row. Stop
