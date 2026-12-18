@@ -1,9 +1,10 @@
 # Wallet top-up dry run schedule
 
-Status, 2026-12-18: staging steps 1 to 3 are done (see **Record** at the end of the staging
-section); steps 4 (the flag) and 5 (acceptance) are not. The stack and its schedule exist in
-staging and invoke the job every 30 minutes, but `AWS_WALLET_TOPUP_DRY_RUN_ENABLED` is not set,
-so each run answers `wallet_topup_dry_run_disabled` and reads nothing. There is no production
+Status, 2026-12-18: staging steps 1 to 4 are done (see **Record** at the end of the staging
+section); step 5 (acceptance) is only partly done: the first run with the flag on answered `ok`
+and moved nothing, but no company in staging had a wallet top-up robot on, so no pull or skip
+was exercised. The stack and its schedule invoke the job every 30 minutes with
+`AWS_WALLET_TOPUP_DRY_RUN_ENABLED` set to `true`; `AWS_WALLET_TOPUP_ENABLED` is not set. There is no production
 template, workflow, writer or policy for this job; production is a later, separate change.
 
 Every 30 minutes EventBridge Scheduler invokes the API Lambda directly with job
@@ -183,7 +184,7 @@ Approval for one step never covers the next.
    `amount_cents`, `outcome` `would_pull`) and each `skipped` reason, and that every `tenant_id` in it is one of the
    tenants given. Record it in its own PR.
 
-**Record.** Status, 2026-12-18: steps 1 to 3 are done; steps 4 and 5 are not.
+**Record.** Status, 2026-12-18: steps 1 to 4 are done; step 5 is partly done.
 
 - **IAM (step 2), done 2026-12-18.** The inline `put-role-policy` was not tried. With the
   owner's "Yes" to the customer-managed alternative, the owner created
@@ -207,8 +208,18 @@ Approval for one step never covers the next.
   `CREATE WALLET TOPUP DRY RUN SCHEDULE IN STAGING`: `CREATE_COMPLETE`, verify `VERIFIED`,
   schedule `ENABLED`, `cron(0/30 * * * ? *)`, 1 tenant, API Lambda RevisionId unchanged,
   after-snapshot `0257aa14621f5eaeb7bee3d61f50c5039baf87f7c1d3ff6146819010a5327c27`.
-- **Not done.** The flag (step 4) is its own lambda-config plan PR and approval; the pulling
-  job's `AWS_WALLET_TOPUP_ENABLED` stays unset. No run of the job has been read.
+- **The flag (step 4), done 2026-12-18.** Plan #2563 (read-only inspect 50206370755, merged as
+  cec89d4), fresh inspect 50208189821 (`READY`), apply run 50208335072 with the owner's words
+  `APPLY API CONFIGURATION TO STAGING`: `VERIFIED`, 55 variables, code unchanged, health checks
+  200, RevisionId 6c722574 after. Recorded in `ops/deployment-guard/lambda-config-plan.json`.
+  `AWS_WALLET_TOPUP_ENABLED` stays absent (read back afterwards).
+- **Acceptance (step 5), partly done 2026-12-18.** The 02:00:30 UTC run, before the apply,
+  answered `wallet_topup_dry_run_disabled`. The 02:30:30 UTC run answered `ok` true, `dryRun`
+  true, `mode` `sandbox`, `liveProviderCalled` false, `transferPosted` false, `moneyMoved`
+  false, `tenantsListed` 1, `unknownTenants` 0, `robots` 0, `pulls` [], `skipped` [],
+  `openPulls` []. With `robots` 0 the run had nothing to evaluate: no company in staging has
+  turned a wallet top-up robot on. Not done: a run with a robot on, which is the acceptance of
+  the pulls, the skip reasons and their `tenant_id`s.
 
 ## Pause, resume, change, remove
 

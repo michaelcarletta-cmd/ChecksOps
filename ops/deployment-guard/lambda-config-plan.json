@@ -4,13 +4,8 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "planned",
-      "set": {
-        "AWS_WALLET_TOPUP_DRY_RUN_ENABLED": {
-          "from": null,
-          "to": "true"
-        }
-      },
+      "status": "applied",
+      "set": {},
       "unset": {},
       "inspect": {
         "run_id": "50206370755",
@@ -534,7 +529,36 @@
             }
           }
         }
-      ]
+      ],
+      "applied": {
+        "run_id": "50208335072",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50208335072",
+        "main_commit": "cec89d4ad3d44ae29724c023a29cf0c9b9b43b51",
+        "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+        "change_sha256": "1bdb61f485d8400c461d3c309d3e00455636a30d88cf747884ba4e7336790cd1",
+        "revision_id_before": "bbe4daed-86d0-4242-b6a7-dc62aa080219",
+        "revision_id_after": "6c722574-c875-4744-8721-1cbe317bdae9",
+        "configuration_sha256_before": "1f99e01d6545262adc792e4249f5d0d75f15b4bda73ddc31912244ea803369b6",
+        "configuration_sha256_after": "c24b504e65645ba8f7a54245101a8894ca7226b19700b40b25c81a97d74afc0f",
+        "applied_at": "2026-12-18T02:19:08.610Z",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "code_sha256": "8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=",
+        "state": "VERIFIED",
+        "notes": "Owner, 2026-12-18: \"APPLY API CONFIGURATION TO STAGING\", in answer to whether to merge #2563 when green and turn the switch on (#2563 merged as cec89d4 with 8 of 8 checks green on 7fd2a66). A fresh read-only inspect on main cec89d4 (run 50208189821, job 154845826895, mutation false) read READY with one change on RevisionId bbe4daed-86d0-4242-b6a7-dc62aa080219, configuration 1f99e01d..., 54 variables, change sha256 1bdb61f4...: the values the plan's inspect 50206370755 recorded. Apply run 50208335072 (job 154846315178, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-50208335072, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId e206503c-8e9c-49b5-88d9-8694f4b7c537, LastUpdateStatus InProgress, then settled); receipt mac c8d286e0eb2a2f5b05d3715f5bab4b376f4d85cca28dc0c6e07d5bf80bb84632 consumed. Verify read VERIFIED: 55 variables, AWS_WALLET_TOPUP_DRY_RUN_ENABLED live \"true\", code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards read the same RevisionId 6c722574, LastUpdateStatus Successful, the practice flag \"true\" and AWS_WALLET_TOPUP_ENABLED absent. It is a Lambda-wide flag: it applies to every company on staging, but the job reads only the tenants the schedule lists (1). It moves no money. First runs, read from the function's log group: the 02:00:30 UTC run (before the apply) answered wallet_topup_dry_run_disabled (statusCode 403, tenantsListed 0); the 02:30:30 UTC run answered ok true, statusCode 200, mode sandbox, dryRun true, liveProviderCalled false, transferPosted false, moneyMoved false, tenantsListed 1, unknownTenants 0, robots 0, pulls [], skipped [], openPulls []. robots 0: no company in staging has turned a wallet top-up robot on, so no pull or skip reason has been exercised yet. Not verified by this record: a run with a robot on. Production is not touched. Rollback: a new plan section that unsets AWS_WALLET_TOPUP_DRY_RUN_ENABLED (from \"true\"), through the same guarded path, or pause the schedule.",
+        "applied_change": {
+          "set": {
+            "AWS_WALLET_TOPUP_DRY_RUN_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
+      }
     },
     "production": {
       "function_name": "checksops-production-prep-api",
