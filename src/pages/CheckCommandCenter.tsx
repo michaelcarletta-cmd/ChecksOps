@@ -3273,8 +3273,8 @@ function CheckDetailPanel({
       supabase.removeChannel(channel);
     };
   }, [checkId, qc]);
-  const savedOverride = (check?.endorsement_override as unknown as EndorsementOverride | null) ?? null;
-  const showPayToOrder = savedOverride?.showPayToOrder ?? false;
+  // "Pay to the order of" is always on (owner 2026-12-18: "Pay to the order should be on every
+  // automated check"; "Remove the button"): no per-check toggle.
   // Ownership: only the tenant that uploaded the check can edit it. Partners with whom
   // the check is shared are strictly read-only.
   const checkOwnerTenantId = (check as any)?.tenant_id as string | null | undefined;
@@ -4799,61 +4799,6 @@ function CheckDetailPanel({
                       }}
                     >
                       Adjust Received Endorsement
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full"
-                      onClick={async () => {
-                        const nextShowPayToOrder = !showPayToOrder;
-                        const nextOverride: EndorsementOverride = {
-                          xPct: savedOverride?.xPct ?? 0.38,
-                          yPct: savedOverride?.yPct ?? 0.5,
-                          scale: savedOverride?.scale ?? 1,
-                          rotationDeg: savedOverride?.rotationDeg ?? 0,
-                          showPayToOrder: nextShowPayToOrder,
-                        };
-
-                        const { error: saveErr } = await supabase
-                          .from("check_intake_items")
-                          .update({
-                            endorsement_override: nextOverride as any,
-                            updated_at: new Date().toISOString(),
-                          })
-                          .eq("id", checkId);
-
-                        if (saveErr) {
-                          toast({
-                            title: nextShowPayToOrder
-                              ? "Failed to add pay to order text"
-                              : "Failed to remove pay to order text",
-                            description: saveErr.message,
-                            variant: "destructive",
-                          });
-                          return;
-                        }
-
-                        qc.setQueryData(["check-detail", checkId], (current: CheckItem | undefined) => (
-                          current
-                            ? { ...current, endorsement_override: nextOverride as unknown as Record<string, unknown> }
-                            : current
-                        ));
-
-                        try {
-                           await ensureDepositReadyBackImage(nextOverride);
-                        } catch (error) {
-                          console.error("[CHECK-EXPORT] regenerate after pay-to-order toggle failed", error);
-                        }
-
-                        qc.invalidateQueries({ queryKey: ["check-detail", checkId] });
-                        toast({
-                          title: nextShowPayToOrder
-                            ? "Pay to Order text added"
-                            : "Pay to Order text removed",
-                        });
-                      }}
-                    >
-                      {showPayToOrder ? "Remove Pay to Order Text" : "Add Pay to Order Text"}
                     </Button>
                   </div>
 

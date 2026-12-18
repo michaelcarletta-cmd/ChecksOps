@@ -34,6 +34,41 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Endorsement pay to the order always on (2026-12-18, planning only, owner 2026-12-18 "Pay to the order should be on every
+// automated check" and "Remove the button"): endorsement-composite.mjs REPLACEs the bytes the seventeenth production rebuild put
+// live (its applied record's). No SQL, no new import, no new member. Its own test is at the end. It is the newest layer:
+// payToAlwaysMain is a member's bytes before that plan (its live_sha256, else main's), payToAlwaysPre restates the plan as it
+// stood before it (the REPLACE row back on its applied record, accepting and expecting those bytes, and the notes without its
+// sentence), and payToAlwaysMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this
+// plan moved on from. firstEmailsMain, firstEmailsPre and firstEmailsMainStandsIn apply it first, so every older read-back
+// goes through it.
+const PAY_TO_ALWAYS_REL = 'aws/tests/fixtures/production-endorsement-pay-to-order-always-manifest-2026-12-18.json';
+const PAY_TO_ALWAYS = JSON.parse(fs.readFileSync(path.join(ROOT, PAY_TO_ALWAYS_REL), 'utf8'));
+const PAY_TO_ALWAYS_NOTE = ' Endorsement pay to the order always on (owner 2026-12-18, planning only)';
+const payToAlwaysMain = (member) => PAY_TO_ALWAYS.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const payToAlwaysPre = (plan) => {
+  for (const [name, entry] of Object.entries(PAY_TO_ALWAYS.members)) {
+    if (plan.members[name]?.manifest !== PAY_TO_ALWAYS_REL) continue;
+    // The row as its applied record states it: those bytes accepted and expected live.
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+    assert.equal(applied.live_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(PAY_TO_ALWAYS_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_PAY_TO_ALWAYS = payToAlwaysPre(structuredClone(PLAN));
+/** A replay of a plan before the pay to the order always plan: main's bytes stand in for the ones it moved on from. */
+const payToAlwaysMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(PAY_TO_ALWAYS.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // First endorsement emails API (2026-12-18, planning only, owner 2026-12-18 "server side"): first-endorsement-emails.mjs is a
 // new ADD row just before workflow.mjs, the first member that imports it; it imports only names the live check-endorsement.mjs
 // (by a destructured dynamic import() on the send path) and data.mjs already export (like login-mfa.mjs, whose imports sit
@@ -50,9 +85,12 @@ const FIRST_EMAILS_NOTE = ' First endorsement emails API (owner 2026-12-18, plan
 const firstEmailsMain = (member) => {
   const entry = FIRST_EMAILS.members[member];
   if (entry?.operation === 'replace') return entry.live_sha256;
-  return sha(`aws/functions/api/${member}`);
+  // (Main's bytes, read before the pay to the order always plan, 2026-12-18, which moved endorsement-composite.mjs on.)
+  return payToAlwaysMain(member);
 };
 const firstEmailsPre = (plan) => {
+  // (The pay to the order always plan, which came later, is read back first.)
+  payToAlwaysPre(plan);
   for (const [name, entry] of Object.entries(FIRST_EMAILS.members)) {
     if (plan.members[name]?.manifest !== FIRST_EMAILS_REL) continue;
     if (entry.operation === 'add') {
@@ -76,7 +114,8 @@ const FIRST_EMAILS_ADD = Object.keys(FIRST_EMAILS.members).find((m) => FIRST_EMA
 const WORKFLOW_PRE_FIRST_EMAILS = WORKFLOW.replace(`          - ${FIRST_EMAILS_ADD}\n`, '');
 /** A replay of a plan before the first endorsement emails API plan: main's bytes stand in for the ones it moved on from. */
 const firstEmailsMainStandsIn = (plan0) => {
-  const plan = structuredClone(plan0);
+  // (The pay to the order always plan, which came later, stands in too.)
+  const plan = payToAlwaysMainStandsIn(plan0);
   for (const [name, entry] of Object.entries(FIRST_EMAILS.members)) {
     if (entry.operation !== 'replace') continue;
     const row = plan.members[name];
@@ -17679,7 +17718,8 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   const MEMBER = ENDORSEMENT_MEMBER;
   const manifest = STAMP_GROW;
   const entry = manifest.members[MEMBER];
-  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  // (Main's bytes read before the pay to the order always plan, 2026-12-18, planning only, which moved the file on.)
+  const onMain = payToAlwaysMain(MEMBER);
   assert.equal(manifest.workstream_id, 'endorsement-stamp-grows-box');
   assert.equal(manifest.deploy_authorized, false);
   assert.match(manifest.authorization, /^Pending owner review \(2026-12-16\)\. Planning only/);
@@ -17705,8 +17745,12 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   // The row: main's bytes accepted, the applied bytes expected, no hold; read before this plan, the applied record's row.
   assert.deepEqual(PLAN_AS_PLANNED.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: STAMP_GROW_REL });
   assert.deepEqual(PLAN_PRE_STAMP_GROW.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: entry.previous_manifest });
-  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_AS_PLANNED }).ok, true);
-  assert.equal(stampGrowMainStandsIn(PLAN_PRE_STAMP_GROW).members[MEMBER].accepted_sha256, onMain);
+  // (Guard replays run main's bytes, which the pay to the order always plan, 2026-12-18, moved on: they stand in.)
+  const mainNow = sha(`aws/functions/api/${MEMBER}`);
+  const replay = payToAlwaysMainStandsIn(PLAN_AS_PLANNED);
+  assert.deepEqual(replay.members[MEMBER], { ...PLAN_AS_PLANNED.members[MEMBER], accepted_sha256: mainNow });
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: replay }).ok, true);
+  assert.equal(stampGrowMainStandsIn(PLAN_PRE_STAMP_GROW).members[MEMBER].accepted_sha256, mainNow);
   // Nothing else in the plan moves. (Read as the plan stood before the automatic payout sweep save plan, 2026-12-16, planning
   // only, which came later and moved providers.mjs and moov-onboard.mjs on.)
   const others = structuredClone(PLAN_PRE_STAMP_GROW);
@@ -17735,26 +17779,27 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   assert.match(source, /export const growEndorsementBox = /);
   assert.match(source, /export const placeEndorsementInBox = /);
   assert.match(source, /stamp_placement: rendered\.stampPlacement/);
-  // Inspect: the applied bytes READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
+  // Inspect (replayed with main's bytes standing in): the applied bytes READY, main's ALREADY_ACCEPTED, anything else a
+  // reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const ready = await run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PLAN_AS_PLANNED }) });
+  const ready = await run(inspect, { root: ROOT, plan: replay, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: replay }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
-  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: onMain, plan: PLAN_AS_PLANNED }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect, { root: ROOT, plan: replay, inspectLive: liveFor(MEMBER, { sha256: mainNow, plan: replay }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [STAMP_BOX.members[MEMBER].live_sha256, 'e'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: other, plan: PLAN_AS_PLANNED }) }),
+      run(inspect, { root: ROOT, plan: replay, inspectLive: liveFor(MEMBER, { sha256: other, plan: replay }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       other,
     );
   }
   // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
   await assert.rejects(
-    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_AS_PLANNED }).deps, plan: PLAN_AS_PLANNED }),
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: replay }).deps, plan: replay }),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
   );
-  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_AS_PLANNED });
-  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN_AS_PLANNED });
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: replay });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: replay });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
 });
@@ -17860,7 +17905,8 @@ test('Production record (2026-12-16): the seventeenth production rebuild (run 49
   assert.deepEqual(listed, [MEMBER]);
   assert.deepEqual(Object.keys(record.members), listed);
   assert.deepEqual(Object.keys(rebuild.added), []);
-  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  // (Main's bytes read before the pay to the order always plan, 2026-12-18, planning only, which moved the file on.)
+  const onMain = payToAlwaysMain(MEMBER);
   const planned = PLAN_PRE_REBUILD17_RECORD.members[MEMBER];
   // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from the bytes the row expected.
   assert.equal(rebuild.members[MEMBER].accepted_sha256, onMain);
@@ -17870,16 +17916,23 @@ test('Production record (2026-12-16): the seventeenth production rebuild (run 49
   assert.deepEqual(record.members[MEMBER], { live_sha256: onMain, accepted_sha256: onMain, operation: 'replace', previous_manifest: STAMP_GROW_REL });
   assert.ok(record.notes.includes(`${MEMBER} REPLACE ${planned.expected_live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
   // The row: the applied bytes accepted and expected live, no hold; read before the record, the planning row.
-  assert.deepEqual(PLAN.members[MEMBER], { ...planned, expected_live_sha256: onMain, manifest: REBUILD17_APPLIED_REL });
+  // (Read before the pay to the order always plan, 2026-12-18, planning only, which moved the row on.)
+  const RECORD_PLAN = PLAN_PRE_PAY_TO_ALWAYS;
+  assert.deepEqual(RECORD_PLAN.members[MEMBER], { ...planned, expected_live_sha256: onMain, manifest: REBUILD17_APPLIED_REL });
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
-  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as run 49859796699 read); the pre-rebuild bytes, or anything else, a reconciliation stop.
+  // Inspect: as run 49859796699 read, the applied bytes were ALREADY_ACCEPTED. Replayed with main's bytes standing in (the
+  // pay to the order always plan moved the file on), the applied bytes are that plan's starting point, READY, and main's
+  // ALREADY_ACCEPTED; the pre-rebuild bytes, or anything else, a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const done = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) });
+  const committed = payToAlwaysMainStandsIn(RECORD_PLAN);
+  const mainNow = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal((await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: onMain, plan: committed }) })).state, 'READY');
+  const done = await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: mainNow, plan: committed }) });
   assert.equal(done.state, 'ALREADY_ACCEPTED');
   assert.equal(done.mutation, false);
   for (const other of [planned.expected_live_sha256, 'd'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: other, plan: committed }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       other,
     );
@@ -18416,21 +18469,23 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
   assert.ok(WORKFLOW.includes(`          - workflow-transitions.mjs\n          - ${ADD}\n          - ${WORKFLOW_MEMBER}\n`));
   assert.equal(WORKFLOW_PRE_FIRST_EMAILS.length + `          - ${ADD}\n`.length, WORKFLOW.length);
   for (const name of MEMBERS) assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
-  // Nothing else in the plan moves.
+  // Nothing else in the plan moves. (Read as this change left the plan, before the pay to the order always plan, 2026-12-18,
+  // planning only, which came later, moved the endorsement-composite.mjs row on and appends its own note.)
+  const LEFT = PLAN_PRE_PAY_TO_ALWAYS;
   const others = structuredClone(before);
-  for (const name of MEMBERS) others.members[name] = PLAN.members[name];
-  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLAN.members).sort());
-  for (const name of Object.keys(PLAN.members)) assert.deepEqual(others.members[name], PLAN.members[name], name);
-  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(FIRST_EMAILS_NOTE));
-  assert.ok(PLAN.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
+  for (const name of MEMBERS) others.members[name] = LEFT.members[name];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(LEFT.members).sort());
+  for (const name of Object.keys(LEFT.members)) assert.deepEqual(others.members[name], LEFT.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, LEFT.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, LEFT.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, LEFT.live_identity_at_plan);
+  assert.ok(LEFT.notes.startsWith(before.notes));
+  assert.ok(LEFT.notes.slice(before.notes.length).startsWith(FIRST_EMAILS_NOTE));
+  assert.ok(LEFT.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
   for (const name of REPLACES) {
-    assert.ok(PLAN.notes.includes(`${name} ${manifest.members[name].live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
+    assert.ok(LEFT.notes.includes(`${name} ${manifest.members[name].live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
   }
-  assert.ok(PLAN.notes.endsWith(`Manifest ${FIRST_EMAILS_REL}. Nothing deployed.`));
+  assert.ok(LEFT.notes.endsWith(`Manifest ${FIRST_EMAILS_REL}. Nothing deployed.`));
   // Inspect: the ADD READY while absent and ALREADY_ACCEPTED at main's bytes, anything else a collision; each REPLACE READY on
   // the live bytes it starts from, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
@@ -18469,4 +18524,87 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
     assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
+});
+
+test('Endorsement pay to the order always on (2026-12-18, planning only): endorsement-composite.mjs REPLACE from the bytes the seventeenth production rebuild put live; no SQL, no new import, no new member; no rebuild section lists the new bytes', async () => {
+  const MEMBER = ENDORSEMENT_MEMBER;
+  const manifest = PAY_TO_ALWAYS;
+  const entry = manifest.members[MEMBER];
+  const before = PLAN_PRE_PAY_TO_ALWAYS;
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal(manifest.workstream_id, 'endorsement-pay-to-order-always');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-18\)\. Planning only/);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['"Pay to the order should be on every automated check"', '"Remove the button"',
+    `REPLACE ${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`, 'a saved showPayToOrder false is ignored',
+    'A blank Company Name still leaves the pay-to lines out', 'rebuild apply run 49855695519', 'a read-only production inspect must confirm it before any apply',
+    'SOURCE_RECONCILIATION_REQUIRED', 'No new import', 'No SQL', 'No rebuild section lists the new bytes', 'Not accepted on staging yet', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // Main's bytes accepted; it starts from the bytes the seventeenth production rebuild put live (its applied record), never main's.
+  assert.deepEqual(manifest.members, { [MEMBER]: { live_sha256: entry.live_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: REBUILD17_APPLIED_REL } });
+  assert.notEqual(entry.live_sha256, onMain);
+  const applied = REBUILD17_APPLIED.members[MEMBER];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
+  assert.equal(payToAlwaysMain(MEMBER), entry.live_sha256);
+  // The row: main's bytes accepted, the applied bytes expected, no hold; read before this plan, the applied record's row.
+  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: PAY_TO_ALWAYS_REL });
+  assert.deepEqual(before.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: REBUILD17_APPLIED_REL });
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(payToAlwaysMainStandsIn(before).members[MEMBER].accepted_sha256, onMain);
+  // Nothing else in the plan moves.
+  const others = structuredClone(before);
+  others.members[MEMBER] = PLAN.members[MEMBER];
+  assert.deepEqual(others.members, PLAN.members);
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(PAY_TO_ALWAYS_NOTE));
+  assert.ok(PLAN.notes.includes(`${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${PAY_TO_ALWAYS_REL}. Nothing deployed.`));
+  // No new module: the same local imports as the applied bytes had, all in the package.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.deepEqual(localImports(source, MEMBER).sort(), [
+    'providers/production/checkalt-eligibility.mjs',
+    'providers/production/checkalt-idempotency.mjs',
+    'providers/production/checkalt-image-compliance.mjs',
+    'providers/production/checkalt-images.mjs',
+    'storage-paths.mjs',
+  ]);
+  assert.match(source, /export const clampEndorsementOverride = /);
+  assert.doesNotMatch(source, /showPayToOrder: Boolean\(next\.showPayToOrder\)/);
+  // No rebuild section, in either environment, lists the new bytes.
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  for (const [environment, env] of Object.entries(rebuildPlan.environments)) {
+    for (const section of [...(env.history || []), env]) {
+      assert.notEqual(section.members?.[MEMBER]?.accepted_sha256, onMain, `${environment} ${section.inspect?.run_id}`);
+    }
+  }
+  // Inspect: the applied bytes READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [STAMP_GROW.members[MEMBER].live_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+      other,
+    );
+  }
+  // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN });
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });
