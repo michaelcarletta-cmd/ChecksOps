@@ -441,9 +441,34 @@ const autoDepositJobSuperseded = (name) => {
 // this plan's; null for the ADD, which main did not have); firstEmailsRowPre reads such a row as it stood before that plan
 // (the row its applied record states; the ADD row did not exist). It is the newest layer, so it is read back first:
 // walletTopupBefore and walletTopupRowPre apply it.
+// Endorsement pay to the order always on (2026-12-18, planning only): endorsement-composite.mjs REPLACEs the bytes the
+// seventeenth production rebuild put live (its applied record's); no SQL, no rebuild section lists the new bytes.
+// payToAlwaysBefore is an overlay member's bytes before that plan (its live_sha256 when main's are this plan's);
+// payToAlwaysRowPre reads such a row as it stood before that plan (the row its applied record states). It is the newest
+// layer, so it is read back first: firstEmailsBefore and firstEmailsRowPre apply it.
+const PAY_TO_ALWAYS_MANIFEST = 'aws/tests/fixtures/production-endorsement-pay-to-order-always-manifest-2026-12-18.json';
+const PAY_TO_ALWAYS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PAY_TO_ALWAYS_MANIFEST), 'utf8'));
+const payToAlwaysBefore = (name, onMain) => {
+  const entry = PAY_TO_ALWAYS.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the pay to the order always plan's accepted bytes`);
+  assert.equal(entry.operation, 'replace', name);
+  return entry.live_sha256;
+};
+const payToAlwaysRowPre = (row) => {
+  if (!row || row.manifest !== PAY_TO_ALWAYS_MANIFEST) return row;
+  const found = Object.entries(PAY_TO_ALWAYS.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a pay to the order always row names its manifest entry');
+  const [name, entry] = found;
+  const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256], name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
 const FIRST_EMAILS_MANIFEST = 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json';
 const FIRST_EMAILS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FIRST_EMAILS_MANIFEST), 'utf8'));
-const firstEmailsBefore = (name, onMain) => {
+const firstEmailsBefore = (name, onMain0) => {
+  // (The pay to the order always plan, which came later, is read back first.)
+  const onMain = payToAlwaysBefore(name, onMain0);
   const entry = FIRST_EMAILS.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the first endorsement emails API plan's accepted bytes`);
@@ -451,7 +476,9 @@ const firstEmailsBefore = (name, onMain) => {
   assert.equal(entry.operation, 'replace', name);
   return entry.live_sha256;
 };
-const firstEmailsRowPre = (row) => {
+const firstEmailsRowPre = (row0) => {
+  // (The pay to the order always plan, which came later, is read back first.)
+  const row = payToAlwaysRowPre(row0);
   if (!row || row.manifest !== FIRST_EMAILS_MANIFEST) return row;
   const found = Object.entries(FIRST_EMAILS.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
   assert.ok(found, 'a first endorsement emails API row names its manifest entry');
@@ -4473,8 +4500,9 @@ test('the staging history keeps the twenty-ninth section (inspect 49840598166, a
   assert.deepEqual(section.removed, {});
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   // Accepted is main's bytes and the endorsement stamp grows the box plan's; live is that plan's live, the bytes before it.
+  // (Main's bytes read before the pay to the order always plan, 2026-12-18, planning only, which moved the file on.)
   const member = section.members[NAME];
-  assert.equal(member.accepted_sha256, mainBytes(NAME));
+  assert.equal(member.accepted_sha256, payToAlwaysBefore(NAME, mainBytes(NAME)));
   assert.notEqual(member.live_sha256, member.accepted_sha256);
   assert.equal(STAMP_GROW.deploy_authorized, false);
   assert.deepEqual(Object.keys(STAMP_GROW.members), [NAME]);
@@ -4505,8 +4533,10 @@ test('the staging history keeps the twenty-ninth section (inspect 49840598166, a
   assert.equal(plannedRow.manifest, STAMP_GROW_MANIFEST);
   assert.equal(plannedRow.accepted_sha256, member.accepted_sha256);
   assert.equal(plannedRow.expected_live_sha256, member.live_sha256);
-  assert.equal(overlayPlan.members[NAME].manifest, REBUILD17_APPLIED_MANIFEST);
-  assert.equal(overlayPlan.members[NAME].expected_live_sha256, member.accepted_sha256);
+  // (The committed row, read before the pay to the order always plan, 2026-12-18, planning only, which moved it on.)
+  const recordedRow = payToAlwaysRowPre(overlayPlan.members[NAME]);
+  assert.equal(recordedRow.manifest, REBUILD17_APPLIED_MANIFEST);
+  assert.equal(recordedRow.expected_live_sha256, member.accepted_sha256);
   // The seventeenth production section (inspect 49846575163, applied by run 49855695519) accepts the same bytes, from the
   // same live bytes: the candidate this section's staging apply uploaded, which that apply put live. No other rebuild
   // section, in either environment, lists the new bytes.
@@ -7407,7 +7437,8 @@ test('the production history keeps the seventeenth section (inspect 49846575163,
   // The same member, from the same live bytes to the same accepted bytes, as the twenty-ninth staging section.
   const member = section.members[NAME];
   assert.deepEqual(member, staging.members[NAME]);
-  assert.equal(member.accepted_sha256, mainBytes(NAME));
+  // (Main's bytes read before the pay to the order always plan, 2026-12-18, planning only, which moved the file on.)
+  assert.equal(member.accepted_sha256, payToAlwaysBefore(NAME, mainBytes(NAME)));
   assert.equal(stampGrowBefore(NAME, mainBytes(NAME)), member.live_sha256);
   assert.ok(production.inspect.notes.includes(`${NAME} 33f0a40c... -> 73383d74...`));
   // The DEPLOYMENT_COLLISION row: the live bytes are the sixteenth section's accepted bytes, which its apply put live; the
@@ -7424,7 +7455,8 @@ test('the production history keeps the seventeenth section (inspect 49846575163,
   assert.equal(plannedRow.manifest, STAMP_GROW_MANIFEST);
   assert.equal(plannedRow.expected_live_sha256, member.live_sha256);
   assert.equal(plannedRow.accepted_sha256, member.accepted_sha256);
-  assert.deepEqual(overlay.members[NAME], { ...plannedRow, expected_live_sha256: member.accepted_sha256, manifest: REBUILD17_APPLIED_MANIFEST });
+  // (The committed row read before the pay to the order always plan, 2026-12-18, planning only, which moved it on.)
+  assert.deepEqual(payToAlwaysRowPre(overlay.members[NAME]), { ...plannedRow, expected_live_sha256: member.accepted_sha256, manifest: REBUILD17_APPLIED_MANIFEST });
   assert.deepEqual(REBUILD17_APPLIED.members[NAME], { live_sha256: member.accepted_sha256, accepted_sha256: member.accepted_sha256, operation: 'replace', previous_manifest: STAMP_GROW_MANIFEST });
   assert.equal(STAMP_GROW.deploy_authorized, false);
   assert.deepEqual(STAMP_GROW.members[NAME], { live_sha256: member.live_sha256, accepted_sha256: member.accepted_sha256, operation: 'replace', previous_manifest: REBUILD16_APPLIED_MANIFEST });
@@ -8119,7 +8151,8 @@ function assertSeventeenthProductionApplied(raw) {
   assert.equal(production.status, 'applied');
   assert.equal(production.applied.run_id, '49855695519');
   const apiRoot = path.join(REPO_ROOT, 'aws/functions/api');
-  for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
+  // (endorsement-composite.mjs moved on with the pay to the order always plan, 2026-12-18, planning only: read back.)
+  for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, payToAlwaysBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), name);
   for (const [name, bytes] of Object.entries(production.added)) assert.equal(bytes, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
 }
 

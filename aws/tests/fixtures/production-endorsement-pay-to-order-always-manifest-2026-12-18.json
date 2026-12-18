@@ -1,0 +1,15 @@
+{
+  "workstream_id": "endorsement-pay-to-order-always",
+  "authorization": "Pending owner review (2026-12-18). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Endorsement pay to the order always on (owner 2026-12-18, planning only; owner 2026-12-18 \"Pay to the order should be on every automated check\", then, asked whether to keep the per-check button, \"Remove the button\"). REPLACE endorsement-composite.mjs 73383d74 -> 58cd61d9: clampEndorsementOverride and DEFAULT_OVERRIDE always give showPayToOrder true, so every server stamp prints PAY TO THE ORDER OF, the owning tenant's Company Name and FOR MOBILE DEPOSIT ONLY, and the block height and box fit include those lines; a saved showPayToOrder false is ignored. A blank Company Name still leaves the pay-to lines out (FOR MOBILE DEPOSIT ONLY still prints). live_sha256 73383d74 is the recorded live value (the bytes the seventeenth production rebuild put live, rebuild apply run 49855695519, recorded in production-seventeenth-rebuild-applied-manifest-2026-12-16.json); not re-read for this manifest: a read-only production inspect must confirm it before any apply; any other bytes stop as SOURCE_RECONCILIATION_REQUIRED. No new import; no new member; order unchanged. No SQL, no schema change, no backfill: already-deposited checks are never re-composited. No IAM, schedule, secret or configuration change. No rebuild section lists the new bytes. Not accepted on staging yet. Nothing deployed. Planning only.",
+  "members": {
+    "endorsement-composite.mjs": {
+      "live_sha256": "73383d7447cc1cfcb898488c8fcb1cdc27ccda44bb577cb3434ca8988525888e",
+      "accepted_sha256": "58cd61d9bb3160c3c48537bf7cc001d4c5318dd0d0932b182bcc3a80f821a68c",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-seventeenth-rebuild-applied-manifest-2026-12-16.json"
+    }
+  }
+}
