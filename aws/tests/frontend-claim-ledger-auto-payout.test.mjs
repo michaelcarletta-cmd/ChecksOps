@@ -131,7 +131,7 @@ test('a status line in plain words for every status the server names', () => {
   }
   assert.equal(new Set(Object.values(lines)).size, 8, 'each status reads differently');
   assert.equal(lines.off, 'Off. Stakeholders are not paid automatically.');
-  assert.equal(lines.armed, 'On. $350.00 will be paid when the deposit clears or 4 business days after Check Alt accepts it.');
+  assert.equal(lines.armed, 'On. $350.00 will be paid when the deposit clears.');
   assert.equal(lines.claimed, 'The payout is being sent now.');
   assert.equal(lines.paid, 'Every stakeholder was paid.');
   assert.match(lines.partial, /^Some stakeholders were paid, but not all\./);
