@@ -145,6 +145,7 @@ on:
           - sql198-standard-send-fee
           - sql199-wallet-topup
           - sql200-procore-project-links
+          - sql201-checkalt-reset-error-attempt
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -346,6 +347,7 @@ jobs:
           node --test aws/tests/release-sql198-executor.test.mjs
           node --test aws/tests/release-sql199-executor.test.mjs
           node --test aws/tests/release-sql200-executor.test.mjs
+          node --test aws/tests/release-sql201-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs
