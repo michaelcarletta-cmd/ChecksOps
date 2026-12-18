@@ -529,7 +529,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // deploy, then the staging pin PR): SQL 200, the Procore project links. Read at main 4600d82f after executor inspect run
   // 50168702706 and deploy run 50169799650: already_applied false, precondition_failures [], prerequisites_missing [],
   // predecessors {}. Equal to the derived absent pre-state (releaseStateHash('sql200', {})).
-  sql200: Object.freeze({ wave: 92, approved: '2026-12-17', run: '50170581991', live: '59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7' }),
+  // Applied by run 50197889133 (pin commit 380a5621, executor deploy run 50182605087 at main 0923fc2b after inspect run 50174793750;
+  // receipt before 59c91b7a..., after 8b13d4e4... = intended; read-live run 50198404135 already_applied true).
+  sql200: Object.freeze({ wave: 92, approved: '2026-12-17', run: '50170581991', live: '59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7', apply_run: '50197889133' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
