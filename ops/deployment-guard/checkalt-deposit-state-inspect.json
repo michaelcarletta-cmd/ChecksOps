@@ -11,5 +11,77 @@
   "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
   "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
   "note": "Inspect-only configuration (no pin, no execute, no apply). Same production RDS and checksops_admin secret as ops/deployment-guard/mortgage-desk-access-production-inspect.json. The tool takes only --inspect, runs one BEGIN READ ONLY ... ROLLBACK of fixed SELECTs over public.checkalt_deposits and the checks they name, and prints counts, code labels, booleans and minute timestamps only: no ids, names, amounts, CheckAlt references, error text or payload values.",
-  "production_inspect": null
+  "production_inspect": {
+    "status": "completed",
+    "date": "2026-12-18",
+    "question": "Why does a Deposit press fail? Which checkalt_deposits rows are stranded, and what did the last 2 days of presses write?",
+    "source_commit": "385aaa0397618c4048530b7265fdb92f0b34cf03",
+    "transfer_run": 50317325048,
+    "tarball_sha256": "36f84d5a420c760a99d73a79fe9d8387101619e31a861cc11a80661b6001417d",
+    "owner_approval": "yes, run the deposit state check",
+    "runner": "i-0c35557c4e5385406",
+    "ssm_command_ids": [
+      "35eceb33-74dd-4870-9226-93643b974172"
+    ],
+    "execution_started_at": "2026-12-18T14:39:46.171Z",
+    "execution_ended_at": "2026-12-18T14:39:50.171Z",
+    "output_json_sha256": "e9b7e63ca05217c6fe18569dd30ae79b34f75313131c0f910f029fcf3b598df7",
+    "server_major_version": 18,
+    "result": {
+      "transaction_read_only": true,
+      "current_user": "checksops_admin",
+      "row_security": {
+        "check_intake_items": false,
+        "checkalt_deposits": false
+      },
+      "total": {
+        "deposits": 135,
+        "reference_null": 12,
+        "reference_set": 123,
+        "http_attempted": 67,
+        "not_attempted": 68,
+        "stranded": 1
+      },
+      "by_status_totals": {
+        "submitted": 118,
+        "rejected": 5,
+        "error": 12
+      },
+      "stranded": [
+        {
+          "created_minute": "2026-12-18T14:25Z",
+          "attempted_minute": "2026-12-18T14:25Z",
+          "updated_minute": "2026-12-18T14:25Z",
+          "status": "error",
+          "failure_class": "provider_error",
+          "phase": "provider_outcome",
+          "last_error_null": false,
+          "check_linked": true,
+          "check_found": true,
+          "check_deposited": false,
+          "check_status": "approved_for_deposit",
+          "check_stage": "ready_for_deposit",
+          "check_deposit_rows": 1,
+          "check_rows_with_reference": 0,
+          "other_row_has_reference": false,
+          "other_row_terminal": false
+        }
+      ],
+      "stranded_by_date": [
+        {
+          "created_date": "2026-12-18",
+          "deposits": 1
+        }
+      ],
+      "recent_rows": 5,
+      "recent_last": {
+        "created_minute": "2026-12-18T14:25Z",
+        "status": "error",
+        "failure_class": "provider_error",
+        "stranded": true,
+        "check_seq": 5
+      }
+    },
+    "note": "Owner 2026-12-18, asking why Property Pros Consulting gets an error when clicking Deposit: \"Run the read-only production check on their latest check\", then \"yes, run the deposit state check\". The API Gateway access log showed one checkalt-submit-deposit 502 at 2026-12-18 14:25:13 UTC (the provider answered not-ok; checkalt-submit.mjs returns 502 then), after a checkalt-deposit-preflight 409 at 14:24:33 that the client cleared by preparing the CheckAlt images, and five later submit presses (14:25 to 14:30) that wrote no row. Transfer run 50317325048 staged main 385aaa039; the runner was stopped with no SSM command in progress, was started, ran SSM 35eceb33 (Success, ResponseCode 0, stderr empty) of --inspect, and was stopped again (read as stopped). output_json_sha256 is the sha256 of the printed JSON (from its first line through the trailing newline). Answer: one stranded row, created and attempted at 14:25Z, status error, failure_class provider_error, on a check still approved_for_deposit / ready_for_deposit and not deposited, with no other row: every later Deposit press on that check answers reconciliation_required. The inspect prints no tenant, so it does not show that this check is Property Pros Consulting's, and it prints no error text, so CheckAlt's reason is not read here. Whether CheckAlt holds the deposit is not visible in the database; any release of the row is a separate reviewed change."
+  }
 }
