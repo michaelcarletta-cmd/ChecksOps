@@ -117,7 +117,8 @@ test('the runbook says nothing is created yet and lists the staging prerequisite
   const writer = read('scripts/deployment-guard/staging-wallet-topup-dry-run-schedule.mjs');
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   assert.ok(runbook.includes(pinned), 'the runbook names the pinned template sha256');
-  assert.ok(runbook.includes('Nothing in this runbook has been run yet'));
+  assert.ok(runbook.includes('steps 4 (the flag) and 5 (acceptance) are not'), 'the flag and acceptance are recorded as not done');
+  assert.ok(runbook.includes('create run\n  50203964846'), 'the staging create run is recorded');
   assert.ok(runbook.includes('AWS_WALLET_TOPUP_DRY_RUN_ENABLED'));
   const section = runbook.slice(runbook.indexOf('## Staging\n'));
   const order = ['SQL 199', '50149355942', '50150158324', 'full-package rebuild', '50156700910', 'WalletTopupDryRunScheduleDeploy', 'CREATE WALLET TOPUP DRY RUN SCHEDULE IN STAGING', 'AWS_WALLET_TOPUP_DRY_RUN_ENABLED=true'];
