@@ -434,6 +434,32 @@ const autoDepositJobSuperseded = (name) => {
 // live_sha256, when main's are this plan's; null for the ADD, which main did not have); walletTopupRowPre reads such a row as
 // it stood before that plan (the superseded plan's row, else the row its previous manifest records; the ADD row did not
 // exist). It is the newest layer, so it is read back first: procoreBefore and procoreRowPre apply it.
+// First endorsement emails API (2026-12-18, planning only): ADD first-endorsement-emails.mjs just before workflow.mjs, then
+// workflow.mjs and workflow-rpc.mjs REPLACE from the bytes their applied records put live, holds kept; no SQL, no rebuild
+// section lists the new bytes. firstEmailsBefore is an overlay member's bytes before that plan (its live_sha256 when main's are
+// this plan's; null for the ADD, which main did not have); firstEmailsRowPre reads such a row as it stood before that plan
+// (the row its applied record states; the ADD row did not exist). It is the newest layer, so it is read back first:
+// walletTopupBefore and walletTopupRowPre apply it.
+const FIRST_EMAILS_MANIFEST = 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json';
+const FIRST_EMAILS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FIRST_EMAILS_MANIFEST), 'utf8'));
+const firstEmailsBefore = (name, onMain) => {
+  const entry = FIRST_EMAILS.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the first endorsement emails API plan's accepted bytes`);
+  if (entry.operation === 'add') return null;
+  assert.equal(entry.operation, 'replace', name);
+  return entry.live_sha256;
+};
+const firstEmailsRowPre = (row) => {
+  if (!row || row.manifest !== FIRST_EMAILS_MANIFEST) return row;
+  const found = Object.entries(FIRST_EMAILS.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
+  assert.ok(found, 'a first endorsement emails API row names its manifest entry');
+  const [name, entry] = found;
+  if (entry.operation === 'add') return undefined;
+  const applied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256], name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+};
 const WALLET_TOPUP_MANIFEST = 'aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json';
 const WALLET_TOPUP = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, WALLET_TOPUP_MANIFEST), 'utf8'));
 const WALLET_TOPUP_ROUTE_MANIFEST = 'aws/tests/fixtures/wallet-topup-route-manifest-2026-12-17.json';
@@ -442,7 +468,9 @@ const walletTopupSuperseded = (name) => {
   const entry = WALLET_TOPUP.members[name];
   return entry?.supersedes_unapplied_manifest ? JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.supersedes_unapplied_manifest), 'utf8')).members[name] : null;
 };
-const walletTopupBefore = (name, onMain) => {
+const walletTopupBefore = (name, onMain0) => {
+  // (The first endorsement emails API plan, which came later, is read back first.)
+  const onMain = firstEmailsBefore(name, onMain0);
   const entry = WALLET_TOPUP.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the wallet top-up robot plan's accepted bytes`);
@@ -450,7 +478,9 @@ const walletTopupBefore = (name, onMain) => {
   assert.equal(entry.operation, 'replace', name);
   return walletTopupSuperseded(name)?.accepted_sha256 ?? entry.live_sha256;
 };
-const walletTopupRowPre = (row) => {
+const walletTopupRowPre = (row0) => {
+  // (The first endorsement emails API plan, which came later, is read back first.)
+  const row = firstEmailsRowPre(row0);
   if (!row || row.manifest !== WALLET_TOPUP_MANIFEST) return row;
   const found = Object.entries(WALLET_TOPUP.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && (e.live_sha256 ?? null) === (row.expected_live_sha256 ?? null));
   assert.ok(found, 'a wallet top-up robot row names its manifest entry');
@@ -8192,8 +8222,8 @@ test('desk set monitoring API (2026-11-14, SQL 166): its two REPLACEs went throu
   for (const [name, entry] of Object.entries(manifest.members)) {
     // Main's bytes accepted; each starts from the bytes its applied record put live, never main's.
     // (Main's bytes as they stood before the Monitored Claims API plan, 2026-12-07, and the second loss draft API plan,
-    // 2026-12-08, moved workflow-rpc.mjs on.)
-    assert.equal(monitoredClaimsBefore(name, secondLossDraftBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), entry.accepted_sha256, name);
+    // 2026-12-08, moved workflow-rpc.mjs on, and before the first endorsement emails API plan, 2026-12-18, moved it on again.)
+    assert.equal(monitoredClaimsBefore(name, secondLossDraftBefore(name, firstEmailsBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))), entry.accepted_sha256, name);
     assert.equal(entry.operation, 'replace', name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
     // Applied 2026-11-14: the row expects main's bytes and names the applied record; read before the applies, it is the
@@ -8509,8 +8539,9 @@ test('Second loss draft API (2026-12-08, SQL 186, planning only): workflow-rpc.m
   assert.deepEqual(Object.keys(SECOND_LOSS_DRAFT_API.members), [NAME]);
   assert.equal(SECOND_LOSS_DRAFT_API.deploy_authorized, false);
   const entry = SECOND_LOSS_DRAFT_API.members[NAME];
-  // (Main's bytes as they stood before the loss draft Add document API plan, 2026-12-08, which moved workflow-rpc.mjs on.)
-  const mainNow = sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME)));
+  // (Main's bytes as they stood before the loss draft Add document API plan, 2026-12-08, which moved workflow-rpc.mjs on; read
+  // before the first endorsement emails API plan, 2026-12-18, which moved it on again.)
+  const mainNow = firstEmailsBefore(NAME, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME))));
   const onMain = lossDraftAddDocumentBefore(NAME, mainNow);
   assert.notEqual(onMain, mainNow);
   assert.equal(entry.accepted_sha256, onMain);
@@ -8546,7 +8577,10 @@ test('Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow
   assert.deepEqual(Object.keys(LOSS_DRAFT_ADD_DOCUMENT_API.members), [NAME]);
   assert.equal(LOSS_DRAFT_ADD_DOCUMENT_API.deploy_authorized, false);
   const entry = LOSS_DRAFT_ADD_DOCUMENT_API.members[NAME];
-  const onMain = sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME)));
+  // (Main's bytes as they stood before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on;
+  // read before it, the row is the applied one.)
+  const onMain = firstEmailsBefore(NAME, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME))));
+  const row = firstEmailsRowPre(overlay.members[NAME]);
   assert.equal(entry.accepted_sha256, onMain);
   assert.equal(lossDraftAddDocumentBefore(NAME, onMain), entry.live_sha256);
   // It starts from the bytes the second loss draft API apply put live (production run 47979777499).
@@ -8555,16 +8589,16 @@ test('Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow
   // Production record (2026-12-08, run 48188914228): the row now expects the applied bytes (main's) and names its applied record;
   // read before that record, it is the planning row: main's bytes accepted, the applied bytes expected live, the SQL 185 hold
   // unchanged. Read before this plan, the applied row.
-  assert.deepEqual(overlay.members[NAME], {
+  assert.deepEqual(row, {
     operation: 'replace', accepted_sha256: onMain, expected_live_sha256: onMain,
     sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: LOSS_DRAFT_ADD_DOCUMENT_APPLIED_MANIFEST,
   });
   assert.deepEqual(LOSS_DRAFT_ADD_DOCUMENT_APPLIED.members[NAME], { live_sha256: onMain, accepted_sha256: onMain, operation: 'replace', previous_manifest: LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST });
-  assert.deepEqual(lossDraftAddDocumentRecordRowPre(overlay.members[NAME]), {
+  assert.deepEqual(lossDraftAddDocumentRecordRowPre(row), {
     operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256,
     sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: LOSS_DRAFT_ADD_DOCUMENT_API_MANIFEST,
   });
-  assert.deepEqual(lossDraftAddDocumentRowPre(overlay.members[NAME]), {
+  assert.deepEqual(lossDraftAddDocumentRowPre(row), {
     operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256,
     sql_before: 'aws/workflows/sql/185_loss_draft_inspection_progress_grants.sql', manifest: SECOND_LOSS_DRAFT_APPLIED_MANIFEST,
   });

@@ -14,7 +14,7 @@ import {
   FIRST_EMAIL_PAYEES_SQL,
   firstEndorsementEmailSkipReason,
   planFirstEndorsementEmails,
-} from '../functions/api/check-endorsement.mjs';
+} from '../functions/api/first-endorsement-emails.mjs';
 import { LOOKUP_MAPPING_SQL } from '../functions/api/identity.mjs';
 import { handleCheckTransition } from '../functions/api/workflow.mjs';
 import {

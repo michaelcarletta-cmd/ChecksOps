@@ -43,6 +43,7 @@ on:
           - privileged-auth.mjs
           - identity.mjs
           - workflow-transitions.mjs
+          - first-endorsement-emails.mjs
           - workflow.mjs
           - providers/parity/checkalt-functions.mjs
           - providers/parity/db.mjs

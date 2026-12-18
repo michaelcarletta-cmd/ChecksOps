@@ -20,7 +20,7 @@ import {
 } from './providers/production/checkalt-eligibility.mjs';
 import { isCheckScopedPathFor, normalizePath, pathCandidates, s3KeyFor } from './storage-paths.mjs';
 import { setMoneyWriteFlag } from './money-write-flag.mjs';
-import { sendFirstEndorsementEmailsAfterCommit } from './check-endorsement.mjs';
+import { sendFirstEndorsementEmailsAfterCommit } from './first-endorsement-emails.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -720,7 +720,7 @@ export const handleCheckTransition = async (event, deps = {}) => {
 /**
  * After a move into Endorsing has committed (start_endorsing: the Review decision "Endorsing" and the
  * transition itself), send the first signing-request email to each payee that never got one
- * (check-endorsement.mjs sendFirstEndorsementEmailsAfterCommit: each email in its own transaction, so a
+ * (first-endorsement-emails.mjs sendFirstEndorsementEmailsAfterCommit: each email in its own transaction, so a
  * failed email never undoes the move). The counts are reported as data.first_endorsement_emails.
  */
 const emailFirstEndorsementRequests = async (event, result, deps) => {

@@ -20,7 +20,7 @@ import {
   executeMortgageDeskRpc,
   runMortgageDeskReturnEmail,
 } from './mortgage-desk-return.mjs';
-import { sendFirstEndorsementEmailsAfterCommit } from './check-endorsement.mjs';
+import { sendFirstEndorsementEmailsAfterCommit } from './first-endorsement-emails.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isUuid = (value) => UUID_RE.test(String(value || ''));
@@ -2336,7 +2336,7 @@ export const handleSafeWriteRpc = async (event, deps = {}) => {
 
 /**
  * After the loss draft's "Send for Endorsements" has committed and moved its check into Endorsing, send the
- * first signing-request email to each payee that never got one (check-endorsement.mjs
+ * first signing-request email to each payee that never got one (first-endorsement-emails.mjs
  * sendFirstEndorsementEmailsAfterCommit: each email in its own transaction, so a failed email never undoes
  * the move; a check that did not move, e.g. already deposited, is not in Endorsing and gets none). The
  * counts are reported on the response as data.first_endorsement_emails.
