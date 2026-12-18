@@ -1,9 +1,8 @@
 # Wallet top-up dry run schedule
 
-Status, 2026-12-18: staging steps 1 to 4 are done (see **Record** at the end of the staging
-section); step 5 (acceptance) is only partly done: the first run with the flag on answered `ok`
-and moved nothing, but no company in staging had a wallet top-up robot on, so no pull or skip
-was exercised. The stack and its schedule invoke the job every 30 minutes with
+Status, 2026-12-18: staging steps 1 to 5 are done (see **Record** at the end of the staging
+section). Step 5 (acceptance) is accepted for the daily robot: the owner confirmed the amount of
+its first planned pull. The pull-early robot has not been exercised. The stack and its schedule invoke the job every 30 minutes with
 `AWS_WALLET_TOPUP_DRY_RUN_ENABLED` set to `true`; `AWS_WALLET_TOPUP_ENABLED` is not set. There is no production
 template, workflow, writer or policy for this job; production is a later, separate change.
 
@@ -184,7 +183,7 @@ Approval for one step never covers the next.
    `amount_cents`, `outcome` `would_pull`) and each `skipped` reason, and that every `tenant_id` in it is one of the
    tenants given. Record it in its own PR.
 
-**Record.** Status, 2026-12-18: steps 1 to 4 are done; step 5 is partly done.
+**Record.** Status, 2026-12-18: steps 1 to 5 are done; the pull-early robot is not yet exercised.
 
 - **IAM (step 2), done 2026-12-18.** The inline `put-role-policy` was not tried. With the
   owner's "Yes" to the customer-managed alternative, the owner created
@@ -213,13 +212,31 @@ Approval for one step never covers the next.
   `APPLY API CONFIGURATION TO STAGING`: `VERIFIED`, 55 variables, code unchanged, health checks
   200, RevisionId 6c722574 after. Recorded in `ops/deployment-guard/lambda-config-plan.json`.
   `AWS_WALLET_TOPUP_ENABLED` stays absent (read back afterwards).
-- **Acceptance (step 5), partly done 2026-12-18.** The 02:00:30 UTC run, before the apply,
+- **Acceptance (step 5), accepted 2026-12-18 for the daily robot.** First runs:, before the apply,
   answered `wallet_topup_dry_run_disabled`. The 02:30:30 UTC run answered `ok` true, `dryRun`
   true, `mode` `sandbox`, `liveProviderCalled` false, `transferPosted` false, `moneyMoved`
   false, `tenantsListed` 1, `unknownTenants` 0, `robots` 0, `pulls` [], `skipped` [],
   `openPulls` []. With `robots` 0 the run had nothing to evaluate: no company in staging has
-  turned a wallet top-up robot on. Not done: a run with a robot on, which is the acceptance of
-  the pulls, the skip reasons and their `tenant_id`s.
+  turned a wallet top-up robot on.
+  - The staging database is stopped by its night schedule from 01:00 to 07:00
+    America/New_York (`aws/staging/db-night-schedule.yaml`); it answered again at 12:04 UTC.
+    The 12:00:38 UTC run, while it was starting, failed with `timeout expired`. That is the
+    schedule, not this job.
+  - The owner then turned the daily robot ("keep the extra") on for the test company on the
+    staging Automatic Funding screen (website upload run 50286177297). The 12:30:30 UTC run
+    answered `ok`, `robots` 1, `pulls` [], one `skipped` entry for the listed tenant, `kind`
+    `daily`, reason `auto_funding_off`: the main Automatic Funding switch was still off, and
+    `dailyBlocker` (`wallet-topup-plan.mjs`) refuses a daily pull without it.
+  - The owner turned the main switch on. The 13:00:30 UTC run answered `ok` true, `dryRun`
+    true, `mode` `sandbox`, `liveProviderCalled` false, `transferPosted` false, `moneyMoved`
+    false, `tenantsListed` 1, `unknownTenants` 0, `robots` 1, one `pulls` entry for the listed
+    tenant: `kind` `daily`, `check_id` null, `amount_cents` 20000, `outcome` `would_pull`;
+    `skipped` [], `openPulls` [].
+  - Owner, 2026-12-18, asked whether $200 matches the target minus the wallet balance within
+    the limits: "Yes that matches". The amount was not checked against the database by the
+    operator; the owner read the target, the limits and the balance on the screen.
+  - Not exercised: the pull-early robot (no check deposited with it on) and the other skip
+    reasons. `AWS_WALLET_TOPUP_ENABLED` stays absent: nothing pulls for real.
 
 ## Pause, resume, change, remove
 

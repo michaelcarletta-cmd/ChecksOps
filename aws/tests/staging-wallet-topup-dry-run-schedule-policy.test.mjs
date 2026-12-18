@@ -117,7 +117,8 @@ test('the runbook says nothing is created yet and lists the staging prerequisite
   const writer = read('scripts/deployment-guard/staging-wallet-topup-dry-run-schedule.mjs');
   const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
   assert.ok(runbook.includes(pinned), 'the runbook names the pinned template sha256');
-  assert.ok(runbook.includes('step 5 (acceptance) is only partly done'), 'the acceptance is recorded as partly done');
+  assert.ok(runbook.includes('Step 5 (acceptance) is accepted for the daily robot'), 'the daily robot acceptance is recorded');
+  assert.ok(runbook.includes('"Yes that matches"'), 'the owner confirmation is recorded verbatim');
   assert.ok(runbook.includes('apply run 50208335072'), 'the staging flag apply is recorded');
   assert.ok(runbook.includes('create run\n  50203964846'), 'the staging create run is recorded');
   assert.ok(runbook.includes('AWS_WALLET_TOPUP_DRY_RUN_ENABLED'));
