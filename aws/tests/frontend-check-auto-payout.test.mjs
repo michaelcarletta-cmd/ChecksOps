@@ -57,7 +57,7 @@ test('copy: short and plain', () => {
   assert.equal(CHECK_AUTO_PAYOUT_TITLE, 'Automatic payout');
   assert.equal(
     CHECK_AUTO_PAYOUT_DESCRIPTION,
-    'When this is on, each stakeholder is paid their share as soon as the deposit clears, or 4 business days after Check Alt accepts it. You can turn it off any time before then.',
+    'When this is on, each stakeholder is paid their share as soon as the deposit clears. You can turn it off any time before then.',
   );
   const messages = [...lib.slice(lib.indexOf('const MESSAGES'), lib.indexOf('};', lib.indexOf('const MESSAGES'))).matchAll(/: "([^"]+)"/g)].map((m) => m[1]);
   assert.ok(messages.length >= 15);
