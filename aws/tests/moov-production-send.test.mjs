@@ -11,6 +11,7 @@ import {
   selectCreditMethod,
   selectWalletMethod,
   summarizeSend,
+  PARTNER_PAYMENT_ACCOUNT_SQL,
   VENDOR_PAYEES_SQL,
 } from '../functions/api/providers/production/moov-send.mjs';
 import { MoovError } from '../functions/api/providers/parity/moov-client.mjs';
@@ -103,6 +104,9 @@ const fakeDb = ({
   payrollRuns = [],
   vendorPayees = [VENDOR_PAYEE],
   vendorLookup = null,
+  // SQL 203's aws_partner_payment_account result, or an Error it throws. Unset: the function is
+  // missing (SQL 203 not applied), as on a database before it.
+  partnerSaved = undefined,
 } = {}) => {
   const committed = { transfers: transfers.map((t) => ({ ...t })), events: [], payroll: payrollRuns.map((r) => ({ ...r })) };
   let pending = null;
@@ -189,6 +193,12 @@ const fakeDb = ({
           && !shares.some((x) => x.check_id === check && x.revoked_at
             && x.source_tenant_id === me && x.target_tenant_id === them && time(x.revoked_at) >= since);
         return { rows: shared || partnered ? [{ ok: 1 }] : [] };
+      }
+      if (sql === PARTNER_PAYMENT_ACCOUNT_SQL) {
+        client.partnerSavedCalls = [...(client.partnerSavedCalls || []), params];
+        if (partnerSaved === undefined) throw Object.assign(new Error('function public.aws_partner_payment_account does not exist'), { code: '42883' });
+        if (partnerSaved instanceof Error) throw partnerSaved;
+        return { rows: [{ result: partnerSaved }] };
       }
       if (sql === VENDOR_PAYEES_SQL) {
         // SQL 165: only the caller's own tenant's live links (the function's member check).
@@ -293,7 +303,7 @@ const methods = {
 };
 const VENDOR_ACCOUNT = Object.freeze({ accountID: 'vendor-acct', foreignID: VENDOR, displayName: 'Acme Supply LLC', metadata: { checksops_tenant_id: VENDOR } });
 
-const moovStub = ({ available = 1_000_000, posts = [], partnerMethods = methods['partner-acct'], partnerAccounts, vendorMethods = methods['vendor-acct'], vendorAccounts = [VENDOR_ACCOUNT] } = {}) => {
+const moovStub = ({ available = 1_000_000, posts = [], partnerMethods = methods['partner-acct'], partnerAccounts, vendorMethods = methods['vendor-acct'], vendorAccounts = [VENDOR_ACCOUNT], savedAccounts = {}, methodsStatus = {} } = {}) => {
   const calls = [];
   let postIndex = 0;
   const impl = async (url, init = {}) => {
@@ -314,7 +324,10 @@ const moovStub = ({ available = 1_000_000, posts = [], partnerMethods = methods[
       const list = partnerAccounts ?? (foreign === PARTNER ? [{ accountID: 'partner-acct', foreignID: PARTNER, displayName: 'Partner Co', metadata: { checksops_tenant_id: PARTNER } }] : []);
       return reply(200, list);
     }
+    const one = path.match(/^\/accounts\/([^/]+)$/);
+    if (method === 'GET' && one) return savedAccounts[one[1]] ? reply(200, savedAccounts[one[1]]) : reply(404, { error: 'not found' });
     const pm = path.match(/^\/accounts\/([^/]+)\/payment-methods$/);
+    if (method === 'GET' && pm && methodsStatus[pm[1]]) return reply(methodsStatus[pm[1]], { error: 'forbidden' });
     if (method === 'GET' && pm) {
       if (pm[1] === 'partner-acct') return reply(200, partnerMethods);
       if (pm[1] === 'vendor-acct') return reply(200, vendorMethods);
@@ -503,6 +516,81 @@ test('partners the check is shared with are paid wallet to wallet, else to their
   });
 });
 
+// Owner report 2026-12-19: a partner whose Moov account was connected outside ChecksOps carries no foreignID or
+// checksops_tenant_id tag; it is paid on the account it saved for itself (SQL 203), once Moov confirms that account.
+const UNTAGGED_PARTNER = { accountID: 'partner-acct', displayName: 'Untagged Partner LLC', metadata: { checksops_cutover_probe: '2026-09-14T14:40:00Z' } };
+const SAVED = { ok: true, provider_account_id: 'partner-acct' };
+
+test('a partner with no Moov tag is paid on the account it saved (SQL 203), wallet to wallet', async () => {
+  await withEnv(FLAGS, async () => {
+    const client = fakeDb({ partnerSaved: SAVED });
+    const moov = moovStub({ partnerAccounts: [], savedAccounts: { 'partner-acct': UNTAGGED_PARTNER } });
+    const result = await run(client, moov, { recipients: [partner(700)] });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(moov.posts()[0].body.destination, { paymentMethodID: 'pm-partner-wallet' });
+    assert.equal(client.committed.transfers[0].destination_tenant_id, PARTNER);
+    assert.equal(result.send.recipients[0].name, 'Untagged Partner LLC');
+    // The saved account is read through the partner relationship for this check and environment only.
+    assert.deepEqual(client.partnerSavedCalls[0], [TENANT, PARTNER, CHECK, 'production']);
+    // A tagged partner never reads the saved account.
+    const tagged = fakeDb({ partnerSaved: SAVED });
+    assert.equal((await run(tagged, moovStub(), { recipients: [partner(700)] })).ok, true);
+    assert.equal(tagged.partnerSavedCalls, undefined);
+  });
+});
+
+test('an untagged partner is refused with the reason when its saved account cannot be confirmed', async () => {
+  await withEnv(FLAGS, async () => {
+    const closed = { ...UNTAGGED_PARTNER, closedOn: '2026-12-01T00:00:00Z' };
+    const disconnected = { ...UNTAGGED_PARTNER, disconnectedOn: '2026-12-01T00:00:00Z' };
+    for (const [options, stubOptions, reason, providerStatus] of [
+      // SQL 203 not applied yet: as before, the partner cannot be paid.
+      [{}, {}, 'saved_account_lookup_unavailable', null],
+      [{ partnerSaved: new Error('boom') }, {}, 'saved_account_lookup_failed', null],
+      [{ partnerSaved: { ok: true, provider_account_id: null } }, {}, 'no_saved_account', null],
+      [{ partnerSaved: { ok: false, error: 'partner_not_shared' } }, {}, 'saved_account_not_shared', null],
+      [{ partnerSaved: { ok: false, error: 'forbidden' } }, {}, 'saved_account_lookup_refused', null],
+      [{ partnerSaved: SAVED }, {}, 'saved_account_unreadable', 404],
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': closed } }, 'saved_account_closed', null],
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': disconnected } }, 'saved_account_closed', null],
+      // Moov files the account under another organization or as someone's recipient: never paid.
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': { ...UNTAGGED_PARTNER, foreignID: OTHER_TENANT } } }, 'saved_account_mismatch', null],
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': { ...UNTAGGED_PARTNER, metadata: { checksops_tenant_id: OTHER_TENANT } } } }, 'saved_account_mismatch', null],
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': { ...UNTAGGED_PARTNER, metadata: { checksops_recipient_id: PARTNER } } } }, 'saved_account_mismatch', null],
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': { ...UNTAGGED_PARTNER, accountID: 'other-acct' } } }, 'saved_account_unreadable', null],
+      // The platform may not read the account's payment methods (too few permissions on it).
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': UNTAGGED_PARTNER }, methodsStatus: { 'partner-acct': 403 } }, 'payment_methods_unreadable', 403],
+      [{ partnerSaved: SAVED }, { savedAccounts: { 'partner-acct': UNTAGGED_PARTNER }, partnerMethods: [] }, 'no_wallet_or_bank', null],
+    ]) {
+      const warnings = [];
+      const original = console.warn;
+      console.warn = (line) => { warnings.push(String(line)); };
+      let result;
+      const client = fakeDb(options);
+      const moov = moovStub({ partnerAccounts: [], ...stubOptions });
+      try {
+        result = await run(client, moov, { recipients: [partner(700)] });
+      } finally {
+        console.warn = original;
+      }
+      assert.equal(result.statusCode, 409, reason);
+      assert.equal(result.error, 'partner_setup_required', reason);
+      assert.equal(result.setup_reason, reason);
+      assert.equal(result.provider_status, providerStatus, reason);
+      assert.equal(result.message, "This partner hasn't finished payment setup.", reason);
+      assert.equal(moov.posts().length, 0, reason);
+      assert.equal(client.committed.transfers.length, 0, reason);
+      const logged = warnings.map((w) => { try { return JSON.parse(w); } catch { return null; } })
+        .filter((w) => w?.event === 'partner_setup_required');
+      assert.equal(logged.length, 1, reason);
+      assert.deepEqual([logged[0].reason, logged[0].lookup, logged[0].provider_status], [reason, 'saved', providerStatus]);
+      for (const secret of [PARTNER, TENANT, 'partner-acct', 'Untagged Partner LLC']) {
+        assert.equal(JSON.stringify(logged[0]).includes(secret), false, `${reason}: log line leaks ${secret}`);
+      }
+    }
+  });
+});
+
 const PARTNERSHIP = { inviter_tenant_id: PARTNER, invitee_tenant_id: TENANT, status: 'active', revoked_at: null };
 
 test('a partner chosen in the picker is paid on an active partnership, with no share or stakeholder row', async () => {
@@ -607,6 +695,47 @@ test('stakeholders must belong to this organization, be verified and have a prod
       assert.equal(moov.posts().length, 0, code);
       assert.equal(client.committed.transfers.length, 0, code);
     }
+  });
+});
+
+test('a recipient setup refusal says which check failed and logs the reason without names or ids', async () => {
+  await withEnv(FLAGS, async () => {
+    for (const [stakeholders, reason, providerStatus] of [
+      [[{ ...STAKEHOLDERS[0], provider_environment: 'sandbox' }], 'environment_mismatch', null],
+      [[{ ...STAKEHOLDERS[0], provider: 'other' }], 'not_moov', null],
+      [[{ ...STAKEHOLDERS[0], provider_account_id: null }], 'no_provider_account', null],
+      [[{ ...STAKEHOLDERS[0], provider_bank_account_id: null }], 'no_linked_bank', null],
+      // Moov answers 404 for an account whose payment methods it will not show.
+      [[{ ...STAKEHOLDERS[0], provider_account_id: 'sandbox-only' }], 'provider_lookup_failed', 404],
+    ]) {
+      const warnings = [];
+      const original = console.warn;
+      console.warn = (line) => { warnings.push(String(line)); };
+      let result;
+      try {
+        result = await run(fakeDb({ stakeholders }), moovStub());
+      } finally {
+        console.warn = original;
+      }
+      assert.equal(result.statusCode, 409, reason);
+      assert.equal(result.error, 'recipient_setup_required', reason);
+      assert.equal(result.setup_reason, reason);
+      assert.equal(result.provider_status, providerStatus, reason);
+      assert.match(result.message, /Nothing was sent\.$/, reason);
+      const logged = warnings.map((w) => { try { return JSON.parse(w); } catch { return null; } })
+        .filter((w) => w?.event === 'recipient_setup_required');
+      assert.equal(logged.length, 1, reason);
+      assert.equal(logged[0].reason, reason);
+      assert.equal(logged[0].provider_status, providerStatus, reason);
+      const line = JSON.stringify(logged[0]);
+      for (const secret of [stakeholders[0].id, stakeholders[0].nickname, stakeholders[0].provider_account_id, stakeholders[0].provider_bank_account_id, TENANT]) {
+        if (secret) assert.equal(line.includes(String(secret)), false, `${reason}: log line leaks ${secret}`);
+      }
+    }
+    // Other refusals keep their own message and carry no setup reason.
+    const notReady = await run(fakeDb({ stakeholders: [{ ...STAKEHOLDERS[0], provider_bank_account_id: 'other-bank' }] }), moovStub());
+    assert.equal(notReady.error, 'recipient_bank_not_ready');
+    assert.equal(notReady.setup_reason, undefined);
   });
 });
 

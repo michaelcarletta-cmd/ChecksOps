@@ -42,15 +42,52 @@ const API = path.join(ROOT, 'aws/functions/api');
 // as it stood before it (the row back on the ADD row it replaced, and the notes without its sentence), and
 // procorePanelMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan moved on
 // from. negWalletMain, negWalletPre and negWalletMainStandsIn apply it first, so every older read-back goes through it.
+// Partner paid on its saved Moov account (2026-12-19, planning only, owner 2026-12-19 "Create the fix"):
+// providers/production/moov-send.mjs REPLACE from the bytes production runs (the wallet-aware payout speeds bytes, which the
+// nineteenth production rebuild put live; the row still named that planning manifest). SQL 203 is not a hold (without it the
+// partner stays unpayable as before); the SQL 165 hold is kept. Its own test is at the end. It is the newest layer:
+// partnerSavedMain is a member's bytes before that plan (its live_sha256, else main's), partnerSavedPre restates the plan as it
+// stood before it (the row back on its previous manifest, accepting the bytes this plan starts from and expecting that
+// manifest's live bytes, and the notes without its sentence), and partnerSavedMainStandsIn lets a replay of an older plan
+// accept main's bytes where it accepted the ones this plan moved on from. procorePanelMain, procorePanelPre and
+// procorePanelMainStandsIn apply it first, so every older read-back goes through it.
+const PARTNER_SAVED_REL = 'aws/tests/fixtures/production-partner-saved-account-manifest-2026-12-19.json';
+const PARTNER_SAVED = JSON.parse(fs.readFileSync(path.join(ROOT, PARTNER_SAVED_REL), 'utf8'));
+const partnerSavedMain = (member) => PARTNER_SAVED.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const PARTNER_SAVED_NOTE = ' Partner paid on its saved Moov account (owner 2026-12-19, planning only)';
+const partnerSavedPre = (plan) => {
+  for (const [name, entry] of Object.entries(PARTNER_SAVED.members)) {
+    if (plan.members[name]?.manifest !== PARTNER_SAVED_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(PARTNER_SAVED_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_PARTNER_SAVED = partnerSavedPre(structuredClone(PLAN));
+/** A replay of a plan before the partner saved account plan: main's bytes stand in for the ones it moved on from. */
+const partnerSavedMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(PARTNER_SAVED.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 const PROCORE_PANEL_REL = 'aws/tests/fixtures/production-procore-panel-api-manifest-2026-12-17.json';
 const PROCORE_PANEL = JSON.parse(fs.readFileSync(path.join(ROOT, PROCORE_PANEL_REL), 'utf8'));
 const PROCORE_PANEL_NOTE = ' Procore side panel API (owner 2026-12-17, planning only)';
 const procorePanelMain = (member) => {
   const entry = PROCORE_PANEL.members[member];
   if (entry?.operation === 'replace') return entry.live_sha256;
-  return sha(`aws/functions/api/${member}`);
+  // (Main's bytes, read before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on.)
+  return partnerSavedMain(member);
 };
 const procorePanelPre = (plan) => {
+  // (The partner saved account plan, which came later, is read back first.)
+  partnerSavedPre(plan);
   for (const [name, entry] of Object.entries(PROCORE_PANEL.members)) {
     if (plan.members[name]?.manifest !== PROCORE_PANEL_REL) continue;
     // The row it replaced: the Procore connection API plan's ADD row, accepting those bytes and expecting none live.
@@ -71,7 +108,8 @@ const procorePanelMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the partner saved account plan, 2026-12-19, moved on from.)
+  return partnerSavedMainStandsIn(plan);
 };
 // Negative Moov wallet balance (2026-12-18, planning only, owner 2026-12-18 "Yes build the fix"): providers/parity/moov-wallet.mjs
 // REPLACE from the bytes production runs (the first production rebuild put them live; the row still named the planning
@@ -3194,7 +3232,7 @@ const applyEnv = (member, extra = {}) => ({
   CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'apply',
   CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member,
   // (A negative wallet balance plan member, 2026-12-18: its row expects the bytes production runs, which no older read-back states.)
-  CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: (NEG_WALLET.members[member] ? PLAN.members[member].expected_live_sha256 : member === 'providers.mjs' ? PROVIDERS_PRE : member === 'workflow.mjs' ? WORKFLOW_PRE : member === 'auth-financial-totp.mjs' ? TOTP_PRE : member === 'providers/production/checkalt-register.mjs' ? REGISTER_PRE : member === 'admin-reset-totp.mjs' ? ADMIN_RESET_PRE : MORTGAGE_DESK_PRE[member] ?? MOOV_WEBHOOK_PRE[member] ?? RECORDED_2026_11_PRE[member]?.expected_live_sha256 ?? (RECORD_2026_11_11[member] ? PLAN_1111_PRE.members[member].expected_live_sha256 : undefined) ?? PLAN_PRE_OVERLAY_RECORD.members[member]?.expected_live_sha256 ?? PLAN.members[member].expected_live_sha256) || '',
+  CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: (PARTNER_SAVED.members[member] || NEG_WALLET.members[member] ? PLAN.members[member].expected_live_sha256 : member === 'providers.mjs' ? PROVIDERS_PRE : member === 'workflow.mjs' ? WORKFLOW_PRE : member === 'auth-financial-totp.mjs' ? TOTP_PRE : member === 'providers/production/checkalt-register.mjs' ? REGISTER_PRE : member === 'admin-reset-totp.mjs' ? ADMIN_RESET_PRE : MORTGAGE_DESK_PRE[member] ?? MOOV_WEBHOOK_PRE[member] ?? RECORDED_2026_11_PRE[member]?.expected_live_sha256 ?? (RECORD_2026_11_11[member] ? PLAN_1111_PRE.members[member].expected_live_sha256 : undefined) ?? PLAN_PRE_OVERLAY_RECORD.members[member]?.expected_live_sha256 ?? PLAN.members[member].expected_live_sha256) || '',
   CHECKSOPS_STAGING_ACCEPTANCE_REFERENCE: ACCEPTANCE,
   CHECKSOPS_PRODUCTION_APPROVAL: approvalPhrase(member),
   ...extra,
@@ -9599,8 +9637,10 @@ test('Partner send from a shared check (owner 2026-11-12): moov-send.mjs REPLACE
   assert.equal(PLAN_PRE_WALLET_SPEEDS.members[MEMBER].expected_live_sha256, rebuilt16);
   assert.equal(PLAN_PRE_WALLET_SPEEDS.members[MEMBER].manifest, REBUILD16_APPLIED_REL);
   if (rebuilt16 !== sha(`aws/functions/api/${MEMBER}`)) {
-    assert.equal(PLAN.members[MEMBER].manifest, WALLET_SPEEDS_REL);
-    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: rebuilt16 }) })).state, 'READY');
+    // (Read before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on again.)
+    assert.equal(PLAN_PRE_PARTNER_SAVED.members[MEMBER].manifest, WALLET_SPEEDS_REL);
+    const prePartner = partnerSavedMainStandsIn(PLAN_PRE_PARTNER_SAVED);
+    assert.equal((await run(inspect, { root: ROOT, plan: prePartner, inspectLive: liveFor(MEMBER, { sha256: rebuilt16, plan: prePartner }) })).state, 'READY');
   }
   assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`) }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [accepted, LIVE, vendorApplied, 'c'.repeat(64)]) {
@@ -17739,7 +17779,9 @@ test('Production record (2026-12-16): the sixteenth production rebuild (run 4969
     // (Or moved on by the wallet top-up robot plan, 2026-12-17, planning only, which moved auth-financial-totp.mjs on from the
     // bytes this rebuild put live, and app-services.mjs on from them again, superseding the Procore plan's bytes.)
     assert.equal(movedOn, PLAN_PRE_REBUILD17_RECORD.members[name].manifest === STAMP_GROW_REL || PLAN.members[name].manifest === WALLET_SPEEDS_REL
-      || PLAN.members[name].manifest === PROCORE_REL || PLAN.members[name].manifest === WALLET_TOPUP_REL, name);
+      || PLAN.members[name].manifest === PROCORE_REL || PLAN.members[name].manifest === WALLET_TOPUP_REL
+      // (Or moved on by the partner saved account plan, 2026-12-19, which moved moov-send.mjs on again.)
+      || PLAN.members[name].manifest === PARTNER_SAVED_REL, name);
     const rebuilt = rebuild.members[name]?.accepted_sha256 ?? rebuild.added[name];
     const planned = PLAN_PRE_REBUILD16_RECORD.members[name];
     // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash.
@@ -18124,7 +18166,8 @@ test('Wallet-aware payout speeds (2026-12-17, planning only): moov-send.mjs and 
   }
   for (const name of MEMBERS) {
     const entry = manifest.members[name];
-    const onMain = sha(`aws/functions/api/${name}`);
+    // (Main's bytes, read before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on.)
+    const onMain = partnerSavedMain(name);
     const row = before.members[name];
     // Main's bytes accepted; the row's expected live bytes kept; its hold and its place in the order unchanged.
     assert.equal(entry.operation, 'replace', name);
@@ -18178,27 +18221,32 @@ test('Wallet-aware payout speeds (2026-12-17, planning only): moov-send.mjs and 
   assert.ok(PLANNED.notes.endsWith(`No new member, no order change; no sql_prerequisites entry. Manifest ${WALLET_SPEEDS_REL}. Nothing deployed.`));
   // Inspect: READY on the live bytes each REPLACE starts from, ALREADY_ACCEPTED on main's; anything else is a reconciliation
   // stop, including for the billing engine the bytes the eighth production rebuild records live (the superseded plan's).
+  // (The guard runs read main's files: for moov-send.mjs, which the partner saved account plan, 2026-12-19, moved on, they
+  // run on the plan as it stood before that plan, with main's bytes standing in for this plan's.)
   for (const name of MEMBERS) {
     const entry = manifest.members[name];
+    const moved = Boolean(PARTNER_SAVED.members[name]);
+    const P = moved ? partnerSavedMainStandsIn(PLAN_PRE_PARTNER_SAVED) : PLAN;
+    const acceptedNow = moved ? sha(`aws/functions/api/${name}`) : entry.accepted_sha256;
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
-    const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.live_sha256 }) });
+    const ready = await run(inspect, { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: entry.live_sha256, plan: P }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
-    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
+    assert.equal((await run(inspect, { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: acceptedNow, plan: P }) })).state, 'ALREADY_ACCEPTED', name);
     const stops = ['e'.repeat(64)];
     if (name === ENGINE) stops.push(NO_ADDITIONAL.members[name].accepted_sha256);
     for (const other of stops) {
-      await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
+      await assert.rejects(run(inspect, { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: other, plan: P }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
     }
     // Apply (dry): the member needs this run's own approval; with it, a dry run plans one REPLACE and writes nothing.
     const env = (extra = {}) => applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, ...extra });
     await assert.rejects(
-      run(env({ CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+      run(env({ CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, { sha256: entry.live_sha256, plan: P }).deps, plan: P }),
       (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
       name,
     );
-    const { deps, calls } = applyDeps(name, { sha256: entry.live_sha256, plan: PLAN });
-    const planned = await run(env(), { ...deps, plan: PLAN });
+    const { deps, calls } = applyDeps(name, { sha256: entry.live_sha256, plan: P });
+    const planned = await run(env(), { ...deps, plan: P });
     assert.equal(planned.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, { replace: [name], add: [] }, name);
   }
@@ -18799,17 +18847,20 @@ test('Procore side panel API (2026-12-17, planning only): procore.mjs REPLACE fr
   assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
   assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN }).ok, true);
   assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+  // (Compared with the plan as it stood before the partner saved account plan, 2026-12-19, which came later and moved
+  // moov-send.mjs on.)
+  const after = PLAN_PRE_PARTNER_SAVED;
   const others = structuredClone(before);
-  others.members[NAME] = PLAN.members[NAME];
-  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLAN.members).sort());
-  for (const name of Object.keys(PLAN.members)) assert.deepEqual(others.members[name], PLAN.members[name], name);
-  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(PROCORE_PANEL_NOTE));
-  assert.ok(PLAN.notes.includes(`REPLACE ${NAME} ${entry.live_sha256.slice(0, 8)} -> ${onMain(NAME).slice(0, 8)}`));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${PROCORE_PANEL_REL}. Nothing deployed.`));
+  others.members[NAME] = after.members[NAME];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(after.members).sort());
+  for (const name of Object.keys(after.members)) assert.deepEqual(others.members[name], after.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, after.live_identity_at_plan);
+  assert.ok(after.notes.startsWith(before.notes));
+  assert.ok(after.notes.slice(before.notes.length).startsWith(PROCORE_PANEL_NOTE));
+  assert.ok(after.notes.includes(`REPLACE ${NAME} ${entry.live_sha256.slice(0, 8)} -> ${onMain(NAME).slice(0, 8)}`));
+  assert.ok(after.notes.endsWith(`Manifest ${PROCORE_PANEL_REL}. Nothing deployed.`));
   // The router still dispatches the route to it; nothing new to import.
   const routerSource = fs.readFileSync(path.join(API, 'app-services.mjs'), 'utf8');
   assert.match(routerSource, /case 'procore-connection':\n\s+return handleProcoreConnection\(event\);/);
@@ -18830,4 +18881,61 @@ test('Procore side panel API (2026-12-17, planning only): procore.mjs REPLACE fr
   const planned = await run(env(), { ...deps, plan: PLAN });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+});
+test('Partner paid on its saved Moov account (2026-12-19, planning only): providers/production/moov-send.mjs REPLACE from the bytes production runs; SQL 165 hold kept, SQL 203 no hold, nothing else moves', async () => {
+  const NAME = 'providers/production/moov-send.mjs';
+  const manifest = PARTNER_SAVED;
+  assert.deepEqual(Object.keys(manifest.members), [NAME]);
+  assert.equal(manifest.deploy_authorized, false);
+  for (const text of ['Planning only', 'Nothing deployed', 'Not accepted on staging yet', 'SQL 203', 'SOURCE_RECONCILIATION_REQUIRED']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  const entry = manifest.members[NAME];
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  // Main's bytes accepted; it starts from the wallet-aware payout speeds bytes, which production runs.
+  assert.deepEqual(entry, {
+    live_sha256: WALLET_SPEEDS.members[NAME].accepted_sha256,
+    accepted_sha256: onMain,
+    operation: 'replace',
+    previous_manifest: WALLET_SPEEDS_REL,
+  });
+  assert.notEqual(entry.live_sha256, onMain);
+  const hold = 'aws/workflows/sql/165_vendor_payee_lookup_and_payroll_vendor.sql';
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: hold, manifest: PARTNER_SAVED_REL });
+  // Read before this plan, the row is the wallet-aware payout speeds one.
+  const before = PLAN_PRE_PARTNER_SAVED;
+  assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: WALLET_SPEEDS.members[NAME].live_sha256, sql_before: hold, manifest: WALLET_SPEEDS_REL });
+  // SQL 203 is no hold and no prerequisite; nothing else in the plan moves; the notes gain one sentence.
+  assert.equal(Object.values(PLAN.members).some((row) => /\/203_/.test(row.sql_before ?? '')), false);
+  assert.equal(Object.keys(PLAN.sql_prerequisites).some((file) => /\/203_/.test(file)), false);
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(PLAN.members).sort());
+  for (const name of Object.keys(PLAN.members)) if (name !== NAME) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(PARTNER_SAVED_NOTE));
+  assert.ok(PLAN.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${PARTNER_SAVED_REL}. Nothing deployed.`));
+  // No new module: the same local imports as the bytes production runs.
+  const source = fs.readFileSync(path.join(API, NAME), 'utf8');
+  assert.match(source, /export const PARTNER_PAYMENT_ACCOUNT_SQL = 'SELECT public\.aws_partner_payment_account\(\$1::uuid, \$2::uuid, \$3::uuid, \$4\) AS result';/);
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN }).ok, true);
+  // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [WALLET_SPEEDS.members[NAME].live_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
+  }
+  // Apply (dry): the run's own approval plans one REPLACE and writes nothing.
+  const { deps, calls } = applyDeps(NAME);
+  const planned = await run(applyEnv(NAME), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
 });
