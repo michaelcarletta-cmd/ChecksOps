@@ -1,0 +1,24 @@
+{
+  "workstream_id": "claimtitan-connection-api",
+  "authorization": "Pending owner review (2026-12-19). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "ClaimTitan connection API (owner 2026-12-19, planning only; owner \"start the ClaimTitan API routes PR\", design docs/CLAIMTITAN_INTEGRATION_DESIGN.md step 3). ADD claimtitan.mjs 7077264f (the Class A route claimtitan-connection: a member of a company connects one ClaimTitan team with a ClaimTitan user's email and password (POST /login, GET /teams; the password is held only in memory for the login call, never stored, logged or returned), previews ClaimTitan's open claims against the company's claims, links the exact single claim-number matches (matched_claim_number) or one claim by hand (manual), and disconnects (POST /logout, the secret overwritten); the token is kept only in AWS Secrets Manager under checksops/<env>/claimtitan-tenant/<tenant_id> (the ClaimTitanTenantSecrets IAM grant, applied in staging and production 2026-12-19), never in the database, a log or a reply; writes go only through SQL 202's functions as the signed-in member, and where SQL 202 is not applied (42883 / 42P01) every action answers 503 claimtitan_not_ready, so it is not held on SQL 202, which is applied in staging and production; no claim is created and no claim field is written: that needs a later reviewed migration), then REPLACE app-services.mjs f8f34cfe -> 50d3b0c7 (the Class A name claimtitan-connection dispatched to claimtitan.mjs, imported statically: the ADD comes first). The REPLACE row expects the bytes production runs: the wallet top-up robot bytes (aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json), which the twentieth production rebuild (apply 50322408537) put live. claimtitan.mjs imports only data.mjs and tenant-email-domain.mjs, both in the package, plus @aws-sdk/client-secrets-manager, already used by the package. No new dependency. No IAM, schedule, secret, configuration, SQL or release-lock change. This manifest records nothing in sql_prerequisites. No rebuild section lists the new bytes. Not accepted on staging yet. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "claimtitan.mjs": {
+      "live_sha256": null,
+      "accepted_sha256": "7077264fbe51035dcd2fe00c2ae620e83a9e6f1499cf735ee2b76472f428b2e9",
+      "operation": "add",
+      "required_imports": [
+        "data.mjs",
+        "tenant-email-domain.mjs"
+      ]
+    },
+    "app-services.mjs": {
+      "live_sha256": "f8f34cfe662f35dde6666803b3f4c4374551fd60b737c48fd5178ba620b16c6e",
+      "accepted_sha256": "50d3b0c7cee3f5a5e2d100e67e1dbcf9d748462cce80d1eb0b03d20a5c2d3f44",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json"
+    }
+  }
+}
