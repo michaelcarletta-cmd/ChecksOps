@@ -12633,7 +12633,7 @@ test('Claim Ledger relink API (owner 2026-11-14, SQL 167): workflow-rpc.mjs REPL
   const twentyFirst = rebuildPlan.history[20];
   assert.equal(twentyFirst.inspect.run_id, '50358459353');
   assert.deepEqual(twentyFirst.members[RPC], { live_sha256: firstEmails.live_sha256, accepted_sha256: firstEmails.accepted_sha256 });
-  for (const section of [...rebuildPlan.history.slice(0, 20), rebuildPlan]) assert.equal(section.members[RPC], undefined, section.inspect?.run_id);
+  for (const section of [...rebuildPlan.history.slice(0, 20), ...rebuildPlan.history.slice(21), rebuildPlan]) assert.equal(section.members[RPC], undefined, section.inspect?.run_id);
   // SQL 167: applied in staging (recorded in its production pin's staging_acceptance and the staging SQL record) and in
   // production (its applied record, #1910), which sql_prerequisites cites.
   const pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql167-claim-ledger-relink-check-production-apply.json'), 'utf8'));
