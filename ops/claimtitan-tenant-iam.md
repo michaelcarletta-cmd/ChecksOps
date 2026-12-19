@@ -92,4 +92,16 @@ policy the API cannot read a company's token.
 After each environment, tell Claude: a read-only check re-reads the policy and CloudTrail `PutRolePolicy`, and a record
 PR adds the result here.
 
-**Status:** not applied (planning only).
+**Applied in staging (2026-12-19), by the owner as `michael-admin`.**
+
+- Staging: CloudTrail `PutRolePolicy` for `ClaimTitanTenantSecrets` on `checksops-staging-ApiFunctionRole-7E7XRyLe3nyi`,
+  2026-12-19T17:45:33Z, event `9f2c9e73-5627-4fc6-a222-3e82e4f657a1`, user `michael-admin`, no error. A read-only
+  `GetRolePolicy` afterwards (2026-12-19T17:46:10Z) equalled `staging-after.json`. The role now has 17 inline policies:
+  the 16 in `staging-before-2026-12-19.json` plus `ClaimTitanTenantSecrets`. `SimulatePrincipalPolicy`: `CreateSecret`,
+  `DescribeSecret`, `GetSecretValue` and `PutSecretValue` `allowed` on `checksops/staging/claimtitan-tenant/<id>`,
+  `DeleteSecret` `implicitDeny`; all five `implicitDeny` on `checksops/production/claimtitan-tenant/<id>`.
+
+Production is not applied: its block above is a separate owner step. No company secret exists yet and nothing reads
+one: the API routes (design step 3) are not written yet.
+
+**Status:** applied in staging (2026-12-19); production not applied.
