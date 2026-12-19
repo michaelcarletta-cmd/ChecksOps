@@ -190,6 +190,12 @@ export default function OutstandingClaimsPanel({
             <span>Partner sharing could not be fully loaded, so some claims may not show their partners.</span>
           </div>
         )}
+        {data && !data.sharedLoaded && (
+          <div className="mx-4 mb-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs" role="status">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>Checks partners share with you could not all be loaded, so some of their claims may be missing.</span>
+          </div>
+        )}
         {isLoading ? (
           <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading outstanding claims…

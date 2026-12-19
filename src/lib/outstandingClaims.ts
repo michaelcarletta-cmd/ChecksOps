@@ -212,6 +212,74 @@ export function buildOutstandingClaimRows(input: {
 }
 
 /**
+ * Owner 2026-12-19: "Why are none of the claim check files showing in outstanding for condition one when freedom
+ * has shared them in checks". A claim this company does not own but sees through a partner's share (shared_checks
+ * where it is the target, not revoked). Its ledger comes from get_check_claim_settlement, the read the Claim Ledger
+ * card uses for a shared check: the claim, its settlement and every check on the claim (the owner's figure).
+ */
+export interface OutstandingSharedLedgerInput {
+  /** The company that shared the checks: the row's partner. */
+  sourceTenantId: string | null;
+  /** The checks on this claim shared with this company: the ones a row can open. */
+  sharedChecks: OutstandingCheckInput[];
+  claim: OutstandingClaimInput | null;
+  settlement: OutstandingSettlementInput | null;
+  /** Every check on the claim, as get_check_claim_settlement returns them. */
+  claimChecks: OutstandingCheckInput[];
+}
+
+/**
+ * One row per shared-in claim with a balance above $0, by the same ledger figure as an owned claim. The partner is
+ * the company that shared it; a row opens the newest check shared with this company (one it can open). Received
+ * counts every check on the claim, as the shared Claim Ledger card does; a shared check missing from that list
+ * still counts once. Unordered: buildOutstandingClaimRows' order is applied by the caller.
+ */
+export function buildSharedOutstandingClaimRows(input: {
+  ledgers: OutstandingSharedLedgerInput[];
+  partnerNames?: Array<{ id: string; name?: string | null }>;
+  insuredNameFromPayeeLine?: (payeeLine: string | null | undefined) => string | null;
+}): OutstandingClaimRow[] {
+  const partnerName = new Map<string, string>();
+  for (const partner of input.partnerNames || []) if (partner?.id) partnerName.set(String(partner.id), text(partner.name) ?? "Partner");
+  const rows: OutstandingClaimRow[] = [];
+  for (const ledger of input.ledgers || []) {
+    const claimId = text(ledger?.claim?.id) ?? text(ledger?.sharedChecks?.[0]?.claim_id);
+    const shared = [...(ledger?.sharedChecks || [])].filter((c) => c?.id).sort(newestFirst);
+    if (!claimId || !shared.length) continue;
+    const byId = new Map<string, OutstandingCheckInput>();
+    for (const check of [...(ledger.claimChecks || []), ...shared]) if (check?.id && !byId.has(String(check.id))) byId.set(String(check.id), check);
+    const checks = [...byId.values()];
+    const totals = claimLedgerTotals(ledger.settlement ?? undefined, checks);
+    if (centsOf(totals.remaining) <= 0) continue;
+    const latest = shared[0];
+    const source = text(ledger.sourceTenantId);
+    rows.push({
+      claimId,
+      claimNumber: text(ledger.claim?.claim_number),
+      policyholderName: insuredNameForClaim(ledger.claim, [...shared, ...checks.filter((c) => !shared.includes(c)).sort(newestFirst)], input.insuredNameFromPayeeLine),
+      policyholderAddress: text(ledger.claim?.policyholder_address),
+      expected: totals.totalExpected,
+      received: totals.totalReceived,
+      outstanding: totals.remaining,
+      recoverableDepreciation: totals.totalRecDep,
+      deductible: totals.totalDeductible,
+      checkCount: checks.length,
+      partners: source ? [{ id: source, name: partnerName.get(source) ?? "Partner" }] : [],
+      openCheckId: String(latest.id),
+      openCheckNumber: text(latest.check_number),
+      carrierName: text(latest.carrier_name),
+    });
+  }
+  return rows;
+}
+
+/** Largest balance first, then claim number, then claim id: the list's order. */
+export const outstandingRowOrder = (a: OutstandingClaimRow, b: OutstandingClaimRow) =>
+  centsOf(b.outstanding) - centsOf(a.outstanding)
+  || String(a.claimNumber || "").localeCompare(String(b.claimNumber || ""))
+  || a.claimId.localeCompare(b.claimId);
+
+/**
  * The rows with or without the deductible counted. Included (the ledger's figure): unchanged. Not included:
  * expected and outstanding are each reduced by the claim's deductible, never below $0; claims left with no
  * balance (in whole cents) are dropped, and the rest are ordered largest balance first again. The deductible
