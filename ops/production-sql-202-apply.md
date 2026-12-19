@@ -66,7 +66,7 @@ writes or reads the tables until the API calls the functions: its own later step
 per-company secrets, the connect and settings routes, the refresh job), each after this pin is applied. No API, Lambda
 or SPA change is part of this pin.
 
-**Status:** applied in staging (wave 94, 2026-12-19, apply run 50435533670); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `657938f1-cc95-4aa7-b66b-fed663f64094`, 2026-12-19) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 94, 2026-12-19, apply run 50435533670); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `657938f1-cc95-4aa7-b66b-fed663f64094`, 2026-12-19) by the owner-approved pin change; applied to production (2026-12-19); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-19).** Run 50429472575 (main `198ab1d1`, after executor inspect run 50428520464, which read
 the live executor `UP24bt8Rnabpc1qkVoFhtXbDrU3eEvLCsk2dsm8KZis=` without main's package (it adds only
@@ -108,6 +108,39 @@ definer; `claims_claim_number_unique` 1 (the design's V1 holds in production). L
 inspect` reads only an execute-authorized pin, so the pre-pin read is the tool's own `--inspect`, as for SQL 193 to SQL
 203. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
 `execute: true`) by the owner-approved pin change.
+
+**Production apply (2026-12-19).** After the pin change (#2620, merged to main as `781e433a`), transfer run 50511068997
+(`sql53-temporary-transfer.yml`) staged main `781e433a` (tarball sha256
+`232e2957caed229dda26c54f99c957ce44236919e0d85e4e89d53c7b4a5da3f6`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Run the SQL 202 production apply, CONNECT_CLAIMTITAN" (passed
+verbatim as the approval statement, `--approval-scope sql202`, workstream `prod-sql202-claimtitan-connections-20261219`).
+Runner `i-0c35557c4e5385406`: started from stopped for the run, stopped afterwards (read as stopped at 16:33:56Z). Two
+AWS-managed SSM commands queued when the runner started (AWS-ConfigureAWSPackage, AmazonInspector2-ConfigureInspectorSsmPlugin)
+were let finish before the SQL commands were sent; neither is a SQL command.
+
+One-shot `--phase inspect` (SSM `f1d673f7-bcfe-4152-aa19-9d929258cb7a`, 16:32:16Z to 16:32:27Z, read-only, run
+`8801c2a4-99c1-4f92-a884-2d13fea5a6fe`): live `79bf0dd1…`, `live_matches_expected` true, `apply_preconditions_met` true,
+`precondition_failures` `[]`; its output, sha256 `073f3631937bc10f71267444cbd0a22ea082fa867285cffeefb2c67c10d8b7ec`, was
+returned in the command's stdout.
+
+One-shot `--phase apply` (SSM `0ceb23a7-beba-47d8-b267-d033a030d0d2`, 2026-12-19T16:33:06Z to 16:33:20Z, Success, EXIT=0,
+run `8507ce68-59aa-4701-bf76-100cad981e8c`, one_use_id `sql202-prod-0273f1b2-df32-47e3-ace3-16edf3712f95`): all 11 steps
+ok; its inspect step read live `79bf0dd1…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts
+claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `79bf0dd1…` →
+`ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `claimtitan_connections` and `claimtitan_claim_links` intended (RLS
+on, one policy each), the five functions intended (`checksops` EXECUTE and the owner's), `claims_claim_number_unique` 1;
+unrelated catalog `cbe5292b…`; `manifest_sha256` `a070f9d3…`, `manifest_deleted` true.
+
+The apply printed `sha256sum -c` OK and `EXIT=0`, then the one-shot's output gzip-compressed and base64-encoded, so the
+SSM output's 24,000-character limit could not cut it. Decoded, it is 32732 bytes of JSON, sha256
+`e1609b18f7e17ecd347358af83dbafead4a34740977a3cba79afc7c919d58378` (top-level `ok` true, `errors` `[]`). The pin's
+`applied` is `details.applied` unchanged (sha256 `4fc88d9bb1b7a2753e02a3d9aaf0fd61b6050375d9a0a9771d9d2585aacc149d` of its
+compact JSON), with `source_staged_by`, the SSM command ids (inspect `f1d673f7`, apply `0ceb23a7`), `steps`,
+`manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again.
+The apply wrote no row. Not verified: the owner had not reported a production acceptance when this was recorded. Nothing
+calls the functions yet: the IAM permission for the per-company ClaimTitan secrets, the connect and settings routes and
+the refresh job are later, separate changes.
 
 ## Order
 
