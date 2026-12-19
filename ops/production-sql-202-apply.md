@@ -66,7 +66,20 @@ writes or reads the tables until the API calls the functions: its own later step
 per-company secrets, the connect and settings routes, the refresh job), each after this pin is applied. No API, Lambda
 or SPA change is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+**Status:** staging pin execute-authorized (wave 94); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-19).** Run 50429472575 (main `198ab1d1`, after executor inspect run 50428520464, which read
+the live executor `UP24bt8Rnabpc1qkVoFhtXbDrU3eEvLCsk2dsm8KZis=` without main's package (it adds only
+`sql/202_claimtitan_connections.sql` and supersedes the three release-engine modules, no collisions), and executor
+deploy run 50428962729, which left it at `JrpHxzvwuFXwUXJoXdqa9jb9WyQenEKFMVi1SYmeqvU=`, under the owner's "Merge 2600"
+and "Yes" to the two staging runs): `already_applied` false, `precondition_failures` `[]`,
+`claims_claim_number_unique` 1 (staging's `claims.claim_number` is unique across all companies: the design's V1 holds on
+staging). Live `79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e`, equal to the derived absent pre-state
+(below); intended `ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 94) on the owner's approval of this pin PR ("Yes" to opening
+the staging pin PR; recorded with wave 94 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate
+run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production
+has not been read for SQL 202.
 
 ## Order
 

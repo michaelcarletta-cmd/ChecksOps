@@ -4953,8 +4953,8 @@ export const AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT = Object.freeze({
 // "Yes if that makes the most sense" to keeping the ClaimTitan token in AWS Secrets Manager like Procore's). Two new
 // tables, claimtitan_connections and claimtitan_claim_links (RLS on, one tenant SELECT policy each, SELECT for checksops
 // and authenticated, no token column), and five checksops-only SECURITY DEFINER functions. No predecessor
-// (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
-// (ops/production-sql-202-apply.md).
+// (release-sql-specs.mjs). Staging apply authorized (wave 94) from staging read-live run 50429472575: the tables and
+// functions absent, claims_claim_number_unique 1, equal to the derived pre-state (ops/production-sql-202-apply.md).
 export const AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS = Object.freeze({
   key: 'sql202',
   filename: 'aws/workflows/sql/202_claimtitan_connections.sql',
@@ -4962,9 +4962,12 @@ export const AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'e0d515ca7e6f6f26b9dff196fbb80b7c0fc8adfe',
   source_sha256: 'b0e363325e51c05bcc498a07a3e91478527b66dd885aa77920830fa4a71e6e0a',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-19: staging apply (wave 94) from staging read-live run 50429472575',
+  execute: true,
+  // Staging read-live run 50429472575 (main 198ab1d1, executor deploy run 50428962729 after inspect run 50428520464):
+  // already_applied false, precondition_failures [], claims_claim_number_unique 1. Equal to the derived pre-state (the
+  // tables and functions absent).
+  expected_live_definition_sha256: '79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e',
   // Code-derived: releaseIntendedHash('sql202', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5',
   // The file creates and sets the ACL of these functions.
