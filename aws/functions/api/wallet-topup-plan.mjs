@@ -16,15 +16,26 @@
  *           per UTC date (the claim refuses a second), and only while Automatic Funding is on with the "keep a target
  *           balance" strategy, a target above 0, a funding bank and an accepted ACH debit authorization.
  *   early:  for each check whose deposit Check Alt accepted (submitted, with its reference) after the robot was turned
- *           on, within the last EARLY_LOOKBACK_DAYS, that has no early pull yet and whose deposit has not cleared or come
- *           back: what the check will pay out of the wallet (the automatic payout's recorded shares when it is armed,
- *           else the shares now, else the check amount), minus what the wallet can spare. The wallet's available money
- *           plus the company's daily pulls on their way is shared by the new checks, oldest deposit first; an early pull
+ *           on, that has no early pull yet and whose deposit has not cleared or come back, once EARLY_WAIT_BUSINESS_DAYS
+ *           business days have passed since the deposit and until EARLY_LAST_BUSINESS_DAY: what the check will pay out
+ *           of the wallet under the shares set at review (the automatic payout's recorded shares when it is armed, else
+ *           the shares now; never the whole check amount), minus what the wallet can spare. The wallet's available money
+ *           plus the company's daily pulls on their way is shared by the due checks, oldest deposit first; an early pull
  *           already on its way is kept for its own check.
+ *
+ * Owner 2026-12-19: deposits take 4 business days, so "once a check is deposited, auto pull should wait two business
+ * days before pulling funds from a bank account that way on the fourth business day, those funds are going into the
+ * wallet"; and "it should also only pull the flat amount or percentage that was entered at the review stage, so that
+ * way it can be disposed accordingly". Business days count as SQL 197 counts them: Monday to Friday UTC dates after the
+ * acceptance date, up to and including the run's date (no holiday calendar).
  */
 
-/** Deposits accepted longer ago than this are not pulled for (the money would arrive after the check cleared). */
-export const EARLY_LOOKBACK_DAYS = 3;
+/** Business days to wait after Check Alt accepts a deposit before pulling for it (deposited Monday: pulled Wednesday). */
+export const EARLY_WAIT_BUSINESS_DAYS = 2;
+/** The last business day after the deposit a missed pull may still start (SQL 197 pays on the 4th on its own). */
+export const EARLY_LAST_BUSINESS_DAY = 3;
+/** Calendar days of deposits the job reads: enough for EARLY_LAST_BUSINESS_DAY across a weekend. */
+export const EARLY_LOOKBACK_DAYS = 7;
 
 /** Pull statuses that are still on their way: counted as money that will arrive. */
 export const OPEN_PULL_STATUSES = Object.freeze(['claimed', 'submitted', 'unknown']);
@@ -108,6 +119,35 @@ export const isBankingDayUtc = (date) => {
   return day >= 1 && day <= 5;
 };
 
+const DAY_MS = 86400000;
+
+/**
+ * Business days since a deposit was accepted, as SQL 197 counts them: the Monday-to-Friday UTC dates after the
+ * acceptance date, up to and including the date of now. null when the time is unknown.
+ */
+export function businessDaysSinceUtc(acceptedAt, now) {
+  if (acceptedAt === null || acceptedAt === undefined || acceptedAt === '') return null;
+  const from = new Date(acceptedAt).getTime();
+  const to = new Date(now).getTime();
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+  const fromDay = Math.floor(from / DAY_MS);
+  const toDay = Math.floor(to / DAY_MS);
+  let count = 0;
+  for (let day = fromDay + 1; day <= toDay; day += 1) {
+    if (isBankingDayUtc(day * DAY_MS)) count += 1;
+  }
+  return count;
+}
+
+/** Why an early pull for this check does not start now (null: it is due). */
+export function earlyTimingBlocker(candidate, now) {
+  const days = businessDaysSinceUtc(candidate?.accepted_at, now);
+  if (days === null) return 'deposit_time_unknown';
+  if (days < EARLY_WAIT_BUSINESS_DAYS) return 'waiting_two_business_days';
+  if (days > EARLY_LAST_BUSINESS_DAY) return 'pull_window_passed';
+  return null;
+}
+
 /** Why a company's daily robot asks for nothing (null: it may ask). */
 export function dailyBlocker(robot) {
   if (!robot?.daily_enabled) return 'robot_off';
@@ -127,14 +167,16 @@ export function earlyBlocker(robot) {
   return null;
 }
 
-/** What one check will pay out of the wallet. */
+/**
+ * What one check will pay out of the wallet under the shares set at review (flat amounts and percentages): the armed
+ * automatic payout's recorded total, else the shares now. Never the whole check amount: a check with no shares asks for
+ * nothing.
+ */
 export const checkNeedCents = (candidate) => {
   const armed = cents(candidate?.armed_total_cents);
   if (armed !== null && armed > 0) return armed;
   const shares = cents(candidate?.shares_total_cents);
-  if (shares !== null && shares > 0) return shares;
-  const amount = cents(candidate?.check_amount_cents);
-  return amount !== null && amount > 0 ? amount : 0;
+  return shares !== null && shares > 0 ? shares : 0;
 };
 
 /**
@@ -172,7 +214,12 @@ export function planTopups({ robots = [], wallets = {}, openPulls = [], candidat
     }
 
     if (robot.early_enabled) {
-      const mine = candidates.filter((c) => String(c.tenant_id) === tenantId);
+      const mine = [];
+      for (const c of candidates.filter((x) => String(x.tenant_id) === tenantId)) {
+        const timing = earlyTimingBlocker(c, now);
+        if (timing) skipped.push({ tenant_id: tenantId, kind: 'early', check_id: String(c.check_id), reason: timing });
+        else mine.push(c);
+      }
       const blocker = earlyBlocker(robot) || (mine.length && available === null ? 'wallet_unknown' : null);
       if (blocker) {
         for (const c of mine) skipped.push({ tenant_id: tenantId, kind: 'early', check_id: String(c.check_id), reason: blocker });
@@ -186,7 +233,7 @@ export function planTopups({ robots = [], wallets = {}, openPulls = [], candidat
         const need = checkNeedCents(c);
         const pull = need - spare;
         spare = Math.max(spare - need, 0);
-        if (need <= 0) skipped.push({ tenant_id: tenantId, kind: 'early', check_id: String(c.check_id), reason: 'nothing_to_pay' });
+        if (need <= 0) skipped.push({ tenant_id: tenantId, kind: 'early', check_id: String(c.check_id), reason: 'no_review_shares' });
         else if (pull > 0) pulls.push({ tenant_id: tenantId, kind: 'early', check_id: String(c.check_id), amount_cents: pull });
         else skipped.push({ tenant_id: tenantId, kind: 'early', check_id: String(c.check_id), reason: 'wallet_covers_it' });
       }

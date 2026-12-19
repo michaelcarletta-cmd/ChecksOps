@@ -1,0 +1,21 @@
+{
+  "workstream_id": "pull-early-two-business-days",
+  "authorization": "Pending owner review (2026-12-19). Planning only: nothing is live or verified. wallet-topup-plan.mjs and wallet-topup.mjs are not overlay members; they reach a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Pull early waits two business days and pulls only the review shares (owner 2026-12-19, planning only: \"once a check is deposited, auto pull should wait two business days before pulling funds from a bank account that way on the fourth business day, those funds are going into the wallet\"; \"It should also only pull the flat amount or percentage that was entered at the review stage, so that way it can be disposed accordingly\"). wallet-topup-plan.mjs: the early robot pulls for a check once 2 business days have passed since Check Alt accepted its deposit (Monday to Friday UTC dates after the acceptance date, as SQL 197 counts them), through the 3rd; the amount is the armed automatic payout's recorded total, else the review shares now, never the whole check amount. wallet-topup.mjs reads a balance only for checks that are due. No SQL change. live_sha256 is the bytes the thirty-third staging section and the twentieth production section added (main before this plan); accepted_sha256 is main's bytes after it. Nothing deployed.",
+  "members": {
+    "wallet-topup-plan.mjs": {
+      "live_sha256": "93fd64b692fef38f27cc22c29162f1273307ab54481d0be1c84f4a01da72db6e",
+      "accepted_sha256": "764b5bd5c06a3fc127570ca4683dc9c8fc996852492749e238b1c17ab55891da",
+      "operation": "replace",
+      "previous_manifest": null
+    },
+    "wallet-topup.mjs": {
+      "live_sha256": "f218885220183c55df01180f4d308d427e06a208f6afd7da67e57c4a47655668",
+      "accepted_sha256": "fb71cf642cf78391b9dee13bf1eada1e0888d6ce6035689b953a093321065518",
+      "operation": "replace",
+      "previous_manifest": null
+    }
+  }
+}
