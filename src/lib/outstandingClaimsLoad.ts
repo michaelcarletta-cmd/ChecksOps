@@ -4,11 +4,20 @@
  * then those claims and their settlements in id chunks. The same tables and columns the Claim Ledger
  * card reads; nothing is written.
  *
+ * Owner 2026-12-19 ("none of the claim check files showing in outstanding for condition one when freedom has shared
+ * them in checks"): the list also holds the claims of checks any partner shares with this company. Their claims and
+ * settlements are not this company's to read, so each comes from get_check_claim_settlement, the read-only lookup
+ * the Claim Ledger card uses for a shared check (it checks the share itself). Best effort: a failed read leaves the
+ * list with this company's own claims and says so.
+ *
  * No "@/" imports: aws/tests load this file with --experimental-strip-types.
  */
 import { fetchQueueList, type QueuePage } from "./mortgageOpsQueuePaging.ts";
 import {
   buildOutstandingClaimRows,
+  buildSharedOutstandingClaimRows,
+  outstandingRowOrder,
+  type OutstandingSharedLedgerInput,
   type OutstandingCheckInput,
   type OutstandingClaimInput,
   type OutstandingClaimRow,
@@ -26,9 +35,18 @@ export const OUTSTANDING_ID_CHUNK = 50;
 /** Chunk reads in flight at once. */
 export const OUTSTANDING_CHUNK_CONCURRENCY = 4;
 
+/** The read-only lookup of a shared check's claim ledger (the Claim Ledger card's, for a partner). */
+export const SHARED_CLAIM_LEDGER_RPC = "get_check_claim_settlement";
+/** The shared check columns: the claim-linked check columns plus the owner, so this company's own checks are skipped. */
+export const OUTSTANDING_SHARED_CHECK_COLUMNS = `tenant_id, ${OUTSTANDING_CHECK_COLUMNS}`;
+
 /** The part of the Supabase client this loader uses. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Supabase query builder
-export type OutstandingClient = { from: (table: string) => any };
+export type OutstandingClient = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Supabase query builder
+  from: (table: string) => any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Supabase rpc builder
+  rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: any; error: unknown }>;
+};
 
 export interface OutstandingClaimsResult {
   rows: OutstandingClaimRow[];
@@ -38,6 +56,10 @@ export interface OutstandingClaimsResult {
   claimCount: number;
   /** False when the partner shares or names could not be read: rows then list no partners. */
   partnersLoaded: boolean;
+  /** Claims listed through a partner's share (not this company's own). */
+  sharedClaimCount: number;
+  /** False when the checks partners share with this company could not all be read: some of their claims may be missing. */
+  sharedLoaded: boolean;
 }
 
 type ShareRow = OutstandingShareInput & { id: string };
@@ -61,6 +83,88 @@ async function loadPartnerShares(client: OutstandingClient, tenantId: string): P
     return { shares: shares.rows, partnerNames, ok: !shares.incomplete };
   } catch {
     return { shares: [], partnerNames: [], ok: false };
+  }
+}
+
+type SharedShareRow = { id: string; check_id?: string | null; source_tenant_id?: string | null };
+type SharedCheckRow = OutstandingCheckInput & { tenant_id?: string | null };
+type LedgerReply = {
+  claim?: OutstandingSharedLedgerInput["claim"];
+  settlement?: OutstandingSharedLedgerInput["settlement"];
+  sibling_checks?: OutstandingCheckInput[] | null;
+} | null;
+
+/**
+ * The claims of the checks partners actively share with this company (shared_checks it is the target of, not revoked),
+ * leaving out its own checks and the claims it already lists, each with its ledger from get_check_claim_settlement
+ * (asked once per claim, for the newest shared check on it), and the sharing companies' names.
+ */
+async function loadSharedInLedgers(client: OutstandingClient, tenantId: string, ownClaimIds: Set<string>): Promise<{
+  ledgers: OutstandingSharedLedgerInput[]; partnerNames: Array<{ id: string; name?: string | null }>; ok: boolean;
+}> {
+  try {
+    const shares = await fetchQueueList<SharedShareRow>((from, to) => client
+      .from("shared_checks")
+      .select("id, check_id, source_tenant_id", { count: "exact" })
+      .eq("target_tenant_id", tenantId)
+      .is("revoked_at", null)
+      .order("id", { ascending: true })
+      .range(from, to) as PromiseLike<QueuePage<SharedShareRow>>);
+    if (shares.error) return { ledgers: [], partnerNames: [], ok: false };
+    const sourceOf = new Map<string, string>();
+    for (const share of shares.rows) {
+      if (share.check_id && share.source_tenant_id && !sourceOf.has(String(share.check_id))) sourceOf.set(String(share.check_id), String(share.source_tenant_id));
+    }
+    if (!sourceOf.size) return { ledgers: [], partnerNames: [], ok: !shares.incomplete };
+    if (typeof client.rpc !== "function") return { ledgers: [], partnerNames: [], ok: false };
+
+    const checks = await readInChunks<SharedCheckRow>([...sourceOf.keys()], (chunk) => client
+      .from("check_intake_items").select(OUTSTANDING_SHARED_CHECK_COLUMNS).in("id", chunk).not("claim_id", "is", null));
+    const byClaim = new Map<string, SharedCheckRow[]>();
+    const seen = new Set<string>();
+    for (const check of checks) {
+      const claimId = String(check?.claim_id || "");
+      if (!check?.id || !claimId || seen.has(String(check.id)) || check.tenant_id === tenantId || ownClaimIds.has(claimId)) continue;
+      seen.add(String(check.id));
+      byClaim.set(claimId, [...(byClaim.get(claimId) ?? []), check]);
+    }
+
+    const groups = [...byClaim.values()].map((group) => [...group].sort((a, b) =>
+      String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(b.id).localeCompare(String(a.id))));
+    const ledgers: OutstandingSharedLedgerInput[] = [];
+    let ok = !shares.incomplete;
+    for (let i = 0; i < groups.length; i += OUTSTANDING_CHUNK_CONCURRENCY) {
+      const replies = await Promise.all(groups.slice(i, i + OUTSTANDING_CHUNK_CONCURRENCY).map(async (group) => {
+        try {
+          const { data, error } = await client.rpc!(SHARED_CLAIM_LEDGER_RPC, { p_check_id: group[0].id });
+          return { group, reply: error ? undefined : (data as LedgerReply) };
+        } catch {
+          return { group, reply: undefined };
+        }
+      }));
+      for (const { group, reply } of replies) {
+        if (reply === undefined) { ok = false; continue; }
+        if (!reply?.claim) continue; // No longer visible or no longer linked: nothing to list.
+        ledgers.push({
+          sourceTenantId: sourceOf.get(String(group[0].id)) ?? null,
+          sharedChecks: group,
+          claim: reply.claim,
+          settlement: reply.settlement ?? null,
+          claimChecks: Array.isArray(reply.sibling_checks) ? reply.sibling_checks : [],
+        });
+      }
+    }
+
+    const sourceIds = [...new Set(ledgers.map((l) => l.sourceTenantId).filter(Boolean))] as string[];
+    let partnerNames: Array<{ id: string; name?: string | null }> = [];
+    try {
+      partnerNames = await readInChunks<{ id: string; name?: string | null }>(sourceIds, (chunk) => client.from("tenants_public").select("id, name").in("id", chunk));
+    } catch {
+      // Names only: the rows still list, under "Partner".
+    }
+    return { ledgers, partnerNames, ok };
+  } catch {
+    return { ledgers: [], partnerNames: [], ok: false };
   }
 }
 
@@ -99,19 +203,26 @@ export async function loadOutstandingClaims(
   if (checks.error) throw checks.error;
 
   const claimIds = [...new Set(checks.rows.map((check) => String(check.claim_id || "")).filter(Boolean))];
-  const [claims, settlements, partners] = await Promise.all([
+  const [claims, settlements, partners, sharedIn] = await Promise.all([
     readInChunks<OutstandingClaimInput>(claimIds, (chunk) => client.from("claims").select(OUTSTANDING_CLAIM_COLUMNS).in("id", chunk)),
     readInChunks<OutstandingSettlementInput>(claimIds, (chunk) => client.from("claim_settlements").select("*").in("claim_id", chunk)),
     loadPartnerShares(client, tenantId),
+    loadSharedInLedgers(client, tenantId, new Set(claimIds)),
   ]);
+  const ownRows = buildOutstandingClaimRows({
+    claims, settlements, checks: checks.rows, insuredNameFromPayeeLine: opts.insuredNameFromPayeeLine,
+    shares: partners.shares, partnerNames: partners.partnerNames,
+  });
+  const sharedRows = buildSharedOutstandingClaimRows({
+    ledgers: sharedIn.ledgers, partnerNames: sharedIn.partnerNames, insuredNameFromPayeeLine: opts.insuredNameFromPayeeLine,
+  });
   return {
-    rows: buildOutstandingClaimRows({
-      claims, settlements, checks: checks.rows, insuredNameFromPayeeLine: opts.insuredNameFromPayeeLine,
-      shares: partners.shares, partnerNames: partners.partnerNames,
-    }),
+    rows: [...ownRows, ...sharedRows].sort(outstandingRowOrder),
     incomplete: checks.incomplete,
     checkCount: checks.rows.length,
     claimCount: claimIds.length,
     partnersLoaded: partners.ok,
+    sharedClaimCount: sharedRows.length,
+    sharedLoaded: sharedIn.ok,
   };
 }
