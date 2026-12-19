@@ -199,7 +199,7 @@ test('order: no predecessor; one read-only checksops-only DEFINER function, noth
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, ABSENT_PRE, 'READ_PARTNER_PAYMENT_ACCOUNT']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* tooling built; staging and production pins pending \(`execute: false`\)\. Nothing applied or read\./);
+  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 95\); not applied anywhere\. The production pin is pending\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql203` \|/);
   assert.match(oneShot, /`sql199`, `sql200`, `sql201`, `sql202`, `sql203`\) \|/);
