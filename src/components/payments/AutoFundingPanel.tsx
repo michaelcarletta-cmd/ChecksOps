@@ -437,7 +437,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold">Pull early when a check is deposited</p>
+                <p className="text-sm font-semibold">Pull two business days after a check is deposited</p>
                 <Badge variant="outline" className="rounded-full text-[10px]">
                   {topup.early.enabled ? "On" : "Off"}
                 </Badge>
