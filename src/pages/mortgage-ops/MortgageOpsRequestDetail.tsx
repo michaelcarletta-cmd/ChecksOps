@@ -2046,7 +2046,7 @@ export function MortgageOpsRequestDetail({ requestId, open, onOpenChange, onActi
 
     {/* Signature field placer — same UX as Freedom CRM. */}
     <Dialog open={placerOpen} onOpenChange={(v) => { if (!sending) setPlacerOpen(v); }}>
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Place signature fields</DialogTitle>
           <DialogDescription>

@@ -380,7 +380,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           <div
             ref={containerRef}
             // Hidden, not removed, on the "place" step: the photo is not loaded and auto-detected again on Back.
-            className={`relative w-full overflow-auto bg-muted/30 rounded-md touch-none select-none ${guideMovable ? "max-h-[50vh]" : "max-h-[75vh]"} ${placingBox ? "hidden" : ""}`}
+            className={`relative w-full overflow-auto bg-muted/30 rounded-md touch-none select-none ${guideMovable ? "max-h-[50dvh]" : "max-h-[75dvh]"} ${placingBox ? "hidden" : ""}`}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}

@@ -653,7 +653,7 @@ export function LossDraftDocsManager({
               print as underlines on the generated PDF.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto">
+          <div className="grid grid-cols-2 gap-2 max-h-[60dvh] overflow-y-auto">
             <div className="col-span-2">
               <Label className="text-xs">Homeowner name *</Label>
               <Input value={templateForm.homeowner_name ?? ""} onChange={(e) => setTemplateForm({ ...templateForm, homeowner_name: e.target.value })} />

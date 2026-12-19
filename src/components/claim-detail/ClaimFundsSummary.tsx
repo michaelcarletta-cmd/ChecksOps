@@ -240,7 +240,7 @@ export function ClaimFundsSummary({ settlement, checks }: ClaimFundsSummaryProps
 
         {/* Summary row */}
         <div className="border-t pt-3">
-          <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="grid grid-cols-3 gap-3 text-center grid-cells-fit">
             <div>
               <p className="text-xs text-muted-foreground">Total Expected</p>
               <p className="text-base font-bold">${fmt(totalExpected)}</p>

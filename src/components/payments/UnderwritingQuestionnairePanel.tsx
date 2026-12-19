@@ -225,7 +225,7 @@ export function UnderwritingQuestionnairePanel({
 
           <div className="space-y-1.5">
             <Label className="text-xs">Share of your payment volume by customer type (whole %, totals 100)</Label>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-3 grid-cells-fit">
               {textField("businessSharePercent", "Businesses", "e.g. 80")}
               {textField("consumerSharePercent", "Consumers", "e.g. 20")}
               {textField("p2pSharePercent", "Person to person", "0")}

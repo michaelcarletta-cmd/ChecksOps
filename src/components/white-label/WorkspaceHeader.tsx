@@ -25,7 +25,7 @@ export function WorkspaceNav({ basePath }: { basePath: string }) {
   return (
     <nav
       aria-label="Workspace"
-      className="flex items-center gap-0.5 rounded-full border border-border/60 bg-muted/60 p-1"
+      className="flex min-w-0 items-center gap-0.5 rounded-full border border-border/60 bg-muted/60 p-1"
     >
       {WORKSPACE_NAV.map(({ to, label, Icon }) => {
         const href = `${basePath}/${to}`;
@@ -37,7 +37,7 @@ export function WorkspaceNav({ basePath }: { basePath: string }) {
             title={label}
             aria-label={label}
             aria-current={active ? "page" : undefined}
-            className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors lg:px-3 ${
+            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs sm:px-2.5 font-medium transition-colors lg:px-3 ${
               active
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground [@media(hover:hover)]:hover:bg-background/60 [@media(hover:hover)]:hover:text-foreground"
@@ -55,18 +55,19 @@ export function WorkspaceNav({ basePath }: { basePath: string }) {
 /**
  * The top bar of every workspace page: logo, workspace tabs, theme and sign out.
  * Shown on Checks, Cash Jobs, Wallet, Payments and Settings so every page can
- * reach the others.
+ * reach the others. It stays pinned to the top while the page scrolls (above page
+ * content, below dialogs), so switching pages never needs a scroll back up.
  */
 export function WorkspaceHeader({ basePath, onSignOut }: { basePath: string; onSignOut: () => void }) {
   const { tenant } = useTenant();
   const { user } = useAuth();
   return (
-    <header className="h-14 border-b border-border/40 bg-background/95 backdrop-blur flex items-center px-3 md:px-5 sticky top-0 z-10">
-      <div className="flex items-center gap-2 md:gap-3 min-w-0">
+    <header className="h-14 border-b border-border/40 bg-background/95 backdrop-blur flex items-center px-3 md:px-5 sticky top-0 z-40">
+      <div className="flex flex-1 items-center gap-2 md:gap-3 min-w-0 overflow-hidden">
         <TenantLogo
           src={tenant?.logo_url}
           alt={tenant?.name || "Tenant logo"}
-          className="h-7 md:h-8 object-contain flex-shrink-0"
+          className="h-7 md:h-8 w-auto max-w-full sm:max-w-[200px] object-contain object-left min-w-0"
           fallback={(
             <div className="min-w-0">
               <span className="text-sm font-semibold truncate block">{tenant?.name || "Check Center"}</span>
@@ -89,13 +90,13 @@ export function WorkspaceHeader({ basePath, onSignOut }: { basePath: string; onS
           )}
         </div>
       </div>
-      <div className="ml-auto flex items-center gap-1 md:gap-2 flex-shrink-0">
+      <div className="ml-2 flex items-center gap-1 md:gap-2 flex-shrink-0">
         <span className="text-[11px] text-muted-foreground hidden xl:block truncate max-w-[180px]">
           {user?.email}
         </span>
         {tenant && <WorkspaceNav basePath={basePath} />}
         <ThemeToggle />
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onSignOut} title="Sign Out">
+        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onSignOut} title="Sign Out">
           <LogOut className="h-4 w-4" />
         </Button>
       </div>

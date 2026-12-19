@@ -149,27 +149,27 @@ export function WhiteLabelSettings() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="h-14 border-b border-border/70 bg-background/95 backdrop-blur flex items-center px-4 sticky top-0 z-10">
-        <div className="flex items-center gap-3">
+      <header className="h-14 border-b border-border/70 bg-background/95 backdrop-blur flex items-center px-3 md:px-4 sticky top-0 z-40">
+        <div className="flex flex-1 items-center gap-3 min-w-0 overflow-hidden">
           {tenant?.logo_url ? (
-            <img src={tenant.logo_url} alt={tenant.name} className="h-8 object-contain" />
+            <img src={tenant.logo_url} alt={tenant.name} className="h-7 md:h-8 w-auto max-w-full sm:max-w-[200px] object-contain object-left min-w-0" />
           ) : (
-            <span className="text-sm font-medium">{tenant?.name || "Settings"}</span>
+            <span className="text-sm font-medium truncate">{tenant?.name || "Settings"}</span>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-1 md:gap-2">
+        <div className="ml-2 flex shrink-0 items-center gap-1 md:gap-2">
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="ghost" size="icon" title="ChecksOps Guide" aria-label="Open ChecksOps Guide">
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="ChecksOps Guide" aria-label="Open ChecksOps Guide">
                 <HelpCircle className="h-4 w-4" />
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+            <DialogContent className="max-w-3xl max-h-[85dvh] overflow-y-auto">
               <CheckCenterHelpPanel />
             </DialogContent>
           </Dialog>
           {tenant && <WorkspaceNav basePath={tenantBase} />}
-          <Button variant="ghost" size="icon" onClick={() => supabase.auth.signOut()} title="Sign Out">
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => supabase.auth.signOut()} title="Sign Out">
             <LogOut className="h-4 w-4" />
           </Button>
         </div>
