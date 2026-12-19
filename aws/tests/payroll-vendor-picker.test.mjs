@@ -221,7 +221,7 @@ test('a "Pay a: Stakeholder / Vendor" choice is shown above the Payee picker, wi
   assert.ok(kind, 'the Stakeholder / Vendor choice is visible without opening the picker');
   assert.equal(kind.getAttribute('role'), 'radiogroup');
   const vendor = document.querySelector('[data-testid="payroll-payee-kind-vendor"]');
-  assert.match(vendor.textContent, /^Vendor \(1\)ChecksOps wallet$/);
+  assert.match(vendor.textContent, /^Vendor \(1\)ChecksOps balance$/);
   assert.equal(document.querySelector('[data-testid="payroll-payee-kind-stakeholder"]').getAttribute('aria-checked'), 'true');
 });
 
@@ -233,7 +233,7 @@ test('with 12 stakeholders, choosing Vendor lists the vendor first, under "Vendo
   assert.match(ui.payeeTrigger().textContent, /Choose a vendor/);
   const listbox = await ui.openPicker();
   assert.ok(listbox, 'the vendor picker opens');
-  assert.match(listbox.textContent, /Vendors \(ChecksOps wallet\)/);
+  assert.match(listbox.textContent, /Vendors \(ChecksOps balance\)/);
   assert.deepEqual(ui.options(), ['Acme Roofing Supply · Vendor'], 'only vendors, the vendor is the first option');
 });
 
@@ -253,7 +253,7 @@ test('paying a vendor from payroll: wallet note, confirm screen, one send with v
   await ui.openPicker();
   await ui.choose('Acme Roofing Supply');
   assert.match(ui.payeeTrigger().textContent, /Acme Roofing Supply/);
-  assert.match(document.body.textContent, /Vendors are paid to their ChecksOps wallet only\. The normal send fee applies\./);
+  assert.match(document.body.textContent, /Vendors are paid to their ChecksOps balance only\. The normal send fee applies\./);
 
   const amount = document.querySelector('[role="dialog"] input[type="number"]');
   const setValue = Object.getOwnPropertyDescriptor(ui.m.dom.window.HTMLInputElement.prototype, 'value').set;
@@ -264,7 +264,7 @@ test('paying a vendor from payroll: wallet note, confirm screen, one send with v
   const button = (label) => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.trim().startsWith(label));
   assert.equal(button('Continue').disabled, false);
   await ui.click(button('Continue'));
-  assert.match(document.body.textContent, /Vendor · ChecksOps wallet/);
+  assert.match(document.body.textContent, /Vendor · ChecksOps balance/);
   await ui.click(button('Yes, send'));
   assert.equal(ui.state.sends.length, 1);
   assert.equal(ui.state.sends[0].vendorTenantId, VENDOR.vendor_tenant_id);
@@ -280,8 +280,8 @@ test('switching back to Stakeholder clears a chosen vendor', async (t) => {
   await ui.openPicker();
   await ui.choose('Acme Roofing Supply');
   await ui.click(document.querySelector('[data-testid="payroll-payee-kind-stakeholder"]'));
-  assert.match(ui.payeeTrigger().textContent, /Choose a stakeholder/);
-  assert.doesNotMatch(document.body.textContent, /Vendors are paid to their ChecksOps wallet only/);
+  assert.match(ui.payeeTrigger().textContent, /Choose a payee/);
+  assert.doesNotMatch(document.body.textContent, /Vendors are paid to their ChecksOps balance only/);
 });
 
 test('no vendors: the Vendor choice says where to add one', async (t) => {
@@ -290,7 +290,7 @@ test('no vendors: the Vendor choice says where to add one', async (t) => {
   await empty.openDialog();
   await empty.click(document.querySelector('[data-testid="payroll-payee-kind-vendor"]'));
   assert.match(empty.payeeTrigger().textContent, /No vendors yet/);
-  assert.match(document.body.textContent, /Add a vendor by its Partner Code in Settings → Bank Account\/Stakeholders → Vendors\./);
+  assert.match(document.body.textContent, /Add a vendor by its Partner Code in Settings → Bank Account\/Payees → Vendors\./);
 });
 
 test('a failed vendor read is shown in the Vendor list', async (t) => {
@@ -313,5 +313,5 @@ test('why vendors were out of sight: the Payee list is capped at 300px and Radix
   assert.match(listbox.textContent, /\[data-radix-select-viewport\]\{scrollbar-width:none/);
   // So the stakeholder list holds stakeholders only; vendors have their own list (above).
   assert.equal(ui.options().length, 12);
-  assert.doesNotMatch(listbox.textContent, /Vendors \(ChecksOps wallet\)|Acme Roofing Supply/);
+  assert.doesNotMatch(listbox.textContent, /Vendors \(ChecksOps balance\)|Acme Roofing Supply/);
 });

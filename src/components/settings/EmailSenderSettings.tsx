@@ -319,7 +319,7 @@ export function EmailSenderSettings({ showSendingDomain = true }: { showSendingD
     return (
       <Card>
         <CardContent className="py-6 text-sm text-muted-foreground">
-          Select a tenant to configure email branding.
+          Select a company to configure email branding.
         </CardContent>
       </Card>
     );
@@ -329,7 +329,7 @@ export function EmailSenderSettings({ showSendingDomain = true }: { showSendingD
     <div className="space-y-6">
       <SettingsHero
         title="Email Branding"
-        description="Send branded ChecksOps application emails from a verified tenant subdomain."
+        description="Send branded ChecksOps application emails from a verified company subdomain."
         badge="Communication"
         icon={<Mail className="h-4 w-4 text-primary" />}
       />
@@ -344,7 +344,7 @@ export function EmailSenderSettings({ showSendingDomain = true }: { showSendingD
             {logoUrl ? (
               <img src={logoUrl} alt={`${tenantName} logo`} className="h-10 max-w-[180px] object-contain" />
             ) : (
-              <div className="text-xs text-muted-foreground">No tenant logo yet — ChecksOps logo is used in mail.</div>
+              <div className="text-xs text-muted-foreground">No company logo yet — ChecksOps logo is used in mail.</div>
             )}
             <div className="flex items-center gap-2 text-sm">
               <input
@@ -406,7 +406,7 @@ export function EmailSenderSettings({ showSendingDomain = true }: { showSendingD
           </div>
           {!canConfigure && (
             <p className="text-xs text-muted-foreground">
-              You can view branding. Only tenant administrators or platform administrators can change the sending domain.
+              You can view branding. Only company administrators or ChecksOps administrators can change the sending domain.
             </p>
           )}
         </SectionCard>

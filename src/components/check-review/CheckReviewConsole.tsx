@@ -1441,7 +1441,7 @@ export function ReviewDecisionPanel({
         <Separator />
 
         {/* Owner 2026-12-15: stakeholders and their shares moved to the Claim Ledger (Settlement tab). */}
-        <p className="text-xs text-muted-foreground">Stakeholders are in the Claim Ledger, on the Settlement tab.</p>
+        <p className="text-xs text-muted-foreground">Payees are in the Claim Ledger, on the Settlement tab.</p>
 
         <Separator />
 

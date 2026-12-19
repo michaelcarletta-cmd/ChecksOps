@@ -1083,7 +1083,7 @@ function MoneySummaryPanel({
               <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={submitting}>Cancel</Button>
             </div>
             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3" /> Your bank numbers go straight to our payment provider and are never stored here.
+              <ShieldCheck className="h-3 w-3" /> Your bank numbers go straight to our payment service and are never stored here.
             </p>
           </div>
         )}

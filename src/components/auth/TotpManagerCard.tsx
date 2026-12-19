@@ -298,8 +298,8 @@ export function TotpManagerCard() {
           </Badge>
         </CardTitle>
         <CardDescription>
-          An authenticator app code is required before approving deposits, sending disbursements,
-          funding a wallet or changing bank details — no matter how you signed in.
+          An authenticator app code is required before approving deposits, sending payments,
+          adding money to your ChecksOps balance or changing bank details — no matter how you signed in.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

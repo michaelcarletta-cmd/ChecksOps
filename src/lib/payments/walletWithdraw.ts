@@ -168,7 +168,7 @@ export function maskedBankLabel(
 
 /** Same-day ACH, before the server's answer: the rule, not a date the browser guessed. */
 export const SAME_DAY_RULE_TEXT =
-  "Same-day ACH. Sent before 4:45 PM Eastern on a banking day, it arrives that day. After the cutoff, on a weekend or on a Federal Reserve holiday, it arrives the next banking day. ChecksOps confirms the date when you send.";
+  "Same-day bank transfer. Sent before 4:45 PM Eastern on a banking day, it arrives that day. After the cutoff, on a weekend or on a Federal Reserve holiday, it arrives the next banking day. ChecksOps confirms the date when you send.";
 
 const formatArrivalDate = (date: string) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
@@ -221,7 +221,7 @@ export const WITHDRAW_ERROR_MESSAGES: Record<string, string> = {
   production_execution_blocked: "Transfers to your bank are not available yet. Nothing was sent.",
   // Wallet state.
   wallet_not_ready: "Your balance account is not ready yet. Nothing was sent.",
-  wallet_mismatch: "The recorded Moov wallet was not returned by Moov. Nothing was sent.",
+  wallet_mismatch: "Our payment service did not return your ChecksOps balance account. Nothing was sent.",
   // Idempotency and the provider's outcome.
   idempotency_key_reused: "That request was already used for a different payment.",
   provider_transfer_refused: "Moov declined this transfer to your bank. Nothing was sent.",

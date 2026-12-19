@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 const METHOD_TYPES = [
   { value: "card", label: "Credit/Debit Card" },
-  { value: "ach", label: "ACH Transfer" },
+  { value: "ach", label: "Bank transfer (1–3 days)" },
   { value: "zelle", label: "Zelle" },
   { value: "venmo", label: "Venmo" },
   { value: "check", label: "Check" },

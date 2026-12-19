@@ -57,7 +57,7 @@ export function MarkCheckReturnedDialog({
       toast({
         title: "Return recorded",
         description: exposure
-          ? "This check was already disbursed — a clawback alert was raised in Reconciliation."
+          ? "Payments were already sent from this check — a clawback alert was raised in Reconciliation."
           : "The check moved to Returned and a reconciliation alert was raised.",
         variant: exposure ? "destructive" : undefined,
       });

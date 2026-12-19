@@ -96,7 +96,7 @@ export function CompanyBrandingSettings() {
       return;
     }
     if (!tenantId) {
-      toast({ title: "Upload failed", description: "No tenant is available to store this letterhead.", variant: "destructive" });
+      toast({ title: "Upload failed", description: "No company is available to store this letterhead.", variant: "destructive" });
       return;
     }
 
@@ -136,7 +136,7 @@ export function CompanyBrandingSettings() {
       return;
     }
     if (!tenantId) {
-      toast({ title: "Upload failed", description: "No tenant is available to store this logo.", variant: "destructive" });
+      toast({ title: "Upload failed", description: "No company is available to store this logo.", variant: "destructive" });
       return;
     }
 

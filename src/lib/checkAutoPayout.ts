@@ -15,15 +15,15 @@ export const CHECK_AUTO_PAYOUT_FUNCTION = "check-auto-payout";
 /** The two-factor step-up action the server records before automatic payout can be turned on. */
 export const CHECK_AUTO_PAYOUT_TOTP_ACTION = "payout.auto_arm";
 
-export const CHECK_AUTO_PAYOUT_TITLE = "Automatic payout";
+export const CHECK_AUTO_PAYOUT_TITLE = "Automatic payment";
 export const CHECK_AUTO_PAYOUT_DESCRIPTION =
-  "When this is on, each stakeholder is paid their share as soon as the deposit clears. You can turn it off any time before then.";
+  "When this is on, each payee is paid their share as soon as the deposit clears. You can turn it off any time before then.";
 /** The label of the On/Off switch. */
-export const CHECK_AUTO_PAYOUT_SWITCH_LABEL = "Pay stakeholders automatically after the check clears";
+export const CHECK_AUTO_PAYOUT_SWITCH_LABEL = "Pay payees automatically after the check clears";
 /** What a payout costs: one line, the same wording as a payment sent by hand. */
-export const CHECK_AUTO_PAYOUT_FEE_LINE = "$0.75 Disbursement per payout.";
+export const CHECK_AUTO_PAYOUT_FEE_LINE = "$0.75 per payment.";
 /** The status line while it is off (checkAutoPayoutStatusLine says where it stands once it is on). */
-export const CHECK_AUTO_PAYOUT_OFF_LINE = "Off. Stakeholders are not paid automatically.";
+export const CHECK_AUTO_PAYOUT_OFF_LINE = "Off. Payees are not paid automatically.";
 
 /** The query key of one check's automatic payout: a changed share or stakeholder invalidates it. */
 export const checkAutoPayoutQueryKey = (checkId: string) => ["check-auto-payout", checkId] as const;
@@ -98,13 +98,13 @@ const MESSAGES: Record<string, string> = {
   check_not_found: "We could not find this check. Try again.",
   missing_check: "We could not find this check. Try again.",
   invalid_request: "That did not save. Try again.",
-  already_processed: "Automatic payout has already run for this check. It runs once per check.",
-  in_progress: "The payout is being sent right now, so it cannot be turned off.",
+  already_processed: "Automatic payment has already run for this check. It runs once per check.",
+  in_progress: "The payment is being sent right now, so it cannot be turned off.",
   check_not_payable: "This check cannot be paid out automatically. It was returned or already paid out.",
   prior_payout: "A payment was already sent from this check, so it cannot be paid out automatically.",
   check_amount_missing: "Enter the check amount first, then turn this on.",
-  no_stakeholders: "Add the stakeholders first, then turn this on.",
-  no_shares: "Set each stakeholder's share first, then turn this on.",
+  no_stakeholders: "Add the payees first, then turn this on.",
+  no_shares: "Set each payee's share first, then turn this on.",
   over_allocated: "The shares add up to more than the check. Lower them, then turn this on.",
   check_auto_payout_not_ready: "This is not ready yet. Nothing changed.",
   check_auto_payout_not_applied: "That did not save. Try again.",
@@ -215,15 +215,15 @@ export function checkAutoPayoutStatusLine(payout: CheckAutoPayout | null | undef
       }
       return payout.snapshot
         ? `On. ${checkAutoPayoutDollars(payout.snapshot.total_cents)} will be paid when the deposit clears.`
-        : "On. Stakeholders will be paid when the deposit clears.";
+        : "On. Payees will be paid when the deposit clears.";
     case "claimed":
-      return "The payout is being sent now.";
+      return "The payment is being sent now.";
     case "paid":
-      return "Every stakeholder was paid.";
+      return "Every payee was paid.";
     case "partial":
-      return "Some stakeholders were paid, but not all. Check the payments on this check.";
+      return "Some payees were paid, but not all. Check the payments on this check.";
     case "failed":
-      return "The automatic payout did not go through. Send the payments yourself.";
+      return "The automatic payment did not go through. Send the payments yourself.";
     case "over_allocated":
       return "Stopped: the shares add up to more than the check. Lower them, then turn this on again.";
     case "stale":

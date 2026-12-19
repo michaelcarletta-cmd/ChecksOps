@@ -80,7 +80,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
     () => payees.find((p) => p.id === stakeholderId && isPayableStakeholder(p)),
     [payees, stakeholderId],
   );
-  // A vendor payee (Settings → Bank Account/Stakeholders → Vendors) is an allowed single recipient,
+  // A vendor payee (Settings → Bank Account/Payees → Vendors) is an allowed single recipient,
   // paid to its ChecksOps wallet only. Its select value is "vendor:<vendor_tenant_id>".
   const {
     data: vendorPayees = [],
@@ -209,8 +209,8 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
           <DialogDescription>
             {step === "form"
               ? SHOW_VENDOR_PAYMENTS
-                ? "Send a payment to any verified stakeholder, or to one of your vendors' ChecksOps wallet — not tied to a specific claim check."
-                : "Send an ACH payment to any verified stakeholder — not tied to a specific claim check."
+                ? "Send a payment to any verified payee, or to one of your vendors' ChecksOps balance — not tied to a specific claim check."
+                : "Send a bank transfer to any verified payee — not tied to a specific claim check."
               : "Review the details below. This will move funds immediately."}
           </DialogDescription>
         </DialogHeader>
@@ -222,8 +222,8 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
               {SHOW_VENDOR_PAYMENTS && (
                 <div role="radiogroup" aria-label="Pay a" className="grid grid-cols-2 gap-2" data-testid="payroll-payee-kind">
                   {([
-                    { choice: "stakeholder" as PayeeKind, label: "Stakeholder", hint: "ACH to their bank" },
-                    { choice: "vendor" as PayeeKind, label: "Vendor", hint: "ChecksOps wallet" },
+                    { choice: "stakeholder" as PayeeKind, label: "Payee", hint: "Bank transfer to their bank" },
+                    { choice: "vendor" as PayeeKind, label: "Vendor", hint: "ChecksOps balance" },
                   ]).map(({ choice, label, hint }) => {
                     const checked = payeeKind === choice;
                     return (
@@ -255,7 +255,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectLabel className="text-xs">Vendors (ChecksOps wallet)</SelectLabel>
+                      <SelectLabel className="text-xs">Vendors (ChecksOps balance)</SelectLabel>
                       {vendorPayees.map((v) => (
                         <SelectItem key={v.vendor_tenant_id} value={vendorRecipientKey(v.vendor_tenant_id)} disabled={!v.vendor_active}>
                           {vendorPayeeName(v)}
@@ -268,7 +268,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
               ) : (
                 <Select value={stakeholderId} onValueChange={setStakeholderId} disabled={isLoading}>
                   <SelectTrigger>
-                    <SelectValue placeholder={isLoading ? "Loading..." : payees.length ? "Choose a stakeholder" : "No active stakeholders"} />
+                    <SelectValue placeholder={isLoading ? "Loading..." : payees.length ? "Choose a payee" : "No active payees"} />
                   </SelectTrigger>
                   <SelectContent>
                     {payees.map((p) => {
@@ -301,7 +301,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
                 <Alert variant="default" className="mt-2">
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription className="text-xs">
-                    No vendors yet. Add a vendor by its Partner Code in <strong>Settings → Bank Account/Stakeholders → Vendors</strong>.
+                    No vendors yet. Add a vendor by its Partner Code in <strong>Settings → Bank Account/Payees → Vendors</strong>.
                   </AlertDescription>
                 </Alert>
               )}
@@ -309,7 +309,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
                 <Alert variant="default" className="mt-2">
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription className="text-xs">
-                    No active stakeholders. Add a stakeholder in <strong>Settings</strong> and complete the bank-link before running payroll.
+                    No active payees. Add a payee in <strong>Settings</strong> and complete the bank-link before running payroll.
                   </AlertDescription>
                 </Alert>
               )}
@@ -317,7 +317,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
                 <Alert variant="default" className="mt-2">
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription className="text-xs">
-                    None of your active stakeholders has finished bank setup yet. They can be paid once setup is verified.
+                    None of your active payees has finished bank setup yet. They can be paid once setup is verified.
                   </AlertDescription>
                 </Alert>
               )}
@@ -379,7 +379,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
           <div className="space-y-3">
             <div className="rounded-md border border-border p-3 space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Payee</span><span className="font-medium">{payeeName}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Account</span><span>{selectedVendor ? "Vendor · ChecksOps wallet" : (selected?.custname ?? "—")}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Account</span><span>{selectedVendor ? "Vendor · ChecksOps balance" : (selected?.custname ?? "—")}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-medium">${amount.toFixed(2)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Speed</span><span>{SPEED_LABELS[speed]} (fee ${fee.toFixed(2)})</span></div>
               <div className="flex justify-between border-t border-border pt-2"><span>Total debit</span><span className="font-semibold">${total.toFixed(2)}</span></div>

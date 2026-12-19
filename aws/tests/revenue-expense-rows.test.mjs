@@ -83,7 +83,7 @@ test('display fields: payee, memo, check number or type, status', () => {
   const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
   assert.deepEqual(
     [byKey['split-s1'].title, byKey['split-s1'].subtitle, byKey['split-s1'].reference, byKey['split-s1'].status],
-    ['Roofer Co', 'Disbursement · ACH', 'Ck #55501', 'Settled'],
+    ['Roofer Co', 'Payment · Bank transfer', 'Ck #55501', 'Settled'],
   );
   assert.deepEqual(
     [byKey['split-s2'].title, byKey['split-s2'].reference],
@@ -95,7 +95,7 @@ test('display fields: payee, memo, check number or type, status', () => {
   );
   assert.equal(byKey['payroll-fee-r1'], undefined);
   assert.equal(splitMethodLabel('external_check'), 'External check');
-  assert.equal(splitMethodLabel(null), 'Disbursement');
+  assert.equal(splitMethodLabel(null), 'Payment');
 });
 
 test('a non-settled split never becomes a row, so the list cannot exceed the card', () => {

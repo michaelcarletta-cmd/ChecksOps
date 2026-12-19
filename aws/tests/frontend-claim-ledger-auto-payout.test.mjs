@@ -65,7 +65,7 @@ test('placement: stakeholders and the automatic payout card are in the Claim Led
   assert.equal(settlement.split('<CheckAutoPayoutCard').length, 2, 'rendered once');
   // Review keeps a one-line pointer, and no stakeholder list or payout switch of its own.
   assert.doesNotMatch(review, /CheckStakeholdersManager|StakeholderFeeEditor|CheckAutoPayout/);
-  assert.match(review, />Stakeholders are in the Claim Ledger, on the Settlement tab\.<\/p>/);
+  assert.match(review, />Payees are in the Claim Ledger, on the Settlement tab\.<\/p>/);
   // The tab that shows them is the review panel's Settlement tab.
   assert.match(commandCenter, /<TabsContent value="settlement"[^>]*>\s*<ReviewSettlementTab checkId=\{reviewCheckId\} \/>/);
 });
@@ -85,28 +85,28 @@ test('a share is a percent of the check or a flat amount, in the Claim Ledger as
 });
 
 test('copy: plain words, one "$0.75 Disbursement" per payout, and no Same Day or Next Day anywhere', () => {
-  assert.equal(CHECK_AUTO_PAYOUT_TITLE, 'Automatic payout');
-  assert.equal(CHECK_AUTO_PAYOUT_SWITCH_LABEL, 'Pay stakeholders automatically after the check clears');
-  assert.equal(CHECK_AUTO_PAYOUT_FEE_LINE, '$0.75 Disbursement per payout.');
-  assert.equal(CHECK_AUTO_PAYOUT_OFF_LINE, 'Off. Stakeholders are not paid automatically.');
+  assert.equal(CHECK_AUTO_PAYOUT_TITLE, 'Automatic payment');
+  assert.equal(CHECK_AUTO_PAYOUT_SWITCH_LABEL, 'Pay payees automatically after the check clears');
+  assert.equal(CHECK_AUTO_PAYOUT_FEE_LINE, '$0.75 per payment.');
+  assert.equal(CHECK_AUTO_PAYOUT_OFF_LINE, 'Off. Payees are not paid automatically.');
   assert.match(card, /\{CHECK_AUTO_PAYOUT_TITLE\}/);
   assert.match(card, /\{CHECK_AUTO_PAYOUT_DESCRIPTION\}/);
   assert.match(card, /\{CHECK_AUTO_PAYOUT_SWITCH_LABEL\}/);
   assert.match(card, /\{CHECK_AUTO_PAYOUT_FEE_LINE\}/);
   assert.match(card, /checkAutoPayoutStatusLine\(data\) \?\? CHECK_AUTO_PAYOUT_OFF_LINE/);
   const shown = [
-    'Turn off automatic payout?',
+    'Turn off automatic payment?',
     'Keep it on',
     'Turn off',
     'Turn on again',
     'Try again',
-    'Automatic payout is on',
-    'Automatic payout is off',
+    'Automatic payment is on',
+    'Automatic payment is off',
     'Could not turn this on',
     'Could not turn this off',
     'To turn this on, we will ask for the code from your authenticator app.',
     'You can still deposit this check.',
-    'No stakeholders on this check yet.',
+    'No payees on this check yet.',
   ];
   for (const text of shown) assert.ok(card.includes(text), text);
   const words = [
@@ -130,11 +130,11 @@ test('a status line in plain words for every status the server names', () => {
     assert.ok(lines[status].endsWith('.'), status);
   }
   assert.equal(new Set(Object.values(lines)).size, 8, 'each status reads differently');
-  assert.equal(lines.off, 'Off. Stakeholders are not paid automatically.');
+  assert.equal(lines.off, 'Off. Payees are not paid automatically.');
   assert.equal(lines.armed, 'On. $350.00 will be paid when the deposit clears.');
-  assert.equal(lines.claimed, 'The payout is being sent now.');
-  assert.equal(lines.paid, 'Every stakeholder was paid.');
-  assert.match(lines.partial, /^Some stakeholders were paid, but not all\./);
+  assert.equal(lines.claimed, 'The payment is being sent now.');
+  assert.equal(lines.paid, 'Every payee was paid.');
+  assert.match(lines.partial, /^Some payees were paid, but not all\./);
   assert.match(lines.failed, /did not go through/);
   assert.match(lines.stale, /^Stopped: the shares or the check amount changed after this was turned on\. Turn it on again/);
   assert.match(lines.over_allocated, /^Stopped: the shares add up to more than the check\./);
@@ -305,11 +305,11 @@ test('shares above the check: exactly at the check is fine, one cent over is not
 test('before a deposit: a warning that still lets the deposit go, at every place a deposit starts', () => {
   assert.equal(
     sharesOverCheckDepositMessage(1, 1),
-    'The stakeholder shares on this check add up to more than the check. You can still deposit. Automatic payout will not pay this check until the shares are fixed.\n\nDeposit anyway?',
+    'The payee shares on this check add up to more than the check. You can still deposit. Automatic payment will not pay this check until the shares are fixed.\n\nDeposit anyway?',
   );
   assert.equal(
     sharesOverCheckDepositMessage(2, 5),
-    'The stakeholder shares add up to more than the check on 2 of these 5 checks. You can still deposit. Automatic payout will not pay those checks until the shares are fixed.\n\nDeposit anyway?',
+    'The payee shares add up to more than the check on 2 of these 5 checks. You can still deposit. Automatic payment will not pay those checks until the shares are fixed.\n\nDeposit anyway?',
   );
   // The reads never stop a deposit: unreadable shares mean no warning.
   assert.match(warning, /if \(checks\.error \|\| shares\.error\) return \[\];/);

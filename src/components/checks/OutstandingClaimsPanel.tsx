@@ -174,7 +174,7 @@ export default function OutstandingClaimsPanel({
         <p className="text-xs text-muted-foreground">
           Claims with a balance above $0: expected (full RCV, less non-recoverable depreciation, plus any expected supplement
           {showDeductible ? "" : ", less the deductible"}) minus the checks received.
-          A claim stays here until its balance is $0, even after its check is disbursed.
+          A claim stays here until its balance is $0, even after its check is paid out.
         </p>
       </CardHeader>
       <CardContent className="p-0">

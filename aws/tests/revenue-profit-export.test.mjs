@@ -153,13 +153,13 @@ const totalOf = (table, label) => table.totals.find((row) => String(row[0]).star
 
 test('the report is six tables in order, each titled with the company, the report and the as-of date', () => {
   const tables = revenueProfitTables(reportInput(DATA));
-  assert.deepEqual(REVENUE_PROFIT_SECTIONS, ['Summary', 'Revenue Sources', 'Disbursements', 'Payroll', 'Usage Fees', 'Profit by File']);
+  assert.deepEqual(REVENUE_PROFIT_SECTIONS, ['Summary', 'Revenue Sources', 'Payments', 'Payroll', 'Usage Fees', 'Profit by File']);
   assert.deepEqual(tables.map((t) => t.sheetName), [...REVENUE_PROFIT_SECTIONS]);
   assert.equal(REVENUE_PROFIT_REPORT_TITLE, 'Revenue & Profit');
   assert.deepEqual(tables.map((t) => t.title), [
     'Freedom Adjustment – Revenue & Profit – Summary',
     'Freedom Adjustment – Revenue & Profit – Revenue Sources',
-    'Freedom Adjustment – Revenue & Profit – Disbursements',
+    'Freedom Adjustment – Revenue & Profit – Payments',
     'Freedom Adjustment – Revenue & Profit – Payroll',
     'Freedom Adjustment – Revenue & Profit – Usage Fees',
     'Freedom Adjustment – Revenue & Profit – Profit by claim check file',
@@ -186,7 +186,7 @@ test('Summary: the parts of both tiles, and totals equal to the tile formulas in
     ['Total Received (Revenue)', 'Deposited checks'],
     ['Total Received (Revenue)', 'Paid invoices'],
     ['Total Received (Revenue)', 'Partner payments'],
-    ['Total Paid (Expenses)', 'Settled disbursements'],
+    ['Total Paid (Expenses)', 'Settled check payments'],
     ['Total Paid (Expenses)', 'Payments sent (2)'],
     ['Total Paid (Expenses)', 'Payroll'],
     ['Total Paid (Expenses)', 'Usage fees (2)'],
@@ -240,9 +240,9 @@ test('Revenue Sources, Disbursements, Payroll and Usage Fees: the rows shown, su
   ]);
   const paid = sections.disbursements.rows[0];
   assert.deepEqual(disbursements.rows[0], [day(paid.at), paid.title, paid.subtitle ?? '', paid.reference, paid.amount, paid.status]);
-  assert.deepEqual(disbursements.totals.map((r) => r[0]), ['Disbursements subtotal (6 payments)']);
+  assert.deepEqual(disbursements.totals.map((r) => r[0]), ['Payments subtotal (6 payments)']);
   assert.deepEqual(payroll.totals.map((r) => r[0]), ['Payroll subtotal (2 payments)']);
-  assert.deepEqual(usageFees.totals.map((r) => r[0]), ['Usage fees subtotal (2 lines)', 'Total Paid (Disbursements + Payroll + Usage Fees)']);
+  assert.deepEqual(usageFees.totals.map((r) => r[0]), ['Usage fees subtotal (2 lines)', 'Total Paid (Payments + Payroll + Usage Fees)']);
   assert.equal(cents(disbursements.totals[0][4]), sumCol(disbursements, 4));
   assert.equal(cents(disbursements.totals[0][4]), sections.disbursements.totalCents);
   assert.equal(cents(payroll.totals[0][4]), sumCol(payroll, 4));
@@ -255,7 +255,7 @@ test('Revenue Sources, Disbursements, Payroll and Usage Fees: the rows shown, su
   assert.equal(usageFees.totals[1][4], summary.totals[1][2]);
   // One payment reads "1 payment".
   const one = revenueProfitTables(reportInput({ ...EMPTY, splits: [split('s1', 10, null)] }));
-  assert.equal(one[2].totals[0][0], 'Disbursements subtotal (1 payment)');
+  assert.equal(one[2].totals[0][0], 'Payments subtotal (1 payment)');
   assert.equal(one[1].totals[0][0], 'Total Received (0 items)');
 });
 
@@ -382,7 +382,7 @@ test('PDF: one document, the report header on every page, the sections in order 
   const n = pages(pdf);
   assert.equal((pdf.match(/\(Freedom Adjustment . Revenue & Profit\) Tj/g) || []).length, n, 'the report title on every page');
   assert.equal(count(pdf, 'As of 12/02/2026'), n, 'the as-of line on every page');
-  const headings = ['Summary', 'Revenue Sources', 'Disbursements', 'Payroll', 'Usage Fees', 'Profit by claim check file'];
+  const headings = ['Summary', 'Revenue Sources', 'Payments', 'Payroll', 'Usage Fees', 'Profit by claim check file'];
   // Each heading is printed after the one before it ("Payroll" is also an item of the Summary).
   let from = 0;
   for (const heading of headings) {
@@ -390,9 +390,9 @@ test('PDF: one document, the report header on every page, the sections in order 
     assert.ok(found > from, `${heading} follows the section before it`);
     from = found;
   }
-  assert.ok(at(pdf, 'Disbursements') < pdf.lastIndexOf('(Payroll) Tj'));
-  for (const text of ['Total Received \\(Revenue\\)', 'Deposited checks', 'Payments sent \\(2\\)', 'Net Profit', 'Margin', 'Disbursements subtotal \\(6 payments\\)',
-    'Payroll subtotal \\(2 payments\\)', 'Usage fees subtotal \\(2 lines\\)', 'Total Paid \\(Disbursements + Payroll + Usage Fees\\)', 'CLM-100', 'CLM-200', '$13,000.30', '-$150.25', 'Paid Out', 'Check / Invoice #']) {
+  assert.ok(at(pdf, 'Payments') < pdf.lastIndexOf('(Payroll) Tj'));
+  for (const text of ['Total Received \\(Revenue\\)', 'Deposited checks', 'Payments sent \\(2\\)', 'Net Profit', 'Margin', 'Payments subtotal \\(6 payments\\)',
+    'Payroll subtotal \\(2 payments\\)', 'Usage fees subtotal \\(2 lines\\)', 'Total Paid \\(Payments + Payroll + Usage Fees\\)', 'CLM-100', 'CLM-200', '$13,000.30', '-$150.25', 'Paid Out', 'Check / Invoice #']) {
     assert.ok(pdf.includes(text), text);
   }
   const tile = tiles(DATA);
@@ -409,7 +409,7 @@ test('PDF: one document, the report header on every page, the sections in order 
   assert.ok(count(long, 'Profit by claim check file (continued)') >= 3);
   assert.equal(count(long, 'Revenue Sources'), 1);
   assert.equal(count(long, 'Date Received'), 1 + count(long, 'Revenue Sources (continued)'), 'the column header with every heading');
-  assert.equal(count(long, 'Total Paid (Disbursements + Payroll + Usage Fees)'), 1);
+  assert.equal(count(long, 'Total Paid (Payments + Payroll + Usage Fees)'), 1);
   assert.ok(long.lastIndexOf('Page 1)') < long.lastIndexOf(`Page ${ln})`));
   // No data: a valid PDF that says so in each section.
   const empty = pdfText(reportTablesPdf(revenueProfitTables(reportInput(EMPTY)), { title: 'Revenue & Profit', subtitle: 'As of 12/02/2026' }));

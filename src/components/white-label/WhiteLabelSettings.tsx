@@ -202,7 +202,7 @@ export function WhiteLabelSettings() {
             <TabsTrigger value="usage" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Receipt className="h-3 w-3" />Usage</TabsTrigger>
             {canManageTenant && <TabsTrigger value="users" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Users className="h-3 w-3" />Users</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="partners" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Link2 className="h-3 w-3" />Partners</TabsTrigger>}
-            {canManageTenant && <TabsTrigger value="banking" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Banknote className="h-3 w-3" />Bank Account/Stakeholders</TabsTrigger>}
+            {canManageTenant && <TabsTrigger value="banking" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Banknote className="h-3 w-3" />Bank Account/Payees</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="branding" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Palette className="h-3 w-3" />Branding</TabsTrigger>}
             <TabsTrigger value="referrals" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Gift className="h-3 w-3" />Referrals</TabsTrigger>
             {canViewCompliance && <TabsTrigger value="compliance" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><ShieldCheck className="h-3 w-3" />Compliance & Docs</TabsTrigger>}
