@@ -15069,6 +15069,65 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 203 (owner report 2026-12-19: Condition One could not pay its partner Freedom Adjustment LLC, "This partner
+  // hasn't finished payment setup"; Freedom's Moov account was connected outside ChecksOps and carries no foreignID or
+  // checksops_tenant_id metadata, so moov-send.mjs's GET /accounts?foreignID= finds nothing): SQL 165's shape, one new
+  // read-only function public.aws_partner_payment_account(uuid, uuid, uuid, text) RETURNS jsonb (plpgsql, STABLE,
+  // SECURITY DEFINER, search_path public, row_security off; EXECUTE checksops and the owner). A member of the paying
+  // organization (auth.uid(), aws_user_tenant_ids()) reads only the provider_account_id the partner saved in
+  // payment_provider_accounts (provider moov, the asked environment, latest updated_at), and only while moov-send.mjs's
+  // partner rule holds (the check shared with the partner, or the pair live in tenant_partnerships with no later
+  // revocation of the pair or of this check's share). No predecessor: no release file defines the function, so the
+  // expected pre-state in both databases is the derived absent state (releaseStateHash('sql203', {})). Prerequisites: the
+  // file's own sql203_prerequisite_missing list. definer_writes lists the relations the function reads past RLS, as the
+  // file's sql203_definer_cannot_read check names them (as SQL 165 listed its reads). No table, column, policy, trigger,
+  // grant on a table or row change.
+  sql203: {
+    "key": "sql203",
+    "label": "SQL 203",
+    "choice": "sql203-partner-payment-account",
+    "production_pin_rel": "ops/deployment-guard/sql203-partner-payment-account-production-apply.json",
+    "script": "sql203-partner-payment-account-production-apply",
+    "prerequisites": [
+      "public.tenant_users",
+      "public.shared_checks",
+      "public.tenant_partnerships",
+      "public.payment_provider_accounts",
+      "auth.uid()",
+      "public.aws_user_tenant_ids()",
+      "role checksops",
+      "column public.payment_provider_accounts.environment",
+      "column public.payment_provider_accounts.provider",
+      "column public.payment_provider_accounts.provider_account_id",
+      "column public.payment_provider_accounts.tenant_id",
+      "column public.payment_provider_accounts.updated_at",
+      "column public.shared_checks.check_id",
+      "column public.shared_checks.revoked_at",
+      "column public.shared_checks.source_tenant_id",
+      "column public.shared_checks.target_tenant_id",
+      "column public.tenant_partnerships.accepted_at",
+      "column public.tenant_partnerships.created_at",
+      "column public.tenant_partnerships.invitee_tenant_id",
+      "column public.tenant_partnerships.inviter_tenant_id",
+      "column public.tenant_partnerships.revoked_at",
+      "column public.tenant_partnerships.status"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_partner_payment_account(uuid, uuid, uuid, text)",
+        "acl": [
+          "checksops EXECUTE",
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.shared_checks",
+      "public.tenant_partnerships",
+      "public.payment_provider_accounts"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
