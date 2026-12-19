@@ -34,19 +34,61 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Procore side panel API (2026-12-17, planning only, owner 2026-12-17 "start the API step for the side panel"): procore.mjs
+// REPLACEs the bytes the Procore connection API plan's ADD row accepted (334ac722, which the nineteenth production rebuild
+// put live), so that row becomes a REPLACE. No new member, no order or workflow change, no hold: SQL 200 is applied nowhere
+// and the panel actions answer 503 procore_panel_not_ready without it. Its own test is at the end. It is the newest layer:
+// procorePanelMain is a member's bytes before that plan (its live_sha256, else main's), procorePanelPre restates the plan
+// as it stood before it (the row back on the ADD row it replaced, and the notes without its sentence), and
+// procorePanelMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan moved on
+// from. negWalletMain, negWalletPre and negWalletMainStandsIn apply it first, so every older read-back goes through it.
+const PROCORE_PANEL_REL = 'aws/tests/fixtures/production-procore-panel-api-manifest-2026-12-17.json';
+const PROCORE_PANEL = JSON.parse(fs.readFileSync(path.join(ROOT, PROCORE_PANEL_REL), 'utf8'));
+const PROCORE_PANEL_NOTE = ' Procore side panel API (owner 2026-12-17, planning only)';
+const procorePanelMain = (member) => {
+  const entry = PROCORE_PANEL.members[member];
+  if (entry?.operation === 'replace') return entry.live_sha256;
+  return sha(`aws/functions/api/${member}`);
+};
+const procorePanelPre = (plan) => {
+  for (const [name, entry] of Object.entries(PROCORE_PANEL.members)) {
+    if (plan.members[name]?.manifest !== PROCORE_PANEL_REL) continue;
+    // The row it replaced: the Procore connection API plan's ADD row, accepting those bytes and expecting none live.
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.operation, 'add', name);
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(PROCORE_PANEL_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_PROCORE_PANEL = procorePanelPre(structuredClone(PLAN));
+/** A replay of a plan before the Procore side panel API plan: main's bytes stand in for the ones it moved on from. */
+const procorePanelMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(PROCORE_PANEL.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 // Negative Moov wallet balance (2026-12-18, planning only, owner 2026-12-18 "Yes build the fix"): providers/parity/moov-wallet.mjs
 // REPLACE from the bytes production runs (the first production rebuild put them live; the row still named the planning
 // manifest those bytes came from), no SQL; its own test is at the end. It is the newest layer: negWalletMain is a member's
 // bytes before that plan (its live_sha256, else main's), negWalletPre restates the plan as it stood before it (the row back on
 // its previous manifest, accepting the bytes this plan starts from and expecting that manifest's live bytes, and the notes
 // without its sentence), and negWalletMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the
-// ones this plan moved on from. payToAlwaysMain, payToAlwaysPre and payToAlwaysMainStandsIn apply it first, so every older
-// read-back goes through it.
+// ones this plan moved on from. It was the newest layer until the Procore side panel API plan (read back first, through it).
+// payToAlwaysMain, payToAlwaysPre and payToAlwaysMainStandsIn apply it first, so every older read-back goes through it.
 const NEG_WALLET_REL = 'aws/tests/fixtures/production-negative-wallet-balance-manifest-2026-12-18.json';
 const NEG_WALLET = JSON.parse(fs.readFileSync(path.join(ROOT, NEG_WALLET_REL), 'utf8'));
-const negWalletMain = (member) => NEG_WALLET.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the Procore side panel API plan, 2026-12-17, which moved procore.mjs on.)
+const negWalletMain = (member) => NEG_WALLET.members[member]?.live_sha256 ?? procorePanelMain(member);
 const NEG_WALLET_NOTE = ' Negative Moov wallet balance (2026-12-18, planning only)';
 const negWalletPre = (plan) => {
+  // (The Procore side panel API plan, which came later, is read back first.)
+  procorePanelPre(plan);
   for (const [name, entry] of Object.entries(NEG_WALLET.members)) {
     if (plan.members[name]?.manifest !== NEG_WALLET_REL) continue;
     const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -65,15 +107,17 @@ const negWalletMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the one the Procore side panel API plan, 2026-12-17, moved on from.)
+  return procorePanelMainStandsIn(plan);
 };
 // Endorsement pay to the order always on (2026-12-18, planning only, owner 2026-12-18 "Pay to the order should be on every
 // automated check" and "Remove the button"): endorsement-composite.mjs REPLACEs the bytes the seventeenth production rebuild put
-// live (its applied record's). No SQL, no new import, no new member. Its own test is at the end. It is the newest layer:
+// live (its applied record's). No SQL, no new import, no new member. Its own test is at the end. Its read-backs:
 // payToAlwaysMain is a member's bytes before that plan (its live_sha256, else main's), payToAlwaysPre restates the plan as it
 // stood before it (the REPLACE row back on its applied record, accepting and expecting those bytes, and the notes without its
 // sentence), and payToAlwaysMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this
-// plan moved on from. firstEmailsMain, firstEmailsPre and firstEmailsMainStandsIn apply it first, so every older read-back
+// plan moved on from. It was the newest layer until the Procore side panel API plan (read back first, through it).
+// firstEmailsMain, firstEmailsPre and firstEmailsMainStandsIn apply it first, so every older read-back
 // goes through it.
 const PAY_TO_ALWAYS_REL = 'aws/tests/fixtures/production-endorsement-pay-to-order-always-manifest-2026-12-18.json';
 const PAY_TO_ALWAYS = JSON.parse(fs.readFileSync(path.join(ROOT, PAY_TO_ALWAYS_REL), 'utf8'));
@@ -114,8 +158,9 @@ const payToAlwaysMainStandsIn = (plan0) => {
 // the newest layer: firstEmailsMain is a member's bytes before that plan (its live_sha256, else main's), firstEmailsPre
 // restates the plan as it stood before it (the ADD row and its order entry gone, each REPLACE row back on its applied record,
 // accepting and expecting those bytes, and the notes without its sentence), and firstEmailsMainStandsIn lets a replay of an
-// older plan accept main's bytes where it accepted the ones this plan moved on from. walletTopupPre applies firstEmailsPre
-// first, so every older read-back goes through it.
+// older plan accept main's bytes where it accepted the ones this plan moved on from. It was the newest layer until the
+// Procore side panel API plan (read back first, through it). walletTopupPre applies firstEmailsPre first, so every older
+// read-back goes through it.
 const FIRST_EMAILS_REL = 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json';
 const FIRST_EMAILS = JSON.parse(fs.readFileSync(path.join(ROOT, FIRST_EMAILS_REL), 'utf8'));
 const FIRST_EMAILS_NOTE = ' First endorsement emails API (owner 2026-12-18, planning only)';
@@ -158,19 +203,20 @@ const firstEmailsMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the one the Procore side panel API plan, 2026-12-17, moved on from.)
+  return procorePanelMainStandsIn(plan);
 };
 // Wallet top-up robot (2026-12-17, planning only, owner 2026-12-17 "Build Part 2"): wallet-topup-settings.mjs is a new ADD
 // row; app-services.mjs REPLACEs the same live bytes the Procore connection API plan's row expected (the sixteenth
 // production rebuild's), superseding that plan's bytes, which were never applied; auth-financial-totp.mjs REPLACEs the
 // bytes its row accepted (the sixteenth production rebuild's applied record); providers/production/moov-wallet-fund.mjs
 // REPLACEs the bytes its 2026-10-13 ADD row accepted, so that row becomes a REPLACE. No hold: SQL 199 is applied nowhere
-// and no member needs it at load time. Its own test is at the end. It is the newest layer: walletTopupMain is a member's
+// and no member needs it at load time. Its own test is at the end. walletTopupMain is a member's
 // bytes before that plan (the superseded plan's accepted bytes, else its live_sha256, else main's), walletTopupPre restates
 // the plan as it stood before it (the ADD row and its order entry gone, each REPLACE row back on the row it replaced, and
 // the notes without its sentence), and walletTopupMainStandsIn lets a replay of an older plan accept main's bytes where it
-// accepted the ones this plan moved on from. procorePre applies walletTopupPre first, so every older read-back goes
-// through it.
+// accepted the ones this plan moved on from. It was the newest layer until the Procore side panel API plan (read back
+// first, through it). procorePre applies walletTopupPre first, so every older read-back goes through it.
 const WALLET_TOPUP_REL = 'aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json';
 const WALLET_TOPUP = JSON.parse(fs.readFileSync(path.join(ROOT, WALLET_TOPUP_REL), 'utf8'));
 const WALLET_TOPUP_NOTE = ' Wallet top-up robot (owner 2026-12-17, planning only)';
@@ -18429,6 +18475,11 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
   const MEMBERS = [ADD, ...REPLACES];
   const manifest = FIRST_EMAILS;
   const before = PLAN_PRE_FIRST_EMAILS;
+  // (Read before the Procore side panel API plan, 2026-12-17, planning only, which came later: it moved procore.mjs on; no
+  // member of this plan moves. PLANNED is the plan as this change left it, and the guard runs, which read main's files, run on
+  // it with main's bytes standing in. Its own test is at the end.)
+  const PLANNED = PLAN_PRE_PROCORE_PANEL;
+  const PLAN_RUN = procorePanelMainStandsIn(PLANNED);
   const onMain = (name) => sha(`aws/functions/api/${name}`);
   assert.equal(FIRST_EMAILS_ADD, ADD);
   assert.equal(manifest.workstream_id, 'first-endorsement-emails-api');
@@ -18458,7 +18509,7 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
     { module: 'data.mjs', names: ['withIdentity', 'withIdentityWrite'] },
     { module: 'check-endorsement.mjs', names: ['runAuthenticatedEndorsement'] },
   ]);
-  const endorsementRow = PLAN.members['check-endorsement.mjs'];
+  const endorsementRow = PLANNED.members['check-endorsement.mjs'];
   assert.equal(endorsementRow.operation, 'replace');
   assert.equal(endorsementRow.accepted_sha256, endorsementRow.expected_live_sha256);
   assert.equal(onMain('check-endorsement.mjs'), endorsementRow.expected_live_sha256);
@@ -18468,8 +18519,8 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
   assert.match(dataSource, /^export (async )?(function|const) withIdentityWrite\b/m);
   for (const name of REPLACES) assert.equal(firstEmailsMain(name), manifest.members[name].live_sha256, name);
   for (const dep of addImports) {
-    assert.equal(PLAN.members[dep].operation, 'replace', dep);
-    assert.ok(!PLAN.do_not_overlay.includes(dep), dep);
+    assert.equal(PLANNED.members[dep].operation, 'replace', dep);
+    assert.ok(!PLANNED.do_not_overlay.includes(dep), dep);
     assert.equal(fs.existsSync(path.join(API, dep)), true, dep);
   }
   // As for login-mfa.mjs: the ADD's imports are live members that sit later in the order; what the ADD must precede is every
@@ -18478,9 +18529,9 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
     const source = fs.readFileSync(path.join(API, name), 'utf8');
     assert.ok(localImports(source, name).includes(ADD), name);
     assert.match(source, /^import \{ sendFirstEndorsementEmailsAfterCommit \} from '\.\/first-endorsement-emails\.mjs';$/m, name);
-    assert.ok(PLAN.order.indexOf(ADD) < PLAN.order.indexOf(name), name);
+    assert.ok(PLANNED.order.indexOf(ADD) < PLANNED.order.indexOf(name), name);
   }
-  for (const [name, row] of Object.entries(PLAN.members)) {
+  for (const [name, row] of Object.entries(PLANNED.members)) {
     if (name === ADD || !fs.existsSync(path.join(API, name))) continue;
     if (localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD)) assert.ok(REPLACES.includes(name), `${name} ${row.operation}`);
   }
@@ -18492,19 +18543,19 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
     assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: onMain(name), operation: 'replace', previous_manifest: entry.previous_manifest }, name);
     assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
     assert.deepEqual(before.members[name], { ...before.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest }, name);
-    assert.deepEqual(PLAN.members[name], { ...before.members[name], accepted_sha256: onMain(name), expected_live_sha256: entry.live_sha256, manifest: FIRST_EMAILS_REL }, name);
+    assert.deepEqual(PLANNED.members[name], { ...before.members[name], accepted_sha256: onMain(name), expected_live_sha256: entry.live_sha256, manifest: FIRST_EMAILS_REL }, name);
   }
   assert.equal(manifest.members[WORKFLOW_MEMBER].previous_manifest, CASH_JOB_DELETE_APPLIED_REL);
   assert.equal(manifest.members[RPC].previous_manifest, LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL);
   // Holds kept: SQL 169 and SQL 185, both recorded live; no new SQL.
-  assert.equal(PLAN.members[WORKFLOW_MEMBER].sql_before, SQL169_FILE);
-  assert.equal(PLAN.members[RPC].sql_before, MONITORED_CLAIMS_SQL185);
-  assert.equal(PLAN.sql_prerequisites[SQL169_FILE].verified_live, true);
-  assert.equal(PLAN.sql_prerequisites[MONITORED_CLAIMS_SQL185].verified_live, true);
+  assert.equal(PLANNED.members[WORKFLOW_MEMBER].sql_before, SQL169_FILE);
+  assert.equal(PLANNED.members[RPC].sql_before, MONITORED_CLAIMS_SQL185);
+  assert.equal(PLANNED.sql_prerequisites[SQL169_FILE].verified_live, true);
+  assert.equal(PLANNED.sql_prerequisites[MONITORED_CLAIMS_SQL185].verified_live, true);
   // The ADD row and its order entry, just before workflow.mjs; the workflow offers it there.
-  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: FIRST_EMAILS_REL });
-  assert.equal(PLAN.order.indexOf(ADD) + 1, PLAN.order.indexOf(WORKFLOW_MEMBER));
-  assert.deepEqual(PLAN.order.filter((name) => name !== ADD), before.order);
+  assert.deepEqual(PLANNED.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: FIRST_EMAILS_REL });
+  assert.equal(PLANNED.order.indexOf(ADD) + 1, PLANNED.order.indexOf(WORKFLOW_MEMBER));
+  assert.deepEqual(PLANNED.order.filter((name) => name !== ADD), before.order);
   assert.ok(WORKFLOW.includes(`          - workflow-transitions.mjs\n          - ${ADD}\n          - ${WORKFLOW_MEMBER}\n`));
   assert.equal(WORKFLOW_PRE_FIRST_EMAILS.length + `          - ${ADD}\n`.length, WORKFLOW.length);
   for (const name of MEMBERS) assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
@@ -18543,22 +18594,22 @@ test('First endorsement emails API (2026-12-18, planning only): ADD first-endors
   // approval; with it, a dry run plans one operation for that member and writes nothing.
   const liveOf = (name) => manifest.members[name].live_sha256;
   const env = (name, extra = {}) => applyEnv(name, { ...(liveOf(name) ? { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: liveOf(name) } : {}), ...extra });
-  const opts = (name, extra = {}) => ({ ...(liveOf(name) ? { sha256: liveOf(name) } : {}), plan: PLAN, ...extra });
+  const opts = (name, extra = {}) => ({ ...(liveOf(name) ? { sha256: liveOf(name) } : {}), plan: PLAN_RUN, ...extra });
   for (const name of REPLACES) {
     await assert.rejects(
-      run(env(name), { ...applyDeps(name, opts(name, { pending: [ADD] })).deps, plan: PLAN }),
+      run(env(name), { ...applyDeps(name, opts(name, { pending: [ADD] })).deps, plan: PLAN_RUN }),
       (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(ADD),
       name,
     );
   }
   for (const name of MEMBERS) {
     await assert.rejects(
-      run(env(name, { CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, opts(name)).deps, plan: PLAN }),
+      run(env(name, { CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, opts(name)).deps, plan: PLAN_RUN }),
       (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
       name,
     );
     const { deps, calls } = applyDeps(name, opts(name));
-    const planned = await run(env(name), { ...deps, plan: PLAN });
+    const planned = await run(env(name), { ...deps, plan: PLAN_RUN });
     assert.equal(planned.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
@@ -18570,6 +18621,11 @@ test('Endorsement pay to the order always on (2026-12-18, planning only): endors
   const manifest = PAY_TO_ALWAYS;
   const entry = manifest.members[MEMBER];
   const before = PLAN_PRE_PAY_TO_ALWAYS;
+  // (Read before the negative wallet balance plan, 2026-12-18, and the Procore side panel API plan, 2026-12-17, both planning
+  // only, which came later: they moved moov-wallet.mjs and procore.mjs on; this plan's member does not move. PLANNED is the plan
+  // as this change left it, and the guard runs, which read main's files, run on it with main's bytes standing in.)
+  const PLANNED = PLAN_PRE_NEG_WALLET;
+  const PLAN_RUN = negWalletMainStandsIn(PLANNED);
   const onMain = sha(`aws/functions/api/${MEMBER}`);
   assert.equal(manifest.workstream_id, 'endorsement-pay-to-order-always');
   assert.equal(manifest.deploy_authorized, false);
@@ -18589,9 +18645,9 @@ test('Endorsement pay to the order always on (2026-12-18, planning only): endors
   assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
   assert.equal(payToAlwaysMain(MEMBER), entry.live_sha256);
   // The row: main's bytes accepted, the applied bytes expected, no hold; read before this plan, the applied record's row.
-  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: PAY_TO_ALWAYS_REL });
+  assert.deepEqual(PLANNED.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: PAY_TO_ALWAYS_REL });
   assert.deepEqual(before.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: REBUILD17_APPLIED_REL });
-  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_RUN }).ok, true);
   assert.equal(payToAlwaysMainStandsIn(before).members[MEMBER].accepted_sha256, onMain);
   // Nothing else in the plan moves.
   const others = structuredClone(before);
@@ -18646,16 +18702,21 @@ test('Endorsement pay to the order always on (2026-12-18, planning only): endors
   }
   // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
   await assert.rejects(
-    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_RUN }).deps, plan: PLAN_RUN }),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
   );
-  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN });
-  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN });
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_RUN });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN_RUN });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });
 test('Negative Moov wallet balance (2026-12-18, planning only): providers/parity/moov-wallet.mjs REPLACE from the bytes production runs; no SQL, nothing else moves', async () => {
+  // (Read before the Procore side panel API plan, 2026-12-17, planning only, which came later: it moved procore.mjs on; this
+  // plan's member does not move. PLANNED is the plan as this change left it, and the guard runs, which read main's files, run
+  // on it with main's bytes standing in. Its own test is at the end.)
+  const PLANNED = PLAN_PRE_PROCORE_PANEL;
+  const PLAN_RUN = procorePanelMainStandsIn(PLANNED);
   const NAME = 'providers/parity/moov-wallet.mjs';
   const manifest = NEG_WALLET;
   assert.deepEqual(Object.keys(manifest.members), [NAME]);
@@ -18671,20 +18732,20 @@ test('Negative Moov wallet balance (2026-12-18, planning only): providers/parity
   });
   const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[NAME];
   assert.equal(previous.accepted_sha256, entry.live_sha256);
-  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: NEG_WALLET_REL });
+  assert.deepEqual(PLANNED.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: NEG_WALLET_REL });
   // Read before this plan, the row is the 2026-10-13 one.
   const before = PLAN_PRE_NEG_WALLET;
   assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, sql_before: null, manifest: entry.previous_manifest });
   // Nothing else in the plan moves; the notes gain one sentence.
-  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(PLAN.members).sort());
-  for (const name of Object.keys(PLAN.members)) if (name !== NAME) assert.deepEqual(before.members[name], PLAN.members[name], name);
-  assert.deepEqual(before.order, PLAN.order);
-  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(NEG_WALLET_NOTE));
-  assert.ok(PLAN.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${NEG_WALLET_REL}. Nothing deployed.`));
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(PLANNED.members).sort());
+  for (const name of Object.keys(PLANNED.members)) if (name !== NAME) assert.deepEqual(before.members[name], PLANNED.members[name], name);
+  assert.deepEqual(before.order, PLANNED.order);
+  assert.deepEqual(before.sql_prerequisites, PLANNED.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLANNED.do_not_overlay);
+  assert.ok(PLANNED.notes.startsWith(before.notes));
+  assert.ok(PLANNED.notes.slice(before.notes.length).startsWith(NEG_WALLET_NOTE));
+  assert.ok(PLANNED.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(PLANNED.notes.endsWith(`Manifest ${NEG_WALLET_REL}. Nothing deployed.`));
   // It imports nothing new: only moov-client.mjs, as before.
   assert.deepEqual(localImports(fs.readFileSync(path.join(API, NAME), 'utf8'), NAME), ['providers/parity/moov-client.mjs']);
   assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
@@ -18701,4 +18762,72 @@ test('Negative Moov wallet balance (2026-12-18, planning only): providers/parity
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
   assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+});
+
+test('Procore side panel API (2026-12-17, planning only): procore.mjs REPLACE from the bytes the Procore connection API plan\'s ADD row accepted (live since the nineteenth production rebuild); that row becomes a REPLACE; SQL 200 holds no row', async () => {
+  const NAME = 'procore.mjs';
+  const manifest = PROCORE_PANEL;
+  const before = PLAN_PRE_PROCORE_PANEL;
+  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  assert.equal(manifest.workstream_id, 'procore-panel-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-17\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(manifest.members), [NAME]);
+  for (const text of ['"start the API step for the side panel"', 'never a routing or account number', '503 procore_panel_not_ready',
+    'so it is not held on SQL 200', 'production still answers 503 not_configured', 'nineteenth production rebuild put live (apply 50125628887)',
+    'its row changes from that ADD to this REPLACE', 'app-services.mjs is unchanged', 'No new dependency',
+    'No IAM, schedule, secret, configuration or release-lock change', 'No rebuild section lists the new bytes', 'Not accepted on staging yet',
+    'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // The REPLACE: main's bytes accepted, from the bytes the Procore connection API plan's ADD row accepted.
+  const entry = manifest.members[NAME];
+  assert.deepEqual(entry, { live_sha256: PROCORE.members[NAME].accepted_sha256, accepted_sha256: onMain(NAME), operation: 'replace', previous_manifest: PROCORE_REL });
+  assert.equal(PROCORE.members[NAME].operation, 'add');
+  assert.notEqual(entry.live_sha256, entry.accepted_sha256);
+  assert.deepEqual(before.members[NAME], { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: PROCORE_REL });
+  // The imports did not change: still only data.mjs and tenant-email-domain.mjs, both before it in the order.
+  const source = fs.readFileSync(path.join(API, NAME), 'utf8');
+  assert.deepEqual(localImports(source, NAME), PROCORE.members[NAME].required_imports);
+  // The row, no order, workflow, hold or SQL change, and the notes.
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: PROCORE_PANEL_REL });
+  assert.equal(Object.values(PLAN.members).some((row) => /\/200_/.test(row.sql_before ?? '')), false);
+  assert.equal(Object.keys(PLAN.sql_prerequisites).some((file) => /\/200_/.test(file)), false);
+  assert.deepEqual(PLAN.order, before.order);
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+  const others = structuredClone(before);
+  others.members[NAME] = PLAN.members[NAME];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLAN.members).sort());
+  for (const name of Object.keys(PLAN.members)) assert.deepEqual(others.members[name], PLAN.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(PROCORE_PANEL_NOTE));
+  assert.ok(PLAN.notes.includes(`REPLACE ${NAME} ${entry.live_sha256.slice(0, 8)} -> ${onMain(NAME).slice(0, 8)}`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${PROCORE_PANEL_REL}. Nothing deployed.`));
+  // The router still dispatches the route to it; nothing new to import.
+  const routerSource = fs.readFileSync(path.join(API, 'app-services.mjs'), 'utf8');
+  assert.match(routerSource, /case 'procore-connection':\n\s+return handleProcoreConnection\(event\);/);
+  // Inspect: READY on the live bytes it starts from, ALREADY_ACCEPTED on main's, anything else (absent included) a stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, plan: PLAN, inspectLive: liveFor(NAME, { sha256: entry.live_sha256, plan: PLAN }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, plan: PLAN, inspectLive: liveFor(NAME, { sha256: onMain(NAME), plan: PLAN }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, plan: PLAN, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64), plan: PLAN }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Apply (dry): this run's own approval; with it, one REPLACE planned and nothing written.
+  const env = (extra = {}) => applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, ...extra });
+  await assert.rejects(
+    run(env({ CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN });
+  const planned = await run(env(), { ...deps, plan: PLAN });
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
 });

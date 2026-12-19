@@ -350,11 +350,13 @@ test('Procore unreachable reads procore_unreachable, not a crash', async () => {
   assert.equal(out.error, 'procore_unreachable');
 });
 
-test('the module never writes the database and never deletes a secret', () => {
+test('the module writes the database only through SQL 200\'s functions, for link and unlink, and never deletes a secret', () => {
   const src = read('aws/functions/api/procore.mjs');
   assert.ok(!/\b(INSERT|UPDATE|DELETE)\s/.test(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
   assert.ok(!src.includes('DeleteSecretCommand'));
-  assert.ok(!/write:\s*true/.test(src));
+  // One write switch: the side panel's link and unlink (aws/tests/procore-panel.test.mjs).
+  assert.deepEqual(src.match(/write:\s*true/g), ['write: true']);
+  assert.match(src, /procoreActionWrites\(event\) \? \{ \.\.\.deps, write: true, commit: true \} : deps/);
   assert.ok(!/console\.(log|info|warn|error)/.test(src));
 });
 
