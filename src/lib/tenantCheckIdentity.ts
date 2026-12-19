@@ -135,7 +135,7 @@ export async function loadIdentityTenantMemberships(input: {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body?.ok === false || !body?.applicationUserId) {
-    throw new Error("Couldn't load your organization access.");
+    throw new Error("We couldn't load your company access. Refresh the page and try again.");
   }
   return parseIdentityTenantMemberships(body);
 }

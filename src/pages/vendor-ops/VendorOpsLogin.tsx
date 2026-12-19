@@ -45,7 +45,7 @@ export default function VendorOpsLogin() {
     try {
       if (awsStaging) {
         if (!awsHttpsPasskeys) {
-          throw new Error("Passkeys require https://staging.checksops.com. Use email verification on this origin.");
+          throw new Error("Passkeys only work on staging.checksops.com. Use the email code to sign in here.");
         }
         // Full reload so useAuth() hydrates the Cognito session before the portal guard runs.
         await signInWithAwsPasskey(email);
@@ -53,10 +53,10 @@ export default function VendorOpsLogin() {
         return;
       }
       const result = await signInWithPasskey(email || undefined);
-      if (!result.user?.id) throw new Error("Unable to start your session");
+      if (!result.user?.id) throw new Error("We couldn't sign you in. Try again.");
       // useAuth picks up the session; the redirect above sends the user to the portal.
     } catch (err: any) {
-      toast({ title: "Passkey sign-in failed", description: err.message || "Try the email option instead.", variant: "destructive" });
+      toast({ title: "We couldn't sign you in with your passkey", description: err.message || "Try the email option instead.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -96,7 +96,7 @@ export default function VendorOpsLogin() {
       await verifyAwsEmailOtp(email, awsSession, code, { authClient: supabase as any });
       window.location.assign(VENDOR_OPS_LOGIN_PATH);
     } catch (err: any) {
-      toast({ title: "Verification failed", description: err.message || "Request a new code and try again.", variant: "destructive" });
+      toast({ title: "That code didn't work", description: err.message || "Request a new code and try again.", variant: "destructive" });
     } finally {
       setLoading(false);
     }

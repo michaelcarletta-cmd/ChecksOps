@@ -56,9 +56,9 @@ export async function getPaymentDirectionByToken(token: string) {
   });
 
   if (error) throw error;
-  if (!data) throw new Error("Payment direction request not found.");
+  if (!data) throw new Error("We can't find this payment request. Ask the sender for a new link.");
   if ((data as any).request_status === "expired") {
-    throw new Error("This payment direction request has expired.");
+    throw new Error("This payment request has expired. Ask the sender for a new link.");
   }
   return data as any;
 }

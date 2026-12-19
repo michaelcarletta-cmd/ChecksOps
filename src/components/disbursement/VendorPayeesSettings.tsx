@@ -45,7 +45,7 @@ export function VendorPayeesSettings() {
 
   const add = useMutation({
     mutationFn: async () => {
-      if (!tenantId) throw new Error("No organization selected.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       if (!isValidVendorCode(code)) {
         throw new Error(`Vendor codes are ${VENDOR_CODE_MIN} to ${VENDOR_CODE_MAX} characters: letters, numbers, "-" and "_".`);
       }
@@ -59,19 +59,19 @@ export function VendorPayeesSettings() {
       setCode("");
       refresh();
     },
-    onError: (e: Error) => toast({ title: "Vendor not added", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't add the vendor. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const remove = useMutation({
     mutationFn: async (vendorTenantId: string) => {
-      if (!tenantId) throw new Error("No organization selected.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       await removeVendorPayee(tenantId, vendorTenantId);
     },
     onSuccess: () => {
       toast({ title: "Vendor removed" });
       refresh();
     },
-    onError: (e: Error) => toast({ title: "Vendor not removed", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't remove the vendor. Try again.", description: e.message, variant: "destructive" }),
   });
 
   return (

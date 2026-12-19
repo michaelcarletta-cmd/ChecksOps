@@ -56,7 +56,7 @@ export function CheckAltRevealPanel({ tenantId }: { tenantId: string }) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setDetails(null), CHECKALT_REVEAL_MS);
     } catch (e) {
-      toast({ title: "Couldn't show the Check Alt details", description: safeErrorMessage(e), variant: "destructive" });
+      toast({ title: "We couldn't show the deposit service details. Try again.", description: safeErrorMessage(e), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -66,7 +66,7 @@ export function CheckAltRevealPanel({ tenantId }: { tenantId: string }) {
     if (!value) return;
     void navigator.clipboard?.writeText(value).then(
       () => toast({ title: `${label} copied` }),
-      () => toast({ title: `Couldn't copy the ${label.toLowerCase()}`, variant: "destructive" }),
+      () => toast({ title: `We couldn't copy the ${label.toLowerCase()}. Select it and copy it yourself.`, variant: "destructive" }),
     );
   };
 

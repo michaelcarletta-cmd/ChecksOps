@@ -155,7 +155,7 @@ export function TaxSummary() {
     onError: (e: Error) => {
       clearTinInput();
       toast({
-        title: "Save failed",
+        title: "We couldn't save the tax info. Try again.",
         description: sanitizeBrowserTaxError(e.message),
         variant: "destructive",
       });

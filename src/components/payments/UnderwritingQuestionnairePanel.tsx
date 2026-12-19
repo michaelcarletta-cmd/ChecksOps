@@ -101,7 +101,7 @@ export function UnderwritingQuestionnairePanel({
     if (!tenantId) return;
     const built = buildUnderwritingPayload(answers);
     if (!built.ok) {
-      toast({ title: "Check your answers", description: built.message, variant: "destructive" });
+      toast({ title: "Some answers need fixing", description: built.message, variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -110,7 +110,7 @@ export function UnderwritingQuestionnairePanel({
       setOnFile(true);
       toast({ title: "Answers submitted", description: "Your expected activity was sent to the payment service." });
     } catch (e: any) {
-      toast({ title: "Couldn't submit answers", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't send your answers. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }

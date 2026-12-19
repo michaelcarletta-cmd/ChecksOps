@@ -212,7 +212,7 @@ function DepositedChecksReport() {
         );
       }
     } catch (error) {
-      toast.error(`Export failed: ${error instanceof Error ? error.message : String(error)}`);
+      toast.error(`We couldn't create the report file. Try again. (${error instanceof Error ? error.message : String(error)})`);
     } finally {
       setExporting(null);
     }

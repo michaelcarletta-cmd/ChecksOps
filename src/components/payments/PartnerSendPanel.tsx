@@ -189,7 +189,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           );
           if (!confirmed) {
             pendingSend.current = null;
-            throw new Error("Payment was cancelled. Two-factor confirmation is required.");
+            throw new Error("Payment not sent. Enter the 6-digit code from your authenticator app to send it.");
           }
           return call();
         }
@@ -219,10 +219,10 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
         if (isFinal(e.code)) pendingSend.current = null;
         toast({
           title: e.code === "send_partial"
-            ? "Partially sent"
+            ? "Only some payments were sent"
             : isFinal(e.code) && e.code !== "provider_outcome_unknown"
               ? "Payment not sent"
-              : "Check the payment history",
+              : "We're not sure this payment went through. Check the payment history before you try again.",
           description: e.message,
           variant: "destructive",
         });

@@ -58,7 +58,7 @@ export function PaymentAccountPanel() {
       await qc.invalidateQueries({ queryKey: ["payment-account"] });
       await refetch();
     } catch (e) {
-      toast({ title: "Couldn't refresh status", description: safeErrorMessage(e), variant: "destructive" });
+      toast({ title: "We couldn't check the latest status. Try again.", description: safeErrorMessage(e), variant: "destructive" });
     } finally {
       setSyncing(false);
     }

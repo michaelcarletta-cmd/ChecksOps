@@ -51,7 +51,7 @@ export function RequestStakeholderLimitDialog({ open, onOpenChange, category, cu
       setReason("");
       onOpenChange(false);
     },
-    onError: (e: any) => toast({ title: "Couldn't submit", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't send your request. Try again.", description: e.message, variant: "destructive" }),
   });
 
   return (

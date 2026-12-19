@@ -299,7 +299,7 @@ function CheckReviewQueueInner({
       .eq("id", checkId);
     setSavingClaimId(null);
     if (error) {
-      toast({ title: "Failed to save claim #", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save the claim number. Try again.", description: error.message, variant: "destructive" });
       return;
     }
     setClaimEdits((prev) => {
@@ -815,7 +815,7 @@ export function ReviewDecisionPanel({
       qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
       qc.invalidateQueries({ queryKey: ["check-detail", checkId] });
     } catch (e: any) {
-      toast({ title: "Save failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't save your changes. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSavingMeta(false);
     }
@@ -833,9 +833,9 @@ export function ReviewDecisionPanel({
 
   const saveFieldEdits = useMutation({
     mutationFn: async () => {
-      if (!check) throw new Error("Check not loaded");
+      if (!check) throw new Error("The check hasn't loaded yet. Wait a moment and try again.");
       const parsedAmount = amount.trim() ? Number(amount) : null;
-      if (amount.trim() && !Number.isFinite(parsedAmount)) throw new Error("Enter a valid amount");
+      if (amount.trim() && !Number.isFinite(parsedAmount)) throw new Error("Enter the amount as a number, like 1250.00.");
 
       const { updates, fieldChanges } = buildReviewFieldUpdatePayload(check, {
         carrierName,
@@ -847,11 +847,11 @@ export function ReviewDecisionPanel({
         accountNumber,
       });
 
-      if (Object.keys(updates).length === 0) throw new Error("No field changes to save");
+      if (Object.keys(updates).length === 0) throw new Error("Nothing changed, so there is nothing to save.");
 
       const persist = isAwsStaging() ? pickAwsSafeIntakeUpdates(updates) : { safe: updates, skipped: [] };
       if (Object.keys(persist.safe).length === 0) {
-        throw new Error("None of these field changes can be saved here");
+        throw new Error("These changes can't be saved on this screen.");
       }
 
       const { error } = await supabase
@@ -883,19 +883,19 @@ export function ReviewDecisionPanel({
       qc.invalidateQueries({ queryKey: ["check-intake-items"] });
     },
     onError: (err) => {
-      toast({ title: "Failed to save fields", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't save the check details. Try again.", description: err.message, variant: "destructive" });
     },
   });
 
   const skippedDecisionFieldsRef = useRef<string[]>([]);
   const submitDecision = useMutation({
     mutationFn: async () => {
-      if (!user?.id) throw new Error("Not authenticated");
-      if (!depositPath) throw new Error("Select a deposit path");
-      if (!check) throw new Error("Check not loaded");
+      if (!user?.id) throw new Error("You're signed out. Sign in again to continue.");
+      if (!depositPath) throw new Error("Choose where this check goes next.");
+      if (!check) throw new Error("The check hasn't loaded yet. Wait a moment and try again.");
 
       const parsedAmount = amount.trim() ? Number(amount) : null;
-      if (amount.trim() && !Number.isFinite(parsedAmount)) throw new Error("Enter a valid amount");
+      if (amount.trim() && !Number.isFinite(parsedAmount)) throw new Error("Enter the amount as a number, like 1250.00.");
 
       const { updates, fieldChanges } = buildReviewFieldUpdatePayload(check, {
         carrierName,
@@ -948,7 +948,7 @@ export function ReviewDecisionPanel({
       // Guard: RPC must return a stage — if not, something went silently wrong
       if (!result?.new_stage) {
         throw new Error(
-          "Routing failed: the server did not confirm a new stage. The check has NOT moved. Please try again or contact support.",
+          "We couldn't move the check. It is still where it was. Try again, or contact support if it keeps happening.",
         );
       }
       // Two mortgage companies named in review (owner 2026-12-10): the 2nd gets its own loss draft (2 of 2) now, so
@@ -973,7 +973,7 @@ export function ReviewDecisionPanel({
       if (skipped.length > 0) {
         toast({
           title: "Some field changes were not saved",
-          description: `This environment does not save: ${skipped.join(", ")}. The check was still routed.`,
+          description: `These changes were not saved: ${skipped.join(", ")}. The check still moved to the next step.`,
         });
       }
       const stageLabel: Record<string, string> = {
@@ -999,7 +999,7 @@ export function ReviewDecisionPanel({
         qc.invalidateQueries({ queryKey: ["loss-draft-dashboard"] });
       } else if (second?.kind === "failed") {
         toast({
-          title: "2nd mortgage company not added",
+          title: "We couldn't add the 2nd mortgage company",
           description: `${second.message} Add ${second.mortgageServicer ?? "it"} from the check's loss draft (Add 2nd mortgage company).`,
           variant: "destructive",
         });
@@ -1028,7 +1028,7 @@ export function ReviewDecisionPanel({
       }
     },
     onError: (err) => {
-      toast({ title: "Failed to save decision", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't save your decision. Try again.", description: err.message, variant: "destructive" });
     },
   });
 
@@ -1158,7 +1158,7 @@ export function ReviewDecisionPanel({
                           .update({ status: "voided", updated_at: new Date().toISOString() })
                           .eq("id", checkId);
                         if (error) {
-                          toast({ title: "Failed to void duplicate", description: error.message, variant: "destructive" });
+                          toast({ title: "We couldn't mark this check as a duplicate. Try again.", description: error.message, variant: "destructive" });
                         } else {
                           toast({ title: "Check voided as duplicate" });
                           qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
@@ -1181,7 +1181,7 @@ export function ReviewDecisionPanel({
                         .update({ external_origin: newOrigin, updated_at: new Date().toISOString() })
                         .eq("id", checkId);
                       if (error) {
-                        toast({ title: "Failed to override", description: error.message, variant: "destructive" });
+                        toast({ title: "We couldn't clear the duplicate warning. Try again.", description: error.message, variant: "destructive" });
                       } else {
                         toast({ title: "Duplicate warning overridden" });
                         qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
@@ -1421,7 +1421,7 @@ export function ReviewDecisionPanel({
                 }
                 const n = Number(text);
                 if (!Number.isInteger(n) || n < 1 || n > 365) {
-                  toast({ title: "Check the days", description: "Enter a whole number from 1 to 365, or leave it empty for 30.", variant: "destructive" });
+                  toast({ title: "That number of days won't work", description: "Enter a whole number from 1 to 365, or leave it empty to use 30.", variant: "destructive" });
                   return;
                 }
                 if (n !== current) void persistMeta({ endorsement_link_days: n });
@@ -1544,9 +1544,9 @@ export function ReviewDecisionPanel({
                         onClick={() => {
                           if (blocked) {
                             toast({
-                              title: "Endorsements required",
+                              title: "Signatures still needed",
                               description:
-                                "All payees must sign or waive before this check can be approved for deposit.",
+                                "Every payee must sign or be waived before this check can be deposited.",
                               variant: "destructive",
                             });
                             return;
@@ -1617,8 +1617,8 @@ export function ReviewDecisionPanel({
                   /* Hard block: required fields missing */
                   if (missingFields.length > 0) {
                     toast({
-                      title: "Complete all required fields first",
-                      description: `Missing: ${missingFields.join(", ")}`,
+                      title: "Some required details are missing",
+                      description: `Fill in: ${missingFields.join(", ")}`,
                       variant: "destructive",
                     });
                     return;
@@ -1626,7 +1626,7 @@ export function ReviewDecisionPanel({
                   /* Hard block: no routing chosen */
                   if (!depositPath) {
                     toast({
-                      title: "Select a routing decision",
+                      title: "Choose where this check goes next",
                       variant: "destructive",
                     });
                     return;
@@ -1752,7 +1752,7 @@ function PayeeReconciliation({
   const updatePayee = useMutation({
     mutationFn: async ({ payeeId, name, type, email }: { payeeId: string; name: string; type: string; email: string }) => {
       const original = payees.find((p) => p.id === payeeId);
-      if (!original) throw new Error("Payee not found");
+      if (!original) throw new Error("We couldn't find that payee. Refresh the page and try again.");
       const parsed = reviewPayeeEmail(email);
       if (parsed.error) throw new Error(parsed.error);
 
@@ -1790,16 +1790,16 @@ function PayeeReconciliation({
       qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
     },
     onError: (err) => {
-      toast({ title: "Update failed", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't update the payee. Try again.", description: err.message, variant: "destructive" });
     },
   });
 
   const deletePayee = useMutation({
     mutationFn: async (payeeId: string) => {
       const original = payees.find((p) => p.id === payeeId);
-      if (!original) throw new Error("Payee not found");
+      if (!original) throw new Error("We couldn't find that payee. Refresh the page and try again.");
       if (original.endorsement_status !== "pending") {
-        throw new Error("Cannot delete a payee with active endorsement activity");
+        throw new Error("This payee has already started signing, so they can't be removed.");
       }
 
       await supabase.from("check_endorsement_events").delete().eq("payee_id", payeeId);
@@ -1821,13 +1821,13 @@ function PayeeReconciliation({
       qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
     },
     onError: (err) => {
-      toast({ title: "Delete failed", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't remove the payee. Try again.", description: err.message, variant: "destructive" });
     },
   });
 
   const addPayee = useMutation({
     mutationFn: async ({ name, type, email }: { name: string; type: string; email: string }) => {
-      if (!name.trim()) throw new Error("Name is required");
+      if (!name.trim()) throw new Error("Enter the payee's name.");
       const parsed = reviewPayeeEmail(email);
       if (parsed.error) throw new Error(parsed.error);
       const { error } = await supabase.from("check_payees").insert({
@@ -1858,14 +1858,14 @@ function PayeeReconciliation({
       qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
     },
     onError: (err) => {
-      toast({ title: "Add failed", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't add the payee. Try again.", description: err.message, variant: "destructive" });
     },
   });
 
   const mergePayees = useMutation({
     mutationFn: async () => {
-      if (mergeSelection.length < 2) throw new Error("Select at least 2 payees to merge");
-      if (!user?.id) throw new Error("Not authenticated");
+      if (mergeSelection.length < 2) throw new Error("Pick at least 2 payees to combine.");
+      if (!user?.id) throw new Error("You're signed out. Sign in again to continue.");
 
       const sorted = [...mergeSelection].sort((a, b) => {
         const pa = payees.find((p) => p.id === a);
@@ -1884,7 +1884,7 @@ function PayeeReconciliation({
       });
 
       if (mergeable.length === 0) {
-        throw new Error("Cannot merge: all selected payees have active endorsement activity");
+        throw new Error("These payees can't be combined because they have already started signing.");
       }
 
       const mergeOps = mergeable.map((sourceId) => ({
@@ -1911,7 +1911,7 @@ function PayeeReconciliation({
       qc.invalidateQueries({ queryKey: ["review-check-detail", checkId] });
     },
     onError: (err) => {
-      toast({ title: "Merge failed", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't combine the payees. Try again.", description: err.message, variant: "destructive" });
     },
   });
 

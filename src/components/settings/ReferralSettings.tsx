@@ -58,7 +58,7 @@ export function ReferralSettings() {
     enabled: !!tenant?.id,
     queryFn: async () => {
       const { data, error } = await rpc("aws_tenant_referral_summary", { _tenant_id: tenant!.id });
-      if (error) throw new Error(error.message || "Could not load referral summary");
+      if (error) throw new Error(error.message || "We couldn't load your referrals. Refresh the page to try again.");
       return (data ?? null) as ReferralSummary | null;
     },
   });
@@ -71,9 +71,9 @@ export function ReferralSettings() {
         p_new_tenant_id: tenant!.id,
         p_new_user_id: user!.id,
       });
-      if (error) throw new Error(error.message || "Failed to apply code");
+      if (error) throw new Error(error.message || "We couldn't use that code. Check it and try again.");
       const result = (data ?? null) as ReferralResponse | null;
-      if (!result?.success) throw new Error(result?.message ?? result?.error ?? "Failed to apply code");
+      if (!result?.success) throw new Error(result?.message ?? result?.error ?? "We couldn't use that code. Check it and try again.");
       return result;
     },
     onSuccess: (data) => {
@@ -82,7 +82,7 @@ export function ReferralSettings() {
       qc.invalidateQueries({ queryKey: ["tenant-referral-summary"] });
     },
     onError: (error: Error) => {
-      toast({ title: "Could not apply code", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't use that code. Check it and try again.", description: error.message, variant: "destructive" });
     },
   });
 

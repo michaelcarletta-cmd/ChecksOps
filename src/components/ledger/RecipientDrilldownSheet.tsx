@@ -78,7 +78,7 @@ export function RecipientDrilldownSheet({
       if (kind === "pdf") await downloadReportFile(reportTablePdf(table), file, PDF_MIME);
       else await downloadReportFile(await reportTableXlsx(table), file, XLSX_MIME);
     } catch (e) {
-      toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: "We couldn't create the export file. Try again.", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setExporting(null);
     }

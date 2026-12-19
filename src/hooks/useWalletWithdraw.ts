@@ -90,7 +90,7 @@ export function useWalletWithdraw() {
 
   const withdraw = useMutation({
     mutationFn: (input: { amountCents: number; idempotencyKey: string; bankId: string }) => {
-      if (!tenantId) throw new Error("Organization isn't loaded yet. Try again in a moment.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       // The key belongs to this confirmation (amount and bank): the two-factor retry reuses it, so it never sends twice.
       return withStepUp(
         () => withdrawToBank({ tenantId, amountCents: input.amountCents, idempotencyKey: input.idempotencyKey, bankId: input.bankId }),
@@ -107,7 +107,7 @@ export function useWalletWithdraw() {
 
   const saveLimits = useMutation({
     mutationFn: (next: WithdrawLimits) => {
-      if (!tenantId) throw new Error("Organization isn't loaded yet. Try again in a moment.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       return withStepUp(() => saveWithdrawLimits(tenantId, next), "Confirm transfer limits");
     },
     onSuccess: (saved) => {

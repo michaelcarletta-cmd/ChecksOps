@@ -85,9 +85,9 @@ export function CashJobDetail({ jobId, onBack }: Props) {
 
   const recordPayment = useMutation({
     mutationFn: async () => {
-      if (!user || !tenant) throw new Error("Not authenticated");
+      if (!user || !tenant) throw new Error("You're signed out. Sign in again to continue.");
       const amount = parseFloat(paymentForm.amount);
-      if (isNaN(amount) || amount <= 0) throw new Error("Enter a valid amount");
+      if (isNaN(amount) || amount <= 0) throw new Error("Enter an amount more than $0.");
 
       const { error } = await supabase.from("cash_job_payments").insert({
         tenant_id: tenant.id,
@@ -108,7 +108,7 @@ export function CashJobDetail({ jobId, onBack }: Props) {
       setShowPaymentForm(false);
       setPaymentForm({ amount: "", payment_method: "check", payment_date: format(new Date(), "yyyy-MM-dd"), reference_number: "", notes: "" });
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't save the payment. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const deletePayment = useMutation({

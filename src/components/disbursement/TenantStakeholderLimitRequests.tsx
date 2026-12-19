@@ -97,7 +97,7 @@ export function TenantStakeholderLimitRequests() {
       setDecisionRow(null);
       setNotes("");
     },
-    onError: (e: any) => toast({ title: "Couldn't save decision", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't save your decision. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const openDecision = (row: Row, kind: "approve" | "deny") => {

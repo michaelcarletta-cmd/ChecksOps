@@ -206,10 +206,10 @@ export function TenantBillingAccountPanel() {
 
   const linkAccount = useMutation({
     mutationFn: async () => {
-      if (!selectedId) throw new Error("Select a verified bank account");
-      if (!authorized) throw new Error("You must authorize ACH debits");
+      if (!selectedId) throw new Error("Choose a bank account that has been verified.");
+      if (!authorized) throw new Error("Check the box to allow ChecksOps to take payments from this bank account.");
 
-      if (!accounts.some((a: any) => a.id === selectedId)) throw new Error("Account not found");
+      if (!accounts.some((a: any) => a.id === selectedId)) throw new Error("We can't find that bank account. Refresh the page and try again.");
       return saveBillingAccount({
         action: "save",
         tenant_id: tenantId,
@@ -225,7 +225,7 @@ export function TenantBillingAccountPanel() {
       setAuthorized(false);
       qc.invalidateQueries({ queryKey: ["tenant-billing-account", tenantId] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to link account", { duration: 30000 }),
+    onError: (e: any) => toast.error(e?.message ?? "We couldn't link the bank account. Try again.", { duration: 30000 }),
   });
 
   const toggleAutoDebit = useMutation({
@@ -239,7 +239,7 @@ export function TenantBillingAccountPanel() {
       qc.invalidateQueries({ queryKey: ["tenant-billing-account", tenantId] });
     },
     onError: (e: Error) => {
-      toast.error(e?.message ?? "Failed to update auto-debit", { duration: 30000 });
+      toast.error(e?.message ?? "We couldn't change automatic payments. Try again.", { duration: 30000 });
       qc.invalidateQueries({ queryKey: ["tenant-billing-account", tenantId] });
     },
   });

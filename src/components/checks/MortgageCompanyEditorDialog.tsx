@@ -102,7 +102,7 @@ export function MortgageCompanyEditorDialog({
 
   const save = async () => {
     if (!form.name.trim()) {
-      toast.error("Company name is required");
+      toast.error("Enter the mortgage company's name.");
       return;
     }
     if (sameName.length > 0 && !duplicateAcknowledged) {
@@ -135,7 +135,7 @@ export function MortgageCompanyEditorDialog({
 
     setSaving(false);
     if (error || !data) {
-      toast.error(company ? "Failed to update company" : "Failed to add company");
+      toast.error(company ? "We couldn't update the mortgage company. Try again." : "We couldn't add the mortgage company. Try again.");
       return;
     }
     toast.success(company ? "Company updated" : "Company added");

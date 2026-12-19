@@ -245,13 +245,13 @@ export function useRefreshTransferStatuses() {
 
   return useMutation({
     mutationFn: async () => {
-      if (!tenantId) throw new Error("Organization isn't loaded yet. Try again in a moment.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       const { data, error } = await supabase.functions.invoke("moov-transfer-status", {
         body: { tenant_id: tenantId },
       });
-      if (error) throw new Error(await invokeErrorMessage(error, data, "Could not check status"));
+      if (error) throw new Error(await invokeErrorMessage(error, data, "We couldn't check the status. Try again."));
       if ((data as any)?.success === false) {
-        throw new Error((data as any)?.error ?? "Could not check status");
+        throw new Error((data as any)?.error ?? "We couldn't check the status. Try again.");
       }
       return data as { checked: number; updated: number; results: any[] };
     },

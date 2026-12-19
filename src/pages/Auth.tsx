@@ -102,8 +102,8 @@ export default function Auth() {
 
       if (profile?.approval_status === 'denied') {
         toast({
-          title: "Access Denied",
-          description: "Your account request has been denied. Please contact an administrator.",
+          title: "Your account request was turned down",
+          description: "Contact your administrator if you think this is a mistake.",
           variant: "destructive",
         });
         await supabase.auth.signOut();
@@ -142,7 +142,7 @@ export default function Auth() {
 
     if (error) {
       toast({
-        title: "Error",
+        title: "We couldn't create your account. Try again.",
         description: error.message,
         variant: "destructive",
       });
@@ -169,7 +169,7 @@ export default function Auth() {
 
     if (error) {
       toast({
-        title: "Error",
+        title: "We couldn't sign you in. Check your email and password.",
         description: error.message,
         variant: "destructive",
       });
@@ -184,7 +184,7 @@ export default function Auth() {
     if (!email.trim()) {
       toast({
         title: "Enter your email",
-        description: "Please enter your email address first.",
+        description: "Type your email address, then try again.",
         variant: "destructive",
       });
       return;
@@ -197,7 +197,7 @@ export default function Auth() {
 
     if (error) {
       toast({
-        title: "Unable to send reset email",
+        title: "We couldn't send the reset email. Try again.",
         description: error.message,
         variant: "destructive",
       });
@@ -216,7 +216,7 @@ export default function Auth() {
     if (newPassword.length < 6) {
       toast({
         title: "Password too short",
-        description: "Password must be at least 6 characters long.",
+        description: "Use at least 6 characters.",
         variant: "destructive",
       });
       return;
@@ -225,7 +225,7 @@ export default function Auth() {
     if (newPassword !== confirmNewPassword) {
       toast({
         title: "Passwords do not match",
-        description: "Please make sure both password fields match.",
+        description: "Type the same password in both boxes.",
         variant: "destructive",
       });
       return;
@@ -236,7 +236,7 @@ export default function Auth() {
 
     if (error) {
       toast({
-        title: "Unable to update password",
+        title: "We couldn't change your password. Try again.",
         description: error.message,
         variant: "destructive",
       });

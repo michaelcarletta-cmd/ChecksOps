@@ -208,7 +208,7 @@ export default function HomeownerCheckUpload() {
   const sendMagicLink = async () => {
     const em = emailInput.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-      toast.error("Enter a valid email");
+      toast.error("Enter a working email address, like name@example.com.");
       return;
     }
     setSendingLink(true);
@@ -231,7 +231,7 @@ export default function HomeownerCheckUpload() {
       if (error) throw error;
       setLinkSent(true);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not send link");
+      toast.error(e.message ?? "We couldn't send the code. Try again.");
     } finally {
       setSendingLink(false);
     }
@@ -241,7 +241,7 @@ export default function HomeownerCheckUpload() {
     const em = emailInput.trim().toLowerCase();
     const code = otpInput.trim();
     if (!/^\d{6}$/.test(code)) {
-      toast.error("Enter the 6-digit code");
+      toast.error("Enter the 6-digit code from your email.");
       return;
     }
     setVerifyingOtp(true);
@@ -262,7 +262,7 @@ export default function HomeownerCheckUpload() {
       setUploads((data.uploads as Upload[]) || []);
       toast.success("Signed in for upload");
     } catch (e: any) {
-      toast.error(e.message ?? "Invalid or expired code");
+      toast.error(e.message ?? "That code didn't work or has expired. Request a new code.");
     } finally {
       setVerifyingOtp(false);
     }
@@ -275,7 +275,7 @@ export default function HomeownerCheckUpload() {
       return;
     }
     if (f.size > MAX_MB * 1024 * 1024) {
-      toast.error(`File too large (${MAX_MB} MB max)`);
+      toast.error(`That file is too big. Choose a file under ${MAX_MB} MB.`);
       return;
     }
     if (f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)) {
@@ -348,7 +348,7 @@ export default function HomeownerCheckUpload() {
       setNote("");
       if (fileInput.current) fileInput.current.value = "";
     } catch (e: any) {
-      toast.error(e.message ?? "Upload failed");
+      toast.error(e.message ?? "We couldn't send your check. Try again.");
     } finally {
       setUploading(false);
     }

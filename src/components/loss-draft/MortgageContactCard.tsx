@@ -151,7 +151,7 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
       .update({ mortgage_company_id: companyId })
       .eq("id", lossDraftId);
     if (error) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't link the mortgage company. Try again.", description: error.message, variant: "destructive" });
       return;
     }
     toast({ title: companyId ? "Linked to directory" : "Directory link removed" });
@@ -176,7 +176,7 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
   const saveContact = async () => {
     const { payload, error: invalid } = lossDraftContactPayload(contactForm);
     if (!payload) {
-      toast({ title: "Contact not saved", description: invalid ?? "Check the fields.", variant: "destructive" });
+      toast({ title: "Some contact details need fixing", description: invalid ?? "Check the contact details and try again.", variant: "destructive" });
       return;
     }
     setSavingContact(true);
@@ -190,7 +190,7 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
       onUpdated?.();
     } catch (e: unknown) {
       toast({
-        title: "Contact not saved",
+        title: "We couldn't save the contact. Try again.",
         description: e instanceof Error ? e.message : "Nothing was saved.",
         variant: "destructive",
       });
@@ -217,7 +217,7 @@ export function MortgageContactCard({ lossDraftId, servicerName, onUpdated }: Pr
 
       onUpdated?.();
     } catch (e: unknown) {
-      toast({ title: "Error", description: e instanceof Error ? e.message : "Nothing was saved.", variant: "destructive" });
+      toast({ title: "We couldn't save the loan info. Try again.", description: e instanceof Error ? e.message : "Nothing was saved.", variant: "destructive" });
     } finally {
       setSaving(false);
     }

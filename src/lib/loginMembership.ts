@@ -27,13 +27,13 @@ export function classifyLoginMemberships(rows: LoginMembershipRow[] | null | und
 }
 
 export const INACTIVE_ORG_LOGIN_MESSAGE = {
-  title: "Organization not active",
-  description: "Your organization isn't active yet. Ask your ChecksOps administrator to activate it, then sign in again.",
+  title: "Your company isn't active yet",
+  description: "Ask your ChecksOps administrator to turn on your company's account, then sign in again.",
 } as const;
 
 export const NO_MEMBERSHIP_LOGIN_MESSAGE = {
   title: "No ChecksOps access",
-  description: "This account isn't a member of any active organization. Contact your admin.",
+  description: "This account isn't part of an active company on ChecksOps. Ask your company's admin to add you.",
 } as const;
 
 export const LOGIN_MFA_LOOKUP_MESSAGE = {
@@ -63,6 +63,6 @@ export function membershipLookupFailureMessage(error: LoginLookupError): { title
   const detail = String(error.message ?? "").trim();
   return {
     title: "Couldn't check your access",
-    description: `ChecksOps couldn't load your organization${detail ? ` (${detail})` : ""}. Check your connection and sign in again.`,
+    description: `ChecksOps couldn't load your company${detail ? ` (${detail})` : ""}. Check your connection and sign in again.`,
   };
 }

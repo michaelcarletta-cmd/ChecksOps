@@ -463,7 +463,7 @@ test('Revenue & Profit: one Export menu (Excel, PDF) with the shared menu, write
   for (const part of ['depositedChecksCents', 'paidInvoicesCents', 'partnerPaymentsCents', 'settledDisbursementsCents', 'paymentsSentCents', 'payrollCents', 'usageFeesCents']) {
     assert.match(totalsLib, new RegExp(`${part}: `), part);
   }
-  assert.match(body, /toast\(\{ title: "Export failed", description: e instanceof Error \? e\.message : String\(e\), variant: "destructive" \}\);/);
+  assert.match(body, /toast\(\{ title: "We couldn't create the export file\. Try again\.", description: e instanceof Error \? e\.message : String\(e\), variant: "destructive" \}\);/);
   // Shown above the tiles, also while the page is loading (disabled then); right aligned at any width.
   assert.equal(summary.split('{exportBar}').length - 1, 2);
   assert.match(summary, /<div className="flex flex-wrap items-end justify-between gap-3" data-revenue-export>/);

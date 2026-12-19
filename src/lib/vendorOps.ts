@@ -49,7 +49,7 @@ export type VendorWorkspaceResult = LoginMembershipResult | { kind: "not_enabled
 
 export const VENDOR_OPS_NOT_ENABLED_MESSAGE = {
   title: "Vendor Portal not available",
-  description: "The Vendor Portal isn't enabled for your organization. Sign in to ChecksOps at /login instead.",
+  description: "The Vendor Portal isn't turned on for your company. Sign in to ChecksOps at /login instead.",
 } as const;
 
 /**

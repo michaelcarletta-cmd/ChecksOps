@@ -40,7 +40,7 @@ export async function resetTeammateTotp(input: {
   };
   let { reply, failed } = await send();
   if (failed && reply?.error === "totp_required") {
-    if (!input.tenantId) throw new Error("Organization isn't loaded yet. Try again in a moment.");
+    if (!input.tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
     const ok = await input.requireStepUp(
       {
         actionKey: TEAM_RESET_TOTP_ACTION,
@@ -51,7 +51,7 @@ export async function resetTeammateTotp(input: {
       },
       { force: true },
     );
-    if (!ok) throw new Error("Two-factor confirmation is required to reset a teammate's two-factor.");
+    if (!ok) throw new Error("Not reset. Enter the 6-digit code from your own authenticator app to reset a teammate's two-factor.");
     ({ reply, failed } = await send());
   }
   if (failed) {

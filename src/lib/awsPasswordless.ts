@@ -54,7 +54,7 @@ const post = async (path: string, body: Record<string, unknown>) => {
   let payload: any = {};
   try { payload = await response.json(); } catch { payload = {}; }
   if (!response.ok || payload?.ok === false) {
-    throw new Error(String(payload?.message || payload?.error || `AWS auth request failed (${response.status})`));
+    throw new Error(String(payload?.message || payload?.error || "We couldn't reach the sign-in service. Check your connection and try again."));
   }
   return payload;
 };
@@ -68,7 +68,7 @@ export async function startAwsEmailOtp(
   if (!normalized) throw new Error("Enter your email first.");
   const result = await post("/auth/passwordless/start", { email: normalized });
   if (result.challenge !== "EMAIL_OTP" || !result.session) {
-    throw new Error("Email verification is not enabled for this AWS staging account yet.");
+    throw new Error("Email sign-in isn't turned on for this account yet. Contact support for help.");
   }
   const pending: StartResult = {
     email: normalized,
@@ -101,7 +101,7 @@ export async function verifyAwsEmailOtp(
   if (!normalized || !session || !otp) throw new Error("Enter the email verification code.");
   const result = await post("/auth/passwordless/verify", { email: normalized, session, code: otp });
   const tokens = result.authentication as VerifyResult | undefined;
-  if (!tokens?.idToken || !tokens?.accessToken) throw new Error("AWS did not return an authenticated session.");
+  if (!tokens?.idToken || !tokens?.accessToken) throw new Error("We couldn't sign you in. Try again.");
 
   const establish = options.authClient?.auth?.establishCognitoSession;
   if (typeof establish === "function") {
@@ -115,7 +115,7 @@ export async function verifyAwsEmailOtp(
       normalized,
     );
     if (error || !data?.user?.id) {
-      throw new Error(error?.message || "Could not establish the AWS staging session.");
+      throw new Error(error?.message || "We couldn't sign you in. Try again.");
     }
     try { sessionStorage.removeItem(pendingKey); } catch { /* best effort */ }
     return tokens;
@@ -126,10 +126,10 @@ export async function verifyAwsEmailOtp(
   });
   const identity: any = await identityResponse.json().catch(() => ({}));
   if (!identityResponse.ok || !identity?.applicationUserId) {
-    throw new Error(String(identity?.error || "This AWS identity is not linked to a ChecksOps user."));
+    throw new Error(String(identity?.error || "This sign-in isn't linked to a ChecksOps account. Ask your company's admin to add you."));
   }
   if (String(identity.applicationUserId) === String(identity.cognitoSub || "")) {
-    throw new Error("Unsafe AWS identity mapping was refused.");
+    throw new Error("We couldn't sign you in safely. Contact support for help.");
   }
 
   const now = new Date().toISOString();
@@ -180,7 +180,7 @@ export async function verifyAwsEmailOtp(
     }));
     sessionStorage.removeItem(pendingKey);
   } catch {
-    throw new Error("The authenticated AWS session could not be saved in this browser.");
+    throw new Error("We couldn't keep you signed in on this browser. Check that your browser lets this site save data, then try again.");
   }
   return tokens;
 }

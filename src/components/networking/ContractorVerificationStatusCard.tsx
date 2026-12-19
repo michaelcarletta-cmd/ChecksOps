@@ -77,7 +77,7 @@ export function ContractorVerificationStatusCard({ contractorId }: { contractorI
       qc.invalidateQueries({ queryKey: ["my-contractor-profile"] });
       qc.invalidateQueries({ queryKey: ["contractor-directory"] });
     },
-    onError: (e: any) => toast({ title: "Action failed", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't finish that. Try again.", description: e.message, variant: "destructive" }),
   });
 
   if (isLoading || !data?.found || !data.checks) return null;

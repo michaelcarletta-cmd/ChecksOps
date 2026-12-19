@@ -156,7 +156,7 @@ export function FieldPlacementEditor({ documentUrl, docxData, onFieldsChange, si
       .catch((err) => {
         console.error("Mammoth conversion error:", err);
         setIsLoading(false);
-        toast({ title: "Failed to render document", description: err.message, variant: "destructive" });
+        toast({ title: "We couldn't show the document. Try again.", description: err.message, variant: "destructive" });
       });
   }, [docxData, toast]);
 
@@ -198,7 +198,7 @@ export function FieldPlacementEditor({ documentUrl, docxData, onFieldsChange, si
       queryClient.invalidateQueries({ queryKey: ["signature-field-templates"] });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to save template", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save the template. Try again.", description: error.message, variant: "destructive" });
     },
   });
 
@@ -217,8 +217,8 @@ export function FieldPlacementEditor({ documentUrl, docxData, onFieldsChange, si
     console.error("PDF load error:", error);
     setIsLoading(false);
     toast({ 
-      title: "Failed to load PDF", 
-      description: "Try opening the PDF in a new tab instead",
+      title: "We couldn't show the PDF here", 
+      description: "Try opening the PDF in a new tab instead.",
       variant: "destructive" 
     });
   }, [toast]);
@@ -672,7 +672,7 @@ export function FieldPlacementEditor({ documentUrl, docxData, onFieldsChange, si
                 }
                 error={
                   <div className="flex flex-col items-center justify-center h-48 w-full bg-muted/20 border rounded sm:h-96">
-                    <p className="text-muted-foreground mb-4">Could not load PDF preview</p>
+                    <p className="text-muted-foreground mb-4">We couldn't show a preview of this PDF.</p>
                     <Button variant="outline" onClick={() => window.open(documentUrl, '_blank', 'noopener,noreferrer')}>
                       Open PDF in New Tab
                     </Button>

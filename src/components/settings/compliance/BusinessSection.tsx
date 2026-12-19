@@ -90,7 +90,7 @@ export function BusinessSection({ form, onChange, einMasked, readOnly, canReveal
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setRevealedEin(null), EIN_REVEAL_MS);
     } catch (e) {
-      toast({ title: "Couldn't reveal the EIN", description: safeErrorMessage(e), variant: "destructive" });
+      toast({ title: "We couldn't show the EIN. Try again.", description: safeErrorMessage(e), variant: "destructive" });
     } finally {
       setRevealing(false);
     }

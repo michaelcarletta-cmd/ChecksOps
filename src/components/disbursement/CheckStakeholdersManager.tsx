@@ -191,7 +191,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
       qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
       setPickerOpen(false);
     },
-    onError: (e: any) => toast({ title: "Couldn't add payee", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't add the payee. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const removeMut = useMutation({
@@ -204,7 +204,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
       qc.invalidateQueries({ queryKey: ["disbursement-accounts", checkIntakeItemId] });
       qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
     },
-    onError: (e: any) => toast({ title: "Couldn't remove", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't remove the payee. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const confirmRemoval = () => {

@@ -62,7 +62,7 @@ export default function CheckOpsLogin() {
     const hasChecksOpsRole = roles.has("admin") || roles.has("staff") || roles.has("read_only") || roles.has("guided") || roles.has("contractor") || roles.has("client");
     if (!hasChecksOpsRole && roles.has("mortgage_agent")) {
       await supabase.auth.signOut();
-      toast({ title: "Wrong portal", description: "This account is for the Mortgage Desk. Please sign in at /mortgage-ops/login.", variant: "destructive" });
+      toast({ title: "This is the wrong sign-in page for your account", description: "Your account is for the Mortgage Desk. Sign in at /mortgage-ops/login instead.", variant: "destructive" });
       return;
     }
     // No `!inner`: keep membership rows whose tenant is inactive (AWS embeds read the active-only tenants_public view).
@@ -90,7 +90,7 @@ export default function CheckOpsLogin() {
     try {
       if (awsStaging) {
         if (!awsHttpsPasskeys) {
-          throw new Error("Passkeys require https://staging.checksops.com. Use email verification on this origin.");
+          throw new Error("Passkeys only work on staging.checksops.com. Use the email code to sign in here.");
         }
         // Persist Cognito tokens + emit SIGNED_IN, then full reload so useAuth()
         // hydrates before route guards run (same pattern as EMAIL_OTP verify).
@@ -100,10 +100,10 @@ export default function CheckOpsLogin() {
       }
       const result = await signInWithPasskey(email || undefined);
       const authedId = result.user?.id;
-      if (!authedId) throw new Error("Unable to start your session");
+      if (!authedId) throw new Error("We couldn't sign you in. Try again.");
       await resolveAndRedirect(authedId, result.user?.email ?? email);
     } catch (err: any) {
-      toast({ title: "Passkey sign-in failed", description: err.message || "Try the email link instead.", variant: "destructive" });
+      toast({ title: "We couldn't sign you in with your passkey", description: err.message || "Try the email link instead.", variant: "destructive" });
     } finally { setLoading(false); }
   };
 
@@ -135,7 +135,7 @@ export default function CheckOpsLogin() {
       });
       window.location.assign("/login");
     } catch (err: any) {
-      toast({ title: "Verification failed", description: err.message || "Request a new code and try again.", variant: "destructive" });
+      toast({ title: "That code didn't work", description: err.message || "Request a new code and try again.", variant: "destructive" });
     } finally { setLoading(false); }
   };
 

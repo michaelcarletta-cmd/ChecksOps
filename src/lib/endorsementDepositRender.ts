@@ -68,7 +68,7 @@ export interface DepositRenderResult {
 
 async function fetchAsBlob(url: string): Promise<Blob> {
   const res = await fetch(url, { cache: "no-store", credentials: "omit" });
-  if (!res.ok) throw new Error(`Failed to fetch image ${url} (${res.status})`);
+  if (!res.ok) throw new Error("We couldn't load the check picture. Check your connection and try again.");
   return await res.blob();
 }
 
@@ -345,7 +345,7 @@ export async function renderDepositImage(
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  if (!ctx) throw new Error("Your browser couldn't draw the check picture. Try a different browser.");
 
   // Solid white base — JPEG has no transparency, avoids black background on
   // any transparent source PNGs.

@@ -74,7 +74,7 @@ export function DocumentsSection({ tenantId, documents, readOnly, accountConnect
     } else if (!accountConnected) {
       toast({ title: "Document stored", description: "It will be submitted for review once the payment account is set up." });
     } else {
-      toast({ title: "Stored, not yet submitted", description: "The document is saved. Use Retry to submit it for review.", variant: "destructive" });
+      toast({ title: "Saved, but not sent for review yet", description: "Your document is saved. Click Retry to send it for review.", variant: "destructive" });
     }
   }
 
@@ -112,7 +112,7 @@ export function DocumentsSection({ tenantId, documents, readOnly, accountConnect
   function handlePick(file: File) {
     const check = validateDocumentFile(file);
     if (check.ok === false) {
-      toast({ title: "File not accepted", description: check.error, variant: "destructive" });
+      toast({ title: "We can't use that file", description: check.error, variant: "destructive" });
       if (fileRef.current) fileRef.current.value = "";
       return;
     }
@@ -126,7 +126,7 @@ export function DocumentsSection({ tenantId, documents, readOnly, accountConnect
       if (localId) setFailed((f) => f.filter((x) => x.localId !== localId));
       reportStored(result);
     } catch (e) {
-      toast({ title: "Still couldn't submit", description: safeErrorMessage(e), variant: "destructive" });
+      toast({ title: "We still couldn't send it for review. Try again later.", description: safeErrorMessage(e), variant: "destructive" });
     } finally {
       setBusyId(null);
       await onChanged();
@@ -145,7 +145,7 @@ export function DocumentsSection({ tenantId, documents, readOnly, accountConnect
       const w = window.open(url, "_blank", "noopener,noreferrer");
       if (!w) toast({ title: "Pop-up blocked", description: "Allow pop-ups for this site to view documents." });
     } catch (e) {
-      toast({ title: "Could not open document", description: safeErrorMessage(e), variant: "destructive" });
+      toast({ title: "We couldn't open the document. Try again.", description: safeErrorMessage(e), variant: "destructive" });
     } finally {
       setBusyId(null);
     }

@@ -105,7 +105,7 @@ export function RecipientReport() {
     if (!editTarget || !tenant?.id) return;
     const newName = editName.trim();
     if (!newName) {
-      toast({ title: "Recipient name required", variant: "destructive" });
+      toast({ title: "Enter the recipient's name", variant: "destructive" });
       return;
     }
     setEditSaving(true);
@@ -125,7 +125,7 @@ export function RecipientReport() {
       qc.invalidateQueries({ queryKey: ["recipient-report", tenant.id] });
       qc.invalidateQueries({ queryKey: ["recurring-recipients", tenant.id] });
     } catch (e: any) {
-      toast({ title: "Couldn't update recipient", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't update the recipient. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setEditSaving(false);
     }
@@ -277,7 +277,7 @@ export function RecipientReport() {
       if (kind === "pdf") await downloadReportFile(reportTablePdf(table), name, PDF_MIME);
       else await downloadReportFile(await reportTableXlsx(table), name, XLSX_MIME);
     } catch (e) {
-      toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: "We couldn't create the export file. Try again.", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setExporting(null);
     }

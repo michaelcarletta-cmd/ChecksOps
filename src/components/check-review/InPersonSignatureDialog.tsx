@@ -90,18 +90,18 @@ export function InPersonSignatureDialog({ open, onOpenChange, endorsementId, pay
 
   const submit = async () => {
     if (!hasInkRef.current) {
-      toast({ title: "Please draw a signature", variant: "destructive" });
+      toast({ title: "Draw a signature in the box first", variant: "destructive" });
       return;
     }
     if (!consent) {
-      toast({ title: "Consent required", variant: "destructive" });
+      toast({ title: "Check the box to agree before signing", variant: "destructive" });
       return;
     }
     setSubmitting(true);
     try {
       const dataUrl = canvasRef.current!.toDataURL("image/png");
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session?.access_token) throw new Error("Not authenticated");
+      if (!session.session?.access_token) throw new Error("You're signed out. Sign in again to continue.");
       const { error } = await supabase.functions.invoke("check-endorsement", {
         body: {
           action: "sign_in_person",
@@ -113,12 +113,12 @@ export function InPersonSignatureDialog({ open, onOpenChange, endorsementId, pay
         },
         headers: { Authorization: `Bearer ${session.session.access_token}` },
       });
-      if (error) throw new Error(await getFunctionErrorMessage(error, "Failed to capture signature"));
+      if (error) throw new Error(await getFunctionErrorMessage(error, "We couldn't save the signature."));
       toast({ title: `${displayCase(payeeName)} signed in person` });
       onComplete();
       onOpenChange(false);
     } catch (e: any) {
-      toast({ title: "Failed to submit", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't save the signature. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSubmitting(false);
     }

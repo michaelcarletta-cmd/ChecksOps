@@ -128,7 +128,7 @@ export function HomeownerIntroRequestModal({ open, onOpenChange, contractor }: P
       setSubmittedEmail(parsed.data.homeowner_email);
       setSubmitted(true);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not send your request");
+      toast.error(e.message ?? "We couldn't send your request. Try again.");
     } finally {
       setSubmitting(false);
     }

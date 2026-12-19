@@ -98,9 +98,9 @@ export function CashJobForm({ onSave, onCancel, initialData }: Props) {
 
   const saveJob = useMutation({
     mutationFn: async () => {
-      if (!user || !tenant) throw new Error("Not authenticated");
-      if (!form.job_name.trim()) throw new Error("Job name is required");
-      if (!form.customer_name.trim()) throw new Error("Customer name is required");
+      if (!user || !tenant) throw new Error("You're signed out. Sign in again to continue.");
+      if (!form.job_name.trim()) throw new Error("Enter a job name.");
+      if (!form.customer_name.trim()) throw new Error("Enter the customer's name.");
 
       const contractAmount = lineTotal > 0
         ? lineTotal
@@ -170,7 +170,7 @@ export function CashJobForm({ onSave, onCancel, initialData }: Props) {
       toast({ title: initialData ? "Job updated" : "Job created" });
       onSave();
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't save the job", description: e.message, variant: "destructive" }),
   });
 
   return (

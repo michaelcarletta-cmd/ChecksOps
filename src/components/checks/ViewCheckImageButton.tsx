@@ -63,8 +63,8 @@ export function ViewCheckImageButton({
 
         if (!front && !back) {
           toast({
-            title: "No images on file",
-            description: "This check has no images stored.",
+            title: "No pictures of this check yet",
+            description: "Upload a picture of the front and back to see it here.",
             variant: "destructive",
           });
           return;
@@ -83,8 +83,8 @@ export function ViewCheckImageButton({
 
       if (!fPath && !bPath) {
         toast({
-          title: "No images on file",
-          description: "This check has no images stored.",
+          title: "No pictures of this check yet",
+          description: "Upload a picture of the front and back to see it here.",
           variant: "destructive",
         });
         return;
@@ -106,8 +106,8 @@ export function ViewCheckImageButton({
       setOpen(true);
     } catch (e: any) {
       toast({
-        title: "Could not open images",
-        description: e?.message ?? "Failed to load check images",
+        title: "We couldn't open the check pictures. Try again.",
+        description: e?.message ?? "Something went wrong.",
         variant: "destructive",
       });
     } finally {

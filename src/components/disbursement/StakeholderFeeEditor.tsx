@@ -46,7 +46,7 @@ export function StakeholderFeeEditor({
       toast({ title: next ? `Fee saved: ${formatFee(next)}` : "Fee removed" });
       setOpen(false);
     } catch (e: unknown) {
-      toast({ title: "Fee not saved", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: "We couldn't save the fee. Try again.", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -55,7 +55,7 @@ export function StakeholderFeeEditor({
   const onSave = () => {
     const parsed = parseFeeInput(type, value);
     if (parsed.error) {
-      toast({ title: "Check the fee", description: parsed.error, variant: "destructive" });
+      toast({ title: "That fee won't work", description: parsed.error, variant: "destructive" });
       return;
     }
     void submit(parsed.fee);

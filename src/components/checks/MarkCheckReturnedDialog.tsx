@@ -65,7 +65,7 @@ export function MarkCheckReturnedDialog({
       setNotes("");
       onRecorded?.();
     } catch (e: any) {
-      toast({ title: "Could not record return", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't record the returned check. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }

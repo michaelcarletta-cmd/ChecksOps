@@ -83,7 +83,7 @@ export function MoovTreasuryPanel() {
     try {
       cents = dollarsToCents(minimum);
     } catch (e) {
-      toast({ title: "Check the minimum balance", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "That minimum balance won't work", description: (e as Error).message, variant: "destructive" });
       return;
     }
     try {
@@ -99,7 +99,7 @@ export function MoovTreasuryPanel() {
         description: `Anything above ${money(cents)} is moved to your bank automatically each day.`,
       });
     } catch (e) {
-      toast({ title: "Could not save", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "We couldn't turn on daily move to bank. Try again.", description: (e as Error).message, variant: "destructive" });
     }
   }
 
@@ -109,7 +109,7 @@ export function MoovTreasuryPanel() {
       try { await refresh.mutateAsync(); } catch { /* invalidate already queued */ }
       toast({ title: "Daily move to bank turned off" });
     } catch (e) {
-      toast({ title: "Could not turn off", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "We couldn't turn off daily move to bank. Try again.", description: (e as Error).message, variant: "destructive" });
     }
   }
 
@@ -123,7 +123,7 @@ export function MoovTreasuryPanel() {
           description: "Leftover ChecksOps balance will be sent to your bank on the next daily move to bank.",
         });
       } catch (e) {
-        toast({ title: "Could not turn on automatic move to bank", description: (e as Error).message, variant: "destructive" });
+        toast({ title: "We couldn't turn on automatic move to bank. Try again.", description: (e as Error).message, variant: "destructive" });
       }
       return;
     }

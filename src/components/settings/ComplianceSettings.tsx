@@ -175,10 +175,9 @@ export function ComplianceSettings({
       });
       void refetch();
     } catch (e) {
-      const code = e instanceof OnboardingApiError && e.code ? ` (${e.code})` : "";
       toast({
-        title: "Could not save",
-        description: `${safeErrorMessage(e)}${code} Re-enter any SSN or EIN you changed before trying again.`,
+        title: "We couldn't save your business details",
+        description: `${safeErrorMessage(e)} Re-enter any SSN or EIN you changed, then try again.`,
         variant: "destructive",
       });
     } finally {
@@ -195,7 +194,7 @@ export function ComplianceSettings({
       toast({ title: "Terms accepted", description: "Your acceptance of the ChecksOps Terms of Service is recorded." });
       await reload();
     } catch (e) {
-      toast({ title: "Couldn't record terms acceptance", description: safeErrorMessage(e), variant: "destructive" });
+      toast({ title: "We couldn't save that you accepted the terms. Try again.", description: safeErrorMessage(e), variant: "destructive" });
     } finally {
       setTosBusy(false);
     }
@@ -248,7 +247,7 @@ export function ComplianceSettings({
         {hero}
         <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-4 space-y-2">
           <p className="text-sm font-medium text-destructive">
-            {status === 403 ? "You don't have access to this organization's compliance record." : "Couldn't load compliance details."}
+            {status === 403 ? "You don't have access to your company's compliance details. Ask your company's admin for access." : "We couldn't load your compliance details."}
           </p>
           {status !== 403 && <p className="text-xs text-muted-foreground">{safeErrorMessage(error, "Please try again.")}</p>}
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => refetch()}>

@@ -123,8 +123,8 @@ export function ReuploadCheckImageButton({
       onUploaded?.();
     } catch (e: any) {
       toast({
-        title: "Upload failed",
-        description: e?.message ?? "Could not upload image",
+        title: "We couldn't upload the picture. Try again.",
+        description: e?.message ?? "Something went wrong.",
         variant: "destructive",
       });
     } finally {
