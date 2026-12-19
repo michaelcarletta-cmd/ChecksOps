@@ -111,7 +111,7 @@ export function ClaimSettlementEditor({ open, onOpenChange, claimId, settlement 
       onOpenChange(false);
     },
     onError: (e: any) => {
-      toast({ title: "Save failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't save the settlement. Try again.", description: e.message, variant: "destructive" });
     },
   });
 

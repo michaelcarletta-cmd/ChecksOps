@@ -51,7 +51,7 @@ export default function CheckOpsSignup() {
       if (error) throw error;
       setDone(true);
     } catch (err: any) {
-      toast({ title: "Could not create account", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't create your account. Try again.", description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }

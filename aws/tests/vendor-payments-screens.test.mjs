@@ -172,7 +172,7 @@ test('errors: every vendor code has a plain message and the server message wins'
   // The Funds tab treats every vendor_ / recipient_ refusal as final for this payment.
   assert.equal((funds.match(/\/\^\(recipient\|partner\|vendor\)_\/\.test\(e\.code\)/g) ?? []).length, 2);
   // Payroll shows the error message as is.
-  assert.match(payroll, /toast\(\{ title: "Payroll failed", description: e\.message \?\? String\(e\), variant: "destructive" \}\)/);
+  assert.match(payroll, /toast\(\{ title: "We couldn't send the payroll payment\. Try again\.", description: e\.message \?\? String\(e\), variant: "destructive" \}\)/);
 });
 
 test('wallet only: no bank fallback wording for a vendor, and no external record for a vendor', () => {

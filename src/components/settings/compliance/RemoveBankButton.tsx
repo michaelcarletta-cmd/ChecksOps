@@ -55,8 +55,8 @@ export function RemoveBankButton({ tenantId, paymentMethodId, last4, onRemoved }
       await onRemoved();
     } catch (e) {
       toast({
-        title: "Couldn't remove the bank account",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't remove the bank account. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     } finally {

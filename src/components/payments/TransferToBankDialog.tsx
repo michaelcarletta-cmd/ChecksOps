@@ -137,7 +137,7 @@ export function TransferToBankDialog({
     const nextPerTransfer = limitInputToCents(perTransfer);
     const nextPerDay = limitInputToCents(perDay);
     if (nextPerTransfer === "invalid" || nextPerDay === "invalid") {
-      setLimitsError("Each limit must be empty (no limit) or an amount greater than zero.");
+      setLimitsError("Enter an amount more than $0 for each limit, or leave it empty for no limit.");
       return;
     }
     setLimitsError(null);
@@ -223,7 +223,7 @@ export function TransferToBankDialog({
             )}
 
             {banks.error && (
-              <p className="text-destructive">Could not load your banks: {(banks.error as Error).message}</p>
+              <p className="text-destructive">We couldn't load your bank accounts. Close this and try again. ({(banks.error as Error).message})</p>
             )}
 
             {!banks.isLoading && !banks.error && settlementOption?.disabled && !bank && (

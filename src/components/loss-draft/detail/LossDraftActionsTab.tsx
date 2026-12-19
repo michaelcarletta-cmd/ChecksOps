@@ -186,11 +186,11 @@ export function LossDraftActionsTab({ lossDraftId, draft, onChanged, onClosed }:
           requestIds: returnAlert.unackedRequestIds,
           senderId: actor,
         });
-        if (ack.error) ackError = ack.error.message || "unknown error";
+        if (ack.error) ackError = ack.error.message || "Something went wrong.";
       }
       if (ackError) {
         toast({
-          title: "Action completed, but the Mortgage Desk return was not acknowledged",
+          title: "Done, but we couldn't mark the Mortgage Desk return as seen",
           description: ackError,
           variant: "destructive",
         });
@@ -215,7 +215,7 @@ export function LossDraftActionsTab({ lossDraftId, draft, onChanged, onClosed }:
       if (action === "send_for_endorsements") afterFileClosed();
       else onChanged();
     } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't finish that step. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -277,7 +277,7 @@ export function LossDraftActionsTab({ lossDraftId, draft, onChanged, onClosed }:
       setAdminResetNotes("");
       afterFileClosed();
     } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't finish that step. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -639,8 +639,8 @@ function EndorsedCheckUpload({
 
       if (auditErr) {
         toast({
-          title: "Endorsed check uploaded, but not recorded",
-          description: `The audit log entry failed (${auditErr.message}); it cannot be sent to Endorsing until it is recorded.`,
+          title: "Endorsed check uploaded, but not saved to the history",
+          description: `We couldn't add it to the check history, so it can't go to Endorsing yet. Upload it again. (${auditErr.message})`,
           variant: "destructive",
         });
       } else {
@@ -651,7 +651,7 @@ function EndorsedCheckUpload({
       }
       onUploaded(!auditErr);
     } catch (e: any) {
-      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the endorsed check. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setUploading(false);
     }

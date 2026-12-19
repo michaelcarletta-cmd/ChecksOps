@@ -118,7 +118,7 @@ export function TenantPartnerManager() {
       qc.invalidateQueries({ queryKey: ["tenant-partnerships", tenantId] });
     },
     onError: (e: any) => {
-      toast({ title: "Connection failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't connect with this partner. Try again.", description: e.message, variant: "destructive" });
     },
   });
 

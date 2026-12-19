@@ -7,6 +7,6 @@ import { saveFile } from "./saveFile.ts";
 
 export function saveFileOrToast(body: Uint8Array | Blob | string, filename: string, type: string): void {
   saveFile(body, filename, type).catch((error: unknown) => {
-    toast.error(`Export failed: ${error instanceof Error ? error.message : String(error)}`);
+    toast.error(`We couldn't save the file. Try again. (${error instanceof Error ? error.message : String(error)})`);
   });
 }

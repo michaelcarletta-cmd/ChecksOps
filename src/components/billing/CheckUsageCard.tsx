@@ -84,7 +84,7 @@ export function CheckUsageCard() {
       toast.success(`Usage reported: ${res?.succeeded ?? 0} events sent`);
       qc.invalidateQueries({ queryKey: ["check-usage-current-month"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to report usage"),
+    onError: (e: any) => toast.error(e?.message ?? "We couldn't send your usage report. Try again."),
   });
 
   if (!tenantId) return null;

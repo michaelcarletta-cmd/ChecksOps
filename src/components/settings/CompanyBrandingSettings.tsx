@@ -88,15 +88,15 @@ export function CompanyBrandingSettings() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      toast({ title: "Please upload an image file (PNG, JPG)", variant: "destructive" });
+      toast({ title: "Upload a picture file (PNG or JPG)", variant: "destructive" });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "File too large", description: "Letterhead must be under 5MB.", variant: "destructive" });
+      toast({ title: "That file is too big", description: "Choose a letterhead file under 5 MB.", variant: "destructive" });
       return;
     }
     if (!tenantId) {
-      toast({ title: "Upload failed", description: "No company is available to store this letterhead.", variant: "destructive" });
+      toast({ title: "We couldn't upload the letterhead", description: "Your company hasn't loaded yet. Refresh the page and try again.", variant: "destructive" });
       return;
     }
 
@@ -117,7 +117,7 @@ export function CompanyBrandingSettings() {
       setLetterheadUrl(urlData?.publicUrl || null);
       toast({ title: "Letterhead uploaded successfully" });
     } catch (error: any) {
-      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the file. Try again.", description: error.message, variant: "destructive" });
     } finally {
       setUploading(false);
     }
@@ -128,15 +128,15 @@ export function CompanyBrandingSettings() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      toast({ title: "Please upload an image file (PNG, JPG)", variant: "destructive" });
+      toast({ title: "Upload a picture file (PNG or JPG)", variant: "destructive" });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "File too large", description: "Logo must be under 5MB.", variant: "destructive" });
+      toast({ title: "That file is too big", description: "Choose a logo file under 5 MB.", variant: "destructive" });
       return;
     }
     if (!tenantId) {
-      toast({ title: "Upload failed", description: "No company is available to store this logo.", variant: "destructive" });
+      toast({ title: "We couldn't upload the logo", description: "Your company hasn't loaded yet. Refresh the page and try again.", variant: "destructive" });
       return;
     }
 
@@ -156,7 +156,7 @@ export function CompanyBrandingSettings() {
       setLogoUrl(urlData?.publicUrl || null);
       toast({ title: "Company logo uploaded successfully" });
     } catch (error: any) {
-      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the file. Try again.", description: error.message, variant: "destructive" });
     } finally {
       setUploadingLogo(false);
     }
@@ -168,7 +168,7 @@ export function CompanyBrandingSettings() {
       // Everything is stored on the current tenant's own row.
       const resolvedTenantId = tenantId;
       if (!resolvedTenantId) {
-        if (logoUrl || letterheadUrl) throw new Error("Unable to persist company logo without a tenant.");
+        if (logoUrl || letterheadUrl) throw new Error("Your company hasn't loaded yet, so the logo can't be saved. Refresh the page and try again.");
       } else {
         const trimmedName = companyName.trim();
         const { error: tenantError } = await supabase
@@ -198,7 +198,7 @@ export function CompanyBrandingSettings() {
 
       toast({ title: "Company settings saved" });
     } catch (error: any) {
-      toast({ title: "Error saving settings", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save your settings. Try again.", description: error.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }

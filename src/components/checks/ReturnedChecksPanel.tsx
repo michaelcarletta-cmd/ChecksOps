@@ -116,7 +116,7 @@ export function ReturnedChecksPanel({ searchQuery = "" }: { searchQuery?: string
       await refetch();
       queryClient.invalidateQueries({ queryKey: ["checks"] });
     } catch (e: any) {
-      toast({ title: "Could not resolve return", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't mark the return as resolved. Try again.", description: e.message, variant: "destructive" });
     }
   };
 

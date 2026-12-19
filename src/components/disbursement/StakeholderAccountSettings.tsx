@@ -162,14 +162,14 @@ export function StakeholderAccountSettings() {
     onSuccess: ({ emailSent, email }) => {
       toast(emailSent
         ? { title: "Setup link emailed", description: `${email} will receive a link to verify their identity and bank account.` }
-        : { title: "Payee added; email not sent", description: "The setup email could not be sent. Use Resend link to try again.", variant: "destructive" });
+        : { title: "Payee added, but the email didn't send", description: "We couldn't send the setup email. Click Resend link to try again.", variant: "destructive" });
       qc.invalidateQueries({ queryKey: ["stakeholder-accounts"] });
       qc.invalidateQueries({ queryKey: ["payee-recipients"] });
       setForm(emptyForm);
       setRequestId(crypto.randomUUID());
       setShowForm(false);
     },
-    onError: (e: Error) => toast({ title: "Couldn't add payee", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't add the payee. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const resendLink = useMutation({
@@ -182,10 +182,10 @@ export function StakeholderAccountSettings() {
     onSuccess: ({ emailSent, email }) => {
       toast(emailSent
         ? { title: "Setup link emailed", description: `A new link was sent${email ? ` to ${email}` : ""}. Earlier links no longer work.` }
-        : { title: "Email not sent", description: "A new link was created but the email could not be sent. Try again shortly.", variant: "destructive" });
+        : { title: "The email didn't send", description: "We made a new link but couldn't email it. Wait a few minutes and try again.", variant: "destructive" });
       qc.invalidateQueries({ queryKey: ["payee-recipients"] });
     },
-    onError: (e: Error) => toast({ title: "Couldn't resend", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't resend the link. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const deleteAccount = useMutation({
@@ -227,7 +227,7 @@ export function StakeholderAccountSettings() {
       qc.invalidateQueries({ queryKey: ["check-stakeholders"] });
       qc.invalidateQueries({ queryKey: ["disbursement-accounts"] });
     },
-    onError: (e: Error) => toast({ title: "Couldn't remove account", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't remove the payee. Try again.", description: e.message, variant: "destructive" }),
   });
 
   // Type change: the server writes only account_type (one of SELECTABLE_ACCOUNT_TYPES)
@@ -249,7 +249,7 @@ export function StakeholderAccountSettings() {
       qc.invalidateQueries({ queryKey: ["check-stakeholders"] });
       qc.invalidateQueries({ queryKey: ["disbursement-accounts"] });
     },
-    onError: (e: Error) => toast({ title: "Couldn't change type", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't change the payee type. Try again.", description: e.message, variant: "destructive" }),
   });
 
   // Moving into the shared vendor / sales rep / subcontractor limit needs a free slot.

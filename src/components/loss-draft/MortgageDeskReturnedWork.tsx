@@ -114,7 +114,7 @@ export function MortgageDeskReturnedWork({ checkId }: { checkId: string }) {
       .from("claim-files")
       .createSignedUrl(file.file_path, 300, { download: file.file_name });
     if (error || !signed?.signedUrl) {
-      toast({ title: "Could not open document", description: error?.message, variant: "destructive" });
+      toast({ title: "We couldn't open the document. Try again.", description: error?.message, variant: "destructive" });
       return;
     }
     window.open(signed.signedUrl, "_blank", "noopener");

@@ -84,7 +84,7 @@ export function PaymentLedger() {
       .update({ recipient_type: newType })
       .eq("id", id);
     if (error) {
-      toast.error("Could not update type");
+      toast.error("We couldn't change the type. Try again.");
       return;
     }
     toast.success("Type updated");

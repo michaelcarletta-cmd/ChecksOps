@@ -23,7 +23,7 @@ test('the button asks first, on the AWS backend only, and never writes the table
   assert.match(button, /cashJobDeleteSummary\(job\)\.map/);
   assert.match(button, /deleteCashJob\(supabase as unknown as CashJobDeleteClient, true, job\.id\)/);
   // A refusal is said plainly and the dialog stays; success refreshes the list.
-  assert.match(button, /title: "Cash job not deleted"/);
+  assert.match(button, /title: "We couldn't delete the cash job\. Try again\."/);
   assert.match(button, /qc\.invalidateQueries\(\{ queryKey: \["cash-jobs"\] \}\)/);
   assert.doesNotMatch(button, /\.from\("cash_jobs"\)/);
 });

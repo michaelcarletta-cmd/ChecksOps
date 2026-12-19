@@ -45,7 +45,7 @@ export function useWallet(walletType: WalletType = "operating") {
 
   const fund = useMutation({
     mutationFn: async (input: { amountCents: number; description?: string; subLedgerId?: string | null }) => {
-      if (!tenantId) throw new Error("Organization isn't loaded yet. Try again in a moment.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       // One key per click: a retry below, or a resubmitted request, never funds twice.
       const idempotencyKey = crypto.randomUUID();
       const stepUp = {
@@ -70,7 +70,7 @@ export function useWallet(walletType: WalletType = "operating") {
         // The server decides whether this login has confirmed two-factor; ask only when it says so.
         if (!(error instanceof WalletFundError) || error.code !== "totp_required") throw error;
         if (!(await requireStepUp(stepUp, { force: true }))) {
-          throw new Error("Funding was cancelled. Two-factor confirmation is required.");
+          throw new Error("No money was added. Enter the 6-digit code from your authenticator app to add it.");
         }
         return send();
       }
@@ -82,7 +82,7 @@ export function useWallet(walletType: WalletType = "operating") {
 
   const refresh = useMutation({
     mutationFn: () => {
-      if (!tenantId) throw new Error("Organization isn't loaded yet. Try again in a moment.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       return syncWallet(tenantId, walletType, { force: true });
     },
     onSuccess: (data) => {

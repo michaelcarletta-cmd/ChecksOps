@@ -74,7 +74,7 @@ export function AddSecondMortgageCompanyCard({
         { firstLossDraftId: lossDraftId, mortgageServicer: trimmed, loanNumber },
       );
       if (error) {
-        toast({ title: "2nd mortgage company not added", description: error.message || "Nothing was saved.", variant: "destructive" });
+        toast({ title: "We couldn't add the 2nd mortgage company. Try again.", description: error.message || "Nothing was saved.", variant: "destructive" });
         return;
       }
       const secondId = data?.second_loss_draft_id ?? null;

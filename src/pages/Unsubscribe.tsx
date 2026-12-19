@@ -44,7 +44,7 @@ export default function Unsubscribe() {
         }
         setState({ kind: "valid", email: json?.email ?? "" });
       } catch {
-        setState({ kind: "invalid", message: "Could not validate this link." });
+        setState({ kind: "invalid", message: "We couldn't check this link. Open it again from your email." });
       }
     })();
   }, [token, supabaseUrl, supabaseAnonKey]);

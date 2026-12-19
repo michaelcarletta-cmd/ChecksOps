@@ -46,7 +46,7 @@ export async function getTenantComplianceSnapshot(
   );
 
   if (!response.ok) {
-    throw new Error(`Unable to load tenant compliance data (${response.status}).`);
+    throw new Error("We couldn't load your compliance details. Refresh the page to try again.");
   }
 
   return (await response.json()) as TenantComplianceSnapshot;

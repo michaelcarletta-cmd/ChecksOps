@@ -151,7 +151,7 @@ export function SendToMortgageDeskButton({
         { lossDraftId, note: returnNote },
       );
       if (error) {
-        toast({ title: "Not sent back", description: error.message || "The request could not be reopened.", variant: "destructive" });
+        toast({ title: "We couldn't send it back to the agent. Try again.", description: error.message || "The request could not be reopened.", variant: "destructive" });
         return;
       }
       toast({ title: "Sent back to the agent", description: "The same Mortgage Desk agent has the request again." });
@@ -167,16 +167,16 @@ export function SendToMortgageDeskButton({
 
   async function submit() {
     if (!company.trim()) {
-      toast({ title: "Mortgage company required", variant: "destructive" });
+      toast({ title: "Enter the mortgage company", variant: "destructive" });
       return;
     }
     if (!homeownerName.trim()) {
-      toast({ title: "Homeowner name required", description: "Mortgage Ops needs this to speak with the lender.", variant: "destructive" });
+      toast({ title: "Enter the homeowner's name", description: "Mortgage Ops needs this to speak with the lender.", variant: "destructive" });
       return;
     }
     const ssn = homeownerSsnLast4.trim();
     if (ssn && !/^\d{4}$/.test(ssn)) {
-      toast({ title: "SSN must be 4 digits", variant: "destructive" });
+      toast({ title: "Enter the last 4 digits of the SSN", variant: "destructive" });
       return;
     }
     setSubmitting(true);
@@ -217,7 +217,7 @@ export function SendToMortgageDeskButton({
     if (error) {
       const dup = /duplicate|unique/i.test(error.message);
       toast({
-        title: dup ? "Request already open" : "Could not create request",
+        title: dup ? "There's already an open request for this" : "We couldn't create the request. Try again.",
         description: dup
           ? "A ChecksOps mortgage request is already active for this check."
           : error.message,

@@ -436,8 +436,8 @@ export function EndorsementChecklist({
       refresh();
     } catch (e: unknown) {
       toast({
-        title: "Failed to add payee",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't add the payee. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     } finally {
@@ -461,8 +461,8 @@ export function EndorsementChecklist({
       refresh();
     } catch (e: unknown) {
       toast({
-        title: "Failed to remove payee",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't remove the payee. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     }
@@ -472,13 +472,13 @@ export function EndorsementChecklist({
     setForceCompleting(true);
     try {
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session?.access_token) throw new Error("Not authenticated");
+      if (!session.session?.access_token) throw new Error("You're signed out. Sign in again to continue.");
 
       const { error } = await supabase.functions.invoke("check-endorsement", {
         body: { action: "force_complete_endorsements", checkId, check_id: checkId },
         headers: { Authorization: `Bearer ${session.session.access_token}` },
       });
-      if (error) throw new Error(await getFunctionErrorMessage(error, "Failed to mark endorsements received"));
+      if (error) throw new Error(await getFunctionErrorMessage(error, "We couldn't mark the signatures as received."));
 
       toast({
         title: "Endorsements marked as complete",
@@ -489,8 +489,8 @@ export function EndorsementChecklist({
     } catch (e: unknown) {
       console.error("Force complete endorsements failed:", e);
       toast({
-        title: "Failed to update endorsements",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't mark the signatures as complete. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     } finally {
@@ -514,7 +514,7 @@ export function EndorsementChecklist({
     setFinishingEndorsement(true);
     try {
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session?.access_token) throw new Error("Not authenticated");
+      if (!session.session?.access_token) throw new Error("You're signed out. Sign in again to continue.");
 
       const { data, error } = await supabase.functions.invoke("check-endorsement", {
         body: { action: FINISH_ENDORSEMENT_ACTION, checkId },
@@ -523,7 +523,7 @@ export function EndorsementChecklist({
 
       let result = (data ?? null) as FinishEndorsementResult | null;
       if (error) {
-        const details = await getFunctionErrorDetails(error, "Failed to finish endorsement");
+        const details = await getFunctionErrorDetails(error, "We couldn't finish the signatures.");
         const payload = details.payload;
         result = payload && typeof payload === "object"
           ? (payload as FinishEndorsementResult)
@@ -539,8 +539,8 @@ export function EndorsementChecklist({
     } catch (e: unknown) {
       console.error("Finish endorsement failed:", e);
       toast({
-        title: "Endorsement not finished",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't finish the signatures. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     } finally {
@@ -789,7 +789,7 @@ function EndorsementCard({
     setSending(true);
     try {
       const { data: session } = await supabase.auth.getSession();
-      if (!session.session?.access_token) throw new Error("Not authenticated");
+      if (!session.session?.access_token) throw new Error("You're signed out. Sign in again to continue.");
 
       const ccEmail = includeCc ? ccContractor.trim() : "";
       const { error } = await supabase.functions.invoke("check-endorsement", {
@@ -806,7 +806,7 @@ function EndorsementCard({
         headers: { Authorization: `Bearer ${session.session.access_token}` },
       });
 
-      if (error) throw new Error(await getFunctionErrorMessage(error, "Failed to send endorsement request"));
+      if (error) throw new Error(await getFunctionErrorMessage(error, "We couldn't send the signing request."));
       // Remember CC email on the claim so we don't re-enter it next time
       if (ccEmail && claimId) {
         await supabase
@@ -821,8 +821,8 @@ function EndorsementCard({
 
     } catch (e: unknown) {
       toast({
-        title: "Failed to send",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't send the signing request. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     } finally {
@@ -835,7 +835,7 @@ function EndorsementCard({
     try {
       {
         const { data: session } = await supabase.auth.getSession();
-        if (!session.session?.access_token) throw new Error("Not authenticated");
+        if (!session.session?.access_token) throw new Error("You're signed out. Sign in again to continue.");
         const { error } = await supabase.functions.invoke("check-endorsement", {
           body: { 
             action: "mark_internal_signed", 
@@ -850,8 +850,8 @@ function EndorsementCard({
       onRefresh();
     } catch (e: unknown) {
       toast({
-        title: "Failed to mark signed",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't mark this payee as signed. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     } finally {
@@ -863,7 +863,7 @@ function EndorsementCard({
     try {
       {
         const { data: session } = await supabase.auth.getSession();
-        if (!session.session?.access_token) throw new Error("Not authenticated");
+        if (!session.session?.access_token) throw new Error("You're signed out. Sign in again to continue.");
         const { error } = await supabase.functions.invoke("check-endorsement", {
           body: { 
             action: "waive_endorsement", 
@@ -878,8 +878,8 @@ function EndorsementCard({
       onRefresh();
     } catch (e: unknown) {
       toast({
-        title: "Failed to waive",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "We couldn't mark this payee as endorsed. Try again.",
+        description: e instanceof Error ? e.message : "Something went wrong.",
         variant: "destructive",
       });
     }
@@ -939,7 +939,7 @@ function EndorsementCard({
       onRefresh();
     } catch (e: any) {
       toast({
-        title: "Upload failed",
+        title: "We couldn't upload the back of the check. Try again.",
         description: e.message,
         variant: "destructive",
       });

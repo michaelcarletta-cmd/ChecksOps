@@ -321,7 +321,7 @@ function ProfileSettings({ tenant }: { tenant: any }) {
       .eq("id", tenant.id);
     setSaving(false);
     if (error) {
-      toast({ title: "Failed to save", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save the company name. Try again.", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Profile updated" });
     }
@@ -392,7 +392,7 @@ function BankingSettings({ tenantId }: { tenantId: string }) {
   const addMutation = useMutation({
     mutationFn: async () => {
       if (!bankName || !holderName || !routingNumber || !accountNumber) {
-        throw new Error("All fields are required");
+        throw new Error("Fill in every field.");
       }
       const last4 = accountNumber.slice(-4);
       const { error } = await supabase.from("tenant_bank_accounts").insert({
@@ -415,7 +415,7 @@ function BankingSettings({ tenantId }: { tenantId: string }) {
       qc.invalidateQueries({ queryKey: ["tenant-bank-accounts", tenantId] });
     },
     onError: (e: any) => {
-      toast({ title: "Failed to add", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't add the bank account. Try again.", description: e.message, variant: "destructive" });
     },
   });
 
@@ -543,11 +543,11 @@ function BrandingSettings({ tenant }: { tenant: any }) {
   const handleLogoUpload = async (file: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast({ title: "Invalid file", description: "Please choose an image file (PNG, JPG, SVG).", variant: "destructive" });
+      toast({ title: "We can't use that file", description: "Choose a picture file (PNG, JPG or SVG).", variant: "destructive" });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "File too large", description: "Logo must be under 5MB.", variant: "destructive" });
+      toast({ title: "That file is too big", description: "Choose a logo file under 5 MB.", variant: "destructive" });
       return;
     }
     setUploading(true);
@@ -562,7 +562,7 @@ function BrandingSettings({ tenant }: { tenant: any }) {
       setLogoUrl(data.publicUrl);
       toast({ title: "Logo uploaded", description: "Click Save to apply." });
     } catch (e: any) {
-      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the logo. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setUploading(false);
     }
@@ -580,7 +580,7 @@ function BrandingSettings({ tenant }: { tenant: any }) {
       .eq("id", tenant.id);
     setSaving(false);
     if (error) {
-      toast({ title: "Failed to save", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save your branding. Try again.", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Branding updated", description: "Refresh to see changes." });
     }

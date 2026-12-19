@@ -164,10 +164,10 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
 
   const sendMutation = useMutation({
     mutationFn: async (body: string) => {
-      if (!user?.id) throw new Error("Not authenticated");
+      if (!user?.id) throw new Error("You're signed out. Sign in again to continue.");
       const trimmed = body.trim();
-      if (!trimmed) throw new Error("Message is empty");
-      if (trimmed.length > 5000) throw new Error("Message too long");
+      if (!trimmed) throw new Error("Type a message first.");
+      if (trimmed.length > 5000) throw new Error("Your message is too long. Keep it under 5,000 characters.");
       // If the existing conversation is in the shared/partner thread, post there
       // so replies stay in the same thread the user is reading.
       if (preferShared && tenantId) {
@@ -198,7 +198,7 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
         qc.invalidateQueries({ queryKey: ["check-unread-counts"] });
       }
     },
-    onError: (e: any) => toast({ title: "Couldn't send message", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't send your message. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
@@ -211,11 +211,11 @@ export function CheckMessageThread({ checkId, active = true, className }: Props)
           .eq("id", realId);
         if (error) throw error;
       } else {
-        throw new Error("Shared messages can't be deleted from here");
+        throw new Error("Messages shared with others can't be deleted here.");
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["check-messages", checkId] }),
-    onError: (e: any) => toast({ title: "Couldn't delete", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't delete the message. Try again.", description: e.message, variant: "destructive" }),
   });
 
   return (

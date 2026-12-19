@@ -67,7 +67,7 @@ export function HomeownerLibraryShare({ claimId }: { claimId: string }) {
 
   const shareMutation = useMutation({
     mutationFn: async (documentId: string) => {
-      if (!data) throw new Error("Library not loaded");
+      if (!data) throw new Error("The document library hasn't loaded yet. Wait a moment and try again.");
       return invokeOk("homeowner-share-library-document", {
         tenant_id: data.tenant_id,
         claim_id: claimId,
@@ -79,12 +79,12 @@ export function HomeownerLibraryShare({ claimId }: { claimId: string }) {
       toast({ title: "Shared with homeowner", description: "It now shows on this claim's HomeownerOps link." });
       qc.invalidateQueries({ queryKey: claimLibraryQueryKey(claimId) });
     },
-    onError: (err: Error) => toast({ title: "Could not share", description: err.message, variant: "destructive" }),
+    onError: (err: Error) => toast({ title: "We couldn't share it with the homeowner. Try again.", description: err.message, variant: "destructive" }),
   });
 
   const revokeMutation = useMutation({
     mutationFn: async (documentId: string) => {
-      if (!data) throw new Error("Library not loaded");
+      if (!data) throw new Error("The document library hasn't loaded yet. Wait a moment and try again.");
       return invokeOk("homeowner-share-library-document-revoke", {
         tenant_id: data.tenant_id,
         claim_id: claimId,
@@ -95,7 +95,7 @@ export function HomeownerLibraryShare({ claimId }: { claimId: string }) {
       toast({ title: "No longer shared" });
       qc.invalidateQueries({ queryKey: claimLibraryQueryKey(claimId) });
     },
-    onError: (err: Error) => toast({ title: "Could not revoke", description: err.message, variant: "destructive" }),
+    onError: (err: Error) => toast({ title: "We couldn't stop sharing it. Try again.", description: err.message, variant: "destructive" }),
   });
 
   if (isLoading) {

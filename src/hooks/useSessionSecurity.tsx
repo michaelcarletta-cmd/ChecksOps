@@ -121,7 +121,7 @@ export function useSessionSecurity(options: SessionSecurityOptions = {}) {
   // Handle session invalidation
   const handleSessionInvalid = useCallback(async (reason: string) => {
     toast({
-      title: "Session Expired",
+      title: "You've been signed out. Sign in again to continue.",
       description: reason,
       variant: "destructive",
     });

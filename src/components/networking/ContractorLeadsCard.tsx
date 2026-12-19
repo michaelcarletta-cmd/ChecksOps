@@ -81,7 +81,7 @@ export function ContractorLeadsCard() {
   const openUpload = async (path: string) => {
     const { data, error } = await supabase.storage.from("claim-files").createSignedUrl(path, 300);
     if (error || !data?.signedUrl) {
-      toast.error("Could not open file");
+      toast.error("We couldn't open the file. Try again.");
       return;
     }
     window.open(data.signedUrl, "_blank", "noopener");
@@ -118,7 +118,7 @@ export function ContractorLeadsCard() {
       qc.invalidateQueries({ queryKey: ["homeowner-intro-requests"] });
       toast.success("Accepted — homeowner emailed their private claim portal link");
     },
-    onError: (e: any) => toast.error(e.message ?? "Could not accept lead"),
+    onError: (e: any) => toast.error(e.message ?? "We couldn't accept the lead. Try again."),
   });
 
   const filtered = (leads ?? []).filter((l) => filter === "all" || l.status === filter);

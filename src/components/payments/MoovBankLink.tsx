@@ -75,8 +75,8 @@ export function MoovBankLink({ tenantId, onConnected, onExit }: Props) {
       onConnected?.((data as any)?.bank_account_id ?? "");
     } catch (err: any) {
       toast({
-        title: "Couldn't connect the bank account",
-        description: err?.message ?? "An unexpected error occurred.",
+        title: "We couldn't connect your bank account. Try again.",
+        description: err?.message ?? "Something went wrong.",
         variant: "destructive",
       });
     } finally {

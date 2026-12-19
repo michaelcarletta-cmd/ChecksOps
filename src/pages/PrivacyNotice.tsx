@@ -46,7 +46,7 @@ export default function PrivacyNotice() {
 
   async function recordAcknowledgment() {
     if (!email.trim()) {
-      toast({ title: "Email required", description: "Please enter your email to acknowledge." , variant: "destructive"});
+      toast({ title: "Enter your email", description: "Type your email address, then click to acknowledge." , variant: "destructive"});
       return;
     }
     setSubmitting(true);
@@ -61,7 +61,7 @@ export default function PrivacyNotice() {
     });
     setSubmitting(false);
     if (error) {
-      toast({ title: "Could not record acknowledgment", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save your acknowledgment. Try again.", description: error.message, variant: "destructive" });
       return;
     }
     setAcknowledged(true);

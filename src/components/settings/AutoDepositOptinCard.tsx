@@ -47,7 +47,7 @@ export function AutoDepositOptinCard({ tenantId }: { tenantId: string }) {
       },
       onError: (error) => {
         toast({
-          title: next ? "Could not turn this on" : "Could not turn this off",
+          title: next ? "We couldn't turn this on. Try again." : "We couldn't turn this off. Try again.",
           description: error instanceof Error ? error.message : String(error),
           variant: "destructive",
         });

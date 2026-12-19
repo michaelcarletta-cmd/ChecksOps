@@ -113,7 +113,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
 
   const runMutation = useMutation({
     mutationFn: async () => {
-      if (!tenant?.id || (!selected && !selectedVendor)) throw new Error("Missing context");
+      if (!tenant?.id || (!selected && !selectedVendor)) throw new Error("Choose who to pay first.");
       const amountCents = Math.round(amount * 100);
       const recipientKey = selectedVendor ? vendorRecipientKey(selectedVendor.vendor_tenant_id) : selected!.id;
       const signature = JSON.stringify([recipientKey, amountCents, speed, memo]);
@@ -147,7 +147,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
           );
           if (!confirmed) {
             pending.current = null;
-            throw new Error("Payroll was cancelled. Two-factor confirmation is required.");
+            throw new Error("Payment not sent. Enter the 6-digit code from your authenticator app to send it.");
           }
           return send();
         }
@@ -174,7 +174,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
       onDone?.();
     },
     onError: (e: any) => {
-      toast({ title: "Payroll failed", description: e.message ?? String(e), variant: "destructive" });
+      toast({ title: "We couldn't send the payroll payment. Try again.", description: e.message ?? String(e), variant: "destructive" });
       // A failed or partial send may still have recorded a payroll run.
       qc.invalidateQueries({ queryKey: ["payroll-runs"] });
       qc.invalidateQueries({ queryKey: [PAYROLL_FINANCE_QUERY_KEY] });

@@ -127,11 +127,11 @@ export default function Sign() {
           setLoading(false);
           return;
         }
-        throw new Error(data?.error || "Failed to load document");
+        throw new Error(data?.error || "We couldn't open this document. Try the link again, or ask the sender for a new one.");
       }
 
       if (!data?.signer || !data?.request) {
-        throw new Error("Signature request not found or link has expired");
+        throw new Error("This signing link isn't working. It may have expired. Ask the sender for a new link.");
       }
       
       if (data.signer.status === "signed") {
@@ -182,9 +182,9 @@ export default function Sign() {
 
     } catch (err: any) {
       console.error("Error fetching signer data:", err);
-      setError(err.message || "Invalid or expired link");
+      setError(err.message || "This signing link isn't working. Ask the sender for a new link.");
       toast({
-        title: "Invalid or expired link",
+        title: "This signing link isn't working",
         description: err.message,
         variant: "destructive",
       });
@@ -251,8 +251,8 @@ export default function Sign() {
     if (!eSignConsentAccepted) {
       setValidationErrors(["Electronic signature consent must be accepted before signing."]);
       toast({
-        title: "Consent required",
-        description: "Please accept the electronic signature consent before signing.",
+        title: "Agree to sign electronically first",
+        description: "Check the box to agree to sign electronically, then sign.",
         variant: "destructive",
       });
       return;
@@ -288,7 +288,7 @@ export default function Sign() {
         if (data?.validationErrors) {
           setValidationErrors(data.validationErrors);
           toast({
-            title: "Required fields missing",
+            title: "Some required fields are empty",
             description: data.validationErrors[0],
             variant: "destructive",
           });
@@ -305,7 +305,7 @@ export default function Sign() {
       toast({ title: data.allSigned ? "All signatures completed!" : "Document signed successfully" });
     } catch (err: any) {
       toast({
-        title: "Failed to sign",
+        title: "We couldn't save your signature. Try again.",
         description: err.message,
         variant: "destructive",
       });
@@ -354,7 +354,7 @@ export default function Sign() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-6 h-6 text-destructive" />
-              <CardTitle>Link Expired</CardTitle>
+              <CardTitle>This link has expired</CardTitle>
             </div>
             <CardDescription>
               {error}
@@ -370,9 +370,9 @@ export default function Sign() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <Card className="max-w-md w-full">
           <CardHeader>
-            <CardTitle>Invalid Link</CardTitle>
+            <CardTitle>This link isn't working</CardTitle>
             <CardDescription>
-              {error || "This signature link is invalid or has expired."}
+              {error || "This signing link isn't working or has expired. Ask the sender for a new link."}
             </CardDescription>
           </CardHeader>
         </Card>

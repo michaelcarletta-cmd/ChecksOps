@@ -110,7 +110,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
           toast({ title: "Library document copied to this claim. Now place signature fields." });
         },
         onError: (error: Error) => {
-          toast({ title: "Failed to use library document", description: error.message, variant: "destructive" });
+          toast({ title: "We couldn't use that library document. Try again.", description: error.message, variant: "destructive" });
         },
       },
     );
@@ -182,7 +182,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
 
   const generateDocumentMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedTemplate) throw new Error("No template selected");
+      if (!selectedTemplate) throw new Error("Choose a template first.");
 
       const { data: docData, error: docError } = await supabase.functions.invoke(
         "generate-document",
@@ -246,19 +246,19 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
       toast({ title: "Document generated! Now place signature fields." });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to generate document", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't create the document. Try again.", description: error.message, variant: "destructive" });
     },
   });
 
   const useClaimFileMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedClaimFile) throw new Error("No file selected");
+      if (!selectedClaimFile) throw new Error("Choose a file first.");
 
       const { data: urlData, error } = await supabase.storage
         .from("claim-files")
         .createSignedUrl(selectedClaimFile.file_path, 3600);
       if (error) {
-        throw new Error("This file is no longer available in storage. Please upload the file directly instead.");
+        throw new Error("We can't find this file anymore. Upload it again from your computer.");
       }
 
       setGeneratedDocPath(selectedClaimFile.file_path);
@@ -273,17 +273,17 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
       toast({ title: "PDF loaded! Now place signature fields." });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to load file", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't open that file. Try again.", description: error.message, variant: "destructive" });
     },
   });
 
   const uploadFileMutation = useMutation({
     mutationFn: async () => {
-      if (!uploadedFile) throw new Error("No file selected");
+      if (!uploadedFile) throw new Error("Choose a file first.");
 
       const isPDF = uploadedFile.name.toLowerCase().endsWith(".pdf");
       const isDocx = uploadedFile.name.toLowerCase().endsWith(".docx");
-      if (!isPDF && !isDocx) throw new Error("Please upload a PDF or DOCX file");
+      if (!isPDF && !isDocx) throw new Error("Upload a PDF or Word (.docx) file.");
 
       const sanitizedName = uploadedFile.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
       const fileName = buildCheckScopedSignatureUploadPath(checkIntakeItemId, sanitizedName);
@@ -330,13 +330,13 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
       toast({ title: "File uploaded! Now place signature fields." });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to upload file", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the file. Try again.", description: error.message, variant: "destructive" });
     },
   });
 
   const createRequestMutation = useMutation({
     mutationFn: async ({ skipEmail = false }: { skipEmail?: boolean }) => {
-      if (!generatedDocPath) throw new Error("Missing required data");
+      if (!generatedDocPath) throw new Error("Create or upload the document first.");
 
       // Guard against stale/missing storage files to avoid sending broken sign links
       // The library copy was just made and verified by signature-library-document-copy.
@@ -347,7 +347,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
           .createSignedUrl(generatedDocPath, 60);
 
       if (docCheckError || !docCheck?.signedUrl) {
-        throw new Error("Document file is missing in storage. Please regenerate the document before sending.");
+        throw new Error("We can't find the document file. Create the document again, then send it.");
       }
 
       const docName = sourceType === "library"
@@ -371,7 +371,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
         }),
       });
       if (error) {
-        throw new Error(await getFunctionErrorMessage(error, "Could not send signature request"));
+        throw new Error(await getFunctionErrorMessage(error, "We couldn't send the signature request."));
       }
       if (data && !data.ok) throw new Error(data.error || "Send failed");
 
@@ -404,7 +404,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
       queryClient.invalidateQueries({ queryKey: ["claim-updates"] });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to create request", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't create the signature request. Try again.", description: error.message, variant: "destructive" });
     },
   });
 
@@ -414,7 +414,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
         body: { requestId, skipEmail: false, targetSignerIds },
       });
       if (error) {
-        throw new Error(await getFunctionErrorMessage(error, "Could not resend"));
+        throw new Error(await getFunctionErrorMessage(error, "We couldn't resend the signature request."));
       }
       if (data && !data.ok) throw new Error(data.error || "Resend failed");
       return data;
@@ -424,7 +424,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
       queryClient.invalidateQueries({ queryKey: ["signature-requests"] });
     },
     onError: (error: Error) => {
-      toast({ title: "Resend failed", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't resend the signature request. Try again.", description: error.message, variant: "destructive" });
     },
   });
 
@@ -450,7 +450,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
         body: { action: "delete", requestId: request.id },
       });
       if (error) {
-        throw new Error(await getFunctionErrorMessage(error, "Could not delete signature request"));
+        throw new Error(await getFunctionErrorMessage(error, "We couldn't delete the signature request."));
       }
       if (data && !data.ok) throw new Error(data.message || data.error || "Delete failed");
     },
@@ -459,7 +459,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
       queryClient.invalidateQueries({ queryKey: ["signature-requests"] });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to delete", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't delete the signature request. Try again.", description: error.message, variant: "destructive" });
     },
   });
 
@@ -522,20 +522,20 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
     try {
       // Prefer final signed PDF if available
       const path = request.final_pdf_path || request.document_path;
-      if (!path) throw new Error("No document path found");
+      if (!path) throw new Error("We can't find this document.");
 
       const { data, error } = await supabase.storage
         .from("claim-files")
         .createSignedUrl(path, 3600);
 
       if (error || !data?.signedUrl) {
-        throw new Error(error?.message || "Unable to generate document link");
+        throw new Error(error?.message || "We couldn't open the document.");
       }
 
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (error: any) {
       toast({
-        title: "Unable to open document",
+        title: "We couldn't open the document. Try again.",
         description: error.message,
         variant: "destructive",
       });
@@ -950,10 +950,10 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
                             toast({ title: "✅ Signed PDF generated successfully!" });
                             queryClient.invalidateQueries({ queryKey: ["signature-requests", claimId] });
                           } else {
-                            toast({ title: "PDF generation failed", description: data?.error, variant: "destructive" });
+                            toast({ title: "We couldn't create the signed PDF. Try again.", description: data?.error, variant: "destructive" });
                           }
                         } catch (err: any) {
-                          toast({ title: "Retry failed", description: err.message, variant: "destructive" });
+                          toast({ title: "We couldn't create the signed PDF. Try again.", description: err.message, variant: "destructive" });
                         }
                       }}
                     >

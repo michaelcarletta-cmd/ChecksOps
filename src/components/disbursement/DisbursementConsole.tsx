@@ -435,10 +435,10 @@ export function DisbursementConsole({
 
   const submitBatch = useMutation({
     mutationFn: async () => {
-      if (!user || !tenant) throw new Error("Not authenticated");
+      if (!user || !tenant) throw new Error("You're signed out. Sign in again to continue.");
       if (fundsHoldActive) {
         throw new Error(
-          `Funds are not yet available. Deposited funds clear ~48 hours after the deposit. ${hoursRemaining}h remaining.`
+          `This money isn't ready to send yet. Deposits take about 48 hours to clear. About ${hoursRemaining} hours left.`
         );
       }
 
@@ -452,7 +452,7 @@ export function DisbursementConsole({
 
       if (unverifiedWithAmount.length > 0 && !adminOverride) {
         throw new Error(
-          `Unverified accounts: ${unverifiedWithAmount.map((a: any) => a.nickname).join(", ")} — please verify before paying.`
+          `These payees haven't confirmed their bank account yet: ${unverifiedWithAmount.map((a: any) => a.nickname).join(", ")}. They need to finish setup before you can pay them.`
         );
       }
 
@@ -474,7 +474,7 @@ export function DisbursementConsole({
           };
         });
 
-      if (splits.length === 0) throw new Error("No allocations entered");
+      if (splits.length === 0) throw new Error("Enter an amount for at least one payee.");
 
       // The speed sent is one the balance allows right now; the server checks it again (speed_needs_funded_wallet).
       const sendSpeed: SendSpeed = sendSpeedFor(deliverySpeed === "external" ? "standard" : deliverySpeed, allowedSpeeds);
@@ -520,7 +520,7 @@ export function DisbursementConsole({
             if (!confirmed) {
               pendingSend.current = null;
               setSendOpen(false);
-              throw new Error("Payment was cancelled. Two-factor confirmation is required.");
+              throw new Error("Payment not sent. Enter the 6-digit code from your authenticator app to send it.");
             }
             return send();
           }
@@ -558,7 +558,7 @@ export function DisbursementConsole({
       });
       if (deliverySpeed !== "external") {
         // Nothing is written: without the payment rail there is no bank payment to start.
-        throw new Error("Bank payments are currently unavailable for this organization.");
+        throw new Error("Bank payments aren't available for your company right now. Contact support for help.");
       }
       if (!checkIntakeItemId) throw new Error("External payments can only be recorded from a check.");
       await guardFinancial("disbursement.send");
@@ -627,10 +627,10 @@ export function DisbursementConsole({
         }
         toast({
           title: e.code === "send_partial"
-            ? "Partially sent"
+            ? "Only some payments were sent"
             : e.code && (FINAL_SEND_CODES.has(e.code) || /^(recipient|partner|vendor)_/.test(e.code)) && e.code !== "provider_outcome_unknown"
               ? "Payment not sent"
-              : "Check the payment history",
+              : "We're not sure this payment went through. Check the payment history before you try again.",
           description: e.message,
           variant: "destructive",
         });
