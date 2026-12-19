@@ -131,7 +131,7 @@ function CustomDomainRoutes() {
       <Route
         path="/payments"
         element={requireAuth(
-          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
+          <div className="min-h-screen bg-background max-w-full overflow-x-clip">
             <SubPageHeader />
             <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
@@ -144,7 +144,7 @@ function CustomDomainRoutes() {
       <Route
         path="/cash-jobs"
         element={requireAuth(
-          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
+          <div className="min-h-screen bg-background max-w-full overflow-x-clip">
             <SubPageHeader />
             <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
@@ -159,7 +159,7 @@ function CustomDomainRoutes() {
       <Route
         path="/wallet-ops"
         element={requireAuth(
-          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
+          <div className="min-h-screen bg-background max-w-full overflow-x-clip">
             <SubPageHeader />
             <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>

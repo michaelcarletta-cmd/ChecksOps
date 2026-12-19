@@ -501,7 +501,7 @@ export function LossDraftDetailPanel({
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
-        <TabsList className="w-full rounded-none shrink-0 overflow-hidden">
+        <TabsList className="w-full rounded-none shrink-0">
           <TabsTrigger value="actions" className="flex-1 text-xs">
             Actions
           </TabsTrigger>

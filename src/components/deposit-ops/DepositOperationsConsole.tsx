@@ -358,7 +358,7 @@ export function DepositOperationsConsole({ searchQuery = "" }: DepositOperations
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2 grid-cells-fit">
         {[
           { label: "In Flight", value: reconSummary?.in_flight_amount, color: "text-amber-400" },
           { label: "Cleared", value: reconSummary?.cleared_amount, color: "text-emerald-400" },

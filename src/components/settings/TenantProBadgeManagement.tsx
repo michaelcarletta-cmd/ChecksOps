@@ -112,7 +112,7 @@ export function TenantProBadgeManagement({ tenantId, tenantName, isOpen, onClose
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col p-0 overflow-hidden border-border/50">
+      <DialogContent className="max-w-lg max-h-[85dvh] flex flex-col p-0 overflow-hidden border-border/50">
         <div className="p-6 pb-2">
           <DialogHeader>
             <DialogTitle className="text-xl flex items-center gap-2">

@@ -85,7 +85,7 @@ function AddressFields({ prefix, value, onChange, label }: { prefix: string; val
     <div className="space-y-3">
       <div><Label htmlFor={`${prefix}-line1`}>{label}</Label><Input id={`${prefix}-line1`} required value={value.line1} onChange={(e) => onChange({ ...value, line1: e.target.value })} /></div>
       <div><Label htmlFor={`${prefix}-line2`}>Address line 2 (optional)</Label><Input id={`${prefix}-line2`} value={value.line2} onChange={(e) => onChange({ ...value, line2: e.target.value })} /></div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-3 grid-cells-fit">
         <div><Label htmlFor={`${prefix}-city`}>City</Label><Input id={`${prefix}-city`} required value={value.city} onChange={(e) => onChange({ ...value, city: e.target.value })} /></div>
         <div><Label htmlFor={`${prefix}-state`}>State</Label><Input id={`${prefix}-state`} required maxLength={2} placeholder="TX" value={value.state} onChange={(e) => onChange({ ...value, state: e.target.value.replace(/[^a-z]/gi, "").toUpperCase().slice(0, 2) })} /></div>
         <div><Label htmlFor={`${prefix}-zip`}>ZIP</Label><Input id={`${prefix}-zip`} required inputMode="numeric" value={value.postal_code} onChange={(e) => onChange({ ...value, postal_code: onlyDigits(e.target.value, 5) })} /></div>

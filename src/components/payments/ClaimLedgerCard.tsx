@@ -837,7 +837,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
         )}
 
         {/* Totals */}
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid grid-cols-3 gap-2 text-center grid-cells-fit">
           <div className="rounded-md bg-muted/40 p-2">
             <p className="text-[10px] text-muted-foreground tracking-wide">Total RCV</p>
             <p className="text-sm font-bold">{fmt(totalRcv)}</p>

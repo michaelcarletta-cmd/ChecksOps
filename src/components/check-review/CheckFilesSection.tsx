@@ -393,7 +393,7 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
       </div>
 
       <Dialog open={!!preview} onOpenChange={() => setPreview(null)}>
-        <DialogContent className="max-w-3xl max-h-[85vh]">
+        <DialogContent className="max-w-3xl max-h-[85dvh]">
           <DialogHeader>
             <DialogTitle className="text-sm">{preview?.name}</DialogTitle>
           </DialogHeader>
@@ -401,13 +401,13 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
             (preview.name.toLowerCase().endsWith(".pdf") ? (
               <iframe
                 src={preview.url}
-                className="w-full h-[70vh] rounded border"
+                className="w-full h-[70dvh] rounded border"
               />
             ) : (
               <img
                 src={preview.url}
                 alt={preview.name}
-                className="max-w-full max-h-[70vh] object-contain mx-auto rounded"
+                className="max-w-full max-h-[70dvh] object-contain mx-auto rounded"
               />
             ))}
         </DialogContent>

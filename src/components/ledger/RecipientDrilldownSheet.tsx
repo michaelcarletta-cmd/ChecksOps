@@ -133,7 +133,7 @@ export function RecipientDrilldownSheet({
           value={filter}
           onValueChange={(v) => v && setFilter(v as DrilldownFilter)}
           aria-label="Show sent, received or all transactions"
-          className="mt-3 grid grid-cols-3 gap-2"
+          className="mt-3 grid grid-cols-3 gap-2 grid-cells-fit"
         >
           {filters.map((f) => (
             <ToggleGroupItem

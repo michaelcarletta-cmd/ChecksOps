@@ -92,7 +92,7 @@ export function LossDraftReleasesTab({ releases, draft, onChanged, showDraws = t
                       {r.status}
                     </Badge>
                   </div>
-                  <div className="grid grid-cols-3 gap-1 text-[10px]">
+                  <div className="grid grid-cols-3 gap-1 text-[10px] grid-cells-fit">
                     <div>
                       <span className="text-muted-foreground">Requested: </span>
                       ${Number(r.amount_requested ?? 0).toLocaleString()}

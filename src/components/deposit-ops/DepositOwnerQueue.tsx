@@ -181,7 +181,7 @@ export function DepositKPIDashboard() {
         <Card>
           <CardContent className="p-3">
             <p className="text-xs text-muted-foreground mb-2">Exception Health</p>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-3 gap-2 text-center grid-cells-fit">
               <div>
                 <p className="text-lg font-bold tabular-nums text-destructive">{excKpis.open_count}</p>
                 <p className="text-[10px] text-muted-foreground">Open</p>
