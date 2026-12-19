@@ -841,10 +841,11 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 203's pin was execute-authorized (owner-approved pin change of 2026-12-19, "Yes" to starting the SQL 203 production steps, #2615,
 // after the read-only production inspect SSM 751552cd recorded as its pre-state (the function absent), the guarded staging apply run
 // 50494297771 from the same pre-state) until its record-and-retire change after its 2026-12-19 apply ("READ_PARTNER_PAYMENT_ACCOUNT").
-// SQL 202's pin is execute-authorized (owner-approved pin change of 2026-12-19, "Yes" to running the read-only SQL 202 production
-// inspect and opening the production pin PR, after the read-only production inspect SSM 657938f1 recorded as its pre-state (the
-// tables and functions absent), the guarded staging apply run 50435533670 from the same pre-state) until its record-and-retire change.
-const EXECUTE_AUTHORIZED = Object.freeze(['sql201', 'sql202']);
+// SQL 202's pin was execute-authorized (owner-approved pin change of 2026-12-19, "Yes" to running the read-only SQL 202 production
+// inspect and opening the production pin PR, #2620, after the read-only production inspect SSM 657938f1 recorded as its pre-state (the
+// tables and functions absent), the guarded staging apply run 50435533670 from the same pre-state) until its record-and-retire change
+// after its 2026-12-19 apply ("Run the SQL 202 production apply, CONNECT_CLAIMTITAN").
+const EXECUTE_AUTHORIZED = Object.freeze(['sql201']);
 // SQL 95's and SQL 99's production applies of 2026-10-21 (main dcd865256) and SQL 106's and SQL 97's
 // (main 7124a160b; both runs passed the SQL 106 workstream id), recorded in applied.
 const APPLIED_2026_10_21 = Object.freeze({
@@ -971,6 +972,8 @@ const APPLIED_2026_10_21 = Object.freeze({
   sql200: Object.freeze({ ssm: '5ce8bf15-dc38-4506-811e-b9f35b9b5a63', run: '27f7667f-4965-4ca3-bfe0-e17f88eb3879', one_use_id: 'sql200-prod-54a5ecc8-9d54-41f5-bc62-58532a73a76c', workstream: 'prod-sql200-procore-project-links-20261218', approval: 'Yes' }),
   // SQL 203's production apply of 2026-12-19 (main 2f927d98), on the owner's "READ_PARTNER_PAYMENT_ACCOUNT".
   sql203: Object.freeze({ ssm: 'fb171f9b-a259-4463-b472-64035ded2909', run: '28da1213-914e-4220-9555-81c06ede308c', one_use_id: 'sql203-prod-59a62946-bf59-475c-8587-ae5e0c62a1c6', workstream: 'prod-sql203-partner-payment-account-20261219', approval: 'READ_PARTNER_PAYMENT_ACCOUNT' }),
+  // SQL 202's production apply of 2026-12-19 (main 781e433a), on the owner's "Run the SQL 202 production apply, CONNECT_CLAIMTITAN".
+  sql202: Object.freeze({ ssm: '0ceb23a7-beba-47d8-b267-d033a030d0d2', run: '8507ce68-59aa-4701-bf76-100cad981e8c', one_use_id: 'sql202-prod-0273f1b2-df32-47e3-ace3-16edf3712f95', workstream: 'prod-sql202-claimtitan-connections-20261219', approval: 'Run the SQL 202 production apply, CONNECT_CLAIMTITAN' }),
   // SQL 198's production apply of 2026-12-17 (main 54d5b71d), on the owner's "Apply SQL 197 and SQL 198 to production".
   sql198: Object.freeze({ ssm: 'f51504b5-fc59-47f8-aedb-1d94a811c8a0', run: 'a388ebfc-7d2e-4a26-a8f8-4ef7e201d603', one_use_id: 'sql198-prod-ec41f767-3f0c-49cf-b1ac-82ace0343194', workstream: 'prod-sql198-standard-send-fee-20261217', approval: 'Apply SQL 197 and SQL 198 to production' }),
   // SQL 197's production apply of 2026-12-17 (main 54d5b71d), on the owner's "Apply SQL 197 and SQL 198 to production".
