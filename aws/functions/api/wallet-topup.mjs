@@ -45,6 +45,7 @@ import { KNOWN_TENANTS_SQL, dryRunActorOf, dryRunTenantsOf } from './auto-payout
 import {
   EARLY_CANDIDATES_SQL,
   EARLY_LOOKBACK_DAYS,
+  earlyTimingBlocker,
   OPEN_PULLS_SQL,
   ROBOTS_SQL,
   WALLETS_SQL,
@@ -372,7 +373,9 @@ export async function runWalletTopup({
     const needsBalance = new Set();
     for (const robot of state.robots) {
       if (robot.daily_enabled) needsBalance.add(String(robot.tenant_id));
-      if (robot.early_enabled && state.candidates.some((c) => String(c.tenant_id) === String(robot.tenant_id))) {
+      if (robot.early_enabled && state.candidates.some((c) => (
+        String(c.tenant_id) === String(robot.tenant_id) && earlyTimingBlocker(c, started) === null
+      ))) {
         needsBalance.add(String(robot.tenant_id));
       }
     }

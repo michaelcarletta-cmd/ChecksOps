@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
+  EARLY_LAST_BUSINESS_DAY,
+  EARLY_LOOKBACK_DAYS,
+  EARLY_WAIT_BUSINESS_DAYS,
+  businessDaysSinceUtc,
   checkNeedCents,
   dailyBlocker,
   earlyBlocker,
+  earlyTimingBlocker,
   isBankingDayUtc,
   planTopups,
 } from '../functions/api/wallet-topup-plan.mjs';
@@ -44,6 +49,7 @@ const C2 = '66666666-6666-4666-8666-666666666666';
 const P1 = '77777777-7777-4777-8777-777777777777';
 const MONDAY = Date.parse('2026-12-14T15:00:00Z');
 const SATURDAY = Date.parse('2026-12-19T15:00:00Z');
+const WEDNESDAY_BEFORE = '2026-12-16T18:00:00Z';
 
 const robot = (over = {}) => ({
   tenant_id: T1, daily_enabled: true, early_enabled: false, early_enabled_at: null,
@@ -99,20 +105,22 @@ test('the early robot shares the wallet between new checks, oldest first, and ke
       { tenant_id: T1, kind: 'daily', status: 'submitted', amount_cents: 100000 },
     ],
     candidates: [
-      { tenant_id: T1, check_id: C1, armed_total_cents: '300000', check_amount_cents: '1000000' },
-      { tenant_id: T1, check_id: C2, armed_total_cents: null, shares_total_cents: null, check_amount_cents: '1000000' },
+      { tenant_id: T1, check_id: C1, accepted_at: WEDNESDAY_BEFORE, armed_total_cents: '300000', check_amount_cents: '1000000' },
+      { tenant_id: T1, check_id: C2, accepted_at: WEDNESDAY_BEFORE, armed_total_cents: null, shares_total_cents: 1000000, check_amount_cents: '1500000' },
     ],
     now: SATURDAY,
   });
-  // Spare 400000 + 100000 = 500000: the first check (300000) is covered, the second gets 1000000 - 200000.
+  // Deposited Wednesday: Thursday and Friday have passed, so both are due. Spare 400000 + 100000 = 500000: the first
+  // check (300000) is covered, the second gets its review shares 1000000 - 200000 (not the 1500000 check amount).
   assert.deepEqual(plan.pulls, [{ tenant_id: T1, kind: 'early', check_id: C2, amount_cents: 800000 }]);
   assert.deepEqual(plan.skipped, [{ tenant_id: T1, kind: 'early', check_id: C1, reason: 'wallet_covers_it' }]);
 });
 
-test('what a check will pay out of the wallet: the armed payout, else the shares now, else the check amount', () => {
+test('what a check will pay out of the wallet: the armed payout, else the review shares now, never the check amount', () => {
   assert.equal(checkNeedCents({ armed_total_cents: '700', shares_total_cents: 800, check_amount_cents: 900 }), 700);
   assert.equal(checkNeedCents({ armed_total_cents: null, shares_total_cents: 800, check_amount_cents: 900 }), 800);
-  assert.equal(checkNeedCents({ armed_total_cents: null, shares_total_cents: 0, check_amount_cents: '900' }), 900);
+  assert.equal(checkNeedCents({ armed_total_cents: null, shares_total_cents: 0, check_amount_cents: '900' }), 0);
+  assert.equal(checkNeedCents({ armed_total_cents: null, shares_total_cents: null, check_amount_cents: '900' }), 0);
   assert.equal(checkNeedCents({}), 0);
   assert.equal(earlyBlocker(robot({ early_enabled: true, ach_authorized: false })), 'ach_not_authorized');
 });
@@ -362,4 +370,46 @@ test('the API dispatches both scheduled paths and the member route', () => {
   const services = readFileSync(new URL('../functions/api/app-services.mjs', import.meta.url), 'utf8');
   assert.match(services, /'tenant-wallet-topup',/);
   assert.match(services, /case 'tenant-wallet-topup':\n\s+return handleTenantWalletTopup\(event\);/);
+});
+
+test('business days since a deposit count the weekdays after its UTC date, as SQL 197 counts them', () => {
+  const MON = '2026-12-14T20:00:00Z';
+  assert.equal(businessDaysSinceUtc(MON, Date.parse('2026-12-14T23:00:00Z')), 0);
+  assert.equal(businessDaysSinceUtc(MON, Date.parse('2026-12-15T01:00:00Z')), 1);
+  assert.equal(businessDaysSinceUtc(MON, Date.parse('2026-12-16T09:00:00Z')), 2);
+  assert.equal(businessDaysSinceUtc(MON, Date.parse('2026-12-18T09:00:00Z')), 4);
+  // Deposited Friday: the weekend does not count; Tuesday is the second business day.
+  const FRI = '2026-12-18T16:00:00Z';
+  assert.equal(businessDaysSinceUtc(FRI, SATURDAY), 0);
+  assert.equal(businessDaysSinceUtc(FRI, Date.parse('2026-12-21T12:00:00Z')), 1);
+  assert.equal(businessDaysSinceUtc(FRI, Date.parse('2026-12-22T12:00:00Z')), 2);
+  assert.equal(businessDaysSinceUtc('not a time', SATURDAY), null);
+});
+
+test('the early robot waits two business days after the deposit, and stops after the third', () => {
+  assert.equal(EARLY_WAIT_BUSINESS_DAYS, 2);
+  assert.equal(EARLY_LAST_BUSINESS_DAY, 3);
+  // The SQL read must reach back past a weekend to the last business day a pull may start.
+  assert.ok(EARLY_LOOKBACK_DAYS >= EARLY_LAST_BUSINESS_DAY + 2);
+  const MON = '2026-12-14T20:00:00Z';
+  assert.equal(earlyTimingBlocker({ accepted_at: MON }, Date.parse('2026-12-15T15:00:00Z')), 'waiting_two_business_days');
+  assert.equal(earlyTimingBlocker({ accepted_at: MON }, Date.parse('2026-12-16T15:00:00Z')), null);
+  assert.equal(earlyTimingBlocker({ accepted_at: MON }, Date.parse('2026-12-17T15:00:00Z')), null);
+  assert.equal(earlyTimingBlocker({ accepted_at: MON }, Date.parse('2026-12-18T15:00:00Z')), 'pull_window_passed');
+  assert.equal(earlyTimingBlocker({ accepted_at: null }, MONDAY), 'deposit_time_unknown');
+  const robots = [robot({ daily_enabled: false, early_enabled: true })];
+  const candidate = { tenant_id: T1, check_id: C1, accepted_at: MON, shares_total_cents: 500000, check_amount_cents: '900000' };
+  const tuesday = planTopups({ robots, wallets: { [T1]: 0 }, candidates: [candidate], now: Date.parse('2026-12-15T15:00:00Z') });
+  assert.deepEqual(tuesday.pulls, []);
+  assert.deepEqual(tuesday.skipped, [{ tenant_id: T1, kind: 'early', check_id: C1, reason: 'waiting_two_business_days' }]);
+  const wednesday = planTopups({ robots, wallets: { [T1]: 0 }, candidates: [candidate], now: Date.parse('2026-12-16T15:00:00Z') });
+  assert.deepEqual(wednesday.pulls, [{ tenant_id: T1, kind: 'early', check_id: C1, amount_cents: 500000 }]);
+  // A waiting check does not take the wallet's spare money from a due one.
+  const waiting = { ...candidate, check_id: C2, accepted_at: '2026-12-16T10:00:00Z' };
+  const both = planTopups({ robots, wallets: { [T1]: 100000 }, candidates: [candidate, waiting], now: Date.parse('2026-12-16T15:00:00Z') });
+  assert.deepEqual(both.pulls, [{ tenant_id: T1, kind: 'early', check_id: C1, amount_cents: 400000 }]);
+  // No review shares: nothing is pulled, whatever the check amount.
+  const noShares = planTopups({ robots, wallets: { [T1]: 0 }, candidates: [{ ...candidate, shares_total_cents: null }], now: Date.parse('2026-12-16T15:00:00Z') });
+  assert.deepEqual(noShares.pulls, []);
+  assert.deepEqual(noShares.skipped, [{ tenant_id: T1, kind: 'early', check_id: C1, reason: 'no_review_shares' }]);
 });

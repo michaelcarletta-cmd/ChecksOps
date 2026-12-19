@@ -1087,6 +1087,19 @@ const invoiceLinkBefore = (name, onMain0) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the invoice branded link plan's accepted bytes`);
   return entry.live_sha256;
 };
+// Pull early waits two business days and pulls only the review shares (2026-12-19, planning only): wallet-topup-plan.mjs and
+// wallet-topup.mjs REPLACE the bytes the thirty-third staging section and the twentieth production section added. They are
+// not overlay members; no rebuild section lists the new bytes. pullWaitBefore is a file's bytes before that plan (its
+// live_sha256, else main's).
+const PULL_WAIT_MANIFEST = 'aws/tests/fixtures/pull-early-wait-manifest-2026-12-19.json';
+const PULL_WAIT = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PULL_WAIT_MANIFEST), 'utf8'));
+const pullWaitBefore = (name, onMain) => {
+  const entry = PULL_WAIT.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the pull early wait plan's accepted bytes`);
+  return entry.live_sha256;
+};
 const walletTopupRouteBefore = (name, onMain) => {
   const entry = WALLET_TOPUP_ROUTE.members[name];
   if (!entry) return onMain;
@@ -4336,7 +4349,8 @@ test('the staging history keeps the thirty-third section (inspect 50151636919, a
   assert.equal(PROCORE.members[ROUTER].accepted_sha256, section.members[ROUTER].live_sha256);
   // The ADDs: main's bytes; main did not have the files before #2547. Only wallet-topup-settings.mjs is an overlay member.
   for (const NAME of ADDED) {
-    assert.equal(section.added[NAME], mainBytes(NAME), NAME);
+    // (Main's bytes read before the pull early wait plan, 2026-12-19, which moved two of them on.)
+    assert.equal(section.added[NAME], pullWaitBefore(NAME, mainBytes(NAME)), NAME);
     assert.ok(staging.inspect.notes.includes(`${NAME} ${section.added[NAME].slice(0, 8)}...`), NAME);
   }
   assert.equal(walletTopupBefore('wallet-topup-settings.mjs', mainBytes('wallet-topup-settings.mjs')), null);
@@ -8391,7 +8405,8 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
     assert.ok(production.inspect.notes.includes(`${NAME} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`), NAME);
   }
   for (const NAME of ADDED) {
-    assert.equal(section.added[NAME], mainBytes(NAME), NAME);
+    // (Main's bytes read before the pull early wait plan, 2026-12-19, which moved two of them on.)
+    assert.equal(section.added[NAME], pullWaitBefore(NAME, mainBytes(NAME)), NAME);
     assert.ok(production.inspect.notes.includes(`${NAME} ${section.added[NAME].slice(0, 8)}...`), NAME);
   }
   // No earlier production section lists the new bytes or the new files: production did not have them.
@@ -9659,7 +9674,8 @@ test('wallet top-up robot (2026-12-17, planning only): index.mjs moves on from t
     if (entry.operation === 'add') assert.equal(thirtyThird.added[name], entry.accepted_sha256, name);
     else assert.equal(thirtyThird.members[name].accepted_sha256, entry.accepted_sha256, name);
   }
-  for (const name of NEW_FILES) assert.equal(thirtyThird.added[name], mainBytes(name), name);
+  // (Main's bytes read before the pull early wait plan, 2026-12-19, which moved two of them on.)
+  for (const name of NEW_FILES) assert.equal(thirtyThird.added[name], pullWaitBefore(name, mainBytes(name)), name);
   const twentiethProduction = raw.environments.production.history[19];
   assert.equal(twentiethProduction.inspect.run_id, '50316872565');
   assert.deepEqual(twentiethProduction.members, thirtyThird.members);
@@ -9675,5 +9691,34 @@ test('wallet top-up robot (2026-12-17, planning only): index.mjs moves on from t
     const pre = walletTopupRowPre(overlay.members[name]);
     if (entry.operation === 'add') assert.equal(pre, undefined, name);
     else assert.notEqual(pre.manifest, WALLET_TOPUP_MANIFEST, name);
+  }
+});
+
+test('pull early waits two business days and pulls only the review shares (2026-12-19, planning only): wallet-topup-plan.mjs and wallet-topup.mjs move on from the bytes the wallet top-up robot rebuilds added; not overlay members, no section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.equal(PULL_WAIT.workstream_id, 'pull-early-two-business-days');
+  assert.equal(PULL_WAIT.deploy_authorized, false);
+  assert.equal(PULL_WAIT.live_lambda, 'checksops-staging-api');
+  assert.deepEqual(Object.keys(PULL_WAIT.members), ['wallet-topup-plan.mjs', 'wallet-topup.mjs']);
+  const thirtyThird = raw.environments.staging.history[32];
+  const twentieth = raw.environments.production.history[19];
+  assert.equal(thirtyThird.inspect.run_id, '50151636919');
+  assert.equal(twentieth.inspect.run_id, '50316872565');
+  for (const [name, entry] of Object.entries(PULL_WAIT.members)) {
+    assert.equal(entry.operation, 'replace', name);
+    assert.equal(entry.previous_manifest, null, name);
+    // Accepted is main's bytes; live is the bytes both wallet top-up robot rebuilds added.
+    assert.equal(entry.accepted_sha256, mainBytes(name), name);
+    assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
+    assert.equal(thirtyThird.added[name], entry.live_sha256, name);
+    assert.equal(twentieth.added[name], entry.live_sha256, name);
+    assert.equal(pullWaitBefore(name, mainBytes(name)), entry.live_sha256, name);
+    // Not an overlay member, and no rebuild section in either environment lists the new bytes.
+    assert.equal(overlay.members[name], undefined, name);
+    for (const section of [raw.environments.staging, ...raw.environments.staging.history, raw.environments.production, ...raw.environments.production.history]) {
+      assert.notEqual(section.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${name} ${section.inspect?.run_id}`);
+      assert.notEqual(section.added?.[name], entry.accepted_sha256, `${name} ${section.inspect?.run_id}`);
+    }
   }
 });
