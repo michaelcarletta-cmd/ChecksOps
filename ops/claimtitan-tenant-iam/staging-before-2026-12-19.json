@@ -1,0 +1,33 @@
+{
+  "read_at": "2026-12-19T17:08:45Z",
+  "read_by": "claude-code session (iam:GetRole, iam:ListRolePolicies, iam:SimulatePrincipalPolicy, secretsmanager:ListSecrets)",
+  "role": "checksops-staging-ApiFunctionRole-7E7XRyLe3nyi",
+  "simulated_resource_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/claimtitan-tenant/00000000-0000-0000-0000-000000000000-AbCdEf",
+  "inline_policy_names": [
+    "ApiFunctionRolePolicy0",
+    "ApiFunctionRolePolicy1",
+    "ApiFunctionRolePolicy2",
+    "ApiFunctionRolePolicy3",
+    "ApiFunctionRolePolicy4",
+    "ApiFunctionRolePolicy5",
+    "ApiFunctionRolePolicyClassA",
+    "ApiFunctionRolePolicyS3Delete",
+    "ApiFunctionRolePolicySesIdentity",
+    "AzureDiStagingSecretRead",
+    "BedrockErgoInvokeAccess",
+    "CheckAltTenantFiKeySecrets",
+    "PartnerWebhookSigningSecretRead",
+    "ProcoreStagingSecrets",
+    "StagingFinancialTotpWrapKeyRead",
+    "TeamTwoFactorResetCognito"
+  ],
+  "policy_ClaimTitanTenantSecrets": "absent",
+  "existing_claimtitan_secrets": [],
+  "simulate": {
+    "secretsmanager:CreateSecret": "implicitDeny",
+    "secretsmanager:DeleteSecret": "implicitDeny",
+    "secretsmanager:DescribeSecret": "implicitDeny",
+    "secretsmanager:GetSecretValue": "implicitDeny",
+    "secretsmanager:PutSecretValue": "implicitDeny"
+  }
+}
