@@ -40,7 +40,22 @@ its Moov account id in `public.payment_provider_accounts` (provider `moov`, per 
 `tenant_partnerships` and `payment_provider_accounts` are only read. No API, Lambda or SPA change: using the function
 in `moov-send.mjs` (pay the partner's saved account when the foreignID lookup finds none) is a later, separate change.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+**Status:** staging pin execute-authorized (wave 95); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-19).** Run 50485937945 (main `0d30fe23`, after executor inspect run 50482307521, which read
+the live executor `o6KDub/EWrIlZDxFiicdOdPsay47H2Wka2mg7bDCu+0=` without main's package (it adds only
+`sql/203_partner_payment_account.sql` and supersedes the three release-engine modules, no collisions), and executor
+deploy run 50482773714, which left it at `ZboY2q/YtXMDsrpY2gbuYrWYaanI5a/QJX3AxMDydjk=`, under the owner's "Yes" to
+starting the SQL 203 steps and "Yes" to the executor deploy): `already_applied` false, `precondition_failures` `[]`. Live
+`ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b`, equal to the derived absent pre-state (below); intended
+`19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10`. Two earlier read-live runs refused before reading:
+50481871039 (`STALE_PACKAGE`, the executor not yet deployed) and 50483129447 (the staging database instance was stopped
+by its daily schedule, 06:05 to 12:00 UTC; the executor could not connect). Run 50485880134 refused at the workflow's
+first check because main had moved (#2608, a landing page file only). Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 95) on the owner's approval of this pin PR ("Yes";
+recorded with wave 95 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin
+is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been read for
+SQL 203.
 
 ## Order
 
