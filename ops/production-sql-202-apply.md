@@ -66,7 +66,7 @@ writes or reads the tables until the API calls the functions: its own later step
 per-company secrets, the connect and settings routes, the refresh job), each after this pin is applied. No API, Lambda
 or SPA change is part of this pin.
 
-**Status:** staging pin execute-authorized (wave 94); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 94, 2026-12-19, apply run 50435533670); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `657938f1-cc95-4aa7-b66b-fed663f64094`, 2026-12-19) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-19).** Run 50429472575 (main `198ab1d1`, after executor inspect run 50428520464, which read
 the live executor `UP24bt8Rnabpc1qkVoFhtXbDrU3eEvLCsk2dsm8KZis=` without main's package (it adds only
@@ -80,6 +80,34 @@ staging). Live `79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e
 the staging pin PR; recorded with wave 94 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate
 run after this pin is merged and the executor is redeployed carrying it. The production pin stays pending; production
 has not been read for SQL 202.
+
+**Staging apply (2026-12-19).** After the staging pin change (#2602, merged to main as `1c07993d`), inspect run 50434244624
+and deploy run 50434682800 (main `1c07993d`) redeployed the executor carrying it (CodeSha256
+`JrpHxzvwuFXwUXJoXdqa9jb9WyQenEKFMVi1SYmeqvU=` before, `o6KDub/EWrIlZDxFiicdOdPsay47H2Wka2mg7bDCu+0=` after), and read-live
+run 50435087861 read `79bf0dd1…` again. Apply run 50435533670 applied SQL 202 in staging (wave 94, pin commit `07cf2039`,
+expected `79bf0dd1…`, under the owner's "Yes" to "refresh the staging executor, apply SQL 202 to staging, then read the
+state again"): result `applied`, `ok` true, before `79bf0dd1…`, after `ddcd9d59…` (the pin's intended; the two tables,
+their policies and the five functions intended). The confirming read-live run 50435971946 was refused before reading
+(main had moved to `f4d34801` past the approved commit); read-live run 50506516377 (main `7c12a5e1`, under the owner's
+"Yes" to running it at whatever main is when it starts, with SQL 202's file and pin unchanged) then read the intended
+`ddcd9d59…` (`already_applied` true, `precondition_failures` `[]`, `claims_claim_number_unique` 1). This is the
+production pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-19).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql202-claimtitan-connections-production-apply.mjs --inspect`) through SSM
+`657938f1-cc95-4aa7-b66b-fed663f64094` (AWS-RunShellScript, 16:09:38Z-16:09:43Z, Success) on `i-0c35557c4e5385406`
+(under the owner's "Yes" to "Should I run the read-only SQL 202 production inspect and then open the production pin
+PR?"; the runner was started from stopped for it, running and SSM Online by 16:09:23Z, and read as stopped again at
+16:10:05Z), main `7c12a5e1` (tarball sha256 `49df3058c9337ef9c1ce3d38f14fc92bc1588810ccfe0e033658db4517f22a2a`, checked by
+`sha256sum -c` on the runner, `SOURCE_COMMIT` matched, staged by transfer run 50508999392): exit 0, `ok` true,
+`read_only` true, `source_ok` true, `pin_execute` false, connected as `checksops_admin`, `already_applied` false,
+`missing_dependencies` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the two
+tables, their policies and the five functions absent (`acl` `[]`), `claims` and `check_intake_items` readable by the
+definer; `claims_claim_number_unique` 1 (the design's V1 holds in production). Live
+`79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e`, the derived absent pre-state and staging's pre-state. The one-shot's `--phase
+inspect` reads only an execute-authorized pin, so the pre-pin read is the tool's own `--inspect`, as for SQL 193 to SQL
+203. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+`execute: true`) by the owner-approved pin change.
 
 ## Order
 
