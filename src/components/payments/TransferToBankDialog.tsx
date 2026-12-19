@@ -167,7 +167,7 @@ export function TransferToBankDialog({
           Transfer to bank
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Transfer to bank</DialogTitle>
           <DialogDescription>

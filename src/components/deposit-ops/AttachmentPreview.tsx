@@ -86,15 +86,15 @@ export function AttachmentPreview({ depositItemId }: { depositItemId: string }) 
       </div>
 
       <Dialog open={!!previewUrl} onOpenChange={() => setPreviewUrl(null)}>
-        <DialogContent className="max-w-3xl max-h-[80vh]">
+        <DialogContent className="max-w-3xl max-h-[80dvh]">
           <DialogHeader>
             <DialogTitle className="text-sm">{previewName}</DialogTitle>
           </DialogHeader>
           {previewUrl && (
             previewName.toLowerCase().endsWith(".pdf") ? (
-              <iframe src={previewUrl} className="w-full h-[60vh] rounded border" />
+              <iframe src={previewUrl} className="w-full h-[60dvh] rounded border" />
             ) : (
-              <img src={previewUrl} alt={previewName} className="max-w-full max-h-[60vh] object-contain mx-auto rounded" />
+              <img src={previewUrl} alt={previewName} className="max-w-full max-h-[60dvh] object-contain mx-auto rounded" />
             )
           )}
         </DialogContent>

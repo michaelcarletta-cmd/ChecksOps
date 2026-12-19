@@ -840,7 +840,7 @@ export default function HomeownerClaimPortal() {
 
       {/* Mortgage intake dialog */}
       <Dialog open={!!intakeAction} onOpenChange={(o) => !o && setIntakeAction(null)}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base flex items-center gap-2">
               <Landmark className="h-4 w-4" /> {intakeAction?.label ?? "Mortgage information"}

@@ -601,7 +601,7 @@ export default function WalletOps() {
                     Manage sweeps
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+                <DialogContent className="max-h-[85dvh] max-w-3xl overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>Treasury sweeps</DialogTitle>
                   </DialogHeader>
@@ -617,7 +617,7 @@ export default function WalletOps() {
                   Add funds
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+              <DialogContent className="max-h-[85dvh] max-w-3xl overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Operating balance</DialogTitle>
                 </DialogHeader>

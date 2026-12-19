@@ -2,7 +2,7 @@ import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 
 import { cn } from "@/lib/utils";
-import { syncTabIndicator } from "@/lib/tabIndicator";
+import { measureActiveTab, syncTabIndicator } from "@/lib/tabIndicator";
 
 const Tabs = TabsPrimitive.Root;
 
@@ -33,6 +33,16 @@ const TabsList = React.forwardRef<
         // No slide from the corner on first show: animate only once it has been placed.
         if (ready && !wasReady) list.removeAttribute("data-tab-indicator-animate");
         else if (ready) list.setAttribute("data-tab-indicator-animate", "");
+        // A row wider than the screen scrolls sideways: keep the picked tab in view.
+        if (list.scrollWidth > list.clientWidth) {
+          const active = measureActiveTab(list);
+          if (active) {
+            const left = list.scrollLeft;
+            const right = left + list.clientWidth;
+            if (active.x < left) list.scrollLeft = active.x - 4;
+            else if (active.x + active.w > right) list.scrollLeft = active.x + active.w - list.clientWidth + 4;
+          }
+        }
       });
     };
     sync();
@@ -53,7 +63,7 @@ const TabsList = React.forwardRef<
     <TabsPrimitive.List
       ref={setRefs}
       className={cn(
-        "relative inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground w-full md:w-auto",
+        "relative inline-flex h-10 items-center max-w-full justify-start overflow-x-auto overflow-y-hidden rounded-md bg-muted p-1 text-muted-foreground w-full md:w-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
       {...props}
@@ -72,7 +82,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-colors duration-150 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-background/50",
+      "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-colors duration-150 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-background/50",
       className,
     )}
     {...props}

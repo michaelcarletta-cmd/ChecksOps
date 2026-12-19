@@ -130,7 +130,7 @@ function Gate({ onSubmit }: { onSubmit: (g: { email: string; zip: string }) => v
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-3 gap-4 mt-8 text-center">
+          <div className="grid grid-cols-3 gap-4 mt-8 text-center grid-cells-fit">
             <TrustStat n="Sponsor" label="Verified" />
             <TrustStat n="Real" label="Paid-claim ratings" />
             <TrustStat n="Pro tier" label="Only" />

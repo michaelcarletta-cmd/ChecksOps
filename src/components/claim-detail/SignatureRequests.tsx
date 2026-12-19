@@ -558,7 +558,7 @@ export function SignatureRequests({ claimId, claim, checkIntakeItemId = null }: 
               Request Signature
             </Button>
           </DialogTrigger>
-          <DialogContent className="w-[calc(100%-2rem)] max-w-4xl max-h-[90vh] min-w-0 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
+          <DialogContent className="w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] min-w-0 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
             <DialogHeader className="min-w-0 space-y-1.5 pr-8 text-left">
               <DialogTitle className="text-base leading-snug break-words sm:text-lg">
                 Create Signature Request - Step {currentStep} of 3

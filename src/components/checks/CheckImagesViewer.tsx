@@ -56,7 +56,7 @@ export function CheckImagesViewer({
       onClick={onClose}
     >
       <div
-        className="bg-neutral-900 text-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+        className="bg-neutral-900 text-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[85dvh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2 p-3 border-b border-white/10 flex-wrap">
@@ -131,7 +131,7 @@ export function CheckImagesViewer({
             <img
               src={currentUrl}
               alt={`${side === "front" ? "Front" : "Back"} of check`}
-              className="max-w-full max-h-[65vh] object-contain select-none"
+              className="max-w-full max-h-[65dvh] object-contain select-none"
               style={{
                 transform: `scale(${zoom})`,
                 transformOrigin: "center center",

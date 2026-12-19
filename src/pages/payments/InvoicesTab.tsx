@@ -224,7 +224,7 @@ export function InvoicesTab() {
                   <span className="ml-2">New invoice</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="w-[95vw] max-w-2xl max-h-[85vh] overflow-y-auto">
+              <DialogContent className="w-[95vw] max-w-2xl max-h-[85dvh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>New invoice</DialogTitle>
                   <DialogDescription>
