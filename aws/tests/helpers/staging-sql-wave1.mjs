@@ -551,7 +551,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // the executor deploy, then "Yes" to the staging pin PR): SQL 203, the partner payment account read. Read at main
   // 0d30fe23 after executor inspect run 50482307521 and deploy run 50482773714: already_applied false,
   // precondition_failures []. Equal to the derived absent pre-state (releaseStateHash('sql203', {})).
-  sql203: Object.freeze({ wave: 95, approved: '2026-12-19', run: '50485937945', live: 'ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b' }),
+  // Applied by run 50494297771 (pin commit 6af4848c, executor deploy run 50493965730 at main 10ea376c; before ba4e5591...,
+  // result applied, after 19edc1dd... = intended; read-live run 50494781744 already_applied true).
+  sql203: Object.freeze({ wave: 95, approved: '2026-12-19', run: '50485937945', live: 'ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b', apply_run: '50494297771' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
