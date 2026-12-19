@@ -428,18 +428,47 @@ const autoDepositJobSuperseded = (name) => {
 // the bytes the Procore connection API plan's ADD row accepted (334ac722, which the nineteenth production section put live),
 // so that row becomes a REPLACE. No rebuild section lists the new bytes; the sections keep the hashes they recorded as
 // evidence. procorePanelBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's);
-// procorePanelRowPre reads such a row as it stood before that plan (the ADD row it replaced). It is the newest layer, so it
-// is read back first: negWalletBefore and negWalletRowPre apply it.
+// procorePanelRowPre reads such a row as it stood before that plan (the ADD row it replaced). It was the newest layer until
+// the partner saved account plan (read back first, through it): negWalletBefore and negWalletRowPre apply it.
+// Partner paid on its saved Moov account (2026-12-19, planning only, owner "Create the fix"): providers/production/moov-send.mjs
+// REPLACEs the bytes production runs (the wallet-aware payout speeds bytes, which the nineteenth production section put live;
+// the row still named that planning manifest). No rebuild section lists the new bytes; the sections keep the hashes they
+// recorded as evidence. partnerSavedBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's);
+// partnerSavedRowPre reads such a row as it stood before that plan (on its previous manifest, accepting the bytes this plan
+// starts from and expecting that manifest's live bytes). It is the newest layer, so it is read back first: procorePanelBefore
+// and procorePanelRowPre apply it.
+const PARTNER_SAVED_MANIFEST = 'aws/tests/fixtures/production-partner-saved-account-manifest-2026-12-19.json';
+const PARTNER_SAVED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PARTNER_SAVED_MANIFEST), 'utf8'));
+const partnerSavedBefore = (name, onMain) => {
+  const entry = PARTNER_SAVED.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the partner saved account plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const partnerSavedRowPre = (row) => {
+  if (!row || row.manifest !== PARTNER_SAVED_MANIFEST) return row;
+  const found = Object.entries(PARTNER_SAVED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a partner saved account row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
 const PROCORE_PANEL_MANIFEST = 'aws/tests/fixtures/production-procore-panel-api-manifest-2026-12-17.json';
 const PROCORE_PANEL = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PROCORE_PANEL_MANIFEST), 'utf8'));
-const procorePanelBefore = (name, onMain) => {
+const procorePanelBefore = (name, onMain0) => {
+  // (The partner saved account plan, which came later, is read back first.)
+  const onMain = partnerSavedBefore(name, onMain0);
   const entry = PROCORE_PANEL.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Procore side panel API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const procorePanelRowPre = (row) => {
+const procorePanelRowPre = (row0) => {
+  // (The partner saved account plan, which came later, is read back first.)
+  const row = partnerSavedRowPre(row0);
   if (!row || row.manifest !== PROCORE_PANEL_MANIFEST) return row;
   const found = Object.entries(PROCORE_PANEL.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a Procore side panel API row names its manifest entry');
@@ -1666,6 +1695,8 @@ const vendorApiPre = (row0) => {
 };
 // Listed changes that go through the production overlay plan, never the current rebuild section.
 const OVERLAY_PLAN_CHANGES = new Set([
+  // Partner paid on its saved Moov account (2026-12-19, planning only): a REPLACE row of the production plan; no section lists it yet.
+  'providers/production/moov-send.mjs',
   // Negative Moov wallet balance (2026-12-18, planning only): a REPLACE row of the production plan; no section lists it yet.
   'providers/parity/moov-wallet.mjs',
   // Automatic payout sweep save (2026-12-16, planning only): a REPLACE row of the production plan; no section lists it yet.
@@ -4496,16 +4527,18 @@ test('the staging history keeps the thirty-first section (inspect 50069763626, a
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   for (const NAME of NAMES) {
     // Accepted is main's bytes and the wallet-aware payout speeds plan's; live is main's bytes before that plan.
+    // (Main's bytes read before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on.)
     const member = section.members[NAME];
-    assert.equal(member.accepted_sha256, mainBytes(NAME));
+    assert.equal(member.accepted_sha256, partnerSavedBefore(NAME, mainBytes(NAME)));
     assert.notEqual(member.live_sha256, member.accepted_sha256);
     assert.equal(WALLET_SPEEDS.members[NAME].operation, 'replace');
     assert.equal(WALLET_SPEEDS.members[NAME].accepted_sha256, member.accepted_sha256);
     assert.equal(walletSpeedsBefore(NAME, mainBytes(NAME)), member.live_sha256);
     assert.ok(staging.inspect.notes.includes(`${NAME} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`), NAME);
-    // An overlay member: the production overlay plan's row accepts the same bytes, planning only.
-    assert.equal(overlayPlan.members[NAME].accepted_sha256, member.accepted_sha256);
-    assert.equal(overlayPlan.members[NAME].manifest, WALLET_SPEEDS_MANIFEST);
+    // An overlay member: the production overlay plan's row accepts the same bytes, planning only (read as it stood before
+    // the partner saved account plan, 2026-12-19, which moved moov-send.mjs on).
+    assert.equal(partnerSavedRowPre(overlayPlan.members[NAME]).accepted_sha256, member.accepted_sha256);
+    assert.equal(partnerSavedRowPre(overlayPlan.members[NAME]).manifest, WALLET_SPEEDS_MANIFEST);
     assert.equal(overlayPlan.order.includes(NAME), true);
     // No earlier rebuild section, in either environment, lists the new bytes. The nineteenth production section (inspect
     // 50119923177; history[18] since the twentieth, inspect 50316872565) lists the same member, from the same live bytes; its
@@ -4523,7 +4556,8 @@ test('the staging history keeps the thirty-first section (inspect 50069763626, a
   assert.equal(section.members[SEND].live_sha256, twentySeventh.members[SEND].accepted_sha256);
   assert.equal(raw.environments.production.history[15].applied.run_id, '49696437587');
   assert.equal(raw.environments.production.history[15].members[SEND].accepted_sha256, section.members[SEND].live_sha256);
-  assert.equal(overlayPlan.members[SEND].expected_live_sha256, section.members[SEND].live_sha256);
+  // (The row as it stood before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on.)
+  assert.equal(partnerSavedRowPre(overlayPlan.members[SEND]).expected_live_sha256, section.members[SEND].live_sha256);
   // tenant-billing-engine.mjs: the eighth staging section's accepted bytes, which no later staging section lists, and the bytes
   // the eighth production section (history[7], apply 43606264549) put live: the no additional-check charge plan's accepted
   // bytes, which the wallet-aware payout speeds plan supersedes (its overlay row still expects that plan's live bytes).
@@ -8061,7 +8095,8 @@ test('the production history keeps the nineteenth section (inspect 50119923177, 
   assert.equal(raw.environments.production.history[15].applied.run_id, '49696437587');
   for (const NAME of [ROUTER, SEND]) {
     assert.equal(raw.environments.production.history[15].members[NAME].accepted_sha256, section.members[NAME].live_sha256, NAME);
-    assert.equal(overlay.members[NAME].expected_live_sha256, section.members[NAME].live_sha256, NAME);
+    // (The row as it stood before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on.)
+    assert.equal(partnerSavedRowPre(overlay.members[NAME]).expected_live_sha256, section.members[NAME].live_sha256, NAME);
   }
   // tenant-billing-engine.mjs: the eighth production section's accepted bytes (history[7], apply 43606264549). The overlay row
   // still expects the bytes from before that apply (5859fc13...), stale; this plan does not change the overlay plan.

@@ -383,6 +383,89 @@ function sendResult(legs, { duplicate, incomplete = false }) {
  */
 export const PAYABLE_STAKEHOLDER_ORIGINS = Object.freeze(new Set(['tenant_owned', 'provider_recipient']));
 
+/**
+ * Why a recipient's payment setup was refused, written to the log and returned with the 409 so a
+ * refusal can be told apart (no names, account or bank ids in the log line). The error code stays
+ * recipient_setup_required.
+ */
+export const RECIPIENT_SETUP_REASONS = Object.freeze({
+  environment_mismatch: 'This recipient was set up in a different payment environment (test vs. live). Relink their bank. Nothing was sent.',
+  not_moov: 'This recipient is not linked to the payment provider yet. Link their bank. Nothing was sent.',
+  no_provider_account: 'This recipient has no payment account yet. Finish their setup. Nothing was sent.',
+  no_linked_bank: 'This recipient has no linked bank yet. Link their bank. Nothing was sent.',
+  provider_lookup_failed: "The payment provider would not give a payment destination for this recipient, so the payment could not start. Nothing was sent.",
+});
+
+function setupRequired(recipient, row, reason, error = null) {
+  const providerStatus = Number.isInteger(error?.status) ? error.status : null;
+  console.warn(JSON.stringify({
+    service: 'checksops-api',
+    event: 'recipient_setup_required',
+    reason,
+    provider_status: providerStatus,
+    origin: row?.origin || null,
+    verification_status: row?.verification_status || null,
+  }));
+  return {
+    error: 'recipient_setup_required', recipient, name: row?.nickname,
+    reason, providerStatus,
+  };
+}
+
+/** Why a partner could not be paid: logged and returned with the 409 (no names or ids in the log line). */
+function partnerSetupRequired(recipient, name, reason, lookup, error = null) {
+  const providerStatus = Number.isInteger(error?.status) ? error.status : null;
+  console.warn(JSON.stringify({
+    service: 'checksops-api',
+    event: 'partner_setup_required',
+    reason,
+    lookup,
+    provider_status: providerStatus,
+    sqlstate: typeof error?.code === 'string' ? error.code : null,
+  }));
+  return { error: 'partner_setup_required', recipient, name: name || undefined, reason, providerStatus };
+}
+
+/** SQL 203: the Moov account a partner organization saved for itself, read only through the partner relationship. */
+export const PARTNER_PAYMENT_ACCOUNT_SQL = 'SELECT public.aws_partner_payment_account($1::uuid, $2::uuid, $3::uuid, $4) AS result';
+
+/**
+ * The partner's saved Moov account, confirmed with Moov: open, not disconnected, and not filed under
+ * another organization or a recipient. Returns { account } or { reason, error }.
+ */
+async function savedPartnerAccount({ client, tenantId, partnerId, checkId, environment, fetchImpl }) {
+  let result;
+  await client.query('SAVEPOINT partner_saved_account');
+  try {
+    result = (await client.query(PARTNER_PAYMENT_ACCOUNT_SQL, [tenantId, partnerId, checkId, environment])).rows[0]?.result;
+    await client.query('RELEASE SAVEPOINT partner_saved_account');
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT partner_saved_account');
+    // 42883: SQL 203 is not applied here yet; the partner stays unpayable as before.
+    return { reason: error?.code === '42883' ? 'saved_account_lookup_unavailable' : 'saved_account_lookup_failed', error };
+  }
+  if (!result || result.ok !== true) return { reason: result?.error === 'partner_not_shared' ? 'saved_account_not_shared' : 'saved_account_lookup_refused' };
+  const accountId = String(result.provider_account_id || '');
+  if (!accountId) return { reason: 'no_saved_account' };
+  let account;
+  try {
+    account = await moovFetch(`/accounts/${encodeURIComponent(accountId)}`, { scopes: scopes.accountRead(accountId), fetchImpl });
+  } catch (error) {
+    return { reason: 'saved_account_unreadable', error };
+  }
+  const name = account?.displayName ?? account?.profile?.business?.legalBusinessName ?? null;
+  if (!accountIdOf(account) || accountIdOf(account) !== accountId) return { reason: 'saved_account_unreadable', name };
+  if (account?.closedOn || account?.disconnectedOn) return { reason: 'saved_account_closed', name };
+  const id = String(partnerId).toLowerCase();
+  const foreign = String(account?.foreignID ?? account?.foreignId ?? '').toLowerCase();
+  const metadata = account?.metadata && typeof account.metadata === 'object' ? account.metadata : {};
+  const taggedTenant = String(metadata.checksops_tenant_id || '').toLowerCase();
+  if ((foreign && foreign !== id) || (taggedTenant && taggedTenant !== id) || metadata.checksops_recipient_id) {
+    return { reason: 'saved_account_mismatch', name };
+  }
+  return { account };
+}
+
 /** Resolve where each recipient is paid. Reads only; nothing is created. */
 async function resolveDestinations({ client, tenantId, request, environment, fetchImpl }) {
   const resolved = [];
@@ -402,21 +485,21 @@ async function resolveDestinations({ client, tenantId, request, environment, fet
         return { error: 'recipient_not_supported', recipient: r, name: row.nickname };
       }
       if (row.provider_environment && row.provider_environment !== environment) {
-        return { error: 'recipient_setup_required', recipient: r, name: row.nickname };
+        return setupRequired(r, row, 'environment_mismatch');
       }
       if (!['verified', 'admin_override'].includes(String(row.verification_status || ''))) {
         return { error: 'recipient_not_verified', recipient: r, name: row.nickname };
       }
-      if (row.provider !== 'moov' || !row.provider_account_id || !row.provider_bank_account_id) {
-        return { error: 'recipient_setup_required', recipient: r, name: row.nickname };
-      }
+      if (row.provider !== 'moov') return setupRequired(r, row, 'not_moov');
+      if (!row.provider_account_id) return setupRequired(r, row, 'no_provider_account');
+      if (!row.provider_bank_account_id) return setupRequired(r, row, 'no_linked_bank');
       let methods;
       try {
         methods = await moovFetch(`/accounts/${row.provider_account_id}/payment-methods`, {
           scopes: scopes.paymentMethodsRead(row.provider_account_id), fetchImpl,
         });
-      } catch {
-        return { error: 'recipient_setup_required', recipient: r, name: row.nickname };
+      } catch (error) {
+        return setupRequired(r, row, 'provider_lookup_failed', error);
       }
       const credit = selectCreditMethod(methods, request.speed, row.provider_bank_account_id);
       if (credit.error) return { error: credit.error, recipient: r, name: row.nickname };
@@ -471,22 +554,33 @@ async function resolveDestinations({ client, tenantId, request, environment, fet
     let accounts;
     try {
       accounts = await moovFetch(`/accounts?foreignID=${encodeURIComponent(r.id)}`, { scopes: scopes.accountsRead(), fetchImpl });
-    } catch {
-      return { error: 'partner_setup_required', recipient: r };
+    } catch (error) {
+      return partnerSetupRequired(r, null, 'tag_lookup_failed', 'tag', error);
     }
     // Only the partner's own tenant account: recipient accounts also carry a
     // foreignID but are tagged with checksops_recipient_id and their creator's tenant.
     const matches = (Array.isArray(accounts) ? accounts : []).filter((a) => isTenantAccountFor(a, r.id));
-    if (matches.length !== 1) return { error: matches.length ? 'partner_account_ambiguous' : 'partner_setup_required', recipient: r };
-    const partnerAccountId = accountIdOf(matches[0]);
-    const partnerName = matches[0]?.displayName ?? matches[0]?.profile?.business?.legalBusinessName ?? 'Partner';
+    if (matches.length > 1) return { error: 'partner_account_ambiguous', recipient: r };
+    let partnerAccount = matches[0] || null;
+    let lookup = 'tag';
+    if (!partnerAccount) {
+      // A partner whose Moov account was connected outside ChecksOps carries no foreignID or
+      // checksops_tenant_id tag (owner report 2026-12-19). Pay the account the partner saved for
+      // itself (SQL 203), after Moov confirms it is open and not another organization's.
+      const saved = await savedPartnerAccount({ client, tenantId, partnerId: r.id, checkId: request.checkId, environment, fetchImpl });
+      if (saved.reason) return partnerSetupRequired(r, saved.name, saved.reason, 'saved', saved.error);
+      partnerAccount = saved.account;
+      lookup = 'saved';
+    }
+    const partnerAccountId = accountIdOf(partnerAccount);
+    const partnerName = partnerAccount?.displayName ?? partnerAccount?.profile?.business?.legalBusinessName ?? 'Partner';
     let methods;
     try {
       methods = await moovFetch(`/accounts/${partnerAccountId}/payment-methods`, {
         scopes: scopes.paymentMethodsRead(partnerAccountId), fetchImpl,
       });
-    } catch {
-      return { error: 'partner_setup_required', recipient: r, name: partnerName };
+    } catch (error) {
+      return partnerSetupRequired(r, partnerName, 'payment_methods_unreadable', lookup, error);
     }
     const wallet = selectWalletMethod(methods);
     if (wallet.method) {
@@ -496,7 +590,8 @@ async function resolveDestinations({ client, tenantId, request, environment, fet
     if (wallet.error === 'partner_wallet_choice_required') return { error: wallet.error, recipient: r, name: partnerName };
     // No production wallet: pay the partner's linked bank (owner rule).
     const credit = selectCreditMethod(methods, request.speed);
-    if (credit.error) return { error: credit.error === 'recipient_bank_choice_required' ? 'partner_bank_choice_required' : 'partner_setup_required', recipient: r, name: partnerName };
+    if (credit.error === 'recipient_bank_choice_required') return { error: 'partner_bank_choice_required', recipient: r, name: partnerName };
+    if (credit.error) return partnerSetupRequired(r, partnerName, 'no_wallet_or_bank', lookup);
     resolved.push({ ...r, name: partnerName, destinationKind: 'bank', destinationMethodId: methodIdOf(credit.method), partnerAccountId });
   }
   return { resolved };
@@ -948,7 +1043,9 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
       return fail(destinations.error, 409, {
         recipient: destinations.recipient,
         recipient_name: destinations.name || null,
-        message: DESTINATION_MESSAGES[destinations.error] || 'A recipient is not ready to be paid.',
+        ...(destinations.reason ? { setup_reason: destinations.reason, provider_status: destinations.providerStatus ?? null } : {}),
+        message: (destinations.error === 'recipient_setup_required' && RECIPIENT_SETUP_REASONS[destinations.reason])
+          || DESTINATION_MESSAGES[destinations.error] || 'A recipient is not ready to be paid.',
       });
     }
     const plan = planSendLegs(destinations.resolved, spendable);
