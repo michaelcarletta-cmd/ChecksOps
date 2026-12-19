@@ -3,6 +3,7 @@ import {
   FunctionsHttpError,
   FunctionsRelayError,
 } from "@supabase/supabase-js";
+import { friendlyServerError } from "./friendlyError.ts";
 
 export interface FunctionErrorDetails {
   message: string;
@@ -27,7 +28,7 @@ function publicFunctionErrorText(value: unknown): string | null {
   return text.slice(0, 240);
 }
 
-function messageFromPayload(payload: unknown): string | null {
+function rawMessageFromPayload(payload: unknown): string | null {
   const payloadObject = isRecord(payload) ? payload : null;
   const payloadText = typeof payload === "string" ? payload : null;
   const detailsObject = payloadObject?.details && isRecord(payloadObject.details)
@@ -40,6 +41,24 @@ function messageFromPayload(payload: unknown): string | null {
     || publicFunctionErrorText(payloadText);
 }
 
+/**
+ * The payload's message in plain words (src/lib/friendlyError.ts). When the text picked above is
+ * only the error code, the server's own message is used instead; unknown text is shown unchanged.
+ */
+function messageFromPayload(payload: unknown, status?: number): string | null {
+  const raw = rawMessageFromPayload(payload);
+  if (!raw) return null;
+  const payloadObject = isRecord(payload) ? payload : null;
+  const code = typeof payloadObject?.error === "string" ? payloadObject.error.trim() : "";
+  const serverMessage = publicFunctionErrorText(payloadObject?.message);
+  return friendlyServerError({
+    code,
+    reason: payloadObject?.setup_reason ?? payloadObject?.reason,
+    message: raw === code && serverMessage ? serverMessage : raw,
+    status,
+  });
+}
+
 function awsAdapterFunctionError(error: unknown): { message: string | null; status?: number; payload?: unknown } | null {
   if (!isRecord(error) || error instanceof Error) return null;
   const context = isRecord(error.context) ? error.context : null;
@@ -47,7 +66,7 @@ function awsAdapterFunctionError(error: unknown): { message: string | null; stat
   const payload = context && "body" in context ? context.body : null;
   const status = typeof context?.status === "number" ? context.status : undefined;
   return {
-    message: messageFromPayload(payload) || publicFunctionErrorText(error.message),
+    message: messageFromPayload(payload, status) || publicFunctionErrorText(error.message),
     status,
     payload: isRecord(payload) ? payload : payload,
   };
@@ -77,7 +96,7 @@ export async function getFunctionErrorDetails(
     const payload = await parseFunctionErrorPayload(response);
 
     const payloadObject = payload && typeof payload === "object" ? payload as Record<string, unknown> : null;
-    const message = messageFromPayload(payload)
+    const message = messageFromPayload(payload, response.status)
       || `${fallback} (HTTP ${response.status})`;
 
     const violations = Array.isArray(payloadObject?.violations)
