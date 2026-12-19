@@ -101,7 +101,16 @@ PR adds the result here.
   `DescribeSecret`, `GetSecretValue` and `PutSecretValue` `allowed` on `checksops/staging/claimtitan-tenant/<id>`,
   `DeleteSecret` `implicitDeny`; all five `implicitDeny` on `checksops/production/claimtitan-tenant/<id>`.
 
-Production is not applied: its block above is a separate owner step. No company secret exists yet and nothing reads
-one: the API routes (design step 3) are not written yet.
+**Applied in production (2026-12-19), by the owner as `michael-admin`.**
 
-**Status:** applied in staging (2026-12-19); production not applied.
+- Production: CloudTrail `PutRolePolicy` for `ClaimTitanTenantSecrets` on `checksops-production-api-execution`,
+  2026-12-19T18:12:33Z, event `93f29d2a-6925-4b94-a72d-565ba2ae8d24`, user `michael-admin`, no error. A read-only
+  `GetRolePolicy` afterwards (2026-12-19T18:12:57Z) equalled `production-after.json`. The role now has 11 inline
+  policies: the 10 in `production-before-2026-12-19.json` plus `ClaimTitanTenantSecrets`. `SimulatePrincipalPolicy`:
+  `CreateSecret`, `DescribeSecret`, `GetSecretValue` and `PutSecretValue` `allowed` on
+  `checksops/production/claimtitan-tenant/<id>`, `DeleteSecret` `implicitDeny`; all five `implicitDeny` on
+  `checksops/staging/claimtitan-tenant/<id>`.
+
+No company secret exists yet and nothing reads one: the API routes (design step 3) are not written yet.
+
+**Status:** applied in staging and production (2026-12-19).
