@@ -103,6 +103,7 @@ on:
           - check-auto-payout.mjs
           - procore.mjs
           - wallet-topup-settings.mjs
+          - claimtitan.mjs
           - app-services.mjs
           - mortgage-agent-compensation.mjs
           - ingest-shared-check.mjs
