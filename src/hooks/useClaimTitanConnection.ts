@@ -7,6 +7,7 @@ import {
   claimTitanImportFrom,
   claimTitanPreviewFrom,
   claimTitanStatusFrom,
+  claimTitanRouteMissing,
   claimTitanTeamsFrom,
   type ClaimTitanImportResult,
   type ClaimTitanPreview,
@@ -157,6 +158,6 @@ export function useClaimTitanConnection(tenantId: string | null | undefined) {
     preview,
     runImport,
     link,
-    unavailable: status.data?.available === false,
+    unavailable: status.data?.available === false || claimTitanRouteMissing(status.error),
   };
 }
