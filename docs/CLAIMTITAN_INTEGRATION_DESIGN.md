@@ -55,25 +55,26 @@ there are no webhooks, so changes are found by polling (§7).
 
 ## 3. User flow
 
-**Where:** Settings → Integrations → ClaimTitan. Tenant admins only.
+**Where:** Settings → Integrations → ClaimTitan. Members of the company who can write it (SQL 90's
+`aws_can_write_tenant`: membership, as for the Procore connection; there is no admin-only tier to check).
 
 **Connect:**
 
 1. The screen recommends a dedicated ClaimTitan user (for example "ChecksOps integration") with read access to
    claims and policyholders, and note access only if Phase B is wanted. It warns that the integration sees and
    does what that user can.
-2. The admin enters that user's ClaimTitan email and password and presses **Connect**.
+2. The member enters that user's ClaimTitan email and password and presses **Connect**.
 3. ChecksOps calls `POST /login` with `device_name: "ChecksOps"` (so the token is recognisable in ClaimTitan),
    keeps the token, and discards the password (§4).
-4. If the user belongs to more than one team, the admin picks the team. One connection = one team.
-5. The admin presses **Preview import** (§6): ChecksOps lists what it would match, create and skip. Nothing is
-   written until the admin presses **Import**.
+4. If the user belongs to more than one team, the member picks the team. One connection = one team.
+5. The member presses **Preview import** (§6): ChecksOps lists what it would match, create and skip. Nothing is
+   written until the member presses **Import**.
 
 **Status shown:** connected as `<ClaimTitan user email>`, team, last refresh, claims linked, last error in plain
 words ("ClaimTitan no longer accepts the saved sign-in: reconnect").
 
-**Disconnect:** calls `POST /logout`, deletes the token, stops refresh. Imported claims stay in ChecksOps as
-ordinary claims; their links are kept (marked disconnected) so a reconnect to the same team re-links instead of
+**Disconnect:** calls `POST /logout`, clears the stored token (§4), stops refresh. Imported claims stay in ChecksOps as
+ordinary claims; their links are kept (the connection marked disconnected) so a reconnect to the same team re-links instead of
 duplicating.
 
 ## 4. Credentials
@@ -81,10 +82,13 @@ duplicating.
 - **The password is never stored or logged.** It is held only in memory for the one `POST /login` call. The
   request body is excluded from every log line, error and audit record. A failed login answers "ClaimTitan
   did not accept that email and password" without echoing either.
-- **The token** is encrypted with KMS before it is written, the same way the onboarding store keeps the EIN
-  (`aws/functions/api/providers/onboarding/store.mjs`, `encryptPii`, with the tenant in the encryption
-  context). The column is added to `SECRET_COLUMNS` (`aws/functions/api/secret-columns.mjs`) so no read route
-  ever returns it. Only the import and refresh code decrypts it.
+- **The token** is kept in AWS Secrets Manager, one secret per company, never in the database (owner
+  2026-12-19: "Yes if that makes the most sense"): the Procore connection's pattern (`aws/functions/api/procore.mjs`, `checksops/<env>/procore-tenant/<tenant_id>`). The
+  ClaimTitan secret is `checksops/<env>/claimtitan-tenant/<tenant_id>`, a SecretString with the token, the team
+  id and the ClaimTitan user id. The API role gets create, describe, get and put on that prefix only, no delete,
+  in its own IAM step. No read route ever returns it; only the connect, import and refresh code reads it.
+  Disconnect calls `POST /logout`, then overwrites the secret's value so no token is left (the role cannot
+  delete secrets).
 - **401 from ClaimTitan** (token revoked or user removed) marks the connection `needs_reconnect` and stops all
   calls for it. No retry loop.
 - **403** (the user's role does not allow a read) is recorded per call and shown; nothing is retried.
@@ -102,13 +106,14 @@ The next free migration number at the time the PR opens.
 | `tenant_id` uuid → `tenants` | |
 | `team_id` bigint, `team_name` text | ClaimTitan's team |
 | `ct_user_id` bigint, `ct_user_email` text | the connected ClaimTitan user |
-| `token_ciphertext` text, `token_key_arn` text | §4; in `SECRET_COLUMNS` |
 | `status` text | `active`, `needs_reconnect`, `disconnected` |
 | `refresh_cursor` timestamptz | highest ClaimTitan `updated_at` fully processed (§7) |
 | `last_refresh_at`, `last_error_code`, `last_error_at` | shown on the screen |
 | `notes_enabled` boolean default false | Phase B switch; unused in Phase A |
-| `created_at`, `created_by`, `disconnected_at`, `disconnected_by` | |
-| unique `(tenant_id, team_id)` | one active connection per team |
+| `connected_by`, `connected_at`, `disconnected_by`, `disconnected_at`, `created_at`, `updated_at` | |
+| unique `(tenant_id, team_id)` | one connection per team; a reconnect reactivates it |
+
+No token, password or other credential column: the token is in Secrets Manager (§4).
 
 `public.claimtitan_claim_links`, one row per ClaimTitan claim the tenant has:
 
@@ -120,11 +125,17 @@ The next free migration number at the time the PR opens.
 | `claim_id` uuid → `claims` | the ChecksOps claim |
 | `match_method` text | `created`, `matched_claim_number`, `manual` |
 | `ct_updated_at` timestamptz | the ClaimTitan `updated_at` last applied |
-| `last_synced_at` timestamptz | |
+| `last_synced_at` timestamptz, `stale` boolean | `stale`: ClaimTitan answered 404 for the claim (§7) |
+| `linked_by` uuid | the member, for a `manual` link only |
 | unique `(connection_id, ct_claim_id)`, unique `(connection_id, claim_id)` | one-to-one |
 
-RLS: tenant members may read both tables (minus the token columns); all writes go through the API routes as the
-service role. Audit: every connect, disconnect, import and per-claim change writes a `claim_events` row (or the
+RLS: tenant members may read both tables (one SELECT policy each, the tenant form of
+`12_final_select_policies.sql`); no write grant or policy. All writes go through five `checksops`-only SECURITY
+DEFINER functions, which SQL 202 (`aws/workflows/sql/202_claimtitan_connections.sql`,
+`ops/production-sql-202-apply.md`) creates: `aws_claimtitan_connection_save` and `_disconnect` (a member of the
+company), `aws_claimtitan_connection_refresh_result` (the refresh job), `aws_claimtitan_claim_link_record` (the
+import, or a member for a manual link; the claim must be the company's by SQL 173's rule) and
+`aws_claimtitan_claim_link_mark_stale` (the refresh job). Audit: every connect, disconnect, import and per-claim change writes a `claim_events` row (or the
 connection's own audit rows for tenant-level actions), naming ClaimTitan as the source.
 
 ## 6. Import and matching
@@ -139,7 +150,7 @@ claim that ClaimTitan closes is updated (§7).
    `claim_number`, compared ignoring case, spaces and dashes, and **exactly one** such claim → link,
    `matched_claim_number`.
 3. More than one candidate, or a ClaimTitan claim with no claim number → **needs review**: listed on the
-   screen, the admin links it by hand (`manual`) or creates it.
+   screen, a member links it by hand (`manual`) or creates it.
 4. No candidate → create a new ChecksOps claim, `created`.
 
 **Preview first:** the first import (and any import with more than 50 new claims) is shown as matched / new /
@@ -202,8 +213,8 @@ linked ChecksOps claim. Which id ClaimTitan sends is question Q1 (§10).
   already holds on claims and fall under `docs/WISP.md` and `docs/DATA_RETENTION.md`; no new category.
 - Logs carry connection id, ClaimTitan claim ids, counts and status codes, never the token, the password or
   policyholder fields.
-- Network: the API Lambda must reach `claimtitan.com` over HTTPS. Whether its current egress allows that is
-  checked read-only before step 2 (§11) and reported; no network change is made without its own approval.
+- Network: the API Lambda must reach `claimtitan.com` over HTTPS. Checked read-only on 2026-12-18 (V2, §10):
+  it can, and no network change is needed.
 - The integration can only see what the connected ClaimTitan user can see. The screen says so.
 
 ## 10. Owner decisions and open questions
@@ -231,14 +242,20 @@ To verify before building (read-only):
 
 - **V1.** The 2025 migration declares `claims.claim_number` `UNIQUE` across all tenants. If that still holds
   live, a ClaimTitan claim number already used by another tenant cannot be created; such claims go to "needs
-  review". Checked with a read-only inspect before the migration PR.
-- **V2.** Lambda egress to `claimtitan.com` (§9).
+  review". Repository evidence: no later migration drops it, and the tests model it as production's shape. Read
+  live by SQL 202's own inspect, as the reported count `claims_claim_number_unique` (expected 1; not a
+  precondition of the migration).
+- **V2.** Lambda egress to `claimtitan.com` (§9). **Verified 2026-12-18, read-only:** the production and
+  staging API functions run in private subnets whose route table sends `0.0.0.0/0` to an available NAT gateway,
+  with a security group that allows HTTPS out to anywhere; no Network Firewall is in the path.
 
 ## 11. Delivery plan (one PR, one approval each)
 
 1. **This design** (docs only). D1–D5 accepted 2026-12-18.
-2. **Migration** for `claimtitan_connections` and `claimtitan_claim_links`, with tests; staging read-live and
-   apply, production inspect, pin, apply, record (`/guarded-step`).
+2. **Migration** SQL 202 for `claimtitan_connections` and `claimtitan_claim_links`, with tests (step 0 opened
+   2026-12-19); staging read-live and apply, production inspect, pin, apply, record (`/guarded-step`).
+2a. **IAM** for the per-company secrets (`checksops/<env>/claimtitan-tenant/*`: create, describe, get, put; no
+   delete), staging then production, each with its own approval.
 3. **API routes:** connect (login, team pick), disconnect (logout), status, preview, import, manual link.
    Mocked ClaimTitan in tests; no real ClaimTitan call in CI.
 4. **Settings screen** for §3, then the API package rebuild and site upload through the guarded path.
