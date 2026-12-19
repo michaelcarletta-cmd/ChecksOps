@@ -27,6 +27,7 @@ import {
   autoFundingSweepBlockedMessage,
   planAutoFundingSweep,
 } from "@/lib/payments/autoFundingSweep";
+import { autoFundingAuthorizationState } from "@/lib/payments/autoFundingAuthorization";
 import { useWalletTopup } from "@/hooks/useWalletTopup";
 import {
   PULL_STATUS_LABEL,
@@ -111,6 +112,24 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
   }, [s?.id]);
 
   const authorized = Boolean(s?.authorization_accepted_at);
+  // Ask again when the wording changed or the form's limits differ from the accepted ones (owner, 2026-12-19).
+  const formLimits = {
+    targetCents: toCents(target),
+    maxSingleCents: toCents(maxSingle),
+    maxDailyCents: toCents(maxDaily),
+  };
+  const auth = autoFundingAuthorizationState({
+    acceptedAt: s?.authorization_accepted_at,
+    acceptedVersion: s?.authorization_version,
+    saved: s
+      ? {
+          targetCents: s.target_wallet_balance_cents,
+          maxSingleCents: s.maximum_single_pull_cents,
+          maxDailyCents: s.maximum_daily_pull_cents,
+        }
+      : null,
+    form: formLimits,
+  });
   const selectedBank = (banks.data ?? []).find((b: any) => b.id === bankId);
   const fundingOn = Boolean(s?.auto_funding_enabled);
   const lastRequest = requests.data?.[0];
@@ -174,12 +193,12 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     };
   }
 
-  async function persist(patch: Record<string, unknown>) {
+  async function persist(patch: Record<string, unknown>): Promise<boolean> {
     try {
       await saveSettings.mutateAsync(patch as any);
     } catch (e) {
       toast({ title: "Could not save", description: (e as Error).message, variant: "destructive" });
-      return;
+      return false;
     }
     const moov = await syncMoovSweep({
       auto_funding_enabled: "auto_funding_enabled" in patch
@@ -196,6 +215,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     } else {
       toast({ title: "Moov was not updated", description: moov.message ?? undefined, variant: "destructive" });
     }
+    return true;
   }
 
   /**
@@ -244,6 +264,29 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       authorization_accepted_at: new Date().toISOString(),
       authorization_version: AUTHORIZATION_VERSION,
     });
+  }
+
+  /**
+   * "Save funding settings". New limits on an accepted authorization are not saved here: only
+   * "Accept and save" saves them, with a fresh acceptance. The other settings still save.
+   */
+  async function handleSave() {
+    const patch: Record<string, unknown> = {
+      funding_bank_account_id: bankId || null,
+      funding_strategy: strategy,
+    };
+    if (!auth.limitsChanged) {
+      patch.target_wallet_balance_cents = formLimits.targetCents;
+      patch.maximum_single_pull_cents = formLimits.maxSingleCents;
+      patch.maximum_daily_pull_cents = formLimits.maxDailyCents;
+    }
+    const saved = await persist(patch);
+    if (saved && auth.limitsChanged) {
+      toast({
+        title: "Your new limits are not saved yet",
+        description: "You changed your limits. Please accept again to save them.",
+      });
+    }
   }
 
   return (
@@ -313,22 +356,39 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
         />
       </div>
 
-      {!authorized && (
+      {/* Authorization */}
+      {auth.needsAcceptance && (
         <div className="space-y-2 break-words rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
           <p className="flex items-center gap-2 font-medium">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            Bank debit authorization required
+            Allow automatic bank pulls
           </p>
+          {auth.termsChanged && (
+            <p className="font-medium text-amber-600">The terms changed. Please review and accept again.</p>
+          )}
+          {auth.limitsChanged && (
+            <p className="font-medium text-amber-600">You changed your limits. Please accept again to save them.</p>
+          )}
           <p className="text-muted-foreground">
-            You authorize ChecksOps to debit{" "}
+            You allow ChecksOps to take money from{" "}
             {selectedBank
               ? `${displayCaseOrNull(selectedBank.bank_name) ?? "your bank"} ••••${selectedBank.last_four ?? ""}`
               : "your selected bank account"}{" "}
-            for the amount an approved payment is short by (plus any reserve target you set), up to{" "}
-            {money(toCents(maxSingle))} per transfer and {money(toCents(maxDaily))} per day. Each
-            debit is initiated only for a payment you approved. You can revoke this authorization at
-            any time by turning automatic funding off here.
+            to cover the payments you set up when you reviewed a check.
           </p>
+          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            <li>When: 2 business days after a check is deposited, so the money is ready when the deposit clears.</li>
+            <li>
+              How much: only the flat amounts and percentages you entered for that check, plus any reserve you
+              set — never more than {money(formLimits.maxSingleCents)} per pull or{" "}
+              {money(formLimits.maxDailyCents)} per day.
+            </li>
+            <li>Only for payments you approved. Nothing else.</li>
+            <li>
+              You can stop at any time by turning automatic funding off on this page. Pulls already started will
+              finish.
+            </li>
+          </ul>
           <Button size="sm" onClick={handleAuthorize} disabled={!canEdit || saveSettings.isPending}>
             {saveSettings.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
             Accept and save
@@ -477,15 +537,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
           size="sm"
           className="rounded-lg"
           disabled={!canEdit || saveSettings.isPending}
-          onClick={() =>
-            persist({
-              funding_bank_account_id: bankId || null,
-              funding_strategy: strategy,
-              target_wallet_balance_cents: toCents(target),
-              maximum_single_pull_cents: toCents(maxSingle),
-              maximum_daily_pull_cents: toCents(maxDaily),
-            })
-          }
+          onClick={handleSave}
         >
           {saveSettings.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
           Save funding settings

@@ -73,7 +73,7 @@ test('Automatic Funding: balance boxes, the toggle row and settings fit a phone'
   // Each balance box shrinks (min-w-0) and keeps its padding; its look comes from the highlight flag.
   assert.match(autoFunding, /className=\{`min-w-0 rounded-xl p-3 \$\{/);
   // The label column shrinks and wraps; the Switch keeps its size beside it.
-  const toggle = autoFunding.slice(autoFunding.indexOf('{/* Switch */}'), autoFunding.indexOf('{!authorized && ('));
+  const toggle = autoFunding.slice(autoFunding.indexOf('{/* Switch */}'), autoFunding.indexOf('{/* Authorization */}'));
   assert.match(toggle, /<div className="min-w-0 flex-1">/);
   assert.match(toggle, /<Switch[\s\S]*className="shrink-0"/);
 });
