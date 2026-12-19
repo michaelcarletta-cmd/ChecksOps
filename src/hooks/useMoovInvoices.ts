@@ -143,7 +143,7 @@ export function useMoovInvoices() {
     mutationFn: () => callInvoiceFn({ action: "sync", tenant_id: tenantId }),
     onSuccess: (data: any) => {
       invalidate();
-      toast({ title: "Invoices refreshed", description: `${data?.synced ?? 0} updated from the payment provider.` });
+      toast({ title: "Invoices refreshed", description: `${data?.synced ?? 0} updated from the payment service.` });
     },
     onError,
   });

@@ -33,8 +33,8 @@ export const VENDOR_CODE_PATTERN = /^[A-Z0-9_-]{3,40}$/;
 
 /** Shown wherever a vendor is added: what adding one does and does not do. */
 export const VENDOR_NO_PARTNERSHIP_NOTE =
-  "Adding a vendor creates no partnership and shares nothing with them. It only lets you pay the vendor's ChecksOps wallet.";
-export const VENDOR_WALLET_ONLY_NOTE = "Vendors are paid to their ChecksOps wallet only.";
+  "Adding a vendor creates no partnership and shares nothing with them. It only lets you pay the vendor's ChecksOps balance.";
+export const VENDOR_WALLET_ONLY_NOTE = "Vendors are paid to their ChecksOps balance only.";
 export const VENDOR_INACTIVE_LABEL = "No longer a vendor";
 
 /** Upper-case and keep only the characters a vendor code can hold (spaces and pasted formatting go). */
@@ -62,9 +62,9 @@ export const VENDOR_PAYEE_ERROR_MESSAGES: Record<string, string> = {
 
 /** Plain messages for the vendor refusals of moov-disburse (the server's own message wins). */
 export const VENDOR_SEND_ERROR_MESSAGES: Record<string, string> = {
-  vendor_not_payee: "This vendor is not on your Vendors list. Add it in Settings → Bank Account/Stakeholders → Vendors.",
-  vendor_setup_required: "This vendor has not set up its ChecksOps wallet yet, so it cannot be paid. Ask the vendor to finish its wallet setup.",
-  vendor_wallet_choice_required: "This vendor has to choose which ChecksOps wallet receives payments before it can be paid. Ask the vendor to choose one.",
+  vendor_not_payee: "This vendor is not on your Vendors list. Add it in Settings → Bank Account/Payees → Vendors.",
+  vendor_setup_required: "This vendor has not set up its ChecksOps balance yet, so it cannot be paid. Ask the vendor to finish its ChecksOps balance setup.",
+  vendor_wallet_choice_required: "This vendor has to choose which ChecksOps balance receives payments before it can be paid. Ask the vendor to choose one.",
   recipient_is_sender: "You cannot pay your own organization.",
   totp_required: "Two-factor confirmation is required to send this payment.",
 };

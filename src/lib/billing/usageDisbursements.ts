@@ -61,7 +61,7 @@ const LABELS: Record<string, string> = {
   moov_next_day: "Next-day payment",
   moov_same_day: "Same-day payment",
   moov_standard: "Standard payment",
-  moov_instant: "Instant payment",
+  moov_instant: "Instant transfer",
   mortgage_handling: "Mortgage handling",
   mortgage_shipping_label: "Mortgage shipping label",
   mortgage_ops_initial: "Mortgage handling",

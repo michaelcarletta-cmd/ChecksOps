@@ -18,7 +18,7 @@ const money = (cents: number) =>
 
 const ENTRY_LABEL: Record<string, string> = {
   funding: "Balance funded",
-  payout: "Payout",
+  payout: "Payment",
   settlement_received: "Settlement received",
   fee: "Platform fee",
   adjustment: "Adjustment",
@@ -65,7 +65,7 @@ export function WalletPanel() {
             Organization balance
           </CardTitle>
           <CardDescription>
-            Pre-fund your balance and pay every party out of it — no bank pull per payout.
+            Pre-fund your balance and pay every party out of it — no bank pull per payment.
           </CardDescription>
         </div>
         <Button variant="outline" size="sm" onClick={() => refetch()}>

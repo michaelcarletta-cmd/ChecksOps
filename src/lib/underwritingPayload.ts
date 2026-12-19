@@ -131,10 +131,10 @@ export function buildUnderwritingPayload(
 ): { ok: boolean; payload?: UnderwritingPayload; message?: string } {
   if (!isReach(answers.geographicReach)) return { ok: false, message: "Choose where your customers are located." };
   if (!isRange(answers.sendAchMonthlyVolume)) {
-    return { ok: false, message: "Choose your estimated monthly volume for ACH payments you send." };
+    return { ok: false, message: "Choose your estimated monthly volume for bank transfers you send." };
   }
   if (!isRange(answers.collectAchMonthlyVolume)) {
-    return { ok: false, message: "Choose your estimated monthly volume for ACH payments you accept." };
+    return { ok: false, message: "Choose your estimated monthly volume for bank transfers you accept." };
   }
   const required = needsExtendedUnderwriting(answers);
 
@@ -149,9 +149,9 @@ export function buildUnderwritingPayload(
       const average = wholeDollars(averageText);
       const maximum = wholeDollars(maximumText);
       if (average == null || maximum == null) {
-        return { message: `Enter the average and largest ACH payment you ${words} as whole dollar amounts.` };
+        return { message: `Enter the average and largest bank transfer you ${words} as whole dollar amounts.` };
       }
-      if (maximum < average) return { message: `The largest ACH payment you ${words} can't be smaller than the average.` };
+      if (maximum < average) return { message: `The largest bank transfer you ${words} can't be smaller than the average.` };
       estimatedActivity.averageTransactionAmount = average;
       estimatedActivity.maximumTransactionAmount = maximum;
     }

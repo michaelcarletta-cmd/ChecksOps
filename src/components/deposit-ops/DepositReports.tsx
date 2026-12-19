@@ -102,7 +102,7 @@ function DailyDepositLog({ logs }: { logs: Record<string, unknown>[] }) {
               <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead>Date</TableHead>
-                  <TableHead>Provider</TableHead>
+                  <TableHead>Deposit service</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                 </TableRow>
               </TableHeader>

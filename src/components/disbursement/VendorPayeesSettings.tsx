@@ -27,7 +27,7 @@ const addedOn = (at: string | null) => {
 };
 
 /**
- * Settings → Bank Account/Stakeholders → Vendors: the vendor payees this organization can pay.
+ * Settings → Bank Account/Payees → Vendors: the vendor payees this organization can pay.
  * Any member adds a vendor by the vendor's Partner Code and removes it again. Adding one creates no
  * partnership and shares nothing; it only lets this organization pay the vendor's ChecksOps wallet
  * from a check's Funds tab or the Payroll payment dialog.
@@ -78,7 +78,7 @@ export function VendorPayeesSettings() {
     <SectionCard
       title="Vendors"
       icon={<Store className="h-4 w-4 text-primary" />}
-      description="Companies you pay to their ChecksOps wallet. Add a vendor by its Partner Code."
+      description="Companies you pay to their ChecksOps balance. Add a vendor by its Partner Code."
     >
       <div className="space-y-4" data-testid="vendor-payees-card">
         <div className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">

@@ -285,7 +285,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           </Select>
           {payees.length === 0 && (
             <p className="text-[10px] text-muted-foreground">
-              Add a verified stakeholder bank account, a partner organization or a vendor in Settings first.
+              Add a verified payee bank account, a partner organization or a vendor in Settings first.
             </p>
           )}
         </div>

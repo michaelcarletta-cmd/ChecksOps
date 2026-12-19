@@ -426,7 +426,7 @@ function TrustStrip() {
     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-8">
       {[
         { icon: Crosshair, title: "Sponsor-verified", body: "Each pro is vouched for by another verified network member before joining." },
-        { icon: Star, title: "Real reviews only", body: "Ratings come from tenants who actually paid the contractor on a settled claim." },
+        { icon: Star, title: "Real reviews only", body: "Ratings come from companies that actually paid the contractor on a settled claim." },
         { icon: Lock, title: "Payments on-platform", body: "Pros get paid through ChecksOps, so we can track disputes and revoke bad actors." },
       ].map((f, i) => (
         <div key={i} className="border border-border rounded-lg p-4 bg-card/40">

@@ -64,10 +64,10 @@ export const SHARES_OVER_CHECK_TITLE = "The shares add up to more than the check
 /** What the confirm before a deposit says when the shares of the check(s) add up to more than the check. */
 export function sharesOverCheckDepositMessage(overCount: number, totalCount: number): string {
   const which = totalCount <= 1
-    ? "The stakeholder shares on this check add up to more than the check."
-    : `The stakeholder shares add up to more than the check on ${overCount} of these ${totalCount} checks.`;
+    ? "The payee shares on this check add up to more than the check."
+    : `The payee shares add up to more than the check on ${overCount} of these ${totalCount} checks.`;
   const fix = overCount <= 1 && totalCount <= 1
-    ? "Automatic payout will not pay this check until the shares are fixed."
-    : "Automatic payout will not pay those checks until the shares are fixed.";
+    ? "Automatic payment will not pay this check until the shares are fixed."
+    : "Automatic payment will not pay those checks until the shares are fixed.";
   return `${which} You can still deposit. ${fix}\n\nDeposit anyway?`;
 }

@@ -318,10 +318,10 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
       pendingExternal.current = null;
       const remaining = Math.max(0, result.remaining_cents / 100);
       toast({
-        title: "External disbursement recorded",
+        title: "Outside payment recorded",
         description: remaining > 0.005
           ? `$${remaining.toLocaleString("en-US", { minimumFractionDigits: 2 })} remaining — record another to zero out.`
-          : "This check is fully disbursed.",
+          : "This check is fully paid out.",
       });
       setExtRecipient(""); setExtRecipientType("vendor"); setExtCheckNum(""); setExtAmount(""); setExtNotes("");
       // Keep the form open when funds remain so the tenant can immediately record the next payment.
@@ -332,7 +332,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
     } catch (e: any) {
       // A final answer from the server starts a new payment next time; an unclear one keeps the key.
       if (e instanceof ExternalDisbursementError && e.code) pendingExternal.current = null;
-      toast({ title: "Couldn't record external disbursement", description: e.message, variant: "destructive" });
+      toast({ title: "Couldn't record outside payment", description: e.message, variant: "destructive" });
     } finally {
       setExtSaving(false);
     }
@@ -485,7 +485,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
               disabled={!payoutEnabled}
             >
               <DollarSign className="h-4 w-4 mr-1.5 shrink-0" />
-              <span className="min-w-0">Disburse to Stakeholders</span>
+              <span className="min-w-0">Pay Payees</span>
             </Button>
             <Button
               variant="outline"
@@ -493,12 +493,12 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
               onClick={() => setDisburseMode("external")}
             >
               <FileCheck className="h-4 w-4 mr-1.5 shrink-0" />
-              <span className="min-w-0">Disburse Outside ChecksOps</span>
+              <span className="min-w-0">Pay Outside ChecksOps</span>
             </Button>
           </div>
           {!payoutEnabled && (
             <p className="text-[10px] text-muted-foreground">
-              Disbursement becomes available once this check is marked deposited.
+              Payments become available once this check is marked deposited.
             </p>
           )}
         </div>
@@ -507,7 +507,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
       {!readOnly && disburseMode === "platform" && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-muted-foreground tracking-wider">Disbursement</p>
+            <p className="text-xs font-medium text-muted-foreground tracking-wider">Payments</p>
             <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setDisburseMode(null)}>
               <X className="h-3 w-3 mr-1" />Cancel
             </Button>
@@ -515,7 +515,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
           <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-700 dark:text-emerald-300">
             Remaining to zero out: <span className="font-semibold">${availableForDisbursement.toLocaleString("en-US", { minimumFractionDigits: 2 })}</span>
           </div>
-          <InlineErrorBoundary label="Disbursement console">
+          <InlineErrorBoundary label="Payment console">
             <DisbursementConsole
               checkIntakeItemId={checkIntakeItemId}
               checkAmount={totalReceived}
@@ -621,7 +621,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
               </div>
               <p className="text-[10px] text-muted-foreground">Available: ${availableForExternal.toLocaleString("en-US", { minimumFractionDigits: 2 })} (you can record more than this)</p>
               <p className="text-[10px] text-muted-foreground">
-                For tracking only: it counts as disbursed from this check like a ChecksOps payment, labelled as an external check. ChecksOps moves no money and your balance does not change.
+                For tracking only: it counts as paid from this check like a ChecksOps payment, labelled as an external check. ChecksOps moves no money and your balance does not change.
               </p>
               <Button className="w-full" disabled={extSaving} onClick={recordExternal}>
                 {extSaving ? "Recording..." : "Record Payment"}

@@ -251,7 +251,7 @@ test('amount, limits input and the arrival estimate from the API', () => {
   );
   assert.equal(arrivalText(null), null);
   assert.match(dialog, /arrivalText\(result\.expected_arrival\)/);
-  assert.match(dialog, /Same-day ACH · No fee/);
+  assert.match(dialog, /Same-day bank transfer · No fee/);
   assert.match(dialog, /This cannot be cancelled once sent\./);
 });
 

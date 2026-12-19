@@ -43,14 +43,14 @@ const toCents = (v: string) => Math.round(Number(v || 0) * 100);
 
 const STRATEGY_LABEL: Record<FundingStrategy, string> = {
   payment_shortage: "Fund payment shortage (recommended)",
-  target_balance: "Maintain a wallet reserve",
+  target_balance: "Keep a minimum ChecksOps balance",
   manual: "Manual funding only",
 };
 
 const STRATEGY_HINT: Record<FundingStrategy, string> = {
   payment_shortage: "Pulls only the amount an approved payment is short by.",
   target_balance:
-    "Moov keeps your wallet at your target each banking day: it pulls from your bank when you are below it and sends anything above it to your bank.",
+    "Our payment service keeps your ChecksOps balance at your target each banking day: it pulls from your bank when you are below it and sends anything above it to your bank.",
   manual: "Nothing is pulled automatically — you start each transfer yourself.",
 };
 
@@ -169,8 +169,8 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     return {
       ok: true,
       message: step.kind === "disable"
-        ? (next.keep_extra_in_wallet ? "Moov sweep turned off: the extra now stays in your wallet." : "Moov sweep turned off.")
-        : `Moov now keeps your wallet at ${money(step.minimumBalanceCents)} and sends anything above it to your bank each banking day.`,
+        ? (next.keep_extra_in_wallet ? "Move to bank turned off: the extra now stays in your ChecksOps balance." : "Move to bank turned off.")
+        : `Your ChecksOps balance is now kept at ${money(step.minimumBalanceCents)} and sends anything above it to your bank each banking day.`,
     };
   }
 
@@ -216,7 +216,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       target_wallet_balance_cents: s?.target_wallet_balance_cents ?? toCents(target),
       keep_extra_in_wallet: !sendExtra,
     });
-    const title = sendExtra ? "The extra goes to your bank" : "The extra stays in your wallet";
+    const title = sendExtra ? "The extra goes to your bank" : "The extra stays in your ChecksOps balance";
     if (moov.ok) toast({ title, description: moov.message ?? undefined });
     else toast({ title: "Moov was not updated", description: moov.message ?? undefined, variant: "destructive" });
   }
@@ -255,7 +255,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             <p className="font-medium">Funding needs attention</p>
             <p className="text-muted-foreground">
               {attention[0].failure_reason ??
-                "A bank transfer into your wallet did not complete, so the related payment is on hold."}
+                "A bank transfer into your ChecksOps balance did not complete, so the related payment is on hold."}
             </p>
           </div>
         </div>
@@ -265,7 +265,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
         <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="min-w-0 break-words">
-            <p className="font-medium">Wallet top-ups turned off</p>
+            <p className="font-medium">Balance top-ups turned off</p>
             <p className="text-muted-foreground">{stoppedMessage}</p>
           </div>
         </div>
@@ -292,7 +292,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             </Badge>
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Top your wallet up from your own bank account when an approved payment is short.
+            Top up your ChecksOps balance from your own bank account when an approved payment is short.
           </p>
           <MoovSweepLine sweep={sweep} keepExtra={keepExtra} />
           {authorized && (
@@ -376,7 +376,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             </Select>
             <p className="text-xs text-muted-foreground">
               {strategy === "target_balance" && keepExtra
-                ? "ChecksOps tops your wallet up to your target from your bank each banking day. Anything above it stays in your wallet."
+                ? "ChecksOps tops up your ChecksOps balance to your target from your bank each banking day. Anything above it stays in your balance."
                 : STRATEGY_HINT[strategy]}
             </p>
           </div>
@@ -386,13 +386,13 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       <div className="space-y-3">
         <SettingsHeading icon={<Gauge className="h-3.5 w-3.5" />} label="Limits" />
         <p className="text-xs text-muted-foreground">
-          The transfer limits apply to ChecksOps pulls (the daily top-up and pull early). The Moov
-          sweep does not use them.
+          The transfer limits apply to ChecksOps pulls (the daily top-up and pull early). Move to bank
+          does not use them.
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {strategy === "target_balance" && (
             <div className="space-y-1.5">
-              <Label>Target wallet balance</Label>
+              <Label>Target ChecksOps balance</Label>
               <MoneyInput value={target} onChange={setTarget} disabled={!canEdit} />
             </div>
           )}
@@ -416,7 +416,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             <p className="mt-0.5 break-words text-xs text-muted-foreground">
               {keepExtra
                 ? WALLET_TOPUP_DAILY_HINT
-                : "On: the Moov sweep keeps your target and sends anything above it to your bank."}
+                : "On: we keep your target and move anything above it to your bank."}
             </p>
           </div>
           <Switch
@@ -607,13 +607,13 @@ function Stat({
 function MoovSweepLine({ sweep, keepExtra }: { sweep: ReturnType<typeof useSweepConfig>; keepExtra: boolean }) {
   if (!sweep.enabled) return null;
   let text: string;
-  if (sweep.isLoading) text = "Moov sweep: checking…";
+  if (sweep.isLoading) text = "Move to bank: checking…";
   else if (keepExtra && String(sweep.config?.status ?? "").toLowerCase() !== "enabled") {
-    text = "Moov sweep: off. ChecksOps tops your wallet up to your target each banking day; the extra stays in your wallet.";
+    text = "Move to bank: off. ChecksOps tops up your balance to your target each banking day; the extra stays in your ChecksOps balance.";
   }
-  else if (sweep.error || sweep.snapshot?.provider_unavailable) text = "Moov sweep: could not be read right now.";
-  else if (!sweep.config?.provider_sweep_config_id) text = "Moov sweep: not set up.";
-  else if (String(sweep.config.status).toLowerCase() !== "enabled") text = "Moov sweep: off.";
-  else text = `Moov sweep: on, keeps ${money(sweep.config.minimum_balance_cents)} and sends anything above it to your bank each banking day.`;
+  else if (sweep.error || sweep.snapshot?.provider_unavailable) text = "Move to bank: could not be read right now.";
+  else if (!sweep.config?.provider_sweep_config_id) text = "Move to bank: not set up.";
+  else if (String(sweep.config.status).toLowerCase() !== "enabled") text = "Move to bank: off.";
+  else text = `Move to bank: on, keeps ${money(sweep.config.minimum_balance_cents)} and sends anything above it to your bank each banking day.`;
   return <p className="mt-1 break-words text-[11px] text-muted-foreground">{text}</p>;
 }

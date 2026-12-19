@@ -361,7 +361,7 @@ export function SharedCheckPaymentDirection({
         </div>
         <p className="text-xs text-muted-foreground">
           Use this when a contractor, PA, or sales rep will be paid from this check but is{" "}
-          <strong>not a named payee</strong>. The insured signs authorizing the disbursement —
+          <strong>not a named payee</strong>. The insured signs authorizing the payment —
           endorsements come from the named payees separately above.
         </p>
       </CardHeader>

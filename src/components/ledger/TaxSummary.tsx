@@ -375,7 +375,7 @@ export function TaxSummary() {
             Recipients at or above the legacy ${LEGACY_INFORMATIONAL_THRESHOLD} informational flag are highlighted.
             This is not a filing determination.
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Includes insurance disbursements, external checks, and cash job payments</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Includes insurance check payments, external checks, and cash job payments</p>
         </div>
         <div className="flex items-center gap-2">
           <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
@@ -442,7 +442,7 @@ export function TaxSummary() {
 
       <Card className="border-emerald-500/30 bg-emerald-500/5">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Income vs. Disbursements — {year}</CardTitle>
+          <CardTitle className="text-sm">Income vs. Payments — {year}</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div>
@@ -451,7 +451,7 @@ export function TaxSummary() {
             <p className="text-[10px] text-muted-foreground">{depositedCount} check{depositedCount !== 1 ? "s" : ""} deposited</p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">Total disbursed</p>
+            <p className="text-[11px] text-muted-foreground">Total paid</p>
             <p className="text-lg font-semibold">${totalPaid.toLocaleString("en-US", { minimumFractionDigits: 2 })}</p>
             <p className="text-[10px] text-muted-foreground">
               to subs, vendors & reps
@@ -464,19 +464,19 @@ export function TaxSummary() {
             <p className={`text-lg font-semibold ${netRetained >= 0 ? "text-foreground" : "text-destructive"}`}>
               ${netRetained.toLocaleString("en-US", { minimumFractionDigits: 2 })}
             </p>
-            <p className="text-[10px] text-muted-foreground">income − disbursements</p>
+            <p className="text-[10px] text-muted-foreground">income − payments</p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">Payout ratio</p>
+            <p className="text-[11px] text-muted-foreground">Payment ratio</p>
             <p className="text-lg font-semibold">{payoutRatio.toFixed(1)}%</p>
-            <p className="text-[10px] text-muted-foreground">disbursed of income</p>
+            <p className="text-[10px] text-muted-foreground">paid out of income</p>
           </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Monthly disbursements — {year}</CardTitle>
+          <CardTitle className="text-sm">Monthly payments — {year}</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
           <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-13 gap-1.5">

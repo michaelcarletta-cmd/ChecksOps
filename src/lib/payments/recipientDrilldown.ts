@@ -134,15 +134,15 @@ const referenceOf = (checkNumber: string | null, claimNumber: string | null): st
   [checkNumber ? `Ck #${checkNumber}` : null, claimNumber ? `Claim ${claimNumber}` : null].filter(Boolean).join(" · ") || null;
 
 const METHOD_LABELS: Record<string, string> = {
-  ach: "ACH",
-  actum: "ACH",
-  plaid: "ACH",
+  ach: "Bank transfer",
+  actum: "Bank transfer",
+  plaid: "Bank transfer",
   external_check: "External check",
   wire: "Wire",
   manual: "Manual payment",
   payroll: "Payroll",
-  send: "Wallet send",
-  partner_wallet: "Partner wallet",
+  send: "Sent from ChecksOps balance",
+  partner_wallet: "Partner ChecksOps balance",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -188,7 +188,7 @@ export function sentTransactions(rows: ReportSentRow[] | null | undefined, legs?
     if (!r?.date) continue;
     const method = lower(r.method) || "ach";
     const send = method === "send" ? sends.get(sendKey(r.id)) : undefined;
-    const wallet = send?.recipientKind === "partner" ? "Partner wallet" : send?.recipientKind === "vendor" ? "Vendor wallet" : "Wallet send";
+    const wallet = send?.recipientKind === "partner" ? "Partner ChecksOps balance" : send?.recipientKind === "vendor" ? "Vendor ChecksOps balance" : "Sent from ChecksOps balance";
     const status = send ? (send.completed ? "settled" : "in_transit") : lower(r.status);
     const checkNumber = clean(send ? send.check?.check_number : r.reference);
     const claimNumber = send ? checkClaimNumber(send.check) : clean(r.claimNumber);

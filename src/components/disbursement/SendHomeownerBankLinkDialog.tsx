@@ -77,7 +77,7 @@ export function SendHomeownerBankLinkDialog({ open, onOpenChange, checkIntakeIte
     onSuccess: ({ emailSent, email: sentTo }) => {
       toast(emailSent
         ? { title: "Setup link emailed", description: `${name} will receive an email at ${sentTo} to verify their identity and bank account.` }
-        : { title: "Homeowner added; email not sent", description: "The setup email could not be sent. Use Resend link in Settings → Stakeholders.", variant: "destructive" });
+        : { title: "Homeowner added; email not sent", description: "The setup email could not be sent. Use Resend link in Settings → Payees.", variant: "destructive" });
       for (const queryKey of queriesInvalidatedAfterBankLinkSend(checkIntakeItemId)) {
         void qc.invalidateQueries({ queryKey: [...queryKey] });
       }
@@ -96,7 +96,7 @@ export function SendHomeownerBankLinkDialog({ open, onOpenChange, checkIntakeIte
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Home className="h-4 w-4" /> Send homeowner payout setup
+            <Home className="h-4 w-4" /> Send homeowner payment setup
           </DialogTitle>
           <DialogDescription>
             The homeowner is emailed a secure link to verify their identity and add their bank account so

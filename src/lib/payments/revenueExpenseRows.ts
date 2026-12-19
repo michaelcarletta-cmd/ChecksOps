@@ -67,8 +67,9 @@ const time = (at: string | null): number => {
 /** "external_check" -> "External check", "ach" -> "ACH", missing -> "Disbursement". */
 export const splitMethodLabel = (method: string | null | undefined): string => {
   const m = String(method ?? "").trim().toLowerCase();
-  if (!m) return "Disbursement";
-  if (m === "ach" || m === "rtp") return m.toUpperCase();
+  if (!m) return "Payment";
+  if (m === "ach") return "Bank transfer";
+  if (m === "rtp") return "Instant transfer";
   const words = m.replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
@@ -84,8 +85,8 @@ function splitRow(split: ExpenseSplit, index: number): RevenueExpenseRow {
     key: `split-${split.id ?? index}`,
     kind: "disbursement",
     at: split.settled_at ?? split.created_at ?? null,
-    title: acct?.nickname || acct?.custname || split.recipient_name || "Disbursement",
-    subtitle: split.method ? `Disbursement · ${splitMethodLabel(split.method)}` : "Disbursement",
+    title: acct?.nickname || acct?.custname || split.recipient_name || "Payment",
+    subtitle: split.method ? `Payment · ${splitMethodLabel(split.method)}` : "Payment",
     reference,
     amount: toAmount(split.amount),
     status: "Settled",
