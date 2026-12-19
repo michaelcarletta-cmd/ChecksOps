@@ -68,8 +68,8 @@ export function useMoovInvoices() {
     },
   });
 
-  const onError = (e: Error) =>
-    toast({ title: "Something went wrong with the invoice. Try again.", description: e.message, variant: "destructive" });
+  const errorToast = (title: string) => (e: Error) =>
+    toast({ title, description: e.message, variant: "destructive" });
 
   const createInvoice = useMutation({
     mutationFn: (input: {
@@ -96,7 +96,7 @@ export function useMoovInvoices() {
           : "Saved as a draft — send it when you're ready.",
       });
     },
-    onError,
+    onError: errorToast("We couldn't create the invoice. Try again."),
   });
 
   const sendInvoice = useMutation({
@@ -106,7 +106,7 @@ export function useMoovInvoices() {
       invalidate();
       toast({ title: "Invoice sent", description: "The customer was emailed a payment link." });
     },
-    onError,
+    onError: errorToast("We couldn't send the invoice. Try again."),
   });
 
   const resendInvoice = useMutation({
@@ -116,7 +116,7 @@ export function useMoovInvoices() {
       invalidate();
       toast({ title: "Invoice resent", description: "The payment link was emailed again." });
     },
-    onError,
+    onError: errorToast("We couldn't resend the invoice. Try again."),
   });
 
   const cancelInvoice = useMutation({
@@ -126,7 +126,7 @@ export function useMoovInvoices() {
       invalidate();
       toast({ title: "Invoice canceled" });
     },
-    onError,
+    onError: errorToast("We couldn't cancel the invoice. Try again."),
   });
 
   const deleteInvoice = useMutation({
@@ -136,7 +136,7 @@ export function useMoovInvoices() {
       invalidate();
       toast({ title: "Invoice deleted", description: "It was removed from your invoice list." });
     },
-    onError,
+    onError: errorToast("We couldn't delete the invoice. Try again."),
   });
 
   const syncInvoices = useMutation({
@@ -145,7 +145,7 @@ export function useMoovInvoices() {
       invalidate();
       toast({ title: "Invoices refreshed", description: `${data?.synced ?? 0} updated from the payment service.` });
     },
-    onError,
+    onError: errorToast("We couldn't refresh your invoices. Try again."),
   });
 
   return { tenantId, invoices, createInvoice, sendInvoice, resendInvoice, cancelInvoice, deleteInvoice, syncInvoices };

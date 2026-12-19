@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { sendErrorMessage } from "./vendorPayees.ts";
+import { friendlyServerError } from "../friendlyError.ts";
 import type { SendSpeed } from "./sendSpeeds.ts";
 
 /**
@@ -49,7 +50,7 @@ export class SendPaymentError extends Error {
   }
 }
 
-type SendReply = { error?: unknown; message?: unknown; send?: SendSummary };
+type SendReply = { error?: unknown; message?: unknown; setup_reason?: unknown; send?: SendSummary };
 
 /**
  * `idempotencyKey` identifies one click: retrying with the same key never sends
@@ -112,7 +113,9 @@ async function invokeSend(body: Record<string, unknown>): Promise<{ send: SendSu
     const code = typeof reply?.error === "string" ? reply.error : null;
     // The server's own message, shown plainly; a vendor refusal without one gets a plain message.
     const message = sendErrorMessage(code, typeof reply?.message === "string" ? reply.message : null, fallback);
-    return new SendPaymentError(message, code, reply?.send ?? null);
+    // In plain words, with the reason a partner or payee is not ready yet (src/lib/friendlyError.ts).
+    // `code` is unchanged: callers branch on it, never on the text.
+    return new SendPaymentError(friendlyServerError({ code, reason: reply?.setup_reason, message }, fallback), code, reply?.send ?? null);
   };
   if (error) {
     // Supabase puts a Response on `context`; AWS puts the parsed reply on `context.body` (and `data`).
