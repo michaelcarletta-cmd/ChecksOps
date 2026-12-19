@@ -88,7 +88,7 @@ export function MicroDepositVerification({
     },
     onError: (e: any) => {
       toast({
-        title: "Couldn't start verification",
+        title: "We couldn't start the bank check. Try again.",
         description: e.message,
         variant: "destructive"
       });
@@ -133,7 +133,7 @@ export function MicroDepositVerification({
     },
     onError: (e: any) => {
       toast({
-        title: "Verification failed",
+        title: "We couldn't confirm your bank account. Check the code and try again.",
         description: e.message,
         variant: "destructive"
       });
@@ -157,7 +157,7 @@ export function MicroDepositVerification({
       pmId = method?.id;
     }
 
-    if (!pmId) throw new Error("No pending payment method found.");
+    if (!pmId) throw new Error("We can't find a bank account waiting to be confirmed. Add your bank account again.");
 
     const { data } = await supabase
       .from("payment_method_verifications")
@@ -170,7 +170,7 @@ export function MicroDepositVerification({
 
     if (!data?.id) {
       setNeedsRestart(true);
-      throw new Error("No open verification. Restart verification to receive a new code.");
+      throw new Error("This code has expired. Start the bank check again to get a new code.");
     }
     return data.id;
   }

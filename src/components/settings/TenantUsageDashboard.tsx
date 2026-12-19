@@ -169,7 +169,7 @@ export function TenantUsageDashboard({ tenantId, tenantName, isOpen, onClose }: 
         ) : error ? (
           <div className="p-8 text-center space-y-4">
             <AlertCircle className="h-12 w-12 text-destructive mx-auto opacity-50" />
-            <p className="text-sm text-destructive font-medium">Failed to load usage data</p>
+            <p className="text-sm text-destructive font-medium">We couldn't load your usage. Refresh the page to try again.</p>
             <p className="text-xs text-muted-foreground">{(error as any).message}</p>
           </div>
         ) : (

@@ -78,7 +78,7 @@ export default function PublicInvoicePage() {
 
   useEffect(() => {
     if (!token) {
-      setError("Invoice token is missing.");
+      setError("This invoice link is incomplete. Open the full link from your email.");
       setLoading(false);
       return;
     }
@@ -87,13 +87,13 @@ export default function PublicInvoicePage() {
       .invoke("public-invoice", { body: { token } })
       .then(({ data, error: fnErr }) => {
         if (fnErr || (data as any)?.error) {
-          setError((data as any)?.error || fnErr?.message || "Could not load invoice.");
+          setError((data as any)?.error || fnErr?.message || "We couldn't open this invoice. Try the link again.");
         } else {
           setInvoice((data as any).invoice);
           setTenant((data as any).tenant);
         }
       })
-      .catch((e) => setError(e.message || "Could not load invoice."))
+      .catch((e) => setError(e.message || "We couldn't open this invoice. Try the link again."))
       .finally(() => setLoading(false));
   }, [token]);
 

@@ -53,8 +53,8 @@ export function AddExternalStakeholderDialog({ open, onOpenChange, checkIntakeIt
 
   const create = useMutation({
     mutationFn: async () => {
-      if (!name.trim()) throw new Error("Name is required");
-      if (!email.trim()) throw new Error("Email is required to send the setup link");
+      if (!name.trim()) throw new Error("Enter the payee's name.");
+      if (!email.trim()) throw new Error("Enter an email address so we can send the setup link.");
 
       const created = await unwrapPayeeInvoke<CreatedPayee>(await supabase.functions.invoke("moov-recipient-create", {
         body: {
@@ -95,7 +95,7 @@ export function AddExternalStakeholderDialog({ open, onOpenChange, checkIntakeIt
           : "The setup email could not be sent. Use Resend link in Settings → Payees.",
       });
     },
-    onError: (e: Error) => toast({ title: "Couldn't add payee", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't add the payee. Try again.", description: e.message, variant: "destructive" }),
   });
 
   return (

@@ -103,7 +103,7 @@ export function SharedCheckThread({ checkId }: SharedCheckThreadProps) {
 
   const postMutation = useMutation({
     mutationFn: async (text: string) => {
-      if (!user || !tenantId) throw new Error("Not signed in");
+      if (!user || !tenantId) throw new Error("You're signed out. Sign in again to continue.");
       const { error } = await supabase.from("shared_check_messages").insert({
         check_id: checkId,
         sender_user_id: user.id,
@@ -117,7 +117,7 @@ export function SharedCheckThread({ checkId }: SharedCheckThreadProps) {
       qc.invalidateQueries({ queryKey: ["shared-check-messages", checkId] });
     },
     onError: (e: any) => {
-      toast({ title: "Failed to send", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't send your message. Try again.", description: e.message, variant: "destructive" });
     },
   });
 

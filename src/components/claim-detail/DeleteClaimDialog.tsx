@@ -37,7 +37,7 @@ export function DeleteClaimDialog({ open, onOpenChange, claimId, claimNumber }: 
       toast.success("Claim deleted successfully");
       navigate("/claims");
     } catch (error: any) {
-      toast.error(error.message || "Failed to delete claim");
+      toast.error(error.message || "We couldn't delete the claim. Try again.");
     } finally {
       setDeleting(false);
     }

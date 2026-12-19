@@ -79,7 +79,7 @@ export default function CheckOpsResetPassword() {
       });
     } catch (err: any) {
       toast({
-        title: "Couldn't update password",
+        title: "We couldn't change your password",
         description: err.message || "Please try again.",
         variant: "destructive",
       });

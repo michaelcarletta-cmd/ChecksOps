@@ -67,7 +67,7 @@ export function InspectionProgressCard({ lossDraftId, draft, canSetProgress, dis
         .update(values)
         .eq("id", lossDraftId);
       if (error) {
-        toast({ title: "Not saved", description: error.message || "The loss draft could not be updated.", variant: "destructive" });
+        toast({ title: "We couldn't save the inspection details. Try again.", description: error.message || "The loss draft could not be updated.", variant: "destructive" });
         return;
       }
       toast({ title });

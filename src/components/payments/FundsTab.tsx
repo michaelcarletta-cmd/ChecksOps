@@ -96,7 +96,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
       });
       const errMsg = error?.message ?? (data as any)?.error;
       if (errMsg) {
-        toast({ title: "Couldn't resend link", description: errMsg, variant: "destructive" });
+        toast({ title: "We couldn't resend the link. Try again.", description: errMsg, variant: "destructive" });
       } else {
         toast({ title: "Payment link resent", description: `Sent to ${existingHomeownerLink.homeowner_email}` });
         refetchHomeownerLink();
@@ -293,7 +293,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
     if (readOnly || extSaving) return;
     const amountCents = dollarsToCents(extAmount);
     if (!extRecipient.trim() || !extCheckNum.trim() || !amountCents || amountCents <= 0) {
-      return toast({ title: "Fill recipient, check #, and amount", variant: "destructive" });
+      return toast({ title: "Enter who was paid, the check number and the amount", variant: "destructive" });
     }
     const payment = {
       amount_cents: amountCents,
@@ -332,7 +332,7 @@ export function FundsTab({ checkIntakeItemId, checkNumber, carrierName, claimId,
     } catch (e: any) {
       // A final answer from the server starts a new payment next time; an unclear one keeps the key.
       if (e instanceof ExternalDisbursementError && e.code) pendingExternal.current = null;
-      toast({ title: "Couldn't record outside payment", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't record the outside payment. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setExtSaving(false);
     }

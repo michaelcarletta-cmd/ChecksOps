@@ -94,7 +94,7 @@ export function PasskeyManagerCard({ onChanged }: { onChanged?: () => void }) {
       await load();
       onChanged?.();
     } catch (err: any) {
-      toast({ title: "Passkey setup failed", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't set up your passkey. Try again.", description: err.message, variant: "destructive" });
     } finally {
       setAdding(false);
     }
@@ -105,7 +105,7 @@ export function PasskeyManagerCard({ onChanged }: { onChanged?: () => void }) {
       try {
         await deleteAwsPasskey(id);
       } catch (err: any) {
-        toast({ title: "Could not remove passkey", description: err.message, variant: "destructive" });
+        toast({ title: "We couldn't remove the passkey. Try again.", description: err.message, variant: "destructive" });
         return;
       }
       toast({ title: "Passkey removed" });
@@ -115,7 +115,7 @@ export function PasskeyManagerCard({ onChanged }: { onChanged?: () => void }) {
     }
     const { error } = await supabase.from("user_passkeys").delete().eq("id", id);
     if (error) {
-      toast({ title: "Could not remove passkey", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't remove the passkey. Try again.", description: error.message, variant: "destructive" });
       return;
     }
     toast({ title: "Passkey removed" });

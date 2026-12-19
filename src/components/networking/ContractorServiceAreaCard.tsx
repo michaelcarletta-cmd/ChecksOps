@@ -128,12 +128,12 @@ export function ContractorServiceAreaCard() {
   const addPrefix = () => {
     const p = newPrefix.trim();
     if (!/^\d{3}$/.test(p)) {
-      toast({ title: "Enter a 3-digit ZIP prefix", description: "e.g. 331 for Miami", variant: "destructive" });
+      toast({ title: "Enter the first 3 digits of a ZIP code", description: "For example, 331 for Miami.", variant: "destructive" });
       return;
     }
     if (prefixes.includes(p)) return;
     if (prefixes.length >= 25) {
-      toast({ title: "Maximum 25 ZIP prefixes", variant: "destructive" });
+      toast({ title: "You can add up to 25 ZIP prefixes. Remove one to add another.", variant: "destructive" });
       return;
     }
     setPrefixes([...prefixes, p]);
@@ -146,7 +146,7 @@ export function ContractorServiceAreaCard() {
 
   const deriveStatesFromZips = async () => {
     if (prefixes.length === 0) {
-      toast({ title: "Add at least one ZIP prefix first", variant: "destructive" });
+      toast({ title: "Add at least one ZIP prefix first, like 331", variant: "destructive" });
       return;
     }
     setDeriving(true);
@@ -168,7 +168,7 @@ export function ContractorServiceAreaCard() {
       setStates(next);
       toast({ title: `Detected ${next.length} state${next.length !== 1 ? "s" : ""} from ZIP prefixes` });
     } catch (e: any) {
-      toast({ title: "Couldn't derive states", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't find the states for these ZIP codes. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setDeriving(false);
     }
@@ -187,21 +187,21 @@ export function ContractorServiceAreaCard() {
 
   const geocodeHome = async () => {
     if (!/^\d{5}$/.test(homeZip.trim())) {
-      toast({ title: "Enter a 5-digit ZIP", variant: "destructive" });
+      toast({ title: "Enter a 5-digit ZIP code", variant: "destructive" });
       return;
     }
     setGeocoding(true);
     try {
       const r = await fetch(`https://api.zippopotam.us/us/${homeZip.trim()}`);
-      if (!r.ok) throw new Error("ZIP not found");
+      if (!r.ok) throw new Error("We couldn't find that ZIP code. Check it and try again.");
       const j = await r.json();
       const place = j?.places?.[0];
-      if (!place) throw new Error("No location for ZIP");
+      if (!place) throw new Error("We couldn't find a town for that ZIP code. Check it and try again.");
       setLat(String(Number(place.latitude).toFixed(6)));
       setLng(String(Number(place.longitude).toFixed(6)));
       toast({ title: `Home base set to ${place["place name"]}, ${place["state abbreviation"]}` });
     } catch (e: any) {
-      toast({ title: "Couldn't look up ZIP", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't look up that ZIP code", description: e.message, variant: "destructive" });
     } finally {
       setGeocoding(false);
     }
@@ -209,15 +209,15 @@ export function ContractorServiceAreaCard() {
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!profile) throw new Error("No contractor profile");
+      if (!profile) throw new Error("Set up your contractor profile first.");
       const latN = lat ? Number(lat) : null;
       const lngN = lng ? Number(lng) : null;
       const radN = radius ? Math.round(Number(radius)) : null;
       if ((latN != null && !Number.isFinite(latN)) || (lngN != null && !Number.isFinite(lngN))) {
-        throw new Error("Invalid coordinates");
+        throw new Error("Your home base location doesn't look right. Enter your ZIP code again to reset it.");
       }
       if (radN != null && (radN < 1 || radN > 500)) {
-        throw new Error("Radius must be 1-500 miles");
+        throw new Error("Enter a distance from 1 to 500 miles.");
       }
       const cleanName = businessName.trim();
       if (published && cleanName.length < 2) {
@@ -254,12 +254,12 @@ export function ContractorServiceAreaCard() {
     },
 
     onError: (e: any) =>
-      toast({ title: "Couldn't save", description: e.message, variant: "destructive" }),
+      toast({ title: "We couldn't save your service area. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const createProfile = useMutation({
     mutationFn: async () => {
-      if (!user?.id) throw new Error("Not signed in");
+      if (!user?.id) throw new Error("You're signed out. Sign in again to continue.");
       const displayName =
         (user.user_metadata as any)?.full_name ||
         (user.user_metadata as any)?.name ||
@@ -279,7 +279,7 @@ export function ContractorServiceAreaCard() {
       qc.invalidateQueries({ queryKey: ["my-contractor-profile"] });
     },
     onError: (e: any) =>
-      toast({ title: "Couldn't create listing", description: e.message, variant: "destructive" }),
+      toast({ title: "We couldn't create your directory listing. Try again.", description: e.message, variant: "destructive" }),
   });
 
   if (isLoading) return null;

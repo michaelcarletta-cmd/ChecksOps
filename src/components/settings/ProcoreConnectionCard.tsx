@@ -65,7 +65,7 @@ export function ProcoreConnectionCard({ tenantId }: { tenantId: string }) {
               variant="outline"
               size="sm"
               disabled={projects.isFetching}
-              onClick={() => projects.refetch().then((r) => { if (r.error) fail("Could not load Procore projects")(r.error); })}
+              onClick={() => projects.refetch().then((r) => { if (r.error) fail("We couldn't load your Procore projects")(r.error); })}
             >
               {projects.isFetching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Show Procore projects
@@ -113,7 +113,7 @@ export function ProcoreConnectionCard({ tenantId }: { tenantId: string }) {
           <Button
             size="sm"
             disabled={connect.isPending}
-            onClick={() => connect.mutate(undefined, { onError: fail("Could not start the Procore sign-in") })}
+            onClick={() => connect.mutate(undefined, { onError: fail("We couldn't start the Procore sign-in") })}
           >
             {connect.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Connect Procore
@@ -137,7 +137,7 @@ export function ProcoreConnectionCard({ tenantId }: { tenantId: string }) {
             <AlertDialogAction
               onClick={() => disconnect.mutate(undefined, {
                 onSuccess: () => toast({ title: "Procore is disconnected" }),
-                onError: fail("Could not disconnect Procore"),
+                onError: fail("We couldn't disconnect Procore"),
               })}
             >
               Disconnect

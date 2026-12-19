@@ -32,7 +32,7 @@ export const PaymentMethodForm = ({ onSave, onCancel, saving }: PaymentMethodFor
   const handleSave = () => {
     if (isCard) {
       if (!/^\d{4}$/.test(cardLast4)) {
-        toast.error("Card last 4 must be exactly 4 digits");
+        toast.error("Enter the last 4 digits of the card.");
         return;
       }
     }

@@ -69,7 +69,7 @@ export function useSweepConfig(walletType: string = "operating") {
 
   const refresh = useMutation({
     mutationFn: () => {
-      if (!tenantId) throw new Error("Organization isn't loaded yet. Try again in a moment.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       return getSweepSnapshot(tenantId, walletType, { force: true });
     },
     onSuccess: (data) => {

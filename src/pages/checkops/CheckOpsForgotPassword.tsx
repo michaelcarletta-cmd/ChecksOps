@@ -32,7 +32,7 @@ export default function CheckOpsForgotPassword() {
       setSent(true);
     } catch (err: any) {
       toast({
-        title: "Couldn't send reset email",
+        title: "We couldn't send the reset email",
         description: err.message || "Please try again.",
         variant: "destructive",
       });
@@ -71,7 +71,7 @@ export default function CheckOpsForgotPassword() {
       setConfirmed(true);
     } catch (err: any) {
       toast({
-        title: "Couldn't reset password",
+        title: "We couldn't reset your password",
         description: err.message || "Check the code and try again.",
         variant: "destructive",
       });

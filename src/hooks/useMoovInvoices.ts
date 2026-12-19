@@ -69,7 +69,7 @@ export function useMoovInvoices() {
   });
 
   const onError = (e: Error) =>
-    toast({ title: "Invoice error", description: e.message, variant: "destructive" });
+    toast({ title: "Something went wrong with the invoice. Try again.", description: e.message, variant: "destructive" });
 
   const createInvoice = useMutation({
     mutationFn: (input: {

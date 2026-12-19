@@ -134,7 +134,7 @@ export function LossDraftDetailPanel({
       setLenderName("");
       handleChanged();
     } catch (e: any) {
-      toast({ title: "Servicer update failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't change the mortgage company. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSavingLender(false);
     }
@@ -466,14 +466,14 @@ export function LossDraftDetailPanel({
                 });
                 if (result.error) {
                   toast({
-                    title: "Could not acknowledge the return",
+                    title: "We couldn't mark the return as seen. Try again.",
                     description: result.error.message || "Please try again.",
                     variant: "destructive",
                   });
                 }
               } catch (e) {
                 toast({
-                  title: "Could not acknowledge the return",
+                  title: "We couldn't mark the return as seen. Try again.",
                   description: e instanceof Error ? e.message : "Please try again.",
                   variant: "destructive",
                 });

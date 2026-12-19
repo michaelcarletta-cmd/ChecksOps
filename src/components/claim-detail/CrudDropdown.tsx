@@ -79,7 +79,7 @@ export const CrudDropdown = ({
       const transform = transformRow || ((row: any) => ({ id: row.id, label: row[labelField] }));
       setItems((data || []).map(transform));
     } catch {
-      toast.error(`Failed to load ${dialogTitle.toLowerCase()}`);
+      toast.error(`We couldn't load the ${dialogTitle.toLowerCase()} list. Refresh and try again.`);
     } finally {
       setLoading(false);
     }
@@ -100,7 +100,7 @@ export const CrudDropdown = ({
     setSaving(true);
     try {
       const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) throw new Error("Not authenticated");
+      if (!userData.user) throw new Error("You're signed out. Sign in again to continue.");
       const payload = buildInsert
         ? buildInsert(name.trim(), userData.user.id)
         : { [labelField]: name.trim(), created_by: userData.user.id };
@@ -111,7 +111,7 @@ export const CrudDropdown = ({
       setAddOpen(false);
       await fetchItems();
     } catch (e: any) {
-      toast.error(e.message || "Failed to save");
+      toast.error(e.message || "We couldn't save it. Try again.");
     } finally {
       setSaving(false);
     }
@@ -121,7 +121,7 @@ export const CrudDropdown = ({
     setSaving(true);
     try {
       const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) throw new Error("Not authenticated");
+      if (!userData.user) throw new Error("You're signed out. Sign in again to continue.");
       const payload = buildCustomInsert
         ? buildCustomInsert(fields, userData.user.id)
         : { ...fields, created_by: userData.user.id };
@@ -131,7 +131,7 @@ export const CrudDropdown = ({
       setAddOpen(false);
       await fetchItems();
     } catch (e: any) {
-      toast.error(e.message || "Failed to save");
+      toast.error(e.message || "We couldn't save it. Try again.");
     } finally {
       setSaving(false);
     }
@@ -139,9 +139,9 @@ export const CrudDropdown = ({
 
   const handleEdit = async () => {
     if (!editItem) return;
-    if (!editName.trim()) { toast.error("Name is required"); return; }
+    if (!editName.trim()) { toast.error("Enter a name."); return; }
     const dup = items.find(i => i.id !== editItem.id && i.label.toLowerCase() === editName.trim().toLowerCase());
-    if (dup) { toast.error("Already exists"); return; }
+    if (dup) { toast.error("That name is already on the list."); return; }
     setSaving(true);
     try {
       const { error } = await (supabase.from(table as any) as any)
@@ -153,7 +153,7 @@ export const CrudDropdown = ({
       setEditItem(null);
       await fetchItems();
     } catch {
-      toast.error("Failed to update");
+      toast.error("We couldn't save the change. Try again.");
     } finally {
       setSaving(false);
     }
@@ -168,7 +168,7 @@ export const CrudDropdown = ({
       setDeleteConfirm(null);
       await fetchItems();
     } catch {
-      toast.error("Failed to delete");
+      toast.error("We couldn't delete it. Try again.");
     }
   };
 

@@ -84,8 +84,8 @@ function Gate({ onSubmit }: { onSubmit: (g: { email: string; zip: string }) => v
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const em = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast.error("Enter a valid email."); return; }
-    if (!/^\d{5}(-\d{4})?$/.test(zip.trim())) { toast.error("Enter a valid 5-digit ZIP."); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast.error("Enter a working email address, like name@example.com."); return; }
+    if (!/^\d{5}(-\d{4})?$/.test(zip.trim())) { toast.error("Enter a 5-digit ZIP code."); return; }
     setLoading(true);
     onSubmit({ email: em, zip: zip.trim() });
     setLoading(false);
@@ -179,7 +179,7 @@ function Directory({ gate, onSignOut }: { gate: { email: string; zip: string }; 
         limit: 48,
       },
     });
-    if (error) { toast.error("Couldn't load directory"); setLoading(false); return; }
+    if (error) { toast.error("We couldn't load the list of pros. Refresh the page to try again."); setLoading(false); return; }
     setResults((data as any)?.results ?? []);
     setTotal((data as any)?.total ?? 0);
     setLoading(false);

@@ -96,7 +96,7 @@ export function LinkCheckToLeadButton({ leadId, leadClaimNumber }: Props) {
       qc.invalidateQueries({ queryKey: ["intake-checks-linked-to-lead", leadId] });
       if (unlink) setOpen(false);
     } catch (e: any) {
-      toast.error(e.message ?? "Could not update");
+      toast.error(e.message ?? "We couldn't save the change. Try again.");
     } finally {
       setSaving(null);
     }

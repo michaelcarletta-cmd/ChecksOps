@@ -54,7 +54,7 @@ export default function Endorse() {
 
   useEffect(() => {
     if (!token) {
-      setError("No endorsement token provided.");
+      setError("This link is incomplete. Open the full link from your email or text message.");
       setLoading(false);
       return;
     }
@@ -69,10 +69,10 @@ export default function Endorse() {
         body: JSON.stringify({ action: "get_endorsement_data", token }),
       });
       const json = await resp.json();
-      if (!resp.ok) throw new Error(json.error || "Failed to load endorsement");
+      if (!resp.ok) throw new Error(json.error || "We couldn't open this check. Try the link again, or ask the company that sent it for a new one.");
       setData(json);
     } catch (e: unknown) {
-      setError(publicErrorMessage(e, "Failed to load"));
+      setError(publicErrorMessage(e, "We couldn't open this check. Try the link again, or ask the company that sent it for a new one."));
     } finally {
       setLoading(false);
     }
@@ -196,16 +196,16 @@ export default function Endorse() {
     if (type === "approve") {
       const sig = getSignatureData();
       if (!sig) {
-        setMessage({ text: "Please provide your signature before endorsing.", type: "error" });
+        setMessage({ text: "Sign in the box before you endorse the check.", type: "error" });
         return;
       }
       if (!eSignConsentAccepted) {
-        setMessage({ text: "Please review and accept the electronic signature consent before endorsing.", type: "error" });
+        setMessage({ text: "Check the box to agree to sign electronically before you endorse the check.", type: "error" });
         return;
       }
       // Validate payment direction is selected if required
       if (data?.requires_payment_direction && !paymentDirection) {
-        setMessage({ text: "Please select a payment direction before endorsing.", type: "error" });
+        setMessage({ text: "Choose how you want the money handled before you endorse the check.", type: "error" });
         return;
       }
     }
@@ -233,7 +233,7 @@ export default function Endorse() {
         body: JSON.stringify(payload),
       });
       const json = await resp.json();
-      if (!resp.ok) throw new Error(json.error || "Request failed");
+      if (!resp.ok) throw new Error(json.error || "We couldn't save your endorsement. Try again.");
 
       if (type === "approve") {
         // Show the thank-you state directly without re-fetching (avoids "invalid link" error)
@@ -242,7 +242,7 @@ export default function Endorse() {
         setData((prev) => prev ? { ...prev, status: "rejected" } : prev);
       }
     } catch (e: unknown) {
-      setMessage({ text: `Error: ${publicErrorMessage(e, "Unknown error")}`, type: "error" });
+      setMessage({ text: `We couldn't save your endorsement. ${publicErrorMessage(e, "Try again.")}`, type: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -265,7 +265,7 @@ export default function Endorse() {
     return (
       <div style={styles.body}>
         <div style={styles.card}>
-          <h1 style={styles.h1}>Endorsement Error</h1>
+          <h1 style={styles.h1}>We couldn't open this check</h1>
           <p style={{ color: "#ef4444", textAlign: "center", marginTop: 16 }}>{error}</p>
         </div>
       </div>
@@ -325,7 +325,7 @@ export default function Endorse() {
           <div style={{ ...styles.status, color: "#ef4444" }}>✗ You have rejected this endorsement.</div>
         )}
         {isExpired && (
-          <div style={{ ...styles.status, color: "#94a3b8" }}>This endorsement link has expired.</div>
+          <div style={{ ...styles.status, color: "#94a3b8" }}>This link has expired. Ask the company that sent it for a new link.</div>
         )}
 
         {!alreadySigned && !isRejected && !isExpired && (

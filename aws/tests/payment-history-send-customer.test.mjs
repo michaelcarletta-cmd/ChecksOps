@@ -103,8 +103,8 @@ test('a finished send says "Payment Successful" and never the 1–3 business day
     assert.doesNotMatch(src, /business days/i, name);
     // Failure wording is unchanged.
     assert.match(src, /"Payment not sent"/, name);
-    assert.match(src, /"Partially sent"/, name);
-    assert.match(src, /"Check the payment history"/, name);
+    assert.match(src, /"Only some payments were sent"/, name);
+    assert.match(src, /"We're not sure this payment went through\. Check the payment history before you try again\."/, name);
   }
   assert.match(partnerPanel, /onSuccess: \(\) => \{[\s\S]{0,400}?toast\(\{ title: PAYMENT_SUCCESS_TITLE \}\);/);
   assert.match(consoleSrc, /return \{ rail: "moov" as const, note: null \};/);

@@ -254,7 +254,7 @@ export function EmailSenderSettings({ showSendingDomain = true }: { showSendingD
       qc.invalidateQueries({ queryKey: ["tenant-email-settings", tenantId] });
       qc.invalidateQueries({ queryKey: ["tenant-email-preview", tenantId] });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to save email settings")),
+    onError: (err) => toast.error(errorMessage(err, "We couldn't save your email settings. Try again.")),
   });
 
   const registerDomain = useMutation({
@@ -272,7 +272,7 @@ export function EmailSenderSettings({ showSendingDomain = true }: { showSendingD
       toast.success("Domain submitted. Add the DKIM CNAME records below. DNS can take time.");
       qc.invalidateQueries({ queryKey: ["tenant-email-settings", tenantId] });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to start domain verification")),
+    onError: (err) => toast.error(errorMessage(err, "We couldn't start checking your domain. Try again.")),
   });
 
   const checkDomain = useMutation({
@@ -309,7 +309,7 @@ export function EmailSenderSettings({ showSendingDomain = true }: { showSendingD
       qc.invalidateQueries({ queryKey: ["tenant-email-settings", tenantId] });
       qc.invalidateQueries({ queryKey: ["tenant-email-preview", tenantId] });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to disable custom sending")),
+    onError: (err) => toast.error(errorMessage(err, "We couldn't turn off sending from your own domain. Try again.")),
   });
 
   const statusLabel = settings?.domainStatusLabel || STATUS_LABELS[status] || "Not configured";

@@ -66,7 +66,7 @@ export function TenantProvider({ children, slug }: { children: ReactNode; slug?:
         setTenant(data as unknown as Tenant);
       }
     } catch (e: any) {
-      setError(e.message || "Failed to load organization");
+      setError(e.message || "We couldn't load your company. Refresh the page to try again.");
     } finally {
       setLoading(false);
     }

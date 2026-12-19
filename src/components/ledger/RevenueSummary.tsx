@@ -337,7 +337,7 @@ export function RevenueSummary() {
       if (kind === "pdf") await downloadReportFile(reportTablesPdf(tables, report), name, PDF_MIME);
       else await downloadReportFile(await reportTablesXlsx(tables, report.title), name, XLSX_MIME);
     } catch (e) {
-      toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: "We couldn't create the export file. Try again.", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setExporting(null);
     }

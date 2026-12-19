@@ -116,7 +116,7 @@ export function CashJobCheckUpload({
         // class). Images then go to the check's own prefix, checks/{checkId}/.
         const { createAwsCheck } = await import("@/integrations/aws/workflow");
         const token = session.session?.access_token;
-        if (!token) throw new Error("Not authenticated");
+        if (!token) throw new Error("You're signed out. Sign in again to continue.");
         const created = await createAwsCheck(token, {
           tenant_id: tenant.id,
           cash_job_id: cashJobId,
@@ -132,7 +132,7 @@ export function CashJobCheckUpload({
         const { error: frontErr } = await supabase.storage
           .from("claim-files")
           .upload(frontPath, frontSafe, { upsert: false, contentType: frontSafe.type || "image/jpeg" });
-        if (frontErr) throw new Error(`Front upload failed: ${frontErr.message}`);
+        if (frontErr) throw new Error(`We couldn't upload the front of the check: ${frontErr.message}`);
 
         let backPath: string | null = null;
         if (backSafe) {
@@ -140,7 +140,7 @@ export function CashJobCheckUpload({
           const { error: backErr } = await supabase.storage
             .from("claim-files")
             .upload(backPath, backSafe, { upsert: false, contentType: backSafe.type || "image/jpeg" });
-          if (backErr) throw new Error(`Back upload failed: ${backErr.message}`);
+          if (backErr) throw new Error(`We couldn't upload the back of the check: ${backErr.message}`);
         }
 
         const { error: pathErr } = await supabase
@@ -229,7 +229,7 @@ export function CashJobCheckUpload({
       void refreshCheckQueues(qc, { includeInactive: true });
 
     } catch (err: any) {
-      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the check. Try again.", description: err.message, variant: "destructive" });
     } finally {
       setUploading(false);
     }

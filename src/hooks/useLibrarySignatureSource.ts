@@ -69,7 +69,7 @@ export function useLibrarySignatureCopy() {
       let docxBytes: Uint8Array | null = null;
       if (!res.is_pdf) {
         const file = await fetch(res.signedUrl);
-        if (!file.ok) throw new Error("The copied document could not be loaded");
+        if (!file.ok) throw new Error("We couldn't open the copied document. Try again.");
         docxBytes = new Uint8Array(await file.arrayBuffer());
       }
       return { ...res, docxBytes };
