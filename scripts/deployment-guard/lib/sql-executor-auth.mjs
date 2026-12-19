@@ -4948,6 +4948,35 @@ export const AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT = Object.freeze({
   ]),
 });
 
+// ClaimTitan connections staging pin: SQL 202 (owner 2026-12-18/19: "Can we start looking at claim titan integration
+// and ChecksOps with what we have", the design docs/CLAIMTITAN_INTEGRATION_DESIGN.md, "Start the migration PR", and
+// "Yes if that makes the most sense" to keeping the ClaimTitan token in AWS Secrets Manager like Procore's). Two new
+// tables, claimtitan_connections and claimtitan_claim_links (RLS on, one tenant SELECT policy each, SELECT for checksops
+// and authenticated, no token column), and five checksops-only SECURITY DEFINER functions. No predecessor
+// (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
+// (ops/production-sql-202-apply.md).
+export const AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS = Object.freeze({
+  key: 'sql202',
+  filename: 'aws/workflows/sql/202_claimtitan_connections.sql',
+  migration_id: '202_claimtitan_connections',
+  // The commit that last authored the file bytes.
+  commit: 'e0d515ca7e6f6f26b9dff196fbb80b7c0fc8adfe',
+  source_sha256: 'b0e363325e51c05bcc498a07a3e91478527b66dd885aa77920830fa4a71e6e0a',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql202', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5',
+  // The file creates and sets the ACL of these functions.
+  function_identities: Object.freeze([
+    'public.aws_claimtitan_connection_save(uuid, bigint, text, bigint, text, uuid)',
+    'public.aws_claimtitan_connection_disconnect(uuid, uuid, uuid)',
+    'public.aws_claimtitan_connection_refresh_result(uuid, text, timestamp with time zone, text)',
+    'public.aws_claimtitan_claim_link_record(uuid, bigint, uuid, text, timestamp with time zone, uuid)',
+    'public.aws_claimtitan_claim_link_mark_stale(uuid, bigint)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -5057,6 +5086,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql199: AUTHORIZED_SQL199_WALLET_TOPUP,
   sql200: AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS,
   sql201: AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT,
+  sql202: AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5073,7 +5103,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

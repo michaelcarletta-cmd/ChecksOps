@@ -14906,6 +14906,169 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 202: a company's ClaimTitan connection and which ClaimTitan claim goes with which ChecksOps claim, for the
+  // ClaimTitan claim import (owner 2026-12-18/19: "Can we start looking at claim titan integration and ChecksOps with
+  // what we have", the design docs/CLAIMTITAN_INTEGRATION_DESIGN.md with D1-D5 accepted, "Start the migration PR", and
+  // "Yes if that makes the most sense" to keeping the token in AWS Secrets Manager like Procore's). SQL 200's shape: two
+  // new tables (RLS on, one tenant SELECT policy each, SELECT only for checksops and authenticated, no token column) and
+  // five checksops-only SECURITY DEFINER functions. No predecessor; supersedes nothing; claims and check_intake_items are
+  // only read. The count claims_claim_number_unique is reported, never a precondition: whether public.claims still holds
+  // the single-column UNIQUE on claim_number (the design's V1), which the import's matching depends on.
+  sql202: {
+    "key": "sql202",
+    "label": "SQL 202",
+    "choice": "sql202-claimtitan-connections",
+    "production_pin_rel": "ops/deployment-guard/sql202-claimtitan-connections-production-apply.json",
+    "script": "sql202-claimtitan-connections-production-apply",
+    "prerequisites": [
+      "public.claims",
+      "public.check_intake_items",
+      "public.tenant_users",
+      "public.aws_can_write_tenant(uuid)",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_intake_items.claim_id",
+      "column public.check_intake_items.tenant_id",
+      "column public.claims.id",
+      "column public.claims.org_id",
+      "column public.tenant_users.tenant_id",
+      "column public.tenant_users.user_id"
+    ],
+    "predecessors": [],
+    "counts": {
+      "claims_claim_number_unique": {
+        "requires": [
+          "public.claims"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM pg_catalog.pg_index i\nJOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]\nWHERE i.indrelid = pg_catalog.to_regclass('public.claims') AND i.indisunique AND i.indnkeyatts = 1 AND i.indpred IS NULL AND i.indexprs IS NULL\nAND a.attname = 'claim_number'"
+      }
+    },
+    "functions": [
+      {
+        "identity": "public.aws_claimtitan_connection_save(uuid, bigint, text, bigint, text, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_connection_disconnect(uuid, uuid, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_connection_refresh_result(uuid, text, timestamp with time zone, text)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_claim_link_record(uuid, bigint, uuid, text, timestamp with time zone, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_claim_link_mark_stale(uuid, bigint)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.claimtitan_connections",
+        "name": "aws_select_claimtitan_connections",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      },
+      {
+        "table": "public.claimtitan_claim_links",
+        "name": "aws_select_claimtitan_claim_links",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.claimtitan_connections",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["team_id", "bigint", true, null],
+          ["team_name", "text", true, null],
+          ["ct_user_id", "bigint", true, null],
+          ["ct_user_email", "text", true, null],
+          ["status", "text", true, "'active'::text"],
+          ["refresh_cursor", "timestamp with time zone", false, null],
+          ["last_refresh_at", "timestamp with time zone", false, null],
+          ["last_error_code", "text", false, null],
+          ["last_error_at", "timestamp with time zone", false, null],
+          ["notes_enabled", "boolean", true, "false"],
+          ["connected_by", "uuid", true, null],
+          ["connected_at", "timestamp with time zone", true, "now()"],
+          ["disconnected_by", "uuid", false, null],
+          ["disconnected_at", "timestamp with time zone", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["claimtitan_connections_email", "CHECK ((((length(ct_user_email) >= 3) AND (length(ct_user_email) <= 320)) AND (strpos(ct_user_email, '@'::text) > 1)))"],
+          ["claimtitan_connections_error_code", "CHECK (((last_error_code IS NULL) OR (last_error_code ~ '^[a-z0-9_]{1,80}$'::text)))"],
+          ["claimtitan_connections_ids", "CHECK (((team_id > 0) AND (ct_user_id > 0)))"],
+          ["claimtitan_connections_pkey", "PRIMARY KEY (id)"],
+          ["claimtitan_connections_status", "CHECK ((status = ANY (ARRAY['active'::text, 'needs_reconnect'::text, 'disconnected'::text])))"],
+          ["claimtitan_connections_team_name", "CHECK (((length(team_name) >= 1) AND (length(team_name) <= 200)))"]
+        ],
+        "indexes": [
+          ["claimtitan_connections_active_idx", "CREATE INDEX claimtitan_connections_active_idx ON public.claimtitan_connections USING btree (last_refresh_at) WHERE (status = 'active'::text)"],
+          ["claimtitan_connections_pkey", "CREATE UNIQUE INDEX claimtitan_connections_pkey ON public.claimtitan_connections USING btree (id)"],
+          ["claimtitan_connections_tenant_team", "CREATE UNIQUE INDEX claimtitan_connections_tenant_team ON public.claimtitan_connections USING btree (tenant_id, team_id)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      },
+      {
+        "name": "public.claimtitan_claim_links",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["connection_id", "uuid", true, null],
+          ["ct_claim_id", "bigint", true, null],
+          ["claim_id", "uuid", true, null],
+          ["match_method", "text", true, null],
+          ["ct_updated_at", "timestamp with time zone", false, null],
+          ["last_synced_at", "timestamp with time zone", true, "now()"],
+          ["stale", "boolean", true, "false"],
+          ["linked_by", "uuid", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["updated_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["claimtitan_claim_links_claim_id_fkey", "FOREIGN KEY (claim_id) REFERENCES public.claims(id) ON DELETE CASCADE"],
+          ["claimtitan_claim_links_connection_id_fkey", "FOREIGN KEY (connection_id) REFERENCES public.claimtitan_connections(id)"],
+          ["claimtitan_claim_links_ct_claim", "CHECK ((ct_claim_id > 0))"],
+          ["claimtitan_claim_links_manual_by", "CHECK (((match_method = 'manual'::text) = (linked_by IS NOT NULL)))"],
+          ["claimtitan_claim_links_method", "CHECK ((match_method = ANY (ARRAY['created'::text, 'matched_claim_number'::text, 'manual'::text])))"],
+          ["claimtitan_claim_links_pkey", "PRIMARY KEY (id)"]
+        ],
+        "indexes": [
+          ["claimtitan_claim_links_connection_claim", "CREATE UNIQUE INDEX claimtitan_claim_links_connection_claim ON public.claimtitan_claim_links USING btree (connection_id, claim_id)"],
+          ["claimtitan_claim_links_connection_ct_claim", "CREATE UNIQUE INDEX claimtitan_claim_links_connection_ct_claim ON public.claimtitan_claim_links USING btree (connection_id, ct_claim_id)"],
+          ["claimtitan_claim_links_pkey", "CREATE UNIQUE INDEX claimtitan_claim_links_pkey ON public.claimtitan_claim_links USING btree (id)"],
+          ["claimtitan_claim_links_tenant_claim_idx", "CREATE INDEX claimtitan_claim_links_tenant_claim_idx ON public.claimtitan_claim_links USING btree (tenant_id, claim_id)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "definer_writes": [
+      "public.claims",
+      "public.check_intake_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
