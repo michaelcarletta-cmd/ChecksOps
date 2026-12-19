@@ -40,11 +40,11 @@ export interface UsageStat {
 }
 
 // Owner supplied (2026-12-01; processed total raised to $2,000,000 and integrations line
-// added 2026-12-10; deposit time changed to 48–72 hours 2026-12-14). The strip stays hidden unless this list and
+// added 2026-12-10; deposit time changed to 48–72 hours 2026-12-14, then 4 business days 2026-12-19). The strip stays hidden unless this list and
 // USAGE_STATS_UPDATED_ON are both set.
 export const USAGE_STATS: UsageStat[] = [
   { value: "Over $2,000,000", label: "processed using ChecksOps", countTo: 2_000_000 },
-  { value: "48–72 hours", label: "to deposit a claim check" },
+  { value: "4 business days", label: "to deposit a claim check" },
   { value: "Integrations", label: "we have begun integrating — coming soon" },
 ];
 /** Date the usage numbers were last checked, e.g. "November 6, 2026". */
