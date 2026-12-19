@@ -75,7 +75,7 @@ test('every exact message is text the API really sends', () => {
   const browser = new Set(['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']);
   for (const message of EXACT_MESSAGES.keys()) {
     if (browser.has(message)) continue;
-    assert.ok(sources.includes(message) || sources.includes(message.replace(/'/g, "\\'")), `not in the API: ${message}`);
+    assert.ok(sources.includes(message) || sources.includes(message.replace(/\\/g, '\\\\').replace(/'/g, "\\'")), `not in the API: ${message}`);
   }
 });
 
