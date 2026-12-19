@@ -4980,6 +4980,30 @@ export const AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS = Object.freeze({
   ]),
 });
 
+// Partner payment account staging pin: SQL 203 (owner report 2026-12-19: Condition One could not pay its partner
+// Freedom Adjustment LLC, "This partner hasn't finished payment setup"; the partner's Moov account was connected outside
+// ChecksOps and carries no foreignID or checksops_tenant_id metadata). One new read-only checksops-only SECURITY DEFINER
+// function: a member of the paying organization reads only the Moov account id the partner saved, while moov-send.mjs's
+// partner rule holds. No predecessor (release-sql-specs.mjs). Pending until a reviewed pin change records a staging
+// read-live (ops/production-sql-203-apply.md).
+export const AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT = Object.freeze({
+  key: 'sql203',
+  filename: 'aws/workflows/sql/203_partner_payment_account.sql',
+  migration_id: '203_partner_payment_account',
+  // The commit that last authored the file bytes.
+  commit: '6af4848cc2c4c6bfad701c6d5fa78de49b08146d',
+  source_sha256: 'a63985f7608555600022c41906cb5d93e434e43ab408da19abaf63562d098c1f',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql203', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10',
+  // The file creates and sets the ACL of this function.
+  function_identities: Object.freeze([
+    'public.aws_partner_payment_account(uuid, uuid, uuid, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -5090,6 +5114,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql200: AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS,
   sql201: AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT,
   sql202: AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS,
+  sql203: AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5106,7 +5131,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

@@ -206,6 +206,7 @@ export const MIGRATIONS = Object.freeze({
   'sql200-procore-project-links': RELEASE_2026_10_17_PENDING_SQL_PINS.sql200,
   'sql201-checkalt-reset-error-attempt': RELEASE_2026_10_17_PENDING_SQL_PINS.sql201,
   'sql202-claimtitan-connections': RELEASE_2026_10_17_PENDING_SQL_PINS.sql202,
+  'sql203-partner-payment-account': RELEASE_2026_10_17_PENDING_SQL_PINS.sql203,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;
