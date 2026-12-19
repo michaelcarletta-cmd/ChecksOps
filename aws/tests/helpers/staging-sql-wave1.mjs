@@ -546,7 +546,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // "Yes" to opening the staging pin PR): SQL 202, the ClaimTitan connections and claim links. Read at main 198ab1d1
   // after executor inspect run 50428520464 and deploy run 50428962729: already_applied false, precondition_failures [],
   // claims_claim_number_unique 1. Equal to the derived absent pre-state (releaseStateHash('sql202', {})).
-  sql202: Object.freeze({ wave: 94, approved: '2026-12-19', run: '50429472575', live: '79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e' }),
+  // Applied by run 50435533670 (pin commit 07cf2039, executor deploy run 50434682800 at main 1c07993d after inspect run 50434244624;
+  // read-live run 50435087861 live 79bf0dd1...; result applied, after ddcd9d59... = intended; read-live run 50506516377 already_applied true).
+  sql202: Object.freeze({ wave: 94, approved: '2026-12-19', run: '50429472575', live: '79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e', apply_run: '50435533670' }),
   // Wave 95 (owner approved 2026-12-19: "Create the fix", "Yes" to starting the SQL 203 steps, the merge of #2605, "Yes" to
   // the executor deploy, then "Yes" to the staging pin PR): SQL 203, the partner payment account read. Read at main
   // 0d30fe23 after executor inspect run 50482307521 and deploy run 50482773714: already_applied false,
