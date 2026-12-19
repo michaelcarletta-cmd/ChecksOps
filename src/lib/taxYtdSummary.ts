@@ -36,9 +36,9 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
  * organization enters one under "Tax info"; both show as missing, never guessed.
  */
 export const VENDOR_ORG_TYPE = "vendor_org";
-export const VENDOR_ORG_DETAIL = "Vendor · ChecksOps wallet";
+export const VENDOR_ORG_DETAIL = "Vendor · ChecksOps balance";
 /** The CSV's "Account (last 4)" for a vendor: there is no bank account to show. */
-export const VENDOR_ACCOUNT_MISSING = "Missing: no bank account (ChecksOps wallet)";
+export const VENDOR_ACCOUNT_MISSING = "Missing: no bank account (ChecksOps balance)";
 export const vendorRecipientRowKey = (vendorTenantId: string) => `vendor:${String(vendorTenantId).toLowerCase()}`;
 
 /**
@@ -48,7 +48,7 @@ export const vendorRecipientRowKey = (vendorTenantId: string) => `vendor:${Strin
  * enters one under "Tax info".
  */
 export const PARTNER_ORG_TYPE = "partner_org";
-export const PARTNER_ORG_DETAIL = "Partner · ChecksOps wallet";
+export const PARTNER_ORG_DETAIL = "Partner · ChecksOps balance";
 export const partnerRecipientRowKey = (partnerTenantId: string) => `partner:${String(partnerTenantId).toLowerCase()}`;
 /** Row types paid to a ChecksOps wallet: no bank account, so no last 4. */
 export const WALLET_ORG_TYPES: readonly string[] = [VENDOR_ORG_TYPE, PARTNER_ORG_TYPE];

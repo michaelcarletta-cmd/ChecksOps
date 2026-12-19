@@ -68,7 +68,7 @@ export function StakeholderFeeEditor({
           size="sm"
           variant={fee ? "secondary" : "outline"}
           className="h-8 rounded-full px-3 text-xs"
-          title={`The fee ${name} receives from this check; it pre-fills their payout`}
+          title={`The fee ${name} receives from this check; it pre-fills their payment`}
         >
           <Percent className="h-3 w-3 mr-1" />
           {fee ? formatFee(fee) : "Set fee"}
@@ -100,7 +100,7 @@ export function StakeholderFeeEditor({
           className="h-8 text-sm"
           aria-label={type === "percent" ? "Fee percent" : "Fee amount in dollars"}
         />
-        <p className="text-[10px] text-muted-foreground">Pre-fills their payout when you disburse; you can still change it there.</p>
+        <p className="text-[10px] text-muted-foreground">Pre-fills their payment when you pay them; you can still change it there.</p>
         <div className="flex gap-1">
           <Button size="sm" className="h-7 flex-1 text-xs" disabled={saving} onClick={onSave}>Save</Button>
           {fee && (

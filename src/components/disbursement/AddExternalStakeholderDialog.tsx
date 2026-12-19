@@ -92,7 +92,7 @@ export function AddExternalStakeholderDialog({ open, onOpenChange, checkIntakeIt
         title: "Payee added",
         description: out.emailSent
           ? `A setup link was emailed to ${out.email}.`
-          : "The setup email could not be sent. Use Resend link in Settings → Stakeholders.",
+          : "The setup email could not be sent. Use Resend link in Settings → Payees.",
       });
     },
     onError: (e: Error) => toast({ title: "Couldn't add payee", description: e.message, variant: "destructive" }),
@@ -120,7 +120,7 @@ export function AddExternalStakeholderDialog({ open, onOpenChange, checkIntakeIt
               Added to this check as <span className="font-medium">Awaiting verification</span>.{" "}
               {result.emailSent
                 ? <>Setup link emailed to <span className="font-medium">{result.email}</span>. They can be paid once they finish setup.</>
-                : <>The setup email could not be sent. Use <span className="font-medium">Resend link</span> in Settings → Stakeholders.</>}
+                : <>The setup email could not be sent. Use <span className="font-medium">Resend link</span> in Settings → Payees.</>}
             </p>
           </div>
         ) : (

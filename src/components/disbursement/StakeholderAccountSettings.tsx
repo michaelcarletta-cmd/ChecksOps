@@ -156,20 +156,20 @@ export function StakeholderAccountSettings() {
           // A retried click maps to the same payee on the server.
           request_id: requestId,
         },
-      }), "Couldn't add the stakeholder");
+      }), "Couldn't add the payee");
       return { emailSent: created.email_sent === true, email: values.email.trim().toLowerCase() };
     },
     onSuccess: ({ emailSent, email }) => {
       toast(emailSent
         ? { title: "Setup link emailed", description: `${email} will receive a link to verify their identity and bank account.` }
-        : { title: "Stakeholder added; email not sent", description: "The setup email could not be sent. Use Resend link to try again.", variant: "destructive" });
+        : { title: "Payee added; email not sent", description: "The setup email could not be sent. Use Resend link to try again.", variant: "destructive" });
       qc.invalidateQueries({ queryKey: ["stakeholder-accounts"] });
       qc.invalidateQueries({ queryKey: ["payee-recipients"] });
       setForm(emptyForm);
       setRequestId(crypto.randomUUID());
       setShowForm(false);
     },
-    onError: (e: Error) => toast({ title: "Couldn't add stakeholder", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "Couldn't add payee", description: e.message, variant: "destructive" }),
   });
 
   const resendLink = useMutation({
@@ -269,13 +269,13 @@ export function StakeholderAccountSettings() {
 
 
 
-      {/* Stakeholder Accounts */}
+      {/* Payee Accounts */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm flex items-center gap-2">
               <Building2 className="h-4 w-4 text-blue-400" />
-              Stakeholder Accounts
+              Payee Accounts
               <Badge variant="outline" className="text-xs">{accounts.length}</Badge>
             </CardTitle>
             <Button
@@ -292,18 +292,18 @@ export function StakeholderAccountSettings() {
               }}
             >
               <Plus className="h-3 w-3 mr-1" />
-              Add stakeholder
+              Add payee
             </Button>
 
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
 
-          {/* Add stakeholder form: creates a payee and emails the setup link */}
+          {/* Add payee form: creates a payee and emails the setup link */}
           {showForm && (
             <div className="rounded-md border bg-muted/30 p-3 space-y-3">
-              <p className="text-xs font-medium">New stakeholder</p>
-              <div className="flex gap-1" role="radiogroup" aria-label="Stakeholder is">
+              <p className="text-xs font-medium">New payee</p>
+              <div className="flex gap-1" role="radiogroup" aria-label="Payee is">
                 {(["individual", "business"] as const).map((t) => (
                   <Button
                     key={t}
@@ -391,13 +391,13 @@ export function StakeholderAccountSettings() {
           <div className="flex items-center gap-2 px-1 mb-2">
             <Info className="h-3.5 w-3.5 text-muted-foreground" />
             <p className="text-xs text-muted-foreground">
-              Your primary account requires ACH debit authorization before disbursements can be sent.
+              Your primary account needs bank debit authorization before payments can be sent.
             </p>
           </div>
 
           {accounts.length === 0 && !showForm && (
             <p className="text-xs text-muted-foreground text-center py-4">
-              No stakeholder accounts yet. Add one to start disbursing.
+              No payee accounts yet. Add one to start sending payments.
             </p>
           )}
 
@@ -461,7 +461,7 @@ export function StakeholderAccountSettings() {
                     className="h-7 w-7 text-muted-foreground"
                     onClick={() => {
                       setTypeChoice((SELECTABLE_ACCOUNT_TYPES as readonly string[]).includes(acct.account_type) ? acct.account_type : "contractor");
-                      setTypeTarget({ id: acct.id, label: acct.homeowner_name || acct.custname || acct.nickname || "this stakeholder", current: acct.account_type });
+                      setTypeTarget({ id: acct.id, label: acct.homeowner_name || acct.custname || acct.nickname || "this payee", current: acct.account_type });
                     }}
                     title="Change type"
                     aria-label="Change type"
@@ -485,7 +485,7 @@ export function StakeholderAccountSettings() {
                       size="sm"
                       variant="ghost"
                       className="h-7 text-xs text-muted-foreground hover:text-destructive"
-                      onClick={() => setDeleteTarget({ id: acct.id, label: acct.custname || acct.nickname || "this stakeholder", payee })}
+                      onClick={() => setDeleteTarget({ id: acct.id, label: acct.custname || acct.nickname || "this payee", payee })}
                       title="Stop paying this payee and close their setup link"
                     >
                       <Unplug className="h-3 w-3 mr-1" /> Disconnect
@@ -496,7 +496,7 @@ export function StakeholderAccountSettings() {
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => setDeleteTarget({ id: acct.id, label: acct.custname || acct.nickname || "this stakeholder", payee: null })}
+                    onClick={() => setDeleteTarget({ id: acct.id, label: acct.custname || acct.nickname || "this payee", payee: null })}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -553,13 +553,13 @@ export function StakeholderAccountSettings() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-500" />
-              Stakeholder limit reached
+              Payee limit reached
             </DialogTitle>
             <DialogDescription>
-              All additional stakeholder slots for your tenant are in use
+              All additional payee slots for your company are in use
               {capLimitDialog ? ` (${countForType(capLimitDialog)} of ${capForType(capLimitDialog)})` : ""}.
               Vendors, sales reps and subcontractors share one limit. Remove an existing
-              stakeholder to free up a slot.
+              payee to free up a slot.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2 pt-2">
@@ -620,8 +620,8 @@ export function StakeholderAccountSettings() {
             <DialogTitle className="text-base">{deleteTarget?.payee ? "Disconnect" : "Remove"} {deleteTarget?.label}?</DialogTitle>
             <DialogDescription className="text-xs">
               {deleteTarget?.payee
-                ? "They will be unlinked from all checks and can no longer be paid. Their setup link stops working and their payment account is disconnected. To pay them again, add them as a new stakeholder."
-                : "They will be unlinked from all checks and hidden from payouts."}
+                ? "They will be unlinked from all checks and can no longer be paid. Their setup link stops working and their payment account is disconnected. To pay them again, add them as a new payee."
+                : "They will be unlinked from all checks and hidden from payments."}
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2 pt-2">
@@ -671,7 +671,7 @@ function StakeholderCapsBar({ accounts, tenantId }: { accounts: any[]; tenantId?
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-xs text-muted-foreground">Additional stakeholders</CardTitle>
+        <CardTitle className="text-xs text-muted-foreground">Additional payees</CardTitle>
       </CardHeader>
       <CardContent className="space-y-1.5">
         <div className="flex items-center justify-between text-xs">

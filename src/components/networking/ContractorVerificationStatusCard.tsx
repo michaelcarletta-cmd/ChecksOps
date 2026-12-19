@@ -132,7 +132,7 @@ export function ContractorVerificationStatusCard({ contractorId }: { contractorI
           <div className="space-y-1.5">
             <CheckRow
               ok={c.admin_payment_attested}
-              label="$25k+ disbursed through ChecksOps"
+              label="$25k+ paid through ChecksOps"
               hint="Admin-attested until an automated payment aggregator is in place."
             />
             <CheckRow

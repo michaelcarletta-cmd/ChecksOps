@@ -114,7 +114,7 @@ export function TenantStakeholderLimitRequests() {
         <CardDescription className="text-xs">
           {canApprove
             ? "Review and approve your team's requests to raise sales rep or subcontractor caps."
-            : "Requests your team has submitted. Only tenant owners and admins can approve."}
+            : "Requests your team has submitted. Only company owners and admins can approve."}
         </CardDescription>
       </CardHeader>
       <CardContent>

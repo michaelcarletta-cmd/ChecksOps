@@ -78,7 +78,7 @@ export function useCheckAutoPayout(checkId: string | null | undefined) {
             actionKey: CHECK_AUTO_PAYOUT_TOTP_ACTION,
             checkId,
             tenantId,
-            title: "Turn on automatic payout",
+            title: "Turn on automatic payment",
             description: "Enter the 6-digit code from your authenticator app.",
           },
           { force: true },

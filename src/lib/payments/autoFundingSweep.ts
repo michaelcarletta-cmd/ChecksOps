@@ -105,10 +105,10 @@ export function planAutoFundingSweep(input: AutoFundingSweepInput): AutoFundingS
 /** What the screen says when Moov could not be set; the ChecksOps settings are saved either way. */
 export function autoFundingSweepBlockedMessage(reason: AutoFundingSweepBlocked): string {
   if (reason === "no_push_rail") {
-    return "Saved in ChecksOps, but Moov was not updated: your bank is not ready for automatic payouts yet. Connect and verify it first.";
+    return "Saved in ChecksOps, but Moov was not updated: your bank is not ready for automatic moves to bank yet. Connect and verify it first.";
   }
   if (reason === "provider_unavailable") {
     return "Saved in ChecksOps, but Moov could not be reached, so it was not updated. Save again in a few minutes.";
   }
-  return "Saved in ChecksOps, but Moov was not updated: the target wallet balance is not a valid amount.";
+  return "Saved in ChecksOps, but Moov was not updated: the target ChecksOps balance is not a valid amount.";
 }

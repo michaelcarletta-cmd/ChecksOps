@@ -43,7 +43,7 @@ export const isPayableStakeholder = (a: ActiveStakeholderRecord): boolean =>
 
 /** Same name Settings shows for the row. */
 export const activeStakeholderName = (a: ActiveStakeholderRecord): string =>
-  a.homeowner_name || a.custname || a.nickname || "Stakeholder";
+  a.homeowner_name || a.custname || a.nickname || "Payee";
 
 /**
  * The key the recipient report groups payments under: the person's or company's name, not

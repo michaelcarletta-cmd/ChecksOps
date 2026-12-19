@@ -69,7 +69,7 @@ const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   overhead: "Overhead",
   insured: "Insured",
   partner: "Partner",
-  vendor_payee: "Vendor wallet",
+  vendor_payee: "Vendor (ChecksOps balance)",
   contractor: "Contractor",
   supplier: "Supplier",
   other: "Other",
@@ -213,7 +213,7 @@ export function DisbursementConsole({
   // server checks the partnership when the payment is sent).
   const { partners: selectedPartners } = useSelectedPartners(checkIntakeItemId);
 
-  // Vendor payees (Settings → Bank Account/Stakeholders → Vendors) chosen for this payment. Nothing
+  // Vendor payees (Settings → Bank Account/Payees → Vendors) chosen for this payment. Nothing
   // is written: the server checks the vendor payee link when the payment is sent. Wallet only.
   const { data: vendorPayees = [] } = useVendorPayees(tenant?.id, !!checkIntakeItemId);
   const [chosenVendorIds, setChosenVendorIds] = useState<string[]>([]);
@@ -452,7 +452,7 @@ export function DisbursementConsole({
 
       if (unverifiedWithAmount.length > 0 && !adminOverride) {
         throw new Error(
-          `Unverified accounts: ${unverifiedWithAmount.map((a: any) => a.nickname).join(", ")} — please verify before disbursing.`
+          `Unverified accounts: ${unverifiedWithAmount.map((a: any) => a.nickname).join(", ")} — please verify before paying.`
         );
       }
 
@@ -548,11 +548,11 @@ export function DisbursementConsole({
         const acct = (accounts as any[]).find((a) => a.id === split.stakeholder_account_id);
         // A vendor payee is paid to its ChecksOps wallet only; there is no account to record against.
         if (acct?.vendor_tenant_id) {
-          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps wallet only. Choose Disbursement.`);
+          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps balance only. Choose Pay Payees.`);
         }
         if (!acct?.partner_tenant_id) return split;
         if (!acct.external_stakeholder_account_id) {
-          throw new Error(`${acct.nickname} can be paid here by balance or bank. To record an external payment, use a saved stakeholder account instead.`);
+          throw new Error(`${acct.nickname} can be paid here by balance or bank. To record an external payment, use a saved payee account instead.`);
         }
         return { ...split, stakeholder_account_id: acct.external_stakeholder_account_id };
       });
@@ -659,7 +659,7 @@ export function DisbursementConsole({
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm flex items-center gap-2">
             <Building2 className="h-4 w-4 text-blue-400" />
-            Disburse Funds
+            Send Payments
             {checkNumber && <span className="text-muted-foreground font-normal">— Check #{checkNumber}</span>}
           </CardTitle>
           <span className="text-[10px] text-muted-foreground font-normal">Enter $ or % of check</span>
@@ -675,12 +675,12 @@ export function DisbursementConsole({
           </div>
           {alreadyDisbursed > 0 && (
             <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground">Already disbursed</span>
+              <span className="text-muted-foreground">Already paid</span>
               <span className="text-blue-600 font-medium">− ${alreadyDisbursed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
           )}
           <div className="border-t pt-2 flex justify-between text-sm">
-            <span className="font-medium">Available to disburse</span>
+            <span className="font-medium">Available to pay</span>
             <span className="font-semibold text-emerald-600">${availableAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
           {availableAmount > 0 && (
@@ -692,7 +692,7 @@ export function DisbursementConsole({
         {allSplits.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-              <History className="h-3 w-3" /> Previous disbursements
+              <History className="h-3 w-3" /> Previous payments
             </p>
             <div className="rounded-md border divide-y">
               {allSplits.map((split: any) => (
@@ -730,7 +730,7 @@ export function DisbursementConsole({
             </p>
             {vendorPayees.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">
-                No vendors yet. Add a vendor by its Partner Code in Settings → Bank Account/Stakeholders → Vendors.
+                No vendors yet. Add a vendor by its Partner Code in Settings → Bank Account/Payees → Vendors.
               </p>
             ) : (
               <Select
@@ -773,7 +773,7 @@ export function DisbursementConsole({
         {accounts.length === 0 && (
           <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2">
             <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
-            Add at least one stakeholder above to start disbursing this check.
+            Add at least one payee above to start paying from this check.
           </div>
         )}
 
@@ -1015,7 +1015,7 @@ export function DisbursementConsole({
           <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2 mb-2">
             <Clock className="h-3.5 w-3.5 shrink-0" />
             <span>
-              Deposit confirmed — funds become available for disbursement in ~{hoursRemaining}h
+              Deposit confirmed — funds become available for payment in ~{hoursRemaining}h
               (48h hold after deposit).
             </span>
           </div>

@@ -18,16 +18,16 @@ export type SweepPushRail =
   | "ach-credit-standard";
 
 export const SWEEP_RAIL_LABEL: Record<string, string> = {
-  "instant-bank-credit": "Instant (RTP / FedNow)",
-  "rtp-credit": "Instant (RTP)",
-  "ach-credit-same-day": "Same-day ACH",
-  "ach-credit-standard": "Standard ACH",
+  "instant-bank-credit": "Instant transfer",
+  "rtp-credit": "Instant transfer",
+  "ach-credit-same-day": "Same-day bank transfer",
+  "ach-credit-standard": "Bank transfer (1–3 days)",
 };
 
 export const SWEEP_RAIL_HINT: Record<string, string> = {
   "instant-bank-credit":
-    "Sent over RTP or FedNow when the receiving bank supports it, otherwise standard ACH.",
-  "rtp-credit": "Sent over RTP when the receiving bank supports it.",
+    "Sent instantly when the receiving bank supports it, otherwise by standard bank transfer.",
+  "rtp-credit": "Sent instantly when the receiving bank supports it.",
   "ach-credit-same-day": "Arrives the same banking day when sent before the afternoon cutoff.",
   "ach-credit-standard": "Arrives in one to two banking days.",
 };
@@ -85,7 +85,7 @@ export interface SweepExecution {
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke("moov-sweep-config", { body });
   if (error) {
-    let message = error.message ?? "Sweep request failed";
+    let message = error.message ?? "Move to bank request failed";
     try {
       const parsed = await (error as any).context?.json?.();
       if (parsed?.error) message = parsed.error;

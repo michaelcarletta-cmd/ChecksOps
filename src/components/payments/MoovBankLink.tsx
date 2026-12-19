@@ -150,7 +150,7 @@ export function MoovBankLink({ tenantId, onConnected, onExit }: Props) {
 
       <p className="text-[11px] text-muted-foreground flex items-start gap-2">
         <ShieldCheck className="h-3.5 w-3.5 mt-px shrink-0" />
-        Bank details are sent to our payment provider. ChecksOps keeps the full account and
+        Bank details are sent to our payment service. ChecksOps keeps the full account and
         routing numbers encrypted and shows only the last four digits.
       </p>
 

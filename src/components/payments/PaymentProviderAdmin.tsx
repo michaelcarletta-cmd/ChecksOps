@@ -53,7 +53,7 @@ export function PaymentProviderAdmin() {
         title: result?.failure_count ? "Some endpoints failed" : "All endpoints reachable",
         description: result?.failure_count
           ? `${result.failure_count} check(s) failed — see details below.`
-          : "Every provider endpoint responded successfully.",
+          : "Every payment service check responded successfully.",
         variant: result?.failure_count ? "destructive" : "default",
       });
     } catch (e) {
@@ -76,7 +76,7 @@ export function PaymentProviderAdmin() {
             Endpoint Connection Test (internal)
           </CardTitle>
           <CardDescription className="text-xs">
-            Calls every provider endpoint we depend on — auth, account, capabilities, bank accounts,
+            Checks every payment service connection we depend on — auth, account, capabilities, bank accounts,
             payment methods, transfers and the browser bank-link session. Read-only; no money moves.
           </CardDescription>
         </CardHeader>

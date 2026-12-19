@@ -108,7 +108,7 @@ export function UnderwritingQuestionnairePanel({
     try {
       await invoke("moov-underwriting", { tenant_id: tenantId, action: "save", answers: built.payload });
       setOnFile(true);
-      toast({ title: "Answers submitted", description: "Your expected activity was sent to the payment provider." });
+      toast({ title: "Answers submitted", description: "Your expected activity was sent to the payment service." });
     } catch (e: any) {
       toast({ title: "Couldn't submit answers", description: e.message, variant: "destructive" });
     } finally {
@@ -129,7 +129,7 @@ export function UnderwritingQuestionnairePanel({
             </CardTitle>
             <CardDescription className="text-xs mt-1">
               A few questions about how you'll use payments. Answers go straight to our payment
-              provider — you don't need to fill anything out anywhere else.
+              service — you don't need to fill anything out anywhere else.
             </CardDescription>
           </div>
           {onFile && (
@@ -161,7 +161,7 @@ export function UnderwritingQuestionnairePanel({
 
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Monthly volume of ACH payments you send</Label>
+            <Label className="text-xs">Monthly volume of bank transfers you send</Label>
             <Select value={answers.sendAchMonthlyVolume} onValueChange={(v) => set({ sendAchMonthlyVolume: v })} disabled={readOnly}>
               <SelectTrigger><SelectValue placeholder="Estimated monthly volume" /></SelectTrigger>
               <SelectContent>
@@ -172,7 +172,7 @@ export function UnderwritingQuestionnairePanel({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Monthly volume of ACH payments you accept</Label>
+            <Label className="text-xs">Monthly volume of bank transfers you accept</Label>
             <Select value={answers.collectAchMonthlyVolume} onValueChange={(v) => set({ collectAchMonthlyVolume: v })} disabled={readOnly}>
               <SelectTrigger><SelectValue placeholder="Estimated monthly volume" /></SelectTrigger>
               <SelectContent>
@@ -192,10 +192,10 @@ export function UnderwritingQuestionnairePanel({
           </p>
 
           <div className="grid sm:grid-cols-2 gap-3">
-            {textField("sendAchAverageAmount", "Average ACH payment you send ($)", "e.g. 2500")}
-            {textField("sendAchMaximumAmount", "Largest ACH payment you send ($)", "e.g. 25000")}
-            {textField("collectAchAverageAmount", "Average ACH payment you accept ($)", "e.g. 2500")}
-            {textField("collectAchMaximumAmount", "Largest ACH payment you accept ($)", "e.g. 25000")}
+            {textField("sendAchAverageAmount", "Average bank transfer you send ($)", "e.g. 2500")}
+            {textField("sendAchMaximumAmount", "Largest bank transfer you send ($)", "e.g. 25000")}
+            {textField("collectAchAverageAmount", "Average bank transfer you accept ($)", "e.g. 2500")}
+            {textField("collectAchMaximumAmount", "Largest bank transfer you accept ($)", "e.g. 25000")}
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">

@@ -66,7 +66,7 @@ export function WorkspaceHeader({ basePath, onSignOut }: { basePath: string; onS
       <div className="flex flex-1 items-center gap-2 md:gap-3 min-w-0 overflow-hidden">
         <TenantLogo
           src={tenant?.logo_url}
-          alt={tenant?.name || "Tenant logo"}
+          alt={tenant?.name || "Company logo"}
           className="h-7 md:h-8 w-auto max-w-full sm:max-w-[200px] object-contain object-left min-w-0"
           fallback={(
             <div className="min-w-0">

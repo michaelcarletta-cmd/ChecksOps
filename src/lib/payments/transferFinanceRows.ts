@@ -260,7 +260,7 @@ export function sendRecipientReportRows(legs: SendLeg[] | null | undefined, orgN
       date: p.at as string,
       name: organizationName(p, orgNames) ?? p.recipientName,
       type: p.recipientKind === "partner" || p.recipientKind === "vendor" ? p.recipientKind : "other",
-      acct4: p.recipientKind === "partner" ? "Partner wallet" : p.recipientKind === "vendor" ? "Vendor wallet" : "—",
+      acct4: p.recipientKind === "partner" ? "Partner ChecksOps balance" : p.recipientKind === "vendor" ? "Vendor ChecksOps balance" : "—",
       amount: p.amountCents / 100,
       status: "settled" as const,
       method: "send",

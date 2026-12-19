@@ -90,7 +90,7 @@ test('the panel runs the plan after the ChecksOps save, through the existing swe
   assert.match(panel, /sweep\.refresh\.mutateAsync\(\)/);
   assert.match(panel, /<MoovSweepLine sweep=\{sweep\} keepExtra=\{keepExtra\} \/>/);
   // Part 2: the limits apply to ChecksOps' own pulls; the Moov sweep has none.
-  assert.match(panel, /The transfer limits apply to ChecksOps pulls \(the daily top-up and pull early\)\. The Moov\s+sweep does not use them\./);
+  assert.match(panel, /The transfer limits apply to ChecksOps pulls \(the daily top-up and pull early\)\. Move to bank\s+does not use them\./);
 });
 
 test('Part 2: keeping the extra in the wallet turns the Moov sweep off (ChecksOps tops up instead)', () => {

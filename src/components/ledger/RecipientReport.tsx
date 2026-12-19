@@ -511,7 +511,7 @@ export function RecipientReport() {
             <CardTitle className="text-base flex items-center gap-2">
               <Users className="h-4 w-4" /> Received from
             </CardTitle>
-            <p className="text-xs text-muted-foreground">Payments other organizations sent into this wallet: income, not 1099 payments.</p>
+            <p className="text-xs text-muted-foreground">Payments other organizations sent into your ChecksOps balance: income, not 1099 payments.</p>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">

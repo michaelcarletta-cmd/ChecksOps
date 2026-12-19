@@ -69,7 +69,7 @@ export function CheckAutoPayoutCard({ checkId }: { checkId: string }) {
       (!!share.check_stakeholder_id && r.checkStakeholderId === share.check_stakeholder_id)
       || (!!share.stakeholder_account_id && r.stakeholderAccountId === share.stakeholder_account_id)
       || (!!share.partner_tenant_id && r.partnerTenantId === share.partner_tenant_id));
-    return row?.name ?? "Stakeholder";
+    return row?.name ?? "Payee";
   };
   // "10% of check" or "Flat $500.00", only when that share is what the server's amount came from.
   const labelOf = (share: CheckAutoPayoutShare): string | null => {
@@ -81,7 +81,7 @@ export function CheckAutoPayoutCard({ checkId }: { checkId: string }) {
   const save = (next: boolean) => {
     setEnabled.mutate(next, {
       onSuccess: (saved) => {
-        toast({ title: saved.enabled ? "Automatic payout is on" : "Automatic payout is off" });
+        toast({ title: saved.enabled ? "Automatic payment is on" : "Automatic payment is off" });
       },
       onError: (error) => {
         toast({
@@ -155,7 +155,7 @@ export function CheckAutoPayoutCard({ checkId }: { checkId: string }) {
                   <p className="font-medium">{SHARES_OVER_CHECK_TITLE}</p>
                   <p>
                     You can still deposit this check. It is not paid automatically until the shares are lowered in
-                    Stakeholders above.
+                    Payees above.
                   </p>
                 </div>
               </div>
@@ -191,7 +191,7 @@ export function CheckAutoPayoutCard({ checkId }: { checkId: string }) {
               </div>
             ) : (
               <p className="rounded-md border border-dashed p-2 text-center text-xs text-muted-foreground">
-                No stakeholders on this check yet. Add them in Stakeholders above and set each share.
+                No payees on this check yet. Add them in Payees above and set each share.
               </p>
             )}
 
@@ -208,9 +208,9 @@ export function CheckAutoPayoutCard({ checkId }: { checkId: string }) {
       <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Turn off automatic payout?</AlertDialogTitle>
+            <AlertDialogTitle>Turn off automatic payment?</AlertDialogTitle>
             <AlertDialogDescription>
-              Stakeholders will not be paid automatically from this check. You can turn this back on any time before the
+              Payees will not be paid automatically from this check. You can turn this back on any time before the
               check clears.
             </AlertDialogDescription>
           </AlertDialogHeader>

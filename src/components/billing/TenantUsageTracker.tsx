@@ -318,9 +318,9 @@ export function TenantUsageTracker() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <Landmark className="h-4 w-4 text-emerald-500" />
-              Disbursement Usage
+              Payment Usage
             </CardTitle>
-            <CardDescription className="text-[10px]">ACH payouts triggered this month</CardDescription>
+            <CardDescription className="text-[10px]">Bank transfer payments sent this month</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex items-baseline gap-2">
