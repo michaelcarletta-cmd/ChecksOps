@@ -79,6 +79,15 @@ export type ClaimTitanImportResult = {
 export type ClaimTitanReply = Record<string, unknown> & { ok?: unknown; error?: unknown; message?: unknown };
 
 /** A refused request; `code` is the server's error code. */
+/**
+ * True when the API has no ClaimTitan route yet (an environment the ClaimTitan server code has not reached):
+ * the API's provider dispatcher answers unknown function names with `provider_disabled`. The ClaimTitan route
+ * itself never sends that code, so the card hides instead of showing an error it cannot recover from.
+ */
+export function claimTitanRouteMissing(error: unknown): boolean {
+  return error instanceof ClaimTitanError && error.code === "provider_disabled";
+}
+
 export class ClaimTitanError extends Error {
   readonly code: string | null;
   readonly status: number | null;

@@ -22,6 +22,7 @@ import {
   claimTitanImportLine,
   claimTitanPreviewFrom,
   claimTitanReviewReason,
+  claimTitanRouteMissing,
   claimTitanState,
   claimTitanStatusFrom,
   claimTitanTeamsFrom,
@@ -180,4 +181,19 @@ test('the card sits in Settings → Partners after the Procore card', () => {
   const claimTitan = partners.indexOf('<ClaimTitanConnectionCard tenantId={tenant.id} />');
   assert.ok(procore > 0 && claimTitan > procore);
   assert.ok(claimTitan < partners.indexOf('</TabsContent>'));
+});
+
+test('the card hides on an API that has no ClaimTitan route yet', () => {
+  // An API without the claimtitan-connection route answers unknown function names with provider_disabled
+  // (providers.mjs, unknown_function); the ClaimTitan route itself never sends that code.
+  const providers = read('aws/functions/api/providers.mjs');
+  assert.match(providers, /denyProviderExecution\(null, 'unknown_function', \{ error: 'provider_disabled' \}\)/);
+  assert.doesNotMatch(SERVER, /provider_disabled/);
+  assert.equal(claimTitanRouteMissing(new ClaimTitanError('x', 'provider_disabled', 403)), true);
+  assert.equal(claimTitanRouteMissing(new ClaimTitanError('x', 'not_member', 403)), false);
+  assert.equal(claimTitanRouteMissing(new ClaimTitanError('x', null, 500)), false);
+  assert.equal(claimTitanRouteMissing(new Error('provider_disabled')), false);
+  assert.equal(claimTitanRouteMissing(null), false);
+  assert.match(HOOK, /unavailable: status\.data\?\.available === false \|\| claimTitanRouteMissing\(status\.error\)/);
+  assert.match(CARD, /if \(unavailable\) return null;/);
 });
