@@ -226,9 +226,12 @@ test('the loader reads only this company\'s claim-linked checks, then those clai
   assert.deepEqual(checksRead.filters, [['eq', 'tenant_id', TENANT], ['not', 'claim_id', 'is', null]]);
   assert.deepEqual(checksRead.orders, [['created_at', false], ['id', true]]);
   assert.deepEqual(checksRead.range, [0, 499]);
-  // Then the claims, their settlements, and this company's active partner shares (no partner here: no names read).
-  assert.deepEqual(rest.map((r) => r.table).sort(), ['claim_settlements', 'claims', 'shared_checks']);
+  // Then the claims, their settlements, this company's active partner shares, and the shares partners made with it
+  // (none here: no names, no shared checks, no ledger lookups).
+  assert.deepEqual(rest.map((r) => r.table).sort(), ['claim_settlements', 'claims', 'shared_checks', 'shared_checks']);
   assert.equal(out.partnersLoaded, true);
+  assert.equal(out.sharedLoaded, true);
+  assert.equal(out.sharedClaimCount, 0);
   const claimsRead = rest.find((r) => r.table === 'claims');
   assert.equal(claimsRead.columns, OUTSTANDING_CLAIM_COLUMNS);
   assert.deepEqual(claimsRead.filters, [['in', 'id', ['claim-a', 'claim-b', 'claim-c', 'claim-d']]]);
@@ -239,8 +242,13 @@ test('the loader reads only this company\'s claim-linked checks, then those clai
   for (const column of ['id', 'check_number', 'amount', 'carrier_name', 'issue_date', 'status', 'check_stage', 'created_at', 'claim_id']) {
     assert.ok(OUTSTANDING_CHECK_COLUMNS.split(', ').includes(column), column);
   }
-  // Read-only source: the loader has no insert, update, delete, upsert or rpc.
-  assert.doesNotMatch(read('src/lib/outstandingClaimsLoad.ts'), /\.(insert|update|delete|upsert|rpc)\(/);
+  // Read-only source: the loader has no insert, update, delete or upsert, and its one rpc is the read-only ledger
+  // lookup of a shared check (get_check_claim_settlement).
+  const loaderSource = read('src/lib/outstandingClaimsLoad.ts');
+  assert.doesNotMatch(loaderSource, /\.(insert|update|delete|upsert)\(/);
+  assert.deepEqual(loaderSource.match(/\.rpc!?\(/g), ['.rpc!(']);
+  assert.match(loaderSource, /client\.rpc!\(SHARED_CLAIM_LEDGER_RPC, \{ p_check_id: group\[0\]\.id \}\)/);
+  assert.match(loaderSource, /export const SHARED_CLAIM_LEDGER_RPC = "get_check_claim_settlement";/);
   assert.doesNotMatch(read('src/lib/outstandingClaims.ts'), /\.(insert|update|delete|upsert|rpc)\(/);
 });
 
@@ -481,7 +489,7 @@ test('the loader reads this company\'s active partner shares and the partner nam
     assert.equal(failed.partnersLoaded, false, failOn);
     assert.deepEqual(failed.rows.map((r) => [r.claimId, r.outstanding, r.partners]), out.rows.map((r) => [r.claimId, r.outstanding, []]), failOn);
   }
-  assert.doesNotMatch(read('src/lib/outstandingClaimsLoad.ts'), /\.(insert|update|delete|upsert|rpc)\(/);
+  assert.doesNotMatch(read('src/lib/outstandingClaimsLoad.ts'), /\.(insert|update|delete|upsert)\(/);
 });
 
 test('panel: a partner filter beside the deductible switch, partners on each row, and the filter named in the export', () => {
@@ -547,4 +555,148 @@ test('panel: the switch feeds the amounts, the partner counts and the export, an
   assert.match(panel, /baseRows\.filter\(\(row\) => row\.partners\.length === 0\)\.length/);
   assert.match(panel, /\{showDeductible \? "" : ", less the deductible"\}/);
   assert.ok(!panel.includes('>Show deductible<'));
+});
+
+const { buildSharedOutstandingClaimRows } = await import('../../src/lib/outstandingClaims.ts');
+const { SHARED_CLAIM_LEDGER_RPC, OUTSTANDING_SHARED_CHECK_COLUMNS } = await import('../../src/lib/outstandingClaimsLoad.ts');
+
+// Owner 2026-12-19: "Why are none of the claim check files showing in outstanding for condition one when freedom has
+// shared them in checks". Any company's list also holds the claims of checks any partner shares with it.
+const FREEDOM = 'bbbbbbbb-0000-4000-8000-000000000001';
+const ROOFCO = 'bbbbbbbb-0000-4000-8000-000000000002';
+const ME = 'tenant-me';
+const SHARED_IN = {
+  claims: {
+    'claim-f1': { id: 'claim-f1', claim_number: 'FRD-1', policyholder_name: 'Pat Doe', policyholder_address: '1 Main' },
+    'claim-f2': { id: 'claim-f2', claim_number: 'FRD-2', policyholder_name: null, policyholder_address: null },
+    'claim-paid': { id: 'claim-paid', claim_number: 'FRD-3', policyholder_name: 'Paid', policyholder_address: null },
+    'claim-r1': { id: 'claim-r1', claim_number: 'RC-1', policyholder_name: 'Rae Roe', policyholder_address: null },
+  },
+  settlements: {
+    'claim-f1': { claim_id: 'claim-f1', replacement_cost_value: 40000, deductible: 1000 },
+    'claim-f2': { claim_id: 'claim-f2', replacement_cost_value: 10000 },
+    'claim-paid': { claim_id: 'claim-paid', replacement_cost_value: 5000 },
+    'claim-r1': { claim_id: 'claim-r1', replacement_cost_value: 8000 },
+  },
+  checks: [
+    // Freedom's checks: f1 has two shared checks and one Freedom kept to itself; f2 one shared check.
+    { id: 'fc-1', tenant_id: FREEDOM, claim_id: 'claim-f1', amount: 10000, check_number: '501', carrier_name: 'Acme', created_at: '2026-12-01T00:00:00Z' },
+    { id: 'fc-2', tenant_id: FREEDOM, claim_id: 'claim-f1', amount: 5000, check_number: '502', carrier_name: 'Acme', created_at: '2026-12-05T00:00:00Z' },
+    { id: 'fc-private', tenant_id: FREEDOM, claim_id: 'claim-f1', amount: 2000, check_number: '503', carrier_name: 'Acme', created_at: '2026-12-10T00:00:00Z' },
+    { id: 'fc-3', tenant_id: FREEDOM, claim_id: 'claim-f2', amount: 4000, check_number: '601', carrier_name: 'Beta', created_at: '2026-12-02T00:00:00Z',
+      payee_line: 'JORDAN KIM AND FREEDOM', check_payees: [] },
+    { id: 'fc-paid', tenant_id: FREEDOM, claim_id: 'claim-paid', amount: 5000, check_number: '701', created_at: '2026-12-03T00:00:00Z' },
+    { id: 'fc-noclaim', tenant_id: FREEDOM, claim_id: null, amount: 100, created_at: '2026-12-03T00:00:00Z' },
+    // Another partner's check.
+    { id: 'rc-1', tenant_id: ROOFCO, claim_id: 'claim-r1', amount: 1000, check_number: '801', carrier_name: 'Gamma', created_at: '2026-12-04T00:00:00Z' },
+    // My own check, shared back to me: listed once, as my own claim.
+    { id: 'my-1', tenant_id: ME, claim_id: 'claim-mine', amount: 100, check_number: '901', created_at: '2026-12-04T00:00:00Z' },
+  ],
+  shares: [
+    { id: 'i1', check_id: 'fc-1', source_tenant_id: FREEDOM, target_tenant_id: ME, revoked_at: null },
+    { id: 'i2', check_id: 'fc-2', source_tenant_id: FREEDOM, target_tenant_id: ME, revoked_at: null },
+    { id: 'i3', check_id: 'fc-3', source_tenant_id: FREEDOM, target_tenant_id: ME, revoked_at: null },
+    { id: 'i4', check_id: 'fc-paid', source_tenant_id: FREEDOM, target_tenant_id: ME, revoked_at: null },
+    { id: 'i5', check_id: 'fc-noclaim', source_tenant_id: FREEDOM, target_tenant_id: ME, revoked_at: null },
+    { id: 'i6', check_id: 'rc-1', source_tenant_id: ROOFCO, target_tenant_id: ME, revoked_at: null },
+    { id: 'i7', check_id: 'my-1', source_tenant_id: FREEDOM, target_tenant_id: ME, revoked_at: null },
+    // Revoked, and shared with someone else: not read.
+    { id: 'i8', check_id: 'fc-private', source_tenant_id: FREEDOM, target_tenant_id: ME, revoked_at: '2026-12-11T00:00:00Z' },
+    { id: 'i9', check_id: 'fc-private', source_tenant_id: FREEDOM, target_tenant_id: 'someone-else', revoked_at: null },
+  ],
+};
+
+/** The fake client plus get_check_claim_settlement as SQL 126 answers it: the claim, its settlement and every check on it. */
+const sharedInClient = ({ failRpcFor = null, noRpc = false, failOn = null } = {}) => {
+  const tables = {
+    check_intake_items: SHARED_IN.checks,
+    claims: [{ id: 'claim-mine', claim_number: 'MINE-1', policyholder_name: 'Me', policyholder_address: null }],
+    claim_settlements: [{ claim_id: 'claim-mine', replacement_cost_value: 1000 }],
+    shared_checks: SHARED_IN.shares,
+    tenants_public: [{ id: FREEDOM, name: 'Freedom Roofing' }, { id: ROOFCO, name: 'Roof Co' }],
+  };
+  const client = fakeClient(tables, { failOn });
+  client.rpcCalls = [];
+  if (!noRpc) {
+    client.rpc = async (fn, args) => {
+      client.rpcCalls.push([fn, args]);
+      const check = SHARED_IN.checks.find((c) => c.id === args.p_check_id);
+      if (failRpcFor === check?.claim_id) return { data: null, error: new Error('rpc failed') };
+      return { data: {
+        claim: SHARED_IN.claims[check.claim_id] ?? null,
+        settlement: SHARED_IN.settlements[check.claim_id] ?? null,
+        sibling_checks: SHARED_IN.checks.filter((c) => c.claim_id === check.claim_id)
+          .map(({ id, check_number, amount, carrier_name, issue_date, status, check_stage, created_at }) => ({ id, check_number, amount, carrier_name, issue_date, status, check_stage, created_at })),
+        detected_claim_number: null,
+      }, error: null };
+    };
+  }
+  return client;
+};
+
+test('claims of checks any partner shares with this company are listed, by the owner\'s ledger figure, under the sharing partner', async () => {
+  const fromPayeeLine = (line) => (line ? line.split(' AND ')[0] : null);
+  const client = sharedInClient();
+  const out = await loadOutstandingClaims(client, ME, { insuredNameFromPayeeLine: fromPayeeLine });
+  assert.equal(out.sharedLoaded, true);
+  assert.equal(out.sharedClaimCount, 3);
+  assert.deepEqual(out.rows.map((r) => [r.claimId, r.outstanding, r.received, r.checkCount, r.partners.map((p) => p.name), r.openCheckId, r.policyholderName]), [
+    // Received counts every check on the claim (the private one too), as the shared Claim Ledger card does; the row
+    // opens the newest check shared with this company, never the one it cannot open.
+    ['claim-f1', 23000, 17000, 3, ['Freedom Roofing'], 'fc-2', 'Pat Doe'],
+    ['claim-r1', 7000, 1000, 1, ['Roof Co'], 'rc-1', 'Rae Roe'],
+    // No policyholder: the insured comes from the shared check's payee line.
+    ['claim-f2', 6000, 4000, 1, ['Freedom Roofing'], 'fc-3', 'JORDAN KIM'],
+    // My own claim, listed once as mine (my check shared back to me adds nothing).
+    ['claim-mine', 900, 100, 1, [], 'my-1', 'Me'],
+  ]);
+  // One ledger lookup per shared-in claim (newest shared check), none for my own check, a paid claim drops out.
+  assert.deepEqual(client.rpcCalls.map(([fn, a]) => [fn, a.p_check_id]).sort(), [
+    [SHARED_CLAIM_LEDGER_RPC, 'fc-2'], [SHARED_CLAIM_LEDGER_RPC, 'fc-3'], [SHARED_CLAIM_LEDGER_RPC, 'fc-paid'], [SHARED_CLAIM_LEDGER_RPC, 'rc-1'],
+  ]);
+  const incoming = client.reads.find((r) => r.table === 'shared_checks' && r.filters.some((f) => f[1] === 'target_tenant_id'));
+  assert.equal(incoming.columns, 'id, check_id, source_tenant_id');
+  assert.deepEqual(incoming.filters, [['eq', 'target_tenant_id', ME], ['is', 'revoked_at', null]]);
+  const sharedChecksRead = client.reads.find((r) => r.table === 'check_intake_items' && r.columns === OUTSTANDING_SHARED_CHECK_COLUMNS);
+  assert.deepEqual([...sharedChecksRead.filters[0][2]].sort(), ['fc-1', 'fc-2', 'fc-3', 'fc-noclaim', 'fc-paid', 'my-1', 'rc-1']);
+  // The partner filter offers both sharing partners.
+  assert.deepEqual(outstandingPartnerOptions(out.rows).map((p) => [p.name, p.count]), [['Freedom Roofing', 2], ['Roof Co', 1]]);
+});
+
+test('shared-in claims are best effort: a failed lookup keeps the rest of the list and says so', async () => {
+  const own = (out) => out.rows.filter((r) => r.claimId === 'claim-mine').map((r) => r.outstanding);
+  const partial = await loadOutstandingClaims(sharedInClient({ failRpcFor: 'claim-f1' }), ME);
+  assert.equal(partial.sharedLoaded, false);
+  assert.deepEqual(partial.rows.map((r) => r.claimId).sort(), ['claim-f2', 'claim-mine', 'claim-r1']);
+  for (const opts of [{ noRpc: true }, { failOn: 'tenants_public' }]) {
+    const out = await loadOutstandingClaims(sharedInClient(opts), ME);
+    assert.deepEqual(own(out), [900], JSON.stringify(opts));
+  }
+  const noRpc = await loadOutstandingClaims(sharedInClient({ noRpc: true }), ME);
+  assert.equal(noRpc.sharedLoaded, false);
+  assert.equal(noRpc.sharedClaimCount, 0);
+  // Names unreadable: the rows still list, under "Partner".
+  const noNames = await loadOutstandingClaims(sharedInClient({ failOn: 'tenants_public' }), ME);
+  assert.equal(noNames.sharedClaimCount, 3);
+  assert.ok(noNames.rows.filter((r) => r.claimId !== 'claim-mine').every((r) => r.partners[0].name === 'Partner'));
+});
+
+test('buildSharedOutstandingClaimRows: a shared check missing from the claim\'s checks still counts once; $0 and empty ledgers are not listed', () => {
+  const rows = buildSharedOutstandingClaimRows({
+    ledgers: [
+      { sourceTenantId: FREEDOM, claim: { id: 'c1', claim_number: 'X' }, settlement: { replacement_cost_value: 1000 },
+        sharedChecks: [{ id: 'a', claim_id: 'c1', amount: 200 }], claimChecks: [] },
+      { sourceTenantId: FREEDOM, claim: { id: 'c2' }, settlement: { replacement_cost_value: 1000 },
+        sharedChecks: [{ id: 'b', claim_id: 'c2', amount: 1000 }], claimChecks: [{ id: 'b', amount: 1000 }] },
+      { sourceTenantId: FREEDOM, claim: { id: 'c3' }, settlement: null, sharedChecks: [], claimChecks: [] },
+    ],
+    partnerNames: [{ id: FREEDOM, name: 'Freedom Roofing' }],
+  });
+  assert.deepEqual(rows.map((r) => [r.claimId, r.received, r.outstanding, r.partners]), [['c1', 200, 800, [{ id: FREEDOM, name: 'Freedom Roofing' }]]]);
+});
+
+test('panel: says when checks partners share could not all be loaded', () => {
+  const panel = read('src/components/checks/OutstandingClaimsPanel.tsx');
+  assert.match(panel, /\{data && !data\.sharedLoaded && \(/);
+  assert.match(panel, /Checks partners share with you could not all be loaded, so some of their claims may be missing\./);
 });
