@@ -314,6 +314,9 @@ const COMMITTED = Object.freeze(Object.fromEntries(RELEASE_SQL_KEYS.map((key) =>
 // SQL 201's production pin is execute-authorized (owner-approved pin change of 2026-12-18: the read-only production inspect SSM
 // f509c3d8 recorded as its pre-state, the guarded staging apply run 50369228292, checked in
 // release-sql201-production-apply.test.mjs) until its record-and-retire change.
+// SQL 203's production pin was execute-authorized (owner-approved pin change of 2026-12-19, #2615: the read-only production inspect
+// SSM 751552cd recorded as its pre-state, the guarded staging apply run 50494297771) until its record-and-retire change after its
+// 2026-12-19 apply.
 const EXECUTE_AUTHORIZED = Object.freeze(['sql201']);
 // SQL 95's and SQL 97's recorded production pre-states (read-only inspect of 2026-10-21, SSM
 // 43cb1d1f, main 69dbe9b01) and their staging references: the guarded staging read-live runs of
@@ -344,7 +347,7 @@ const SQL93_STAGING_REFERENCE = 'https://github.com/michaelcarletta-cmd/ChecksOp
 // 2026-10-17 from a different pre-state, accepted by the owner as substitute evidence).
 const SQL90_PRODUCTION_PRE = 'b5a1998de14922c26b9d829909fada17d3994cf8d0757d410c3e04f6c1f5d9fe';
 const SQL90_STAGING_REFERENCE = 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/39080157856';
-const APPLIED_RETIRED = Object.freeze(['sql90', 'sql91', 'sql92', 'sql93', 'sql94', 'sql95', 'sql96', 'sql97', 'sql98', 'sql99', 'sql101', 'sql102', 'sql103', 'sql104', 'sql105', 'sql106', 'sql108', 'sql109', 'sql110', 'sql111', 'sql112', 'sql113', 'sql114', 'sql115', 'sql116', 'sql118', 'sql119', 'sql120', 'sql121', 'sql122', 'sql123', 'sql124', 'sql125', 'sql126', 'sql127', 'sql128', 'sql130', 'sql131', 'sql132', 'sql133', 'sql134', 'sql136', 'sql137', 'sql138', 'sql139', 'sql140', 'sql141', 'sql142', 'sql143', 'sql144', 'sql145', 'sql146', 'sql147', 'sql148', 'sql150', 'sql152', 'sql153', 'sql154', 'sql156', 'sql158', 'sql159', 'sql160', 'sql162', 'sql163', 'sql164', 'sql165', 'sql166', 'sql167', 'sql168', 'sql169', 'sql170', 'sql171', 'sql172', 'sql174', 'sql175', 'sql176', 'sql177', 'sql178', 'sql179', 'sql180', 'sql181', 'sql182', 'sql184', 'sql185', 'sql186', 'sql187', 'sql188', 'sql190', 'sql191', 'sql192', 'sql193', 'sql194', 'sql195', 'sql196', 'sql197', 'sql198', 'sql199', 'sql200', 'sql76']);
+const APPLIED_RETIRED = Object.freeze(['sql90', 'sql91', 'sql92', 'sql93', 'sql94', 'sql95', 'sql96', 'sql97', 'sql98', 'sql99', 'sql101', 'sql102', 'sql103', 'sql104', 'sql105', 'sql106', 'sql108', 'sql109', 'sql110', 'sql111', 'sql112', 'sql113', 'sql114', 'sql115', 'sql116', 'sql118', 'sql119', 'sql120', 'sql121', 'sql122', 'sql123', 'sql124', 'sql125', 'sql126', 'sql127', 'sql128', 'sql130', 'sql131', 'sql132', 'sql133', 'sql134', 'sql136', 'sql137', 'sql138', 'sql139', 'sql140', 'sql141', 'sql142', 'sql143', 'sql144', 'sql145', 'sql146', 'sql147', 'sql148', 'sql150', 'sql152', 'sql153', 'sql154', 'sql156', 'sql158', 'sql159', 'sql160', 'sql162', 'sql163', 'sql164', 'sql165', 'sql166', 'sql167', 'sql168', 'sql169', 'sql170', 'sql171', 'sql172', 'sql174', 'sql175', 'sql176', 'sql177', 'sql178', 'sql179', 'sql180', 'sql181', 'sql182', 'sql184', 'sql185', 'sql186', 'sql187', 'sql188', 'sql190', 'sql191', 'sql192', 'sql193', 'sql194', 'sql195', 'sql196', 'sql197', 'sql198', 'sql199', 'sql200', 'sql203', 'sql76']);
 // SQL 90's and SQL 101's production applies of 2026-10-19, recorded in applied.
 const SQL90_SQL101_APPLIED = Object.freeze({
   // SQL 120's production apply of 2026-10-27 (main 3a8a9993a).
@@ -450,6 +453,8 @@ const SQL90_SQL101_APPLIED = Object.freeze({
   sql199: Object.freeze({ ssm: '2cc5e984-42d1-4ae0-8a47-0aa19875c9bc', run: 'a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42', one_use_id: 'sql199-prod-244eabc8-2d65-4ae9-80df-335b51b60215', commit: 'dedcf966e5233648764a30e70e990b805903db39', approval: 'Yes' }),
   // SQL 200's production apply of 2026-12-18 (main 977dcc66).
   sql200: Object.freeze({ ssm: '5ce8bf15-dc38-4506-811e-b9f35b9b5a63', run: '27f7667f-4965-4ca3-bfe0-e17f88eb3879', one_use_id: 'sql200-prod-54a5ecc8-9d54-41f5-bc62-58532a73a76c', commit: '977dcc6647f6cb313973120b149588e71f0beb40', approval: 'Yes' }),
+  // SQL 203's production apply of 2026-12-19 (main 2f927d98).
+  sql203: Object.freeze({ ssm: 'fb171f9b-a259-4463-b472-64035ded2909', run: '28da1213-914e-4220-9555-81c06ede308c', one_use_id: 'sql203-prod-59a62946-bf59-475c-8587-ae5e0c62a1c6', commit: '2f927d9890cc4a7ebed053366f5dec8268eb9c90', approval: 'READ_PARTNER_PAYMENT_ACCOUNT' }),
   // SQL 198's production apply of 2026-12-17 (main 54d5b71d).
   sql198: Object.freeze({ ssm: 'f51504b5-fc59-47f8-aedb-1d94a811c8a0', run: 'a388ebfc-7d2e-4a26-a8f8-4ef7e201d603', one_use_id: 'sql198-prod-ec41f767-3f0c-49cf-b1ac-82ace0343194', commit: '54d5b71dd45943686fe8731644f369bfd1034a47', approval: 'Apply SQL 197 and SQL 198 to production' }),
   // SQL 197's production apply of 2026-12-17 (main 54d5b71d).
@@ -873,7 +878,7 @@ test('committed pins are pending (SQL 201 execute-authorized; SQL 90, SQL 91, SQ
       assert.match(pin.staging_acceptance.reference, /^https:\/\/github\.com\/michaelcarletta-cmd\/ChecksOps\/actions\/runs\/\d+$/, key);
       assert.equal(pin.production_inspect.status, 'recorded', key);
       assert.equal(pin.production_inspect.live_definition_sha256, pin.expected_live_definition_sha256, key);
-      assert.match(pin.authorization, /^Owner approved 2026-(10-(19|20|21|22|23|25|26|27|28|29|30|31)|11-(0[12567]|1[0123469]|2[34])|12-(0[2345789]|1[345678])) /, key);
+      assert.match(pin.authorization, /^Owner approved 2026-(10-(19|20|21|22|23|25|26|27|28|29|30|31)|11-(0[12567]|1[0123469]|2[34])|12-(0[2345789]|1[3456789])) /, key);
       assert.match(pin.authorization, /each apply still needs the owner's run-time approval/, key);
       assert.deepEqual(Object.keys(pin.staging_acceptance).sort(), ['basis', 'ok', 'reference'], key);
       assert.deepEqual(pin.production_inspect.precondition_failures, [], key);

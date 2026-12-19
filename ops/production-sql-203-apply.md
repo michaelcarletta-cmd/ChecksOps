@@ -40,7 +40,7 @@ its Moov account id in `public.payment_provider_accounts` (provider `moov`, per 
 `tenant_partnerships` and `payment_provider_accounts` are only read. No API, Lambda or SPA change: using the function
 in `moov-send.mjs` (pay the partner's saved account when the foreignID lookup finds none) is a later, separate change.
 
-**Status:** staging pin execute-authorized (wave 95); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 95, 2026-12-19, apply run 50494297771); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `751552cd-c72b-4276-902e-4a568c9c4307`, 2026-12-19) by the owner-approved pin change; applied to production (2026-12-19); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-19).** Run 50485937945 (main `0d30fe23`, after executor inspect run 50482307521, which read
 the live executor `o6KDub/EWrIlZDxFiicdOdPsay47H2Wka2mg7bDCu+0=` without main's package (it adds only
@@ -56,6 +56,57 @@ first check because main had moved (#2608, a landing page file only). Recorded i
 recorded with wave 95 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin
 is merged and the executor is redeployed carrying it. The production pin stays pending; production has not been read for
 SQL 203.
+
+**Staging apply (2026-12-19).** After the staging pin change (#2611, merged to main as `fea98e57b`), deploy run
+50493965730 (main `10ea376c`) redeployed the executor carrying it (CodeSha256 `ZboY2q/YtXMDsrpY2gbuYrWYaanI5a/QJX3AxMDydjk=`
+before, `Z0kdFlzpeabPnTXI7ZJ7pwv5U32a+fGYPg8TS4fyTqM=` after). Apply run 50494297771 applied SQL 203 in staging (wave 95,
+pin commit `6af4848c`, expected `ba4e5591…`): result `applied`, `ok` true, before `ba4e5591…`, after `19edc1dd…` (the
+pin's intended; the function's ACL `checksops` EXECUTE and the owner's). Read-live run 50494781744 then read the intended
+`19edc1dd…` (`already_applied` true, `precondition_failures` `[]`). This is the production pin's staging acceptance;
+production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-19).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql203-partner-payment-account-production-apply.mjs --inspect`) through SSM
+`751552cd-c72b-4276-902e-4a568c9c4307` (AWS-RunShellScript, 13:55:47Z-13:55:52Z, Success) on `i-0c35557c4e5385406`
+(under the owner's "Yes" to "Start the production steps for SQL 203 and the auto pull change?"; the runner was started
+from stopped for it, SSM Online by 13:55:32Z, and read as stopped again at 13:56:24Z), main `10ea376c` (tarball sha256
+`6baa8d56d265cc739c09137fb0b8c7ce7639a1a57047af41a77c43de118eac8f`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 50495474435): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the function absent (`acl` `[]`),
+`shared_checks`, `tenant_partnerships` and `payment_provider_accounts` readable by the definer. Live
+`ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b`, the derived absent pre-state and staging's
+pre-state. The one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pin read is the tool's own
+`--inspect` (step 2 below), as for SQL 193 to SQL 201. Recorded in the production pin (`production_inspect`,
+`expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change.
+
+**Production apply (2026-12-19).** After the pin change (#2615, merged to main as `2f927d98`), transfer run 50498194117
+(`sql53-temporary-transfer.yml`) staged main `2f927d98` (tarball sha256
+`d6cd3a835311cf37ad68555b60948205e7c9881d7d5a8ad7cd583a769095fb5c`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "READ_PARTNER_PAYMENT_ACCOUNT" (passed verbatim as the
+approval statement, `--approval-scope sql203`, workstream `prod-sql203-partner-payment-account-20261219`). Runner
+`i-0c35557c4e5385406`: stopped afterwards (read as stopped at 14:24:20Z).
+
+One-shot `--phase inspect` (SSM `f5820fa0-463b-4b09-861d-a72859e99564`, 14:22:59Z to 14:23:11Z, read-only): its output,
+sha256 `167da35543d1c970d6620ca04deee5f8f575606c47b3364a079cb6801106d98c`, was returned in the command's stdout.
+
+One-shot `--phase apply` (SSM `fb171f9b-a259-4463-b472-64035ded2909`, 2026-12-19T14:23:37Z to 14:23:50Z, Success, EXIT=0,
+run `28da1213-914e-4220-9555-81c06ede308c`, one_use_id `sql203-prod-59a62946-bf59-475c-8587-ae5e0c62a1c6`): all 11 steps ok;
+its inspect step read live `ba4e5591…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts
+claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `ba4e5591…` →
+`19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `aws_partner_payment_account(uuid, uuid, uuid, text)` intended
+(`checksops` EXECUTE and the owner's); unrelated catalog `813714e4…`; `manifest_sha256` `2268b7bf…`, `manifest_deleted`
+true.
+
+The apply printed `sha256sum -c` OK and `EXIT=0`, then the one-shot's output gzip-compressed and base64-encoded, so the
+SSM output's 24,000-character limit could not cut it. Decoded, it is 20008 bytes of JSON, sha256
+`69681d01f23639ace17afae25c8cb4ebdaed9a01067e0238341a171655edd3a9` (top-level `ok` true, `errors` `[]`). The pin's
+`applied` is `details.applied` unchanged (sha256 `f93afedba0af11253c6d941068fd0dbb866551b2ed1b7e4f42150638805939a7` of its
+compact JSON), with `source_staged_by`, the SSM command ids (inspect `f5820fa0`, apply `fb171f9b`), `steps`,
+`manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again.
+The apply wrote no row. Not verified: the owner had not reported a production acceptance when this was recorded. Nothing
+calls the function yet: using it in `moov-send.mjs` is a later, separate change.
 
 ## Order
 

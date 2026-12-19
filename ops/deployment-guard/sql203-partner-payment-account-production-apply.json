@@ -1,7 +1,7 @@
 {
   "id": "sql203-partner-payment-account-production-apply",
   "migration": "sql203",
-  "authorization": "pending",
+  "authorization": "Applied to production on 2026-12-19; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 203 production pin change in the words recorded before (\"Yes\" to \"Start the production steps for SQL 203 and the auto pull change?\") on the staging apply run 50494297771 (ba4e5591 -> 19edc1dd); the change merged as #2615 (main 2f927d98), and the one apply run recorded in applied (workstream prod-sql203-partner-payment-account-20261219, from main 2f927d98, the merge of #2615) ran on the owner's message \"READ_PARTNER_PAYMENT_ACCOUNT\", which was passed to it verbatim as the approval statement. That approval covered that run only. The record-and-retire change was opened after the apply as step 5 of the guarded path.",
   "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
@@ -13,7 +13,7 @@
   "function_identities": [
     "public.aws_partner_payment_account(uuid, uuid, uuid, text)"
   ],
-  "expected_live_definition_sha256": null,
+  "expected_live_definition_sha256": "ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b",
   "intended_replacement_sha256": "19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10",
   "authorization_phrase": "READ_PARTNER_PAYMENT_ACCOUNT",
   "predecessors": [],
@@ -41,24 +41,292 @@
     "note": "Guarded tooling for SQL 203: sql203-partner-payment-account-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql203-partner-payment-account); production-sql-one-shot.mjs --migration sql203. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the function's attributes, result, body and ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
   },
   "production_inspect": {
-    "status": "pending",
-    "date": null,
-    "ssm_command_id": null,
-    "source_commit": null,
+    "status": "recorded",
+    "date": "2026-12-19",
+    "ssm_command_id": "751552cd-c72b-4276-902e-4a568c9c4307",
+    "source_commit": "10ea376c2464c294e2772f5901203804081c0e75",
     "read_only": true,
     "connected_as": "checksops_admin",
-    "live_definition_sha256": null,
-    "apply_preconditions_met": null,
-    "precondition_failures": null,
-    "note": "Pending: no release-engine production inspect has been run for SQL 203 yet. Expected: prerequisites_missing [], predecessors {} (none), shared_checks, tenant_partnerships and payment_provider_accounts owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the function absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql203: ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (the function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+    "live_definition_sha256": "ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-19 (SSM command 751552cd-c72b-4276-902e-4a568c9c4307, AWS-RunShellScript, node scripts/deployment-guard/sql203-partner-payment-account-production-apply.mjs --inspect, under the owner's \"Yes\" to \"Start the production steps for SQL 203 and the auto pull change?\", on the SQL53 runner i-0c35557c4e5385406 (started from stopped for this command, SSM Online by 13:55:32Z; the command ran 13:55:47.926Z-13:55:52.926Z, Success; the runner was stopped again afterwards and read as stopped at 13:56:24Z) from main 10ea376c (tarball sha256 6baa8d56d265cc739c09137fb0b8c7ce7639a1a57047af41a77c43de118eac8f, checked by sha256sum -c on the runner, SOURCE_COMMIT matched, staged by transfer run 50495474435); exit 0, output sha256 39d0ed11ac8a0c8112594a0a5f894622c8c1d94412c374bb15ca0e335cf55e2c): ok true, read_only true, source_ok true, connected as checksops_admin (current_user, session_user and admin_login), pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors {}, predecessors_applied true, successors_applied [], precondition_failures []; the function aws_partner_payment_account(uuid, uuid, uuid, text) absent (acl []), definer_writes ok for shared_checks, tenant_partnerships and payment_provider_accounts; counts null (SQL 203 declares none). live_definition_sha256 ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b (not the intended 19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10: already_applied false, live_matches_expected false), the derived absent pre-state the earlier note below names (releaseStateHash('sql203', {})), and the same catalog pre-state staging read before its apply (read-live run 50485937945 and the apply run's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). The one-shot's --phase inspect reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 193 to SQL 201. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 203 yet. Expected: prerequisites_missing [], predecessors {} (none), shared_checks, tenant_partnerships and payment_provider_accounts owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the function absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql203: ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (the function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
   },
   "intended_post_state": {
     "fingerprint": "19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10",
     "note": "public.aws_partner_payment_account(uuid, uuid, uuid, text) returns jsonb: plpgsql, STABLE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No other catalog object changes; no row written at the apply. The fingerprint is releaseIntendedHash('sql203', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10."
   },
   "staging_acceptance": {
-    "ok": false,
-    "reference": null,
-    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 203 (choice sql203-partner-payment-account) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql203-partner-payment-account-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50494297771",
+    "basis": "Guarded staging SQL executor apply of sql203-partner-payment-account, run 50494297771 (2026-12-19, main 10ea376c, wave 95, staging pin PR #2611 merged to main as fea98e57ba6545cab22a7c10ee16db9b5ffcef8c; pin commit 6af4848c), with expected_live_definition_sha256 ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b, on the executor deployed by run 50493965730 at main 10ea376c (CodeSha256 ZboY2q/YtXMDsrpY2gbuYrWYaanI5a/QJX3AxMDydjk= before, Z0kdFlzpeabPnTXI7ZJ7pwv5U32a+fGYPg8TS4fyTqM= after), from the staging pre-state read by read-live run 50485937945 (2026-12-19, main 0d30fe23: ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b, already_applied false, precondition_failures []): result applied, ok true, before ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b, after 19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10 == intended (the function intended, acl checksops EXECUTE and owner EXECUTE). Read-live run 50494781744 (2026-12-19, main 10ea376c) then reported already_applied true, precondition_failures [], LIVE_DEFINITION_SHA256 19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10. Staging's catalog pre-state is production's (the function absent; ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b in both), so production's catalog transition is the one staging made; the function writes no row. The behavior (membership check, partner rule, refusals, only ok and provider_account_id returned) is covered on PostgreSQL 16 by aws/tests/sql203-partner-payment-account-pg.test.mjs, and the executor path by aws/tests/release-sql203-executor.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-19",
+    "result": "applied",
+    "source_commit": "2f927d9890cc4a7ebed053366f5dec8268eb9c90",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-2f927d9890cc4a7ebed053366f5dec8268eb9c90.tar.gz",
+      "sha256": "d6cd3a835311cf37ad68555b60948205e7c9881d7d5a8ad7cd583a769095fb5c"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql203-partner-payment-account-20261219",
+    "one_use_id": "sql203-prod-59a62946-bf59-475c-8587-ae5e0c62a1c6",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "READ_PARTNER_PAYMENT_ACCOUNT",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql203; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_partner_payment_account(uuid, uuid, uuid, text)",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_partner_payment_account(uuid, uuid, uuid, text)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "shared_checks",
+            "ok": true
+          },
+          {
+            "name": "tenant_partnerships",
+            "ok": true
+          },
+          {
+            "name": "payment_provider_accounts",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 2f927d9890cc4a7ebed053366f5dec8268eb9c90 (production-sql-one-shot 28da1213-914e-4220-9555-81c06ede308c, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 2f927d9890cc4a7ebed053366f5dec8268eb9c90 (production-sql-one-shot 28da1213-914e-4220-9555-81c06ede308c, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 2f927d9890cc4a7ebed053366f5dec8268eb9c90 (production-sql-one-shot 28da1213-914e-4220-9555-81c06ede308c, node --test)"
+      }
+    },
+    "one_shot_run_id": "28da1213-914e-4220-9555-81c06ede308c",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql203_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql203",
+      "workstream": "prod-sql203-partner-payment-account-20261219",
+      "commit": "2f927d9890cc4a7ebed053366f5dec8268eb9c90",
+      "sql_file": "aws/workflows/sql/203_partner_payment_account.sql",
+      "before_hash": "ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b",
+      "after_hash": "19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10",
+      "release_sql_inspect": {
+        "live_definition_sha256": "19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_partner_payment_account(uuid, uuid, uuid, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_partner_payment_account(uuid, uuid, uuid, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "shared_checks",
+            "ok": true
+          },
+          {
+            "name": "tenant_partnerships",
+            "ok": true
+          },
+          {
+            "name": "payment_provider_accounts",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "813714e49d759e8c7aec798ac850742bdc5eb681c929dcba9f93b22f6cf07746",
+      "unrelated_catalog_counts": {
+        "relations": 956,
+        "columns": 3757,
+        "constraints": 2462,
+        "policies": 489,
+        "functions": 1460,
+        "indexes": 701,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 200,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50494297771",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_partner_payment_account(uuid, uuid, uuid, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_partner_payment_account(uuid, uuid, uuid, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "shared_checks",
+            "ok": true
+          },
+          {
+            "name": "tenant_partnerships",
+            "ok": true
+          },
+          {
+            "name": "payment_provider_accounts",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 50498194117 (staged main 2f927d9890cc4a7ebed053366f5dec8268eb9c90; TARBALL_SHA256 d6cd3a835311cf37ad68555b60948205e7c9881d7d5a8ad7cd583a769095fb5c, checked by sha256sum -c on the runner before the command (the apply's stdout shows OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "a63985f7608555600022c41906cb5d93e434e43ab408da19abaf63562d098c1f",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "f5820fa0-463b-4b09-861d-a72859e99564",
+    "apply_ssm_command_id": "fb171f9b-a259-4463-b472-64035ded2909",
+    "manifest_sha256": "2268b7bf3587766556fefaac6b0730426b5a3713093b224f6b27e6f4e78f6241",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 f93afedba0af11253c6d941068fd0dbb866551b2ed1b7e4f42150638805939a7 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Inspect: SSM f5820fa0-463b-4b09-861d-a72859e99564 (2026-12-19T14:22:59Z to 14:23:11Z), the read-only one-shot --phase inspect immediately before the apply; its whole output, sha256 167da35543d1c970d6620ca04deee5f8f575606c47b3364a079cb6801106d98c, was returned in the command's stdout (its run id is not recorded here). Apply: SSM fb171f9b-a259-4463-b472-64035ded2909 (Success, 2026-12-19T14:23:37.933Z to 14:23:50.933Z, EXIT=0, one-shot top-level ok true, errors [], manifest_deleted true) printed sha256sum -c \"OK\", then the one-shot's stdout gzip-compressed and base64-encoded, so that the SSM output's 24,000-character limit could not cut it; decoded, it is 20008 bytes of JSON, sha256 69681d01f23639ace17afae25c8cb4ebdaed9a01067e0238341a171655edd3a9, and details.applied is taken from it. The apply's own inspect step read live ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b (live_matches_expected true, precondition_failures []) immediately before it. Both commands ran from transfer run 50498194117 (main 2f927d98, the merge of the pin PR #2615) on the runner, which was stopped afterwards (read as stopped at 14:24:20Z). The approval statement \"READ_PARTNER_PAYMENT_ACCOUNT\" is the owner's message of 2026-12-19 for this run, passed verbatim (--approval-scope sql203). The apply created public.aws_partner_payment_account(uuid, uuid, uuid, text) (STABLE, SECURITY DEFINER, EXECUTE checksops and the owner); the file writes no row. Nothing calls the function yet: using it in moov-send.mjs is a later, separate change. Production acceptance: not reported by the owner when this was recorded. Not verified by this record: any call of the function since the apply."
+  },
+  "production_evidence": {
+    "2026-12-19 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql203-partner-payment-account-20261219, main 2f927d98 (tarball d6cd3a83…, transfer run 50498194117, migration source a63985f7… == pin), owner-approved run (approval statement \"READ_PARTNER_PAYMENT_ACCOUNT\"). Inspect SSM f5820fa0-463b-4b09-861d-a72859e99564 (14:22:59Z to 14:23:11Z, output sha256 167da355…). Apply SSM fb171f9b-a259-4463-b472-64035ded2909 (Success, 14:23:37Z to 14:23:50Z), run_id 28da1213-914e-4220-9555-81c06ede308c, one_use_id sql203-prod-59a62946-bf59-475c-8587-ae5e0c62a1c6: all 11 steps ok, its inspect step read live ba4e5591… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); ba4e5591… -> 19edc1dd…, result applied; post-apply inspect already_applied true, precondition_failures [], aws_partner_payment_account intended (checksops EXECUTE, owner EXECUTE), unrelated catalog 813714e4…. The whole output (20008 bytes, sha256 69681d01…) was returned gzip+base64 in the command's stdout. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
