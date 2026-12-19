@@ -797,6 +797,17 @@ html.native-app body::before {
 html.native-app header.sticky.top-0 {
   top: var(--app-safe-top);
 }
+/* Bars that stick below that header on a phone (the Checks page's Review bar at top-14 and its
+   Review / Settlement / Deposit Packet tabs at top-[104px]) move down with it, so they do not
+   slide under the header. */
+@media (max-width: 767px) {
+  html.native-app .sticky.top-14 {
+    top: calc(3.5rem + var(--app-safe-top));
+  }
+  html.native-app .sticky.top-\[104px\] {
+    top: calc(104px + var(--app-safe-top));
+  }
+}
 
 /* Taps press in, and settle back on release (no overshoot). */
 html.native-app :is(button, a, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
