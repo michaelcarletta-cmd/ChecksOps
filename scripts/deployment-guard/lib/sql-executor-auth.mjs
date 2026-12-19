@@ -4984,8 +4984,9 @@ export const AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS = Object.freeze({
 // Freedom Adjustment LLC, "This partner hasn't finished payment setup"; the partner's Moov account was connected outside
 // ChecksOps and carries no foreignID or checksops_tenant_id metadata). One new read-only checksops-only SECURITY DEFINER
 // function: a member of the paying organization reads only the Moov account id the partner saved, while moov-send.mjs's
-// partner rule holds. No predecessor (release-sql-specs.mjs). Pending until a reviewed pin change records a staging
-// read-live (ops/production-sql-203-apply.md).
+// partner rule holds. No predecessor (release-sql-specs.mjs). Staging apply authorized (wave 95) from staging read-live
+// run 50485937945: the function absent, already_applied false, precondition_failures [], the derived absent pre-state
+// (ops/production-sql-203-apply.md).
 export const AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT = Object.freeze({
   key: 'sql203',
   filename: 'aws/workflows/sql/203_partner_payment_account.sql',
@@ -4993,9 +4994,9 @@ export const AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '6af4848cc2c4c6bfad701c6d5fa78de49b08146d',
   source_sha256: 'a63985f7608555600022c41906cb5d93e434e43ab408da19abaf63562d098c1f',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-19: staging apply (wave 95) from staging read-live run 50485937945',
+  execute: true,
+  expected_live_definition_sha256: 'ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b',
   // Code-derived: releaseIntendedHash('sql203', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10',
   // The file creates and sets the ACL of this function.
