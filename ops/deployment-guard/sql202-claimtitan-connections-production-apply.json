@@ -1,0 +1,68 @@
+{
+  "id": "sql202-claimtitan-connections-production-apply",
+  "migration": "sql202",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/202_claimtitan_connections.sql",
+  "migration_id": "202_claimtitan_connections",
+  "staging_pin_commit": "e0d515ca7e6f6f26b9dff196fbb80b7c0fc8adfe",
+  "source_sha256": "b0e363325e51c05bcc498a07a3e91478527b66dd885aa77920830fa4a71e6e0a",
+  "function_identities": [
+    "public.aws_claimtitan_connection_save(uuid, bigint, text, bigint, text, uuid)",
+    "public.aws_claimtitan_connection_disconnect(uuid, uuid, uuid)",
+    "public.aws_claimtitan_connection_refresh_result(uuid, text, timestamp with time zone, text)",
+    "public.aws_claimtitan_claim_link_record(uuid, bigint, uuid, text, timestamp with time zone, uuid)",
+    "public.aws_claimtitan_claim_link_mark_stale(uuid, bigint)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5",
+  "authorization_phrase": "CONNECT_CLAIMTITAN",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 202 creates two tables and five functions and replaces nothing (owner 2026-12-18/19: \"Can we start looking at claim titan integration and ChecksOps with what we have\", the design docs/CLAIMTITAN_INTEGRATION_DESIGN.md (PR 2589, decisions D1-D5 accepted), \"Start the migration PR\", and \"Yes if that makes the most sense\" to keeping the ClaimTitan token in AWS Secrets Manager like Procore's; step 2 of the design's delivery plan: where the API keeps each company's ClaimTitan connection state and which ClaimTitan claim goes with which ChecksOps claim). public.claimtitan_connections (tenant_id; ClaimTitan team_id and ct_user_id, bigint > 0; team_name 1-200 characters; ct_user_email 3-320 characters with an @; status active, needs_reconnect or disconnected; refresh_cursor, last_refresh_at, last_error_code (a-z, 0-9, _), last_error_at; notes_enabled false; connected_by, connected_at, disconnected_by, disconnected_at, created_at, updated_at; one row per tenant and team, unique index claimtitan_connections_tenant_team; a partial index of active connections) and public.claimtitan_claim_links (tenant_id; connection_id, a foreign key to claimtitan_connections(id); ct_claim_id bigint > 0; claim_id, a foreign key to public.claims(id) ON DELETE CASCADE; match_method created, matched_claim_number or manual, linked_by set exactly for manual; ct_updated_at, last_synced_at, stale; one-to-one within a connection: unique (connection_id, ct_claim_id) and (connection_id, claim_id); an index on (tenant_id, claim_id)). Both: RLS on (not forced), one SELECT policy TO authenticated in the form of aws/rls/sql/12_final_select_policies.sql (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)), no write policy, every non-owner grant revoked (default privileges included, as SQL 200) and SELECT granted to checksops and authenticated only. No ClaimTitan token, password or other credential is stored: the token is in AWS Secrets Manager, one secret per company. Five SECURITY DEFINER functions, plpgsql, VOLATILE, search_path public, row_security off, EXECUTE checksops and the owner (revoked from PUBLIC, anon, authenticated and service_role): aws_claimtitan_connection_save returning jsonb {connection, reconnected} and aws_claimtitan_connection_disconnect returning boolean (p_user_id must be auth.uid() and a member of the tenant by SQL 90's aws_can_write_tenant, else 42501 claimtitan_forbidden; inputs 22023 claimtitan_invalid; a reconnect reactivates the team's row and keeps its cursor and links); aws_claimtitan_connection_refresh_result returning the status (the refresh job: ok moves the cursor forward only, error records it, unauthorized sets needs_reconnect; a disconnected connection is not changed); aws_claimtitan_claim_link_record returning jsonb {link, created} (manual is a member's, the import's created and matched_claim_number take no user; the connection must be active, 55000 claimtitan_connection_not_active; the claim must be the tenant's by SQL 173's rule, else P0002 claimtitan_claim_not_found; the import never moves a link, 55000 claimtitan_link_conflict; a claim already linked to another ClaimTitan claim, 23505 claimtitan_link_claim_taken) and aws_claimtitan_claim_link_mark_stale returning boolean. The file refuses (55000) sql202_prerequisite_missing (claims, check_intake_items, tenant_users, the columns the functions read, aws_can_write_tenant(uuid), aws_can_access_tenant(uuid), aws_is_cross_tenant_reader(), auth.uid(), gen_random_uuid(), roles checksops and authenticated), sql202_definer_cannot_read (the applying login must own claims and check_intake_items without FORCE ROW LEVEL SECURITY, or be a superuser or BYPASSRLS; the engine's definer_can_write_relations) and sql202_unexpected_table (a table of either name with other columns); a table with these columns but another shape is refused by the engine (created_tables_absent_or_intended). The applying login owns the new tables and functions (created_tables_owned_by_login, functions_owned_by_login). No existing table, column, constraint, trigger, policy, grant or row changes (the claim_id foreign key adds only PostgreSQL's internal referential triggers on claims). The inspect reports the count claims_claim_number_unique (the single-column UNIQUE on claims.claim_number, the design's V1), which is not a precondition. Expected pre-state in both environments: both tables, their policies and the five functions absent (release sql202 v1: 79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e, releaseStateHash('sql202', {})). The API routes, the settings screen, the refresh job and the IAM permission for the per-company secrets are later, separate changes. No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql202-claimtitan-connections-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql202-claimtitan-connections",
+    "one_shot_migration": "sql202",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-202-apply.md",
+    "tests": [
+      "aws/tests/release-sql202-executor.test.mjs",
+      "aws/tests/release-sql202-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql202-claimtitan-connections-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 202: sql202-claimtitan-connections-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql202-claimtitan-connections); production-sql-one-shot.mjs --migration sql202. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two tables (columns, constraints, indexes, RLS, policy and grants), the two policies, and the five functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 202 yet. Expected: prerequisites_missing [], predecessors {} (none), claims and check_intake_items owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the tables claimtitan_connections and claimtitan_claim_links, their policies and the five functions absent, already_applied false; the count claims_claim_number_unique is recorded (expected 1, the design's V1; not a precondition). Expected release-engine fingerprint of that pre-state under sql202: 79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, counts, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a table, a policy or a function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5",
+    "note": "public.claimtitan_connections and public.claimtitan_claim_links as the file creates them (columns, CHECKs, the two foreign keys, the unique and plain indexes), RLS on and not forced, one SELECT policy each, SELECT only for checksops and authenticated, owned by the applying login; aws_claimtitan_connection_save(uuid, bigint, text, bigint, text, uuid) RETURNS jsonb, aws_claimtitan_connection_disconnect(uuid, uuid, uuid) RETURNS boolean, aws_claimtitan_connection_refresh_result(uuid, text, timestamp with time zone, text) RETURNS text, aws_claimtitan_claim_link_record(uuid, bigint, uuid, text, timestamp with time zone, uuid) RETURNS jsonb and aws_claimtitan_claim_link_mark_stale(uuid, bigint) RETURNS boolean, plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any other table, column, constraint, policy, RLS setting, grant on an existing table, trigger or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql202', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 202 (choice sql202-claimtitan-connections) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql202-claimtitan-connections-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
