@@ -1,7 +1,7 @@
 /**
  * ClaimTitan tenant IAM (ops/claimtitan-tenant-iam.md): each API role gets a new inline policy granting exactly
  * CreateSecret, DescribeSecret, GetSecretValue and PutSecretValue on exactly checksops/<env>/claimtitan-tenant/* in its
- * own environment. No delete, no other secret, no other environment. Applied in staging 2026-12-19; production not yet.
+ * own environment. No delete, no other secret, no other environment. Applied in staging and production 2026-12-19.
  * Static.
  */
 import assert from 'node:assert/strict';
@@ -59,14 +59,15 @@ for (const [env, role] of Object.entries(ROLES)) {
   });
 }
 
-test('the runbook and the design agree: four actions, no delete, staging first; staging applied, production not', () => {
+test('the runbook and the design agree: four actions, no delete, staging first; applied in both', () => {
   assert.match(DESIGN, /checksops\/<env>\/claimtitan-tenant\/\*`: create, describe, get, put; no\s+delete/);
   assert.match(RUNBOOK, /checksops\/<env>\/claimtitan-tenant\/<tenant_id>/);
   assert.match(RUNBOOK, /bash -euo pipefail -c/);
   assert.ok(RUNBOOK.indexOf('## Staging (first)') < RUNBOOK.indexOf('## Production (a separate owner step, after staging)'));
-  assert.match(RUNBOOK, /\*\*Status:\*\* applied in staging \(2026-12-19\); production not applied\./);
-  // The staging apply is recorded with its CloudTrail event, after the staging block and before the production block's record.
+  assert.match(RUNBOOK, /\*\*Status:\*\* applied in staging and production \(2026-12-19\)\./);
+  // Each apply is recorded with its CloudTrail event, after both blocks, staging before production.
   assert.ok(RUNBOOK.includes('event `9f2c9e73-5627-4fc6-a222-3e82e4f657a1`'));
   assert.ok(RUNBOOK.indexOf('**Applied in staging (2026-12-19)') > RUNBOOK.indexOf('## Production (a separate owner step, after staging)'));
-  assert.ok(!RUNBOOK.includes('**Applied in production'));
+  assert.ok(RUNBOOK.includes('event `93f29d2a-6925-4b94-a72d-565ba2ae8d24`'));
+  assert.ok(RUNBOOK.indexOf('**Applied in production (2026-12-19)') > RUNBOOK.indexOf('**Applied in staging (2026-12-19)'));
 });
