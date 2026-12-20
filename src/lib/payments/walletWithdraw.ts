@@ -221,12 +221,12 @@ export const WITHDRAW_ERROR_MESSAGES: Record<string, string> = {
   production_execution_blocked: "Transfers to your bank are not available yet. Nothing was sent.",
   // Wallet state.
   wallet_not_ready: "Your balance account is not ready yet. Nothing was sent.",
-  wallet_mismatch: "Our payment service did not return your ChecksOps balance account. Nothing was sent.",
+  wallet_mismatch: "Our payment service did not return your ChecksOps Wallet account. Nothing was sent.",
   // Idempotency and the provider's outcome.
   idempotency_key_reused: "That request was already used for a different payment.",
   provider_transfer_refused: "Moov declined this transfer to your bank. Nothing was sent.",
   provider_outcome_unknown:
-    "We could not confirm whether the transfer to your bank went through. It will not be retried automatically; check Recent Wallet Activity before trying again.",
+    "We could not confirm whether the transfer to your bank went through. It will not be retried automatically; check Recent ChecksOps Wallet Activity before trying again.",
   withdrawal_failed: "This transfer to your bank did not go through. Nothing was sent.",
   wallet_withdraw_failed: "The transfer to your bank could not be started. Nothing was sent.",
   // Access.

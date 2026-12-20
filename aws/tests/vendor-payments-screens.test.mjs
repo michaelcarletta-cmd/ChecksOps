@@ -95,7 +95,7 @@ test('Vendors card: in Settings → Bank Account/Stakeholders after the stakehol
   // Title, the explanation that it creates no partnership and shares nothing, list fields, remove.
   assert.match(card, /title="Vendors"/);
   assert.match(VENDOR_NO_PARTNERSHIP_NOTE, /creates no partnership and shares nothing/);
-  assert.match(VENDOR_NO_PARTNERSHIP_NOTE, /only lets you pay the vendor's ChecksOps balance/);
+  assert.match(VENDOR_NO_PARTNERSHIP_NOTE, /only lets you pay the vendor's ChecksOps Wallet/);
   assert.match(card, /\{VENDOR_NO_PARTNERSHIP_NOTE\}/);
   assert.match(card, /vendorPayeeName\(p\)/);
   assert.match(card, /p\.partner_code_used/);
@@ -158,7 +158,7 @@ test('errors: every vendor code has a plain message and the server message wins'
   for (const code of ['vendor_not_payee', 'vendor_setup_required', 'vendor_wallet_choice_required', 'recipient_is_sender', 'totp_required']) {
     assert.ok(VENDOR_SEND_ERROR_MESSAGES[code], code);
   }
-  assert.match(VENDOR_SEND_ERROR_MESSAGES.vendor_setup_required, /has not set up its ChecksOps balance/);
+  assert.match(VENDOR_SEND_ERROR_MESSAGES.vendor_setup_required, /has not set up its ChecksOps Wallet/);
   assert.equal(sendErrorMessage('vendor_setup_required', 'Server says so', 'x'), 'Server says so');
   assert.equal(sendErrorMessage('vendor_setup_required', 'vendor_setup_required', 'x'), VENDOR_SEND_ERROR_MESSAGES.vendor_setup_required);
   assert.equal(sendErrorMessage('vendor_setup_required', null, 'x'), VENDOR_SEND_ERROR_MESSAGES.vendor_setup_required);
@@ -178,12 +178,12 @@ test('errors: every vendor code has a plain message and the server message wins'
 test('wallet only: no bank fallback wording for a vendor, and no external record for a vendor', () => {
   const vendorText = [lib, card].join("\n").replaceAll("Bank Account/Payees", "the settings tab");
   assert.doesNotMatch(vendorText, /fall back|fallback to (the )?bank|bank account|ACH|linked bank/i);
-  assert.match(lib, /export const VENDOR_WALLET_ONLY_NOTE = "Vendors are paid to their ChecksOps balance only\.";/);
+  assert.match(lib, /export const VENDOR_WALLET_ONLY_NOTE = "Vendors are paid to their ChecksOps Wallet only\.";/);
   const picker = funds.slice(funds.indexOf('data-testid="funds-tab-vendor-picker"'), funds.indexOf('{partnersNeedingSetup.length > 0'));
   assert.ok(picker.length > 0);
   assert.doesNotMatch(picker.replaceAll("Bank Account/Payees", "the settings tab"), /bank|ACH|fall back/i);
   assert.match(picker, /The normal send fee applies\./);
-  assert.match(funds, /if \(acct\?\.vendor_tenant_id\) \{\s*throw new Error\(`\$\{acct\.nickname\} is a vendor and is paid to its ChecksOps balance only\./);
+  assert.match(funds, /if \(acct\?\.vendor_tenant_id\) \{\s*throw new Error\(`\$\{acct\.nickname\} is a vendor and is paid to its ChecksOps Wallet only\./);
   assert.match(sends, /\| \{ kind: "vendor"; vendor_tenant_id: string; amount_cents: number \};/);
 });
 
@@ -285,9 +285,9 @@ test('payroll history: a vendor run (SQL 165 vendor_tenant_id, no stakeholder) s
   const named = await withVendorNames(client, [vendorRun, stakeholderRun]);
   assert.deepEqual(lookups, [['tenants_public', 'id', ['v1']]]);
   assert.equal(named[0].vendor_name, 'Acme Supply');
-  assert.deepEqual(payrollPayeeLines(named[0]), { name: 'Acme Supply', detail: 'Vendor · ChecksOps balance' });
+  assert.deepEqual(payrollPayeeLines(named[0]), { name: 'Acme Supply', detail: 'Vendor · ChecksOps Wallet' });
   assert.deepEqual(payrollPayeeLines(named[1]), { name: 'Pat', detail: 'Pat Co' });
-  assert.deepEqual(payrollPayeeLines(vendorRun), { name: 'Vendor', detail: 'Vendor · ChecksOps balance' });
+  assert.deepEqual(payrollPayeeLines(vendorRun), { name: 'Vendor', detail: 'Vendor · ChecksOps Wallet' });
   const ledger = payrollLedgerRows(named);
   assert.equal(ledger[0].recipient_name, 'Acme Supply');
   assert.equal(ledger[0].recipient_type, 'vendor');

@@ -109,7 +109,7 @@ export default function VendorOpsLogin() {
           <div className="mx-auto"><CheckOpsLogo className="h-16 md:h-20" /></div>
           <CardTitle className="text-xl md:text-2xl">Vendor Portal</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Wallet, payments and financials for your organization.{stagingSite ? " AWS staging." : ""}
+            ChecksOps Wallet, payments and financials for your organization.{stagingSite ? " AWS staging." : ""}
           </p>
         </CardHeader>
         <CardContent className="pt-2 space-y-4">

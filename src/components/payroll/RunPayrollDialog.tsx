@@ -209,7 +209,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
           <DialogDescription>
             {step === "form"
               ? SHOW_VENDOR_PAYMENTS
-                ? "Send a payment to any verified payee, or to one of your vendors' ChecksOps balance — not tied to a specific claim check."
+                ? "Send a payment to any verified payee, or to one of your vendors' ChecksOps Wallet — not tied to a specific claim check."
                 : "Send a bank transfer to any verified payee — not tied to a specific claim check."
               : "Review the details below. This will move funds immediately."}
           </DialogDescription>
@@ -223,7 +223,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
                 <div role="radiogroup" aria-label="Pay a" className="grid grid-cols-2 gap-2" data-testid="payroll-payee-kind">
                   {([
                     { choice: "stakeholder" as PayeeKind, label: "Payee", hint: "Bank transfer to their bank" },
-                    { choice: "vendor" as PayeeKind, label: "Vendor", hint: "ChecksOps balance" },
+                    { choice: "vendor" as PayeeKind, label: "Vendor", hint: "ChecksOps Wallet" },
                   ]).map(({ choice, label, hint }) => {
                     const checked = payeeKind === choice;
                     return (
@@ -255,7 +255,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectLabel className="text-xs">Vendors (ChecksOps balance)</SelectLabel>
+                      <SelectLabel className="text-xs">Vendors (ChecksOps Wallet)</SelectLabel>
                       {vendorPayees.map((v) => (
                         <SelectItem key={v.vendor_tenant_id} value={vendorRecipientKey(v.vendor_tenant_id)} disabled={!v.vendor_active}>
                           {vendorPayeeName(v)}
@@ -379,7 +379,7 @@ export function RunPayrollDialog({ open, onOpenChange, onDone }: Props) {
           <div className="space-y-3">
             <div className="rounded-md border border-border p-3 space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Payee</span><span className="font-medium">{payeeName}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Account</span><span>{selectedVendor ? "Vendor · ChecksOps balance" : (selected?.custname ?? "—")}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Account</span><span>{selectedVendor ? "Vendor · ChecksOps Wallet" : (selected?.custname ?? "—")}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-medium">${amount.toFixed(2)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Speed</span><span>{SPEED_LABELS[speed]} (fee ${fee.toFixed(2)})</span></div>
               <div className="flex justify-between border-t border-border pt-2"><span>Total debit</span><span className="font-semibold">${total.toFixed(2)}</span></div>

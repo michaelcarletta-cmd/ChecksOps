@@ -299,7 +299,7 @@ export function TotpManagerCard() {
         </CardTitle>
         <CardDescription>
           An authenticator app code is required before approving deposits, sending payments,
-          adding money to your ChecksOps balance or changing bank details — no matter how you signed in.
+          adding money to your ChecksOps Wallet or changing bank details — no matter how you signed in.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

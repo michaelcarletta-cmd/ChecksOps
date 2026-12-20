@@ -43,7 +43,7 @@ test('flag: SHOW_WALLET_WITHDRAW is true and not read from the environment', () 
 });
 
 test('placement: the button sits in Wallet & Treasury next to Add funds and Manage sweeps, behind its flag', () => {
-  const card = page.indexOf('title="Wallet & Treasury"');
+  const card = page.indexOf('title="ChecksOps Wallet & Treasury"');
   const nextCard = page.indexOf('title="Automatic Funding"');
   assert.ok(card > 0 && nextCard > card);
   const sweeps = page.indexOf('Manage sweeps', card);
@@ -278,7 +278,7 @@ test('after a transfer: balance and transfer list refresh; the movement reads "T
   assert.equal(row.isWalletSource, true);
   assert.equal(row.isWalletDestination, false);
   assert.equal(row.kind, 'pending_out');
-  assert.equal(row.from_label, 'Acme Wallet');
+  assert.equal(row.from_label, 'Acme ChecksOps Wallet');
   assert.equal(row.to_label, 'FIRST ••••1234');
   assert.equal(summary.pendingOutCents, 2500);
   // Sweeps keep their own label.

@@ -93,7 +93,7 @@ test('labels and CSV: "Partner (ChecksOps)", no bank account shown as missing, n
   const rows = aggregateRecipientRows({ partnerPayments: [{ partner_tenant_id: 'P1', partner_name: 'Freedom Roofing', at: '2026-01-05T12:00:00Z', amount: 650 }], year: 2026 });
   const csv = buildPaymentReportingCsv({ year: 2026, recipients: rows, monthlyTotals: rows[0].monthly, totalPaid: 650 });
   const line = csv.split('\n')[1];
-  assert.match(line, /^"Freedom Roofing","Partner · ChecksOps balance","Partner \(ChecksOps\)","Missing: no bank account \(ChecksOps balance\)",/);
+  assert.match(line, /^"Freedom Roofing","Partner · ChecksOps Wallet","Partner \(ChecksOps\)","Missing: no bank account \(ChecksOps Wallet\)",/);
   assert.match(line, /"650\.00","1","YES"$/);
   assert.equal(csvContainsTin(csv), false);
 });
