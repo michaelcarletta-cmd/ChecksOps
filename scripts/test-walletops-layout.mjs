@@ -23,7 +23,7 @@ const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
 test("Recent Wallet Activity sits in the main grid as a large box", () => {
-  const activity = page.indexOf('title="Recent Wallet Activity"');
+  const activity = page.indexOf('title="Recent ChecksOps Wallet Activity"');
   assert.ok(activity > 0);
   assert.match(page, /lg:col-span-2/);
   // The Running Balance card was removed at the owner's request (#1352); activity is the last section.
@@ -64,7 +64,7 @@ test("Pending In/Out are wallet-relative, not every tenant transfer", () => {
 
 test("Billing activity remains visible even when the bank leg is not Pending Out", () => {
   assert.match(page, /ChecksOps Billing/);
-  assert.match(page, /Funding: Wallet/);
+  assert.match(page, /Funding: ChecksOps Wallet/);
   assert.match(hooks, /tenant_maintenance_payments/);
 });
 
@@ -95,12 +95,12 @@ test("Item #4 Funding & Billing remains; the Pending in / Pending out cards are 
   assert.match(page, /Funding & Billing/);
   assert.doesNotMatch(page, /Pending in/);
   assert.doesNotMatch(page, /Pending out/);
-  assert.match(page, /Recent Wallet Activity/);
+  assert.match(page, /Recent ChecksOps Wallet Activity/);
   assert.match(page, /Available operating balance/);
 });
 
 test("Automatic payouts are explained and listed in activity", () => {
-  assert.match(page, /leftover wallet money is sent to your bank every day/);
+  assert.match(page, /leftover money in your ChecksOps Wallet is sent to your bank every day/);
   assert.match(page, /summarizeSweepActivity/);
   assert.match(page, /Automatic payout/);
 });
