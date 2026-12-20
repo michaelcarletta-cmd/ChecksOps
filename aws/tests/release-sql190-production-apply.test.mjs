@@ -233,7 +233,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-09
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql190-check-access-non-partner-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql190-production-apply"\]/);
-  assert.match(rows, /sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203\)/);
+  assert.match(rows, /sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql190-executor.test.mjs', 'aws/tests/release-sql190-production-apply.test.mjs', 'aws/tests/sql190-check-access-non-partner-pg.test.mjs']) {
@@ -299,7 +299,7 @@ test('order: no predecessor, nothing superseded; before SQL 189, which names the
   assert.match(runbook, /\*\*Production inspect \(2026-12-09\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql190` \|/);
-  assert.match(oneShot, /`sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`\) \|/);
+  assert.match(oneShot, /`sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`, `sql204`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql190-check-access-non-partner-production-apply\.mjs --inspect/);
 });
 

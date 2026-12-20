@@ -15128,6 +15128,154 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.payment_provider_accounts"
     ]
   },
+  // SQL 204: ClaimTitan Phase B, check updates as notes on the ClaimTitan claim (owner 2026-12-20: "Start phase B", the
+  // design docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md with B1-B6 accepted, then "Start the migration PR"). SQL 187's shape
+  // for the outbox and its check trigger, SQL 202's for the table and the member function: one new table
+  // claimtitan_note_outbox (RLS on, one tenant SELECT policy, SELECT only for checksops and authenticated, no token or note
+  // text column), one new AFTER INSERT OR UPDATE OF status, check_stage, claim_id trigger on check_intake_items (its
+  // function owner-only; it never fails the change it watches), and three checksops-only SECURITY DEFINER functions (the
+  // member switch, the sender's claim and finish). No predecessor: SQL 202's tables are prerequisites, and no earlier
+  // release file is replaced, so SQL 204 supersedes nothing. altered_relations: check_intake_items (the new trigger).
+  // definer_writes: the three relations the file's sql204_definer_cannot_read check names.
+  sql204: {
+    "key": "sql204",
+    "label": "SQL 204",
+    "choice": "sql204-claimtitan-note-outbox",
+    "production_pin_rel": "ops/deployment-guard/sql204-claimtitan-note-outbox-production-apply.json",
+    "script": "sql204-claimtitan-note-outbox-production-apply",
+    "prerequisites": [
+      "public.check_intake_items",
+      "public.claimtitan_connections",
+      "public.claimtitan_claim_links",
+      "public.aws_can_write_tenant(uuid)",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "auth.uid()",
+      "gen_random_uuid()",
+      "pg_current_xact_id()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_intake_items.amount",
+      "column public.check_intake_items.carrier_name",
+      "column public.check_intake_items.check_number",
+      "column public.check_intake_items.check_stage",
+      "column public.check_intake_items.claim_id",
+      "column public.check_intake_items.id",
+      "column public.check_intake_items.issue_date",
+      "column public.check_intake_items.status",
+      "column public.check_intake_items.tenant_id",
+      "column public.claimtitan_claim_links.claim_id",
+      "column public.claimtitan_claim_links.connection_id",
+      "column public.claimtitan_claim_links.ct_claim_id",
+      "column public.claimtitan_claim_links.id",
+      "column public.claimtitan_claim_links.stale",
+      "column public.claimtitan_claim_links.tenant_id",
+      "column public.claimtitan_connections.id",
+      "column public.claimtitan_connections.notes_enabled",
+      "column public.claimtitan_connections.status",
+      "column public.claimtitan_connections.team_id",
+      "column public.claimtitan_connections.tenant_id",
+      "column public.claimtitan_connections.updated_at"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_on_check_change()",
+        "acl": ["owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_notes_claim(integer)",
+        "result": "TABLE(note_id uuid, tenant_id uuid, connection_id uuid, team_id bigint, ct_claim_id bigint, check_id uuid, milestone text, attempt integer, queued_at timestamp with time zone, carrier_name text, check_number text, amount numeric, issue_date date)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.claimtitan_note_outbox",
+        "name": "aws_select_claimtitan_note_outbox",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.claimtitan_note_outbox",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["connection_id", "uuid", true, null],
+          ["link_id", "uuid", true, null],
+          ["ct_claim_id", "bigint", true, null],
+          ["check_id", "uuid", true, null],
+          ["milestone", "text", true, null],
+          ["dedupe_key", "text", true, null],
+          ["status", "text", true, "'pending'::text"],
+          ["attempts", "integer", true, "0"],
+          ["next_attempt_at", "timestamp with time zone", true, "now()"],
+          ["claimed_at", "timestamp with time zone", false, null],
+          ["sent_at", "timestamp with time zone", false, null],
+          ["finished_at", "timestamp with time zone", false, null],
+          ["last_status_code", "integer", false, null],
+          ["last_error", "text", false, null],
+          ["ct_note_id", "bigint", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["claimtitan_note_outbox_attempts", "CHECK (((attempts >= 0) AND (attempts <= 4)))"],
+          ["claimtitan_note_outbox_check_id_fkey", "FOREIGN KEY (check_id) REFERENCES public.check_intake_items(id) ON DELETE CASCADE"],
+          ["claimtitan_note_outbox_connection_id_fkey", "FOREIGN KEY (connection_id) REFERENCES public.claimtitan_connections(id)"],
+          ["claimtitan_note_outbox_ct_claim", "CHECK ((ct_claim_id > 0))"],
+          ["claimtitan_note_outbox_dedupe_key", "CHECK (((length(dedupe_key) >= 1) AND (length(dedupe_key) <= 200)))"],
+          ["claimtitan_note_outbox_error", "CHECK (((last_error IS NULL) OR ((length(last_error) >= 1) AND (length(last_error) <= 500))))"],
+          ["claimtitan_note_outbox_link_id_fkey", "FOREIGN KEY (link_id) REFERENCES public.claimtitan_claim_links(id) ON DELETE CASCADE"],
+          ["claimtitan_note_outbox_milestone", "CHECK ((milestone = ANY (ARRAY['received'::text, 'signatures_requested'::text, 'approved_for_deposit'::text, 'branch_deposit_required'::text, 'loss_draft'::text, 'reissue_requested'::text, 'voided'::text, 'deposited'::text, 'funds_released'::text])))"],
+          ["claimtitan_note_outbox_note_id", "CHECK (((ct_note_id IS NULL) OR (ct_note_id > 0)))"],
+          ["claimtitan_note_outbox_pkey", "PRIMARY KEY (id)"],
+          ["claimtitan_note_outbox_status", "CHECK ((status = ANY (ARRAY['pending'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'switched_off'::text, 'stale_link'::text])))"],
+          ["claimtitan_note_outbox_status_code", "CHECK (((last_status_code IS NULL) OR ((last_status_code >= 100) AND (last_status_code <= 599))))"]
+        ],
+        "indexes": [
+          ["claimtitan_note_outbox_connection_idx", "CREATE INDEX claimtitan_note_outbox_connection_idx ON public.claimtitan_note_outbox USING btree (connection_id, created_at)"],
+          ["claimtitan_note_outbox_dedupe", "CREATE UNIQUE INDEX claimtitan_note_outbox_dedupe ON public.claimtitan_note_outbox USING btree (dedupe_key)"],
+          ["claimtitan_note_outbox_due_idx", "CREATE INDEX claimtitan_note_outbox_due_idx ON public.claimtitan_note_outbox USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['pending'::text, 'sending'::text]))"],
+          ["claimtitan_note_outbox_pkey", "CREATE UNIQUE INDEX claimtitan_note_outbox_pkey ON public.claimtitan_note_outbox USING btree (id)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "triggers": [
+      {
+        "table": "public.check_intake_items",
+        "name": "aws_claimtitan_note_check_change",
+        "def": "CREATE TRIGGER aws_claimtitan_note_check_change AFTER INSERT OR UPDATE OF status, check_stage, claim_id ON public.check_intake_items FOR EACH ROW EXECUTE FUNCTION public.aws_claimtitan_on_check_change()"
+      }
+    ],
+    "definer_writes": [
+      "public.check_intake_items",
+      "public.claimtitan_connections",
+      "public.claimtitan_claim_links"
+    ],
+    "altered_relations": [
+      "public.check_intake_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
