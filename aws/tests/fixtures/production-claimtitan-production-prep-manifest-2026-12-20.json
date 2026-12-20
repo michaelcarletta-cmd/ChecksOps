@@ -1,0 +1,20 @@
+{
+  "workstream_id": "claimtitan-production-prep",
+  "authorization": "Pending owner review (2026-12-20). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "ClaimTitan production-prep fix (owner 2026-12-20, planning only; owner \"Yes\" to \"Should I open the fix PR so ClaimTitan treats production-prep as production?\"). The ClaimTitan connection API plan's ADD claimtitan.mjs moves on from 7077264f (aws/tests/fixtures/production-claimtitan-connection-api-manifest-2026-12-19.json) to e2be6e80: claimTitanConfig reads CHECKSOPS_ENV production-prep as production, as every other module of this API does, so the production API (checksops-production-prep-api, whose CHECKSOPS_ENV is production-prep, read 2026-12-20) uses ClaimTitan's API and the checksops/production/claimtitan-tenant/ secrets the production ClaimTitanTenantSecrets grant allows; before it, the route answered 503 not_configured there. Found by the read-only production rebuild inspect 50557117764 (main 016e28bc2), which read the ClaimTitan bytes unlisted and nothing else, before any production change. The row stays an ADD: claimtitan.mjs is not live in production. Staging runs the earlier bytes (the thirty-ninth staging rebuild, apply 50534864451); staging's CHECKSOPS_ENV is staging, which both bytes read the same way. No import, IAM, schedule, secret, configuration, SQL or release-lock change. No rebuild section lists the new bytes. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "claimtitan.mjs": {
+      "live_sha256": null,
+      "accepted_sha256": "e2be6e80023bcec62f28c8cc3892ffcbccb470f3f32a542e346380676c451563",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-claimtitan-connection-api-manifest-2026-12-19.json",
+      "previous_accepted_sha256": "7077264fbe51035dcd2fe00c2ae620e83a9e6f1499cf735ee2b76472f428b2e9",
+      "required_imports": [
+        "data.mjs",
+        "tenant-email-domain.mjs"
+      ]
+    }
+  }
+}

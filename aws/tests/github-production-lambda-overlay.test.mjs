@@ -55,12 +55,44 @@ const API = path.join(ROOT, 'aws/functions/api');
 const CLAIMTITAN_REL = 'aws/tests/fixtures/production-claimtitan-connection-api-manifest-2026-12-19.json';
 const CLAIMTITAN = JSON.parse(fs.readFileSync(path.join(ROOT, CLAIMTITAN_REL), 'utf8'));
 const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning only)';
+// ClaimTitan production-prep fix (2026-12-20, planning only, owner "Yes" to opening the fix PR): the claimtitan.mjs ADD moves
+// on from the ClaimTitan connection API plan's accepted bytes to main's, which read CHECKSOPS_ENV production-prep (the
+// production API's) as production. The row stays an ADD on the new manifest. Its own test is at the end. It is the newest
+// layer: ctPrepMain is a member's bytes before that fix (the bytes the ClaimTitan plan accepted, else main's), ctPrepPre
+// restates the plan as it stood before it (the row back on the ClaimTitan manifest and its bytes, the notes without its
+// sentence), and ctPrepMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the earlier ones.
+// claimTitanMain, claimTitanPre and claimTitanMainStandsIn apply it first, so every older read-back goes through it.
+const CT_PREP_REL = 'aws/tests/fixtures/production-claimtitan-production-prep-manifest-2026-12-20.json';
+const CT_PREP = JSON.parse(fs.readFileSync(path.join(ROOT, CT_PREP_REL), 'utf8'));
+const CT_PREP_NOTE = ' ClaimTitan production-prep fix (owner 2026-12-20, planning only)';
+const ctPrepMain = (member) => CT_PREP.members[member]?.previous_accepted_sha256 ?? sha(`aws/functions/api/${member}`);
+const ctPrepPre = (plan) => {
+  for (const [name, entry] of Object.entries(CT_PREP.members)) {
+    if (plan.members[name]?.manifest !== CT_PREP_REL) continue;
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name].accepted_sha256, entry.previous_accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.previous_accepted_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(CT_PREP_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const ctPrepMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(CT_PREP.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.previous_accepted_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 const claimTitanMain = (member) => {
   const entry = CLAIMTITAN.members[member];
   if (entry?.operation === 'replace') return entry.live_sha256;
-  return sha(`aws/functions/api/${member}`);
+  // (Main's bytes, read before the ClaimTitan production-prep fix, which came later.)
+  return ctPrepMain(member);
 };
-const claimTitanPre = (plan) => {
+const claimTitanPre = (plan0) => {
+  // (The ClaimTitan production-prep fix, which came later, is read back first.)
+  const plan = ctPrepPre(plan0);
   for (const [name, entry] of Object.entries(CLAIMTITAN.members)) {
     if (plan.members[name]?.manifest !== CLAIMTITAN_REL) continue;
     if (entry.operation === 'add') {
@@ -81,8 +113,9 @@ const CLAIMTITAN_ADD = Object.keys(CLAIMTITAN.members).find((m) => CLAIMTITAN.me
 /** The overlay workflow's member options as they stood before the ClaimTitan connection API plan (its ADD option gone). */
 const WORKFLOW_PRE_CLAIMTITAN = WORKFLOW.replace(`          - ${CLAIMTITAN_ADD}\n`, '');
 /** A replay of a plan before the ClaimTitan connection API plan: main's bytes stand in for the ones it moved on from. */
-const claimTitanMainStandsIn = (plan0) => {
-  const plan = structuredClone(plan0);
+const claimTitanMainStandsIn = (plan1) => {
+  // (The ClaimTitan production-prep fix, which came later, stands in first.)
+  const plan = ctPrepMainStandsIn(plan1);
   for (const [name, entry] of Object.entries(CLAIMTITAN.members)) {
     if (entry.operation !== 'replace') continue;
     const row = plan.members[name];
@@ -19011,7 +19044,9 @@ test('ClaimTitan connection API (2026-12-19, planning only): ADD claimtitan.mjs 
   const ROUTER = 'app-services.mjs';
   const manifest = CLAIMTITAN;
   const before = PLAN_PRE_CLAIMTITAN;
-  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  // The plan and main's bytes as they stood before the ClaimTitan production-prep fix (its own test is at the end).
+  const onMain = (name) => ctPrepMain(name);
+  const PLAN_AT = ctPrepPre(structuredClone(PLAN));
   assert.equal(manifest.workstream_id, 'claimtitan-connection-api');
   assert.equal(manifest.deploy_authorized, false);
   assert.match(manifest.authorization, /^Pending owner review \(2026-12-19\)\. Planning only/);
@@ -19029,20 +19064,20 @@ test('ClaimTitan connection API (2026-12-19, planning only): ADD claimtitan.mjs 
   const addImports = localImports(addSource, ADD);
   assert.deepEqual(addImports, ['data.mjs', 'tenant-email-domain.mjs']);
   assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: onMain(ADD), operation: 'add', required_imports: addImports });
-  for (const dep of addImports) assert.ok(PLAN.order.indexOf(dep) >= 0 && PLAN.order.indexOf(dep) < PLAN.order.indexOf(ADD), dep);
+  for (const dep of addImports) assert.ok(PLAN_AT.order.indexOf(dep) >= 0 && PLAN_AT.order.indexOf(dep) < PLAN_AT.order.indexOf(ADD), dep);
   assert.equal(before.members[ADD], undefined);
   // The REPLACE: main's bytes accepted, from the bytes production runs (the wallet top-up robot plan's accepted bytes, which the
   // twentieth production rebuild put live; the row still named that planning manifest).
   const entry = manifest.members[ROUTER];
   assert.deepEqual(entry, { live_sha256: WALLET_TOPUP.members[ROUTER].accepted_sha256, accepted_sha256: onMain(ROUTER), operation: 'replace', previous_manifest: WALLET_TOPUP_REL });
   assert.notEqual(entry.live_sha256, entry.accepted_sha256);
-  assert.deepEqual(before.members[ROUTER], { ...PLAN.members[ROUTER], accepted_sha256: entry.live_sha256, expected_live_sha256: WALLET_TOPUP.members[ROUTER].live_sha256, manifest: WALLET_TOPUP_REL });
+  assert.deepEqual(before.members[ROUTER], { ...PLAN_AT.members[ROUTER], accepted_sha256: entry.live_sha256, expected_live_sha256: WALLET_TOPUP.members[ROUTER].live_sha256, manifest: WALLET_TOPUP_REL });
   // The rows, the order, the workflow option and the notes.
-  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: CLAIMTITAN_REL });
-  assert.deepEqual(PLAN.members[ROUTER], { ...before.members[ROUTER], accepted_sha256: onMain(ROUTER), expected_live_sha256: entry.live_sha256, manifest: CLAIMTITAN_REL });
-  assert.equal(PLAN.members[ROUTER].sql_before, null);
-  assert.equal(PLAN.order.indexOf(ADD) + 1, PLAN.order.indexOf(ROUTER));
-  assert.deepEqual(PLAN.order.filter((name) => name !== ADD), before.order);
+  assert.deepEqual(PLAN_AT.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: CLAIMTITAN_REL });
+  assert.deepEqual(PLAN_AT.members[ROUTER], { ...before.members[ROUTER], accepted_sha256: onMain(ROUTER), expected_live_sha256: entry.live_sha256, manifest: CLAIMTITAN_REL });
+  assert.equal(PLAN_AT.members[ROUTER].sql_before, null);
+  assert.equal(PLAN_AT.order.indexOf(ADD) + 1, PLAN_AT.order.indexOf(ROUTER));
+  assert.deepEqual(PLAN_AT.order.filter((name) => name !== ADD), before.order);
   assert.ok(WORKFLOW.includes(`          - wallet-topup-settings.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
   assert.equal(WORKFLOW_PRE_CLAIMTITAN.length + `          - ${ADD}\n`.length, WORKFLOW.length);
   for (const name of [ADD, ROUTER]) {
@@ -19050,20 +19085,20 @@ test('ClaimTitan connection API (2026-12-19, planning only): ADD claimtitan.mjs 
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
   // SQL 202 is no hold and no prerequisite; nothing else in the plan moves; the notes gain one sentence.
-  assert.equal(Object.values(PLAN.members).some((row) => /\/202_/.test(row.sql_before ?? '')), false);
-  assert.equal(Object.keys(PLAN.sql_prerequisites).some((file) => /\/202_/.test(file)), false);
+  assert.equal(Object.values(PLAN_AT.members).some((row) => /\/202_/.test(row.sql_before ?? '')), false);
+  assert.equal(Object.keys(PLAN_AT.sql_prerequisites).some((file) => /\/202_/.test(file)), false);
   const others = structuredClone(before);
-  for (const name of [ADD, ROUTER]) others.members[name] = PLAN.members[name];
-  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLAN.members).sort());
-  for (const name of Object.keys(PLAN.members)) assert.deepEqual(others.members[name], PLAN.members[name], name);
-  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(CLAIMTITAN_NOTE));
-  assert.ok(PLAN.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
-  assert.ok(PLAN.notes.includes(`REPLACE ${ROUTER} ${entry.live_sha256.slice(0, 8)} -> ${onMain(ROUTER).slice(0, 8)}`));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${CLAIMTITAN_REL}. Nothing deployed.`));
+  for (const name of [ADD, ROUTER]) others.members[name] = PLAN_AT.members[name];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLAN_AT.members).sort());
+  for (const name of Object.keys(PLAN_AT.members)) assert.deepEqual(others.members[name], PLAN_AT.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, PLAN_AT.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN_AT.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN_AT.live_identity_at_plan);
+  assert.ok(PLAN_AT.notes.startsWith(before.notes));
+  assert.ok(PLAN_AT.notes.slice(before.notes.length).startsWith(CLAIMTITAN_NOTE));
+  assert.ok(PLAN_AT.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
+  assert.ok(PLAN_AT.notes.includes(`REPLACE ${ROUTER} ${entry.live_sha256.slice(0, 8)} -> ${onMain(ROUTER).slice(0, 8)}`));
+  assert.ok(PLAN_AT.notes.endsWith(`Manifest ${CLAIMTITAN_REL}. Nothing deployed.`));
   // The router imports the ADD statically and dispatches the route to it.
   const routerSource = fs.readFileSync(path.join(API, ROUTER), 'utf8');
   assert.ok(localImports(routerSource, ROUTER).includes(ADD));
@@ -19074,7 +19109,7 @@ test('ClaimTitan connection API (2026-12-19, planning only): ADD claimtitan.mjs 
   // reconciliation stop.
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: onMain(ADD) }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: sha(`aws/functions/api/${ADD}`) }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
   const ready = await run(inspect(ROUTER), { root: ROOT, inspectLive: liveFor(ROUTER, { sha256: entry.live_sha256 }) });
   assert.equal(ready.state, 'READY');
@@ -19102,5 +19137,53 @@ test('ClaimTitan connection API (2026-12-19, planning only): ADD claimtitan.mjs 
     const planned = await run(env(name), { ...deps, plan: PLAN });
     assert.equal(planned.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
+  }
+});
+
+test('ClaimTitan production-prep fix (2026-12-20, planning only): the claimtitan.mjs ADD accepts main\'s bytes, which read production-prep as production; nothing else moves', async () => {
+  const ADD = 'claimtitan.mjs';
+  const manifest = CT_PREP;
+  const onMain = sha(`aws/functions/api/${ADD}`);
+  assert.equal(manifest.workstream_id, 'claimtitan-production-prep');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-20\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['inspect 50557117764', 'CHECKSOPS_ENV is production-prep', '503 not_configured', 'The row stays an ADD',
+    'Staging runs the earlier bytes', 'No rebuild section lists the new bytes', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.deepEqual(Object.keys(manifest.members), [ADD]);
+  const entry = manifest.members[ADD];
+  // Main's bytes, moved on from the bytes the ClaimTitan plan accepted; the imports are the same.
+  assert.equal(entry.accepted_sha256, onMain);
+  assert.equal(entry.previous_manifest, CLAIMTITAN_REL);
+  assert.equal(entry.previous_accepted_sha256, CLAIMTITAN.members[ADD].accepted_sha256);
+  assert.notEqual(entry.previous_accepted_sha256, onMain);
+  assert.deepEqual({ ...entry, previous_manifest: undefined, previous_accepted_sha256: undefined, accepted_sha256: undefined },
+    { ...CLAIMTITAN.members[ADD], previous_manifest: undefined, previous_accepted_sha256: undefined, accepted_sha256: undefined });
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD), entry.required_imports);
+  // The code reads production-prep as production and nothing else new.
+  const source = fs.readFileSync(path.join(API, ADD), 'utf8');
+  assert.match(source, /key === 'production-prep' \? 'production' : key/);
+  // The row: the same ADD on the new manifest; the plan before it is the ClaimTitan plan; the notes gain one sentence.
+  const before = ctPrepPre(structuredClone(PLAN));
+  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: onMain, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_REL });
+  assert.deepEqual(before.members[ADD], { ...PLAN.members[ADD], accepted_sha256: entry.previous_accepted_sha256, manifest: CLAIMTITAN_REL });
+  for (const name of Object.keys(PLAN.members)) if (name !== ADD) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(CT_PREP_NOTE));
+  assert.ok(PLAN.notes.endsWith(`(${CT_PREP_REL}). Nothing else moves.`));
+  assert.equal(resolvePlannedMember(ADD, { root: ROOT, plan: PLAN }).ok, true);
+  // Inspect: READY while absent, ALREADY_ACCEPTED at main's bytes, the earlier bytes (never live in production) a collision.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: ADD };
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(ADD, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [entry.previous_accepted_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(ADD, { sha256: other }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION, other);
   }
 });
