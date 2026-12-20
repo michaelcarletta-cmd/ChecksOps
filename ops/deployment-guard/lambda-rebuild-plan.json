@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "claimtitan.mjs": {
           "live_sha256": "e2be6e80023bcec62f28c8cc3892ffcbccb470f3f32a542e346380676c451563",
@@ -42,6 +42,27 @@
           "candidate": 54
         },
         "notes": "Forty-second staging rebuild, for ClaimTitan check-update notes (Phase B design steps 3 and 4: #2658 \"ClaimTitan Phase B API: notes switch, claimtitan-sync job, note text (off by default, planning only)\", merge 82c0b9ec3, 8 of 8 checks green on 4ce1b153; #2659 \"ClaimTitan settings card: check-update notes switch and status lines (Phase B step 4)\", merge 8ed7f97e0, 8 of 8 checks green on 03de268b, website only). claimtitan.mjs gains the set_notes action and a notes summary in status (SQL 204, applied in staging and production); index.mjs routes the scheduler-direct job claimtitan-sync (rawPath /scheduled/claimtitan-sync, the scheduler's own invocation only) to claimtitan-sync.mjs, a new file loaded on demand, which is off unless AWS_CLAIMTITAN_SYNC_ENABLED is exactly 'true'. Owner, 2026-12-20: \"Yes\" to merging #2658 and #2659, then \"Yes\" to starting step 5 with the staging API rebuild's read-only check and \"Yes\" to opening this plan PR. Inspect 50656194341 on main 8ed7f97e0: BLOCKED with 3 problems, SOURCE_RECONCILIATION_REQUIRED unlisted_change claimtitan.mjs e2be6e80... -> 55b465fe..., unlisted_change index.mjs cae01f95... -> 842b8f85..., unlisted_add claimtitan-sync.mjs 1ccb2914...; no DEPLOYMENT_COLLISION; every other source file among the 236 same, nothing removed, no dependency change (54 live, 54 candidate). The live package is exactly what the forty-first apply (run 50632985471) left: live_code_sha256 R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc= and RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e are the forty-first apply's code_sha256_after and revision_id_after, so not drift. The forty-first section moves to history[40] unchanged. Manifests aws/tests/fixtures/production-claimtitan-notes-manifest-2026-12-20.json (claimtitan.mjs) and aws/tests/fixtures/claimtitan-notes-route-manifest-2026-12-20.json (index.mjs); no SQL, IAM, secret, configuration, schedule or flag change: AWS_CLAIMTITAN_SYNC_ENABLED is set nowhere and no schedule exists for the job. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner has not given for this rebuild yet. The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
+      },
+      "applied": {
+        "run_id": "50658634192",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50658634192",
+        "main_commit": "9f912fa4296b8873b2b5b9f3942b0b3730df49e5",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc=",
+        "revision_id_before": "457dccda-9507-44e6-9e1f-8646ef668a4e",
+        "code_sha256_after": "97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI=",
+        "revision_id_after": "f89e19ff-512e-4d82-8e29-b3fdaa2ecab2",
+        "candidate_zip_sha256": "f7b6968ba2befc6a8d0077555ca5e7c906e8b4c8d4efac1fbe49460458ce4532",
+        "applied_at": "2026-12-20T17:46:17.041Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health"
+        ],
+        "smoke_failed": [
+          "/db-readonly-validate"
+        ],
+        "notes": "Forty-second staging rebuild (ClaimTitan check-update notes: claimtitan.mjs changed e2be6e80... -> 55b465fe..., index.mjs changed cae01f95... -> 842b8f85..., claimtitan-sync.mjs added 1ccb2914... (#2658, #2659); nothing removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild) from main 9f912fa42 (the merged plan #2660, 8 of 8 checks green on 9579472e), with expected_live_code_sha256 R1blRjOe... (inspect 50656194341). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50658634192 (job 156316217001): 24 steps, 21 success, 2 skipped (post steps), 1 failure: the public staging smoke. The job's own inspect step read READY (2 changed, 1 added, 0 removed, 236 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 R1blRjOe..., RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, 6814 live members, candidate f7b6968b..., 6815 candidate members) and took the lease of workstream github-staging-rebuild-50658634192 (acquired 2026-12-20T17:46:14.971Z). The receipt-gated writer consumed the receipt (MAC ced914504e690bbf269955891dc45fdbbf287ba9bc6c76e977e436c06995637c); its immediately_before fingerprint read R1blRjOe... (RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e), the same as its before fingerprint; its update returned CodeSha256 97aWi6K+... with RevisionId 4cf213ab-3319-4f30-883e-b4fa488c18a8 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read 97aWi6K+... with RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 97aWi6K+... (the base64 of the candidate ZIP's sha256 f7b6968b...), RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2, 6815 members. The run's public staging smoke answered 200 ok for /health and /db-health and 503 unhealthy for /db-readonly-validate, so the run concluded failure after the package was live and verified: smoke lists the two that passed and smoke_failed the one that did not. The validator bytes (db-readonly-validate.mjs 3d85465f, not changed by this rebuild) expect 200 public triggers and SQL 204, applied to staging 2026-12-20 (run 50633411233) after the forty-first apply's smoke had passed, adds a 201st; that cause is inferred, not observed (the smoke withholds the body). The validator fix is #2661 (merge 62905196), which a later staging section lists. Every value from the run is copied from the run log and checked by script. Not verified by this record: /db-readonly-validate answering 200 on these bytes, any end-to-end note sent to ClaimTitan (AWS_CLAIMTITAN_SYNC_ENABLED is set nowhere and no schedule exists for the job), and the staging SPA, which was not updated by this run. Production does not have these bytes."
       },
       "history": [
         {

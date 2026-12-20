@@ -3903,13 +3903,36 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-test('the staging plan section accepts inspect run 50656194341: the ClaimTitan check-update notes rebuild (2 changed, 1 added, 0 removed, no dependency change)', () => {
+test('the staging plan section accepts inspect run 50656194341 and records apply 50658634192: the ClaimTitan check-update notes rebuild (2 changed, 1 added, 0 removed, no dependency change), its validator smoke 503', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
   const fortyFirst = staging.history[40];
-  // Accepted, not applied: the apply needs the owner's phrase for this rebuild.
-  assert.equal(staging.status, 'accepted');
-  assert.equal(staging.applied, undefined);
+  // Applied 2026-12-20 (run 50658634192, job 156316217001) with the phrase "DEPLOY FULL API PACKAGE TO STAGING". The package
+  // is live and verified; the run's smoke failed on /db-readonly-validate (503), which the record keeps apart from the two
+  // that passed.
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '50658634192');
+  assert.equal(staging.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50658634192');
+  assert.equal(staging.applied.main_commit, '9f912fa4296b8873b2b5b9f3942b0b3730df49e5');
+  assert.equal(staging.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO STAGING');
+  assert.equal(staging.applied.code_sha256_before, staging.inspect.live_code_sha256);
+  assert.equal(staging.applied.revision_id_before, staging.inspect.live_revision_id);
+  assert.equal(staging.applied.candidate_zip_sha256, staging.inspect.candidate_zip_sha256);
+  assert.equal(staging.applied.code_sha256_after, '97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (4cf213ab...).
+  assert.equal(staging.applied.revision_id_after, 'f89e19ff-512e-4d82-8e29-b3fdaa2ecab2');
+  assert.equal(staging.applied.applied_at, '2026-12-20T17:46:17.041Z');
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.deepEqual(staging.applied.smoke, ['/health', '/db-health']);
+  assert.deepEqual(staging.applied.smoke_failed, ['/db-readonly-validate']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: the live package is the candidate ZIP.
+  assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), staging.applied.candidate_zip_sha256);
+  for (const evidence of ['#2658', '#2659', '#2660', '#2661', '9f912fa42', '9579472e', '156316217001', '21 success', 'github-staging-rebuild-50658634192',
+    'ced914504e690bbf269955891dc45fdbbf287ba9bc6c76e977e436c06995637c', '4cf213ab-3319-4f30-883e-b4fa488c18a8',
+    '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '503 unhealthy for /db-readonly-validate', 'inferred, not observed',
+    'run 50633411233', 'Production does not have these bytes']) {
+    assert.ok(staging.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(staging.history.length, 41);
   assert.equal(fortyFirst.inspect.run_id, '50629870113');
   assert.equal(fortyFirst.applied.run_id, '50632985471');
