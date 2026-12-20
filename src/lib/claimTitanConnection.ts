@@ -8,6 +8,10 @@
  * picks one. Then the member previews ClaimTitan's open claims against the company's claims and links
  * the exact claim-number matches (or one claim by hand). Nothing creates a claim yet.
  *
+ * Phase B (docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md §3, step 4): a member can turn on check-update notes, which
+ * ChecksOps writes on the linked ClaimTitan claims as the connected ClaimTitan user. The card shows the switch and
+ * the notes summary the status reply carries (null where the server has no notes yet).
+ *
  * Pure helpers only (no React, no network), so aws/tests can import this file directly. The server
  * is the authority for every rule here.
  */
@@ -34,11 +38,23 @@ export type ClaimTitanConnection = {
   last_error_at: string | null;
 };
 
+export type ClaimTitanNoteFailure = { at: string | null; statusCode: number | null; message: string };
+
+/** Phase B's notes summary: the switch, notes sent in the last 7 days, the last sent time and the last failure. */
+export type ClaimTitanNotes = {
+  enabled: boolean;
+  sent7d: number;
+  lastSentAt: string | null;
+  lastFailure: ClaimTitanNoteFailure | null;
+};
+
 export type ClaimTitanStatus = {
   available: boolean;
   connected: boolean;
   connection: ClaimTitanConnection | null;
   links: { linked: number; stale: number };
+  /** Null where the server has no notes (SQL 204 not applied there), and then the card shows no switch. */
+  notes: ClaimTitanNotes | null;
 };
 
 export type ClaimTitanTeam = { id: number; name: string };
@@ -123,6 +139,7 @@ const MESSAGES: Record<string, string> = {
   claim_already_linked: "That claim is already linked to a different ClaimTitan claim.",
   claimtitan_not_ready: "The ClaimTitan connection is not ready yet. Nothing was changed.",
   missing_tenant: "Your company isn't loaded yet. Try again in a moment.",
+  invalid_notes_switch: "Say whether check-update notes should be on or off.",
 };
 
 /** A short, plain message for a refusal; the fallback when the code is not one of ours. */
@@ -165,6 +182,26 @@ export const claimTitanConnectionFrom = (value: unknown): ClaimTitanConnection |
   };
 };
 
+const noteFailureFrom = (value: unknown): ClaimTitanNoteFailure | null => {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  const message = str(v.message);
+  if (!message) return null;
+  const code = typeof v.status_code === "number" && Number.isInteger(v.status_code) ? v.status_code : null;
+  return { at: str(v.at), statusCode: code, message };
+};
+
+export const claimTitanNotesFrom = (value: unknown): ClaimTitanNotes | null => {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  return {
+    enabled: v.enabled === true,
+    sent7d: count(v.sent_7d),
+    lastSentAt: str(v.last_sent_at),
+    lastFailure: noteFailureFrom(v.last_failure),
+  };
+};
+
 export const claimTitanStatusFrom = (reply: ClaimTitanReply | null): ClaimTitanStatus => {
   const links = reply?.links && typeof reply.links === "object" ? (reply.links as Record<string, unknown>) : {};
   return {
@@ -172,7 +209,44 @@ export const claimTitanStatusFrom = (reply: ClaimTitanReply | null): ClaimTitanS
     connected: reply?.connected === true,
     connection: claimTitanConnectionFrom(reply?.connection),
     links: { linked: count(links.linked), stale: count(links.stale) },
+    notes: claimTitanNotesFrom(reply?.notes),
   };
+};
+
+/** The switch's label (design §3 step 1). */
+export const CLAIMTITAN_NOTES_LABEL = "Post check updates to ClaimTitan as notes";
+
+/** The plain words next to the switch (design §3 step 1), naming the ClaimTitan user the notes are written as. */
+export const claimTitanNotesAdvice = (ctUserEmail: string | null | undefined) =>
+  "ChecksOps adds an internal Billing note to the ClaimTitan claim when a check on a linked claim moves (received, "
+  + "signatures requested, approved, deposited). Notes are written as "
+  + (ctUserEmail ? ctUserEmail : "the connected ClaimTitan user")
+  + ". Checks that moved before you turn this on get no notes. Turn this off if ClaimTitan already shows these updates.";
+
+const when = (iso: string | null) => {
+  if (!iso) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+};
+
+/**
+ * The status lines under the switch (design §3 step 3): notes sent in the last 7 days and the last one's time, then
+ * the last failure in plain words. The failure message is the server's own sentence, never ClaimTitan's reply.
+ */
+export const claimTitanNotesLines = (notes: ClaimTitanNotes | null | undefined): string[] => {
+  if (!notes) return [];
+  const lines: string[] = [];
+  const last = when(notes.lastSentAt);
+  if (notes.sent7d > 0 || last) {
+    lines.push(`${notes.sent7d} ${notes.sent7d === 1 ? "note" : "notes"} sent in the last 7 days${last ? ` · last sent ${last}` : ""}.`);
+  } else if (notes.enabled) {
+    lines.push("No notes sent yet.");
+  }
+  if (notes.lastFailure) {
+    const at = when(notes.lastFailure.at);
+    lines.push(`Last problem${at ? ` (${at})` : ""}: ${notes.lastFailure.message}`);
+  }
+  return lines;
 };
 
 /** The state the card shows: not connected, connected, or connected but ClaimTitan refused the saved sign-in. */

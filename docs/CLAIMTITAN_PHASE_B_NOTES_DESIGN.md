@@ -4,7 +4,10 @@ Status: **design accepted 2026-12-20** (owner: "accept B1–B6 as recommended an
 migration is SQL 204 (`aws/workflows/sql/204_claimtitan_note_outbox.sql`, runbook `ops/production-sql-204-apply.md`):
 applied in staging and production (record PR 2657). Step 3, the API (`set_notes`, the status notes summary, the
 `claimtitan-sync` job in `aws/functions/api/claimtitan-sync.mjs` and its `/scheduled/claimtitan-sync` path), is built,
-off by default (`AWS_CLAIMTITAN_SYNC_ENABLED`), planning only: not deployed anywhere. Nothing else here is built,
+off by default (`AWS_CLAIMTITAN_SYNC_ENABLED`), planning only: not deployed anywhere (PR 2658). Step 4, the card's
+switch and §3's status lines (`src/components/settings/ClaimTitanConnectionCard.tsx`), is built, not deployed; the card
+shows the switch only where the API reports notes. A note queued while the sender is not scheduled waits and is sent
+once it runs (SQL 204 sets no age limit; each note states the day the check moved). Nothing else here is built,
 applied or deployed. Each step in §10 is its own PR
 and its own approval. Owner 2026-12-20: "Start phase B", after the outline in
 `docs/CLAIMTITAN_INTEGRATION_DESIGN.md` §8 (Phase B, "own design note, migration and approval", §11 step 7).

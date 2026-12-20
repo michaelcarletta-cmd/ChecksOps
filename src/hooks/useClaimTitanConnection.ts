@@ -61,7 +61,7 @@ export type ClaimTitanConnectResult = { kind: "connected"; status: ClaimTitanSta
 
 /**
  * A company's ClaimTitan connection: status, connect (email and password, then a team when the user has several),
- * disconnect, preview, import and a manual link. The password goes into one request and is kept nowhere here.
+ * disconnect, preview, import, a manual link and the check-update notes switch. The password goes into one request and is kept nowhere here.
  */
 export function useClaimTitanConnection(tenantId: string | null | undefined) {
   const qc = useQueryClient();
@@ -150,6 +150,15 @@ export function useClaimTitanConnection(tenantId: string | null | undefined) {
     onError: onRefused,
   });
 
+  // Phase B: turn check-update notes on or off for the company's connection. Turning them off drops notes not sent yet.
+  const setNotes = useMutation({
+    mutationFn: async (enabled: boolean) => claimTitanStatusFrom(
+      await invokeClaimTitan(need(), { action: "set_notes", enabled }, "We could not change ClaimTitan notes. Try again."),
+    ),
+    // The links do not change, so an open preview stays.
+    onSuccess: (next) => qc.setQueryData(key, next),
+  });
+
   return {
     status,
     connect,
@@ -158,6 +167,7 @@ export function useClaimTitanConnection(tenantId: string | null | undefined) {
     preview,
     runImport,
     link,
+    setNotes,
     unavailable: status.data?.available === false || claimTitanRouteMissing(status.error),
   };
 }
