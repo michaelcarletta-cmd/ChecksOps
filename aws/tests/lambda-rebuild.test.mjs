@@ -9074,7 +9074,7 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 50636331779: the login-only MFA rebuild (1 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 50632985471 verified', () => {
+test('the production plan section accepts inspect run 50636331779 and records apply 50640294506: the login-only MFA rebuild (1 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 50632985471 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const twentyFourth = production.history[23];
@@ -9084,9 +9084,32 @@ test('the production plan section accepts inspect run 50636331779: the login-onl
   assert.equal(staging.inspect.run_id, '50629870113');
   assert.equal(staging.applied.run_id, '50632985471');
   const NAME = 'auth-financial-totp.mjs';
-  // Accepted, not applied: the apply runs only after this plan merges, with the owner's exact phrase for that run.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-20 (run 50640294506, job 156258747786) with the approval phrase "DEPLOY FULL API PACKAGE TO PRODUCTION",
+  // from the staging reference the section names.
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50640294506');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50640294506');
+  assert.equal(production.applied.main_commit, '80229bba3404575d362dbedb620701d43a7eb663');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (2470d039...).
+  assert.equal(production.applied.revision_id_after, '7d172b1f-f307-4a58-a231-b27c193d7d76');
+  assert.equal(production.applied.applied_at, '2026-12-20T14:55:28.561Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package the staging
+  // acceptance apply ran (the forty-first staging section).
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2654', '80229bba3', '5bef926f', '156258747786', '24 of 24', 'github-production-rebuild-50640294506', '7308a4e967bccb7582fc963b095e933a9427597e83124c9c54ea04bd5b4f3f9c', '2470d039-d19a-4844-861f-31942a5e9690', '445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae', 'same 61 variable names', '6814 members', 'answered 200 ok for /health and /db-health', '50640749029', 'needs a plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
+  // The configuration hash is the twenty-fourth apply's: the configuration did not change.
+  assert.ok(twentyFourth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history.length, 24);
   assert.equal(twentyFourth.inspect.run_id, '50564950840');
