@@ -1,7 +1,9 @@
 # ClaimTitan Phase B: check updates as notes on the ClaimTitan claim (design)
 
-Status: **design, pending owner decisions B1–B6 (§9)**. Nothing here is built, applied or deployed. Each step in §10
-is its own PR and its own approval. Owner 2026-12-20: "Start phase B", after the outline in
+Status: **design accepted 2026-12-20** (owner: "accept B1–B6 as recommended and merge PR 2646"; PR 2646). Step 2's
+migration is SQL 204 (`aws/workflows/sql/204_claimtitan_note_outbox.sql`, runbook `ops/production-sql-204-apply.md`):
+tooling built, not applied anywhere. Nothing else here is built, applied or deployed. Each step in §10 is its own PR
+and its own approval. Owner 2026-12-20: "Start phase B", after the outline in
 `docs/CLAIMTITAN_INTEGRATION_DESIGN.md` §8 (Phase B, "own design note, migration and approval", §11 step 7).
 
 ## 1. What this is, and what it is not
@@ -64,7 +66,7 @@ The trigger watches `check_intake_items` for checks whose `claim_id` has a link 
 
 Not noted: reading, `needs_review` and other in-office steps (they are noise to a ClaimTitan user and often flip back).
 A move back and forth makes a note each time it reaches a milestone again, at most once per milestone per check per
-transaction (dedupe key `<check id>:<milestone>:<transaction id>`). When `<number>` is unknown (not read yet) the
+transaction and link (dedupe key `<link id>:<check id>:<milestone>:<transaction id>`; SQL 204). When `<number>` is unknown (not read yet) the
 title says `a check for $<amount>`, and when both are unknown, `a check`.
 
 ## 5. What a note says (B2)
@@ -107,17 +109,22 @@ RLS on; tenant members may read their company's rows (for the card's counts); no
 
 Functions (all `checksops`-only, SECURITY DEFINER, `SET search_path = public`, `SET row_security = off`):
 
-- `aws_claimtitan_connection_set_notes(p_connection_id uuid, p_enabled boolean)`: a member of the company
-  (`aws_can_write_tenant`) turns notes on or off; off closes the connection's `pending` rows as `switched_off`. Writes
-  the connection's audit row.
+- `aws_claimtitan_connection_set_notes(p_tenant_id uuid, p_connection_id uuid, p_enabled boolean, p_user_id uuid)`
+  (as built in SQL 204): a member of the company (`p_user_id` is `auth.uid()`, `aws_can_write_tenant`) turns notes on
+  or off for a connection that is not disconnected; off closes the connection's `pending` rows as `switched_off`. SQL
+  202 has no audit table, so the switch is recorded on the connection (`notes_enabled`, `updated_at`); the API step logs
+  who changed it, as it does for connect and disconnect.
 - `aws_claimtitan_on_check_change()`, a trigger function on `check_intake_items` AFTER INSERT OR UPDATE OF `status`,
   `check_stage`, `claim_id`: queues §4's milestones. Like SQL 187's trigger it **never fails the change it watches**
-  (any error is a WARNING `sql<n>_claimtitan_note_failed` and nothing is queued). It reads only.
+  (any error is a WARNING `sql204_claimtitan_note_failed` and nothing is queued). It reads the check, the link and the
+  connection and writes only the outbox; its own EXECUTE is the owner's only.
 - `aws_claimtitan_notes_claim(p_limit int)`: the sender takes due rows (`FOR UPDATE SKIP LOCKED`), at most 20 per
   connection per run; rows whose connection is no longer active with notes on are closed `switched_off`, rows whose
   link is `stale` are closed `stale_link`. Returns the row with the check fields §5 needs.
-- `aws_claimtitan_note_finish(p_id uuid, p_sent boolean, p_status_code int, p_error text, p_ct_note_id bigint)`:
-  records the outcome; retries at 1, 5 and 30 minutes, then `failed`.
+- `aws_claimtitan_note_finish(p_id uuid, p_sent boolean, p_status_code int, p_error text, p_ct_note_id bigint,
+  p_retry_after_seconds int)`: records the outcome; 401 `switched_off`, 403 `failed`, 404 `stale_link`, 429 back to
+  `pending` after Retry-After (60 to 3600 seconds, not counted); otherwise retries at 1, 5 and 30 minutes, then
+  `failed`.
 
 The migration grants nothing to tenants beyond the SELECT policy, and the trigger is the only new object on
 `check_intake_items`.
@@ -146,7 +153,8 @@ The migration grants nothing to tenants beyond the SELECT policy, and the trigge
 - Note text is limited to §5's fields; the content is visible to the ClaimTitan team's users, like any internal note.
 - A company's notes go only to its own connection's team, and only to ClaimTitan claims linked to that company's
   claims (the link and the check must share the tenant; the trigger checks both).
-- The switch is per connection and audited; turning it off is immediate.
+- The switch is per connection (recorded on the connection, and in the API's log of who changed it); turning it off is
+  immediate.
 
 ## 9. Owner decisions
 
