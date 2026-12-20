@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-db-validator-sql204-trigger",
+  "authorization": "Pending owner review (2026-12-20). Planning only: nothing is live or verified in production. The production overlay waits on SQL 204's production prerequisite record (sql_before) and then needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "SQL 204 (204_claimtitan_note_outbox.sql) adds one public trigger: check_intake_items.aws_claimtitan_note_check_change (AFTER INSERT OR UPDATE OF status, check_stage, claim_id, function aws_claimtitan_on_check_change). Applied to staging 2026-12-20 (apply run 50633411233, wave 96, pin commit 6894f659; result applied, after 18eeae91… = the pin's intended) and to production 2026-12-20 (the SQL 204 production pin's applied record, PR #2657). Observed: the staging rebuild apply run 50632985471 (2026-12-20 13:44 UTC, before SQL 204's staging apply at 13:49 UTC) passed its public smoke with /db-readonly-validate 200 ok; the staging rebuild apply run 50658634192 (2026-12-20 17:45 UTC, the ClaimTitan notes rebuild, which did not change this file) applied and verified the package, then failed its public smoke on /db-readonly-validate 503 unhealthy. The cause is inferred, not observed: the smoke withholds the response body and the validator's detail needs an admin token, so the count the validator read was not observed. The live validator bytes (3d85465f, the named 200-set) compare the public trigger count with 200 and report an error on any other count; SQL 204's trigger is the only public trigger a migration adds since those bytes (SQL 196 to 203 add none), which makes 201. The PR that added SQL 204 (#2647) did not follow with the validator. These bytes add SQL 204's trigger to the justified set and raise EXPECTED_PUBLIC_TRIGGERS to 201. REPLACE db-readonly-validate.mjs 3d85465f -> 0ee4d194: live_sha256 is the SQL 195 validator bytes, which the sixteenth production rebuild recorded live (previous_manifest, the applied record the row named before this plan). sql_before is SQL 204, recorded verified live in staging (ops/deployment-guard/staging-sql-live.json) and applied in production by its pin, but not yet in the overlay plan's sql_prerequisites, so the production overlay stays held until that record. No staging rebuild section lists these bytes yet (a separate plan). Whether these bytes bring /db-readonly-validate to 200 is not verified: it must be observed after each apply. A read-only inspect must confirm the live member before any apply.",
+  "members": {
+    "db-readonly-validate.mjs": {
+      "live_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad",
+      "accepted_sha256": "0ee4d194ba4ac8d0bdbf62a47a9849d3aa018d788f98c28249b6c3d33ad9190d",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json"
+    }
+  }
+}

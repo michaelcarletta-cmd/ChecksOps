@@ -179,6 +179,10 @@
     "aws/workflows/sql/195_tenant_auto_deposit_optin.sql": {
       "verified_live": true,
       "evidence": "Guarded staging SQL executor apply of sql195-tenant-auto-deposit-optin on 2026-12-15 (run 49550379507, job 152562735683, pin commit 410cf4aa, main c3346c43, wave 87, staging pin PR #2428; pre-apply read-live run 49543936734 already_applied false, precondition_failures [], prerequisites_missing []; release_sql_inspect live_definition_sha256 76c69553…; it adds the public trigger tenant_auto_deposit_optins.aws_tenant_auto_deposit_optin_audit, 199 -> 200 public triggers in staging by the migrations, the count itself not observed, which the SQL 195 validator plan names; no post-apply read-live run): receipt before 6d0b0b30…, after 76c69553… = the pin's intended_replacement_sha256; precondition_failures [], prerequisites_missing []."
+    },
+    "aws/workflows/sql/204_claimtitan_note_outbox.sql": {
+      "verified_live": true,
+      "evidence": "Guarded staging SQL executor apply of sql204-claimtitan-note-outbox on 2026-12-20 (run 50633411233, job 156237156097, pin commit 6894f659, executor deploy run 50632524220 at main bbe6a74e after inspect run 50632146978, wave 96, staging pin PR #2650; pre-apply read-live run 50632998857 already_applied false, precondition_failures [], prerequisites_missing [], live_definition_sha256 7e9937bd…; it adds the public trigger check_intake_items.aws_claimtitan_note_check_change, 200 -> 201 public triggers in staging by the migrations, the count itself not observed, which the SQL 204 validator plan names; post-apply read-live run 50633751437 already_applied true): receipt before 7e9937bd…, after 18eeae91… = the pin's intended_replacement_sha256; precondition_failures [], prerequisites_missing []."
     }
   }
 }

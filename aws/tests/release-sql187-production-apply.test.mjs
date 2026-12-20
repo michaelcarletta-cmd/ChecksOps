@@ -290,12 +290,12 @@ test('order: no predecessor, supersedes nothing; four tables, sixteen functions 
   // 187's functions: held on it the same way and released by the same record. Since the SQL 195 validator plan, 2026-12-15,
   // the validator's row waits on SQL 195 instead, 200.)
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL187_FILE), ['partner-api.mjs', 'partner-connections.mjs']);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/204_claimtitan_note_outbox.sql');
   const staging187 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL187_FILE];
   assert.equal(staging187.verified_live, true);
   assert.match(staging187.evidence, /run 47923346574/);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   assert.match(validator, /table: 'check_intake_items',\n\s+trigger: 'aws_partner_api_check_change',\n\s+functionName: 'aws_partner_api_on_check_change'/);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_PARTNER_API_CONNECTIONS', 'tables[].identity']) {

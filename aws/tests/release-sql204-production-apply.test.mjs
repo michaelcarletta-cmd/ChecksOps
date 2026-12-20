@@ -12,8 +12,8 @@
  *     one-shot, the bypass inventory and the test lists;
  *   - no predecessor; one new table (RLS on, one tenant SELECT policy, SELECT for checksops and authenticated, no
  *     credential or note text column), one new trigger on check_intake_items, and four new SECURITY DEFINER functions
- *     (EXECUTE checksops and the owner; the trigger function the owner only); no existing object changed; no overlay
- *     plan entry yet; the runbook, one-shot doc and README name it;
+ *     (EXECUTE checksops and the owner; the trigger function the owner only); no existing object changed; the overlay
+ *     plan holds only the DB validator on it; the runbook, one-shot doc and README name it;
  *   - the pending (pre-authorization) pin refuses before connecting; the committed (retired) pin refuses before
  *     connecting, and an execute-authorized copy of it allows only the manifest bound to its recorded pre-state; an approved, accepted copy evaluates for the manifest built from it, and
  *     refuses with execute false, another live hash, another staging reference or a wrong phrase; the CLI spends no
@@ -257,7 +257,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-20
   }
 });
 
-test('order: no predecessor; one new table with one tenant SELECT policy, one new trigger on check_intake_items and four new DEFINER functions, nothing existing changed; no credential or note text column; no overlay plan entry yet; the runbook, one-shot doc and README name it', () => {
+test('order: no predecessor; one new table with one tenant SELECT policy, one new trigger on check_intake_items and four new DEFINER functions, nothing existing changed; no credential or note text column; the overlay plan holds only the DB validator on it; the runbook, one-shot doc and README name it', () => {
   const spec = RELEASE_SQL_SPECS[KEY];
   assert.deepEqual(spec.predecessors, []);
   assert.equal(spec.supersedes, undefined);
@@ -297,10 +297,15 @@ test('order: no predecessor; one new table with one tenant SELECT policy, one ne
     'No API, Lambda or SPA change is part of this pin', ABSENT_PRE]) {
     assert.ok(COMMITTED.order_note.includes(text), text);
   }
-  // The sender that calls the functions is a later step: nothing in the overlay plan waits on SQL 204 yet.
+  // The sender that calls the functions is planned with sql_before null. Since the SQL 204 validator plan (2026-12-20) only
+  // the DB validator waits on SQL 204: its bytes justify the trigger on check_intake_items by name (201). SQL 204 is not yet
+  // in the overlay plan's sql_prerequisites, so the validator's production overlay is held until that record.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites?.[SQL204_FILE], undefined);
-  assert.doesNotMatch(JSON.stringify(plan), /204_claimtitan_note_outbox/);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL204_FILE), ['db-readonly-validate.mjs']);
+  const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
+  assert.match(validator, /table: 'check_intake_items',\n\s+trigger: 'aws_claimtitan_note_check_change',\n\s+functionName: 'aws_claimtitan_on_check_change'/);
   // The file: three guarded DO blocks, the table, its three indexes, RLS, the policy, the grants, the four functions and
   // the trigger with their ACLs and comments; no other object, and no row written outside the functions.
   const text = fileText.replace(/--[^\n]*/g, '');

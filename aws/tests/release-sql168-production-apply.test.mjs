@@ -263,10 +263,10 @@ test('order: no predecessor; two new SECURITY DEFINER functions with their ACL a
   assert.equal(plan.sql_prerequisites?.[SQL168_FILE]?.verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL168_FILE].evidence.includes('6781f116-8801-4164-a110-80ccbcb8f437'));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL168_FILE), []);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/204_claimtitan_note_outbox.sql');
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL168_FILE].verified_live, true);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   for (const [table, name] of TRIGGERS) {
     assert.match(validator, new RegExp(`table: '${table.replace(/^public\./, '')}',\\n\\s+trigger: '${name}',\\n\\s+functionName: 'aws_mortgage_desk_route_same_agent_trigger'`));
   }
