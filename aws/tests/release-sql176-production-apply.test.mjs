@@ -299,10 +299,10 @@ test('order: predecessor SQL 171 (device_push_tokens), supersedes nothing; one t
   assert.equal(plan.sql_prerequisites?.[SQL176_FILE]?.verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL176_FILE].evidence.includes('d9476ad4-0f1e-4b83-afb0-b15ea99891b6'));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL176_FILE), []);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/204_claimtitan_note_outbox.sql');
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL176_FILE].verified_live, true);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   for (const [table, name, fn] of [['check_endorsements', 'aws_push_endorsement_signed', 'aws_push_on_endorsement_signed'],
     ['signature_signers', 'aws_push_signer_signed', 'aws_push_on_signer_signed'], ['payment_transfers', 'aws_push_transfer_status', 'aws_push_on_transfer_status'],
     ['check_messages', 'aws_push_check_message', 'aws_push_on_check_message'], ['shared_check_messages', 'aws_push_shared_check_message', 'aws_push_on_shared_check_message']]) {

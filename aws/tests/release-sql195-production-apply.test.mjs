@@ -292,17 +292,19 @@ test('order: predecessors SQL 97 and SQL 106, both applied and retired (two new 
   // (200). SQL 195 is recorded live in staging (staging-sql-live.json, apply run 49550379507). Its production apply is recorded
   // in this pin's applied (2026-12-15) and, by the SQL 195 prerequisite record change (2026-12-16), verified_live in the overlay
   // plan's sql_prerequisites from this pin's applied record, which releases the validator's production overlay.
-  // (auto-deposit-optin.mjs answers 503 where SQL 195 is not applied, so it is not held.)
+  // (auto-deposit-optin.mjs answers 503 where SQL 195 is not applied, so it is not held.) Since the SQL 204 validator plan
+  // (2026-12-20) the validator's row waits on SQL 204 instead (201), and nothing waits on SQL 195.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.equal(plan.sql_prerequisites[SQL195_FILE].verified_live, true);
   assert.ok(plan.sql_prerequisites[SQL195_FILE].evidence.includes(COMMITTED.applied.apply_ssm_command_id));
   assert.ok(plan.sql_prerequisites[SQL195_FILE].evidence.includes(COMMITTED.applied.receipt.after_hash.slice(0, 8)));
-  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL195_FILE), ['db-readonly-validate.mjs']);
+  assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL195_FILE), []);
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/204_claimtitan_note_outbox.sql');
   const staging195 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL195_FILE];
   assert.equal(staging195.verified_live, true);
   assert.match(staging195.evidence, /run 49550379507/);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   assert.match(validator, /table: 'tenant_auto_deposit_optins',\n\s+trigger: 'aws_tenant_auto_deposit_optin_audit',\n\s+functionName: 'aws_tenant_auto_deposit_optin_audit_row'/);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'APPLY_TENANT_AUTO_DEPOSIT_OPTIN',

@@ -464,20 +464,50 @@ const autoDepositJobSuperseded = (name) => {
 // route plan accepted in its own route manifest; claimtitan-sync.mjs is new and in no overlay plan. No rebuild section lists
 // the new bytes. ctNotesBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's);
 // ctNotesRowPre reads the claimtitan.mjs row as it stood before it (the ADD planning row the twenty-fourth record kept);
-// ctNotesRouteBefore is index.mjs before the route plan. It is the newest layer, so it is read back first: loginOnlyBefore,
+// ctNotesRouteBefore is index.mjs before the route plan. Only the SQL 204 validator plan is newer; ctNotes is read back next: loginOnlyBefore,
 // loginOnlyRowPre and walletTopupRouteBefore apply it.
+// DB validator SQL 204 trigger (2026-12-20, planning only, owner "Yes" to the validator PR after the staging notes rebuild's
+// smoke answered 503): db-readonly-validate.mjs REPLACEs the SQL 195 validator bytes (3d85465f, the named 200-set, which the
+// sixteenth production rebuild recorded live) with main's (the named 201-set), held on SQL 204 until the overlay plan's
+// sql_prerequisites record it; no rebuild section lists the new bytes. validatorSql204Before is a file's bytes before that plan
+// (its live_sha256, else main's); validatorSql204RowPre reads the row as it stood before it (the sixteenth rebuild's applied
+// row, held on SQL 195). It is the newest layer, so it is read back first: ctNotesBefore and ctNotesRowPre apply it.
+const VALIDATOR_SQL204_MANIFEST = 'aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json';
+const VALIDATOR_SQL204 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDATOR_SQL204_MANIFEST), 'utf8'));
+const validatorSql204Before = (name, onMain) => {
+  const entry = VALIDATOR_SQL204.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 204 validator plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const validatorSql204RowPre = (row) => {
+  if (!row || row.manifest !== VALIDATOR_SQL204_MANIFEST) return row;
+  const found = Object.entries(VALIDATOR_SQL204.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a SQL 204 validator row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return {
+    ...row, accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256,
+    sql_before: 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql', manifest: entry.previous_manifest,
+  };
+};
 const CT_NOTES_MANIFEST = 'aws/tests/fixtures/production-claimtitan-notes-manifest-2026-12-20.json';
 const CT_NOTES = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_NOTES_MANIFEST), 'utf8'));
 const CT_NOTES_ROUTE_MANIFEST = 'aws/tests/fixtures/claimtitan-notes-route-manifest-2026-12-20.json';
 const CT_NOTES_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_NOTES_ROUTE_MANIFEST), 'utf8'));
-const ctNotesBefore = (name, onMain) => {
+const ctNotesBefore = (name, onMain0) => {
+  // (The SQL 204 validator plan, which came later, is read back first.)
+  const onMain = validatorSql204Before(name, onMain0);
   const entry = CT_NOTES.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan notes API plan's accepted bytes`);
   return entry.live_sha256;
 };
-const ctNotesRowPre = (row) => {
+const ctNotesRowPre = (row0) => {
+  // (The SQL 204 validator plan, which came later, is read back first.)
+  const row = validatorSql204RowPre(row0);
   if (!row || row.manifest !== CT_NOTES_MANIFEST) return row;
   const found = Object.entries(CT_NOTES.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a ClaimTitan notes API row names its manifest entry');
@@ -8379,7 +8409,14 @@ test('the production history keeps the fifteenth section (inspect 48584011141, a
   // (index.mjs moved on with the Bedrock test route plan, 2026-12-14, planning only: onMain reads through it.)
   // (And through the endorsement reminders route plan, 2026-12-14, newer still.)
   // (db-readonly-validate.mjs moved on with the SQL 195 validator plan, 2026-12-15, planning only: read through it too.)
-  const onMain = (name) => bedrockRouteBefore(name, reminderRouteBefore(name, dryRunRouteBefore(name, validatorSql195Before(name, sha256(fs.readFileSync(path.join(apiRoot, name)))))));
+  // (db-readonly-validate.mjs moved on again with the SQL 204 validator plan, 2026-12-20, planning only. validatorSql195Before
+  // reads every newer layer back first, the SQL 204 one included; the route read-backs, which also read the newer layers back,
+  // are for index.mjs, so the validator is read back once, through validatorSql195Before alone.)
+  const onMain = (name) => {
+    const bytes = sha256(fs.readFileSync(path.join(apiRoot, name)));
+    if (name === 'db-readonly-validate.mjs') return validatorSql195Before(name, bytes);
+    return bedrockRouteBefore(name, reminderRouteBefore(name, dryRunRouteBefore(name, validatorSql195Before(name, bytes))));
+  };
   for (const [name, entry] of Object.entries(section.members)) {
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);

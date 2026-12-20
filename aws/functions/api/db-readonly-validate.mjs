@@ -52,7 +52,7 @@ export const EXPECTED_ROW_COUNTS = {
 
 export const EXPECTED_DATABASE = 'checksops';
 export const EXPECTED_SKIPPED_AUTH_USERS_FKS = 47;
-export const EXPECTED_PUBLIC_TRIGGERS = 200;
+export const EXPECTED_PUBLIC_TRIGGERS = 201;
 
 export const SUPERSEDED_PUBLIC_TRIGGERS = Object.freeze([
   Object.freeze({
@@ -279,6 +279,14 @@ export const POST_RESTORE_PUBLIC_TRIGGERS = Object.freeze([
     table: 'tenant_auto_deposit_optins',
     trigger: 'aws_tenant_auto_deposit_optin_audit',
     functionName: 'aws_tenant_auto_deposit_optin_audit_row',
+  }),
+  // SQL 204 (204_claimtitan_note_outbox.sql), applied to staging 2026-12-20 (apply run 50633411233, wave 96) and to production
+  // (its production pin's applied record, PR #2657), so the production overlay of this validator follows SQL 204 (sql_before):
+  // a check's status, stage or claim change queues one ClaimTitan note when the company has notes switched on.
+  Object.freeze({
+    table: 'check_intake_items',
+    trigger: 'aws_claimtitan_note_check_change',
+    functionName: 'aws_claimtitan_on_check_change',
   }),
 ]);
 
