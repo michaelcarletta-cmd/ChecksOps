@@ -64,7 +64,7 @@ sender exists: the `claimtitan-sync` job and its schedule (decision B4), the API
 settings switch are later, separate changes, each after this pin is applied. Until a member turns notes on, the trigger
 queues nothing. No API, Lambda or SPA change is part of this pin.
 
-**Status:** applied in staging (wave 96, 2026-12-20, apply run 50633411233); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `a8395d2b-9f17-4d2a-8b2d-d98b0889fbe0`, 2026-12-20) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 96, 2026-12-20, apply run 50633411233); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `a8395d2b-9f17-4d2a-8b2d-d98b0889fbe0`, 2026-12-20) by the owner-approved pin change; applied to production (2026-12-20); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-20).** Run 50624404474 (main `eac6aff5`, after executor inspect run 50597947202, which read
 the live executor `Z0kdFlzpeabPnTXI7ZJ7pwv5U32a+fGYPg8TS4fyTqM=` without main's package (it adds only
@@ -104,6 +104,39 @@ writable by the definer. Live `7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c
 pre-state and staging's pre-state. The one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pin
 read is the tool's own `--inspect`, as for SQL 193 to SQL 203. Recorded in the production pin (`production_inspect`,
 `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change.
+
+**Production apply (2026-12-20).** After the pin change (#2653, merged to main as `1ba534d9`), transfer run 50647105600
+(`sql53-temporary-transfer.yml`) staged main `1ba534d9` (tarball sha256
+`658f67f6a0223e548639e37b0c55d51af1b40861e5a7b212ff9510b1bd007ebd`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Yes", the reply to "Should I run the SQL 204 production apply:
+copy the code to the runner, run the read-only inspect, then apply it using your exact words as the approval?" (passed
+verbatim as the approval statement, `--approval-scope sql204`, workstream `prod-sql204-claimtitan-note-outbox-20261220`).
+Runner `i-0c35557c4e5385406`: started from stopped for the run (SSM Online 16:00:22Z), stopped afterwards (read as stopped
+at 16:06:40Z).
+
+One-shot `--phase inspect` (SSM `7e186565-189b-4e07-a3b4-858440086c1d`, 16:01:18Z to 16:01:29Z, read-only, EXIT=0): steps
+pin, source, inspect and contracts ok; live `7e9937bd…` (`live_matches_expected` true, `already_applied` false,
+`precondition_failures` `[]`); its output, 6065 bytes, sha256
+`a5b2cce15cec0d71877a3a579bdeb5d97498341959a6758d4b80f5e439d395ed`, was returned in the command's stdout.
+
+One-shot `--phase apply` (SSM `844d1678-f54b-43c0-b341-4f1bce15b29d`, 2026-12-20T16:05:09Z to 16:05:22Z, Success, EXIT=0,
+run `5c920a30-4ea9-4fef-bfca-4ba3d2af5d56`, one_use_id `sql204-prod-5b3fb833-5200-41c0-9309-06fcfa5a093b`): all 11 steps ok;
+its inspect step read live `7e9937bd…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts
+claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `7e9937bd…` →
+`18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, `claimtitan_note_outbox` (RLS on, one policy), the trigger
+`aws_claimtitan_note_check_change` and the four functions intended (`aws_claimtitan_on_check_change()` owner-only; the
+other three EXECUTE `checksops` and the owner); `manifest_sha256` `7de56048…`, `manifest_deleted` true.
+
+The apply printed `sha256sum -c` OK and `EXIT=0`, then the one-shot's output gzip-compressed and base64-encoded, so the
+SSM output's 24,000-character limit could not cut it. Decoded, it is 28488 bytes of JSON, sha256
+`a8ed4b0c5f086f9344a3614b5268b01807361ae540a093a3066e52b2c9b37c49` (top-level `ok` true, `errors` `[]`). The pin's
+`applied` is `details.applied` unchanged (sha256 `0a755e7f9ae84db4070300a61f61262b59fff97010ff1d7cdf3f7fbf12853084` of its
+compact JSON), with `source_staged_by`, the SSM command ids (inspect `7e186565`, apply `844d1678`), `steps`,
+`manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again.
+The apply wrote no row. Notes stay off for every connection until the switch is turned on, and nothing sends a note yet:
+the sender and the member switch route are later, separate changes. Not verified: the owner had not reported a
+production acceptance when this was recorded, and no outbox row or trigger firing since the apply was read.
 
 ## Order
 
