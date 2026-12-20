@@ -10,13 +10,13 @@ import { LogOut, Settings, BadgeCheck, Banknote, Receipt, Hammer, Wallet } from 
 const WORKSPACE_NAV = [
   { to: "checks", label: "Checks", Icon: Banknote },
   { to: "cash-jobs", label: "Cash Jobs", Icon: Hammer },
-  { to: "wallet-ops", label: "Wallet", Icon: Wallet },
+  { to: "wallet-ops", label: "ChecksOps Wallet", Icon: Wallet },
   { to: "payments", label: "Payments", Icon: Receipt },
   { to: "settings", label: "Settings", Icon: Settings },
 ] as const;
 
 /**
- * The workspace tabs (Checks, Cash Jobs, Wallet, Payments, Settings). The tab for
+ * The workspace tabs (Checks, Cash Jobs, ChecksOps Wallet, Payments, Settings). The tab for
  * the current page is lit. Hover colours apply only on devices with a real
  * pointer, so a tapped tab on a phone does not stay lit after the tap.
  */

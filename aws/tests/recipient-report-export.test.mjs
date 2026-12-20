@@ -76,7 +76,7 @@ test('one recipient: the table is the rows shown, with Sent, Received and Net to
   assert.equal(t.title, 'Freedom Adjustment – Recipient: Ann Roofing');
   assert.equal(t.subtitle, `All transactions – ${RANGE}`);
   assert.deepEqual(t.columns.map((c) => c.label), ['Date', 'Direction', 'Client', 'Amount', 'Method', 'Status', 'Reference']);
-  assert.deepEqual(t.rows[0], [day('2026-11-10T16:00:00Z'), 'Received', 'Deen Bandhu', 200, 'Partner ChecksOps balance', 'Received', 'Ck #2002 · Claim CL-77']);
+  assert.deepEqual(t.rows[0], [day('2026-11-10T16:00:00Z'), 'Received', 'Deen Bandhu', 200, 'Partner ChecksOps Wallet', 'Received', 'Ck #2002 · Claim CL-77']);
   assert.deepEqual(t.rows[1], [day('2026-11-09T15:00:00Z'), 'Sent', 'Mary Jones', 250.1, 'Bank transfer', 'Settled', 'Ck #3003']);
   assert.deepEqual(t.rows[3], [day('2026-11-07T15:00:00Z'), 'Sent', 'Anissa Nassry', 75, 'Bank transfer', 'Returned (not totaled)', 'Ck #271682 · Claim 38-99V2-97X']);
   assert.deepEqual(t.totals.map((r) => [r[0], r[3]]), [['Total sent (2)', 750.1], ['Total received (1)', 200], ['Net (received - sent)', -550.1]]);

@@ -69,7 +69,7 @@ const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   overhead: "Overhead",
   insured: "Insured",
   partner: "Partner",
-  vendor_payee: "Vendor (ChecksOps balance)",
+  vendor_payee: "Vendor (ChecksOps Wallet)",
   contractor: "Contractor",
   supplier: "Supplier",
   other: "Other",
@@ -548,7 +548,7 @@ export function DisbursementConsole({
         const acct = (accounts as any[]).find((a) => a.id === split.stakeholder_account_id);
         // A vendor payee is paid to its ChecksOps wallet only; there is no account to record against.
         if (acct?.vendor_tenant_id) {
-          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps balance only. Choose Pay Payees.`);
+          throw new Error(`${acct.nickname} is a vendor and is paid to its ChecksOps Wallet only. Choose Pay Payees.`);
         }
         if (!acct?.partner_tenant_id) return split;
         if (!acct.external_stakeholder_account_id) {
@@ -781,7 +781,7 @@ export function DisbursementConsole({
         {moovEnabled && deliverySpeed !== "external" && (
           <div className="space-y-1 pt-2 border-t text-[11px] text-muted-foreground">
             <p className="text-xs font-medium flex items-center gap-1">
-              <Wallet className="h-3 w-3" /> Paid from your balance
+              <Wallet className="h-3 w-3" /> Paid from your ChecksOps Wallet
               {walletAvailable != null && (
                 <span className="font-normal">
                   {" "}(${walletAvailable.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} available)

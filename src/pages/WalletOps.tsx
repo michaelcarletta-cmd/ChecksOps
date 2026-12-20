@@ -206,7 +206,7 @@ export default function WalletOps() {
       at: bill.at ?? (bill.period ? `${bill.period}-01T00:00:00Z` : "1970-01-01T00:00:00Z"),
       title: "ChecksOps Billing",
       subtitle: bill.period_label,
-      detail: `Funding: Wallet ${money(bill.wallet_cents)} + ${fundingBank} ${money(bill.bank_cents)}`,
+      detail: `Funding: ChecksOps Wallet ${money(bill.wallet_cents)} + ${fundingBank} ${money(bill.bank_cents)}`,
       route: `To: ChecksOps`,
       kind: "billing" as const,
       credit: false,
@@ -331,9 +331,9 @@ export default function WalletOps() {
   if (!eligibilityLoading && !enabled) {
     return (
       <div className="mx-auto max-w-3xl p-4">
-        <SectionCard title="WalletOps" icon={<Wallet className="h-4 w-4" />} accent="bg-primary/10 text-primary">
+        <SectionCard title="ChecksOps Wallet" icon={<Wallet className="h-4 w-4" />} accent="bg-primary/10 text-primary">
           <p className="text-sm text-muted-foreground">
-            Wallet and treasury operations aren't turned on for {tenant?.name ?? "your organization"} yet.
+            ChecksOps Wallet and treasury operations aren't turned on for {tenant?.name ?? "your organization"} yet.
             Finish setting up your payment account and this dashboard activates automatically.
           </p>
           <Button asChild>
@@ -358,7 +358,7 @@ export default function WalletOps() {
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Wallet className="h-3.5 w-3.5" />
               </span>
-              WalletOps
+              ChecksOps Wallet
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Available operating balance</p>
@@ -418,7 +418,7 @@ export default function WalletOps() {
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
             <div>
-              <p className="text-[10px] font-bold tracking-wider text-muted-foreground">Wallet</p>
+              <p className="text-[10px] font-bold tracking-wider text-muted-foreground">ChecksOps Wallet</p>
               <p className="mt-0.5 break-words font-medium">{walletLoading ? "…" : balanceLabel}</p>
               <p className="text-xs text-muted-foreground">Available operating balance</p>
             </div>
@@ -429,9 +429,9 @@ export default function WalletOps() {
             </div>
             <div>
               <p className="text-[10px] font-bold tracking-wider text-muted-foreground">ChecksOps billing</p>
-              <p className="mt-0.5 break-words font-medium">Wallet first, then connected bank for the remainder</p>
+              <p className="mt-0.5 break-words font-medium">ChecksOps Wallet first, then connected bank for the remainder</p>
               <p className="text-xs text-muted-foreground">
-                Available wallet funds are used first. Any remainder is collected from {fundingBank}.
+                Money in your ChecksOps Wallet is used first. Any remainder is collected from {fundingBank}.
               </p>
             </div>
             <div>
@@ -439,8 +439,8 @@ export default function WalletOps() {
               <p className="mt-0.5 break-words font-medium">{sweepsOn ? "On" : "Off"}</p>
               <p className="text-xs text-muted-foreground">
                 {sweepsOn
-                  ? "When this is on, leftover wallet money is sent to your bank every day. You do not tap Send."
-                  : "Leftover wallet money stays in the wallet until you move it."}
+                  ? "When this is on, leftover money in your ChecksOps Wallet is sent to your bank every day. You do not tap Send."
+                  : "Leftover money stays in your ChecksOps Wallet until you move it."}
               </p>
             </div>
             <div>
@@ -461,7 +461,7 @@ export default function WalletOps() {
                     <p className="font-medium">ChecksOps Billing</p>
                     <p className="text-xs text-muted-foreground">{bill.period_label}</p>
                     <p className="text-xs text-muted-foreground">
-                      Funding: Wallet {money(bill.wallet_cents)} + {fundingBank} {money(bill.bank_cents)}
+                      Funding: ChecksOps Wallet {money(bill.wallet_cents)} + {fundingBank} {money(bill.bank_cents)}
                     </p>
                     <p className="text-xs text-muted-foreground">To: ChecksOps</p>
                   </div>
@@ -482,10 +482,10 @@ export default function WalletOps() {
       )}
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        {/* Wallet & Treasury */}
+        {/* ChecksOps Wallet & Treasury */}
         <SectionCard
-          title="Wallet & Treasury"
-          description="Your wallet balance and moving money to and from your bank"
+          title="ChecksOps Wallet & Treasury"
+          description="Your ChecksOps Wallet balance and moving money to and from your bank"
           icon={<Landmark className="h-4 w-4" />}
           accent="bg-sky-500/10 text-sky-600 dark:text-sky-400"
           action={
@@ -567,8 +567,8 @@ export default function WalletOps() {
                     toast({
                       title: turningOff ? "Automatic payouts turned off" : "Automatic payouts turned on",
                       description: turningOff
-                        ? "Leftover wallet money will stay in the wallet until you move it."
-                        : "Leftover wallet money will be sent to your bank on the next daily sweep.",
+                        ? "Leftover money will stay in your ChecksOps Wallet until you move it."
+                        : "Leftover money in your ChecksOps Wallet will be sent to your bank on the next daily sweep.",
                     });
                   } catch (e) {
                     toast({
@@ -619,7 +619,7 @@ export default function WalletOps() {
               </DialogTrigger>
               <DialogContent className="max-h-[85dvh] max-w-3xl overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>Operating balance</DialogTitle>
+                  <DialogTitle>ChecksOps Wallet</DialogTitle>
                 </DialogHeader>
                 <WalletPanel />
               </DialogContent>
@@ -640,7 +640,7 @@ export default function WalletOps() {
         {/* Automatic funding */}
         <SectionCard
           title="Automatic Funding"
-          description="Rules for topping up your wallet from your bank"
+          description="Rules for topping up your ChecksOps Wallet from your bank"
           icon={<Banknote className="h-4 w-4" />}
           accent="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
         >
@@ -650,7 +650,7 @@ export default function WalletOps() {
         {/* Recent activity — large box in place of the old payout-preference slot */}
         <div className="min-w-0 lg:col-span-2">
           <SectionCard
-            title="Recent Wallet Activity"
+            title="Recent ChecksOps Wallet Activity"
             description="Updates automatically"
             icon={<Clock className="h-4 w-4" />}
             accent="bg-violet-500/10 text-violet-600 dark:text-violet-400"
@@ -681,7 +681,7 @@ export default function WalletOps() {
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center">
                 <Clock className="h-5 w-5 text-muted-foreground" />
                 <p className="max-w-md text-sm text-muted-foreground">
-                  No wallet activity yet. Billing, funding, invoice payments, partner payments, payouts, transfers, and bank sweeps appear here.
+                  No ChecksOps Wallet activity yet. Billing, funding, invoice payments, partner payments, payouts, transfers, and bank sweeps appear here.
                 </p>
               </div>
             ) : visibleActivity.length === 0 ? (
@@ -712,7 +712,7 @@ export default function WalletOps() {
                       )}
                       {item.kind === "billing" && item.walletCents != null && item.bankCents != null && (
                         <p className="text-xs text-muted-foreground">
-                          Wallet {money(item.walletCents)} · Bank {money(item.bankCents)}
+                          ChecksOps Wallet {money(item.walletCents)} · Bank {money(item.bankCents)}
                         </p>
                       )}
                     </div>

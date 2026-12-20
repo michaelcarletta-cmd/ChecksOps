@@ -419,7 +419,7 @@ export function PaymentLedger() {
             <div className="px-3 pt-3 pb-2 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
               <p className="text-sm font-medium">Payments received</p>
-              <p className="text-xs text-muted-foreground">{INCOMING_SOURCE_LABEL}s other organizations sent into your ChecksOps balance (income, not 1099 payments)</p>
+              <p className="text-xs text-muted-foreground">{INCOMING_SOURCE_LABEL}s other organizations sent into your ChecksOps Wallet (income, not 1099 payments)</p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

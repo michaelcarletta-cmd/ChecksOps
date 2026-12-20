@@ -16,9 +16,9 @@ const autoFunding = readFileSync(new URL('../../src/components/payments/AutoFund
 test('WalletOps renders Operating Balance, then Wallet & Treasury | Automatic Funding, then Recent Wallet Activity', () => {
   const balance = render.indexOf('Available operating balance');
   const grid = render.indexOf('<div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">');
-  const treasury = render.indexOf('title="Wallet & Treasury"');
+  const treasury = render.indexOf('title="ChecksOps Wallet & Treasury"');
   const funding = render.indexOf('title="Automatic Funding"');
-  const activity = render.indexOf('title="Recent Wallet Activity"');
+  const activity = render.indexOf('title="Recent ChecksOps Wallet Activity"');
   for (const at of [balance, grid, treasury, funding, activity]) assert.ok(at > 0);
   assert.ok(balance < grid && grid < treasury && treasury < funding && funding < activity);
   // Activity spans both columns of the two-column row.
@@ -30,7 +30,7 @@ test('Funding & Billing is hidden behind a flag, not deleted', () => {
   const gate = render.indexOf('{SHOW_FUNDING_AND_BILLING && (');
   const section = render.indexOf('title="Funding & Billing"');
   assert.ok(gate > 0 && gate < section);
-  assert.ok(section < render.indexOf('title="Wallet & Treasury"'));
+  assert.ok(section < render.indexOf('title="ChecksOps Wallet & Treasury"'));
   assert.equal((render.match(/title="Funding & Billing"/g) || []).length, 1);
 });
 
@@ -58,7 +58,7 @@ test('the two-column row is one bounded column on phones, so no card is wider th
 });
 
 test('Recent Wallet Activity rows wrap long names and keep amounts whole on phones', () => {
-  const list = render.slice(render.indexOf('title="Recent Wallet Activity"'));
+  const list = render.slice(render.indexOf('title="Recent ChecksOps Wallet Activity"'));
   assert.match(list, /className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2\.5 text-sm"/);
   assert.match(list, /<div className="min-w-0 flex-1">/);
   assert.match(list, /<p className="break-words font-medium">\{item\.title\}<\/p>/);
@@ -83,6 +83,6 @@ test('WalletOps no longer shows a running balance at the bottom', () => {
   assert.doesNotMatch(page, /useWalletRunningBalance/);
   assert.doesNotMatch(page, /from "recharts"/);
   // Recent Wallet Activity is the last section on the page.
-  const activity = render.indexOf('title="Recent Wallet Activity"');
+  const activity = render.indexOf('title="Recent ChecksOps Wallet Activity"');
   assert.equal(render.indexOf('<SectionCard', activity + 1), -1);
 });

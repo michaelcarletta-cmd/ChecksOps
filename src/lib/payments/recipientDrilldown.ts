@@ -141,8 +141,8 @@ const METHOD_LABELS: Record<string, string> = {
   wire: "Wire",
   manual: "Manual payment",
   payroll: "Payroll",
-  send: "Sent from ChecksOps balance",
-  partner_wallet: "Partner ChecksOps balance",
+  send: "Sent from ChecksOps Wallet",
+  partner_wallet: "Partner ChecksOps Wallet",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -188,7 +188,7 @@ export function sentTransactions(rows: ReportSentRow[] | null | undefined, legs?
     if (!r?.date) continue;
     const method = lower(r.method) || "ach";
     const send = method === "send" ? sends.get(sendKey(r.id)) : undefined;
-    const wallet = send?.recipientKind === "partner" ? "Partner ChecksOps balance" : send?.recipientKind === "vendor" ? "Vendor ChecksOps balance" : "Sent from ChecksOps balance";
+    const wallet = send?.recipientKind === "partner" ? "Partner ChecksOps Wallet" : send?.recipientKind === "vendor" ? "Vendor ChecksOps Wallet" : "Sent from ChecksOps Wallet";
     const status = send ? (send.completed ? "settled" : "in_transit") : lower(r.status);
     const checkNumber = clean(send ? send.check?.check_number : r.reference);
     const claimNumber = send ? checkClaimNumber(send.check) : clean(r.claimNumber);

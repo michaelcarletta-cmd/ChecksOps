@@ -248,7 +248,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           Send from this check
         </Button>
         <p className="text-[10px] text-muted-foreground">
-          Up to {money(availableCents)}: what you received on this check and have not sent yet. Paid from your balance.
+          Up to {money(availableCents)}: what you received on this check and have not sent yet. Paid from your ChecksOps Wallet.
         </p>
       </div>
     );
@@ -333,7 +333,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           {continuing ? "Finish this payment" : `Send ${amountCents > 0 ? money(amountCents) : ""}`}
         </Button>
         <p className="text-[10px] text-muted-foreground">
-          Paid from your ChecksOps balance; any shortfall comes from your linked bank.
+          Paid from your ChecksOps Wallet; any shortfall comes from your linked bank.
         </p>
       </CardContent>
     </Card>

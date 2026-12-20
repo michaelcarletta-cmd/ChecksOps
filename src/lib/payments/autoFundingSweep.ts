@@ -110,5 +110,5 @@ export function autoFundingSweepBlockedMessage(reason: AutoFundingSweepBlocked):
   if (reason === "provider_unavailable") {
     return "Saved in ChecksOps, but Moov could not be reached, so it was not updated. Save again in a few minutes.";
   }
-  return "Saved in ChecksOps, but Moov was not updated: the target ChecksOps balance is not a valid amount.";
+  return "Saved in ChecksOps, but Moov was not updated: the target ChecksOps Wallet balance is not a valid amount.";
 }
