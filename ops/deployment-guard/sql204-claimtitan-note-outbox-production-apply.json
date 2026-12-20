@@ -1,0 +1,67 @@
+{
+  "id": "sql204-claimtitan-note-outbox-production-apply",
+  "migration": "sql204",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/204_claimtitan_note_outbox.sql",
+  "migration_id": "204_claimtitan_note_outbox",
+  "staging_pin_commit": "37919ca5d98acc0b2f6d35b935b6570090326e74",
+  "source_sha256": "54c8a0eb1002af29d85396f8cf3542a7425af5bcc4f6b4f1389c64588f5cbada",
+  "function_identities": [
+    "public.aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+    "public.aws_claimtitan_on_check_change()",
+    "public.aws_claimtitan_notes_claim(integer)",
+    "public.aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71",
+  "authorization_phrase": "QUEUE_CLAIMTITAN_NOTES",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 204 creates one table, one trigger and four functions and replaces nothing (owner 2026-12-20: \"Start phase B\", the design docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md (PR 2646, \"accept B1–B6 as recommended and merge PR 2646\"), then \"Start the migration PR\"; step 2 of that design's delivery plan: where a note waits to be sent, the per-connection switch, and the trigger that queues a note when a check on a linked ClaimTitan claim reaches a milestone). public.claimtitan_note_outbox (tenant_id; connection_id, a foreign key to claimtitan_connections(id); link_id, a foreign key to claimtitan_claim_links(id) ON DELETE CASCADE; ct_claim_id bigint > 0; check_id, a foreign key to check_intake_items(id) ON DELETE CASCADE; milestone received, signatures_requested, approved_for_deposit, branch_deposit_required, loss_draft, reissue_requested, voided, deposited or funds_released (decision B1); dedupe_key '<link id>:<check id>:<milestone>:<transaction id>', 1-200 characters, unique index claimtitan_note_outbox_dedupe; status pending, sending, sent, failed, switched_off or stale_link; attempts 0-4; next_attempt_at; claimed_at, sent_at, finished_at; last_status_code 100-599; last_error 1-500 characters (never a token or a response body); ct_note_id bigint > 0; created_at; a partial index of due rows and an index on (connection_id, created_at)). RLS on (not forced), one SELECT policy TO authenticated in the form of aws/rls/sql/12_final_select_policies.sql (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)), no write policy, every non-owner grant revoked (default privileges included) and SELECT granted to checksops and authenticated only. No token, note text or response body is stored. Four SECURITY DEFINER functions, plpgsql, VOLATILE, search_path public, row_security off (revoked from PUBLIC, anon, authenticated and service_role): aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid) returning boolean (a member: p_user_id must be auth.uid() and a member of the tenant by SQL 90's aws_can_write_tenant, else 42501 claimtitan_forbidden; enabled NULL is 22023 claimtitan_invalid; sets claimtitan_connections.notes_enabled on a connection of the company that is not disconnected (decision B3); off closes that connection's pending rows as switched_off); aws_claimtitan_on_check_change() returning trigger (EXECUTE the owner only), run by the new trigger aws_claimtitan_note_check_change AFTER INSERT OR UPDATE OF status, check_stage, claim_id ON public.check_intake_items FOR EACH ROW: for a check whose claim_id has a link (not stale) in an active connection of the check's own company with notes on, one row per link, check, milestone and transaction (ON CONFLICT DO NOTHING); any error is a WARNING sql204_claimtitan_note_failed and the change goes on (SQL 187's pattern); nothing is back-filled (decision B5); aws_claimtitan_notes_claim(integer) returning a table (the sender takes 1-100 due rows, at most 20 per connection, FOR UPDATE SKIP LOCKED, with carrier_name, check_number, amount, issue_date and the connection's team_id; first closes pending rows of a connection no longer active with notes on (switched_off) or of a stale link (stale_link), and rows left sending after their fourth attempt (failed)); aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer) returning the status (sent; 401 switched_off; 403 failed; 404 stale_link; 429 pending after Retry-After 60-3600 seconds, the attempt not counted; otherwise retried at 1, 5 and 30 minutes, then failed). EXECUTE checksops and the owner on the three non-trigger functions. The file refuses (55000) sql204_prerequisite_missing (check_intake_items, SQL 202's claimtitan_connections and claimtitan_claim_links, the columns the functions read, aws_can_write_tenant(uuid), aws_can_access_tenant(uuid), aws_is_cross_tenant_reader(), auth.uid(), gen_random_uuid(), pg_current_xact_id(), roles checksops and authenticated), sql204_definer_cannot_read (the applying login must own check_intake_items, claimtitan_connections and claimtitan_claim_links without FORCE ROW LEVEL SECURITY, or be a superuser or BYPASSRLS; the engine's definer_can_write_relations) and sql204_unexpected_table (a claimtitan_note_outbox table with other columns); a table with these columns but another shape is refused by the engine (created_tables_absent_or_intended). The applying login owns the new table and functions. No existing table, column, constraint, index, policy, grant, function or row changes; the only change to an existing table is the new trigger on check_intake_items (and the foreign keys' internal referential triggers on check_intake_items, claimtitan_connections and claimtitan_claim_links); SQL 187's trigger aws_partner_api_check_change and SQL 202's objects are not touched. Expected pre-state in both environments: the table, its policy, the trigger and the four functions absent (release sql204 v1: 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba, releaseStateHash('sql204', {})). The sender (the claimtitan-sync job and its schedule), the API action behind the switch and the settings switch are later, separate changes. No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql204-claimtitan-note-outbox-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql204-claimtitan-note-outbox",
+    "one_shot_migration": "sql204",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-204-apply.md",
+    "tests": [
+      "aws/tests/release-sql204-executor.test.mjs",
+      "aws/tests/release-sql204-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql204-claimtitan-note-outbox-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 204: sql204-claimtitan-note-outbox-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql204-claimtitan-note-outbox); production-sql-one-shot.mjs --migration sql204. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the table (columns, constraints, indexes, RLS, policy and grants), the policy, the trigger on check_intake_items, and the four functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 204 yet. Expected: prerequisites_missing [], predecessors {} (none), check_intake_items, claimtitan_connections and claimtitan_claim_links owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the table claimtitan_note_outbox, its policy, the trigger aws_claimtitan_note_check_change and the four functions absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql204: 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (the table, the policy, the trigger or a function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71",
+    "note": "public.claimtitan_note_outbox as the file creates it (columns, CHECKs, the three foreign keys, the unique and plain indexes), RLS on and not forced, one SELECT policy, SELECT only for checksops and authenticated, owned by the applying login; the trigger aws_claimtitan_note_check_change AFTER INSERT OR UPDATE OF status, check_stage, claim_id ON public.check_intake_items FOR EACH ROW EXECUTE FUNCTION public.aws_claimtitan_on_check_change(); aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid) RETURNS boolean, aws_claimtitan_on_check_change() RETURNS trigger (EXECUTE the owner only), aws_claimtitan_notes_claim(integer) RETURNS TABLE and aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer) RETURNS text, plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner on the three non-trigger functions, owned by the applying login. No change to any other table, column, constraint, policy, RLS setting, grant on an existing table or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql204', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 204 (choice sql204-claimtitan-note-outbox) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql204-claimtitan-note-outbox-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
