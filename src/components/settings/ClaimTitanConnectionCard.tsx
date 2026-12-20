@@ -15,15 +15,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useClaimTitanConnection } from "@/hooks/useClaimTitanConnection";
 import {
   CLAIMTITAN_DESCRIPTION,
+  CLAIMTITAN_NOTES_LABEL,
   CLAIMTITAN_TITLE,
   CLAIMTITAN_USER_ADVICE,
   claimTitanClaimLine,
   claimTitanConnectedLine,
   claimTitanImportLine,
+  claimTitanNotesAdvice,
+  claimTitanNotesLines,
   claimTitanReviewReason,
   claimTitanState,
   type ClaimTitanClaim,
@@ -37,12 +41,13 @@ const LIST_LIMIT = 25;
 /**
  * Settings → Partners card: connect one ClaimTitan team (a ClaimTitan user's email and password; the password is sent
  * once and kept nowhere), see the connection, preview how ClaimTitan's open claims match this company's claims, link the
- * exact matches, link a needs-review claim to one of its candidates, or disconnect. Any member of the company may use it.
+ * exact matches, link a needs-review claim to one of its candidates, turn check-update notes on or off (Phase B, shown
+ * only where the server reports notes), or disconnect. Any member of the company may use it.
  * Not shown where the server has no ClaimTitan configuration.
  */
 export function ClaimTitanConnectionCard({ tenantId }: { tenantId: string }) {
   const { toast } = useToast();
-  const { status, connect, selectTeam, disconnect, preview, runImport, link, unavailable } = useClaimTitanConnection(tenantId);
+  const { status, connect, selectTeam, disconnect, preview, runImport, link, setNotes, unavailable } = useClaimTitanConnection(tenantId);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [teams, setTeams] = useState<ClaimTitanTeam[] | null>(null);
@@ -96,6 +101,8 @@ export function ClaimTitanConnectionCard({ tenantId }: { tenantId: string }) {
   const state = claimTitanState(status.data);
   const connectedLine = claimTitanConnectedLine(status.data);
   const links = status.data?.links;
+  const notes = status.data?.notes ?? null;
+  const notesLines = claimTitanNotesLines(notes);
 
   const loginForm = teams ? (
     <form className="space-y-3" onSubmit={submitTeam}>
@@ -197,6 +204,26 @@ export function ClaimTitanConnectionCard({ tenantId }: { tenantId: string }) {
             {connectedLine && <span className="text-sm text-muted-foreground">{connectedLine}</span>}
             {links && <span className="text-sm text-muted-foreground">· {links.linked} linked {links.linked === 1 ? "claim" : "claims"}</span>}
           </div>
+          {notes && (
+            <div className="space-y-2 rounded-lg border border-border/70 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="claimtitan-notes" className="text-sm font-medium">{CLAIMTITAN_NOTES_LABEL}</Label>
+                <Switch
+                  id="claimtitan-notes"
+                  checked={notes.enabled}
+                  disabled={setNotes.isPending}
+                  onCheckedChange={(enabled) => setNotes.mutate(enabled, {
+                    onSuccess: () => toast({ title: enabled ? "ClaimTitan notes are on" : "ClaimTitan notes are off" }),
+                    onError: fail("We couldn't change ClaimTitan notes"),
+                  })}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">{claimTitanNotesAdvice(status.data?.connection?.ct_user_email)}</p>
+              {notesLines.map((line) => (
+                <p key={line} className="text-xs text-muted-foreground">{line}</p>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"

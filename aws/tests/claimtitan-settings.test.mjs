@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CLAIMTITAN_FUNCTION,
+  CLAIMTITAN_NOTES_LABEL,
   CLAIMTITAN_REVIEW_REASONS,
   ClaimTitanError,
   claimTitanClaimLine,
@@ -20,6 +21,9 @@ import {
   claimTitanErrorMessage,
   claimTitanImportFrom,
   claimTitanImportLine,
+  claimTitanNotesAdvice,
+  claimTitanNotesFrom,
+  claimTitanNotesLines,
   claimTitanPreviewFrom,
   claimTitanReviewReason,
   claimTitanRouteMissing,
@@ -42,7 +46,7 @@ const USER_FACING_CODES = [
   'team_not_available', 'team_pick_expired', 'not_connected', 'reconnect_required', 'claimtitan_no_permission',
   'rate_limited', 'claimtitan_unreachable', 'secret_unreadable', 'secret_write_failed', 'invalid_link',
   'ct_claim_not_found', 'claim_not_found', 'link_conflict', 'claim_already_linked', 'claimtitan_not_ready',
-  'missing_tenant',
+  'missing_tenant', 'invalid_notes_switch',
 ];
 
 test('the card calls the claimtitan-connection route the server dispatches', () => {
@@ -196,4 +200,63 @@ test('the card hides on an API that has no ClaimTitan route yet', () => {
   assert.equal(claimTitanRouteMissing(null), false);
   assert.match(HOOK, /unavailable: status\.data\?\.available === false \|\| claimTitanRouteMissing\(status\.error\)/);
   assert.match(CARD, /if \(unavailable\) return null;/);
+});
+
+// Phase B step 4 (docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md §3; owner 2026-12-20 "Yes" to starting the settings card switch PR).
+
+test('notes: the summary the status reply carries, null where the server has no notes', () => {
+  const status = claimTitanStatusFrom({
+    connected: true,
+    connection: { id: 'c1', status: 'active', ct_user_email: 'ct@example.com', notes_enabled: true },
+    notes: {
+      enabled: true,
+      sent_7d: 4,
+      last_sent_at: '2026-12-20T15:00:00.000Z',
+      last_failure: { at: '2026-12-19T10:00:00.000Z', status_code: 403, milestone: 'deposited', message: 'ClaimTitan did not allow the connected user to add notes: give that user note access, then turn notes off and on.' },
+    },
+  });
+  assert.deepEqual(status.notes, {
+    enabled: true,
+    sent7d: 4,
+    lastSentAt: '2026-12-20T15:00:00.000Z',
+    lastFailure: { at: '2026-12-19T10:00:00.000Z', statusCode: 403, message: 'ClaimTitan did not allow the connected user to add notes: give that user note access, then turn notes off and on.' },
+  });
+  assert.equal(claimTitanStatusFrom({ connected: true, notes: null }).notes, null);
+  assert.equal(claimTitanStatusFrom({ connected: true }).notes, null);
+  assert.equal(claimTitanStatusFrom(null).notes, null);
+  assert.deepEqual(claimTitanNotesFrom({ enabled: 'yes', sent_7d: -1, last_failure: { status_code: 500 } }), { enabled: false, sent7d: 0, lastSentAt: null, lastFailure: null });
+  // The server answers the same shape (claimtitan.mjs readNotesStatus and describeNoteFailure).
+  for (const field of ['enabled:', 'sent_7d:', 'last_sent_at:', 'last_failure:']) assert.ok(SERVER.includes(field), field);
+  for (const field of ['at:', 'status_code:', 'message']) assert.ok(SERVER.slice(SERVER.indexOf('export const describeNoteFailure')).includes(field), field);
+});
+
+test('notes: the status lines under the switch', () => {
+  assert.deepEqual(claimTitanNotesLines(null), []);
+  assert.deepEqual(claimTitanNotesLines({ enabled: false, sent7d: 0, lastSentAt: null, lastFailure: null }), []);
+  assert.deepEqual(claimTitanNotesLines({ enabled: true, sent7d: 0, lastSentAt: null, lastFailure: null }), ['No notes sent yet.']);
+  const [sent] = claimTitanNotesLines({ enabled: true, sent7d: 1, lastSentAt: '2026-12-20T15:00:00.000Z', lastFailure: null });
+  assert.match(sent, /^1 note sent in the last 7 days · last sent .+\.$/);
+  assert.match(claimTitanNotesLines({ enabled: true, sent7d: 2, lastSentAt: null, lastFailure: null })[0], /^2 notes sent in the last 7 days\.$/);
+  const lines = claimTitanNotesLines({ enabled: false, sent7d: 0, lastSentAt: null, lastFailure: { at: null, statusCode: 404, message: 'Gone.' } });
+  assert.deepEqual(lines, ['Last problem: Gone.']);
+});
+
+test('notes: the switch and its words are the design\'s, and name the ClaimTitan user notes are written as', () => {
+  assert.equal(CLAIMTITAN_NOTES_LABEL, 'Post check updates to ClaimTitan as notes');
+  const advice = claimTitanNotesAdvice('ct@example.com');
+  assert.match(advice, /^ChecksOps adds an internal Billing note to the ClaimTitan claim when a check on a linked claim moves/);
+  assert.match(advice, /Notes are written as ct@example\.com\./);
+  assert.match(advice, /get no notes/);
+  assert.match(advice, /Turn this off if ClaimTitan already shows these updates\.$/);
+  assert.match(claimTitanNotesAdvice(null), /Notes are written as the connected ClaimTitan user\./);
+  // The server's set_notes action, and the hook sends exactly it.
+  assert.ok(SERVER.includes("'set_notes'"));
+  assert.match(HOOK, /\{ action: "set_notes", enabled \}/);
+  // The card shows the switch only while connected and only when the server reports notes.
+  const connectedBranch = CARD.slice(CARD.indexOf('state === "connected" ?'), CARD.indexOf('Preview import'));
+  assert.match(connectedBranch, /\{notes && \(/);
+  assert.match(connectedBranch, /<Switch\s+id="claimtitan-notes"\s+checked=\{notes\.enabled\}/);
+  assert.match(connectedBranch, /setNotes\.mutate\(enabled,/);
+  assert.match(connectedBranch, /claimTitanNotesAdvice\(status\.data\?\.connection\?\.ct_user_email\)/);
+  assert.match(CARD, /const notes = status\.data\?\.notes \?\? null;/);
 });
