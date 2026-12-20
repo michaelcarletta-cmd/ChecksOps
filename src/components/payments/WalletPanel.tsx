@@ -52,7 +52,7 @@ export function WalletPanel() {
       setAmount("");
       toast({ title: "Funding started", description: "Your balance updates once the transfer settles." });
     } catch (e) {
-      toast({ title: "We couldn't add money to your balance. Try again.", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "We couldn't add money to your ChecksOps Wallet. Try again.", description: (e as Error).message, variant: "destructive" });
     }
   }
 
@@ -62,10 +62,10 @@ export function WalletPanel() {
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
             <Wallet className="h-4 w-4" />
-            Organization balance
+            ChecksOps Wallet
           </CardTitle>
           <CardDescription>
-            Pre-fund your balance and pay every party out of it — no bank pull per payment.
+            Pre-fund your ChecksOps Wallet and pay every party out of it — no bank pull per payment.
           </CardDescription>
         </div>
         <Button variant="outline" size="sm" onClick={() => refetch()}>

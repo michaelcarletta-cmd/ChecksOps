@@ -94,9 +94,9 @@ export function summarizeSweepActivity({
       at: sweepTimestamp(sweep) || new Date().toISOString(),
       title: "Sweep to bank",
       subtitle: pending
-        ? "Moov sent leftover wallet funds to the bank"
-        : "Daily wallet payout",
-      detail: `Wallet → ${settlementLabel}`,
+        ? "Moov sent leftover ChecksOps Wallet money to the bank"
+        : "Daily ChecksOps Wallet payout",
+      detail: `ChecksOps Wallet → ${settlementLabel}`,
       transferId: transferId || null,
       sweepId: sweep.sweepID || null,
       amountCents,

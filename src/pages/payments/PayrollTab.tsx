@@ -31,7 +31,7 @@ export function PayrollTab() {
           <p className="text-sm text-muted-foreground">
             Send bank transfers to assistants, sales reps, vendors, or anyone else not tied to a specific claim check. Payees are the <strong>Active Payees</strong> added in Settings
             {PAYMENT_FLAGS.SHOW_VENDOR_PAYMENTS && (
-              <>, and the <strong>Vendors</strong> added in Settings, paid to their ChecksOps balance</>
+              <>, and the <strong>Vendors</strong> added in Settings, paid to their ChecksOps Wallet</>
             )}
             .
           </p>

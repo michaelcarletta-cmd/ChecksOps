@@ -120,7 +120,7 @@ export function MoovTreasuryPanel() {
         try { await refresh.mutateAsync(); } catch { /* invalidate already queued */ }
         toast({
           title: "Automatic move to bank turned on",
-          description: "Leftover ChecksOps balance will be sent to your bank on the next daily move to bank.",
+          description: "Leftover money in your ChecksOps Wallet will be sent to your bank on the next daily move to bank.",
         });
       } catch (e) {
         toast({ title: "We couldn't turn on automatic move to bank. Try again.", description: (e as Error).message, variant: "destructive" });

@@ -232,7 +232,7 @@ export function labelPaymentMethod({
       .filter(Boolean),
   );
   if (walletIds.has(id)) {
-    return `${tenantName || "Organization"} Wallet`;
+    return `${tenantName || "Organization"} ChecksOps Wallet`;
   }
   if (CHECKSOPS_WALLET_PAYMENT_METHOD_IDS.has(id)) return "ChecksOps";
   const method = methods.find((row) => {
@@ -254,7 +254,7 @@ export function purposeOfTransfer(transfer: WalletOpsTransferRow, classified: { 
   if (isChecksOpsBillingTransfer(transfer)) return "ChecksOps Billing";
   // The API's wallet_withdrawal leg: the operating wallet to the tenant's default bank.
   if (isWalletWithdrawal(transfer)) return "Transfer to bank";
-  if (classified.isWalletDestination && !classified.isWalletSource) return "Wallet Funding";
+  if (classified.isWalletDestination && !classified.isWalletSource) return "ChecksOps Wallet Funding";
   if (classified.isWalletSource && !classified.isWalletDestination) {
     const dest = resolveTransferPaymentMethodIds(transfer).destinationPaymentMethodId;
     if (CHECKSOPS_WALLET_PAYMENT_METHOD_IDS.has(dest)) return "ChecksOps Billing";

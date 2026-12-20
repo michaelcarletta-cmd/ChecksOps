@@ -389,7 +389,7 @@ export function TransferToBankDialog({
         {step === "confirm" && amountCents && (
           <div className="space-y-4 text-sm">
             <p className="break-words">
-              Send <span className="font-semibold">{money(amountCents)}</span> from your ChecksOps balance to{" "}
+              Send <span className="font-semibold">{money(amountCents)}</span> from your ChecksOps Wallet to{" "}
               <span className="font-semibold">{bankLabel}</span> by same-day bank transfer.
             </p>
             <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
@@ -440,7 +440,7 @@ export function TransferToBankDialog({
                   <p className="text-muted-foreground">Expected at your bank: {arrivalText(result.expected_arrival)}.</p>
                 )}
                 <p className="text-muted-foreground">
-                  It shows in Recent Wallet Activity as "Transfer to bank" until it completes.
+                  It shows in Recent ChecksOps Wallet Activity as "Transfer to bank" until it completes.
                 </p>
               </div>
             </div>
