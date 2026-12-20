@@ -64,7 +64,21 @@ sender exists: the `claimtitan-sync` job and its schedule (decision B4), the API
 settings switch are later, separate changes, each after this pin is applied. Until a member turns notes on, the trigger
 queues nothing. No API, Lambda or SPA change is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+**Status:** staging pin execute-authorized (wave 96); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-20).** Run 50624404474 (main `eac6aff5`, after executor inspect run 50597947202, which read
+the live executor `Z0kdFlzpeabPnTXI7ZJ7pwv5U32a+fGYPg8TS4fyTqM=` without main's package (it adds only
+`sql/204_claimtitan_note_outbox.sql` and supersedes the three release-engine modules, no collisions), and executor deploy
+run 50598746135 (main `e118d549`), which left it at `GSDBM0/LnXdBRSQ8vPuw4bGaXwKKfHtU3bYxh0EOrJg=`, under the owner's
+"Yes" to the executor deploy and read-live; deploy run 50598670049 was refused before any change for a missing input):
+`already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`. Live
+`7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba`, equal to the derived absent pre-state (below); intended
+`18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71`. Read-live run 50601457426 was refused before reading
+(`UNRELATED_MUTATION`: the staging database was stopped for the night); the owner's "Yes" to running it again once
+staging was back on covered run 50624404474. Recorded in the staging pin (`expected_live_definition_sha256`,
+`execute: true`, wave 96) on the owner's approval of this pin PR ("Yes" to opening the staging pin PR; recorded with
+wave 96 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and
+the executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 204.
 
 ## Order
 
