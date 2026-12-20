@@ -25,7 +25,9 @@ import {
   CLAIMTITAN_PAGE_BUDGET,
   CLAIMTITAN_PENDING_TTL_SECONDS,
   CLAIMTITAN_REFRESH_RESULT_SQL,
+  CLAIMTITAN_NOTES_STATUS_SQL,
   CLAIMTITAN_SAVE_SQL,
+  CLAIMTITAN_SET_NOTES_SQL,
   CLAIMTITAN_WRITE_ACTIONS,
   claimTitanActionWrites,
   claimTitanConfig,
@@ -58,8 +60,8 @@ const SPOOF = [];
 // ---------------------------------------------------------------- fakes
 
 /** An in-memory SQL 202: connections, links and the company's claims, answering the route's exact SQL. */
-const fakeDb = ({ member = true, notReady = false, connections = [], links = [], claims = [] } = {}) => {
-  const db = { connections: connections.map((c) => ({ ...c })), links: links.map((l) => ({ ...l })), claims, calls: [] };
+const fakeDb = ({ member = true, notReady = false, notesNotReady = false, connections = [], links = [], claims = [], outbox = [] } = {}) => {
+  const db = { connections: connections.map((c) => ({ ...c })), links: links.map((l) => ({ ...l })), claims, outbox: outbox.map((o) => ({ ...o })), calls: [] };
   let nextId = 1;
   const norm = (n) => normalizeClaimNumber(n || '');
   const ownClaim = (id) => db.claims.find((c) => c.id === id && c.org_id === TENANT);
@@ -81,6 +83,31 @@ const fakeDb = ({ member = true, notReady = false, connections = [], links = [],
     if (text === CLAIMTITAN_LINK_COUNTS_SQL) {
       const mine = db.links.filter((l) => l.connection_id === params[0]);
       return { rows: [{ linked: mine.length, stale: mine.filter((l) => l.stale).length }] };
+    }
+    if (text === CLAIMTITAN_NOTES_STATUS_SQL) {
+      if (notesNotReady) throw Object.assign(new Error('relation "public.claimtitan_note_outbox" does not exist'), { code: '42P01' });
+      const mine = db.outbox.filter((o) => o.connection_id === params[0]);
+      const sent = mine.filter((o) => o.status === 'sent');
+      const week = NOW - 7 * 24 * 3600 * 1000;
+      const failures = mine.filter((o) => ['failed', 'stale_link'].includes(o.status) && o.finished_at)
+        .sort((a, b) => String(b.finished_at).localeCompare(String(a.finished_at)));
+      const f = failures[0];
+      return { rows: [{
+        sent_7d: sent.filter((o) => Date.parse(o.sent_at) > week).length,
+        last_sent_at: sent.map((o) => o.sent_at).sort().pop() ?? null,
+        last_failure: f ? { at: f.finished_at, status_code: f.last_status_code ?? null, error: f.last_error ?? null, milestone: f.milestone } : null,
+      }] };
+    }
+    if (text === CLAIMTITAN_SET_NOTES_SQL) {
+      const [tenantId, connectionId, enabled, userId] = params;
+      if (userId !== USER && userId !== OTHER_USER) throw new Error('claimtitan_forbidden');
+      if (typeof enabled !== 'boolean') throw new Error('claimtitan_invalid: enabled');
+      const row = db.connections.find((c) => c.id === connectionId && c.tenant_id === tenantId && c.status !== 'disconnected');
+      if (row) {
+        row.notes_enabled = enabled;
+        if (!enabled) for (const o of db.outbox) if (o.connection_id === connectionId && o.status === 'pending') o.status = 'switched_off';
+      }
+      return { rows: [{ found: Boolean(row) }] };
     }
     if (text === CLAIMTITAN_LINKS_SQL) {
       return { rows: db.links.filter((l) => l.connection_id === params[0]).map((l) => ({ ct_claim_id: String(l.ct_claim_id), claim_id: l.claim_id, match_method: l.match_method, stale: l.stale })) };
@@ -267,15 +294,17 @@ test('an unconfigured environment answers status unavailable and refuses every o
 });
 
 test('only status and preview run read-only; every other action writes and commits', () => {
-  assert.deepEqual([...CLAIMTITAN_WRITE_ACTIONS].sort(), ['connect', 'disconnect', 'import', 'link', 'select_team']);
+  assert.deepEqual([...CLAIMTITAN_WRITE_ACTIONS].sort(), ['connect', 'disconnect', 'import', 'link', 'select_team', 'set_notes']);
   assert.deepEqual(CLAIMTITAN_ACTIONS.filter((a) => !CLAIMTITAN_WRITE_ACTIONS.includes(a)), ['status', 'preview']);
   assert.equal(claimTitanActionWrites({ body: JSON.stringify({ action: 'import' }) }), true);
   assert.equal(claimTitanActionWrites({ body: JSON.stringify({ action: 'preview' }) }), false);
+  assert.equal(claimTitanActionWrites({ body: JSON.stringify({ action: 'set_notes' }) }), true);
   assert.equal(claimTitanActionWrites({ body: 'not json' }), false);
 });
 
 test('the module never logs: no console call anywhere in it', () => {
   assert.doesNotMatch(read('aws/functions/api/claimtitan.mjs'), /console\./);
+  assert.doesNotMatch(read('aws/functions/api/claimtitan-sync.mjs'), /console\./);
 });
 
 // ---------------------------------------------------------------- membership
@@ -754,5 +783,91 @@ test('the route calls SQL 202\'s functions with their exact signatures', () => {
     const types = signature.slice(signature.indexOf('(') + 1, -1).split(', ');
     const casts = [...call.matchAll(/\$\d+::(\w+)/g)].map((m) => m[1]);
     assert.deepEqual(casts, types, signature);
+  }
+});
+
+// ---------------------------------------------------------------- Phase B: the notes switch and its status (SQL 204)
+
+test('set_notes turns notes on for the company\'s connection through SQL 204, as the member, and touches neither ClaimTitan nor the secret', async () => {
+  const db = fakeDb({ connections: [activeConnection({ notes_enabled: false })] });
+  const sm = fakeSm(connectedSecret());
+  const fetch = fakeFetch({});
+  const out = await run({ action: 'set_notes', enabled: true }, { db, sm, fetch });
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(out.connection.notes_enabled, true);
+  assert.deepEqual(out.notes, { enabled: true, sent_7d: 0, last_sent_at: null, last_failure: null });
+  const call = db.calls.find((c) => c.text === CLAIMTITAN_SET_NOTES_SQL);
+  assert.deepEqual(call.params, [TENANT, 'conn-active', true, USER]);
+  assert.equal(fetch.requests.length, 0);
+  assert.equal(sm.calls.length, 0);
+});
+
+test('set_notes off closes the queued notes; a disconnected company, a bad switch value or a bad connection id is refused', async () => {
+  const db = fakeDb({
+    connections: [activeConnection({ notes_enabled: true })],
+    outbox: [{ connection_id: 'conn-active', status: 'pending', milestone: 'deposited' }],
+  });
+  const off = await run({ action: 'set_notes', enabled: false }, { db });
+  assert.equal(off.ok, true);
+  assert.equal(off.connection.notes_enabled, false);
+  assert.equal(db.outbox[0].status, 'switched_off');
+
+  for (const enabled of [undefined, 'true', 1, null]) {
+    const bad = await run({ action: 'set_notes', enabled }, { db });
+    assert.deepEqual([bad.statusCode, bad.error], [400, 'invalid_notes_switch'], String(enabled));
+  }
+  const badId = await run({ action: 'set_notes', enabled: true, connection_id: 'not-a-uuid' }, { db });
+  assert.deepEqual([badId.statusCode, badId.error], [400, 'invalid_request']);
+
+  const none = await run({ action: 'set_notes', enabled: true }, { db: fakeDb({ connections: [activeConnection({ status: 'disconnected' })] }) });
+  assert.deepEqual([none.statusCode, none.error], [409, 'not_connected']);
+  // Another company's connection id: SQL 204 finds no row for this company.
+  const other = await run({ action: 'set_notes', enabled: true, connection_id: '99999999-9999-4999-8999-999999999999' }, { db });
+  assert.deepEqual([other.statusCode, other.error], [409, 'not_connected']);
+});
+
+test('set_notes is for members only, before any SQL 204 call', async () => {
+  const db = fakeDb({ member: false, connections: [activeConnection()] });
+  const out = await run({ action: 'set_notes', enabled: true }, { db });
+  assert.deepEqual([out.statusCode, out.error], [403, 'not_member']);
+  assert.equal(db.calls.some((c) => c.text === CLAIMTITAN_SET_NOTES_SQL), false);
+});
+
+test('status reports the notes summary: sent in 7 days, last sent, and the last failure in plain words (never ClaimTitan\'s text)', async () => {
+  const db = fakeDb({
+    connections: [activeConnection({ notes_enabled: true })],
+    outbox: [
+      { connection_id: 'conn-active', status: 'sent', sent_at: '2026-12-19T18:00:00.000Z', milestone: 'received' },
+      { connection_id: 'conn-active', status: 'sent', sent_at: '2026-12-01T18:00:00.000Z', milestone: 'received' },
+      { connection_id: 'conn-active', status: 'failed', finished_at: '2026-12-19T19:00:00.000Z', last_status_code: 403, last_error: 'claimtitan_no_note_permission', milestone: 'deposited' },
+      { connection_id: 'other', status: 'sent', sent_at: '2026-12-19T18:30:00.000Z', milestone: 'received' },
+    ],
+  });
+  const out = await run({ action: 'status' }, { db });
+  assert.equal(out.notes.enabled, true);
+  assert.equal(out.notes.sent_7d, 1);
+  assert.equal(out.notes.last_sent_at, '2026-12-19T18:00:00.000Z');
+  assert.deepEqual(out.notes.last_failure, {
+    at: '2026-12-19T19:00:00.000Z', status_code: 403, milestone: 'deposited',
+    message: 'ClaimTitan did not allow the connected user to add notes: give that user note access, then turn notes off and on.',
+  });
+  assert.doesNotMatch(JSON.stringify(out), /claimtitan_no_note_permission/);
+});
+
+test('where SQL 204 is not applied, status answers notes null and the rest as before', async () => {
+  const out = await run({ action: 'status' }, { db: fakeDb({ notesNotReady: true, connections: [activeConnection()] }) });
+  assert.equal(out.ok, true);
+  assert.equal(out.connected, true);
+  assert.equal(out.notes, null);
+  const none = await run({ action: 'status' }, { db: fakeDb() });
+  assert.equal(none.notes, null);
+});
+
+test('SQL 204\'s switch is called with its exact signature', () => {
+  const sql = read('aws/workflows/sql/204_claimtitan_note_outbox.sql');
+  assert.match(sql, /FUNCTION public\.aws_claimtitan_connection_set_notes\(\s*p_tenant_id uuid,\s*p_connection_id uuid,\s*p_enabled boolean,\s*p_user_id uuid\s*\)/);
+  assert.equal(CLAIMTITAN_SET_NOTES_SQL, 'SELECT public.aws_claimtitan_connection_set_notes($1::uuid, $2::uuid, $3::boolean, $4::uuid) AS found');
+  for (const column of ['status', 'sent_at', 'finished_at', 'last_status_code', 'last_error', 'milestone', 'connection_id']) {
+    assert.match(sql, new RegExp(`\\n  ${column} `), column);
   }
 });

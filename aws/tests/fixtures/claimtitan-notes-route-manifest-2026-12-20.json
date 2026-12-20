@@ -1,0 +1,15 @@
+{
+  "workstream_id": "claimtitan-notes-route",
+  "authorization": "Pending owner review (2026-12-20). Planning only: nothing is live or verified. index.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "ClaimTitan check-update notes (Phase B design step 3, owner 2026-12-20 \"Yes\" to \"Should I start on the Phase B note sender and the switch that turns notes on?\"). index.mjs routes the scheduler-direct job claimtitan-sync (rawPath /scheduled/claimtitan-sync; off unless AWS_CLAIMTITAN_SYNC_ENABLED is exactly 'true') to claimtitan-sync.mjs (a new file, loaded on demand), before the auto-deposit dry run route and scheduled.mjs, which do not change; the handler signature does not change and the job is handed the event only. The job claims queued notes through SQL 204 and posts each to ClaimTitan with the tenant's own saved token. index.mjs starts from the bytes the wallet top-up route plan accepted: cae01f95 -> 842b8f85. It is on the overlay plan's do_not_overlay list, so no overlay row moves for it; claimtitan-sync.mjs is in no overlay plan. claimtitan.mjs moves in its own manifest (aws/tests/fixtures/production-claimtitan-notes-manifest-2026-12-20.json). No rebuild section lists the new bytes yet. No schedule exists for the job and the flag is set nowhere. SQL 204 is applied in staging and production. No IAM, schedule, secret, configuration or SQL change. Not verified by this manifest. Planning only.",
+  "members": {
+    "index.mjs": {
+      "live_sha256": "cae01f953eda1680e08a781bbaf70aea7c7c7397cc2adcb869247b621f420e44",
+      "accepted_sha256": "842b8f85cfdf21679906a03af9643a106d65e48161078b0e8f363e1ba189cdcb",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/wallet-topup-route-manifest-2026-12-17.json"
+    }
+  }
+}

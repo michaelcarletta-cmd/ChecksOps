@@ -36,8 +36,14 @@
  *   link { ct_claim_id, claim_id }
  *                               a member links one ClaimTitan claim to one of the company's claims by hand (manual),
  *                               after ClaimTitan confirms the claim is visible to the connection
- * Writes go only through SQL 202's functions (withIdentity runs read-write and commits for connect, select_team,
- * disconnect, import and link); status and preview run read-only. Where SQL 202 is not applied (42883 / 42P01)
+ *   set_notes { enabled, connection_id? }
+ *                               a member turns Phase B's check-update notes on or off for the company's connection
+ *                               (SQL 204's aws_claimtitan_connection_set_notes; off closes queued notes). Nothing is
+ *                               sent here: the claimtitan-sync job (claimtitan-sync.mjs) sends the notes.
+ * status also answers notes { enabled, sent_7d, last_sent_at, last_failure } from SQL 204's outbox (null where
+ * SQL 204 is not applied). Design: docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md §3 and §10 step 3.
+ * Writes go only through SQL 202's and SQL 204's functions (withIdentity runs read-write and commits for connect,
+ * select_team, disconnect, import, link and set_notes); status and preview run read-only. Where SQL 202 is not applied (42883 / 42P01)
  * the actions answer 503 claimtitan_not_ready and write nothing.
  *
  * ClaimTitan answers 401 (the token was revoked or the user removed): import and link mark the connection
@@ -56,10 +62,10 @@ import { resolveTenantAccess } from './tenant-email-domain.mjs';
 /** The app-services function name of this route. */
 export const CLAIMTITAN_FUNCTION = 'claimtitan-connection';
 export const CLAIMTITAN_ACTIONS = Object.freeze([
-  'status', 'connect', 'select_team', 'disconnect', 'preview', 'import', 'link',
+  'status', 'connect', 'select_team', 'disconnect', 'preview', 'import', 'link', 'set_notes',
 ]);
 /** The actions that write (through SQL 202's functions and the company's secret only). */
-export const CLAIMTITAN_WRITE_ACTIONS = Object.freeze(['connect', 'select_team', 'disconnect', 'import', 'link']);
+export const CLAIMTITAN_WRITE_ACTIONS = Object.freeze(['connect', 'select_team', 'disconnect', 'import', 'link', 'set_notes']);
 export const CLAIMTITAN_HTTP_TIMEOUT_MS = 8_000;
 /** A login waiting for its team pick is good for this long, for the user who started it. */
 export const CLAIMTITAN_PENDING_TTL_SECONDS = 900;
@@ -117,6 +123,7 @@ export const CLAIMTITAN_MESSAGES = Object.freeze({
   link_conflict: 'That ClaimTitan claim is already linked to a different claim.',
   claim_already_linked: 'That claim is already linked to a different ClaimTitan claim.',
   claimtitan_not_ready: 'The ClaimTitan connection is not ready yet. Nothing was changed.',
+  invalid_notes_switch: 'Say whether check-update notes should be on or off.',
 });
 
 export const claimTitanConfig = (env = process.env.CHECKSOPS_ENV) => {
@@ -138,7 +145,7 @@ const refuse = (spoof, statusCode, error, extra = {}) => ({
   ...extra,
 });
 
-class ClaimTitanError extends Error {
+export class ClaimTitanError extends Error {
   constructor(code, statusCode, detail = {}) {
     super(code);
     this.code = code;
@@ -153,7 +160,7 @@ export const normalizeClaimNumber = (value) => (typeof value === 'string' || typ
   : '');
 const NORMALIZED_CLAIM_NUMBER_SQL = `lower(regexp_replace(coalesce(to_jsonb(c)->>'claim_number', ''), '[[:space:]-]', '', 'g'))`;
 
-const positiveId = (value) => {
+export const positiveId = (value) => {
   const text = typeof value === 'number' ? String(value) : (typeof value === 'string' ? value.trim() : '');
   if (!/^[1-9][0-9]{0,17}$/.test(text)) return null;
   return Number(text) <= Number.MAX_SAFE_INTEGER ? Number(text) : null;
@@ -178,7 +185,7 @@ const isNotFound = (error) => error?.name === 'ResourceNotFoundException'
 const isExists = (error) => error?.name === 'ResourceExistsException';
 
 /** The company's secret value (parsed), or null when it has none. */
-const readTenantSecret = async (config, tenantId, deps) => {
+export const readTenantSecret = async (config, tenantId, deps) => {
   const name = claimTitanTenantSecretName(config, tenantId);
   try {
     const out = await sm(deps).send(new GetSecretValueCommand({ SecretId: name }));
@@ -216,14 +223,14 @@ const writeTenantSecret = async (config, tenantId, value, deps) => {
   }
 };
 
-const hasToken = (secret) => Boolean(secret && typeof secret.token === 'string' && secret.token);
+export const hasToken = (secret) => Boolean(secret && typeof secret.token === 'string' && secret.token);
 
 // ---------------------------------------------------------------- ClaimTitan HTTP
 
 const httpFetch = (deps) => deps.fetch || globalThis.fetch;
 
 /** One ClaimTitan request. The token goes only into the Authorization header; nothing here logs. */
-const ctRequest = async (config, deps, path, { method = 'GET', token = null, teamId = null, body } = {}) => {
+export const ctRequest = async (config, deps, path, { method = 'GET', token = null, teamId = null, body } = {}) => {
   const headers = { accept: 'application/json' };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token) headers.authorization = `Bearer ${token}`;
@@ -335,6 +342,15 @@ export const CLAIMTITAN_SAVE_SQL = 'SELECT public.aws_claimtitan_connection_save
 export const CLAIMTITAN_DISCONNECT_SQL = 'SELECT public.aws_claimtitan_connection_disconnect($1::uuid, $2::uuid, $3::uuid) AS disconnected';
 export const CLAIMTITAN_REFRESH_RESULT_SQL = 'SELECT public.aws_claimtitan_connection_refresh_result($1::uuid, $2::text, $3::timestamptz, $4::text) AS status';
 export const CLAIMTITAN_LINK_RECORD_SQL = 'SELECT public.aws_claimtitan_claim_link_record($1::uuid, $2::bigint, $3::uuid, $4::text, $5::timestamptz, $6::uuid) AS result';
+// SQL 204 (Phase B notes).
+export const CLAIMTITAN_SET_NOTES_SQL = 'SELECT public.aws_claimtitan_connection_set_notes($1::uuid, $2::uuid, $3::boolean, $4::uuid) AS found';
+export const CLAIMTITAN_NOTES_STATUS_SQL = `SELECT (count(*) FILTER (WHERE o.status = 'sent' AND o.sent_at > now() - interval '7 days'))::int AS sent_7d,
+       max(o.sent_at) AS last_sent_at,
+       (SELECT jsonb_build_object('at', f.finished_at, 'status_code', f.last_status_code, 'error', f.last_error, 'milestone', f.milestone)
+          FROM public.claimtitan_note_outbox f
+         WHERE f.connection_id = $1::uuid AND f.status IN ('failed', 'stale_link') AND f.finished_at IS NOT NULL
+         ORDER BY f.finished_at DESC, f.id LIMIT 1) AS last_failure
+  FROM public.claimtitan_note_outbox o WHERE o.connection_id = $1::uuid`;
 
 const isNotReady = (error) => error?.code === '42883' || error?.code === '42P01';
 // SQL 202's own refusals, by the exact text it raises.
@@ -345,7 +361,7 @@ const SQL_REFUSALS = Object.freeze([
   ['claimtitan_link_conflict', 409, 'link_conflict'],
   ['claimtitan_link_claim_taken', 409, 'claim_already_linked'],
   ...['team_id', 'team_name', 'ct_user_id', 'ct_user_email', 'outcome', 'error_code', 'match_method', 'ct_claim_id',
-    'claim_id', 'user_id'].map((field) => [`claimtitan_invalid: ${field}`, 400, 'invalid_request']),
+    'claim_id', 'user_id', 'enabled'].map((field) => [`claimtitan_invalid: ${field}`, 400, 'invalid_request']),
 ]);
 /** The API answer for an error SQL 202 raised, or null when it is not one of its own. */
 export const mapClaimTitanSqlError = (error) => {
@@ -380,6 +396,7 @@ const publicConnection = (row) => (row ? {
   last_error_code: row.last_error_code ?? null,
   last_error_at: isoOrNull(row.last_error_at),
   disconnected_at: isoOrNull(row.disconnected_at),
+  notes_enabled: row.notes_enabled === true,
 } : null);
 
 const readConnectionRow = async (client, tenantId) => inSavepoint(
@@ -388,7 +405,35 @@ const readConnectionRow = async (client, tenantId) => inSavepoint(
   async () => (await client.query(CLAIMTITAN_CONNECTION_SQL, [tenantId])).rows[0]?.row || null,
 );
 
-/** What status answers: the company's latest connection (no token) and its link counts. */
+/** A failure the card can say in plain words (design §3), from what SQL 204 recorded. Never ClaimTitan's body. */
+export const describeNoteFailure = (failure) => {
+  if (!failure || typeof failure !== 'object') return null;
+  const code = Number(failure.status_code) || null;
+  let message = 'A note could not be sent to ClaimTitan after several tries.';
+  if (code === 403) message = 'ClaimTitan did not allow the connected user to add notes: give that user note access, then turn notes off and on.';
+  else if (code === 404) message = 'ClaimTitan no longer shows a linked claim to this connection, so its notes stopped.';
+  return { at: isoOrNull(failure.at), status_code: code, milestone: typeof failure.milestone === 'string' ? failure.milestone : null, message };
+};
+
+/** Phase B's notes summary for the card (SQL 204's outbox), or null where SQL 204 is not applied. */
+const readNotesStatus = async (client, row) => {
+  let counts;
+  try {
+    counts = await inSavepoint(client, 'claimtitan_notes_status',
+      async () => (await client.query(CLAIMTITAN_NOTES_STATUS_SQL, [row.id])).rows[0] || null);
+  } catch (error) {
+    if (isNotReady(error)) return null;
+    throw error;
+  }
+  return {
+    enabled: row.notes_enabled === true,
+    sent_7d: Number(counts?.sent_7d || 0),
+    last_sent_at: isoOrNull(counts?.last_sent_at),
+    last_failure: describeNoteFailure(counts?.last_failure),
+  };
+};
+
+/** What status answers: the company's latest connection (no token), its link counts and its notes summary. */
 const readStatus = async (client, tenantId) => {
   const row = await readConnectionRow(client, tenantId);
   let links = { linked: 0, stale: 0 };
@@ -405,6 +450,7 @@ const readStatus = async (client, tenantId) => {
     connected: row?.status === 'active',
     connection: publicConnection(row),
     links,
+    notes: row?.id ? await readNotesStatus(client, row) : null,
   };
 };
 
@@ -740,6 +786,27 @@ const runLink = async (ctx, spoof) => {
   };
 };
 
+// ---------------------------------------------------------------- set_notes (Phase B, SQL 204)
+
+const runSetNotes = async (ctx, spoof) => {
+  const { client, tenantId, userId, body } = ctx;
+  if (typeof body.enabled !== 'boolean') return refuse(spoof, 400, 'invalid_notes_switch');
+  let connectionId = typeof body.connection_id === 'string' ? body.connection_id.trim().toLowerCase() : '';
+  if (connectionId && !isUuid(connectionId)) return refuse(spoof, 400, 'invalid_request');
+  if (!connectionId) {
+    const row = await readConnectionRow(client, tenantId);
+    if (!row || row.status === 'disconnected') return refuse(spoof, 409, 'not_connected');
+    connectionId = String(row.id).toLowerCase();
+  }
+  const found = (await inSavepoint(client, 'claimtitan_set_notes', () => client.query(
+    CLAIMTITAN_SET_NOTES_SQL, [tenantId, connectionId, body.enabled, userId],
+  ))).rows[0]?.found === true;
+  if (!found) return refuse(spoof, 409, 'not_connected');
+  // This module never logs (claimtitan-connection.test.mjs): the switch is recorded on the connection (notes_enabled,
+  // updated_at, SQL 204), not who turned it; recording who needs an audit column, a later reviewed migration.
+  return { ok: true, statusCode: 200, ...(await readStatus(client, tenantId)), spoofFieldsIgnored: spoof };
+};
+
 // ---------------------------------------------------------------- route
 
 const RUNNERS = Object.freeze({
@@ -749,6 +816,7 @@ const RUNNERS = Object.freeze({
   preview: runPreview,
   import: runImport,
   link: runLink,
+  set_notes: runSetNotes,
 });
 
 export const runClaimTitanConnection = async ({ client, mapping, body, spoof }, deps = {}) => {
@@ -765,7 +833,7 @@ export const runClaimTitanConnection = async ({ client, mapping, body, spoof }, 
   const config = claimTitanConfig(deps.env);
   if (!config) {
     if (action === 'status') {
-      return { ok: true, statusCode: 200, available: false, connected: false, connection: null, links: { linked: 0, stale: 0 }, spoofFieldsIgnored: spoof };
+      return { ok: true, statusCode: 200, available: false, connected: false, connection: null, links: { linked: 0, stale: 0 }, notes: null, spoofFieldsIgnored: spoof };
     }
     return refuse(spoof, 503, 'not_configured');
   }
