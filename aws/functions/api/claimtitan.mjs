@@ -72,7 +72,10 @@ export const CLAIMTITAN_MAX_CANDIDATES = 5;
 
 const CLAIMTITAN_API_BASE = 'https://claimtitan.com/api/v1';
 
-/** Per environment (CHECKSOPS_ENV). Both use ClaimTitan's one API; only the secret path differs. */
+/**
+ * Per environment (CHECKSOPS_ENV). Both use ClaimTitan's one API; only the secret path differs. The production API runs
+ * with CHECKSOPS_ENV production-prep, which, as everywhere else in this API, is production (claimTitanConfig).
+ */
 export const CLAIMTITAN_ENVIRONMENTS = Object.freeze({
   staging: Object.freeze({
     environment: 'staging',
@@ -118,7 +121,7 @@ export const CLAIMTITAN_MESSAGES = Object.freeze({
 
 export const claimTitanConfig = (env = process.env.CHECKSOPS_ENV) => {
   const key = String(env || '').trim().toLowerCase();
-  return CLAIMTITAN_ENVIRONMENTS[key] || null;
+  return CLAIMTITAN_ENVIRONMENTS[key === 'production-prep' ? 'production' : key] || null;
 };
 
 export const claimTitanTenantSecretName = (config, tenantId) => {

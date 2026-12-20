@@ -238,7 +238,13 @@ test('claimtitan-connection is a Class A route dispatched to the ClaimTitan hand
 test('each environment keeps its tokens under its own claimtitan-tenant path (the IAM policy prefix)', () => {
   assert.equal(claimTitanConfig('staging'), CLAIMTITAN_ENVIRONMENTS.staging);
   assert.equal(claimTitanConfig('production'), CLAIMTITAN_ENVIRONMENTS.production);
+  // The production API runs with CHECKSOPS_ENV production-prep: it is production, as everywhere else in this API.
+  assert.equal(claimTitanConfig('production-prep'), CLAIMTITAN_ENVIRONMENTS.production);
+  assert.equal(claimTitanConfig(' Production-Prep '), CLAIMTITAN_ENVIRONMENTS.production);
+  assert.equal(claimTitanTenantSecretName(claimTitanConfig('production-prep'), TENANT), `checksops/production/claimtitan-tenant/${TENANT}`);
   assert.equal(claimTitanConfig('dev'), null);
+  assert.equal(claimTitanConfig('staging-prep'), null);
+  assert.equal(claimTitanConfig(''), null);
   assert.equal(claimTitanTenantSecretName(claimTitanConfig('staging'), TENANT.toUpperCase()), SECRET);
   assert.equal(claimTitanTenantSecretName(claimTitanConfig('production'), TENANT), `checksops/production/claimtitan-tenant/${TENANT}`);
   assert.equal(claimTitanTenantSecretName(claimTitanConfig('staging'), 'not-a-uuid'), null);
