@@ -4,14 +4,20 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
-        "auth-financial-totp.mjs": {
-          "live_sha256": "d9aa4f9aeb57bf2b20d2327b1d83a8bd6a051aaa6fb4b08a6fe8d5a3d842ddb0",
-          "accepted_sha256": "a5e4489c9cbab1208731065c917ff35584fa5f306182bcf6d61090b2e445d79c"
+        "claimtitan.mjs": {
+          "live_sha256": "e2be6e80023bcec62f28c8cc3892ffcbccb470f3f32a542e346380676c451563",
+          "accepted_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17"
+        },
+        "index.mjs": {
+          "live_sha256": "cae01f953eda1680e08a781bbaf70aea7c7c7397cc2adcb869247b621f420e44",
+          "accepted_sha256": "842b8f85cfdf21679906a03af9643a106d65e48161078b0e8f363e1ba189cdcb"
         }
       },
-      "added": {},
+      "added": {
+        "claimtitan-sync.mjs": "1ccb29149d4182e7b10e099db125bbb0d9f39d002f3f5570ff2620364ed7df22"
+      },
       "removed": {},
       "dependencies": {
         "added": {},
@@ -19,42 +25,23 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "50629870113",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50629870113",
-        "main_commit": "1f6a803ee3c380005e8eb6a026b5778531ac7047",
-        "live_code_sha256": "GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI=",
-        "live_revision_id": "f925d669-b609-41ce-94aa-9d0258c763b5",
+        "run_id": "50656194341",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50656194341",
+        "main_commit": "8ed7f97e07daa41052a0265ff6e8f4ccec10228e",
+        "live_code_sha256": "R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc=",
+        "live_revision_id": "457dccda-9507-44e6-9e1f-8646ef668a4e",
         "live_member_count": 6814,
-        "candidate_zip_sha256": "4756e546339e1d4131cde61a56a5a1fd46f4c764c900916e5a8a45d4e840c8d7",
-        "candidate_member_count": 6814,
-        "same": 237,
-        "changed": 1,
-        "added": 0,
+        "candidate_zip_sha256": "f7b6968ba2befc6a8d0077555ca5e7c906e8b4c8d4efac1fbe49460458ce4532",
+        "candidate_member_count": 6815,
+        "same": 236,
+        "changed": 2,
+        "added": 1,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "notes": "Forty-first staging rebuild, for login-only MFA (#2649 \"Login-only MFA: ask for the authenticator code at sign-in only\", merge 1f6a803ee, 8 of 8 checks green on 4032c48b: /auth/mfa/step-up with via 'login_mfa' and no code records a money step-up for a login that has passed login MFA, with the same tenant, check and server-amount binding as a code-checked one; refused when login MFA is off or not passed). Owner, 2026-12-20: \"Only login\", then \"Merge\" for #2649 and \"Yes\" to starting the staging deploy. Inspect 50629870113 on main 1f6a803ee: BLOCKED with 1 problem, SOURCE_RECONCILIATION_REQUIRED unlisted_change auth-financial-totp.mjs d9aa4f9a... -> a5e4489c..., no DEPLOYMENT_COLLISION; every other source file among the 237 same, no dependency change (54 live, 54 candidate). The live package is exactly what the fortieth apply (run 50562823838) left: live_code_sha256 GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= and RevisionId f925d669-b609-41ce-94aa-9d0258c763b5 are the fortieth apply's code_sha256_after and revision_id_after, so not drift. The fortieth section moves to history[39] unchanged. Overlay manifest aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json; no SQL, no configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner has not given for this rebuild yet. The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
-      },
-      "applied": {
-        "run_id": "50632985471",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50632985471",
-        "main_commit": "994e7f54370dd1b88c1cbba87b1e5ebe2ad5189b",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI=",
-        "revision_id_before": "f925d669-b609-41ce-94aa-9d0258c763b5",
-        "code_sha256_after": "R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc=",
-        "revision_id_after": "457dccda-9507-44e6-9e1f-8646ef668a4e",
-        "candidate_zip_sha256": "4756e546339e1d4131cde61a56a5a1fd46f4c764c900916e5a8a45d4e840c8d7",
-        "applied_at": "2026-12-20T13:45:40.368Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "notes": "Forty-first staging rebuild (login-only MFA: auth-financial-totp.mjs changed d9aa4f9a... -> a5e4489c... (#2649); nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild) from main 994e7f543 (the merged plan #2651, 8 of 8 checks green on 4285119b, its head after origin/main was merged in), with expected_live_code_sha256 GSR7aNAY... (inspect 50629870113). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50632985471 (job 156235844129): every step success (24 of 24). The job's own inspect step read READY (1 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 GSR7aNAY..., RevisionId f925d669-b609-41ce-94aa-9d0258c763b5, 6814 live members, candidate 4756e546..., 6814 candidate members) and took the lease of workstream github-staging-rebuild-50632985471 (acquired 2026-12-20T13:45:38.183Z). The receipt-gated writer consumed the receipt (MAC ed2f6e48b9e7291d15be8991a12eb6870ad777bebd7519f7719061784474fa8f); its immediately_before fingerprint read GSR7aNAY... (RevisionId f925d669-b609-41ce-94aa-9d0258c763b5), the same as its before fingerprint; its update returned CodeSha256 R1blRjOe... with RevisionId 2961b1e7-2bf1-4625-a0df-9a59d33d0692 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read R1blRjOe... with RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 R1blRjOe... (the base64 of the candidate ZIP's sha256 4756e546...), RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, 6814 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. The staging SPA was then updated from the same main 994e7f543 (guarded staging SPA upload 50633492488, entry /assets/index-DXkqLN3H.js), so the browser asks the server to record a money step-up from the login MFA before it would show the code dialog. Owner, 2026-12-20, after testing on staging: \"Staging works, go to production\". Not verified by this record: the owner's staging test is the owner's report, not a run this record can cite; no automated end-to-end test of the login-MFA step-up ran against staging. Production does not have these bytes: no production rebuild section lists them yet; the production inspect is recorded by the production plan, not here."
+        "notes": "Forty-second staging rebuild, for ClaimTitan check-update notes (Phase B design steps 3 and 4: #2658 \"ClaimTitan Phase B API: notes switch, claimtitan-sync job, note text (off by default, planning only)\", merge 82c0b9ec3, 8 of 8 checks green on 4ce1b153; #2659 \"ClaimTitan settings card: check-update notes switch and status lines (Phase B step 4)\", merge 8ed7f97e0, 8 of 8 checks green on 03de268b, website only). claimtitan.mjs gains the set_notes action and a notes summary in status (SQL 204, applied in staging and production); index.mjs routes the scheduler-direct job claimtitan-sync (rawPath /scheduled/claimtitan-sync, the scheduler's own invocation only) to claimtitan-sync.mjs, a new file loaded on demand, which is off unless AWS_CLAIMTITAN_SYNC_ENABLED is exactly 'true'. Owner, 2026-12-20: \"Yes\" to merging #2658 and #2659, then \"Yes\" to starting step 5 with the staging API rebuild's read-only check and \"Yes\" to opening this plan PR. Inspect 50656194341 on main 8ed7f97e0: BLOCKED with 3 problems, SOURCE_RECONCILIATION_REQUIRED unlisted_change claimtitan.mjs e2be6e80... -> 55b465fe..., unlisted_change index.mjs cae01f95... -> 842b8f85..., unlisted_add claimtitan-sync.mjs 1ccb2914...; no DEPLOYMENT_COLLISION; every other source file among the 236 same, nothing removed, no dependency change (54 live, 54 candidate). The live package is exactly what the forty-first apply (run 50632985471) left: live_code_sha256 R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc= and RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e are the forty-first apply's code_sha256_after and revision_id_after, so not drift. The forty-first section moves to history[40] unchanged. Manifests aws/tests/fixtures/production-claimtitan-notes-manifest-2026-12-20.json (claimtitan.mjs) and aws/tests/fixtures/claimtitan-notes-route-manifest-2026-12-20.json (index.mjs); no SQL, IAM, secret, configuration, schedule or flag change: AWS_CLAIMTITAN_SYNC_ENABLED is set nowhere and no schedule exists for the job. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner has not given for this rebuild yet. The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
       },
       "history": [
         {
@@ -3083,6 +3070,60 @@
               "/db-readonly-validate"
             ],
             "notes": "Fortieth staging rebuild (the ClaimTitan production-prep fix: claimtitan.mjs changed 7077264f... -> e2be6e80... (#2638); nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild, in answer to \"Merge PR 2640 when green, then run the staging apply with \\\"DEPLOY FULL API PACKAGE TO STAGING\\\"?\") from main 63560dfa5 (the merged plan #2640, 8 of 8 checks green on 7daf8ff0, its head after origin/main was merged in), with expected_live_code_sha256 QsJsTP+5... (inspect 50559017505). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50562823838 (job 156017028933): every step success (24 of 24). The job's own inspect step read READY (1 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems, so the fortieth section's listing cleared the plan inspect's unlisted_change problem; live CodeSha256 QsJsTP+5..., RevisionId 541e9cb9-0a93-4222-a049-f334d22bc3ef, 6814 live members, candidate 19247b68..., 6814 candidate members) and took the lease of workstream github-staging-rebuild-50562823838 (acquired 2026-12-20T01:04:56.437Z). The receipt-gated writer consumed the receipt (MAC 910604f2133032ca395b63e4bbbc23eddb0ba04eb36cd8fd220b81402ff9477e); its immediately_before fingerprint read QsJsTP+5... (RevisionId 541e9cb9-0a93-4222-a049-f334d22bc3ef), the same as its before fingerprint; its update returned CodeSha256 GSR7aNAY... with RevisionId 0aef19fd-7087-4c7a-b356-daafaed7421b while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read GSR7aNAY... with RevisionId f925d669-b609-41ce-94aa-9d0258c763b5, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 GSR7aNAY... (the base64 of the candidate ZIP's sha256 19247b68...), RevisionId f925d669-b609-41ce-94aa-9d0258c763b5, 6814 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. Staging now runs the ClaimTitan production-prep fix (claimTitanConfig reads CHECKSOPS_ENV production-prep as production; staging's own value, staging, reads as before) and still runs the ClaimTitan connection API (app-services.mjs among the 237 same). No SQL and no configuration change went with this rebuild. Not verified by this record: no ClaimTitan call has run from staging with these bytes since this apply; the production-prep mapping is exercised by the unit tests only, since staging's CHECKSOPS_ENV is staging. Production does not have these bytes: no production rebuild section lists them yet; the production inspect 50562946713 (main 63560dfa5, read-only) read the same candidate ZIP 19247b68... and is recorded by the production plan, not here."
+          }
+        },
+        {
+          "status": "applied",
+          "members": {
+            "auth-financial-totp.mjs": {
+              "live_sha256": "d9aa4f9aeb57bf2b20d2327b1d83a8bd6a051aaa6fb4b08a6fe8d5a3d842ddb0",
+              "accepted_sha256": "a5e4489c9cbab1208731065c917ff35584fa5f306182bcf6d61090b2e445d79c"
+            }
+          },
+          "added": {},
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "50629870113",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50629870113",
+            "main_commit": "1f6a803ee3c380005e8eb6a026b5778531ac7047",
+            "live_code_sha256": "GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI=",
+            "live_revision_id": "f925d669-b609-41ce-94aa-9d0258c763b5",
+            "live_member_count": 6814,
+            "candidate_zip_sha256": "4756e546339e1d4131cde61a56a5a1fd46f4c764c900916e5a8a45d4e840c8d7",
+            "candidate_member_count": 6814,
+            "same": 237,
+            "changed": 1,
+            "added": 0,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "notes": "Forty-first staging rebuild, for login-only MFA (#2649 \"Login-only MFA: ask for the authenticator code at sign-in only\", merge 1f6a803ee, 8 of 8 checks green on 4032c48b: /auth/mfa/step-up with via 'login_mfa' and no code records a money step-up for a login that has passed login MFA, with the same tenant, check and server-amount binding as a code-checked one; refused when login MFA is off or not passed). Owner, 2026-12-20: \"Only login\", then \"Merge\" for #2649 and \"Yes\" to starting the staging deploy. Inspect 50629870113 on main 1f6a803ee: BLOCKED with 1 problem, SOURCE_RECONCILIATION_REQUIRED unlisted_change auth-financial-totp.mjs d9aa4f9a... -> a5e4489c..., no DEPLOYMENT_COLLISION; every other source file among the 237 same, no dependency change (54 live, 54 candidate). The live package is exactly what the fortieth apply (run 50562823838) left: live_code_sha256 GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= and RevisionId f925d669-b609-41ce-94aa-9d0258c763b5 are the fortieth apply's code_sha256_after and revision_id_after, so not drift. The fortieth section moves to history[39] unchanged. Overlay manifest aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json; no SQL, no configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner has not given for this rebuild yet. The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
+          },
+          "applied": {
+            "run_id": "50632985471",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50632985471",
+            "main_commit": "994e7f54370dd1b88c1cbba87b1e5ebe2ad5189b",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI=",
+            "revision_id_before": "f925d669-b609-41ce-94aa-9d0258c763b5",
+            "code_sha256_after": "R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc=",
+            "revision_id_after": "457dccda-9507-44e6-9e1f-8646ef668a4e",
+            "candidate_zip_sha256": "4756e546339e1d4131cde61a56a5a1fd46f4c764c900916e5a8a45d4e840c8d7",
+            "applied_at": "2026-12-20T13:45:40.368Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Forty-first staging rebuild (login-only MFA: auth-financial-totp.mjs changed d9aa4f9a... -> a5e4489c... (#2649); nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild) from main 994e7f543 (the merged plan #2651, 8 of 8 checks green on 4285119b, its head after origin/main was merged in), with expected_live_code_sha256 GSR7aNAY... (inspect 50629870113). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50632985471 (job 156235844129): every step success (24 of 24). The job's own inspect step read READY (1 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 GSR7aNAY..., RevisionId f925d669-b609-41ce-94aa-9d0258c763b5, 6814 live members, candidate 4756e546..., 6814 candidate members) and took the lease of workstream github-staging-rebuild-50632985471 (acquired 2026-12-20T13:45:38.183Z). The receipt-gated writer consumed the receipt (MAC ed2f6e48b9e7291d15be8991a12eb6870ad777bebd7519f7719061784474fa8f); its immediately_before fingerprint read GSR7aNAY... (RevisionId f925d669-b609-41ce-94aa-9d0258c763b5), the same as its before fingerprint; its update returned CodeSha256 R1blRjOe... with RevisionId 2961b1e7-2bf1-4625-a0df-9a59d33d0692 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read R1blRjOe... with RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 R1blRjOe... (the base64 of the candidate ZIP's sha256 4756e546...), RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, 6814 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. The staging SPA was then updated from the same main 994e7f543 (guarded staging SPA upload 50633492488, entry /assets/index-DXkqLN3H.js), so the browser asks the server to record a money step-up from the login MFA before it would show the code dialog. Owner, 2026-12-20, after testing on staging: \"Staging works, go to production\". Not verified by this record: the owner's staging test is the owner's report, not a run this record can cite; no automated end-to-end test of the login-MFA step-up ran against staging. Production does not have these bytes: no production rebuild section lists them yet; the production inspect is recorded by the production plan, not here."
           }
         }
       ]
