@@ -262,7 +262,8 @@ To verify before building (read-only):
 5. **Refresh job and its schedule**, staging first, then production.
 6. **Staging test with a real ClaimTitan account**, using a dedicated test user and team. The owner enters
    the credentials in the staging screen; they never go in chat or in the repository.
-7. **Phase B**, if wanted: its own design note, migration and approval.
+7. **Phase B**, if wanted: its own design note, migration and approval. Design note: `docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md` (owner
+   2026-12-20 "Start phase B").
 
 ## 12. Not in this design
 
