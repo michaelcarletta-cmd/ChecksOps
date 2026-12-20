@@ -1,0 +1,19 @@
+{
+  "workstream_id": "claimtitan-notes-api",
+  "authorization": "Pending owner review (2026-12-20). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "ClaimTitan check-update notes API (Phase B design step 3, owner 2026-12-20 \"Yes\" to \"Should I start on the Phase B note sender and the switch that turns notes on?\"; planning only). claimtitan.mjs REPLACEs the bytes production runs (e2be6e80 -> 55b465fe; the twenty-fourth production rebuild, apply 50566338369, put e2be6e80 live, recorded in aws/tests/fixtures/production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json): the claimtitan-connection route gains the set_notes action (members who can write the tenant; SQL 204's aws_claimtitan_connection_set_notes) and its status gains a notes summary (null until SQL 204 is applied). It exports the helpers the new job module claimtitan-sync.mjs uses; it imports nothing new. SQL 204 is applied in staging and production, so the row holds no SQL. claimtitan-sync.mjs (new, 1ccb2914) is reached only through index.mjs, which is on do_not_overlay; both reach a function only through a full-package rebuild (index.mjs has its own route manifest, aws/tests/fixtures/claimtitan-notes-route-manifest-2026-12-20.json). No rebuild section lists the new bytes. No IAM, schedule, secret, configuration, SQL or release-lock change. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "claimtitan.mjs": {
+      "live_sha256": "e2be6e80023bcec62f28c8cc3892ffcbccb470f3f32a542e346380676c451563",
+      "accepted_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json",
+      "required_imports": [
+        "data.mjs",
+        "tenant-email-domain.mjs"
+      ]
+    }
+  }
+}

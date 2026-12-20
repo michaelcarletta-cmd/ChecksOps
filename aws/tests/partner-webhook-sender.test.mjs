@@ -378,9 +378,13 @@ test('the sender matches SQL 187, and only index.mjs routes the job, to the sche
   const autoPayout = JSON.parse(read('aws/tests/fixtures/auto-payout-route-manifest-2026-12-15.json'));
   // And again with the Bedrock removal plan (2026-12-16, planning only), newer still.
   const bedrockRemoval = JSON.parse(read('aws/tests/fixtures/bedrock-removal-manifest-2026-12-16.json'));
-  // And again with the wallet top-up route plan (2026-12-17, planning only), the newest.
+  // And again with the wallet top-up route plan (2026-12-17, planning only), newer still.
   const walletTopup = JSON.parse(read('aws/tests/fixtures/wallet-topup-route-manifest-2026-12-17.json'));
-  assert.equal(walletTopup.members['index.mjs'].accepted_sha256, onMain);
+  // And again with the ClaimTitan notes route plan (2026-12-20, planning only), the newest.
+  const ctNotes = JSON.parse(read('aws/tests/fixtures/claimtitan-notes-route-manifest-2026-12-20.json'));
+  assert.equal(ctNotes.members['index.mjs'].accepted_sha256, onMain);
+  assert.equal(ctNotes.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/wallet-topup-route-manifest-2026-12-17.json');
+  assert.equal(walletTopup.members['index.mjs'].accepted_sha256, ctNotes.members['index.mjs'].live_sha256);
   assert.equal(walletTopup.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/bedrock-removal-manifest-2026-12-16.json');
   assert.equal(bedrockRemoval.members['index.mjs'].accepted_sha256, walletTopup.members['index.mjs'].live_sha256);
   assert.equal(bedrockRemoval.members['index.mjs'].previous_manifest, 'aws/tests/fixtures/auto-payout-route-manifest-2026-12-15.json');

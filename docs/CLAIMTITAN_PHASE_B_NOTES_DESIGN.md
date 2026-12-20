@@ -2,7 +2,10 @@
 
 Status: **design accepted 2026-12-20** (owner: "accept B1–B6 as recommended and merge PR 2646"; PR 2646). Step 2's
 migration is SQL 204 (`aws/workflows/sql/204_claimtitan_note_outbox.sql`, runbook `ops/production-sql-204-apply.md`):
-tooling built, not applied anywhere. Nothing else here is built, applied or deployed. Each step in §10 is its own PR
+applied in staging and production (record PR 2657). Step 3, the API (`set_notes`, the status notes summary, the
+`claimtitan-sync` job in `aws/functions/api/claimtitan-sync.mjs` and its `/scheduled/claimtitan-sync` path), is built,
+off by default (`AWS_CLAIMTITAN_SYNC_ENABLED`), planning only: not deployed anywhere. Nothing else here is built,
+applied or deployed. Each step in §10 is its own PR
 and its own approval. Owner 2026-12-20: "Start phase B", after the outline in
 `docs/CLAIMTITAN_INTEGRATION_DESIGN.md` §8 (Phase B, "own design note, migration and approval", §11 step 7).
 
@@ -112,8 +115,9 @@ Functions (all `checksops`-only, SECURITY DEFINER, `SET search_path = public`, `
 - `aws_claimtitan_connection_set_notes(p_tenant_id uuid, p_connection_id uuid, p_enabled boolean, p_user_id uuid)`
   (as built in SQL 204): a member of the company (`p_user_id` is `auth.uid()`, `aws_can_write_tenant`) turns notes on
   or off for a connection that is not disconnected; off closes the connection's `pending` rows as `switched_off`. SQL
-  202 has no audit table, so the switch is recorded on the connection (`notes_enabled`, `updated_at`); the API step logs
-  who changed it, as it does for connect and disconnect.
+  202 has no audit table, so the switch is recorded on the connection (`notes_enabled`, `updated_at`); as built, the API does
+  not log who changed it (the ClaimTitan module writes no logs at all, a tested rule), so who turned notes on or off is
+  not recorded anywhere yet; recording it needs an audit column or table, a later migration.
 - `aws_claimtitan_on_check_change()`, a trigger function on `check_intake_items` AFTER INSERT OR UPDATE OF `status`,
   `check_stage`, `claim_id`: queues §4's milestones. Like SQL 187's trigger it **never fails the change it watches**
   (any error is a WARNING `sql204_claimtitan_note_failed` and nothing is queued). It reads the check, the link and the

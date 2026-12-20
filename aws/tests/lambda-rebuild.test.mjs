@@ -458,16 +458,56 @@ const autoDepositJobSuperseded = (name) => {
 // loginOnlyBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's); loginOnlyRowPre reads
 // such a row as it stood before that plan (on its previous manifest, accepting the bytes this plan starts from and expecting
 // that manifest's live bytes). It is the newest layer, so it is read back first: rebuild24RecordRowPre and ctPrepBefore apply it.
+// ClaimTitan check-update notes API (2026-12-20, planning only, owner "Yes" to starting the Phase B note sender and switch):
+// claimtitan.mjs REPLACEs the bytes the twenty-fourth production rebuild put live (its ADD row, which kept its planning row,
+// becomes a REPLACE on the new manifest), and index.mjs, which is never overlaid, moves on from the bytes the wallet top-up
+// route plan accepted in its own route manifest; claimtitan-sync.mjs is new and in no overlay plan. No rebuild section lists
+// the new bytes. ctNotesBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's);
+// ctNotesRowPre reads the claimtitan.mjs row as it stood before it (the ADD planning row the twenty-fourth record kept);
+// ctNotesRouteBefore is index.mjs before the route plan. It is the newest layer, so it is read back first: loginOnlyBefore,
+// loginOnlyRowPre and walletTopupRouteBefore apply it.
+const CT_NOTES_MANIFEST = 'aws/tests/fixtures/production-claimtitan-notes-manifest-2026-12-20.json';
+const CT_NOTES = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_NOTES_MANIFEST), 'utf8'));
+const CT_NOTES_ROUTE_MANIFEST = 'aws/tests/fixtures/claimtitan-notes-route-manifest-2026-12-20.json';
+const CT_NOTES_ROUTE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_NOTES_ROUTE_MANIFEST), 'utf8'));
+const ctNotesBefore = (name, onMain) => {
+  const entry = CT_NOTES.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan notes API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const ctNotesRowPre = (row) => {
+  if (!row || row.manifest !== CT_NOTES_MANIFEST) return row;
+  const found = Object.entries(CT_NOTES.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a ClaimTitan notes API row names its manifest entry');
+  const [name, entry] = found;
+  // The live bytes are the twenty-fourth production record's; the row before this plan was the ADD planning row it kept.
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(record.accepted_sha256, entry.live_sha256, name);
+  assert.equal(record.operation, 'add', name);
+  return { ...row, operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, manifest: record.previous_manifest };
+};
+const ctNotesRouteBefore = (name, onMain) => {
+  const entry = CT_NOTES_ROUTE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan notes route plan's accepted bytes`);
+  return entry.live_sha256;
+};
 const LOGIN_ONLY_MANIFEST = 'aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json';
 const LOGIN_ONLY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, LOGIN_ONLY_MANIFEST), 'utf8'));
-const loginOnlyBefore = (name, onMain) => {
+const loginOnlyBefore = (name, onMain0) => {
+  // (The ClaimTitan notes API plan, which came later, is read back first.)
+  const onMain = ctNotesBefore(name, onMain0);
   const entry = LOGIN_ONLY.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the login-only MFA plan's accepted bytes`);
   return entry.live_sha256;
 };
-const loginOnlyRowPre = (row) => {
+const loginOnlyRowPre = (row0) => {
+  // (The ClaimTitan notes API plan, which came later, is read back first.)
+  const row = ctNotesRowPre(row0);
   if (!row || row.manifest !== LOGIN_ONLY_MANIFEST) return row;
   const found = Object.entries(LOGIN_ONLY.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a login-only MFA row names its manifest entry');
@@ -1209,7 +1249,9 @@ const pullWaitBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the pull early wait plan's accepted bytes`);
   return entry.live_sha256;
 };
-const walletTopupRouteBefore = (name, onMain) => {
+const walletTopupRouteBefore = (name, onMain0) => {
+  // (The ClaimTitan notes route plan, 2026-12-20, planning only, the newest plan that moves index.mjs, is read back first.)
+  const onMain = ctNotesRouteBefore(name, onMain0);
   const entry = WALLET_TOPUP_ROUTE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the wallet top-up route plan's accepted bytes`);
@@ -3993,14 +4035,16 @@ test('the staging history keeps the fortieth section (inspect 50559017505, apply
   assert.equal(section.members[NAME].accepted_sha256, 'e2be6e80023bcec62f28c8cc3892ffcbccb470f3f32a542e346380676c451563');
   assert.equal(section.members[NAME].live_sha256, '7077264fbe51035dcd2fe00c2ae620e83a9e6f1499cf735ee2b76472f428b2e9');
   // Accepted is main's bytes, the fix's; live is the bytes the thirty-ninth section added, the fix's previous accepted bytes.
-  assert.equal(section.members[NAME].accepted_sha256, mainBytes(NAME));
+  // (Main's bytes read before the ClaimTitan notes API plan, 2026-12-20, planning only, which moved claimtitan.mjs on.)
+  assert.equal(section.members[NAME].accepted_sha256, ctNotesBefore(NAME, mainBytes(NAME)));
   assert.equal(section.members[NAME].live_sha256, thirtyNinth.added[NAME]);
   assert.equal(ctPrepBefore(NAME, mainBytes(NAME)), section.members[NAME].live_sha256);
   assert.equal(CT_PREP.members[NAME].accepted_sha256, section.members[NAME].accepted_sha256);
   // The overlay row is the fix's, planning only.
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
-  assert.equal(overlayPlan.members[NAME].manifest, CT_PREP_MANIFEST);
-  assert.equal(overlayPlan.members[NAME].accepted_sha256, mainBytes(NAME));
+  // (Read back through the ClaimTitan notes API plan, 2026-12-20, planning only, which made the row a REPLACE.)
+  assert.equal(ctNotesRowPre(overlayPlan.members[NAME]).manifest, CT_PREP_MANIFEST);
+  assert.equal(ctNotesRowPre(overlayPlan.members[NAME]).accepted_sha256, ctNotesBefore(NAME, mainBytes(NAME)));
   // What the inspect read, replayed: against the applied thirty-ninth section, which lists claimtitan.mjs only as added at the
   // live bytes, the new bytes are an unlisted_change; the router that section changed is the same on both sides.
   const live = { [NAME]: section.members[NAME].live_sha256 };
@@ -4921,7 +4965,8 @@ test('the staging history keeps the thirty-third section (inspect 50151636919, a
   for (const NAME of CHANGED) {
     const member = section.members[NAME];
     // (Main's bytes read before the ClaimTitan connection API plan, 2026-12-19, which moved app-services.mjs on.)
-    assert.equal(member.accepted_sha256, claimTitanBefore(NAME, mainBytes(NAME)), NAME);
+    // (index.mjs read before the ClaimTitan notes route plan, 2026-12-20, planning only.)
+    assert.equal(member.accepted_sha256, claimTitanBefore(NAME, ctNotesRouteBefore(NAME, mainBytes(NAME))), NAME);
     assert.notEqual(member.live_sha256, member.accepted_sha256, NAME);
     assert.ok(staging.inspect.notes.includes(`${NAME} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`), NAME);
     const before = NAME === INDEX ? walletTopupRouteBefore(NAME, mainBytes(NAME)) : walletTopupBefore(NAME, mainBytes(NAME));
@@ -8999,7 +9044,8 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   for (const NAME of CHANGED) {
     const member = section.members[NAME];
     // (Main's bytes read before the ClaimTitan connection API plan, 2026-12-19, which moved app-services.mjs on.)
-    assert.equal(member.accepted_sha256, claimTitanBefore(NAME, mainBytes(NAME)), NAME);
+    // (index.mjs read before the ClaimTitan notes route plan, 2026-12-20, planning only.)
+    assert.equal(member.accepted_sha256, claimTitanBefore(NAME, ctNotesRouteBefore(NAME, mainBytes(NAME))), NAME);
     assert.ok(production.inspect.notes.includes(`${NAME} ${member.live_sha256.slice(0, 8)}... -> ${member.accepted_sha256.slice(0, 8)}...`), NAME);
   }
   for (const NAME of ADDED) {
@@ -9303,7 +9349,8 @@ test('the production history keeps the twenty-fourth section (inspect 5056495084
   assert.equal(section.members[ROUTER].accepted_sha256, mainBytes(ROUTER));
   assert.equal(section.members[ROUTER].live_sha256, twentieth.members[ROUTER].accepted_sha256);
   assert.equal(claimTitanBefore(ROUTER, mainBytes(ROUTER)), section.members[ROUTER].live_sha256);
-  assert.equal(section.added[ADD], mainBytes(ADD));
+  // (Main's bytes read before the ClaimTitan notes API plan, 2026-12-20, planning only, which moved claimtitan.mjs on.)
+  assert.equal(section.added[ADD], ctNotesBefore(ADD, mainBytes(ADD)));
   assert.equal(section.added[ADD], staging.members[ADD].accepted_sha256);
   assert.equal(section.added[ADD], CT_PREP.members[ADD].accepted_sha256);
   for (const other of histP.slice(0, 23)) {
@@ -9323,10 +9370,14 @@ test('the production history keeps the twenty-fourth section (inspect 5056495084
   assert.deepEqual(overlayPlan.members[ROUTER], { ...plannedRouter, expected_live_sha256: section.members[ROUTER].accepted_sha256, manifest: REBUILD24_APPLIED_MANIFEST });
   assert.deepEqual(REBUILD24_APPLIED.members[ROUTER], { live_sha256: section.members[ROUTER].accepted_sha256, accepted_sha256: section.members[ROUTER].accepted_sha256, operation: 'replace', previous_manifest: CLAIMTITAN_MANIFEST });
   assert.deepEqual(REBUILD24_APPLIED.members[ADD], { live_sha256: section.added[ADD], accepted_sha256: section.added[ADD], operation: 'add', previous_manifest: CT_PREP_MANIFEST });
-  assert.equal(overlayPlan.members[ADD].operation, 'add');
-  assert.equal(overlayPlan.members[ADD].accepted_sha256, section.added[ADD]);
-  assert.equal(overlayPlan.members[ADD].expected_live_sha256, null);
-  assert.equal(overlayPlan.members[ADD].manifest, CT_PREP_MANIFEST);
+  // (The ADD row read before the ClaimTitan notes API plan, 2026-12-20, planning only, which made it a REPLACE from these
+  // applied bytes: ctNotesRowPre.)
+  const plannedAdd = ctNotesRowPre(overlayPlan.members[ADD]);
+  assert.equal(overlayPlan.members[ADD].expected_live_sha256, section.added[ADD]);
+  assert.equal(plannedAdd.operation, 'add');
+  assert.equal(plannedAdd.accepted_sha256, section.added[ADD]);
+  assert.equal(plannedAdd.expected_live_sha256, null);
+  assert.equal(plannedAdd.manifest, CT_PREP_MANIFEST);
   // What the inspect read, replayed: against the applied twenty-third section, which lists neither file, the router is an
   // unlisted_change and claimtitan.mjs an unlisted_add; the four files that section listed are the same on both sides.
   const live = { [ROUTER]: section.members[ROUTER].live_sha256 };
@@ -10751,7 +10802,8 @@ test('wallet top-up robot (2026-12-17, planning only): index.mjs moves on from t
   // From the Bedrock removal plan's accepted bytes (the twenty-eighth staging section's, apply 49692899801) to main's.
   const twentyEighth = raw.environments.staging.history[27];
   assert.equal(twentyEighth.inspect.run_id, '49687536157');
-  assert.deepEqual(route, { live_sha256: BEDROCK_REMOVAL.members['index.mjs'].accepted_sha256, accepted_sha256: mainBytes('index.mjs'), operation: 'replace', previous_manifest: BEDROCK_REMOVAL_MANIFEST });
+  // (Main's index.mjs read before the ClaimTitan notes route plan, 2026-12-20, planning only, which moved it on.)
+  assert.deepEqual(route, { live_sha256: BEDROCK_REMOVAL.members['index.mjs'].accepted_sha256, accepted_sha256: ctNotesRouteBefore('index.mjs', mainBytes('index.mjs')), operation: 'replace', previous_manifest: BEDROCK_REMOVAL_MANIFEST });
   assert.equal(twentyEighth.members['index.mjs'].accepted_sha256, route.live_sha256);
   assert.notEqual(route.live_sha256, route.accepted_sha256);
   assert.ok(WALLET_TOPUP_ROUTE.notes.includes(`${route.live_sha256.slice(0, 8)} -> ${route.accepted_sha256.slice(0, 8)}`));
@@ -10862,7 +10914,8 @@ test('ClaimTitan connection API (2026-12-19, planning only): claimtitan.mjs is a
   const twentyFourth = raw.environments.production.history[23];
   assert.equal(twentyFourth.inspect.run_id, '50564950840');
   assert.deepEqual(twentyFourth.members[ROUTER], { live_sha256: twentieth.members[ROUTER].accepted_sha256, accepted_sha256: mainBytes(ROUTER) });
-  assert.equal(twentyFourth.added[ADD], mainBytes(ADD));
+  // (Main's bytes read before the ClaimTitan notes API plan, 2026-12-20, planning only, which moved claimtitan.mjs on.)
+  assert.equal(twentyFourth.added[ADD], ctNotesBefore(ADD, mainBytes(ADD)));
   // No section in either environment lists the new bytes or the new file, apart from the thirty-ninth staging section
   // (inspect 50532731043, history[38]), the staging rebuild that carries them, and the fortieth (inspect 50559017505), which
   // moves claimtitan.mjs on from them for the ClaimTitan production-prep fix.
@@ -10873,7 +10926,7 @@ test('ClaimTitan connection API (2026-12-19, planning only): claimtitan.mjs is a
   assert.equal(thirtyNinth.added[ADD], ctPrepBefore(ADD, mainBytes(ADD)));
   assert.equal(raw.environments.staging.history[39].inspect.run_id, '50559017505');
   assert.equal(raw.environments.staging.history[39].members[ROUTER], undefined);
-  assert.deepEqual(raw.environments.staging.history[39].members[ADD], { live_sha256: thirtyNinth.added[ADD], accepted_sha256: mainBytes(ADD) });
+  assert.deepEqual(raw.environments.staging.history[39].members[ADD], { live_sha256: thirtyNinth.added[ADD], accepted_sha256: ctNotesBefore(ADD, mainBytes(ADD)) });
   for (const env of ['staging', 'production']) {
     for (const section of env === 'staging' ? raw.environments.staging.history.slice(0, 38) : [...raw.environments[env].history.slice(0, 23), raw.environments[env]]) {
       assert.notEqual(section.members?.[ROUTER]?.accepted_sha256, mainBytes(ROUTER), env);
@@ -10896,7 +10949,8 @@ test('ClaimTitan production-prep fix (2026-12-20, planning only): claimtitan.mjs
   assert.deepEqual(Object.keys(CT_PREP.members), [ADD]);
   assert.equal(entry.operation, 'add');
   assert.equal(entry.live_sha256, null);
-  assert.equal(entry.accepted_sha256, mainBytes(ADD));
+  // (Main's bytes read before the ClaimTitan notes API plan, 2026-12-20, planning only, which moved claimtitan.mjs on.)
+  assert.equal(entry.accepted_sha256, ctNotesBefore(ADD, mainBytes(ADD)));
   assert.equal(entry.previous_manifest, CLAIMTITAN_MANIFEST);
   assert.equal(entry.previous_accepted_sha256, CLAIMTITAN.members[ADD].accepted_sha256);
   assert.notEqual(entry.previous_accepted_sha256, entry.accepted_sha256);
@@ -10922,8 +10976,9 @@ test('ClaimTitan production-prep fix (2026-12-20, planning only): claimtitan.mjs
   }
   // The overlay row is the same ADD on the fix's manifest, and reads back to the ClaimTitan plan's row.
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
-  assert.deepEqual(overlay.members[ADD], { operation: 'add', accepted_sha256: mainBytes(ADD), expected_live_sha256: null, sql_before: null, manifest: CT_PREP_MANIFEST });
-  assert.deepEqual(ctPrepRowPre(overlay.members[ADD]), { ...overlay.members[ADD], accepted_sha256: entry.previous_accepted_sha256, manifest: CLAIMTITAN_MANIFEST });
+  // (Read back through the ClaimTitan notes API plan, 2026-12-20, planning only, which made the row a REPLACE.)
+  assert.deepEqual(ctNotesRowPre(overlay.members[ADD]), { operation: 'add', accepted_sha256: ctNotesBefore(ADD, mainBytes(ADD)), expected_live_sha256: null, sql_before: null, manifest: CT_PREP_MANIFEST });
+  assert.deepEqual(ctPrepRowPre(overlay.members[ADD]), { ...ctNotesRowPre(overlay.members[ADD]), accepted_sha256: entry.previous_accepted_sha256, manifest: CLAIMTITAN_MANIFEST });
   assert.equal(claimTitanRowPre(overlay.members[ADD]), undefined);
 });
 
@@ -10962,4 +11017,64 @@ test('Login-only MFA (2026-12-20, planning only): auth-financial-totp.mjs moves 
   assert.equal(pre.manifest, entry.previous_manifest);
   assert.equal(pre.accepted_sha256, entry.live_sha256);
   assert.equal(loginOnlyBefore(NAME, mainBytes(NAME)), entry.live_sha256);
+});
+
+test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.mjs moves on from the bytes the twenty-fourth production section put live, index.mjs from the wallet top-up route bytes; claimtitan-sync.mjs is new; no rebuild section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const NAME = 'claimtitan.mjs';
+  const INDEX = 'index.mjs';
+  const JOB = 'claimtitan-sync.mjs';
+  const entry = CT_NOTES.members[NAME];
+  const route = CT_NOTES_ROUTE.members[INDEX];
+  for (const manifest of [CT_NOTES, CT_NOTES_ROUTE]) {
+    assert.equal(manifest.deploy_authorized, false);
+    assert.match(manifest.authorization, /^Pending owner review \(2026-12-20\)\. Planning only/);
+  }
+  assert.equal(CT_NOTES.workstream_id, 'claimtitan-notes-api');
+  assert.equal(CT_NOTES_ROUTE.workstream_id, 'claimtitan-notes-route');
+  assert.deepEqual(Object.keys(CT_NOTES.members), [NAME]);
+  assert.deepEqual(Object.keys(CT_NOTES_ROUTE.members), [INDEX]);
+  // claimtitan.mjs: from the bytes the twenty-fourth production section (inspect 50564950840, apply 50566338369) added, which
+  // its applied record keeps, to main's.
+  const twentyFourth = raw.environments.production.history[23];
+  assert.equal(twentyFourth.inspect.run_id, '50564950840');
+  assert.equal(twentyFourth.applied.run_id, '50566338369');
+  assert.deepEqual(entry, { live_sha256: twentyFourth.added[NAME], accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: REBUILD24_APPLIED_MANIFEST, required_imports: ['data.mjs', 'tenant-email-domain.mjs'] });
+  assert.equal(REBUILD24_APPLIED.members[NAME].accepted_sha256, entry.live_sha256);
+  assert.notEqual(entry.live_sha256, entry.accepted_sha256);
+  assert.equal(ctNotesBefore(NAME, mainBytes(NAME)), entry.live_sha256);
+  // index.mjs: from the wallet top-up route plan's accepted bytes to main's.
+  assert.deepEqual(route, { live_sha256: WALLET_TOPUP_ROUTE.members[INDEX].accepted_sha256, accepted_sha256: mainBytes(INDEX), operation: 'replace', previous_manifest: WALLET_TOPUP_ROUTE_MANIFEST });
+  assert.notEqual(route.live_sha256, route.accepted_sha256);
+  assert.equal(walletTopupRouteBefore(INDEX, mainBytes(INDEX)), WALLET_TOPUP_ROUTE.members[INDEX].live_sha256);
+  assert.ok(CT_NOTES.notes.includes(`${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  assert.ok(CT_NOTES_ROUTE.notes.includes(`${route.live_sha256.slice(0, 8)} -> ${route.accepted_sha256.slice(0, 8)}`));
+  for (const text of ['/scheduled/claimtitan-sync', "AWS_CLAIMTITAN_SYNC_ENABLED is exactly 'true'", 'do_not_overlay', 'No rebuild section lists the new bytes yet',
+    'No schedule exists for the job', 'SQL 204 is applied in staging and production', CT_NOTES_MANIFEST, 'Planning only']) {
+    assert.ok(CT_NOTES_ROUTE.notes.includes(text), text);
+  }
+  // index.mjs loads the job file on demand for exactly its path; the job file is new on main.
+  const index = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/index.mjs'), 'utf8');
+  assert.match(index, /if \(path === '\/scheduled\/claimtitan-sync'\) \{/);
+  assert.match(index, /await import\('\.\/claimtitan-sync\.mjs'\);/);
+  assert.ok(mainBytes(JOB));
+  // No section, in either environment, lists the new bytes or the new file; the sections keep the hashes they recorded.
+  const sections = ['staging', 'production'].flatMap((env) => [raw.environments[env], ...raw.environments[env].history]);
+  for (const section of sections) {
+    for (const where of ['members', 'added']) {
+      for (const name of [NAME, INDEX]) {
+        const value = section[where]?.[name];
+        assert.notEqual(typeof value === 'string' ? value : value?.accepted_sha256, mainBytes(name), `${where} ${name} ${section.inspect?.run_id}`);
+      }
+    }
+    assert.equal(section.added?.[JOB], undefined, section.inspect?.run_id);
+  }
+  // The overlay row is the REPLACE on this plan's manifest and reads back to the ADD planning row the twenty-fourth record
+  // kept; index.mjs and the job file are not overlay members.
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.deepEqual(overlay.members[NAME], { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_MANIFEST });
+  assert.deepEqual(ctNotesRowPre(overlay.members[NAME]), { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_MANIFEST });
+  assert.ok(overlay.do_not_overlay.includes(INDEX));
+  assert.equal(overlay.members[JOB], undefined);
+  assert.equal(overlay.members[INDEX], undefined);
 });
