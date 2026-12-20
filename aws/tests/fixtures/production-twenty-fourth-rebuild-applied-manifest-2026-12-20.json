@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-twenty-fourth-rebuild-applied",
+  "authorization": "Record only (2026-12-20): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Twenty-fourth production rebuild (the ClaimTitan connection API and its production-prep fix) recorded against the production overlay plan. Not an overlay apply: guarded production rebuild apply run 50566338369 from main 6b8c71d1420a38eeb3591a636ad5976eea93556f, on the owner's words \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-20), with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50562823838, put a fresh build of main's whole API package live on checksops-production-prep-api: CodeSha256 unEElBXFmxNuoSm7deK1YQlm18AUln82z1SJvd0f0i4= (RevisionId d9a26a15-c901-4233-a474-a2db1382cc83) -> GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= (RevisionId de6514a6-8674-48f7-91be-0042bfcdbf32), candidate ZIP 19247b68d01868e06ad5c14a7f57f79e8573efd8ebbf5a0b228e2786804c89c2, state VERIFIED, recorded in the twenty-fourth production section of ops/deployment-guard/lambda-rebuild-plan.json (#2644). Its one changed file and its one added file are production overlay plan rows whose accepted bytes are main's: claimtitan.mjs ADD e2be6e80 (inspect run 50567916920); app-services.mjs REPLACE f8f34cfe -> 50d3b0c7 (inspect run 50567940688). Each was read by a read-only production overlay inspect on main 5326b70c7fea72fa7e285b22fc12464227faefa2 (2026-12-20, mode inspect, no approval phrase, mutation false): each ALREADY_ACCEPTED, the member PRESENT at its accepted bytes, live CodeSha256 GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= and RevisionId de6514a6-8674-48f7-91be-0042bfcdbf32. Each accepted hash equals the sha256 of the file on main 5326b70c and the twenty-fourth production section's accepted bytes. The rebuild removed no file and changed no dependency. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-rebuild state; the ADD row keeps its planning row and expected_live null, as auto-deposit-optin.mjs and check-auto-payout.mjs did in the sixteenth record. SQL holds: neither row has a sql_before; SQL 202 is applied in staging and production, and the rebuild is not an overlay apply. Not verified by this record: no ClaimTitan route was called in production for this record, and production configuration was not read.",
+  "members": {
+    "claimtitan.mjs": {
+      "live_sha256": "e2be6e80023bcec62f28c8cc3892ffcbccb470f3f32a542e346380676c451563",
+      "accepted_sha256": "e2be6e80023bcec62f28c8cc3892ffcbccb470f3f32a542e346380676c451563",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-claimtitan-production-prep-manifest-2026-12-20.json"
+    },
+    "app-services.mjs": {
+      "live_sha256": "50d3b0c7cee3f5a5e2d100e67e1dbcf9d748462cce80d1eb0b03d20a5c2d3f44",
+      "accepted_sha256": "50d3b0c7cee3f5a5e2d100e67e1dbcf9d748462cce80d1eb0b03d20a5c2d3f44",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-claimtitan-connection-api-manifest-2026-12-19.json"
+    }
+  }
+}

@@ -447,12 +447,29 @@ const autoDepositJobSuperseded = (name) => {
 // before that plan (on its previous manifest, accepting the bytes this plan starts from and expecting that manifest's live
 // bytes; the ADD row did not exist). It was the newest layer until the ClaimTitan production-prep fix (read back first, through it):
 // partnerSavedBefore and partnerSavedRowPre apply it.
+// Production record (2026-12-20): the twenty-fourth production section (apply run 50566338369, VERIFIED) put main's accepted
+// bytes live for the ClaimTitan rows of the production overlay plan; the app-services.mjs REPLACE row now expects the applied
+// bytes and names the applied record (the claimtitan.mjs ADD row keeps its planning row). rebuild24RecordRowPre reads such a
+// row as planned (its previous manifest, expecting that manifest's live bytes). It is the newest layer, so it is read back
+// first: ctPrepRowPre applies it.
+const REBUILD24_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json';
+const REBUILD24_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD24_APPLIED_MANIFEST), 'utf8'));
+const rebuild24RecordRowPre = (row) => {
+  if (!row || row.manifest !== REBUILD24_APPLIED_MANIFEST) return row;
+  const found = Object.entries(REBUILD24_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a twenty-fourth rebuild applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 // ClaimTitan production-prep fix (2026-12-20, planning only, owner "Yes" to opening it): the claimtitan.mjs ADD moves on from
 // the bytes the ClaimTitan connection API plan accepted to main's, which read CHECKSOPS_ENV production-prep (the production
 // API's) as production. No rebuild section lists the new bytes yet; the thirty-ninth staging section keeps the earlier bytes
 // it recorded as evidence. ctPrepBefore is a file's bytes before the fix (the earlier accepted bytes, when main's are the
 // fix's); ctPrepRowPre reads the row as it stood before it (on the ClaimTitan manifest, accepting the earlier bytes). It is
-// the newest layer, so it is read back first: claimTitanBefore and claimTitanRowPre apply it.
+// the newest layer, so it is read back first: claimTitanBefore and claimTitanRowPre apply it. (The twenty-fourth production
+// rebuild record, 2026-12-20, is the newest layer now: ctPrepRowPre applies rebuild24RecordRowPre first.)
 const CT_PREP_MANIFEST = 'aws/tests/fixtures/production-claimtitan-production-prep-manifest-2026-12-20.json';
 const CT_PREP = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_PREP_MANIFEST), 'utf8'));
 const ctPrepBefore = (name, onMain) => {
@@ -461,7 +478,9 @@ const ctPrepBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan production-prep fix's accepted bytes`);
   return entry.previous_accepted_sha256;
 };
-const ctPrepRowPre = (row) => {
+const ctPrepRowPre = (row0) => {
+  // (The twenty-fourth production rebuild record, which came later, is read back first.)
+  const row = rebuild24RecordRowPre(row0);
   if (!row || row.manifest !== CT_PREP_MANIFEST) return row;
   const found = Object.entries(CT_PREP.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256);
   assert.ok(found, 'a ClaimTitan production-prep row names its manifest entry');
@@ -3979,7 +3998,8 @@ test('the staging history keeps the thirty-ninth section (inspect 50532731043, a
     assert.equal(ctPrepRowPre(overlayPlan.members[NAME]).manifest, CLAIMTITAN_MANIFEST, NAME);
     assert.equal(ctPrepRowPre(overlayPlan.members[NAME]).accepted_sha256, ctPrepBefore(NAME, mainBytes(NAME)), NAME);
   }
-  assert.equal(overlayPlan.members[ROUTER].expected_live_sha256, section.members[ROUTER].live_sha256);
+  // (Read before the twenty-fourth production rebuild record, 2026-12-20, which moved the row on to expect the applied bytes: rebuild24RecordRowPre.)
+  assert.equal(rebuild24RecordRowPre(overlayPlan.members[ROUTER]).expected_live_sha256, section.members[ROUTER].live_sha256);
   // No other rebuild section, in either environment, lists the new bytes or the new file.
   // The fortieth staging section (inspect 50559017505) lists claimtitan.mjs only as moving on from these bytes.
   // The twenty-fourth production section (inspect 50564950840, staging acceptance the fortieth staging apply) lists the same
@@ -8884,7 +8904,8 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   // (Read before the ClaimTitan connection API plan, 2026-12-19, which moved the row on to expect the bytes this section put live.)
   assert.equal(claimTitanRowPre(overlayPlan.members[ROUTER]).expected_live_sha256, nineteenth.members[ROUTER].live_sha256);
-  assert.equal(overlayPlan.members[ROUTER].expected_live_sha256, section.members[ROUTER].accepted_sha256);
+  // (Read before the twenty-fourth production rebuild record, 2026-12-20, which moved the row on to expect the applied bytes: rebuild24RecordRowPre.)
+  assert.equal(rebuild24RecordRowPre(overlayPlan.members[ROUTER]).expected_live_sha256, section.members[ROUTER].accepted_sha256);
   assert.ok(overlayPlan.do_not_overlay.includes(INDEX));
   // What the inspect read, replayed: against the applied nineteenth section, which still lists app-services.mjs with its
   // earlier live 29f7b8d9..., the live bytes stop as DEPLOYMENT_COLLISION live_mismatch; the other three changed files are
@@ -8926,7 +8947,7 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 50564950840: the ClaimTitan connection API and production-prep fix rebuild (1 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50562823838 verified', () => {
+test('the production plan section accepts inspect run 50564950840 and records apply 50566338369: the ClaimTitan connection API and production-prep fix rebuild (1 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50562823838 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const twentyThird = production.history[22];
@@ -8939,9 +8960,32 @@ test('the production plan section accepts inspect run 50564950840: the ClaimTita
   assert.equal(thirtyNinth.applied.run_id, '50534864451');
   const ROUTER = 'app-services.mjs';
   const ADD = 'claimtitan.mjs';
-  // Accepted, not applied: the apply runs only after this plan merges, with the owner's exact phrase for that run.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-20 (run 50566338369, job 156028009692) with the approval phrase "DEPLOY FULL API PACKAGE TO PRODUCTION",
+  // from the staging reference the section names.
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50566338369');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50566338369');
+  assert.equal(production.applied.main_commit, '6b8c71d1420a38eeb3591a636ad5976eea93556f');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (b15e720b...).
+  assert.equal(production.applied.revision_id_after, 'de6514a6-8674-48f7-91be-0042bfcdbf32');
+  assert.equal(production.applied.applied_at, '2026-12-20T01:42:53.928Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package the staging
+  // acceptance apply ran (the fortieth staging section, staging's current one).
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, staging.applied.code_sha256_after);
+  for (const evidence of ['#2643', '6b8c71d14', '884a57b6', '156028009692', '24 of 24', 'github-production-rebuild-50566338369', 'ca717c39fb5d32b11c9b636fa318165907b6f04511e543979af2adab3e157a7f', 'b15e720b-951f-4e60-b846-61b695596efe', '445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae', 'same 61 variable names', '6814 members', 'answered 200 ok for /health and /db-health', 'need a plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
+  // The configuration hash is the twenty-third apply's: the configuration did not change.
+  assert.ok(twentyThird.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history.length, 23);
   assert.equal(twentyThird.inspect.run_id, '50495398763');
@@ -9011,8 +9055,15 @@ test('the production plan section accepts inspect run 50564950840: the ClaimTita
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   assert.equal(overlayPlan.members[ROUTER].operation, 'replace');
   assert.equal(overlayPlan.members[ROUTER].accepted_sha256, section.members[ROUTER].accepted_sha256);
-  assert.equal(overlayPlan.members[ROUTER].expected_live_sha256, section.members[ROUTER].live_sha256);
-  assert.equal(overlayPlan.members[ROUTER].manifest, CLAIMTITAN_MANIFEST);
+  // (The row as planned, read before the twenty-fourth production rebuild record, 2026-12-20, which records this section's
+  // apply: rebuild24RecordRowPre. The committed row expects the applied bytes and names the applied record, chained to the
+  // planning manifest; the ADD row keeps its planning row.)
+  const plannedRouter = rebuild24RecordRowPre(overlayPlan.members[ROUTER]);
+  assert.equal(plannedRouter.expected_live_sha256, section.members[ROUTER].live_sha256);
+  assert.equal(plannedRouter.manifest, CLAIMTITAN_MANIFEST);
+  assert.deepEqual(overlayPlan.members[ROUTER], { ...plannedRouter, expected_live_sha256: section.members[ROUTER].accepted_sha256, manifest: REBUILD24_APPLIED_MANIFEST });
+  assert.deepEqual(REBUILD24_APPLIED.members[ROUTER], { live_sha256: section.members[ROUTER].accepted_sha256, accepted_sha256: section.members[ROUTER].accepted_sha256, operation: 'replace', previous_manifest: CLAIMTITAN_MANIFEST });
+  assert.deepEqual(REBUILD24_APPLIED.members[ADD], { live_sha256: section.added[ADD], accepted_sha256: section.added[ADD], operation: 'add', previous_manifest: CT_PREP_MANIFEST });
   assert.equal(overlayPlan.members[ADD].operation, 'add');
   assert.equal(overlayPlan.members[ADD].accepted_sha256, section.added[ADD]);
   assert.equal(overlayPlan.members[ADD].expected_live_sha256, null);
@@ -10571,7 +10622,8 @@ test('ClaimTitan connection API (2026-12-19, planning only): claimtitan.mjs is a
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   assert.equal(claimTitanRowPre(overlay.members[ADD]), undefined);
   assert.equal(claimTitanRowPre(overlay.members[ROUTER]).manifest, 'aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json');
-  assert.equal(overlay.members[ROUTER].expected_live_sha256, twentieth.members[ROUTER].accepted_sha256);
+  // (Read before the twenty-fourth production rebuild record, 2026-12-20, which moved the row on to expect the applied bytes: rebuild24RecordRowPre.)
+  assert.equal(rebuild24RecordRowPre(overlay.members[ROUTER]).expected_live_sha256, twentieth.members[ROUTER].accepted_sha256);
 });
 
 test('ClaimTitan production-prep fix (2026-12-20, planning only): claimtitan.mjs moves on from the bytes the thirty-ninth staging section put live; only the fortieth staging section and the twenty-fourth production section list the new bytes', () => {
