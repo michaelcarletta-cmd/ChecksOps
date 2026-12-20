@@ -1,8 +1,8 @@
 {
   "id": "sql204-claimtitan-note-outbox-production-apply",
   "migration": "sql204",
-  "authorization": "Owner approved 2026-12-20 (the owner's words: \"Yes\" to \"Should I run the read-only SQL 204 production inspect?\" and \"Yes\" to \"Should I open the SQL 204 production pin PR?\", approving the read-only production inspect and this pin change, not the run-time words for a production apply run): production apply of SQL 204 after the staging apply below (production 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba -> 18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71; one new table, one trigger on check_intake_items and four functions, no row written); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id. No API, Lambda or SPA change is part of this pin; the note sender and the member switch route are later, separate changes.",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-20; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 204 production pin change in the words recorded before (\"Yes\" to \"Should I run the read-only SQL 204 production inspect?\" and \"Yes\" to \"Should I open the SQL 204 production pin PR?\") on the staging apply run 50633411233 (7e9937bd -> 18eeae91); the change merged as #2653 (main 1ba534d9), and the one apply run recorded in applied (workstream prod-sql204-claimtitan-note-outbox-20261220, from main 1ba534d9, the merge of #2653) ran on the owner's message \"Yes\" (the reply to \"Should I run the SQL 204 production apply: copy the code to the runner, run the read-only inspect, then apply it using your exact words as the approval?\"), which was passed to it verbatim as the approval statement. That approval covered that run only. The record-and-retire change was opened after the apply as step 5 of the guarded path.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -63,5 +63,415 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50633411233",
     "basis": "Guarded staging SQL executor apply of sql204-claimtitan-note-outbox, run 50633411233 (2026-12-20, main 994e7f54, wave 96, staging pin PR #2650 merged to main as bbe6a74ea136907881aa4f400e782701e094974c; pin commit 6894f659), with expected_live_definition_sha256 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba, on the executor deployed by run 50632524220 at main bbe6a74e after inspect run 50632146978 (CodeSha256 GSDBM0/LnXdBRSQ8vPuw4bGaXwKKfHtU3bYxh0EOrJg= before, DjnLpq9vLmNIyloBJlU6vHhYk8FtLUn8CBjtRvgY8dc= after), from the staging pre-state read by read-live run 50624404474 (2026-12-20, main eac6aff5) and again by read-live run 50632998857 (main 994e7f54): 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba, already_applied false, precondition_failures []: result applied, before 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba, after 18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71 == intended (the table, its policy, the trigger and the four functions intended). Read-live run 50633751437 (2026-12-20, main 994e7f54) then reported already_applied true, precondition_failures [], LIVE_DEFINITION_SHA256 18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71. Staging's catalog pre-state is production's (the table, trigger and functions absent; 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba in both), so production's catalog transition is the one staging made; the apply writes no row. The behavior (the switch, each milestone, dedupe, the never-failing trigger, the sender's claim and finish, refusals) is covered on PostgreSQL 16 by aws/tests/sql204-claimtitan-note-outbox-pg.test.mjs."
+  },
+  "applied": {
+    "date": "2026-12-20",
+    "result": "applied",
+    "source_commit": "1ba534d9187d86dd08b3a43d142320a47b1fd040",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-1ba534d9187d86dd08b3a43d142320a47b1fd040.tar.gz",
+      "sha256": "658f67f6a0223e548639e37b0c55d51af1b40861e5a7b212ff9510b1bd007ebd"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql204-claimtitan-note-outbox-20261220",
+    "one_use_id": "sql204-prod-5b3fb833-5200-41c0-9309-06fcfa5a093b",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Yes",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql204; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_claimtitan_on_check_change()",
+            "state": "absent"
+          },
+          {
+            "name": "aws_claimtitan_notes_claim(integer)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)",
+            "state": "absent"
+          }
+        ],
+        "policies": [
+          {
+            "name": "claimtitan_note_outbox aws_select_claimtitan_note_outbox",
+            "state": "absent"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "claimtitan_note_outbox",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "check_intake_items aws_claimtitan_note_check_change",
+            "state": "absent"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_claimtitan_on_check_change()",
+            "acl": []
+          },
+          {
+            "name": "aws_claimtitan_notes_claim(integer)",
+            "acl": []
+          },
+          {
+            "name": "aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_connections",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_claim_links",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1ba534d9187d86dd08b3a43d142320a47b1fd040 (production-sql-one-shot 5c920a30-4ea9-4fef-bfca-4ba3d2af5d56, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1ba534d9187d86dd08b3a43d142320a47b1fd040 (production-sql-one-shot 5c920a30-4ea9-4fef-bfca-4ba3d2af5d56, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 1ba534d9187d86dd08b3a43d142320a47b1fd040 (production-sql-one-shot 5c920a30-4ea9-4fef-bfca-4ba3d2af5d56, node --test)"
+      }
+    },
+    "one_shot_run_id": "5c920a30-4ea9-4fef-bfca-4ba3d2af5d56",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql204_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql204",
+      "workstream": "prod-sql204-claimtitan-note-outbox-20261220",
+      "commit": "1ba534d9187d86dd08b3a43d142320a47b1fd040",
+      "sql_file": "aws/workflows/sql/204_claimtitan_note_outbox.sql",
+      "before_hash": "7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba",
+      "after_hash": "18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71",
+      "release_sql_inspect": {
+        "live_definition_sha256": "18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_on_check_change()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_notes_claim(integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "claimtitan_note_outbox aws_select_claimtitan_note_outbox",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "claimtitan_note_outbox",
+            "state": "intended",
+            "rls": true,
+            "column_count": 18,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "check_intake_items aws_claimtitan_note_check_change",
+            "state": "intended"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_on_check_change()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_notes_claim(integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_connections",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_claim_links",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "45e1695643c68e6ad2046647dd438f12ed56dcc3a0268053faaebfeff9eab7b2",
+      "unrelated_catalog_counts": {
+        "relations": 965,
+        "columns": 3787,
+        "constraints": 2496,
+        "policies": 491,
+        "functions": 1466,
+        "indexes": 708,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 200,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50633411233",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_on_check_change()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_notes_claim(integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "claimtitan_note_outbox aws_select_claimtitan_note_outbox",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "claimtitan_note_outbox",
+            "state": "intended",
+            "rls": true,
+            "column_count": 18,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "check_intake_items aws_claimtitan_note_check_change",
+            "state": "intended"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_on_check_change()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_notes_claim(integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_connections",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_claim_links",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 50647105600 (staged main 1ba534d9187d86dd08b3a43d142320a47b1fd040; TARBALL_SHA256 658f67f6a0223e548639e37b0c55d51af1b40861e5a7b212ff9510b1bd007ebd, checked by sha256sum -c on the runner before the command (the apply's stdout shows OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "54c8a0eb1002af29d85396f8cf3542a7425af5bcc4f6b4f1389c64588f5cbada",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "7e186565-189b-4e07-a3b4-858440086c1d",
+    "apply_ssm_command_id": "844d1678-f54b-43c0-b341-4f1bce15b29d",
+    "manifest_sha256": "7de56048f81b0cc811efaffb885c80c52f1609f52b6051d90ff7caaade687a7a",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 0a755e7f9ae84db4070300a61f61262b59fff97010ff1d7cdf3f7fbf12853084 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Inspect: SSM 7e186565-189b-4e07-a3b4-858440086c1d (2026-12-20T16:01:18Z to 16:01:29Z, Success, EXIT=0), the read-only one-shot --phase inspect immediately before the apply (steps pin, source, inspect, contracts all ok; live 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba, live_matches_expected true, already_applied false, precondition_failures []); its whole output, 6065 bytes, sha256 a5b2cce15cec0d71877a3a579bdeb5d97498341959a6758d4b80f5e439d395ed, was returned gzip+base64 in the command's stdout (its run id is not recorded here). Apply: SSM 844d1678-f54b-43c0-b341-4f1bce15b29d (Success, 2026-12-20T16:05:09.017Z to 16:05:22.017Z, EXIT=0, one-shot top-level ok true, errors [], manifest_deleted true) printed sha256sum -c \"OK\", then the one-shot's stdout gzip-compressed and base64-encoded, so that the SSM output's 24,000-character limit could not cut it; decoded, it is 28488 bytes of JSON, sha256 a8ed4b0c5f086f9344a3614b5268b01807361ae540a093a3066e52b2c9b37c49, and details.applied is taken from it. The apply's own inspect step read live 7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba (live_matches_expected true, precondition_failures []) immediately before it. Both commands ran from transfer run 50647105600 (main 1ba534d9, the merge of the pin PR #2653) on the runner, which was started from stopped for them (SSM Online 16:00:22Z) and stopped afterwards (read as stopped at 16:06:40Z; an AWS Inspector boot association, AmazonInspector2-ConfigureInspectorSsmPlugin c7ddc983, not ours, was listed InProgress before the start and at the stop). The approval statement \"Yes\" is the owner's message of 2026-12-20 for this run, the reply to \"Should I run the SQL 204 production apply: copy the code to the runner, run the read-only inspect, then apply it using your exact words as the approval?\", passed verbatim (--approval-scope sql204). The apply created public.claimtitan_note_outbox, the trigger aws_claimtitan_note_check_change on public.check_intake_items and its owner-only function aws_claimtitan_on_check_change, and aws_claimtitan_connection_set_notes, aws_claimtitan_notes_claim and aws_claimtitan_note_finish (SECURITY DEFINER, EXECUTE checksops); the file writes no row. Notes stay off for every connection until the switch is turned on, and nothing sends a note yet: the sender and the member switch route are later, separate changes. Production acceptance: not reported by the owner when this was recorded. Not verified by this record: any outbox row or trigger firing since the apply."
+  },
+  "production_evidence": {
+    "2026-12-20 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql204-claimtitan-note-outbox-20261220, main 1ba534d9 (tarball 658f67f6…, transfer run 50647105600, migration source 54c8a0eb… == pin), owner-approved run (approval statement \"Yes\"). Inspect SSM 7e186565-189b-4e07-a3b4-858440086c1d (16:01:18Z to 16:01:29Z, output sha256 a5b2cce1…). Apply SSM 844d1678-f54b-43c0-b341-4f1bce15b29d (Success, 16:05:09Z to 16:05:22Z), run_id 5c920a30-4ea9-4fef-bfca-4ba3d2af5d56, one_use_id sql204-prod-5b3fb833-5200-41c0-9309-06fcfa5a093b: all 11 steps ok, its inspect step read live 7e9937bd… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 7e9937bd… -> 18eeae91…, result applied; post-apply inspect already_applied true, precondition_failures []. The whole output (28488 bytes, sha256 a8ed4b0c…) was returned gzip+base64 in the command's stdout. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }
