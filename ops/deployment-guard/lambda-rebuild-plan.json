@@ -4,7 +4,7 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "accepted",
+      "status": "applied",
       "members": {
         "auth-financial-totp.mjs": {
           "live_sha256": "d9aa4f9aeb57bf2b20d2327b1d83a8bd6a051aaa6fb4b08a6fe8d5a3d842ddb0",
@@ -36,6 +36,25 @@
           "candidate": 54
         },
         "notes": "Forty-first staging rebuild, for login-only MFA (#2649 \"Login-only MFA: ask for the authenticator code at sign-in only\", merge 1f6a803ee, 8 of 8 checks green on 4032c48b: /auth/mfa/step-up with via 'login_mfa' and no code records a money step-up for a login that has passed login MFA, with the same tenant, check and server-amount binding as a code-checked one; refused when login MFA is off or not passed). Owner, 2026-12-20: \"Only login\", then \"Merge\" for #2649 and \"Yes\" to starting the staging deploy. Inspect 50629870113 on main 1f6a803ee: BLOCKED with 1 problem, SOURCE_RECONCILIATION_REQUIRED unlisted_change auth-financial-totp.mjs d9aa4f9a... -> a5e4489c..., no DEPLOYMENT_COLLISION; every other source file among the 237 same, no dependency change (54 live, 54 candidate). The live package is exactly what the fortieth apply (run 50562823838) left: live_code_sha256 GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= and RevisionId f925d669-b609-41ce-94aa-9d0258c763b5 are the fortieth apply's code_sha256_after and revision_id_after, so not drift. The fortieth section moves to history[39] unchanged. Overlay manifest aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json; no SQL, no configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner has not given for this rebuild yet. The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
+      },
+      "applied": {
+        "run_id": "50632985471",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50632985471",
+        "main_commit": "994e7f54370dd1b88c1cbba87b1e5ebe2ad5189b",
+        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+        "code_sha256_before": "GSR7aNAYaOBq1cFKf1f3noVz79jrv1oLIo4nhoBMicI=",
+        "revision_id_before": "f925d669-b609-41ce-94aa-9d0258c763b5",
+        "code_sha256_after": "R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc=",
+        "revision_id_after": "457dccda-9507-44e6-9e1f-8646ef668a4e",
+        "candidate_zip_sha256": "4756e546339e1d4131cde61a56a5a1fd46f4c764c900916e5a8a45d4e840c8d7",
+        "applied_at": "2026-12-20T13:45:40.368Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health",
+          "/db-readonly-validate"
+        ],
+        "notes": "Forty-first staging rebuild (login-only MFA: auth-financial-totp.mjs changed d9aa4f9a... -> a5e4489c... (#2649); nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild) from main 994e7f543 (the merged plan #2651, 8 of 8 checks green on 4285119b, its head after origin/main was merged in), with expected_live_code_sha256 GSR7aNAY... (inspect 50629870113). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50632985471 (job 156235844129): every step success (24 of 24). The job's own inspect step read READY (1 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 GSR7aNAY..., RevisionId f925d669-b609-41ce-94aa-9d0258c763b5, 6814 live members, candidate 4756e546..., 6814 candidate members) and took the lease of workstream github-staging-rebuild-50632985471 (acquired 2026-12-20T13:45:38.183Z). The receipt-gated writer consumed the receipt (MAC ed2f6e48b9e7291d15be8991a12eb6870ad777bebd7519f7719061784474fa8f); its immediately_before fingerprint read GSR7aNAY... (RevisionId f925d669-b609-41ce-94aa-9d0258c763b5), the same as its before fingerprint; its update returned CodeSha256 R1blRjOe... with RevisionId 2961b1e7-2bf1-4625-a0df-9a59d33d0692 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read R1blRjOe... with RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 R1blRjOe... (the base64 of the candidate ZIP's sha256 4756e546...), RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, 6814 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log and checked by script. The staging SPA was then updated from the same main 994e7f543 (guarded staging SPA upload 50633492488, entry /assets/index-DXkqLN3H.js), so the browser asks the server to record a money step-up from the login MFA before it would show the code dialog. Owner, 2026-12-20, after testing on staging: \"Staging works, go to production\". Not verified by this record: the owner's staging test is the owner's report, not a run this record can cite; no automated end-to-end test of the login-MFA step-up ran against staging. Production does not have these bytes: no production rebuild section lists them yet; the production inspect is recorded by the production plan, not here."
       },
       "history": [
         {
