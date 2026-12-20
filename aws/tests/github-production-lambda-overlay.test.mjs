@@ -19260,7 +19260,8 @@ test('ClaimTitan production-prep fix (2026-12-20, planning only): the claimtitan
 
 test('Production record (2026-12-20): the twenty-fourth production rebuild (run 50566338369, VERIFIED) put main\'s accepted bytes live for the ClaimTitan rows; the app-services.mjs REPLACE row expects the applied bytes and names the applied record, the claimtitan.mjs ADD keeps its planning row', async () => {
   const record = REBUILD24_APPLIED;
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // (history[23] since the twenty-fifth production section, inspect 50636331779.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[23];
   const ADD = 'claimtitan.mjs';
   const ROUTER = 'app-services.mjs';
   assert.equal(record.workstream_id, 'production-twenty-fourth-rebuild-applied');
