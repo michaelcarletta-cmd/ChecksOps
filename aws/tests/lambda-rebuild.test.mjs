@@ -452,9 +452,35 @@ const autoDepositJobSuperseded = (name) => {
 // bytes and names the applied record (the claimtitan.mjs ADD row keeps its planning row). rebuild24RecordRowPre reads such a
 // row as planned (its previous manifest, expecting that manifest's live bytes). It is the newest layer, so it is read back
 // first: ctPrepRowPre applies it.
+// Login-only MFA (2026-12-20, planning only, owner 2026-12-20 "Only login"): auth-financial-totp.mjs REPLACEs the bytes
+// production runs (the wallet top-up robot bytes, which the twentieth production section put live; the row still named that
+// planning manifest). No rebuild section lists the new bytes; the sections keep the hashes they recorded as evidence.
+// loginOnlyBefore is a file's bytes before that plan (its live_sha256, when main's are this plan's); loginOnlyRowPre reads
+// such a row as it stood before that plan (on its previous manifest, accepting the bytes this plan starts from and expecting
+// that manifest's live bytes). It is the newest layer, so it is read back first: rebuild24RecordRowPre and ctPrepBefore apply it.
+const LOGIN_ONLY_MANIFEST = 'aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json';
+const LOGIN_ONLY = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, LOGIN_ONLY_MANIFEST), 'utf8'));
+const loginOnlyBefore = (name, onMain) => {
+  const entry = LOGIN_ONLY.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the login-only MFA plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const loginOnlyRowPre = (row) => {
+  if (!row || row.manifest !== LOGIN_ONLY_MANIFEST) return row;
+  const found = Object.entries(LOGIN_ONLY.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a login-only MFA row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
 const REBUILD24_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json';
 const REBUILD24_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD24_APPLIED_MANIFEST), 'utf8'));
-const rebuild24RecordRowPre = (row) => {
+const rebuild24RecordRowPre = (row0) => {
+  // (The login-only MFA plan, which came later, is read back first.)
+  const row = loginOnlyRowPre(row0);
   if (!row || row.manifest !== REBUILD24_APPLIED_MANIFEST) return row;
   const found = Object.entries(REBUILD24_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a twenty-fourth rebuild applied row names its applied record entry');
@@ -472,7 +498,9 @@ const rebuild24RecordRowPre = (row) => {
 // rebuild record, 2026-12-20, is the newest layer now: ctPrepRowPre applies rebuild24RecordRowPre first.)
 const CT_PREP_MANIFEST = 'aws/tests/fixtures/production-claimtitan-production-prep-manifest-2026-12-20.json';
 const CT_PREP = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_PREP_MANIFEST), 'utf8'));
-const ctPrepBefore = (name, onMain) => {
+const ctPrepBefore = (name, onMain0) => {
+  // (The login-only MFA plan, which came later, is read back first.)
+  const onMain = loginOnlyBefore(name, onMain0);
   const entry = CT_PREP.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan production-prep fix's accepted bytes`);
@@ -10661,4 +10689,34 @@ test('ClaimTitan production-prep fix (2026-12-20, planning only): claimtitan.mjs
   assert.deepEqual(overlay.members[ADD], { operation: 'add', accepted_sha256: mainBytes(ADD), expected_live_sha256: null, sql_before: null, manifest: CT_PREP_MANIFEST });
   assert.deepEqual(ctPrepRowPre(overlay.members[ADD]), { ...overlay.members[ADD], accepted_sha256: entry.previous_accepted_sha256, manifest: CLAIMTITAN_MANIFEST });
   assert.equal(claimTitanRowPre(overlay.members[ADD]), undefined);
+});
+
+test('Login-only MFA (2026-12-20, planning only): auth-financial-totp.mjs moves on from the bytes the twentieth production section put live; no rebuild section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const NAME = 'auth-financial-totp.mjs';
+  const entry = LOGIN_ONLY.members[NAME];
+  assert.equal(LOGIN_ONLY.deploy_authorized, false);
+  assert.deepEqual(Object.keys(LOGIN_ONLY.members), [NAME]);
+  assert.equal(entry.operation, 'replace');
+  assert.equal(entry.accepted_sha256, mainBytes(NAME));
+  assert.notEqual(entry.live_sha256, entry.accepted_sha256);
+  // The bytes it starts from are the ones the twentieth production section (the wallet top-up robot rebuild) put live.
+  const twentieth = raw.environments.production.history.find((section) => section.inspect?.run_id === '50316872565');
+  assert.ok(twentieth, 'the twentieth production section is recorded');
+  assert.equal(twentieth.members[NAME].accepted_sha256, entry.live_sha256);
+  // No section in either environment lists the new bytes.
+  for (const section of [...raw.environments.staging.history, raw.environments.staging, ...raw.environments.production.history, raw.environments.production]) {
+    for (const where of ['members', 'added']) {
+      const value = section[where]?.[NAME];
+      assert.notEqual(typeof value === 'string' ? value : value?.accepted_sha256, entry.accepted_sha256, `${where} ${section.inspect?.run_id}`);
+    }
+  }
+  // The overlay row is the REPLACE on this plan's manifest, and reads back to the wallet top-up robot row.
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const row = overlay.members[NAME];
+  assert.deepEqual(row, { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: 'aws/workflows/sql/132_financial_totp_code_check_lockout.sql', manifest: LOGIN_ONLY_MANIFEST });
+  const pre = loginOnlyRowPre(row);
+  assert.equal(pre.manifest, entry.previous_manifest);
+  assert.equal(pre.accepted_sha256, entry.live_sha256);
+  assert.equal(loginOnlyBefore(NAME, mainBytes(NAME)), entry.live_sha256);
 });

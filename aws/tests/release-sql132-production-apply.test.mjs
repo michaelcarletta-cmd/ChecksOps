@@ -359,7 +359,6 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const REBUILD16_APPLIED = 'aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json';
       const rebuild16 = readJson(REBUILD16_APPLIED).members[member];
       assert.deepEqual([rebuild16.live_sha256, rebuild16.accepted_sha256, rebuild16.previous_manifest], [autoDepositJob.accepted_sha256, autoDepositJob.accepted_sha256, AUTO_DEPOSIT_JOB_MANIFEST], member);
-      assert.equal(plan.members[member].expected_live_sha256, autoDepositJob.accepted_sha256, `${member} expects the automatic check deposit job bytes live`);
       // The wallet top-up robot plan (2026-12-17, planning only) has since moved the row on from those applied bytes: the row
       // still expects them live and accepts that plan's bytes, naming its manifest, which chains back to the sixteenth rebuild
       // record. The hold on SQL 132 stays.
@@ -367,8 +366,16 @@ test('order: predecessor SQL 130 (untouched); the one new function, its prerequi
       const walletTopup = readJson(WALLET_TOPUP_MANIFEST).members[member];
       assert.deepEqual([walletTopup.live_sha256, walletTopup.previous_manifest], [rebuild16.accepted_sha256, REBUILD16_APPLIED], member);
       assert.notEqual(walletTopup.accepted_sha256, rebuild16.accepted_sha256, member);
-      assert.equal(plan.members[member].accepted_sha256, walletTopup.accepted_sha256, member);
-      assert.equal(plan.members[member].manifest, WALLET_TOPUP_MANIFEST, member);
+      // The twentieth production rebuild put the wallet top-up robot bytes live, and the login-only MFA plan (2026-12-20,
+      // planning only) has since moved the row on from them: the row expects them live and accepts that plan's bytes, naming
+      // its manifest, which chains back to the wallet top-up robot manifest. The hold on SQL 132 stays.
+      const LOGIN_ONLY_MANIFEST = 'aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json';
+      const loginOnly = readJson(LOGIN_ONLY_MANIFEST).members[member];
+      assert.deepEqual([loginOnly.live_sha256, loginOnly.previous_manifest], [walletTopup.accepted_sha256, WALLET_TOPUP_MANIFEST], member);
+      assert.notEqual(loginOnly.accepted_sha256, walletTopup.accepted_sha256, member);
+      assert.equal(plan.members[member].expected_live_sha256, walletTopup.accepted_sha256, `${member} expects the wallet top-up robot bytes live`);
+      assert.equal(plan.members[member].accepted_sha256, loginOnly.accepted_sha256, member);
+      assert.equal(plan.members[member].manifest, LOGIN_ONLY_MANIFEST, member);
     } else if (lockoutApplied[member]) {
       // The Check Alt business unit API plan (2026-12-04, planning only) has since moved the row on from the applied lockout
       // bytes (which the full-package rebuilds left live); it names that plan's manifest, which chains back to the record.

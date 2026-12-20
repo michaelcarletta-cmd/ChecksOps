@@ -62,10 +62,45 @@ const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning 
 // did. Its own test is at the end. It is the newest layer: rebuild24RecordPre restates the REPLACE row as planned (its
 // previous manifest, expecting that manifest's live bytes) and the notes without the record sentence; ctPrepPre applies it
 // first, so every older read-back goes through it.
+// Login-only MFA (2026-12-20, planning only, owner 2026-12-20 "Only login"): auth-financial-totp.mjs REPLACE from the bytes
+// production runs (the wallet top-up robot bytes, which the twentieth production rebuild put live; the row still named that
+// planning manifest), no SQL; its own test is at the end. It is the newest layer: loginOnlyMain is a member's bytes before
+// that plan (its live_sha256, else main's), loginOnlyPre restates the plan as it stood before it (the row back on its
+// previous manifest, accepting the bytes this plan starts from and expecting that manifest's live bytes, and the notes
+// without its sentence), and loginOnlyMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the
+// ones this plan moved on from. rebuild24RecordPre, ctPrepMain and ctPrepMainStandsIn apply it first, so every older
+// read-back goes through it.
+const LOGIN_ONLY_REL = 'aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json';
+const LOGIN_ONLY = JSON.parse(fs.readFileSync(path.join(ROOT, LOGIN_ONLY_REL), 'utf8'));
+const LOGIN_ONLY_NOTE = ' Login-only MFA (owner 2026-12-20, planning only)';
+const loginOnlyMain = (member) => LOGIN_ONLY.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const loginOnlyPre = (plan) => {
+  for (const [name, entry] of Object.entries(LOGIN_ONLY.members)) {
+    if (plan.members[name]?.manifest !== LOGIN_ONLY_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(LOGIN_ONLY_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_LOGIN_ONLY = loginOnlyPre(structuredClone(PLAN));
+/** A replay of a plan before the login-only MFA plan: main's bytes stand in for the ones it moved on from. */
+const loginOnlyMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(LOGIN_ONLY.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 const REBUILD24_APPLIED_REL = 'aws/tests/fixtures/production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json';
 const REBUILD24_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD24_APPLIED_REL), 'utf8'));
 const REBUILD24_RECORD_NOTE = ' Production record (2026-12-20): the twenty-fourth production rebuild';
 const rebuild24RecordPre = (plan) => {
+  // (The login-only MFA plan, which came later, is read back first.)
+  loginOnlyPre(plan);
   for (const [name, entry] of Object.entries(REBUILD24_APPLIED.members)) {
     if (plan.members[name]?.manifest !== REBUILD24_APPLIED_REL) continue;
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -88,7 +123,8 @@ const PLAN_PRE_REBUILD24_RECORD = rebuild24RecordPre(structuredClone(PLAN));
 const CT_PREP_REL = 'aws/tests/fixtures/production-claimtitan-production-prep-manifest-2026-12-20.json';
 const CT_PREP = JSON.parse(fs.readFileSync(path.join(ROOT, CT_PREP_REL), 'utf8'));
 const CT_PREP_NOTE = ' ClaimTitan production-prep fix (owner 2026-12-20, planning only)';
-const ctPrepMain = (member) => CT_PREP.members[member]?.previous_accepted_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the login-only MFA plan, 2026-12-20, which moved auth-financial-totp.mjs on.)
+const ctPrepMain = (member) => CT_PREP.members[member]?.previous_accepted_sha256 ?? loginOnlyMain(member);
 const ctPrepPre = (plan) => {
   // (The twenty-fourth production rebuild record, which came later, is read back first.)
   rebuild24RecordPre(plan);
@@ -107,7 +143,8 @@ const ctPrepMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.previous_accepted_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the login-only MFA plan, 2026-12-20, moved on from.)
+  return loginOnlyMainStandsIn(plan);
 };
 const claimTitanMain = (member) => {
   const entry = CLAIMTITAN.members[member];
@@ -17891,7 +17928,9 @@ test('Production record (2026-12-16): the sixteenth production rebuild (run 4969
     // (Or moved on by the wallet top-up robot plan, 2026-12-17, planning only, which moved auth-financial-totp.mjs on from the
     // bytes this rebuild put live, and app-services.mjs on from them again, superseding the Procore plan's bytes.)
     assert.equal(movedOn, PLAN_PRE_REBUILD17_RECORD.members[name].manifest === STAMP_GROW_REL || PLAN.members[name].manifest === WALLET_SPEEDS_REL
-      || PLAN.members[name].manifest === PROCORE_REL || PLAN.members[name].manifest === WALLET_TOPUP_REL
+      || PLAN.members[name].manifest === PROCORE_REL
+      // (Read before the login-only MFA plan, 2026-12-20, which moved auth-financial-totp.mjs on again.)
+      || PLAN_PRE_LOGIN_ONLY.members[name].manifest === WALLET_TOPUP_REL
       // (Or moved on by the partner saved account plan, 2026-12-19, which moved moov-send.mjs on again.)
       || PLAN.members[name].manifest === PARTNER_SAVED_REL
       // (Or moved on by the ClaimTitan connection API plan, 2026-12-19, which moved app-services.mjs on again.)
@@ -19281,16 +19320,64 @@ test('Production record (2026-12-20): the twenty-fourth production rebuild (run 
     );
   }
   await assert.rejects(run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'd'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
-  // Nothing else in the plan moves.
+  // Nothing else in the plan moves. (Read as the plan stood before the login-only MFA plan, 2026-12-20, which came later and
+  // moved auth-financial-totp.mjs on.)
+  const after = PLAN_PRE_LOGIN_ONLY;
   const others = structuredClone(PLAN_PRE_REBUILD24_RECORD);
-  others.members[ROUTER] = PLAN.members[ROUTER];
-  assert.deepEqual(others.members, PLAN.members);
-  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.order, PLAN.order);
-  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.live_identity_at_plan, PLAN.live_identity_at_plan);
+  others.members[ROUTER] = after.members[ROUTER];
+  assert.deepEqual(others.members, after.members);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.order, after.order);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.live_identity_at_plan, after.live_identity_at_plan);
   assert.ok(PLAN_PRE_REBUILD24_RECORD.notes.endsWith(`(${CT_PREP_REL}). Nothing else moves.`));
-  assert.ok(PLAN.notes.startsWith(PLAN_PRE_REBUILD24_RECORD.notes));
-  assert.ok(PLAN.notes.slice(PLAN_PRE_REBUILD24_RECORD.notes.length).startsWith(REBUILD24_RECORD_NOTE));
-  assert.ok(PLAN.notes.endsWith('the REPLACE row names its applied record (production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json).'));
+  assert.ok(after.notes.startsWith(PLAN_PRE_REBUILD24_RECORD.notes));
+  assert.ok(after.notes.slice(PLAN_PRE_REBUILD24_RECORD.notes.length).startsWith(REBUILD24_RECORD_NOTE));
+  assert.ok(after.notes.endsWith('the REPLACE row names its applied record (production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json).'));
+});
+
+test('Login-only MFA (2026-12-20, planning only): auth-financial-totp.mjs REPLACE from the bytes production runs; SQL 132 hold kept, nothing else moves', async () => {
+  const NAME = 'auth-financial-totp.mjs';
+  assert.deepEqual(Object.keys(LOGIN_ONLY.members), [NAME]);
+  assert.equal(LOGIN_ONLY.deploy_authorized, false);
+  const entry = LOGIN_ONLY.members[NAME];
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  // Main's bytes accepted; it starts from the bytes the wallet top-up robot plan accepted, which production runs.
+  assert.deepEqual(entry, {
+    live_sha256: 'd9aa4f9aeb57bf2b20d2327b1d83a8bd6a051aaa6fb4b08a6fe8d5a3d842ddb0',
+    accepted_sha256: onMain,
+    operation: 'replace',
+    previous_manifest: WALLET_TOPUP_REL,
+  });
+  assert.notEqual(entry.live_sha256, onMain);
+  const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[NAME];
+  assert.equal(previous.accepted_sha256, entry.live_sha256);
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: SQL132_FILE, manifest: LOGIN_ONLY_REL });
+  // Read before this plan, the row is the wallet top-up robot one.
+  const before = PLAN_PRE_LOGIN_ONLY;
+  assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, sql_before: SQL132_FILE, manifest: entry.previous_manifest });
+  // Nothing else in the plan moves; the notes gain one sentence.
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(PLAN.members).sort());
+  for (const name of Object.keys(PLAN.members)) if (name !== NAME) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(LOGIN_ONLY_NOTE));
+  assert.ok(PLAN.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${LOGIN_ONLY_REL}. Nothing deployed.`));
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Apply (dry) on the committed plan: the run's own approval plans one REPLACE and writes nothing.
+  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN });
+  const planned = await run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
 });
