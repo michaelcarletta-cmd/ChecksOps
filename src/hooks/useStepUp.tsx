@@ -10,7 +10,7 @@ import {
 } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { StepUpDialog } from "@/components/auth/StepUpDialog";
-import { awsAuthUserId, awsMfaAvailable, getAwsMfaStatus } from "@/lib/awsMfa";
+import { awsAuthUserId, awsMfaAvailable, getAwsMfaStatus, LOGIN_MFA_ACTION, stepUpAwsViaLogin } from "@/lib/awsMfa";
 import {
   cacheAllowsReuse,
   isCheckBoundAction,
@@ -170,11 +170,31 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       if (!options?.force && verifiedKeys.some((key) => cacheAllowsReuse(key, nextKey))) {
         return Promise.resolve(true);
       }
-      return new Promise<boolean>((resolve) => {
+      const ask = () => new Promise<boolean>((resolve) => {
         resolverRef.current = resolve;
         requestRef.current = next;
         setRequest(next);
       });
+      // Owner, 2026-12-20: the authenticator code is asked only at sign-in. The server records this
+      // step-up from the login's authenticator check; only if it refuses (login MFA off or not
+      // passed) is the code box shown.
+      if (awsMfaAvailable() && next.actionKey !== LOGIN_MFA_ACTION) {
+        return stepUpAwsViaLogin({
+          actionKey: next.actionKey,
+          tenantId: next.tenantId,
+          checkId: next.checkId,
+        }).then((ok) => {
+          if (!ok) return ask();
+          const key = stepUpCacheKey(userId, next.actionKey, next.checkId);
+          if (userId && key) {
+            const keys = withScope(readVerifiedScopes(userId), key);
+            writeVerifiedScopes(userId, keys);
+            setVerifiedKeys(keys);
+          }
+          return true;
+        });
+      }
+      return ask();
     },
     [userId, verifiedKeys],
   );

@@ -185,4 +185,27 @@ export const stepUpAwsTotp = async (input: {
   return Boolean(payload.verified || payload.ok);
 };
 
+/**
+ * Records a money-action step-up from this login's authenticator check, with no new code (owner,
+ * 2026-12-20: the code is asked only at sign-in). The server refuses when this login has not passed
+ * login MFA; callers then fall back to asking for a code. Never throws.
+ */
+export const stepUpAwsViaLogin = async (input: {
+  actionKey?: string;
+  tenantId?: string | null;
+  checkId?: string | null;
+}): Promise<boolean> => {
+  try {
+    const payload = await post("/auth/mfa/step-up", {
+      via: "login_mfa",
+      action_key: input.actionKey || "deposit.submit",
+      tenant_id: input.tenantId || undefined,
+      check_intake_item_id: input.actionKey === "wallet.fund" ? undefined : input.checkId || undefined,
+    });
+    return Boolean(payload?.recorded && (payload.verified || payload.ok));
+  } catch {
+    return false;
+  }
+};
+
 export const awsAuthUserId = () => readSession().userId;
