@@ -64,7 +64,7 @@ sender exists: the `claimtitan-sync` job and its schedule (decision B4), the API
 settings switch are later, separate changes, each after this pin is applied. Until a member turns notes on, the trigger
 queues nothing. No API, Lambda or SPA change is part of this pin.
 
-**Status:** staging pin execute-authorized (wave 96); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 96, 2026-12-20, apply run 50633411233); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `a8395d2b-9f17-4d2a-8b2d-d98b0889fbe0`, 2026-12-20) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-20).** Run 50624404474 (main `eac6aff5`, after executor inspect run 50597947202, which read
 the live executor `Z0kdFlzpeabPnTXI7ZJ7pwv5U32a+fGYPg8TS4fyTqM=` without main's package (it adds only
@@ -79,6 +79,31 @@ staging was back on covered run 50624404474. Recorded in the staging pin (`expec
 `execute: true`, wave 96) on the owner's approval of this pin PR ("Yes" to opening the staging pin PR; recorded with
 wave 96 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and
 the executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 204.
+
+**Staging apply (2026-12-20).** After the staging pin change (#2650, merged to main as `bbe6a74e`), inspect run
+50632146978 and deploy run 50632524220 (main `bbe6a74e`) redeployed the executor carrying it (CodeSha256
+`GSDBM0/LnXdBRSQ8vPuw4bGaXwKKfHtU3bYxh0EOrJg=` before, `DjnLpq9vLmNIyloBJlU6vHhYk8FtLUn8CBjtRvgY8dc=` after), and read-live
+run 50632998857 (main `994e7f54`) read `7e9937bd…` again (`apply_preconditions_met` true). Apply run 50633411233 applied
+SQL 204 in staging (wave 96, pin commit `6894f659`, expected `7e9937bd…`, under the owner's "Yes" to "update the staging
+executor, apply SQL 204 to staging and then read it again"): result `applied`, before `7e9937bd…`, after `18eeae91…` (the
+pin's intended; the table, its policy, the trigger and the four functions intended). Read-live run 50633751437 then read
+the intended `18eeae91…` (`already_applied` true, `precondition_failures` `[]`). This is the production pin's staging
+acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-20).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql204-claimtitan-note-outbox-production-apply.mjs --inspect`) through SSM
+`a8395d2b-9f17-4d2a-8b2d-d98b0889fbe0` (AWS-RunShellScript, 14:17:43Z-14:17:48Z, Success) on `i-0c35557c4e5385406`
+(under the owner's "Yes" to "Should I run the read-only SQL 204 production inspect?"; the runner was started from
+stopped for it, SSM Online by 14:17:25Z, and read as stopped again at 14:18:24Z), main `994e7f54` (tarball sha256
+`9f3d3de8bf0b355d9470c2a49f5d1860c129aaabc79ab68124f1bf65a1da63de`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 50636113162): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the table, its policy, the trigger and
+the four functions absent (`acl` `[]`), `check_intake_items`, `claimtitan_connections` and `claimtitan_claim_links`
+writable by the definer. Live `7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba`, the derived absent
+pre-state and staging's pre-state. The one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pin
+read is the tool's own `--inspect`, as for SQL 193 to SQL 203. Recorded in the production pin (`production_inspect`,
+`expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the owner-approved pin change.
 
 ## Order
 

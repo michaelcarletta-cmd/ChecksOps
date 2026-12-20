@@ -561,7 +561,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // note outbox. Read at main eac6aff5 after executor inspect run 50597947202 and deploy run 50598746135: already_applied
   // false, precondition_failures []. Equal to the derived absent pre-state (releaseStateHash('sql204', {})). (Read-live
   // run 50601457426 was refused before reading: the staging database was stopped for the night.)
-  sql204: Object.freeze({ wave: 96, approved: '2026-12-20', run: '50624404474', live: '7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba' }),
+  // Applied by run 50633411233 (pin commit 6894f659, executor deploy run 50632524220 at main bbe6a74e after inspect run 50632146978;
+  // read-live run 50632998857 live 7e9937bd...; result applied, after 18eeae91... = intended; read-live run 50633751437 already_applied true).
+  sql204: Object.freeze({ wave: 96, approved: '2026-12-20', run: '50624404474', live: '7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba', apply_run: '50633411233' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
