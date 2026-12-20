@@ -5009,8 +5009,9 @@ export const AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT = Object.freeze({
 // docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md with B1-B6 accepted, then "Start the migration PR"). One new table
 // claimtitan_note_outbox, one trigger on check_intake_items that queues a note when a check on a linked claim reaches a
 // milestone (never failing the change), and three checksops-only SECURITY DEFINER functions (the member switch, the
-// sender's claim and finish). No predecessor (release-sql-specs.mjs). Pending until a reviewed pin change records a
-// staging read-live (ops/production-sql-204-apply.md).
+// sender's claim and finish). No predecessor (release-sql-specs.mjs). Staging apply authorized (wave 96) from staging
+// read-live run 50624404474: the table, trigger and functions absent, equal to the derived pre-state
+// (ops/production-sql-204-apply.md).
 export const AUTHORIZED_SQL204_CLAIMTITAN_NOTE_OUTBOX = Object.freeze({
   key: 'sql204',
   filename: 'aws/workflows/sql/204_claimtitan_note_outbox.sql',
@@ -5018,9 +5019,12 @@ export const AUTHORIZED_SQL204_CLAIMTITAN_NOTE_OUTBOX = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '37919ca5d98acc0b2f6d35b935b6570090326e74',
   source_sha256: '54c8a0eb1002af29d85396f8cf3542a7425af5bcc4f6b4f1389c64588f5cbada',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-20: staging apply (wave 96) from staging read-live run 50624404474',
+  execute: true,
+  // Staging read-live run 50624404474 (main eac6aff5, executor deploy run 50598746135 after inspect run 50597947202):
+  // already_applied false, precondition_failures []. Equal to the derived pre-state (the table, trigger and functions
+  // absent).
+  expected_live_definition_sha256: '7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba',
   // Code-derived: releaseIntendedHash('sql204', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71',
   // The file creates and sets the ACL of these functions.

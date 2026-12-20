@@ -556,6 +556,12 @@ export const STAGING_WAVE1 = Object.freeze({
   // Applied by run 50494297771 (pin commit 6af4848c, executor deploy run 50493965730 at main 10ea376c; before ba4e5591...,
   // result applied, after 19edc1dd... = intended; read-live run 50494781744 already_applied true).
   sql203: Object.freeze({ wave: 95, approved: '2026-12-19', run: '50485937945', live: 'ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b', apply_run: '50494297771' }),
+  // Wave 96 (owner approved 2026-12-20: "Start the migration PR", the merge of #2647, "Yes" to the executor deploy and
+  // read-live, "Yes" to the read-live once staging was back on, then "Yes" to the staging pin PR): SQL 204, the ClaimTitan
+  // note outbox. Read at main eac6aff5 after executor inspect run 50597947202 and deploy run 50598746135: already_applied
+  // false, precondition_failures []. Equal to the derived absent pre-state (releaseStateHash('sql204', {})). (Read-live
+  // run 50601457426 was refused before reading: the staging database was stopped for the night.)
+  sql204: Object.freeze({ wave: 96, approved: '2026-12-20', run: '50624404474', live: '7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -567,7 +573,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-95 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-96 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */
