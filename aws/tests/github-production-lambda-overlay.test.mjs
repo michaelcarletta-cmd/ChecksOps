@@ -85,6 +85,9 @@ const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning 
 // live_sha256, else main's), validatorSql204Pre restates the plan as it stood before it (the applied row, held on SQL 195, and
 // the notes without its sentence), and validatorSql204MainStandsIn lets a replay of an older plan accept main's bytes where it
 // accepted the ones this plan moved on from. ctNotesMain, ctNotesPre and ctNotesMainStandsIn apply it first.
+// SQL 204 prerequisite record (2026-12-20, owner "Yea" to the record PR): sql_prerequisites records SQL 204 verified_live from
+// its production record (#2657), which releases the validator. It moves no member, order or note; like the SQL 195 record, it is
+// not read back, so the restated older plans carry the entry too (the tests that read a plan before it say so).
 const VALIDATOR_SQL204_REL = 'aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json';
 const VALIDATOR_SQL204 = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL204_REL), 'utf8'));
 const VALIDATOR_SQL204_NOTE = ' DB validator SQL 204 trigger (2026-12-20, planning only)';
@@ -19517,7 +19520,9 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   // and adds its own sentence.)
   const AT = PLAN_PRE_VALIDATOR_SQL204;
   assert.equal(Object.values(AT.members).some((row) => /\/204_/.test(row.sql_before ?? '')), false);
-  assert.equal(Object.keys(AT.sql_prerequisites).some((file) => /\/204_/.test(file)), false);
+  // The only SQL 204 prerequisite is the one the later SQL 204 prerequisite record (2026-12-20) added, which is not read back.
+  assert.deepEqual(Object.keys(AT.sql_prerequisites).filter((file) => /\/204_/.test(file)), ['aws/workflows/sql/204_claimtitan_note_outbox.sql']);
+  assert.match(AT.sql_prerequisites['aws/workflows/sql/204_claimtitan_note_outbox.sql'].evidence, /record #2657/);
   assert.ok(AT.do_not_overlay.includes('index.mjs'));
   assert.equal(AT.members['claimtitan-sync.mjs'], undefined);
   assert.equal(AT.order.includes('claimtitan-sync.mjs'), false);
@@ -19584,11 +19589,14 @@ test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-vali
   assert.ok(PLAN.notes.slice(before.notes.length).startsWith(VALIDATOR_SQL204_NOTE));
   assert.ok(PLAN.notes.endsWith(`Manifest ${VALIDATOR_SQL204_REL}. Nothing deployed.`));
   assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL204_FILE), [MEMBER]);
-  // SQL 204 is recorded live in staging; it is not yet in the plan's sql_prerequisites.
+  // SQL 204 is recorded live in staging (apply run 50633411233) and in production (record #2657), recorded verified_live true in
+  // sql_prerequisites by the SQL 204 prerequisite record change (2026-12-20), which releases the hold.
   const staging204 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL204_FILE];
   assert.equal(staging204.verified_live, true);
   assert.match(staging204.evidence, /run 50633411233/);
-  assert.equal(PLAN.sql_prerequisites[SQL204_FILE], undefined);
+  assert.equal(PLAN.sql_prerequisites[SQL204_FILE].verified_live, true);
+  assert.match(PLAN.sql_prerequisites[SQL204_FILE].evidence, /SSM 844d1678-f54b-43c0-b341-4f1bce15b29d/);
+  assert.match(PLAN.sql_prerequisites[SQL204_FILE].evidence, /record #2657/);
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
   // Inspect: READY on the SQL 195 validator bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
@@ -19600,13 +19608,21 @@ test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-vali
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
-  // Held: as committed, without SQL 204's production prerequisite record, the apply is refused before any write or receipt.
-  const held = applyDeps(MEMBER, { plan: PLAN });
+  // Held: without SQL 204's production prerequisite record (a copy without the entry, as before its record change), the apply
+  // is refused before any write or receipt.
+  const notLive204 = structuredClone(PLAN);
+  delete notLive204.sql_prerequisites[SQL204_FILE];
+  const held = applyDeps(MEMBER, { plan: notLive204 });
   await assert.rejects(
     run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), held.deps),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && /required production SQL is not recorded as verified live/.test(error.message)
       && error.details?.sql_before === SQL204_FILE,
   );
   assert.equal(held.calls.receipt, undefined);
+  // With the production record (as committed), the apply is ready: a receipt for this one member, no write.
+  const { deps, calls } = applyDeps(MEMBER, { plan: structuredClone(PLAN) });
+  const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
+  assert.equal(result.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
 });
