@@ -105,11 +105,34 @@ test('the runbook and the READMEs document the one-time IAM step and the guarded
   assert.ok(runbook.includes('--role-name ChecksOpsGitHubProductionLambdaOverlay'), 'attached to the production deploy role');
   // The flag is a separate production configuration change, and nothing here is applied yet.
   assert.ok(runbook.includes('APPLY API CONFIGURATION TO PRODUCTION'));
-  assert.ok(runbook.includes('Nothing in this section is applied yet'));
 });
 
 test('the production create names the staging create run as its staging acceptance', () => {
   const runbook = read('ops/claimtitan-sync-schedule.md');
   // The runbook names the run as an inline code span (`...`), the form the create step copies.
   assert.match(runbook, /`https:\/\/github\.com\/michaelcarletta-cmd\/ChecksOps\/actions\/runs\/50721329799`/);
+});
+
+test('the runbook records the production create (run 50849573769), the refused first run and what was not verified', () => {
+  const runbook = read('ops/claimtitan-sync-schedule.md');
+  const writer = read('scripts/deployment-guard/production-claimtitan-sync-schedule.mjs');
+  const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
+  for (const evidence of [
+    '## Record: production create, 2026-12-21', '50844545257', '50844894473', '50845073428',
+    '50849397979', '50849573769', '156942751589', '59f29a74bd6e4a6d75640466fc83a0ee9eb075ac',
+    'CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION', pinned,
+    "'Description'\n  length is greater than 1024",
+    'ac1b3975bd08039344937ce15dd5d86ef139870fb3bc16c0fba9f7b85d11ed1f',
+    '6a025e5c5f4cefeaa01c5905145c3d4bde9d4685756cb17e030a6226393e02cd',
+    '96c0659f8164664f38e8fca4330a99887a25482c1a4aec818c957ce78f64621e',
+    '9fd28689-704a-4dab-a175-e1371047716e', 'ChecksOpsProductionClaimTitanSyncScheduleDeploy',
+    'Not verified in production: no note has been sent',
+  ]) assert.ok(runbook.includes(evidence), evidence);
+  assert.equal(runbook.includes('Nothing in this section is applied yet'), false);
+});
+
+test('the production record names the policy file sha256 derived from its bytes', async () => {
+  const { createHash } = await import('node:crypto');
+  const sha = createHash('sha256').update(fs.readFileSync(new URL(`../../${POLICY_REL}`, import.meta.url))).digest('hex');
+  assert.ok(read('ops/claimtitan-sync-schedule.md').includes(sha));
 });
