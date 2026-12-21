@@ -32,7 +32,7 @@ const LIVE = {
   entry_bundle: LOCK.spa_bundle,
   etag: 'etag-live',
   last_modified: '2026-10-06T20:27:22.000Z',
-  s3_version_id: '_od26T_rPD9Tevhm.rgLh7VBbJIHEHyz',
+  s3_version_id: 'F0kJnj3GO17l8.MQnWq9TBNl9ksYIVcu',
 };
 const ACCEPTANCE = 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/38255758030';
 const BASE_ENV = { GITHUB_SHA: SHA, GITHUB_REF_NAME: 'main', GITHUB_ACTOR: 'operator', GITHUB_RUN_ID: '9876' };
@@ -82,7 +82,7 @@ test('workflow identity is pinned to main with a production SPA workstream id', 
 });
 
 test('the release lock pins the live production baseline and its source', () => {
-  assert.equal(LOCK.spa_bundle, '/assets/index-DzL_OXgE.js');
+  assert.equal(LOCK.spa_bundle, '/assets/index-C6sG-UuZ.js');
   assert.match(LOCK.index_html_sha256, /^[0-9a-f]{64}$/);
   assert.match(LOCK.source_git_sha, /^[0-9a-f]{40}$/);
   assert.equal(validateLiveMatchesLock(LIVE, LOCK).ok, true);
