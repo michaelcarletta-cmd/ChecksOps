@@ -230,6 +230,17 @@ state. Its deploy-role statements are a separate inline policy,
 `ops/partner-webhook-send-schedule/staging-deploy-policy.json`, attached once by the owner.
 Runbook: `ops/partner-webhook-send-schedule.md`.
 
+The staging stack `checksops-staging-claimtitan-sync-schedule` (the every-5-minutes ClaimTitan note
+sender, job `claimtitan-sync`; template `aws/staging/claimtitan-sync-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/staging-claimtitan-sync-schedule.mjs`) is created, paused and resumed through
+`guarded-staging-claimtitan-sync-schedule.yml` the same way, without the production gate: `create` needs
+the stack, role and schedule absent and `CREATE CLAIMTITAN SYNC SCHEDULE IN STAGING`; `set-state` needs
+`PAUSE ...` or `RESUME CLAIMTITAN SYNC SCHEDULE IN STAGING`. The `staging-claimtitan-sync-schedule` lease
+and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template or target
+state. Its deploy-role statements are a separate inline policy,
+`ops/claimtitan-sync-schedule/staging-deploy-policy.json`, attached once by the owner.
+Runbook: `ops/claimtitan-sync-schedule.md`.
+
 The production stack `checksops-production-partner-webhook-send-schedule` (the once-a-minute partner
 webhook sender, job `partner-webhook-send`; template `aws/production/partner-webhook-send-schedule.yaml`, sha256
 pinned in `scripts/deployment-guard/production-partner-webhook-send-schedule.mjs`) is created, paused and
