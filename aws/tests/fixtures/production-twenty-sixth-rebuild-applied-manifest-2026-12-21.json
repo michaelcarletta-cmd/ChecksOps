@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-twenty-sixth-rebuild-applied",
+  "authorization": "Record only (2026-12-21): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Twenty-sixth production rebuild (the ClaimTitan check-update notes and the DB validator's SQL 204 trigger) recorded against the production overlay plan. Not an overlay apply: guarded production rebuild apply run 50710323132 from main 3cc8d67dd23784722ef3089445485a8cdbc83979, on the owner's words \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-21), with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50686024143, put a fresh build of main's whole API package live on checksops-production-prep-api: CodeSha256 R1blRjOeHUExzeYaVqWh/Ub0x2TJAJFuWopF1OhAyNc= (RevisionId 7d172b1f-f307-4a58-a231-b27c193d7d76) -> D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M= (RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e), candidate ZIP 0fd07fd1e029d1e4d16a22935eacdb0959d40edc600dcb9c4baaba0b39b78f43, state VERIFIED, recorded in the twenty-sixth production section of ops/deployment-guard/lambda-rebuild-plan.json (#2667). Two of its three changed files are production overlay plan rows whose accepted bytes are main's: claimtitan.mjs REPLACE e2be6e80 -> 55b465fe (inspect run 50712658734); db-readonly-validate.mjs REPLACE 3d85465f -> 0ee4d194 (inspect run 50712670680). Each was read by a read-only production overlay inspect on main 2a8dac160a4cb27f50ada844f8448030078438ff (2026-12-21, mode inspect, no approval phrase, mutation false): each ALREADY_ACCEPTED, the member PRESENT at its accepted bytes, live CodeSha256 D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M= and RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e. Each accepted hash equals the sha256 of the file on main 2a8dac160 and the twenty-sixth production section's accepted bytes. The third changed file, index.mjs, is do_not_overlay, and the one added file, claimtitan-sync.mjs, is not an overlay member; the rebuild removed no file and changed no dependency. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains each member to the manifest that planned it (previous_manifest), which keeps the pre-rebuild state. SQL holds: db-readonly-validate.mjs keeps sql_before SQL 204, recorded verified_live in sql_prerequisites (#2665); claimtitan.mjs has none. Not verified by this record: /db-readonly-validate and the ClaimTitan routes were not called in production for this record, and production configuration was not read.",
+  "members": {
+    "claimtitan.mjs": {
+      "live_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17",
+      "accepted_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-claimtitan-notes-manifest-2026-12-20.json"
+    },
+    "db-readonly-validate.mjs": {
+      "live_sha256": "0ee4d194ba4ac8d0bdbf62a47a9849d3aa018d788f98c28249b6c3d33ad9190d",
+      "accepted_sha256": "0ee4d194ba4ac8d0bdbf62a47a9849d3aa018d788f98c28249b6c3d33ad9190d",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json"
+    }
+  }
+}
