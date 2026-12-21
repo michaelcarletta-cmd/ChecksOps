@@ -603,18 +603,23 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
-      "set": {},
+      "status": "planned",
+      "set": {
+        "AWS_CLAIMTITAN_SYNC_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "49872072547",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49872072547",
-        "main_commit": "a3cb647b599651e39dab1a6c8ff0cae9bffb41df",
-        "live_code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
-        "live_revision_id": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
-        "live_configuration_sha256": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
-        "live_variable_count": 60,
-        "notes": "Owner, 2026-12-16: \"Plan sweep fix\", \"yes start step 1\", \"Merge and deploy staging\", \"Run production inspect\", \"DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION\", \"DEPLOY providers.mjs TO PRODUCTION\", then \"Turn on the switch\". This plan sets AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: since #2491 (production overlay runs 49867491435 and 49867840925, VERIFIED) providers.mjs sends a production moov-sweep-config create, update, enable or disable to handleProductionSweepWrite in providers/parity/moov-onboard.mjs only while moovSweepWriteProductionEnabled() is true (the value compared exactly with \"true\"); while the key is absent every such save still answers production_execution_blocked, which is why the provider lists no sweep for a production company that saved one. What the flag does: a member of the company saves automatic payouts (Treasury & daily payouts); the API checks membership through the production read context, sets the money-write flag, resolves the chosen payout speed to the company's own verified settlement bank (push) and its ACH debit method (pull), reads the recorded wallet (it never creates a provider wallet), and creates or changes the company's sweep at the payment provider. From then on the provider itself pushes the wallet's money above the minimum balance to that bank and pulls from it when the balance falls below the minimum. It is a Lambda-wide flag: any company in production can then save its own sweep; none is created for a company that does not save one. Staging needs no change: on staging the sandbox path serves sweep saves without this flag; the sandbox save the owner made after staging overlay runs 49864019372 and 49864288861 was listed by the provider (enabled, RTP push and ACH debit pull to the verified bank). The key is not credential-like: it is a flag. Inspect run 49872072547 (job 153684679979, main a3cb647, read-only, mutation false) read PENDING_PLAN with 60 live variable names and this key not among them, so from is null. CodeSha256 Eb7ed3ak..., RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23: the values production overlay run 49867840925 left; configuration 156bd9ad... Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = this plan PR (staging needs no change), approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no production sweep has been saved; the production provider account and its bank were not read. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider). The previous section (automatic deposit, payout and reminder flags on, inspect 49812802753, apply 49818248843) is history[11], verbatim."
+        "run_id": "50853652274",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50853652274",
+        "main_commit": "d8149dc0f934870055db3231f4a263e0fc3bda78",
+        "live_code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+        "live_revision_id": "9fd28689-704a-4dab-a175-e1371047716e",
+        "live_configuration_sha256": "19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69",
+        "live_variable_count": 61,
+        "notes": "Owner, 2026-12-21: \"1 then 2\" (ClaimTitan notes in production first, then claim refresh), \"CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION\" (create run 50849573769, recorded in #2680), then \"Start flag plan PR\". This plan is step 6 of the Production section of ops/claimtitan-sync-schedule.md: the flag. It sets AWS_CLAIMTITAN_SYNC_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: handleClaimTitanSyncJob (aws/functions/api/claimtitan-sync.mjs) answers claimtitan_sync_disabled and opens no database connection unless claimTitanSyncEnabled() reads AWS_CLAIMTITAN_SYNC_ENABLED as exactly true, and the key is absent on production. What is already in place on production: SQL 204 (record PR #2657); the twenty-sixth production rebuild (apply 50710323132, record #2667) put claimtitan-sync.mjs and its index.mjs route on checksops-production-prep-api (CodeSha256 D9B/0eAp..., RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e), and production overlay apply 50815385778 then replaced only providers/production/checkalt-status-reconcile.mjs, leaving CodeSha256 VLnpu9jg... and RevisionId 9fd28689-704a-4dab-a175-e1371047716e; the stack checksops-production-claimtitan-sync-schedule was created by run 50849573769 (VERIFIED: ENABLED, rate(5 minutes), target checksops-production-prep-api, recorded in #2680) with the deploy rights of the managed policy ChecksOpsProductionClaimTitanSyncScheduleDeploy. What the flag does: each scheduled run claims the queued check-update notes of SQL 204's claimtitan_note_outbox (only for connections whose company turned notes on), reads that connection's ClaimTitan token from Secrets Manager and posts each note to its linked ClaimTitan claim, then records the outcome per note. It is a Lambda-wide flag: it applies to every company on production, but only a connection with notes switched on has anything queued. It moves no money and changes no check. The key is not credential-like: it is a flag. Inspect run 50853652274 (job 156956896729, main d8149dc, read-only, mutation false) read PENDING_PLAN with 61 live variable names and no CLAIMTITAN key among them, so from is null; its public smoke answered /health 200 and /db-health 200. CodeSha256 VLnpu9jg..., RevisionId 9fd28689-704a-4dab-a175-e1371047716e (the values overlay apply 50815385778 left), configuration 19111e65...; 61 variables, the count the previous section's apply 49876107894 left. Staging acceptance: staging apply run 50798361169 (recorded in #2672) set the same key from absent to \"true\" on checksops-staging-api, and the owner then saw a check-update note arrive on the linked claim in ClaimTitan's staging notes (\"It shows up in notes for claim titan\"). Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this plan: nothing is applied; the plan was not re-inspected after this change; no note has been sent to ClaimTitan from production; which production companies have a ClaimTitan connection or turned notes on was not read. Rollback: a plan with from and to swapped (each run answers claimtitan_sync_disabled again; notes already posted stay in ClaimTitan), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs. The previous section (automatic payout sweep save flag, inspect 49872072547, apply 49876107894) is history[12], verbatim."
       },
       "history": [
         {
@@ -1157,37 +1162,49 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49876107894",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49876107894",
-        "main_commit": "cd0c7153f524244a08e298c60d1ce7b6092596b9",
-        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497",
-        "change_sha256": "b090341670f1f83edadabc45b27949ac3e4dc789985193d02ef9d941483e258a",
-        "revision_id_before": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
-        "revision_id_after": "60da76bc-f8ee-4f86-81ef-7522c48c98eb",
-        "configuration_sha256_before": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
-        "configuration_sha256_after": "cc0db78a25699383e2da867b2806f127c27bff6f2c47479f5757f7cc7e935032",
-        "code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
-        "applied_at": "2026-12-16T18:47:41.502Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Owner, 2026-12-16: \"Merge both when green\" (#2497 merged as cd0c715 with 8 of 8 checks green on 57dd7ff), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main cd0c715 (run 49875493685, job 153696880291, mutation false) read READY with one change on RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23, configuration 156bd9ad..., 60 variables, change sha256 b0903416...: the values the plan's inspect 49872072547 recorded. Apply run 49876107894 (job 153699049740, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-49876107894 (acquired 2026-12-16T18:47:38.910Z), receipt MAC ab85bb33821ad83972c599f615677edb13329edf03fa4a6768b7d94028eaacba consumed, update RevisionId 4a2d8d67-df36-44b4-8491-0f0bad2864b3 while the update was still in progress. Verify step VERIFIED (61 variables: 60 + 1 set; AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED reads live \"true\", already_accepted), RevisionId 60da76bc-f8ee-4f86-81ef-7522c48c98eb, configuration cc0db78a.... CodeSha256 unchanged. Smoke /health and /db-health 200, 0 ##[error] lines. After the apply the owner saved automatic payouts for their company on the production site and reported that the payment provider's dashboard lists the sweep (\"Moov shows the sweep\"). Not verified by this record: the sweep's settings (minimum balance, push and pull methods) were not read from the provider (this session's provider access reaches sandbox accounts only); the production API logs of the save were not read; no sweep has yet pushed or pulled money. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider).",
-        "applied_change": {
-          "set": {
-            "AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49872072547",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49872072547",
+            "main_commit": "a3cb647b599651e39dab1a6c8ff0cae9bffb41df",
+            "live_code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
+            "live_revision_id": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
+            "live_configuration_sha256": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
+            "live_variable_count": 60,
+            "notes": "Owner, 2026-12-16: \"Plan sweep fix\", \"yes start step 1\", \"Merge and deploy staging\", \"Run production inspect\", \"DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION\", \"DEPLOY providers.mjs TO PRODUCTION\", then \"Turn on the switch\". This plan sets AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: since #2491 (production overlay runs 49867491435 and 49867840925, VERIFIED) providers.mjs sends a production moov-sweep-config create, update, enable or disable to handleProductionSweepWrite in providers/parity/moov-onboard.mjs only while moovSweepWriteProductionEnabled() is true (the value compared exactly with \"true\"); while the key is absent every such save still answers production_execution_blocked, which is why the provider lists no sweep for a production company that saved one. What the flag does: a member of the company saves automatic payouts (Treasury & daily payouts); the API checks membership through the production read context, sets the money-write flag, resolves the chosen payout speed to the company's own verified settlement bank (push) and its ACH debit method (pull), reads the recorded wallet (it never creates a provider wallet), and creates or changes the company's sweep at the payment provider. From then on the provider itself pushes the wallet's money above the minimum balance to that bank and pulls from it when the balance falls below the minimum. It is a Lambda-wide flag: any company in production can then save its own sweep; none is created for a company that does not save one. Staging needs no change: on staging the sandbox path serves sweep saves without this flag; the sandbox save the owner made after staging overlay runs 49864019372 and 49864288861 was listed by the provider (enabled, RTP push and ACH debit pull to the verified bank). The key is not credential-like: it is a flag. Inspect run 49872072547 (job 153684679979, main a3cb647, read-only, mutation false) read PENDING_PLAN with 60 live variable names and this key not among them, so from is null. CodeSha256 Eb7ed3ak..., RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23: the values production overlay run 49867840925 left; configuration 156bd9ad... Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = this plan PR (staging needs no change), approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no production sweep has been saved; the production provider account and its bank were not read. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider). The previous section (automatic deposit, payout and reminder flags on, inspect 49812802753, apply 49818248843) is history[11], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49876107894",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49876107894",
+            "main_commit": "cd0c7153f524244a08e298c60d1ce7b6092596b9",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497",
+            "change_sha256": "b090341670f1f83edadabc45b27949ac3e4dc789985193d02ef9d941483e258a",
+            "revision_id_before": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
+            "revision_id_after": "60da76bc-f8ee-4f86-81ef-7522c48c98eb",
+            "configuration_sha256_before": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
+            "configuration_sha256_after": "cc0db78a25699383e2da867b2806f127c27bff6f2c47479f5757f7cc7e935032",
+            "code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
+            "applied_at": "2026-12-16T18:47:41.502Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Owner, 2026-12-16: \"Merge both when green\" (#2497 merged as cd0c715 with 8 of 8 checks green on 57dd7ff), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main cd0c715 (run 49875493685, job 153696880291, mutation false) read READY with one change on RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23, configuration 156bd9ad..., 60 variables, change sha256 b0903416...: the values the plan's inspect 49872072547 recorded. Apply run 49876107894 (job 153699049740, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-49876107894 (acquired 2026-12-16T18:47:38.910Z), receipt MAC ab85bb33821ad83972c599f615677edb13329edf03fa4a6768b7d94028eaacba consumed, update RevisionId 4a2d8d67-df36-44b4-8491-0f0bad2864b3 while the update was still in progress. Verify step VERIFIED (61 variables: 60 + 1 set; AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED reads live \"true\", already_accepted), RevisionId 60da76bc-f8ee-4f86-81ef-7522c48c98eb, configuration cc0db78a.... CodeSha256 unchanged. Smoke /health and /db-health 200, 0 ##[error] lines. After the apply the owner saved automatic payouts for their company on the production site and reported that the payment provider's dashboard lists the sweep (\"Moov shows the sweep\"). Not verified by this record: the sweep's settings (minimum balance, push and pull methods) were not read from the provider (this session's provider access reaches sandbox accounts only); the production API logs of the save were not read; no sweep has yet pushed or pulled money. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider).",
+            "applied_change": {
+              "set": {
+                "AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     }
   }
 }
