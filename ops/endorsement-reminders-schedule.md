@@ -15,6 +15,10 @@ email it twice. Each payee gets one reminder email (the signing request's email,
 `Reminder:`), and `aws_endorsement_reminder_finish` records the outcome in the audit logs
 (`escalation_needed` after the 30th email). It moves no money.
 
+SQL 206 (owner 2026-12-21: "send fewer reminders"; `ops/production-sql-206-apply.md`) changes only when a reminder is
+due, once it is applied in an environment: days 1, 3, 7 and 14 after the request, then `escalation_needed` after the 5th
+email. This schedule, the job and its flag stay as they are; a morning with nothing due sends nothing.
+
 Definition, per environment: one IAM role that may only call `lambda:InvokeFunction` on that
 environment's API Lambda, and one `AWS::Scheduler::Schedule`:
 
