@@ -304,8 +304,17 @@ is a production change and needs the owner's approval of that run.
   before `6a025e5c…3e02cd`, after
   `96c0659f8164664f38e8fca4330a99887a25482c1a4aec818c957ce78f64621e`.
 
-Not verified in production: no note has been sent. `AWS_CLAIMTITAN_SYNC_ENABLED` is not set on the
-prep Lambda, so each scheduled run answers disabled and claims nothing until step 6 (the flag). The
-schedule was not read back on its own after the create (no `GetSchedule` and no error count: the AWS
+- **Flag (step 6)**, 2026-12-21: plan #2681 (read-only inspect 50853652274, merged as `4719756`), fresh
+  inspect 50856476220 (`READY`), apply run
+  [50856770238](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50856770238) with the
+  owner's words `APPLY API CONFIGURATION TO PRODUCTION` and staging acceptance run 50798361169:
+  `VERIFIED`, 62 variables, `AWS_CLAIMTITAN_SYNC_ENABLED` live `"true"`, code unchanged, health checks
+  200, RevisionId `0b0c3023-a48c-476e-98d4-a61031428298` after. Recorded in
+  `ops/deployment-guard/lambda-config-plan.json`.
+
+Not verified in production: no note has been sent and seen arriving in ClaimTitan yet. Since the flag
+apply, each scheduled run sends the queued notes of companies that turned notes on; what each run
+answered was not read, and which production companies have a ClaimTitan connection or turned notes
+on was not read. The schedule was not read back on its own after the create (no `GetSchedule` and no error count: the AWS
 connector's sign-in had expired); the run's verify step is the evidence. The create-only statements
 of the managed policy have not been removed.
