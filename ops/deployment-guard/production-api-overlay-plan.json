@@ -261,6 +261,10 @@
     "aws/workflows/sql/195_tenant_auto_deposit_optin.sql": {
       "verified_live": true,
       "evidence": "2026-12-15 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM 2a40293c-8ca8-46f0-9e46-f91cdee72050, run 11d28473-9af6-4cac-b062-7e6011a3ee5d, workstream prod-sql195-auto-deposit-optin-20261215, main a5658511, one_use_id sql195-prod-17382ca8-0386-446b-aa00-2ae313bdf2c3, on the owner's \"Yes\" to \"Should I run the SQL 195 production apply now?\"): receipt before 6d0b0b30…, after 76c69553… = the pin's intended, result applied; post-apply inspect in the same one-shot run already_applied true (inspect-phase SSM d98839ae-0a54-4adf-aec5-0d4bae32a4a8; ops/production-sql-195-apply.md, ops/deployment-guard/sql195-tenant-auto-deposit-optin-production-apply.json, record #2464, merged as d88dd8db). Predecessors SQL 97 and SQL 106. It releases db-readonly-validate.mjs (sql_before SQL 195)."
+    },
+    "aws/workflows/sql/204_claimtitan_note_outbox.sql": {
+      "verified_live": true,
+      "evidence": "2026-12-20 guarded production SQL one-shot on i-0c35557c4e5385406 (SSM 844d1678-f54b-43c0-b341-4f1bce15b29d, run 5c920a30-4ea9-4fef-bfca-4ba3d2af5d56, workstream prod-sql204-claimtitan-note-outbox-20261220, main 1ba534d9, one_use_id sql204-prod-5b3fb833-5200-41c0-9309-06fcfa5a093b, on the owner's \"Yes\" to the SQL 204 production apply): receipt before 7e9937bd…, after 18eeae91… = the pin's intended, result applied; post-apply inspect in the same one-shot run already_applied true (inspect-phase SSM 7e186565-189b-4e07-a3b4-858440086c1d; ops/production-sql-204-apply.md, ops/deployment-guard/sql204-claimtitan-note-outbox-production-apply.json, record #2657, merged as 85b8e4c6). It has no predecessor. It releases db-readonly-validate.mjs (sql_before SQL 204)."
     }
   },
   "order": [

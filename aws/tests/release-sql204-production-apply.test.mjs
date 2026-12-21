@@ -298,10 +298,15 @@ test('order: no predecessor; one new table with one tenant SELECT policy, one ne
     assert.ok(COMMITTED.order_note.includes(text), text);
   }
   // The sender that calls the functions is planned with sql_before null. Since the SQL 204 validator plan (2026-12-20) only
-  // the DB validator waits on SQL 204: its bytes justify the trigger on check_intake_items by name (201). SQL 204 is not yet
-  // in the overlay plan's sql_prerequisites, so the validator's production overlay is held until that record.
+  // the DB validator waits on SQL 204: its bytes justify the trigger on check_intake_items by name (201). By the SQL 204
+  // prerequisite record change (2026-12-20), the overlay plan's sql_prerequisites record SQL 204 verified_live from this pin's
+  // applied record, which releases the validator's production overlay.
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
-  assert.equal(plan.sql_prerequisites?.[SQL204_FILE], undefined);
+  assert.equal(plan.sql_prerequisites[SQL204_FILE].verified_live, true);
+  assert.ok(plan.sql_prerequisites[SQL204_FILE].evidence.includes(COMMITTED.applied.apply_ssm_command_id));
+  assert.ok(plan.sql_prerequisites[SQL204_FILE].evidence.includes(COMMITTED.applied.one_shot_run_id));
+  assert.ok(plan.sql_prerequisites[SQL204_FILE].evidence.includes(COMMITTED.applied.receipt.before_hash.slice(0, 8)));
+  assert.ok(plan.sql_prerequisites[SQL204_FILE].evidence.includes(COMMITTED.applied.receipt.after_hash.slice(0, 8)));
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL204_FILE), ['db-readonly-validate.mjs']);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
   assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
