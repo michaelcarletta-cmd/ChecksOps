@@ -4003,14 +4003,37 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-test('the staging plan section accepts inspect run 50910145307: the ClaimTitan claim refresh slice 1 rebuild (2 changed, 0 added, 0 removed, no dependency change)', () => {
+test('the staging plan section accepts inspect run 50910145307 and records apply 50914577098: the ClaimTitan claim refresh slice 1 rebuild (2 changed, 0 added, 0 removed, no dependency change), its smoke 200', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
   const fortyThird = staging.history[42];
   const fortySecond = staging.history[41];
-  // Accepted, not applied: the apply needs the owner's phrase for this rebuild, given after this plan merges.
-  assert.equal(staging.status, 'accepted');
-  assert.equal(staging.applied, undefined);
+  // Applied 2026-12-21 (run 50914577098, job 157167643754) with the phrase "DEPLOY FULL API PACKAGE TO STAGING", given after
+  // this plan merged. The package is live and verified; the configuration did not change, so the refresh step stays off.
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '50914577098');
+  assert.equal(staging.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098');
+  assert.equal(staging.applied.main_commit, 'b1cbd93230bbce11f6c9ec8c0b696548b1d8a33a');
+  assert.equal(staging.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO STAGING');
+  assert.equal(staging.applied.code_sha256_before, staging.inspect.live_code_sha256);
+  assert.equal(staging.applied.revision_id_before, staging.inspect.live_revision_id);
+  assert.equal(staging.applied.candidate_zip_sha256, staging.inspect.candidate_zip_sha256);
+  assert.equal(staging.applied.code_sha256_after, 'aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (3e0267c3...).
+  assert.equal(staging.applied.revision_id_after, '0cc1a316-9954-4161-a274-0a4944a67fe1');
+  assert.equal(staging.applied.applied_at, '2026-12-21T22:28:48.424Z');
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.deepEqual(staging.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.equal(staging.applied.smoke_failed, undefined);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: the live package is the candidate ZIP.
+  assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), staging.applied.candidate_zip_sha256);
+  for (const evidence of ['#2695', '#2696', 'b1cbd9323', 'bf029038', '157167643754', '24 of 24', 'github-staging-rebuild-50914577098',
+    '4e5f3bc18c76a4893bdbf3e9c13309f3d8491064c3bb0d4545548b429cce2fb0', '3e0267c3-161f-493c-a01f-35cc60920d7c',
+    'd034a662e45fb582877ae32891abadc4f280bca8fa14d213f4dcc4a71f811b18', '6815 members', 'same 56 variable names',
+    'AWS_CLAIMTITAN_REFRESH_ENABLED is not', 'answered 200 ok for /health, /db-health and /db-readonly-validate',
+    'Not verified by this record', 'Production does not have these bytes']) {
+    assert.ok(staging.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(staging.history.length, 43);
   assert.equal(fortyThird.inspect.run_id, '50664106030');
   assert.equal(fortyThird.applied.run_id, '50686024143');
@@ -11763,7 +11786,8 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   // Only the forty-fourth staging section (inspect 50910145307, the staging top) lists the new bytes, from the bytes staging
   // runs (the notes bytes the forty-second staging section put live); no other section, current or past, lists them.
   assert.equal(staging.inspect.run_id, '50910145307');
-  assert.equal(staging.status, 'accepted');
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '50914577098');
   assert.deepEqual(staging.members, {
     [JOB]: { live_sha256: fortySecond.added[JOB], accepted_sha256: mainBytes(JOB) },
     [NAME]: { live_sha256: fortySecond.members[NAME].accepted_sha256, accepted_sha256: mainBytes(NAME) },
