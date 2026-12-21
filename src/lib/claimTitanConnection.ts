@@ -252,6 +252,30 @@ export const claimTitanNotesLines = (notes: ClaimTitanNotes | null | undefined):
   return lines;
 };
 
+/** Plain words for the refresh job's last error code (claimtitan-sync.mjs, runClaimTitanRefresh). */
+const REFRESH_PROBLEMS: Record<string, string> = {
+  claimtitan_no_permission: "ClaimTitan did not let the connected user list claims.",
+};
+
+/**
+ * The claim refresh lines (refresh design §7): when ChecksOps last checked ClaimTitan for claims to link, then the
+ * last problem in plain words. None until the refresh has run once or failed, so nothing shows while it is off.
+ */
+export const claimTitanRefreshLines = (status: ClaimTitanStatus | null | undefined): string[] => {
+  const c = status?.connection;
+  if (!c || c.status !== "active") return [];
+  const lines: string[] = [];
+  const last = when(c.last_refresh_at);
+  if (last) lines.push(`ClaimTitan claims last checked ${last}. Claims with the same claim number are linked automatically.`);
+  if (c.last_error_code) {
+    const at = when(c.last_error_at);
+    const message = REFRESH_PROBLEMS[c.last_error_code]
+      ?? "ChecksOps could not check ClaimTitan for claims. It tries again every 5 minutes.";
+    lines.push(`Last problem${at ? ` (${at})` : ""}: ${message}`);
+  }
+  return lines;
+};
+
 /** The state the card shows: not connected, connected, or connected but ClaimTitan refused the saved sign-in. */
 export const claimTitanState = (status: ClaimTitanStatus | null | undefined): "disconnected" | "connected" | "needs_reconnect" => {
   if (status?.connected) return "connected";

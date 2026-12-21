@@ -26,6 +26,7 @@ import {
   claimTitanNotesFrom,
   claimTitanNotesLines,
   claimTitanPreviewFrom,
+  claimTitanRefreshLines,
   claimTitanReviewReason,
   claimTitanRouteMissing,
   claimTitanState,
@@ -292,4 +293,27 @@ test('notes: the switch and its words are the design\'s, and name the ClaimTitan
   assert.match(connectedBranch, /setNotes\.mutate\(enabled,/);
   assert.match(connectedBranch, /claimTitanNotesAdvice\(status\.data\?\.connection\?\.ct_user_email\)/);
   assert.match(CARD, /const notes = status\.data\?\.notes \?\? null;/);
+});
+
+test('refresh: the card says when ClaimTitan claims were last checked and the last problem in plain words', () => {
+  const conn = (extra) => claimTitanStatusFrom({
+    connected: true,
+    connection: { status: 'active', team_id: 9, team_name: 'Acme', ct_user_email: 'ct@example.com', last_refresh_at: null, last_error_code: null, last_error_at: null, ...extra },
+  });
+  // Nothing while the refresh has never run (it is off until its switch is turned on).
+  assert.deepEqual(claimTitanRefreshLines(conn({})), []);
+  assert.deepEqual(claimTitanRefreshLines(null), []);
+  const [checked] = claimTitanRefreshLines(conn({ last_refresh_at: '2026-12-21T15:00:00.000Z' }));
+  assert.match(checked, /^ClaimTitan claims last checked .+\. Claims with the same claim number are linked automatically\.$/);
+  assert.deepEqual(claimTitanRefreshLines(conn({ last_error_code: 'claimtitan_no_permission' })),
+    ['Last problem: ClaimTitan did not let the connected user list claims.']);
+  const [, problem] = claimTitanRefreshLines(conn({ last_refresh_at: '2026-12-21T15:00:00.000Z', last_error_code: 'http_503', last_error_at: '2026-12-21T15:05:00.000Z' }));
+  assert.match(problem, /^Last problem \(.+\): ChecksOps could not check ClaimTitan for claims\. It tries again every 5 minutes\.$/);
+  // Not for a connection that needs a reconnect: the card shows the reconnect state instead.
+  assert.deepEqual(claimTitanRefreshLines(conn({ status: 'needs_reconnect', last_error_code: 'claimtitan_unauthorized' })), []);
+  // The server answers these fields (claimtitan.mjs publicConnection), and the card shows the lines while connected.
+  for (const field of ['last_refresh_at:', 'last_error_code:', 'last_error_at:']) assert.ok(SERVER.slice(SERVER.indexOf('const publicConnection')).includes(field), field);
+  const connectedBranch = CARD.slice(CARD.indexOf('state === "connected" ?'), CARD.indexOf('Preview import'));
+  assert.match(connectedBranch, /\{refreshLines\.map\(\(line\) => \(/);
+  assert.match(CARD, /const refreshLines = claimTitanRefreshLines\(status\.data\);/);
 });
