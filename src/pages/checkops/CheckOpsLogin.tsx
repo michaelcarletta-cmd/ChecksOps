@@ -180,7 +180,7 @@ export default function CheckOpsLogin() {
                 : "Two-factor verification is still required before any money moves."}</p>
             </form>
           )}
-          <div className="mt-6 pt-4 border-t border-border/40 flex flex-col items-center gap-1"><Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/signup">Need an account? Create one</Link></Button>{/* In the app, / is this login screen, so there is no website to go back to. */}{!isNativeApp() && <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/"><ArrowLeft className="h-3 w-3 mr-1" /> Back to checksops.com</Link></Button>}</div>
+          <div className="mt-6 pt-4 border-t border-border/40 flex flex-col items-center gap-1">{/* No sign-up in the app: accounts are created on the website, so the App Store's in-app account deletion rule (5.1.1(v)) does not apply to the app. */}{!isNativeApp() && <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/signup">Need an account? Create one</Link></Button>}{/* In the app, / is this login screen, so there is no website to go back to. */}{!isNativeApp() && <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/"><ArrowLeft className="h-3 w-3 mr-1" /> Back to checksops.com</Link></Button>}</div>
         </CardContent>
       </Card>
     </div>
