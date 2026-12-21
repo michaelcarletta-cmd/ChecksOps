@@ -48,7 +48,7 @@ export const ROLE_ARN = `arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}`;
 export const TEMPLATE_PATH = 'aws/production/claimtitan-sync-schedule.yaml';
 // sha256 of the template bytes on an LF checkout (the file added with this writer). The template is
 // not edited by this workflow; a different file is a new reviewed change, never an updated number here.
-export const TEMPLATE_SHA256 = 'ac1b3975bd08039344937ce15dd5d86ef139870fb3bc16c0fba9f7b85d11ed1f';
+export const TEMPLATE_SHA256 = '70517986441994c5e8fcc2bd04691f09ba836c88190fb32920aca6cbf984133b';
 export const SCHEDULE_STATES = Object.freeze(['ENABLED', 'DISABLED']);
 // Every 5 minutes, design decision B4 (docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md §9); the template allows nothing else.
 export const SCHEDULE_EXPRESSIONS = Object.freeze(['rate(5 minutes)']);

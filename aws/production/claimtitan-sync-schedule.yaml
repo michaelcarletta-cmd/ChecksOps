@@ -5,13 +5,13 @@ Description: >
   Scheduler invokes checksops-production-prep-api directly with the job
   claimtitan-sync (aws/functions/api/claimtitan-sync.mjs): it claims the
   due rows of public.claimtitan_note_outbox (SQL 204) and posts each one
-  as a note on its linked ClaimTitan claim with the company's ClaimTitan
-  connection. It moves no money and writes nothing but the delivery state
-  of those notes (and, on a 401 or 404, the connection's or link's state).
+  as a note on its linked ClaimTitan claim. It moves no money and writes
+  nothing but the delivery state of those notes (and the connection's or
+  link's state on a 401 or 404).
   The job does nothing unless AWS_CLAIMTITAN_SYNC_ENABLED is "true" on the
   function, and sends nothing for a company that has not turned notes on.
-  The invoke is IAM-authorized (this stack's role may only call
-  lambda:InvokeFunction on that one function); there is no shared secret.
+  The invoke is IAM-authorized (this stack's role may only invoke that
+  one function); there is no shared secret.
   Creating this stack is a production deploy step, run only through
   guarded-production-claimtitan-sync-schedule.yml
   (ops/claimtitan-sync-schedule.md).
