@@ -259,7 +259,8 @@ To verify before building (read-only):
 3. **API routes:** connect (login, team pick), disconnect (logout), status, preview, import, manual link.
    Mocked ClaimTitan in tests; no real ClaimTitan call in CI.
 4. **Settings screen** for §3, then the API package rebuild and site upload through the guarded path.
-5. **Refresh job and its schedule**, staging first, then production.
+5. **Refresh job and its schedule**, staging first, then production. Design note: `docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md` (owner
+   2026-12-21 "Start claim refresh"): no claim is created from ClaimTitan, no mortgage company work.
 6. **Staging test with a real ClaimTitan account**, using a dedicated test user and team. The owner enters
    the credentials in the staging screen; they never go in chat or in the repository.
 7. **Phase B**, if wanted: its own design note, migration and approval. Design note: `docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md` (owner
