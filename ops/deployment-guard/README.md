@@ -252,6 +252,18 @@ state. Its deploy-role statements are a separate inline policy,
 `aws/production-lambda-overlay/policies/partner-webhook-send-schedule-policy.json`, attached once by the owner.
 Runbook: `ops/partner-webhook-send-schedule.md`.
 
+The production stack `checksops-production-claimtitan-sync-schedule` (the every-5-minutes ClaimTitan
+note sender, job `claimtitan-sync`; template `aws/production/claimtitan-sync-schedule.yaml`, sha256
+pinned in `scripts/deployment-guard/production-claimtitan-sync-schedule.mjs`) is created, paused and
+resumed through `guarded-production-claimtitan-sync-schedule.yml` the same way: `create` needs the stack,
+role and schedule absent, `CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION` and a staging acceptance
+reference; `set-state` needs `PAUSE ...` or `RESUME CLAIMTITAN SYNC SCHEDULE IN PRODUCTION`. The
+`production-claimtitan-sync-schedule` lease and a KMS-signed `cloudformation` receipt bind the whole
+snapshot and the pinned template or target state. Its deploy-role statements are a separate policy,
+`aws/production-lambda-overlay/policies/claimtitan-sync-schedule-policy.json`, created once by the owner
+as the managed policy `ChecksOpsProductionClaimTitanSyncScheduleDeploy` and attached to the deploy role.
+Runbook: `ops/claimtitan-sync-schedule.md`.
+
 The staging stack `checksops-staging-endorsement-reminders-schedule` (the daily endorsement
 reminder emails, job `endorsement-reminders`, every morning New York time; template
 `aws/staging/endorsement-reminders-schedule.yaml`, sha256 pinned in
