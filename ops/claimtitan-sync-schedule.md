@@ -107,3 +107,43 @@ operator step.
 
 Each staging Lambda code or configuration change moves the function's RevisionId, which is part of
 the snapshot: a set-state run always starts from a fresh inspect.
+
+## Record: staging create, 2026-12-21
+
+- **Deploy-role policy**: `put-role-policy` was refused (the role's inline policies are at the
+  10,240-character limit, as for the endorsement reminder schedule), and nothing changed. As there,
+  the same document was created as the customer-managed policy
+  `arn:aws:iam::806168576068:policy/ChecksOpsStagingClaimTitanSyncScheduleDeploy` (version `v1`,
+  created 2026-12-21 03:12:45 UTC) and attached by the owner to `ChecksOpsGitHubStagingLambdaOverlay`,
+  not as the inline policy step 2 names. Read back (`GetPolicyVersion`, 2026-12-21 11:00 UTC): the
+  stored document equals `ops/claimtitan-sync-schedule/staging-deploy-policy.json` (file sha256
+  `38e5593023b254f484832b71ca7858413443f70ed686e1a2802b158b763a7568`); attachment count 1. The role
+  now holds four managed policies (this one, `ChecksOpsStagingWalletTopupDryRunScheduleDeploy`,
+  `ChecksOpsStagingEndorsementRemindersScheduleDeploy`, `ChecksOpsStagingAutoPayoutScheduleDeploy`)
+  and five inline ones. Rollback: detach and delete that managed policy.
+- **Inspect**: runs 50719569401 and 50719791278 (main `8b31a06`) failed with `AccessDenied` on
+  `DescribeStacks` before the policy was attached; nothing changed. Run
+  [50720530523](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50720530523)
+  (job 156511474493, main `8b31a06`), state `ABSENT`, no problems, `mutation: false`, snapshot
+  SHA-256 `b2bc70d3a72dc228dc9e6da5fcde5d7e34dc68a330275bf857c459d2b9dc043f`.
+- **Create**: run [50721329799](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50721329799)
+  (job 156514048291, main `8b31a0665d472359a31d5b49488188c7a87b6d44`, 2026-12-21 03:28 UTC, every
+  step success), owner's words `CREATE CLAIMTITAN SYNC SCHEDULE IN STAGING`. Template sha256
+  `f5dded400e88a68a6fe412681473399b7839ffa79e7e120b49e9a06bb262a5df`. The writer reported
+  `CREATE_COMPLETE`, schedule `ENABLED`.
+- **Verify** (same run): state `VERIFIED`; stack `CREATE_COMPLETE`; schedule `ENABLED`,
+  `rate(5 minutes)`; staging API Lambda revision `34a8345d-7791-41b4-8fe9-a79cbb1a91df` unchanged.
+  Snapshot before `b2bc70d3…043f`, after
+  `a3e2c875c1e84a4590d2450b2eb7b7cac083f8e5fbfc8bbbfea9685cbdb4ba7c`.
+- **Read-only after the create** (2026-12-21 11:00 UTC): `GetSchedule` reads `ENABLED`,
+  `rate(5 minutes)`, created 03:29:01 UTC, target `checksops-staging-api`, role
+  `checksops-staging-claimtitan-sync-schedule`, input exactly the claimtitan-sync event. The
+  function's CloudWatch `Invocations` for 10:20–10:59 UTC read 1 or 2 a minute (the partner sender
+  calls it every minute), with `Errors` 0 in every minute.
+
+## Not verified by this runbook
+
+`AWS_CLAIMTITAN_SYNC_ENABLED` is not set to `true` in staging, so each run answers
+`claimtitan_sync_disabled` and no note has been sent to ClaimTitan. What each scheduled run answered
+was not read (the function's log was not opened), and the counts above do not single out this
+schedule's calls from the others'; the schedule's own read-back and the error count are the evidence.

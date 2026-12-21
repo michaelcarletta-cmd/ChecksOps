@@ -102,3 +102,23 @@ test('the runbook and the README document the one-time IAM step and the guarded 
   // Staging only: the sync flag is a separate guarded configuration change, and production is not covered here.
   assert.ok(runbook.includes('AWS_CLAIMTITAN_SYNC_ENABLED'), 'the flag is named as a separate step');
 });
+
+test('the runbook records the staging create (run 50721329799) with the pinned template and what was not verified', () => {
+  const runbook = read('ops/claimtitan-sync-schedule.md');
+  const writer = read('scripts/deployment-guard/staging-claimtitan-sync-schedule.mjs');
+  const pinned = writer.match(/export const TEMPLATE_SHA256 = '([0-9a-f]{64})';/)[1];
+  for (const evidence of [
+    '## Record: staging create, 2026-12-21', '50720530523', '50721329799', '156514048291',
+    '8b31a0665d472359a31d5b49488188c7a87b6d44', 'CREATE CLAIMTITAN SYNC SCHEDULE IN STAGING', pinned,
+    'b2bc70d3a72dc228dc9e6da5fcde5d7e34dc68a330275bf857c459d2b9dc043f',
+    'a3e2c875c1e84a4590d2450b2eb7b7cac083f8e5fbfc8bbbfea9685cbdb4ba7c',
+    '34a8345d-7791-41b4-8fe9-a79cbb1a91df', 'ChecksOpsStagingClaimTitanSyncScheduleDeploy',
+    'no note has been sent to ClaimTitan',
+  ]) assert.ok(runbook.includes(evidence), evidence);
+});
+
+test('the record names the policy file sha256 derived from its bytes', async () => {
+  const { createHash } = await import('node:crypto');
+  const sha = createHash('sha256').update(fs.readFileSync(new URL(`../../${POLICY_REL}`, import.meta.url))).digest('hex');
+  assert.ok(read('ops/claimtitan-sync-schedule.md').includes(sha));
+});
