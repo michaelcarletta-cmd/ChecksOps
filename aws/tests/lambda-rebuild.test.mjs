@@ -9387,7 +9387,7 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 50703045307: the ClaimTitan check-update notes and DB validator SQL 204 trigger rebuild (3 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50686024143 verified', () => {
+test('the production plan section accepts inspect run 50703045307 and records apply 50710323132: the ClaimTitan check-update notes and DB validator SQL 204 trigger rebuild (3 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50686024143 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const histP = production.history;
@@ -9406,9 +9406,32 @@ test('the production plan section accepts inspect run 50703045307: the ClaimTita
   const VALIDATOR = 'db-readonly-validate.mjs';
   const INDEX = 'index.mjs';
   const JOB = 'claimtitan-sync.mjs';
-  // Planning only: accepted, not applied, and the twenty-fifth section kept verbatim as history[24].
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-21 (run 50710323132, job 156479140972) with the approval phrase "DEPLOY FULL API PACKAGE TO PRODUCTION",
+  // from the staging reference the section names; the twenty-fifth section is kept verbatim as history[24].
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50710323132');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50710323132');
+  assert.equal(production.applied.main_commit, '3cc8d67dd23784722ef3089445485a8cdbc83979');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (d7f31d34...).
+  assert.equal(production.applied.revision_id_after, '287631b9-5f0f-46b5-bd66-7fe580bb825e');
+  assert.equal(production.applied.applied_at, '2026-12-21T01:53:02.238Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package the staging
+  // acceptance apply ran (the forty-third staging section).
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2666', '3cc8d67dd', 'd90ec9f3', '"Merge when green"', '156479140972', '24 of 24', 'github-production-rebuild-50710323132', '658d1c0863782130d97a1a5911ca19d38ab83f6d0cd131cdb8d6fe43c792aec7', 'd7f31d34-a069-4b05-a642-a93cf5abc241', '445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae', 'same 61 variable names', '6815 members', 'answered 200 ok for /health and /db-health', 'AWS_CLAIMTITAN_SYNC_ENABLED is not among them', 'need a plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
+  // The configuration hash is the twenty-fifth apply's: the configuration did not change.
+  assert.ok(twentyFifth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(histP.length, 25);
   assert.equal(twentyFifth.inspect.run_id, '50636331779');
