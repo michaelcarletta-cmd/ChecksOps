@@ -476,9 +476,34 @@ const autoDepositJobSuperseded = (name) => {
 // bytes live for the ClaimTitan notes and DB validator rows of the production overlay plan; both REPLACE rows now expect the
 // applied bytes and name the applied record. rebuild26RecordRowPre reads such a row as planned (its previous manifest,
 // expecting that manifest's live bytes). It is the newest layer, so it is read back first: validatorSql204RowPre applies it.
+// Check Alt scheduled job time budget (2026-12-21, planning only, owner "Draft the fix"): checkalt-status-reconcile.mjs REPLACEs
+// the tenant FI key bytes the 2026-12-07 applied record says production runs with main's (the scheduled job gets Poll Now's
+// batch budget and request deadline); no SQL and no rebuild section lists the new bytes. scheduledBudgetBefore is a file's
+// bytes before that plan (its live_sha256, when main's are this plan's); scheduledBudgetRowPre reads the row as it stood before
+// it (the applied record's row). It is the newest layer, so it is read back first: validatorSql204Before and
+// rebuild26RecordRowPre apply it.
+const SCHEDULED_BUDGET_MANIFEST = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-manifest-2026-12-21.json';
+const SCHEDULED_BUDGET = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCHEDULED_BUDGET_MANIFEST), 'utf8'));
+const scheduledBudgetBefore = (name, onMain) => {
+  const entry = SCHEDULED_BUDGET.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt scheduled time-budget plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const scheduledBudgetRowPre = (row) => {
+  if (!row || row.manifest !== SCHEDULED_BUDGET_MANIFEST) return row;
+  const found = Object.entries(SCHEDULED_BUDGET.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a Check Alt scheduled time-budget row names its manifest entry');
+  const [name, entry] = found;
+  const previous = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+};
 const REBUILD26_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json';
 const REBUILD26_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD26_APPLIED_MANIFEST), 'utf8'));
-const rebuild26RecordRowPre = (row) => {
+const rebuild26RecordRowPre = (row0) => {
+  // (The Check Alt scheduled time-budget plan, which came later, is read back first.)
+  const row = scheduledBudgetRowPre(row0);
   if (!row || row.manifest !== REBUILD26_APPLIED_MANIFEST) return row;
   const found = Object.entries(REBUILD26_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a twenty-sixth rebuild applied row names its applied record entry');
@@ -489,7 +514,9 @@ const rebuild26RecordRowPre = (row) => {
 };
 const VALIDATOR_SQL204_MANIFEST = 'aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json';
 const VALIDATOR_SQL204 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDATOR_SQL204_MANIFEST), 'utf8'));
-const validatorSql204Before = (name, onMain) => {
+const validatorSql204Before = (name, onMain0) => {
+  // (The Check Alt scheduled time-budget plan, which came later, is read back first.)
+  const onMain = scheduledBudgetBefore(name, onMain0);
   const entry = VALIDATOR_SQL204.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 204 validator plan's accepted bytes`);

@@ -3078,6 +3078,76 @@ test('Poll Now answers provider_egress_failed when Check Alt times out on the fi
   assert.deepEqual(store.deposits.map((row) => row.status), ['pending_approval', 'pending_approval', 'pending_approval']);
 });
 
+test('scheduled job starts no new deposit after its time budget, saves what it refreshed and reports how many are left', async () => {
+  const store = createStore();
+  threeRefreshableDeposits(store);
+  const inner = fetchImpl(store);
+  mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  try {
+    const slowItem = async (url, options = {}) => {
+      assert.ok(options.signal instanceof AbortSignal, 'every Check Alt call carries a timeout signal');
+      if (String(url).includes('/fincapture/deposit/item')) mock.timers.tick(9_000);
+      return inner(url, options);
+    };
+    const result = await withEnv(productionPollFlags, () => runCheckAltStatusReconcile({
+      client: identityClient(store),
+      fetchImpl: slowItem,
+      deps: submitDeps(store),
+      actorId: FREEDOM_APP,
+    }));
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.polled, 2);
+    assert.equal(result.updated, 2);
+    assert.equal(result.remaining, 1);
+    assert.equal(result.stopped_early, 'time_budget');
+    assert.equal(store.itemPosts, 2);
+    assert.deepEqual(store.deposits.map((row) => row.status), ['submitted', 'submitted', 'pending_approval']);
+    assert.equal(store.processPosts + store.approvePosts, 0);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('scheduled job keeps the deposits it already refreshed when Check Alt stops answering in time', async () => {
+  for (const failAt of [1, 2]) {
+    const store = createStore();
+    threeRefreshableDeposits(store);
+    const inner = fetchImpl(store);
+    let items = 0;
+    const timesOut = async (url, options = {}) => {
+      if (String(url).includes('/fincapture/deposit/item')) {
+        items += 1;
+        if (items === failAt) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      }
+      return inner(url, options);
+    };
+    const result = await withEnv(productionPollFlags, () => runCheckAltStatusReconcile({
+      client: identityClient(store),
+      fetchImpl: timesOut,
+      deps: submitDeps(store),
+      actorId: FREEDOM_APP,
+    }));
+    // The scheduled job answers normally (no Lambda error) and stops calling Check Alt.
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.stopped_early, 'checkalt_unreachable');
+    assert.equal(result.polled, failAt - 1);
+    assert.equal(result.remaining, 3 - (failAt - 1));
+    assert.equal(items, failAt, 'no Check Alt call after the one that timed out');
+    assert.deepEqual(
+      store.deposits.map((row) => row.status),
+      ['submitted', 'pending_approval', 'pending_approval'].map((status, i) => (i < failAt - 1 ? status : 'pending_approval')),
+    );
+    assert.equal(store.processPosts + store.approvePosts, 0);
+  }
+});
+
+test('scheduled job passes one request deadline to every row, measured from the start of the job', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'aws/functions/api/providers/production/checkalt-status-reconcile.mjs'), 'utf8');
+  assert.match(src, /if \(Date\.now\(\) - startedAt >= CHECKALT_BATCH_BUDGET_MS\) \{\s+stoppedEarly = 'time_budget';/);
+  assert.match(src, /deadlineAt: startedAt \+ CHECKALT_REQUEST_DEADLINE_MS/);
+  assert.match(src, /export async function handleCheckAltStatusReconcileJob\(event, deps = \{\}\) \{\s+const startedAt = Date\.now\(\);/);
+});
+
 test('status refresh polls the least recently polled deposits first and stamps unresolved ones', () => {
   const src = fs.readFileSync(path.join(ROOT, 'aws/functions/api/providers/production/checkalt-poll.mjs'), 'utf8');
   assert.match(src, /ORDER BY CASE WHEN status = 'pending_approval' THEN 0 ELSE 1 END,\s+last_polled_at ASC NULLS FIRST,/);
