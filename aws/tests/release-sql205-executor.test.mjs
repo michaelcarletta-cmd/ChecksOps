@@ -307,7 +307,7 @@ test('PostgreSQL 16: SQL 205 through the executor: the absent state as derived, 
     t.skip('pg module is not installed');
     return;
   }
-  const fx = await releaseFixture(pg, 'pg-sql205-exec-', 64640, { extra: EXTRA });
+  const fx = await releaseFixture(pg, 'pg-sql205-exec-', 64530, { extra: EXTRA });
   const { admin, connectAs } = fx;
   try {
     const seen = [];

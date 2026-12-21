@@ -160,7 +160,7 @@ async function runFile(connectAs) {
 const functionsPresent = async (admin) => (await admin.query(`SELECT count(*)::int AS n FROM pg_catalog.pg_proc
   WHERE proname IN ('aws_claimtitan_refresh_connections', 'aws_claimtitan_refresh_candidates')`)).rows[0].n;
 
-test('PostgreSQL 16: SQL 205 through its production tool: two read-only checksops-only functions; the job, which RLS keeps from reading claims and the ClaimTitan tables, lists the connections due with catch_up, and a connection\'s links and candidate claims by normalized number; re-run a no-op', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql205-prod-', 64600, [...SQL205_SCHEMA, SEED], async ({ admin, connectAs }) => {
+test('PostgreSQL 16: SQL 205 through its production tool: two read-only checksops-only functions; the job, which RLS keeps from reading claims and the ClaimTitan tables, lists the connections due with catch_up, and a connection\'s links and candidate claims by normalized number; re-run a no-op', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql205-prod-', 64460, [...SQL205_SCHEMA, SEED], async ({ admin, connectAs }) => {
   const connect = () => connectAs('checksops_admin');
   const s = (await inspectReleaseProduction(KEY, { connect, pin: PIN, root: ROOT })).details;
   assert.deepEqual(s.precondition_failures, [], JSON.stringify(s.release_sql_inspect));
@@ -324,21 +324,21 @@ test('PostgreSQL 16: SQL 205 through its production tool: two read-only checksop
 
 test('PostgreSQL 16: the SQL 205 file refuses (55000), changing nothing, with sql205_prerequisite_missing and sql205_definer_cannot_read', { timeout: 600000 }, async (t) => {
   // SQL 202 not applied: its tables are missing.
-  await withPg(t, 'pg-sql205-refuse-prereq-', 64610, [SQL90_WRITE_HELPERS, SQL205_CLAIM_COLUMNS], async ({ admin, connectAs }) => {
+  await withPg(t, 'pg-sql205-refuse-prereq-', 64470, [SQL90_WRITE_HELPERS, SQL205_CLAIM_COLUMNS], async ({ admin, connectAs }) => {
     const r = await runFile(connectAs);
     assert.equal(r.error?.code, '55000');
     assert.equal(r.error.message, 'sql205_prerequisite_missing: public.claimtitan_claim_links, public.claimtitan_connections');
     assert.equal(await functionsPresent(admin), 0);
   });
   // claims without claim_number: a missing column.
-  await withPg(t, 'pg-sql205-refuse-column-', 64620, [...SQL205_SCHEMA, 'ALTER TABLE public.claims DROP COLUMN created_at'], async ({ admin, connectAs }) => {
+  await withPg(t, 'pg-sql205-refuse-column-', 64480, [...SQL205_SCHEMA, 'ALTER TABLE public.claims DROP COLUMN created_at'], async ({ admin, connectAs }) => {
     const r = await runFile(connectAs);
     assert.equal(r.error?.code, '55000');
     assert.equal(r.error.message, 'sql205_prerequisite_missing: column public.claims.created_at');
     assert.equal(await functionsPresent(admin), 0);
   });
   // claims owned by another role: the definer could not read it past row security.
-  await withPg(t, 'pg-sql205-refuse-definer-', 64630, SQL205_SCHEMA, async ({ admin, connectAs }) => {
+  await withPg(t, 'pg-sql205-refuse-definer-', 64490, SQL205_SCHEMA, async ({ admin, connectAs }) => {
     await admin.query('CREATE ROLE other_owner_sql205 NOLOGIN');
     await admin.query('ALTER TABLE public.claims OWNER TO other_owner_sql205');
     const r = await runFile(connectAs);
