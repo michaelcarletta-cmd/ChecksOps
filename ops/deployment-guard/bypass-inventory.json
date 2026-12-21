@@ -1078,6 +1078,18 @@
       "note": "Official staging writer for the checksops-staging-partner-webhook-send-schedule stack, run from guarded-staging-partner-webhook-send-schedule.yml. Requires a staging-partner-webhook-send-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
     },
     {
+      "path": "scripts/deployment-guard/github-staging-claimtitan-sync-schedule.mjs",
+      "classification": "SAFE",
+      "capabilities": ["staging-claimtitan-sync-schedule-preflight"],
+      "note": "GitHub-hosted preflight for the staging stack checksops-staging-claimtitan-sync-schedule (the every-5-minutes claimtitan-sync job). Checks the template bytes against the pinned sha256 and reads the stack, its IAM role, its schedule and the staging API Lambda; for create/set-state requires the inspect snapshot SHA-256 and the exact approval phrase, then takes the staging-claimtitan-sync-schedule lease and issues a KMS-signed cloudformation receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the pinned template or target state. Never writes AWS; staging-claimtitan-sync-schedule.mjs is the only writer."
+    },
+    {
+      "path": "scripts/deployment-guard/staging-claimtitan-sync-schedule.mjs",
+      "classification": "GUARDED",
+      "capabilities": ["cloudformation-create-stack", "cloudformation-update-stack"],
+      "note": "Official staging writer for the checksops-staging-claimtitan-sync-schedule stack, run from guarded-staging-claimtitan-sync-schedule.yml. Requires a staging-claimtitan-sync-schedule cloudformation receipt + active lease + the recorded approval for the receipt's workstream; create sends only the pinned template bytes with CAPABILITY_NAMED_IAM and no parameters, set-state only UpdateStack UsePreviousTemplate with ScheduleState; CAS-checks the whole signed snapshot before and immediately before the write, waits for the stack to settle, never retries or deletes, and verifies nothing else moved."
+    },
+    {
       "path": "scripts/deployment-guard/github-production-partner-webhook-send-schedule.mjs",
       "classification": "SAFE",
       "capabilities": [

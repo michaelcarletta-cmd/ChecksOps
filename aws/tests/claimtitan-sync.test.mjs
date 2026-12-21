@@ -317,3 +317,10 @@ test('the job calls SQL 204\'s claim and finish and SQL 202\'s mark_stale with t
   assert.match(sql202, /FUNCTION public\.aws_claimtitan_claim_link_mark_stale\(\n  p_connection_id uuid,\n  p_ct_claim_id bigint\n\)/);
   assert.equal(CLAIMTITAN_MARK_STALE_SQL, 'SELECT public.aws_claimtitan_claim_link_mark_stale($1::uuid, $2::bigint) AS marked');
 });
+
+test('the staging schedule (aws/staging/claimtitan-sync-schedule.yaml) sends an event the job accepts', () => {
+  const event = JSON.parse(read('aws/staging/claimtitan-sync-schedule.yaml').match(/^\s+Input: '(\{.*\})'$/m)[1]);
+  assert.equal(isClaimTitanSyncInvocation(event), true);
+  assert.deepEqual(event, { checksops_scheduler: 'eventbridge-scheduler', job: CLAIMTITAN_SYNC_JOB, rawPath: '/scheduled/claimtitan-sync' });
+  assert.equal(CLAIMTITAN_SYNC_JOB, 'claimtitan-sync');
+});
