@@ -141,9 +141,19 @@ the snapshot: a set-state run always starts from a fresh inspect.
   function's CloudWatch `Invocations` for 10:20–10:59 UTC read 1 or 2 a minute (the partner sender
   calls it every minute), with `Errors` 0 in every minute.
 
+- **Flag (step 7)**, 2026-12-21: plan #2671 (read-only inspect 50794042494, merged as `396f550`), fresh
+  inspect 50797785590 (`READY`), apply run
+  [50798361169](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169) with the
+  owner's words `APPLY API CONFIGURATION TO STAGING`: `VERIFIED`, 56 variables, code unchanged,
+  health checks 200, RevisionId `5b69f2bb-07bd-4fbe-9af1-69e1e63bc400` after. Read back afterwards:
+  `AWS_CLAIMTITAN_SYNC_ENABLED` is `"true"`, `CHECKSOPS_ENV` is `staging`. Recorded in
+  `ops/deployment-guard/lambda-config-plan.json`.
+
 ## Not verified by this runbook
 
-`AWS_CLAIMTITAN_SYNC_ENABLED` is not set to `true` in staging, so each run answers
-`claimtitan_sync_disabled` and no note has been sent to ClaimTitan. What each scheduled run answered
-was not read (the function's log was not opened), and the counts above do not single out this
-schedule's calls from the others'; the schedule's own read-back and the error count are the evidence.
+Since the flag apply, each scheduled run sends the queued notes of companies that turned notes on,
+but no note has been sent to ClaimTitan and seen arriving there yet: that is the staging test with
+ClaimTitan's test team. What each scheduled run answered was not read (`index.mjs` returns the job
+result to the scheduler and does not log it), and the invocation counts above do not single out
+this schedule's calls from the others'; the schedule's own read-back and the error count are the
+evidence.
