@@ -260,5 +260,52 @@ SHA-256 and a staging acceptance reference). Turning `AWS_CLAIMTITAN_SYNC_ENABLE
 configuration plan) also stops sending at once. The workflow cannot delete the stack. Each of these
 is a production change and needs the owner's approval of that run.
 
-Nothing in this section is applied yet: the deploy-role policy is not attached, and the production
-stack, role and schedule do not exist.
+## Record: production create, 2026-12-21
+
+- **Tooling**: #2678 (merged as `694854e`); the template fix #2679 (merged as `59f29a7`, below).
+- **Deploy-role policy (step 2)**: the owner created
+  `aws/production-lambda-overlay/policies/claimtitan-sync-schedule-policy.json` (file sha256
+  `fb998347150f6f341595f4b7bb9369bbf497842649524630d766b12f45c9effc`) as the customer-managed policy
+  `ChecksOpsProductionClaimTitanSyncScheduleDeploy` in the AWS console and attached it to
+  `ChecksOpsGitHubProductionLambdaOverlay` (owner: "Attached, run the inspect"). It was not read back
+  with `GetPolicyVersion` (the AWS connector's sign-in had expired); the inspect and create runs below,
+  which use exactly its rights, are the evidence that it is attached. Rollback: detach and delete that
+  managed policy.
+- **Inspect**: run [50844545257](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50844545257)
+  (job 156925234381, main `694854e`), state `ABSENT`, no problems, `mutation: false`, snapshot SHA-256
+  `b272542b844d740b6e4058a2af56ca0912e005b52111a6d61fcf9cb835aebb9a`, prep Lambda revision
+  `9fd28689-704a-4dab-a175-e1371047716e`.
+- **First create, refused before anything was created**: run
+  [50844894473](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50844894473) (job
+  156926441161, main `694854e`), owner's words `CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION`. Every
+  guard step passed; `CreateStack` answered `ValidationError: Template format error: 'Description'
+  length is greater than 1024` (the template's Description was 1028 characters; template sha256
+  `ac1b3975bd08039344937ce15dd5d86ef139870fb3bc16c0fba9f7b85d11ed1f`). CloudFormation validates
+  before it creates a stack: re-inspect
+  [50845073428](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50845073428) (job
+  156927071157) read `ABSENT`, no problems, the same snapshot `b272542b…aebb9a` and the same revision.
+  Fix: #2679 shortened only the Description (962 characters), pinned the new template sha256
+  `70517986441994c5e8fcc2bd04691f09ba836c88190fb32920aca6cbf984133b`, and added
+  `aws/tests/cloudformation-description-limit.test.mjs`.
+- **Inspect after the fix**: run
+  [50849397979](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50849397979) (job
+  156942155126, main `59f29a7`), state `ABSENT`, no problems, `mutation: false`, template sha256
+  `70517986…984133b`, snapshot SHA-256
+  `6a025e5c5f4cefeaa01c5905145c3d4bde9d4685756cb17e030a6226393e02cd` (the snapshot includes the
+  template sha256), revision `9fd28689-704a-4dab-a175-e1371047716e`.
+- **Create**: run [50849573769](https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50849573769)
+  (job 156942751589, main `59f29a74bd6e4a6d75640466fc83a0ee9eb075ac`, 2026-12-21 16:45–16:46 UTC,
+  every step success), owner's words `CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION` given again for
+  this run, staging acceptance reference the staging create run
+  `https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50721329799`. The writer reported
+  `CREATE_COMPLETE`, schedule `ENABLED`.
+- **Verify** (same run): state `VERIFIED`; stack `CREATE_COMPLETE`; schedule `ENABLED`,
+  `rate(5 minutes)`; prep Lambda revision `9fd28689-704a-4dab-a175-e1371047716e` unchanged. Snapshot
+  before `6a025e5c…3e02cd`, after
+  `96c0659f8164664f38e8fca4330a99887a25482c1a4aec818c957ce78f64621e`.
+
+Not verified in production: no note has been sent. `AWS_CLAIMTITAN_SYNC_ENABLED` is not set on the
+prep Lambda, so each scheduled run answers disabled and claims nothing until step 6 (the flag). The
+schedule was not read back on its own after the create (no `GetSchedule` and no error count: the AWS
+connector's sign-in had expired); the run's verify step is the evidence. The create-only statements
+of the managed policy have not been removed.
