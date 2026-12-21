@@ -1,0 +1,68 @@
+{
+  "id": "sql206-endorsement-fewer-reminders-production-apply",
+  "migration": "sql206",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/206_endorsement_fewer_reminders.sql",
+  "migration_id": "206_endorsement_fewer_reminders",
+  "staging_pin_commit": "3ea8dc8035042db6325bf7afe53ba9e79350cca3",
+  "source_sha256": "962e2c66b829d6da2a1dec965216548782d525fab981526c96681d4fdd030892",
+  "function_identities": [
+    "public.aws_endorsement_reminders_claim(timestamp with time zone, integer)",
+    "public.aws_endorsement_reminder_finish(uuid, boolean, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "c51739581e5b5af804adda1a94b6fedaca626257bc0d67499457cfc5d32271b4",
+  "authorization_phrase": "APPLY_ENDORSEMENT_FEWER_REMINDERS",
+  "predecessors": [
+    "sql194",
+    "sql193"
+  ],
+  "order_note": "Predecessors SQL 194 and SQL 193; supersedes both (owner 2026-12-21: \"Emails from checksops still appear to be going to spam\", then \"send fewer reminders\", to an offer of days 1, 3, 7 and 14). SQL 206 replaces two functions in place (same signature, result, attributes and ACL: plpgsql, VOLATILE, SECURITY DEFINER, search_path = public, row_security = off, EXECUTE checksops and the owner). public.aws_endorsement_reminders_claim(timestamp with time zone, integer), last replaced by SQL 194: only the due rule changes. The wait since the last email is 20 hours after 1 email (or none counted), 44 after 2, 92 after 3 and 164 after 4 (days 1, 3, 7 and 14 after the request, each 4 hours short of whole days for run drift, as SQL 193's 20 hours), and an endorsement with 5 or more emails is not taken; SQL 194 waited 20 hours each time, up to 30 emails. public.aws_endorsement_reminder_finish(uuid, boolean, text), SQL 193's: escalation_needed is written after the 5th email instead of the 30th, and the audit text says Automatic reminder instead of Daily reminder. A manual resend still counts as an email and restarts the wait, and still works after the automatic reminders stop. Effect on rows already waiting: an endorsement that already had 5 or more emails gets no further automatic reminder and no escalation_needed row. The engine refuses SQL 206 (predecessors_applied) unless SQL 194 and SQL 193 read applied; after SQL 206, SQL 194 counts as applied only while its columns, CHECKs, policy and messages function still match and the claim is SQL 206's (staging pin superseded_intended_sha256.sql194 a374a519935283b91548854c054806caeeefcf06436ac495803eaa60b51d4e96), and SQL 193 while both functions are SQL 206's (superseded_intended_sha256.sql193 31036854e4346998fcf5f90ca574b77232a0ef7977adb4a882728755660d8924). The file refuses (55000) sql206_prerequisite_missing without a table or column the functions use, either function or role checksops; the engine also refuses on functions_owned_by_login, function_acl_replaceable, function_results_match and definer_can_write_relations. Expected pre-state in both environments (SQL 193 and SQL 194 applied): the claim as SQL 194 left it and the finish function as SQL 193 left it (release sql206 v1: 785b1f72b536886ba42b15da290118c2d0825a34b46bfca43a890935e02ebfc7). No table, column, policy, grant on a table, trigger or row changes. No Lambda change is part of this pin: the job (aws/functions/api/endorsement-reminder-sender.mjs) calls both functions as before.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql206-endorsement-fewer-reminders-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql206-endorsement-fewer-reminders",
+    "one_shot_migration": "sql206",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-206-apply.md",
+    "tests": [
+      "aws/tests/release-sql206-executor.test.mjs",
+      "aws/tests/release-sql206-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql206-endorsement-fewer-reminders-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 206: sql206-endorsement-fewer-reminders-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql206-endorsement-fewer-reminders); production-sql-one-shot.mjs --migration sql206. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): both functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 206 yet. Expected: prerequisites_missing [], predecessors { sql194: true, sql193: true }, SQL 194's claim and SQL 193's finish function in place, already_applied false. Expected release-engine fingerprint of that pre-state under sql206: 785b1f72b536886ba42b15da290118c2d0825a34b46bfca43a890935e02ebfc7 (releaseStateHash('sql206', { functions: SQL 194's claim, SQL 193's finish }), read back on PostgreSQL 16 by aws/tests/release-sql206-executor.test.mjs). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs, prerequisites_missing is not [], a predecessor is false or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "c51739581e5b5af804adda1a94b6fedaca626257bc0d67499457cfc5d32271b4",
+    "note": "aws_endorsement_reminders_claim(timestamptz, integer) and aws_endorsement_reminder_finish(uuid, boolean, text) as the file defines them, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any table, column, constraint, policy, RLS setting, grant on a table, trigger or other function; no row written at the apply. The fingerprint is releaseIntendedHash('sql206', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): c51739581e5b5af804adda1a94b6fedaca626257bc0d67499457cfc5d32271b4."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 206 (choice sql206-endorsement-fewer-reminders) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql206-endorsement-fewer-reminders-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}
