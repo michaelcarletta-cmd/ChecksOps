@@ -158,7 +158,7 @@ test('preview: summary, categories and candidates', () => {
   assert.deepEqual(claimTitanPreviewFrom(null), { summary: { linked: 0, match: 0, needs_review: 0, new: 0 }, claims: [], more: false });
 });
 
-test('preview: the claims already linked, how each was linked, and the way to its ChecksOps claim', () => {
+test('preview: the claims already linked and how each was linked', () => {
   const preview = claimTitanPreviewFrom({
     summary: { linked: 3, match: 0, needs_review: 0, new: 0 },
     claims: [
@@ -172,7 +172,7 @@ test('preview: the claims already linked, how each was linked, and the way to it
     ['linked', 'c2', 'manual', true],
     ['linked', 'c3', null, false],
   ]);
-  assert.equal(claimTitanLinkLine(preview.claims[0]), 'ClaimTitan claim 21 · Matched by claim number');
+  assert.equal(claimTitanLinkLine(preview.claims[0]), 'ClaimTitan claim 21 · Matched by claim number · Same claim number in ChecksOps');
   assert.equal(claimTitanLinkLine(preview.claims[1]), 'ClaimTitan claim 22 · Linked by hand · no longer found in ClaimTitan');
   assert.equal(claimTitanLinkLine(preview.claims[2]), 'ClaimTitan claim 23 · Linked');
   assert.equal(claimTitanLinkLine({ ct_claim_id: 24, match_method: 'created', stale: false }), 'ClaimTitan claim 24 · Created from ClaimTitan');
@@ -180,11 +180,13 @@ test('preview: the claims already linked, how each was linked, and the way to it
   const other = claimTitanClaimsFrom([{ ct_claim_id: 25, category: 'match', claim_id: 'c5' }])[0];
   assert.equal(other.match_method, null);
   assert.equal(other.stale, false);
-  // The card lists them first, with a link to the ChecksOps claim; the API is unchanged (it already returns them).
+  // The card lists them first. It links nowhere: the company app has no page for one claim, and /claims/<id> is read
+  // as an organization slug ("Organization not found"). The API is unchanged (it already returns them).
   const previewBranch = CARD.slice(CARD.indexOf('{previewData && ('), CARD.indexOf('Will be linked'));
   assert.match(previewBranch, /group\("Already linked", byCategory\("linked"\)/);
   assert.match(previewBranch, /claimTitanLinkLine\(claim\)/);
-  assert.match(previewBranch, /<Link to=\{`\/claims\/\$\{claim\.claim_id\}`\}/);
+  assert.doesNotMatch(previewBranch, /<Link\b|\/claims\//);
+  assert.doesNotMatch(CARD, /from "react-router-dom"/);
   assert.match(SERVER, /category: 'linked', claim_id: String\(link\.claim_id\), match_method: link\.match_method, stale: link\.stale === true/);
 });
 
