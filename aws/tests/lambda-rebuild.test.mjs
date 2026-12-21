@@ -482,6 +482,20 @@ const autoDepositJobSuperseded = (name) => {
 // bytes before that plan (its live_sha256, when main's are this plan's); scheduledBudgetRowPre reads the row as it stood before
 // it (the applied record's row). It is the newest layer, so it is read back first: validatorSql204Before and
 // rebuild26RecordRowPre apply it.
+// Production record (2026-12-21): guarded overlay run 50815385778 (VERIFIED) put the Check Alt scheduled time-budget bytes live;
+// the REPLACE row expects them and names the applied record. scheduledBudgetRecordRowPre reads such a row as planned (its
+// previous manifest, expecting that manifest's live bytes). It is the newest layer: scheduledBudgetRowPre applies it.
+const SCHEDULED_BUDGET_APPLIED_MANIFEST = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json';
+const SCHEDULED_BUDGET_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCHEDULED_BUDGET_APPLIED_MANIFEST), 'utf8'));
+const scheduledBudgetRecordRowPre = (row) => {
+  if (!row || row.manifest !== SCHEDULED_BUDGET_APPLIED_MANIFEST) return row;
+  const found = Object.entries(SCHEDULED_BUDGET_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a Check Alt scheduled time-budget applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 const SCHEDULED_BUDGET_MANIFEST = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-manifest-2026-12-21.json';
 const SCHEDULED_BUDGET = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCHEDULED_BUDGET_MANIFEST), 'utf8'));
 const scheduledBudgetBefore = (name, onMain) => {
@@ -490,7 +504,9 @@ const scheduledBudgetBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt scheduled time-budget plan's accepted bytes`);
   return entry.live_sha256;
 };
-const scheduledBudgetRowPre = (row) => {
+const scheduledBudgetRowPre = (row0) => {
+  // (The production record, which came later, is read back first.)
+  const row = scheduledBudgetRecordRowPre(row0);
   if (!row || row.manifest !== SCHEDULED_BUDGET_MANIFEST) return row;
   const found = Object.entries(SCHEDULED_BUDGET.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a Check Alt scheduled time-budget row names its manifest entry');
