@@ -16,6 +16,19 @@ on:
         required: true
         default: "2026-11-25"
         type: string
+      sign_in:
+        description: "Sign-in door: jwtauth (CheckAlt's documented API sign-in) or fincapture"
+        required: true
+        default: jwtauth
+        type: choice
+        options:
+          - jwtauth
+          - fincapture
+      bus_unit_id:
+        description: "Business unit id for the report (CheckAlt's example: 207841)"
+        required: true
+        default: "207841"
+        type: string
       authorization:
         description: Must equal OWNER_AUTHORIZED_STAGING_CHECKALT_REPORT_INSPECT. Any other value refuses before AWS access.
         required: true
@@ -47,6 +60,8 @@ jobs:
           ROLE_ARN: ${{ vars.CHECKSOPS_STAGING_CHECKALT_REPORT_INSPECT_ROLE_ARN }}
           AUTHORIZATION: ${{ inputs.authorization }}
           COMMIT_DATE: ${{ inputs.commit_date }}
+          SIGN_IN: ${{ inputs.sign_in }}
+          BUS_UNIT_ID: ${{ inputs.bus_unit_id }}
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/main" || { echo "Inspection is only permitted from main"; exit 2; }
@@ -55,6 +70,8 @@ jobs:
           test "$ROLE_ARN" = "$EXPECTED_ROLE_ARN" || { echo "Unexpected or missing staging CheckAlt report inspect role"; exit 2; }
           test "$AUTHORIZATION" = "OWNER_AUTHORIZED_STAGING_CHECKALT_REPORT_INSPECT" || { echo "CheckAlt report inspect is not authorized"; exit 2; }
           [[ "$COMMIT_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "commit_date must be YYYY-MM-DD"; exit 2; }
+          [[ "$SIGN_IN" == "jwtauth" || "$SIGN_IN" == "fincapture" ]] || { echo "sign_in must be jwtauth or fincapture"; exit 2; }
+          [[ "$BUS_UNIT_ID" =~ ^[1-9][0-9]{0,11}$ ]] || { echo "bus_unit_id must be a positive whole number"; exit 2; }
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -86,20 +103,22 @@ jobs:
         shell: bash
         env:
           COMMIT_DATE: ${{ inputs.commit_date }}
+          SIGN_IN: ${{ inputs.sign_in }}
+          BUS_UNIT_ID: ${{ inputs.bus_unit_id }}
         run: |
           set -euo pipefail
           set +e
           aws secretsmanager get-secret-value \
             --secret-id 'arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/providers-W1DqaY' \
             --query SecretString --output text \
-            | node scripts/checkalt-uat-deposit-report-inspect.mjs --date "$COMMIT_DATE" --secret-stdin \
+            | node scripts/checkalt-uat-deposit-report-inspect.mjs --date "$COMMIT_DATE" --sign-in "$SIGN_IN" --bus-unit-id "$BUS_UNIT_ID" --secret-stdin \
             > "$RUNNER_TEMP/checkalt-report.json"
           STATUS=$?
           set -e
           {
             echo '# Staging CheckAlt deposit report (read-only, CheckAlt test system)'
             echo
-            echo "Commit date: \`$COMMIT_DATE\` (whole day, America/New_York). Tokens removed; long numbers cut to their last 4 digits."
+            echo "Commit date: \`$COMMIT_DATE\` (whole day, America/New_York). Sign-in: \`$SIGN_IN\`. Business unit: \`$BUS_UNIT_ID\`. Tokens removed; long numbers cut to their last 4 digits."
             echo
             echo '```json'
             cat "$RUNNER_TEMP/checkalt-report.json"

@@ -7,7 +7,8 @@
  * report's real columns and one day of rows before the app depends on it.
  *
  * It makes exactly these calls and nothing else:
- *   1. POST /public/fincapture/authenticate (falls back to /public/jwtauth/authenticate on 404)
+ *   1. POST /public/jwtauth/authenticate (the sign-in CheckAlt documents for this login;
+ *      --sign-in fincapture uses /public/fincapture/authenticate instead). One door per run, no fallback.
  *   2. GET  /query/getQueryMetadata/FreedomAdj_Deposits
  *   3. POST /query/runQuery/FreedomAdj_Deposits   (a search; it changes nothing)
  *
@@ -16,7 +17,7 @@
  * CHECKALT_UAT_PASSWORD in the environment and is never printed. Output is a
  * redacted JSON summary: tokens removed, long digit runs cut to their last 4.
  *
- * Usage: node scripts/checkalt-uat-deposit-report-inspect.mjs --date 2026-11-25
+ * Usage: node scripts/checkalt-uat-deposit-report-inspect.mjs --date 2026-11-25 [--sign-in jwtauth|fincapture] [--bus-unit-id 207841]
  *        <staging provider secret JSON> | node scripts/checkalt-uat-deposit-report-inspect.mjs --date 2026-11-25 --secret-stdin
  * With --secret-stdin only the CHECKALT_UAT_* fields are kept from the JSON; nothing else is read.
  * Workflow: .github/workflows/inspect-staging-checkalt-deposit-report.yml
@@ -30,7 +31,11 @@ import {
 export const QUERY_NAME = 'FreedomAdj_Deposits';
 /** Freedom Adjustment's business unit in CheckAlt's own example request. */
 export const BUS_UNIT_ID = 207841;
-export const AUTH_PATHS = ['/public/fincapture/authenticate', '/public/jwtauth/authenticate'];
+export const SIGN_IN_PATHS = {
+  jwtauth: '/public/jwtauth/authenticate',
+  fincapture: '/public/fincapture/authenticate',
+};
+export const DEFAULT_SIGN_IN = 'jwtauth';
 export const METADATA_PATH = `/query/getQueryMetadata/${QUERY_NAME}`;
 export const RUN_PATH = `/query/runQuery/${QUERY_NAME}`;
 export const MAX_SAMPLE_ROWS = 3;
@@ -76,8 +81,15 @@ export const commitDateRangeForNewYorkDay = (date) => {
   return { min: start.toISOString(), max: new Date(next.getTime() - 1).toISOString() };
 };
 
-export const buildRunQueryBody = (date) => ({
-  busUnitId: BUS_UNIT_ID,
+/** A business unit id: a positive whole number of at most 12 digits. */
+export const parseBusUnitId = (value = BUS_UNIT_ID) => {
+  const s = String(value ?? '').trim();
+  if (!/^[1-9]\d{0,11}$/.test(s)) throw new InspectError('bus unit id must be a positive whole number');
+  return Number(s);
+};
+
+export const buildRunQueryBody = (date, busUnitId = BUS_UNIT_ID) => ({
+  busUnitId: parseBusUnitId(busUnitId),
   transactionCommitDate: commitDateRangeForNewYorkDay(date),
 });
 
@@ -143,6 +155,15 @@ export const fieldPaths = (value, prefix = '', depth = 0, out = new Set()) => {
   return out;
 };
 
+/** CheckAlt's own error text (message / httpCode), redacted, when the body carries one. */
+const messageOf = (json, secrets) => {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return {};
+  const out = {};
+  if (typeof json.message === 'string') out.message = redact(json.message.slice(0, 500), secrets);
+  if (json.httpCode !== undefined && json.httpCode !== null) out.httpCode = redact(String(json.httpCode).slice(0, 20), secrets);
+  return out;
+};
+
 export const summarizeMetadata = (status, text, secrets) => {
   const json = parseJson(text);
   const base = { httpStatus: status };
@@ -159,6 +180,7 @@ export const summarizeMetadata = (status, text, secrets) => {
   }));
   return {
     ...base,
+    ...messageOf(json, secrets),
     queryPath: json.queryPath ?? null,
     rowType: json.rowType ?? null,
     columns,
@@ -177,6 +199,7 @@ export const summarizeRun = (status, text, secrets) => {
   for (const row of rows.slice(0, 50)) fieldPaths(row, '', 0, paths);
   return {
     ...base,
+    ...messageOf(json, secrets),
     topLevelKeys: Array.isArray(json) ? ['<array>'] : Object.keys(json),
     totalCount: Array.isArray(json) ? rows.length : (json.totalCount ?? null),
     rowCount: rows.length,
@@ -187,7 +210,7 @@ export const summarizeRun = (status, text, secrets) => {
 };
 
 const ALLOWED = new Set([
-  ...AUTH_PATHS.map((p) => `POST ${p}`),
+  ...Object.values(SIGN_IN_PATHS).map((p) => `POST ${p}`),
   `GET ${METADATA_PATH}`,
   `POST ${RUN_PATH}`,
 ]);
@@ -197,47 +220,51 @@ const guardedFetch = (fetchImpl) => async (method, path, init) => {
   return fetchImpl(`${CHECKALT_UAT_HOST}${path}`, { ...init, method });
 };
 
-export async function inspectDepositReport({ env = process.env, date, fetchImpl = fetch } = {}) {
+export async function inspectDepositReport({
+  env = process.env,
+  date,
+  signIn = DEFAULT_SIGN_IN,
+  busUnitId = BUS_UNIT_ID,
+  fetchImpl = fetch,
+} = {}) {
+  const authPath = SIGN_IN_PATHS[signIn];
+  if (!authPath) throw new InspectError('sign-in must be jwtauth or fincapture');
   const user = env.CHECKALT_UAT_USER_ID;
   const pass = env.CHECKALT_UAT_PASSWORD;
   if (!user || !pass) throw new InspectError('CHECKALT_UAT_USER_ID / CHECKALT_UAT_PASSWORD not set');
   const secrets = [user, pass];
   const merchant = merchantHeaderForCheckAltUat(env.CHECKALT_UAT_MERCHANT);
   const call = guardedFetch(fetchImpl);
-  const runBody = buildRunQueryBody(date);
+  const runBody = buildRunQueryBody(date, busUnitId);
 
   const report = {
     host: CHECKALT_UAT_HOST,
     merchant,
     query: QUERY_NAME,
     date,
+    signIn,
     request: runBody,
-    auth: [],
   };
 
-  let token = null;
-  for (const path of AUTH_PATHS) {
-    const finCapture = path.includes('fincapture');
-    const res = await call('POST', path, {
-      headers: finCapture
-        ? { 'Content-Type': 'application/json', merchant }
-        : { 'Content-Type': 'application/x-www-form-urlencoded', merchant },
-      body: finCapture
-        ? JSON.stringify({ userName: user, password: pass })
-        : new URLSearchParams({ userId: user, password: pass }).toString(),
-    });
-    const text = await res.text();
-    const tok = res.ok ? parseToken(text) : null;
-    report.auth.push({
-      path,
-      httpStatus: res.status,
-      token: tok ? 'received' : 'none',
-      ...(tok ? {} : { body: redact(text.slice(0, 300), secrets) }),
-    });
-    if (tok) { token = tok.replace(/^"|"$/g, ''); break; }
-    if (res.status !== 404) break;
-  }
-  if (!token) return { ...report, ok: false, stoppedAt: 'auth' };
+  const finCapture = signIn === 'fincapture';
+  const authRes = await call('POST', authPath, {
+    headers: finCapture
+      ? { 'Content-Type': 'application/json', merchant }
+      : { 'Content-Type': 'application/x-www-form-urlencoded', merchant },
+    body: finCapture
+      ? JSON.stringify({ userName: user, password: pass })
+      : new URLSearchParams({ userId: user, password: pass }).toString(),
+  });
+  const authText = await authRes.text();
+  const tok = authRes.ok ? parseToken(authText) : null;
+  report.auth = {
+    path: authPath,
+    httpStatus: authRes.status,
+    token: tok ? 'received' : 'none',
+    ...(tok ? {} : { body: redact(authText.slice(0, 300), secrets) }),
+  };
+  if (!tok) return { ...report, ok: false, stoppedAt: 'auth' };
+  const token = tok.replace(/^"|"$/g, '');
   secrets.push(token);
 
   const headers = {
@@ -283,7 +310,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   try {
     const date = argValue(process.argv, '--date');
     const env = process.argv.includes('--secret-stdin') ? uatLoginFromSecretJson(await readStdin()) : process.env;
-    const report = await inspectDepositReport({ env, date });
+    const report = await inspectDepositReport({
+      env,
+      date,
+      signIn: argValue(process.argv, '--sign-in') ?? DEFAULT_SIGN_IN,
+      busUnitId: argValue(process.argv, '--bus-unit-id') ?? BUS_UNIT_ID,
+    });
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     process.exitCode = report.ok ? 0 : 1;
   } catch (error) {
