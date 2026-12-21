@@ -4,11 +4,15 @@
   "environments": {
     "staging": {
       "function_name": "checksops-staging-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
-        "db-readonly-validate.mjs": {
-          "live_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad",
-          "accepted_sha256": "0ee4d194ba4ac8d0bdbf62a47a9849d3aa018d788f98c28249b6c3d33ad9190d"
+        "claimtitan-sync.mjs": {
+          "live_sha256": "1ccb29149d4182e7b10e099db125bbb0d9f39d002f3f5570ff2620364ed7df22",
+          "accepted_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83"
+        },
+        "claimtitan.mjs": {
+          "live_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17",
+          "accepted_sha256": "1ed88c91e2e0e50f5e6ce3c0edbd5bbcf2d161aea12b866c58f1ae1de1053450"
         }
       },
       "added": {},
@@ -19,42 +23,23 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "50664106030",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50664106030",
-        "main_commit": "62905196368572ab98075aa78fb00a9e00c51ce8",
-        "live_code_sha256": "97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI=",
-        "live_revision_id": "f89e19ff-512e-4d82-8e29-b3fdaa2ecab2",
+        "run_id": "50910145307",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50910145307",
+        "main_commit": "33fa721e2180cbf15668a6ca7e6de6eab332990b",
+        "live_code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+        "live_revision_id": "d998fb9f-e56c-4b0f-a376-d186929a245c",
         "live_member_count": 6815,
-        "candidate_zip_sha256": "0fd07fd1e029d1e4d16a22935eacdb0959d40edc600dcb9c4baaba0b39b78f43",
+        "candidate_zip_sha256": "68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9",
         "candidate_member_count": 6815,
-        "same": 238,
-        "changed": 1,
+        "same": 237,
+        "changed": 2,
         "added": 0,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "notes": "Forty-third staging rebuild, for the DB validator's SQL 204 trigger (#2661 \"DB validator: justify SQL 204's public trigger (201), plan the REPLACE held on SQL 204\", merge 62905196, 8 of 8 checks green on b5b7fa4a): db-readonly-validate.mjs names SQL 204's check_intake_items.aws_claimtitan_note_check_change and expects 201 public triggers instead of 200, since the forty-second apply (run 50658634192) answered 503 on /db-readonly-validate (recorded as smoke_failed, #2662). Owner, 2026-12-20: \"Yes\" to the validator PR and its merge, \"Yes\" to the read-only staging check, then \"Yes\" to the record PR #2662 and its merge and \"Yes\" to opening this plan PR. Inspect 50664106030 on main 62905196: BLOCKED with 1 problem, SOURCE_RECONCILIATION_REQUIRED unlisted_change db-readonly-validate.mjs 3d85465f... -> 0ee4d194...; no DEPLOYMENT_COLLISION; every other source file among the 238 same, nothing added or removed, no dependency change (54 live, 54 candidate). Its smoke answered 200 on /health and /db-health and 503 on /db-readonly-validate (the live, old validator). The live package is exactly what the forty-second apply (run 50658634192) left: live_code_sha256 97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI= and RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2 are the forty-second apply's code_sha256_after and revision_id_after, so not drift. Main moved to ef2b1ac1 after the inspect (#2662, the plan and a test only); no API source file changed. The forty-second section moves to history[41] unchanged. Overlay manifest aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json; no SQL, IAM, secret, configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", given anew after this plan merges: the owner sent it once on 2026-12-20 before this plan existed, and it was not acted on, since the apply would have been refused as unlisted_change. The apply has not run yet. Planning only until applied. Not verified by this record: /db-readonly-validate answering 200 on these bytes. Production does not have these bytes."
-      },
-      "applied": {
-        "run_id": "50686024143",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50686024143",
-        "main_commit": "063ba30b530ec55819b5c08c3b7eaa143efb019a",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI=",
-        "revision_id_before": "f89e19ff-512e-4d82-8e29-b3fdaa2ecab2",
-        "code_sha256_after": "D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=",
-        "revision_id_after": "34a8345d-7791-41b4-8fe9-a79cbb1a91df",
-        "candidate_zip_sha256": "0fd07fd1e029d1e4d16a22935eacdb0959d40edc600dcb9c4baaba0b39b78f43",
-        "applied_at": "2026-12-20T22:04:52.060Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health",
-          "/db-readonly-validate"
-        ],
-        "notes": "Forty-third staging rebuild (DB validator SQL 204 trigger: db-readonly-validate.mjs changed 3d85465f... -> 0ee4d194... (#2661); nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild after the plan merged; the earlier sending, before the plan existed, was not acted on) from main 063ba30b5 (the merged plan #2663, 8 of 8 checks green on 5bee4b0a), with expected_live_code_sha256 97aWi6K+... (inspect 50664106030). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50686024143 (job 156402204052): every step success (24 of 24). The job's own inspect step read READY (1 changed, 0 added, 0 removed, 238 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 97aWi6K+..., RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2, 6815 live members, candidate 0fd07fd1..., 6815 candidate members) and took the lease of workstream github-staging-rebuild-50686024143 (acquired 2026-12-20T22:04:49.922Z). The receipt-gated writer consumed the receipt (MAC d6e8c649642c64139864646040d49fb89341f033c68f9f116d5a1d34c284e053); its immediately_before fingerprint read 97aWi6K+... (RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2), the same as its before fingerprint; its update returned CodeSha256 D9B/0eAp... with RevisionId 70afda4d-8a9d-4b5c-b257-0f180d44b3ea while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read D9B/0eAp... with RevisionId 34a8345d-7791-41b4-8fe9-a79cbb1a91df, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 D9B/0eAp... (the base64 of the candidate ZIP's sha256 0fd07fd1...), RevisionId 34a8345d-7791-41b4-8fe9-a79cbb1a91df, 6815 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate (readOnly true), so the 503 the forty-second apply's smoke recorded on /db-readonly-validate is cleared on these bytes. Every value from the run is copied from the run log and checked by script. Not verified by this record: the public trigger count the validator read (the smoke withholds the body; 201 is what the bytes expect, and an ok answer means the count matched), and the staging SPA, which was not updated by this run. Production does not have these bytes: the production overlay row for db-readonly-validate.mjs stays held on SQL 204 until the overlay plan's sql_prerequisites record it."
+        "notes": "Forty-fourth staging rebuild, for ClaimTitan claim refresh slice 1 (design step 2: #2695 \"ClaimTitan claim refresh slice 1: link existing claims by claim number (flag off, nothing deployed)\", merge 33fa721e2, 8 of 8 checks green on c2b3565e): claimtitan-sync.mjs gains the refresh step (change scan to the cursor, catch-up on active claims, matching through the existing claim-number functions, links through aws_claimtitan_link_record, 20 ClaimTitan requests per connection per run shared with notes), off unless AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'; claimtitan.mjs only exports pickCtClaim. SQL 205 is applied in staging and production. Owner, 2026-12-21: \"Start the slice 1 API PR\", \"Merge\" for #2695, \"Start staging inspect\", then \"Yes\" to opening this plan PR. Inspect 50910145307 on main 33fa721e2: BLOCKED with 2 problems, SOURCE_RECONCILIATION_REQUIRED unlisted_change claimtitan-sync.mjs 1ccb2914... -> a17afd28..., unlisted_change claimtitan.mjs 55b465fe... -> 1ed88c91...; no DEPLOYMENT_COLLISION; every other source file among the 237 same, nothing added or removed, no dependency change (54 live, 54 candidate). Its smoke answered 200 on /health, /db-health and /db-readonly-validate. The live package is not the forty-third apply's after-state but what the recorded Check Alt scheduled time budget overlay left on staging: overlay apply run 50813388662 read immediately_before D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M= (the forty-third apply's code_sha256_after) and its after fingerprint VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI= with RevisionId d998fb9f-e56c-4b0f-a376-d186929a245c (7d197bd2-39c2-459e-a243-231e2b9a49b4 was its in-progress revision), the same code and RevisionId this inspect read; that overlay is recorded in aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json and main carries its member bytes, so not drift. The forty-third section moves to history[42] unchanged. Manifests aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json (claimtitan.mjs) and aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json (claimtitan-sync.mjs); no SQL, IAM, secret, configuration, schedule or flag change: AWS_CLAIMTITAN_REFRESH_ENABLED is set nowhere. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner has not given for this rebuild yet. The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
       },
       "history": [
         {
@@ -3199,6 +3184,60 @@
               "/db-readonly-validate"
             ],
             "notes": "Forty-second staging rebuild (ClaimTitan check-update notes: claimtitan.mjs changed e2be6e80... -> 55b465fe..., index.mjs changed cae01f95... -> 842b8f85..., claimtitan-sync.mjs added 1ccb2914... (#2658, #2659); nothing removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild) from main 9f912fa42 (the merged plan #2660, 8 of 8 checks green on 9579472e), with expected_live_code_sha256 R1blRjOe... (inspect 50656194341). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50658634192 (job 156316217001): 24 steps, 21 success, 2 skipped (post steps), 1 failure: the public staging smoke. The job's own inspect step read READY (2 changed, 1 added, 0 removed, 236 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 R1blRjOe..., RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e, 6814 live members, candidate f7b6968b..., 6815 candidate members) and took the lease of workstream github-staging-rebuild-50658634192 (acquired 2026-12-20T17:46:14.971Z). The receipt-gated writer consumed the receipt (MAC ced914504e690bbf269955891dc45fdbbf287ba9bc6c76e977e436c06995637c); its immediately_before fingerprint read R1blRjOe... (RevisionId 457dccda-9507-44e6-9e1f-8646ef668a4e), the same as its before fingerprint; its update returned CodeSha256 97aWi6K+... with RevisionId 4cf213ab-3319-4f30-883e-b4fa488c18a8 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read 97aWi6K+... with RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 97aWi6K+... (the base64 of the candidate ZIP's sha256 f7b6968b...), RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2, 6815 members. The run's public staging smoke answered 200 ok for /health and /db-health and 503 unhealthy for /db-readonly-validate, so the run concluded failure after the package was live and verified: smoke lists the two that passed and smoke_failed the one that did not. The validator bytes (db-readonly-validate.mjs 3d85465f, not changed by this rebuild) expect 200 public triggers and SQL 204, applied to staging 2026-12-20 (run 50633411233) after the forty-first apply's smoke had passed, adds a 201st; that cause is inferred, not observed (the smoke withholds the body). The validator fix is #2661 (merge 62905196), which a later staging section lists. Every value from the run is copied from the run log and checked by script. Not verified by this record: /db-readonly-validate answering 200 on these bytes, any end-to-end note sent to ClaimTitan (AWS_CLAIMTITAN_SYNC_ENABLED is set nowhere and no schedule exists for the job), and the staging SPA, which was not updated by this run. Production does not have these bytes."
+          }
+        },
+        {
+          "status": "applied",
+          "members": {
+            "db-readonly-validate.mjs": {
+              "live_sha256": "3d85465f9d7d67dbecea1dd7906fde367b5bbbb0150312337bf4e1991f0f96ad",
+              "accepted_sha256": "0ee4d194ba4ac8d0bdbf62a47a9849d3aa018d788f98c28249b6c3d33ad9190d"
+            }
+          },
+          "added": {},
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "50664106030",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50664106030",
+            "main_commit": "62905196368572ab98075aa78fb00a9e00c51ce8",
+            "live_code_sha256": "97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI=",
+            "live_revision_id": "f89e19ff-512e-4d82-8e29-b3fdaa2ecab2",
+            "live_member_count": 6815,
+            "candidate_zip_sha256": "0fd07fd1e029d1e4d16a22935eacdb0959d40edc600dcb9c4baaba0b39b78f43",
+            "candidate_member_count": 6815,
+            "same": 238,
+            "changed": 1,
+            "added": 0,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "notes": "Forty-third staging rebuild, for the DB validator's SQL 204 trigger (#2661 \"DB validator: justify SQL 204's public trigger (201), plan the REPLACE held on SQL 204\", merge 62905196, 8 of 8 checks green on b5b7fa4a): db-readonly-validate.mjs names SQL 204's check_intake_items.aws_claimtitan_note_check_change and expects 201 public triggers instead of 200, since the forty-second apply (run 50658634192) answered 503 on /db-readonly-validate (recorded as smoke_failed, #2662). Owner, 2026-12-20: \"Yes\" to the validator PR and its merge, \"Yes\" to the read-only staging check, then \"Yes\" to the record PR #2662 and its merge and \"Yes\" to opening this plan PR. Inspect 50664106030 on main 62905196: BLOCKED with 1 problem, SOURCE_RECONCILIATION_REQUIRED unlisted_change db-readonly-validate.mjs 3d85465f... -> 0ee4d194...; no DEPLOYMENT_COLLISION; every other source file among the 238 same, nothing added or removed, no dependency change (54 live, 54 candidate). Its smoke answered 200 on /health and /db-health and 503 on /db-readonly-validate (the live, old validator). The live package is exactly what the forty-second apply (run 50658634192) left: live_code_sha256 97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI= and RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2 are the forty-second apply's code_sha256_after and revision_id_after, so not drift. Main moved to ef2b1ac1 after the inspect (#2662, the plan and a test only); no API source file changed. The forty-second section moves to history[41] unchanged. Overlay manifest aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json; no SQL, IAM, secret, configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", given anew after this plan merges: the owner sent it once on 2026-12-20 before this plan existed, and it was not acted on, since the apply would have been refused as unlisted_change. The apply has not run yet. Planning only until applied. Not verified by this record: /db-readonly-validate answering 200 on these bytes. Production does not have these bytes."
+          },
+          "applied": {
+            "run_id": "50686024143",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50686024143",
+            "main_commit": "063ba30b530ec55819b5c08c3b7eaa143efb019a",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "97aWi6K+/GqNAHdVXKXnyQbotMjU76wfvklGBFjORTI=",
+            "revision_id_before": "f89e19ff-512e-4d82-8e29-b3fdaa2ecab2",
+            "code_sha256_after": "D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=",
+            "revision_id_after": "34a8345d-7791-41b4-8fe9-a79cbb1a91df",
+            "candidate_zip_sha256": "0fd07fd1e029d1e4d16a22935eacdb0959d40edc600dcb9c4baaba0b39b78f43",
+            "applied_at": "2026-12-20T22:04:52.060Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Forty-third staging rebuild (DB validator SQL 204 trigger: db-readonly-validate.mjs changed 3d85465f... -> 0ee4d194... (#2661); nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-20; the owner gave it in exactly those words for this rebuild after the plan merged; the earlier sending, before the plan existed, was not acted on) from main 063ba30b5 (the merged plan #2663, 8 of 8 checks green on 5bee4b0a), with expected_live_code_sha256 97aWi6K+... (inspect 50664106030). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 50686024143 (job 156402204052): every step success (24 of 24). The job's own inspect step read READY (1 changed, 0 added, 0 removed, 238 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 97aWi6K+..., RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2, 6815 live members, candidate 0fd07fd1..., 6815 candidate members) and took the lease of workstream github-staging-rebuild-50686024143 (acquired 2026-12-20T22:04:49.922Z). The receipt-gated writer consumed the receipt (MAC d6e8c649642c64139864646040d49fb89341f033c68f9f116d5a1d34c284e053); its immediately_before fingerprint read 97aWi6K+... (RevisionId f89e19ff-512e-4d82-8e29-b3fdaa2ecab2), the same as its before fingerprint; its update returned CodeSha256 D9B/0eAp... with RevisionId 70afda4d-8a9d-4b5c-b257-0f180d44b3ea while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read D9B/0eAp... with RevisionId 34a8345d-7791-41b4-8fe9-a79cbb1a91df, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec before and after, with the same 55 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 D9B/0eAp... (the base64 of the candidate ZIP's sha256 0fd07fd1...), RevisionId 34a8345d-7791-41b4-8fe9-a79cbb1a91df, 6815 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate (readOnly true), so the 503 the forty-second apply's smoke recorded on /db-readonly-validate is cleared on these bytes. Every value from the run is copied from the run log and checked by script. Not verified by this record: the public trigger count the validator read (the smoke withholds the body; 201 is what the bytes expect, and an ok answer means the count matched), and the staging SPA, which was not updated by this run. Production does not have these bytes: the production overlay row for db-readonly-validate.mjs stays held on SQL 204 until the overlay plan's sql_prerequisites record it."
           }
         }
       ]
