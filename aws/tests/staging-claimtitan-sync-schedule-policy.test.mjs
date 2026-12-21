@@ -101,6 +101,7 @@ test('the runbook and the README document the one-time IAM step and the guarded 
   assert.ok(runbook.includes('ClaimTitanSyncScheduleDeploy'), 'the inline policy name the owner attaches');
   // Staging only: the sync flag is a separate guarded configuration change, and production is not covered here.
   assert.ok(runbook.includes('AWS_CLAIMTITAN_SYNC_ENABLED'), 'the flag is named as a separate step');
+  assert.ok(runbook.includes('apply run\n  [50798361169]'), 'the staging flag apply is recorded');
 });
 
 test('the runbook records the staging create (run 50721329799) with the pinned template and what was not verified', () => {
