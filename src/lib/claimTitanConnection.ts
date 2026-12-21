@@ -311,9 +311,14 @@ const summaryFrom = (value: unknown): ClaimTitanSummary => {
   return { linked: count(s.linked), match: count(s.match), needs_review: count(s.needs_review), new: count(s.new) };
 };
 
-/** How a linked claim was linked, in words: "Matched by claim number", "Linked by hand" or "Created from ClaimTitan". */
+/**
+ * How a linked claim was linked, in words: "Matched by claim number · Same claim number in ChecksOps", "Linked by hand"
+ * or "Created from ClaimTitan". A match by claim number means the ChecksOps claim carries the same number (ignoring
+ * case, spaces and dashes); a claim linked by hand may not, and the API does not return the ChecksOps claim's number.
+ * The company app has no page for one claim, so the card links nowhere.
+ */
 export const claimTitanLinkLine = (claim: Pick<ClaimTitanClaim, "ct_claim_id" | "match_method" | "stale">) => {
-  const how = claim.match_method === "matched_claim_number" ? "Matched by claim number"
+  const how = claim.match_method === "matched_claim_number" ? "Matched by claim number · Same claim number in ChecksOps"
     : claim.match_method === "manual" ? "Linked by hand"
       : claim.match_method === "created" ? "Created from ClaimTitan"
         : "Linked";
