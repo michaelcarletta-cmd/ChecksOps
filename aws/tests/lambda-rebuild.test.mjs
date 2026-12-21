@@ -485,9 +485,40 @@ const autoDepositJobSuperseded = (name) => {
 // Production record (2026-12-21): guarded overlay run 50815385778 (VERIFIED) put the Check Alt scheduled time-budget bytes live;
 // the REPLACE row expects them and names the applied record. scheduledBudgetRecordRowPre reads such a row as planned (its
 // previous manifest, expecting that manifest's live bytes). It is the newest layer: scheduledBudgetRowPre applies it.
+// ClaimTitan claim refresh API (2026-12-21, planning only, owner "Start the slice 1 API PR"): claimtitan.mjs REPLACEs the bytes
+// the twenty-sixth production section put live (the overlay row named that applied record) with main's, which only export
+// pickCtClaim; claimtitan-sync.mjs, which is in no overlay plan, moves on from the bytes the forty-second staging and
+// twenty-sixth production sections added, in its own job manifest. No rebuild section lists the new bytes; the sections keep the
+// hashes they recorded as evidence. ctRefreshBefore is a file's bytes before that plan (its live_sha256, when main's are this
+// plan's), ctRefreshMainBytes is main's bytes read that way, and ctRefreshRowPre reads the claimtitan.mjs row as it stood
+// before it (the twenty-sixth record's row). It is the newest layer, so it is read back first: scheduledBudgetBefore and
+// scheduledBudgetRecordRowPre apply it.
+const CT_REFRESH_MANIFEST = 'aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json';
+const CT_REFRESH = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRESH_MANIFEST), 'utf8'));
+const CT_REFRESH_JOB_MANIFEST = 'aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json';
+const CT_REFRESH_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRESH_JOB_MANIFEST), 'utf8'));
+const ctRefreshBefore = (name, onMain) => {
+  const entry = CT_REFRESH.members[name] ?? CT_REFRESH_JOB.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan refresh API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const ctRefreshMainBytes = (name) => ctRefreshBefore(name, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', name))));
+const ctRefreshRowPre = (row) => {
+  if (!row || row.manifest !== CT_REFRESH_MANIFEST) return row;
+  const found = Object.entries(CT_REFRESH.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a ClaimTitan refresh API row names its manifest entry');
+  const [name, entry] = found;
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(record.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+};
 const SCHEDULED_BUDGET_APPLIED_MANIFEST = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json';
 const SCHEDULED_BUDGET_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCHEDULED_BUDGET_APPLIED_MANIFEST), 'utf8'));
-const scheduledBudgetRecordRowPre = (row) => {
+const scheduledBudgetRecordRowPre = (row0) => {
+  // (The ClaimTitan refresh API plan, which came later, is read back first.)
+  const row = ctRefreshRowPre(row0);
   if (!row || row.manifest !== SCHEDULED_BUDGET_APPLIED_MANIFEST) return row;
   const found = Object.entries(SCHEDULED_BUDGET_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a Check Alt scheduled time-budget applied row names its applied record entry');
@@ -498,7 +529,9 @@ const scheduledBudgetRecordRowPre = (row) => {
 };
 const SCHEDULED_BUDGET_MANIFEST = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-manifest-2026-12-21.json';
 const SCHEDULED_BUDGET = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCHEDULED_BUDGET_MANIFEST), 'utf8'));
-const scheduledBudgetBefore = (name, onMain) => {
+const scheduledBudgetBefore = (name, onMain0) => {
+  // (The ClaimTitan refresh API plan, which came later, is read back first.)
+  const onMain = ctRefreshBefore(name, onMain0);
   const entry = SCHEDULED_BUDGET.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt scheduled time-budget plan's accepted bytes`);
@@ -4146,9 +4179,9 @@ test('the staging history keeps the forty-second section (inspect 50656194341, a
   assert.equal(CT_NOTES_ROUTE.deploy_authorized, false);
   // Accepted is main's bytes, each the planning manifest's; live is the bytes each manifest starts from, the ones the
   // earlier sections put live.
-  assert.deepEqual(section.members[CT], { live_sha256: CT_NOTES.members[CT].live_sha256, accepted_sha256: mainBytes(CT) });
+  assert.deepEqual(section.members[CT], { live_sha256: CT_NOTES.members[CT].live_sha256, accepted_sha256: ctRefreshMainBytes(CT) });
   assert.deepEqual(section.members[INDEX], { live_sha256: CT_NOTES_ROUTE.members[INDEX].live_sha256, accepted_sha256: mainBytes(INDEX) });
-  assert.equal(section.added[JOB], mainBytes(JOB));
+  assert.equal(section.added[JOB], ctRefreshMainBytes(JOB));
   assert.equal(top.history[39].members[CT].accepted_sha256, section.members[CT].live_sha256);
   assert.equal(top.history[32].members[INDEX].accepted_sha256, section.members[INDEX].live_sha256);
   for (const later of top.history.slice(40, 41)) assert.equal(later.members?.[CT], undefined, later.inspect?.run_id);
@@ -9538,12 +9571,13 @@ test('the production plan section accepts inspect run 50703045307 and records ap
   ]) {
     assert.ok(production.inspect.notes.includes(evidence), evidence);
   }
-  // The rows: accepted is main's bytes; live is the bytes an earlier production section accepted and no later one changed.
+  // The rows: accepted is main's bytes (read before the ClaimTitan refresh API plan, 2026-12-21, which moved claimtitan.mjs and
+  // the job file on); live is the bytes an earlier production section accepted and no later one changed.
   assert.deepEqual(Object.keys(production.members).sort(), [CT, VALIDATOR, INDEX].sort());
-  assert.deepEqual(production.added, { [JOB]: mainBytes(JOB) });
+  assert.deepEqual(production.added, { [JOB]: ctRefreshMainBytes(JOB) });
   assert.deepEqual(production.removed, {});
   assert.deepEqual(production.dependencies, { added: {}, removed: {}, changed: {} });
-  for (const name of [CT, VALIDATOR, INDEX]) assert.equal(production.members[name].accepted_sha256, mainBytes(name), name);
+  for (const name of [CT, VALIDATOR, INDEX]) assert.equal(production.members[name].accepted_sha256, ctRefreshMainBytes(name), name);
   assert.equal(production.members[CT].live_sha256, twentyFourth.added[CT]);
   assert.equal(production.members[INDEX].live_sha256, twentieth.members[INDEX].accepted_sha256);
   assert.equal(production.members[VALIDATOR].live_sha256, sixteenth.members[VALIDATOR].accepted_sha256);
@@ -9559,8 +9593,10 @@ test('the production plan section accepts inspect run 50703045307 and records ap
   assert.equal(production.added[JOB], fortySecond.added[JOB]);
   // The overlay plan was not changed by this section: the claimtitan.mjs and validator rows were planning-only REPLACEs on their
   // manifests, index.mjs is do_not_overlay, and the job file is not an overlay member. (The twenty-sixth production rebuild
-  // record, 2026-12-21, then moved both rows on to expect the applied bytes and name its applied record: rebuild26RecordRowPre.)
-  const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  // record, 2026-12-21, then moved both rows on to expect the applied bytes and name its applied record: rebuild26RecordRowPre.
+  // The ClaimTitan refresh API plan, 2026-12-21, then moved the claimtitan.mjs row on; it is read back here: ctRefreshRowPre.)
+  const overlayPlan0 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const overlayPlan = { ...overlayPlan0, members: { ...overlayPlan0.members, [CT]: ctRefreshRowPre(overlayPlan0.members[CT]) } };
   for (const name of [CT, VALIDATOR]) {
     assert.equal(overlayPlan.members[name].manifest, REBUILD26_APPLIED_MANIFEST, name);
     assert.equal(overlayPlan.members[name].expected_live_sha256, production.members[name].accepted_sha256, name);
@@ -11431,7 +11467,7 @@ test('ClaimTitan connection API (2026-12-19, planning only): claimtitan.mjs is a
     }
   }
   assert.equal(raw.environments.production.inspect.run_id, '50703045307');
-  assert.deepEqual(raw.environments.production.members[ADD], { live_sha256: twentyFourth.added[ADD], accepted_sha256: mainBytes(ADD) });
+  assert.deepEqual(raw.environments.production.members[ADD], { live_sha256: twentyFourth.added[ADD], accepted_sha256: ctRefreshMainBytes(ADD) });
   assert.equal(raw.environments.production.members[ROUTER], undefined);
   // The overlay rows read back to the plan before it: the ADD row did not exist; the router row was the wallet top-up robot's.
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
@@ -11542,7 +11578,7 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   const twentyFourth = raw.environments.production.history[23];
   assert.equal(twentyFourth.inspect.run_id, '50564950840');
   assert.equal(twentyFourth.applied.run_id, '50566338369');
-  assert.deepEqual(entry, { live_sha256: twentyFourth.added[NAME], accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: REBUILD24_APPLIED_MANIFEST, required_imports: ['data.mjs', 'tenant-email-domain.mjs'] });
+  assert.deepEqual(entry, { live_sha256: twentyFourth.added[NAME], accepted_sha256: ctRefreshMainBytes(NAME), operation: 'replace', previous_manifest: REBUILD24_APPLIED_MANIFEST, required_imports: ['data.mjs', 'tenant-email-domain.mjs'] });
   assert.equal(REBUILD24_APPLIED.members[NAME].accepted_sha256, entry.live_sha256);
   assert.notEqual(entry.live_sha256, entry.accepted_sha256);
   assert.equal(ctNotesBefore(NAME, mainBytes(NAME)), entry.live_sha256);
@@ -11567,14 +11603,14 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   assert.equal(fortySecond.inspect.run_id, '50656194341');
   assert.deepEqual(fortySecond.members[NAME], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 });
   assert.deepEqual(fortySecond.members[INDEX], { live_sha256: route.live_sha256, accepted_sha256: route.accepted_sha256 });
-  assert.equal(fortySecond.added[JOB], mainBytes(JOB));
+  assert.equal(fortySecond.added[JOB], ctRefreshMainBytes(JOB));
   // The twenty-sixth production section (inspect 50703045307, staging acceptance the forty-third staging apply 50686024143)
   // lists the same rows and the same new file, from the bytes production runs.
   const prodTop = raw.environments.production;
   assert.equal(prodTop.inspect.run_id, '50703045307');
   assert.deepEqual(prodTop.members[NAME], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 });
   assert.deepEqual(prodTop.members[INDEX], { live_sha256: route.live_sha256, accepted_sha256: route.accepted_sha256 });
-  assert.equal(prodTop.added[JOB], mainBytes(JOB));
+  assert.equal(prodTop.added[JOB], ctRefreshMainBytes(JOB));
   // No other section, in either environment, lists the new bytes or the new file; the sections keep the hashes they recorded.
   // (The forty-third staging section, the staging top, lists db-readonly-validate.mjs alone.)
   const sections = [raw.environments.staging, ...raw.environments.staging.history.slice(0, 41), ...raw.environments.production.history];
@@ -11592,9 +11628,63 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   // (Read before the twenty-sixth production rebuild record, 2026-12-21, which put the new bytes live and names its applied
   // record on the row: rebuild26RecordRowPre.)
-  assert.deepEqual(rebuild26RecordRowPre(overlay.members[NAME]), { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_MANIFEST });
+  assert.deepEqual(rebuild26RecordRowPre(overlay.members[NAME]), { operation: 'replace', accepted_sha256: ctRefreshMainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_MANIFEST });
   assert.deepEqual(ctNotesRowPre(overlay.members[NAME]), { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_MANIFEST });
   assert.ok(overlay.do_not_overlay.includes(INDEX));
   assert.equal(overlay.members[JOB], undefined);
   assert.equal(overlay.members[INDEX], undefined);
+});
+
+test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs and claimtitan-sync.mjs move on from the bytes the twenty-sixth production section put live; index.mjs does not change; no rebuild section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const NAME = 'claimtitan.mjs';
+  const JOB = 'claimtitan-sync.mjs';
+  const INDEX = 'index.mjs';
+  const production = raw.environments.production;
+  const staging = raw.environments.staging;
+  for (const manifest of [CT_REFRESH, CT_REFRESH_JOB]) {
+    assert.equal(manifest.deploy_authorized, false);
+    assert.match(manifest.authorization, /^Pending owner review \(2026-12-21\)\. Planning only/);
+  }
+  assert.equal(CT_REFRESH.workstream_id, 'claimtitan-refresh-api');
+  assert.equal(CT_REFRESH_JOB.workstream_id, 'claimtitan-refresh-job');
+  // The bytes each starts from are the ones the twenty-sixth production section (applied, run 50710323132) and the forty-second
+  // staging section (applied, run 50658634192) put live; accepted is main's.
+  assert.equal(production.applied.run_id, '50710323132');
+  assert.equal(production.status, 'applied');
+  assert.deepEqual(CT_REFRESH.members[NAME], {
+    live_sha256: production.members[NAME].accepted_sha256, accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: REBUILD26_APPLIED_MANIFEST,
+  });
+  assert.deepEqual(CT_REFRESH_JOB.members, { [JOB]: { live_sha256: production.added[JOB], accepted_sha256: mainBytes(JOB), operation: 'replace' } });
+  const fortySecond = staging.history.find((section) => section.inspect?.run_id === '50656194341');
+  assert.equal(fortySecond.applied.run_id, '50658634192');
+  assert.equal(fortySecond.added[JOB], production.added[JOB]);
+  assert.equal(fortySecond.members[NAME].accepted_sha256, production.members[NAME].accepted_sha256);
+  for (const name of [NAME, JOB]) assert.notEqual(mainBytes(name), ctRefreshMainBytes(name), name);
+  // index.mjs is not changed by this plan: main's bytes are the ones the notes route plan accepted and production runs.
+  assert.equal(ctRefreshMainBytes(INDEX), mainBytes(INDEX));
+  assert.equal(mainBytes(INDEX), production.members[INDEX].accepted_sha256);
+  // No rebuild section, current or past, lists the new bytes.
+  const sections = [staging, production, ...staging.history, ...production.history];
+  for (const section of sections) {
+    for (const [name, sha] of [[NAME, mainBytes(NAME)], [JOB, mainBytes(JOB)]]) {
+      assert.notEqual(section.members?.[name]?.accepted_sha256, sha, name);
+      assert.notEqual(section.added?.[name], sha, name);
+    }
+  }
+  // The overlay row: a REPLACE on the refresh manifest; read back it is the twenty-sixth record's row.
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.deepEqual(overlay.members[NAME], { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: production.members[NAME].accepted_sha256, sql_before: null, manifest: CT_REFRESH_MANIFEST });
+  assert.deepEqual(ctRefreshRowPre(overlay.members[NAME]), {
+    operation: 'replace', accepted_sha256: production.members[NAME].accepted_sha256, expected_live_sha256: production.members[NAME].accepted_sha256, sql_before: null, manifest: REBUILD26_APPLIED_MANIFEST,
+  });
+  assert.equal(overlay.members[JOB], undefined);
+  assert.ok(overlay.do_not_overlay.includes(INDEX));
+  // The job's switch is new, off by default, and set in no configuration plan yet.
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', JOB), 'utf8');
+  assert.ok(job.includes("export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';"));
+  assert.equal(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8').includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
+  for (const text of ["AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'", 'No rebuild section lists the new bytes', 'Planning only']) {
+    assert.ok(CT_REFRESH.notes.includes(text) && CT_REFRESH_JOB.notes.includes(text), text);
+  }
 });

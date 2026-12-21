@@ -277,7 +277,8 @@ const pickTeam = (team) => {
   return { id, name: textOrNull(team?.name) || `Team ${id}` };
 };
 
-const pickCtClaim = (claim) => {
+/** The fields ChecksOps keeps from one ClaimTitan claim (the import's preview and the refresh job). */
+export const pickCtClaim = (claim) => {
   const id = positiveId(claim?.id);
   if (!id) return null;
   const holder = claim?.policyholder || {};

@@ -1,8 +1,9 @@
 /**
  * ClaimTitan sync job (claimtitan-sync): sends the check-update notes SQL 204 queues in
  * public.claimtitan_note_outbox to the linked ClaimTitan claims. Design: docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md
- * §5 (what a note says) and §7 (sending), step 3 of §10. Phase A's refresh (not built) will run in this job later,
- * so there is one ClaimTitan schedule, not two.
+ * §5 (what a note says) and §7 (sending), step 3 of §10. After the notes, the same run refreshes each active
+ * connection's claim links (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §3-4, slice 1; runClaimTitanRefresh below), so
+ * there is one ClaimTitan schedule, not two.
  *
  * Runs as the scheduled job 'claimtitan-sync' (EventBridge Scheduler invoking the API Lambda directly,
  * isClaimTitanSyncInvocation below, routed by index.mjs), every 5 minutes (decision B4):
@@ -24,8 +25,9 @@
  *   429      this connection stops for the run; its notes wait for Retry-After (not counted as an attempt)
  *   other    retried at 1, 5 and 30 minutes, then failed (SQL 204)
  *
- * Off unless AWS_CLAIMTITAN_SYNC_ENABLED is exactly 'true', and only where CHECKSOPS_ENV names a ClaimTitan
- * environment (claimTitanConfig). Otherwise the job claims nothing and the queue is untouched.
+ * Notes are off unless AWS_CLAIMTITAN_SYNC_ENABLED is exactly 'true', the refresh unless AWS_CLAIMTITAN_REFRESH_ENABLED
+ * is (decision R1: either can be turned off alone), and both only where CHECKSOPS_ENV names a ClaimTitan environment
+ * (claimTitanConfig). With notes off the job claims nothing and the queue is untouched.
  * The token is read only here and in claimtitan.mjs, and is never returned, logged or stored elsewhere. Results carry
  * counts and outcome codes only: never a token, the note text or ClaimTitan's response body.
  */
@@ -34,10 +36,17 @@ import { parseBody, ignoredSpoof } from './data.mjs';
 import { loadDatabaseCredentials } from './secrets.mjs';
 import { buildWriteClientConfig, sanitizePublicError } from './db-health.mjs';
 import {
+  CLAIMTITAN_LINK_RECORD_SQL,
+  CLAIMTITAN_PAGE_BUDGET,
+  CLAIMTITAN_PER_PAGE,
   CLAIMTITAN_REFRESH_RESULT_SQL,
+  classifyClaimTitanClaims,
   claimTitanConfig,
   ctRequest,
   hasToken,
+  mapClaimTitanSqlError,
+  normalizeClaimNumber,
+  pickCtClaim,
   positiveId,
   readTenantSecret,
 } from './claimtitan.mjs';
@@ -79,6 +88,26 @@ export const isClaimTitanSyncInvocation = (event) => {
 };
 
 export const claimTitanSyncEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_SYNC_ENABLED || '') === 'true';
+export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';
+
+/**
+ * A connection's ClaimTitan sign-in from Secrets Manager: { token, teamId }, or { error } when the secret cannot be
+ * read (secret_unreadable) or holds no finished sign-in for the connection's team (claimtitan_token_missing, the same
+ * rule as claimtitan.mjs's activeConnection).
+ */
+const connectionAuth = async (config, tenantId, teamIdValue, deps) => {
+  let secret;
+  try {
+    secret = await readTenantSecret(config, tenantId, deps);
+  } catch {
+    return { error: 'secret_unreadable' };
+  }
+  const teamId = positiveId(teamIdValue);
+  if (!teamId || !hasToken(secret) || secret.pending === true || positiveId(secret.team_id) !== teamId) {
+    return { error: 'claimtitan_token_missing' };
+  }
+  return { token: secret.token, teamId };
+};
 
 // ---------------------------------------------------------------- the note (design §5, decision B2)
 
@@ -181,10 +210,13 @@ const clamp = (value, fallback, max) => {
   return Number.isFinite(n) ? Math.min(Math.max(n, 1), max) : fallback;
 };
 
-/** One run of the sender on a connected client. deps: fetch, secretsManager (tests), now, env. */
+/**
+ * One run of the sender on a connected client. deps: fetch, secretsManager (tests), now, env. usage, when given, is a
+ * Map that counts the ClaimTitan requests made per connection id (the refresh's budget is what is left of 20).
+ */
 export async function runClaimTitanSync({
   client, config, deps = {}, limit = CLAIMTITAN_SYNC_MAX_NOTES, batch = CLAIMTITAN_SYNC_BATCH,
-  deadlineMs = CLAIMTITAN_SYNC_DEADLINE_MS,
+  deadlineMs = CLAIMTITAN_SYNC_DEADLINE_MS, usage = null,
 } = {}) {
   const now = typeof deps.now === 'function' ? deps.now : Date.now;
   const started = now();
@@ -226,23 +258,12 @@ export async function runClaimTitanSync({
       if (pastDeadline()) { summary.stopped = 'deadline'; await finish(row, { sent: false, statusCode: null, error: 'not_attempted' }); continue; }
 
       if (!tokens.has(connectionId)) {
-        let secret = null;
-        let secretError = null;
-        try {
-          secret = await readTenantSecret(config, row.tenant_id, deps);
-        } catch {
-          secretError = 'secret_unreadable';
-        }
-        const teamId = positiveId(row.team_id);
-        if (secretError) {
-          tokens.set(connectionId, { error: secretError });
-        } else if (!hasToken(secret) || secret.pending === true || positiveId(secret.team_id) !== teamId) {
+        const auth = await connectionAuth(config, row.tenant_id, row.team_id, deps);
+        if (auth.error === 'claimtitan_token_missing') {
           // No saved sign-in for this team: the connection needs a reconnect (the same rule as claimtitan.mjs).
           await client.query(CLAIMTITAN_REFRESH_RESULT_SQL, [connectionId, 'unauthorized', null, 'claimtitan_token_missing']);
-          tokens.set(connectionId, { error: 'claimtitan_token_missing' });
-        } else {
-          tokens.set(connectionId, { token: secret.token, teamId });
         }
+        tokens.set(connectionId, auth);
       }
       const auth = tokens.get(connectionId);
       if (auth.error) {
@@ -253,6 +274,7 @@ export async function runClaimTitanSync({
       }
 
       let outcome;
+      if (usage) usage.set(connectionId, (usage.get(connectionId) || 0) + 1);
       try {
         outcome = await sendClaimTitanNote(config, deps, auth, row);
       } catch {
@@ -273,6 +295,204 @@ export async function runClaimTitanSync({
   return summary;
 }
 
+// ---------------------------------------------------------------- claim refresh (refresh design §3-4, slice 1)
+
+/** Connections refreshed per run (SQL 205 allows 1-50), least recently refreshed first. */
+export const CLAIMTITAN_REFRESH_CONNECTIONS = 10;
+/** ClaimTitan requests per connection per run, shared with that connection's notes (refresh design §3). */
+export const CLAIMTITAN_REFRESH_REQUEST_BUDGET = 20;
+export const CLAIMTITAN_REFRESH_CONNECTIONS_SQL = 'SELECT connection_id, tenant_id, team_id, refresh_cursor, last_refresh_at, catch_up FROM public.aws_claimtitan_refresh_connections($1)';
+export const CLAIMTITAN_REFRESH_CANDIDATES_SQL = 'SELECT public.aws_claimtitan_refresh_candidates($1::uuid, $2::text[]) AS result';
+
+/** A link the job may skip: the claim moved, was taken or is not the company's since ClaimTitan was read. */
+const SKIPPABLE_LINK_ERRORS = new Set(['link_conflict', 'claim_already_linked', 'claim_not_found']);
+
+const isoOf = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+/** Why a ClaimTitan answer stops this connection's refresh: the outcome refresh_result records, if any. */
+const ctStop = (res) => {
+  if (res.status === 401) return { stop: 'unauthorized', outcome: 'unauthorized', error: 'claimtitan_unauthorized' };
+  if (res.status === 429) return { stop: 'rate_limited', outcome: null, error: null };
+  if (res.status === 403) return { stop: 'no_permission', outcome: 'error', error: 'claimtitan_no_permission' };
+  return { stop: 'http_error', outcome: 'error', error: `http_${Number(res.status) || 'unknown'}`.slice(0, 80) };
+};
+
+/**
+ * Refreshes one connection: the change scan, then the open-claims catch-up when SQL 205 asks for it, each claim seen
+ * matched by classifyClaimTitanClaims and auto-linked only on 'match' through SQL 202's link_record, exactly as the
+ * Import button does. Existing links (manual ones included) are never written again: field updates are slice 2.
+ * Returns { stop, outcome, error, cursor, requests, backlog, linked, needs_review, in_claimtitan_only, skipped }.
+ * The cursor is recorded only with outcome 'ok', that is when this run read everything it set out to.
+ */
+const refreshConnection = async ({ client, config, deps, connection, auth, budget, pastDeadline }) => {
+  const connectionId = String(connection.connection_id);
+  const cursorIso = isoOf(connection.refresh_cursor);
+  const cursorMs = cursorIso ? Date.parse(cursorIso) : null;
+  const result = {
+    stop: null, outcome: null, error: null, cursor: null, requests: 0, backlog: false,
+    linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0,
+  };
+  const seen = new Set();
+
+  const readPage = async (params) => {
+    if (result.requests >= budget) { result.stop = 'budget'; return null; }
+    if (pastDeadline()) { result.stop = 'deadline'; return null; }
+    result.requests += 1;
+    let res;
+    try {
+      res = await ctRequest(config, deps, `/claims?${new URLSearchParams(params).toString()}`, { token: auth.token, teamId: auth.teamId });
+    } catch {
+      Object.assign(result, { stop: 'unreachable', outcome: 'error', error: 'claimtitan_unreachable' });
+      return null;
+    }
+    if (!res.ok) { Object.assign(result, ctStop(res)); return null; }
+    const rows = Array.isArray(res.body?.data) ? res.body.data : [];
+    return { rows, lastPage: positiveId(res.body?.meta?.last_page) };
+  };
+
+  /** Matches claims not seen before in this run. False when the connection stopped being active. */
+  const match = async (claims) => {
+    const fresh = claims.filter((c) => !seen.has(c.ct_claim_id));
+    for (const c of fresh) seen.add(c.ct_claim_id);
+    if (!fresh.length) return true;
+    const numbers = [...new Set(fresh.map((c) => normalizeClaimNumber(c.claim_number)).filter((n) => n && n.length <= 100))];
+    const read = (await client.query(CLAIMTITAN_REFRESH_CANDIDATES_SQL, [connectionId, numbers])).rows[0]?.result ?? null;
+    if (!read) { result.stop = 'not_active'; return false; }
+    const items = classifyClaimTitanClaims(fresh, Array.isArray(read.links) ? read.links : [],
+      Array.isArray(read.candidates) ? read.candidates : []);
+    for (const item of items) {
+      if (item.category === 'needs_review') result.needs_review += 1;
+      else if (item.category === 'new') result.in_claimtitan_only += 1;
+      if (item.category !== 'match') continue;
+      try {
+        await client.query(CLAIMTITAN_LINK_RECORD_SQL,
+          [connectionId, item.ct_claim_id, item.claim_id, 'matched_claim_number', item.updated_at, null]);
+        result.linked += 1;
+      } catch (error) {
+        const mapped = mapClaimTitanSqlError(error);
+        if (mapped && SKIPPABLE_LINK_ERRORS.has(mapped.error)) { result.skipped += 1; continue; }
+        if (mapped?.error === 'not_connected') { result.stop = 'not_active'; return false; }
+        throw error;
+      }
+    }
+    return true;
+  };
+
+  // 1. Change scan: newest first, until a claim at or before the cursor. Without a cursor (never refreshed) one page
+  //    sets the starting point; the catch-up below (always asked for then) covers the open claims.
+  const pageLimit = cursorMs === null ? 1 : CLAIMTITAN_PAGE_BUDGET;
+  let newest = null;
+  let scanComplete = false;
+  for (let page = 1; page <= pageLimit; page += 1) {
+    const read = await readPage({ sort: '-updated_at', per_page: String(CLAIMTITAN_PER_PAGE), page: String(page) });
+    if (!read) return result;
+    const claims = [];
+    let reachedCursor = false;
+    for (const row of read.rows) {
+      const claim = pickCtClaim(row);
+      if (!claim) continue;
+      const updatedMs = claim.updated_at ? Date.parse(claim.updated_at) : null;
+      if (cursorMs !== null && updatedMs !== null && updatedMs <= cursorMs) { reachedCursor = true; break; }
+      if (updatedMs !== null && (newest === null || updatedMs > newest)) newest = updatedMs;
+      claims.push(claim);
+    }
+    if (!(await match(claims))) return result;
+    if (reachedCursor || read.rows.length === 0 || page >= (read.lastPage || page) || cursorMs === null) {
+      scanComplete = true;
+      break;
+    }
+  }
+  // The loop ends without finishing only when more than CLAIMTITAN_PAGE_BUDGET pages changed since the cursor (the
+  // refresh was off for a long time). Every later run would read the same newest pages and never reach the cursor, so
+  // the cursor moves to the newest claim read and this run reads the open claims (step 2), the Import button's own
+  // coverage; the claims it skips are closed ones. Counted as 'backlog' in the summary.
+  if (!scanComplete) result.backlog = true;
+  if (newest !== null) result.cursor = new Date(newest).toISOString();
+
+  // 2. Catch-up (decision R3): the open claims, as the Import button reads them, when SQL 205 says a numbered claim
+  //    appeared since the last refresh, the connection was never refreshed, or the change scan had a backlog.
+  if (connection.catch_up === true || result.backlog) {
+    for (let page = 1; page <= CLAIMTITAN_PAGE_BUDGET; page += 1) {
+      const read = await readPage({
+        'filter[status]': 'active', sort: '-updated_at', per_page: String(CLAIMTITAN_PER_PAGE), page: String(page),
+      });
+      if (!read) return result;
+      if (!(await match(read.rows.map(pickCtClaim).filter(Boolean)))) return result;
+      if (read.rows.length === 0 || page >= (read.lastPage || page)) break;
+    }
+  }
+  result.outcome = 'ok';
+  return result;
+};
+
+/**
+ * One refresh run on a connected client: up to CLAIMTITAN_REFRESH_CONNECTIONS active connections (SQL 205), each
+ * with at most CLAIMTITAN_REFRESH_REQUEST_BUDGET requests less those its notes used (usage). Per connection, SQL 202's
+ * aws_claimtitan_connection_refresh_result records:
+ *   ok             everything this run meant to do was done (last_refresh_at now, the cursor to the newest claim
+ *                  the change scan read)
+ *   unauthorized   ClaimTitan answered 401, or no saved sign-in: needs_reconnect, refresh stops until a reconnect
+ *   error          403, another status, or ClaimTitan unreachable (shown on the card; tried again next run)
+ * and nothing when the run stopped early (429, the budget or the deadline): last_refresh_at stays, so the connection
+ * comes first again and SQL 205 still asks for the catch-up. Results carry counts and outcome codes only.
+ */
+export async function runClaimTitanRefresh({
+  client, config, deps = {}, deadlineMs = CLAIMTITAN_SYNC_DEADLINE_MS, usage = null,
+  connections = CLAIMTITAN_REFRESH_CONNECTIONS,
+} = {}) {
+  const now = typeof deps.now === 'function' ? deps.now : Date.now;
+  const started = now();
+  const pastDeadline = () => now() - started > deadlineMs;
+  const summary = {
+    connections: 0, refreshed: 0, requests: 0, linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0,
+    outcomes: {}, stopped: null,
+  };
+  const count = (code) => {
+    const key = String(code || 'unknown').slice(0, 60);
+    summary.outcomes[key] = (summary.outcomes[key] || 0) + 1;
+  };
+  if (pastDeadline()) { summary.stopped = 'deadline'; return summary; }
+  const rows = (await client.query(CLAIMTITAN_REFRESH_CONNECTIONS_SQL, [clamp(connections, CLAIMTITAN_REFRESH_CONNECTIONS, 50)])).rows;
+  for (const connection of rows) {
+    if (pastDeadline()) { summary.stopped = 'deadline'; break; }
+    summary.connections += 1;
+    const connectionId = String(connection.connection_id);
+    const budget = CLAIMTITAN_REFRESH_REQUEST_BUDGET - (usage?.get(connectionId) || 0);
+    if (budget <= 0) { count('budget'); continue; }
+    const auth = await connectionAuth(config, connection.tenant_id, connection.team_id, deps);
+    if (auth.error) {
+      if (auth.error === 'claimtitan_token_missing') {
+        await client.query(CLAIMTITAN_REFRESH_RESULT_SQL, [connectionId, 'unauthorized', null, 'claimtitan_token_missing']);
+      }
+      count(auth.error);
+      continue;
+    }
+    let result;
+    try {
+      result = await refreshConnection({ client, config, deps, connection, auth, budget, pastDeadline });
+    } catch {
+      // A database answer the job does not expect: recorded on the connection, and the next one is tried.
+      result = { stop: 'refresh_failed', outcome: 'error', error: 'refresh_failed', cursor: null, requests: 0,
+        linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0 };
+    }
+    if (usage) usage.set(connectionId, (usage.get(connectionId) || 0) + result.requests);
+    for (const key of ['requests', 'linked', 'needs_review', 'in_claimtitan_only', 'skipped']) summary[key] += result[key];
+    if (result.backlog) count('backlog');
+    if (result.outcome) {
+      await client.query(CLAIMTITAN_REFRESH_RESULT_SQL, [connectionId, result.outcome, result.outcome === 'ok' ? result.cursor : null,
+        result.outcome === 'ok' ? null : result.error]);
+    }
+    if (result.outcome === 'ok') summary.refreshed += 1;
+    count(result.outcome === 'ok' ? 'ok' : (result.error || result.stop));
+    if (result.stop === 'deadline') { summary.stopped = 'deadline'; break; }
+  }
+  return summary;
+}
+
 const UNTOUCHED = Object.freeze({ claimed: 0, sent: 0, retry: 0, closed: 0, queueTouched: false });
 
 export async function handleClaimTitanSyncJob(event, deps = {}) {
@@ -280,7 +500,9 @@ export async function handleClaimTitanSyncJob(event, deps = {}) {
   const spoof = ignoredSpoof(event, body);
   const base = { job: CLAIMTITAN_SYNC_JOB, spoofFieldsIgnored: spoof };
   const env = deps.env || process.env;
-  if (!claimTitanSyncEnabled(env)) {
+  const notesOn = claimTitanSyncEnabled(env);
+  const refreshOn = claimTitanRefreshEnabled(env);
+  if (!notesOn && !refreshOn) {
     return { ok: false, statusCode: 403, error: 'claimtitan_sync_disabled', ...UNTOUCHED, ...base };
   }
   const config = claimTitanConfig(env.CHECKSOPS_ENV);
@@ -288,6 +510,7 @@ export async function handleClaimTitanSyncJob(event, deps = {}) {
     return { ok: false, statusCode: 503, error: 'claimtitan_sync_not_configured', ...UNTOUCHED, ...base };
   }
 
+  const now = typeof deps.now === 'function' ? deps.now : Date.now;
   const createClient = deps.createClient || ((clientConfig) => new Client(clientConfig));
   const loadCredentials = deps.loadDatabaseCredentials || loadDatabaseCredentials;
   let client;
@@ -296,7 +519,17 @@ export async function handleClaimTitanSyncJob(event, deps = {}) {
       ? createClient({})
       : createClient(buildWriteClientConfig(await loadCredentials(), { queryTimeoutMillis: 15000 }));
     if (client.connect) await client.connect();
-    const result = await runClaimTitanSync({ client, config, deps, limit: event?.limit ?? body.limit });
+    const started = now();
+    const usage = new Map();
+    const result = notesOn
+      ? await runClaimTitanSync({ client, config, deps, limit: event?.limit ?? body.limit, usage })
+      : { ok: true, statusCode: 200, job: CLAIMTITAN_SYNC_JOB, ...UNTOUCHED, outcomes: {}, stopped: null, notes: 'off' };
+    if (refreshOn) {
+      // Notes first (they are what users see), then the refresh in what is left of the same deadline.
+      result.refresh = await runClaimTitanRefresh({
+        client, config, deps, usage, deadlineMs: Math.max(0, CLAIMTITAN_SYNC_DEADLINE_MS - (now() - started)),
+      });
+    }
     return { ...result, environment: config.environment, spoofFieldsIgnored: spoof };
   } catch (error) {
     return { ok: false, statusCode: 503, error: 'claimtitan_sync_failed', message: sanitizePublicError(error), ...base };
