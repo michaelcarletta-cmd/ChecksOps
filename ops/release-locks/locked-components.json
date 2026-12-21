@@ -704,17 +704,17 @@
       "production_active": true,
       "environment": "production",
       "source": {
-        "git_sha": "80229bba3404575d362dbedb620701d43a7eb663",
+        "git_sha": "0a72dbb1c718b4d396b2b248424ddfdac34b072f",
         "tree_hash": "3cad89d8a2e828fc1c711228df00f22f2c36bb3a5584054caa2caa84f463b1e0",
         "merged": true,
-        "merged_pr": 2654
+        "merged_pr": 2675
       },
       "required_sql": [],
       "artifact": {
         "type": "spa",
-        "name": "/assets/index-DzL_OXgE.js",
-        "version": "_od26T_rPD9Tevhm.rgLh7VBbJIHEHyz",
-        "hash": "5a0a4d4efceafe2f394bc860818cf717aa02af37c598e804e1322b5bff371516",
+        "name": "/assets/index-C6sG-UuZ.js",
+        "version": "F0kJnj3GO17l8.MQnWq9TBNl9ksYIVcu",
+        "hash": "246bf196933900b7df9449a4630e6ee8d541fa5742abd05c467cdbe7d1bcb7f2",
         "cloudfront_distribution": "E1B0ZWWO5559U5",
         "lambda_name": "checksops-production-prep-api",
         "lambda_version": "efd1147c-3134-43c2-9e23-17fdc50a13d6",
@@ -726,33 +726,33 @@
           "ops/release-locks/proof/production-spa-baseline.md",
           "ops/production-spa-deploy.md"
         ],
-        "recorded_at": "2026-12-20T15:04:22Z",
+        "recorded_at": "2026-12-21T15:07:00Z",
         "environment": "production",
         "component": "production-spa",
-        "git_sha": "80229bba3404575d362dbedb620701d43a7eb663",
-        "artifact_identity": "/assets/index-DzL_OXgE.js",
-        "evidence_producer": "guarded-production-spa-upload run 50640749029 (host-verified)",
+        "git_sha": "0a72dbb1c718b4d396b2b248424ddfdac34b072f",
+        "artifact_identity": "/assets/index-C6sG-UuZ.js",
+        "evidence_producer": "guarded-production-spa-upload run 50828638053 (host-verified)",
         "evidence_type": "guarded production SPA upload of a fresh main build"
       },
       "deployment_fingerprint": {
         "recorded": true,
-        "spa_bundle": "/assets/index-DzL_OXgE.js",
-        "spa_sha256": "5a0a4d4efceafe2f394bc860818cf717aa02af37c598e804e1322b5bff371516",
+        "spa_bundle": "/assets/index-C6sG-UuZ.js",
+        "spa_sha256": "246bf196933900b7df9449a4630e6ee8d541fa5742abd05c467cdbe7d1bcb7f2",
         "cloudfront_id": "E1B0ZWWO5559U5",
         "cloudfront_distribution": "E1B0ZWWO5559U5",
-        "cloudfront_deployment_fingerprint": "_od26T_rPD9Tevhm.rgLh7VBbJIHEHyz",
+        "cloudfront_deployment_fingerprint": "F0kJnj3GO17l8.MQnWq9TBNl9ksYIVcu",
         "lambda_name": "checksops-production-prep-api",
         "lambda_version": "efd1147c-3134-43c2-9e23-17fdc50a13d6",
         "lambda_code_hash": null,
         "applied_sql_hash": null,
         "database_evidence_record": null,
-        "config_hash": "beb4f0607eafa5ac4fd8c00424c24015b8c67642f4c059a80d373ff162019ac2",
-        "notes": "Guarded production SPA upload 2026-12-20T15:04:22Z (the writer's finished_at 2026-12-20T15:04:22.003Z, started_at 15:00:58.179Z; run 50640749029, job 156260194075, created 2026-12-20T14:59:26Z, mode apply, dispatched by michaelcarletta-cmd; workflow inputs as dispatched: approval_phrase \"DEPLOY WEBSITE TO PRODUCTION\", approved_commit 80229bba3404575d362dbedb620701d43a7eb663 (main, the merge of PR #2654), expected_live_index_sha256 6a123d12f2ef33a9d6969aca2339484290f174f21720c763b1b9ecae8b0e2bc6, staging_acceptance_reference https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50633492488 (guarded staging SPA upload of main 994e7f54370dd1b88c1cbba87b1e5ebe2ad5189b (the merge of PR #2651), job 156237414229, with expected index f0655bc4fbe8e585f4e100fb57e65b117d860fec07586b4578fc03ecde6239a4 from staging inspect run 50633175978 (job 156236424762, created 2026-12-20T13:46:46Z, same main, job log 929 lines, 0 marked ##[error]); staging moved from /assets/index-CILG0ExC.js to /assets/index-DXkqLN3H.js: uploaded_count 250, after_index_sha256 c79fb8cd88e91d419004bbca59562fa51852eb3e751d1bc07323e5592a5f01ea, invalidation IAPK5VY0K84QNDY6XXXM29CCNQ, production_untouched true, all 9 contracts ok, errors [], job log 1886 lines, 0 marked ##[error]); the website source is the same at 994e7f54 and 80229bba (git diff 994e7f54..80229bba -- src public index.html package.json package-lock.json vite.config.ts is empty; the commits between them are rebuild plan and record changes only). The website source changes since the previous lock (main 689e97ca; git log --no-merges 689e97ca..80229bba -- src index.html public vite.config.ts package.json) are 4032c48b (PR #2649, merged as 1f6a803e: login-only MFA; the browser asks the server to record a money step-up from the login's MFA (src/lib/awsMfa.ts stepUpAwsViaLogin, src/hooks/useStepUp.tsx) before it would show the code dialog, so the authenticator code is asked at sign-in only) and d5baac69 (SQL 204 step 0 guarded tooling for the ClaimTitan note outbox; in these paths it changes package.json's test:deployment-guard script list only, which the website build does not use; it applies nothing). The server side of login-only MFA (aws/functions/api/auth-financial-totp.mjs) went to production through its own guarded Lambda rebuild before this upload: apply run 50640294506 (VERIFIED), plan #2654, record #2655. Approval history: the owner wrote \"Staging works, go to production\" on 2026-12-20 after testing on staging, answered \"Yes\" to the read-only production inspect, and then typed \"DEPLOY WEBSITE TO PRODUCTION\" for this run. Production inspect before this apply: run 50640592269, job 156259687707, created 2026-12-20T14:57:50Z, on main 80229bba, read index.html sha256 6a123d12f2ef33a9d6969aca2339484290f174f21720c763b1b9ecae8b0e2bc6, entry /assets/index-DGi8WOtW.js, etag b37639e3e68424525951ef99adfa589b, S3 version MSAVFnsjuhTIgQhRdwzrqwL1DxM2NmIc, last_modified 2026-12-20T02:50:03.000Z, live_matches_lock true, mutation false (job log 3406 lines, 0 marked ##[error]). The writer's old, immediately_before_first_write and immediately_before_switch fingerprints all read index.html sha256 6a123d12f2ef33a9d6969aca2339484290f174f21720c763b1b9ecae8b0e2bc6 (entry /assets/index-DGi8WOtW.js, etag b37639e3e68424525951ef99adfa589b, S3 version MSAVFnsjuhTIgQhRdwzrqwL1DxM2NmIc), the locked baseline; lease acquired_at 2026-12-20T15:00:58.084Z, expiry 15:15:58.084Z, replaced_expired false; all 9 contracts ok; its uploads list has 250 entries; the entry bundle assets/index-DzL_OXgE.js was written with etag 5821de0edf5b3183cc803ded84a2ec52, S3 version kOvurq9iQ8YxbkPcYB16JD74Vl9gukBz; index.html etag 16cd81fd09b6ea07caf2eb60713d245f, S3 version _od26T_rPD9Tevhm.rgLh7VBbJIHEHyz (the writer's index_put); CloudFront invalidation IBNLQ99R4GBRHM7W8YUOU4YISC on E1B0ZWWO5559U5; rollback false; the writer reported errors []; receipt MAC 6a3138f025c3b08e9484c565a7bebf2153a7c756d54efbae4cf1f36cb102ba2a consumed (marker S3 version WBQe1jmu97kayf3hoOQSsI0X7YTbiXuW). Its after_s3 fingerprint reads index.html sha256 beb4f0607eafa5ac4fd8c00424c24015b8c67642f4c059a80d373ff162019ac2 (last_modified 2026-12-20T15:04:19+00:00, S3 version _od26T_rPD9Tevhm.rgLh7VBbJIHEHyz), and its candidate and after_host fingerprints read the same index.html sha256, entry /assets/index-DzL_OXgE.js and bundle sha256 5a0a4d4efceafe2f394bc860818cf717aa02af37c598e804e1322b5bff371516. The run's host check found https://checksops.com/ serving /assets/index-DzL_OXgE.js and /prep/health ok. The run concluded success (job log 5653 lines, 0 marked ##[error]). The writer reported lock_advance advanced false; this record advances the lock. Not verified by this record: the session did not fetch https://checksops.com/ itself (the writer's after_host check is the host evidence), and no hands-on sign-in or money action on checksops.com is recorded here."
+        "config_hash": "907e0df7c112e0d8debd29e25b1b168746b1b93e2194d72788eb93d56573bc40",
+        "notes": "Guarded production SPA upload 2026-12-21T15:07:00Z (the writer's finished_at 2026-12-21T15:07:00.313Z, started_at 15:02:41.125Z; run 50828638053, job 156869830527, created 2026-12-21T15:00:47Z, mode apply, dispatched by michaelcarletta-cmd; workflow inputs as dispatched: approval_phrase \"DEPLOY WEBSITE TO PRODUCTION\", approved_commit 0a72dbb1c718b4d396b2b248424ddfdac34b072f (main, the merge of PR #2675), expected_live_index_sha256 beb4f0607eafa5ac4fd8c00424c24015b8c67642f4c059a80d373ff162019ac2, staging_acceptance_reference https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50822988568 (guarded staging SPA upload of the same main 0a72dbb1, job 156850120370, created 2026-12-21T14:31:30Z, with expected index 4a090941ac8477bd4a6a29ac1a9534ce85921a19fa0eeb80e332ca719ceefce9 from staging inspect run 50822824374 (job 156849597098, created 2026-12-21T14:30:41Z, same main, job log 937 lines, 0 marked ##[error]); staging moved from /assets/index-BbwzBD3S.js to /assets/index-BGIvgtIP.js: uploaded_count 250, after_index_sha256 cc8918b689fdf854c46b7bc30ceaeb4c3b05dc274e595d92519ca1d5b1a998d2, invalidation I3N3OPIW0ZSJBU7YZ9ECLPDVD8, production_untouched true, all 9 contracts ok, errors [], job log 1892 lines, 0 marked ##[error]). Staging acceptance also rests on the owner's hands-on ClaimTitan test on staging on 2026-12-21: a check on a linked claim moved, the ClaimTitan card reported one note sent, and the owner confirmed \"It shows up in notes for claim titan\". The website source changes since the previous lock (main 80229bba; git log --no-merges 80229bba..0a72dbb1 -- src index.html public vite.config.ts package.json) are 03de268 (PR #2659: the ClaimTitan settings card's check-update notes switch and status lines, Phase B step 4), a1a192a (PR #2669: staging ClaimTitan sync schedule tooling; in these paths it changes package.json's test script list only, which the website build does not use; it creates nothing), 5c10e03 (PR #2674: the card's Preview lists the claims already linked) and 80ed783 (PR #2675: that list no longer links to /claims/<id>, which the company app does not have). No SQL file changed in that range. The ClaimTitan notes API (claimtitan.mjs set_notes, claimtitan-sync.mjs) is already in production through its own guarded Lambda rebuild (plan #2666, apply run 50710323132, record #2667); this website upload deploys no server code. Production cannot send notes yet: there is no production ClaimTitan sync schedule and AWS_CLAIMTITAN_SYNC_ENABLED is not on in production; those are separate approved steps. Approval history: the owner chose production notes as the next step (\"1 then 2\") on 2026-12-21 after the staging test, and then typed \"DEPLOY WEBSITE TO PRODUCTION\" for this run. Production inspect before this apply: run 50828322955, job 156868744571, created 2026-12-21T14:59:14Z, on main 0a72dbb1, read index.html sha256 beb4f0607eafa5ac4fd8c00424c24015b8c67642f4c059a80d373ff162019ac2, entry /assets/index-DzL_OXgE.js, etag 16cd81fd09b6ea07caf2eb60713d245f, S3 version _od26T_rPD9Tevhm.rgLh7VBbJIHEHyz, last_modified 2026-12-20T15:04:19.000Z, live_matches_lock true, mutation false (job log 3416 lines, 0 marked ##[error]). The writer's old, immediately_before_first_write and immediately_before_switch fingerprints all read index.html sha256 beb4f0607eafa5ac4fd8c00424c24015b8c67642f4c059a80d373ff162019ac2 (entry /assets/index-DzL_OXgE.js, etag 16cd81fd09b6ea07caf2eb60713d245f, S3 version _od26T_rPD9Tevhm.rgLh7VBbJIHEHyz), the locked baseline; lease acquired_at 2026-12-21T15:02:41.019Z, expiry 15:17:41.019Z, replaced_expired false; all 9 contracts ok; its uploads list has 250 entries; the entry bundle assets/index-C6sG-UuZ.js was written with etag e672de89075deb3e2924d31c596e5649, S3 version Fas7lvlcnQUhRypNJauxKIZJfyWagxmZ; index.html etag f4432fae66ffc25da97e37dfe18a551a, S3 version F0kJnj3GO17l8.MQnWq9TBNl9ksYIVcu (the writer's index_put); CloudFront invalidation I4JL1PYUAH311F0JMKTQZXZ19M on E1B0ZWWO5559U5; rollback false; the writer reported errors []; receipt MAC c7a5c1a9690ba8e5d6312bf0f5efbe900da4f52beb48e3a52852f3e8890d2f14 consumed (marker S3 version xdaHYxGcDyWJEzi2rr._j0cZGyBZ1D0o). Its after_s3 fingerprint reads index.html sha256 907e0df7c112e0d8debd29e25b1b168746b1b93e2194d72788eb93d56573bc40 (last_modified 2026-12-21T15:06:57+00:00, S3 version F0kJnj3GO17l8.MQnWq9TBNl9ksYIVcu), and its candidate and after_host fingerprints (host https://checksops.com) read the same index.html sha256, entry /assets/index-C6sG-UuZ.js and bundle sha256 246bf196933900b7df9449a4630e6ee8d541fa5742abd05c467cdbe7d1bcb7f2. The run concluded success (job log 5604 lines, 0 marked ##[error]). The writer reported lock_advance advanced false; this record advances the lock. Not verified by this record: the session did not fetch https://checksops.com/ itself (the writer's after_host check is the host evidence), and no hands-on check of the ClaimTitan card on checksops.com is recorded here."
       },
       "rollback": {
-        "git_sha": "689e97ca86dbf9c7685638e644e790291fc57660",
-        "artifact": "/assets/index-DGi8WOtW.js",
-        "notes": "Immediate previous locked baseline is /assets/index-DGi8WOtW.js (S3 index.html version MSAVFnsjuhTIgQhRdwzrqwL1DxM2NmIc, index.html sha256 6a123d12f2ef33a9d6969aca2339484290f174f21720c763b1b9ecae8b0e2bc6, bundle sha256 2d28b1ec082ea767de57b1994ab1fef2ee3bb16f11c74006cf35ee5476548645; its assets were not deleted). Do not restore it unless a separately authorized guarded rollback names that exact artifact."
+        "git_sha": "80229bba3404575d362dbedb620701d43a7eb663",
+        "artifact": "/assets/index-DzL_OXgE.js",
+        "notes": "Immediate previous locked baseline is /assets/index-DzL_OXgE.js (S3 index.html version _od26T_rPD9Tevhm.rgLh7VBbJIHEHyz, index.html sha256 beb4f0607eafa5ac4fd8c00424c24015b8c67642f4c059a80d373ff162019ac2, bundle sha256 5a0a4d4efceafe2f394bc860818cf717aa02af37c598e804e1322b5bff371516; its assets were not deleted). Do not restore it unless a separately authorized guarded rollback names that exact artifact."
       },
       "missing_evidence": [],
       "open_pr_overlap": [],
@@ -766,7 +766,7 @@
       "environment": "unknown",
       "source": {
         "git_sha": "36931a35f15857c01bc3862a424596284e9d8fd8",
-        "tree_hash": "6e3db319feb9f4a36fa4b61e5d3681fa86623f2ea2205554f32e91595fcea75c",
+        "tree_hash": "3961369243d3a9831c6d6f96d314b905e298dc0dfd10cb89c64cdf4cdeb83652",
         "merged": true,
         "merged_pr": null
       },
