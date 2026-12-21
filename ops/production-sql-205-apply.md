@@ -37,7 +37,7 @@ token or credential is read or stored, and nothing is sent to ClaimTitan. The jo
 switch `AWS_CLAIMTITAN_REFRESH_ENABLED` and the field updates of slice 2 are later, separate changes, each after this pin
 is applied. No API, Lambda or SPA change is part of this pin.
 
-**Status:** staging pin execute-authorized (wave 97); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 97, 2026-12-21, apply run 50885773000); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `85e03acb-d1b1-45e2-88c9-b0377a6752a9`, 2026-12-21) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-21).** Run 50877575769 (main `fb7b336f`, after executor inspect run 50874023808, which read
 the live executor `DjnLpq9vLmNIyloBJlU6vHhYk8FtLUn8CBjtRvgY8dc=` without main's package (it adds only
@@ -49,6 +49,33 @@ owner's "Deploy and read live"): `already_applied` false, `precondition_failures
 (`expected_live_definition_sha256`, `execute: true`, wave 97) on the owner's "Open staging pin PR" (recorded with wave 97
 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
 executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 205.
+
+**Staging apply (2026-12-21).** After the staging pin change (#2687, merged to main as `1d72606b`), deploy run
+50884478430 (main `1d72606b`) redeployed the executor carrying it (CodeSha256
+`olQYUsg6uILcPym7S32IJT4K1O+iTIN5CsfhntyyC6s=` before, `2v8+1xKHgv8UfCg3cMhwPvUlz9uLyp0RAS4VYXpyW7A=` after; only
+`lib/sql-executor-auth.mjs` superseded), and read-live run 50885122139 (main `1d72606b`) read `3580d0c4…` again
+(`apply_preconditions_met` true). Apply run 50885773000 applied SQL 205 in staging (wave 97, pin commit `0f71eb6f`,
+expected `3580d0c4…`, under the owner's "Deploy read and apply"): result `applied`, before `3580d0c4…`, after `a2a394d0…`
+(the pin's intended; the two functions intended). Read-live run 50886575477 was refused before reading (main had moved
+to `0105d9eb` with an unrelated merge); under the owner's "Read live at 0105d9e", read-live run 50887475280 (main
+`0105d9eb`) read the intended `a2a394d0…` (`already_applied` true, `precondition_failures` `[]`). This is the production
+pin's staging acceptance; production's pre-state is read by the production inspect.
+
+**Production inspect (2026-12-21).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.mjs --inspect`) through SSM
+`85e03acb-d1b1-45e2-88c9-b0377a6752a9` (AWS-RunShellScript, 20:17:29Z-20:17:34Z, Success) on `i-0c35557c4e5385406`
+(under the owner's "Run production inspect", then "Signed in run inspect" and "Retry inspect" while the AWS connector
+was signed out; the runner read as stopped, was started for the command, SSM Online by 20:17:04Z, and read as stopped
+again at 20:18:07Z), main `0105d9eb` (tarball sha256
+`43c43daeeca62be211b7ea5d173695d1c7bd936f55ea624d4c0f5c1dc82d6093`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 50888410690): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the two functions absent (`acl` `[]`),
+`claims`, `check_intake_items`, `claimtitan_connections` and `claimtitan_claim_links` readable by the definer. Live
+`3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f`, the derived absent pre-state and staging's pre-state. The one-shot's
+`--phase inspect` reads only an execute-authorized pin, so the pre-pin read is the tool's own `--inspect`, as for SQL 193
+to SQL 204. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`,
+`staging_acceptance`, `execute: true`) by the owner-approved pin change.
 
 ## Order
 

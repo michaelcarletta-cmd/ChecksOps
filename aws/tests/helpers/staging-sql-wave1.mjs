@@ -568,7 +568,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // "Open staging pin PR"): SQL 205, the ClaimTitan claim refresh reads. Read at main fb7b336f after executor inspect run
   // 50874023808 and deploy run 50876686573: already_applied false, precondition_failures []. Equal to the derived absent
   // pre-state (releaseStateHash('sql205', {})).
-  sql205: Object.freeze({ wave: 97, approved: '2026-12-21', run: '50877575769', live: '3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f' }),
+  // Applied by run 50885773000 (pin commit 0f71eb6f, executor deploy run 50884478430 at main 1d72606b;
+  // read-live run 50885122139 live 3580d0c4...; result applied, after a2a394d0... = intended; read-live run 50887475280 already_applied true).
+  sql205: Object.freeze({ wave: 97, approved: '2026-12-21', run: '50877575769', live: '3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f', apply_run: '50885773000' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
