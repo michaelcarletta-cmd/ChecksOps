@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-checkalt-scheduled-time-budget",
+  "authorization": "Pending owner review (2026-12-21). Planning only: nothing is live or verified. The production apply still needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Owner 2026-12-21: \"Draft the fix\" (for the checksops-production-prep-api-errors alarm firing every half hour). Observed (read-only, 2026-12-21): the alarm (AWS/Lambda Errors >= 1 in 60 s on checksops-production-prep-api) went OK -> ALARM about twice an hour from at least 2026-12-20 12:44Z; CloudWatch Logs show 363 'Status: timeout' REPORT lines for the function between 2026-12-19 00:00Z and 2026-12-21 13:00Z, clustered at :09-:14 and :39-:44, after the EventBridge schedule checksops-production-checkalt-status-reconcile (rate(30 minutes), job checkalt-poll-deposits). Example: request 106b2916-c65a-4080-a47a-b1a9de92da45 started 12:08:48Z, logged checkalt_reconcile_unresolved for one deposit about every 8 s (deposit/item 404, deposit/history 200 with 67 items) and ended 'Duration: 45000.00 ms Status: timeout'. Cause: runCheckAltStatusReconcile had no batch budget (Poll Now got one in #1157) and passed no request deadline, so a run that reached the 45 s Lambda timeout rolled back its whole transaction, including each row's last_polled_at, and the next run started from the same deposits. These bytes give the scheduled job Poll Now's limits: no new deposit after CHECKALT_BATCH_BUDGET_MS (15 s), every Check Alt call bounded by one CHECKALT_REQUEST_DEADLINE_MS (25 s) measured from the job's start, stop and keep what was refreshed when Check Alt is unreachable, and report remaining and stopped_early. providers/production/checkalt-status-reconcile.mjs REPLACE 15167f3d -> 30b55f01: live_sha256 is the tenant FI key bytes recorded live by the applied record (previous_manifest). No SQL, no hold, no schedule or IAM change. Not verified: the 2-3 timeouts per half hour are taken to be Lambda's asynchronous-invoke retries (default two) of the timed-out run, not observed; why deposit/item answers 404 for these deposits is not established; whether the alarm stops is observable only after an apply. A read-only inspect must confirm the live member before any apply.",
+  "members": {
+    "providers/production/checkalt-status-reconcile.mjs": {
+      "live_sha256": "15167f3dd8b0b654eff31a84309280774af8041e0ad302fad22b30aca884f297",
+      "accepted_sha256": "30b55f0184c004aeb641f71cbd15920ea248fd91c76f3e43501966e565aabdf9",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-tenant-fi-key-api-applied-manifest-2026-12-07.json"
+    }
+  }
+}

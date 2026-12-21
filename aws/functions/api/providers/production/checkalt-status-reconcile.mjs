@@ -7,7 +7,10 @@ import { loadProductionCheckAltSecrets } from './checkalt-secrets.mjs';
 import { withTenantFiKey } from '../checkalt-tenant-fi-key.mjs';
 import { checkaltStatusReconcileEnabled } from './checkalt-holds.mjs';
 import { statusReadOnlyFetch } from './checkalt-status-read.mjs';
+import { isProviderNetworkError } from '../../sandbox-credentials.mjs';
 import {
+  CHECKALT_BATCH_BUDGET_MS,
+  CHECKALT_REQUEST_DEADLINE_MS,
   CHECKALT_STATUS_REFRESH_STATUSES,
   batchDepositSummary,
   bindStatusRefreshGucs,
@@ -56,6 +59,16 @@ export async function bindScheduledActor(client, actorId) {
   return { ok: true, mode };
 }
 
+/**
+ * The scheduled job runs in one transaction and the Lambda stops at 45 s. A run
+ * that kept calling Check Alt for every open deposit hit that limit, rolled
+ * back, saved nothing (not even last_polled_at), and so started from the same
+ * deposits on the next run: every run timed out and every timeout counted as a
+ * Lambda error. Like Poll Now, the job starts no new deposit after
+ * CHECKALT_BATCH_BUDGET_MS, never lets a Check Alt call run past
+ * CHECKALT_REQUEST_DEADLINE_MS, keeps what it refreshed when Check Alt stops
+ * answering, and leaves the rest (least recently polled first) for the next run.
+ */
 export async function runCheckAltStatusReconcile({
   client,
   fetchImpl = fetch,
@@ -63,6 +76,7 @@ export async function runCheckAltStatusReconcile({
   limit = 50,
   tenantIds = null,
   actorId = null,
+  startedAt = Date.now(),
 } = {}) {
   const actor = await bindScheduledActor(client, actorId);
   if (!actor.ok) {
@@ -122,10 +136,16 @@ export async function runCheckAltStatusReconcile({
   let polled = 0;
   let updated = 0;
   let errors = 0;
+  let processed = 0;
+  let stoppedEarly = null;
   const deposits = [];
   const acctCache = new Map();
   const cfgCache = new Map();
   for (const row of rows) {
+    if (Date.now() - startedAt >= CHECKALT_BATCH_BUDGET_MS) {
+      stoppedEarly = 'time_budget';
+      break;
+    }
     let acct = acctCache.get(row.tenant_id);
     if (!acct) {
       acct = await loadProductionTenantAccount(client, row.tenant_id);
@@ -141,6 +161,7 @@ export async function runCheckAltStatusReconcile({
     }
     if (!keyed.ok) {
       errors += 1;
+      processed += 1;
       deposits.push({ deposit_id: row.id, status: previousStatus, previous_status: previousStatus, reconciled: false, error: keyed.error });
       continue;
     }
@@ -154,16 +175,27 @@ export async function runCheckAltStatusReconcile({
         credentials: loadedCfg.credentials,
         acct,
         fetchImpl: safeFetch,
+        deadlineAt: startedAt + CHECKALT_REQUEST_DEADLINE_MS,
       });
       polled += 1;
+      processed += 1;
       if (result.reconciled) updated += 1;
       else errors += 1;
       deposits.push(batchDepositSummary(row, result, previousStatus));
-    } catch {
+    } catch (error) {
+      if (isProviderNetworkError(error)) {
+        // Check Alt unreachable or too slow: keep what this run already
+        // refreshed and stop; the rest stay unchanged for the next run.
+        errors += 1;
+        stoppedEarly = 'checkalt_unreachable';
+        break;
+      }
       errors += 1;
+      processed += 1;
       deposits.push({ deposit_id: row.id, status: previousStatus, previous_status: previousStatus, reconciled: false });
     }
   }
+  const remaining = rows.length - processed;
   return {
     ok: true,
     statusCode: 200,
@@ -173,6 +205,8 @@ export async function runCheckAltStatusReconcile({
     updated,
     errors,
     deposits,
+    remaining,
+    ...(stoppedEarly ? { stopped_early: stoppedEarly } : {}),
     database_session: actor.mode,
     liveProviderCalled: polled > 0,
     createdDeposit: false,
@@ -185,6 +219,7 @@ export async function runCheckAltStatusReconcile({
 }
 
 export async function handleCheckAltStatusReconcileJob(event, deps = {}) {
+  const startedAt = Date.now();
   const spoof = ignoredSpoof(event, parseBody(event));
   if (!checkaltStatusReconcileEnabled()) return statusReconcileDisabled(spoof);
 
@@ -209,6 +244,7 @@ export async function handleCheckAltStatusReconcileJob(event, deps = {}) {
       deps,
       limit: body.limit,
       actorId: scheduledActorOf(event, body),
+      startedAt,
     });
     try { await client.query('COMMIT'); } catch { /* mock */ }
     return { ...result, spoofFieldsIgnored: spoof };
