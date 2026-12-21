@@ -88,11 +88,34 @@ const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning 
 // SQL 204 prerequisite record (2026-12-20, owner "Yea" to the record PR): sql_prerequisites records SQL 204 verified_live from
 // its production record (#2657), which releases the validator. It moves no member, order or note; like the SQL 195 record, it is
 // not read back, so the restated older plans carry the entry too (the tests that read a plan before it say so).
+// Production record (2026-12-21): the twenty-sixth production rebuild (rebuild apply run 50710323132, VERIFIED) put main's
+// accepted bytes live for the ClaimTitan notes and DB validator rows; read-only overlay inspects 50712658734 (claimtitan.mjs) and
+// 50712670680 (db-readonly-validate.mjs) read them ALREADY_ACCEPTED. Both REPLACE rows now expect the applied bytes and name the
+// applied record. Its own test is at the end. It is the newest layer: rebuild26RecordPre restates each row as planned (its
+// previous manifest, expecting that manifest's live bytes) and the notes without the record sentence; validatorSql204Pre applies
+// it first, so every older read-back goes through it.
+const REBUILD26_APPLIED_REL = 'aws/tests/fixtures/production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json';
+const REBUILD26_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD26_APPLIED_REL), 'utf8'));
+const REBUILD26_RECORD_NOTE = ' Production record (2026-12-21): the twenty-sixth production rebuild';
+const rebuild26RecordPre = (plan) => {
+  for (const [name, entry] of Object.entries(REBUILD26_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== REBUILD26_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(REBUILD26_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_REBUILD26_RECORD = rebuild26RecordPre(structuredClone(PLAN));
 const VALIDATOR_SQL204_REL = 'aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json';
 const VALIDATOR_SQL204 = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL204_REL), 'utf8'));
 const VALIDATOR_SQL204_NOTE = ' DB validator SQL 204 trigger (2026-12-20, planning only)';
 const validatorSql204Main = (member) => VALIDATOR_SQL204.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const validatorSql204Pre = (plan) => {
+  // (The twenty-sixth production rebuild record, which came later, is read back first.)
+  rebuild26RecordPre(plan);
   for (const [name, entry] of Object.entries(VALIDATOR_SQL204.members)) {
     if (plan.members[name]?.manifest !== VALIDATOR_SQL204_REL) continue;
     const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -18023,8 +18046,9 @@ test('Production record (2026-12-16): the sixteenth production rebuild (run 4969
       // (Read before the twenty-fourth production rebuild record, 2026-12-20, which names its applied record on that row.)
       || PLAN_PRE_REBUILD24_RECORD.members[name].manifest === CLAIMTITAN_REL
       // (Or moved on by the SQL 204 validator plan, 2026-12-20, planning only, which moved db-readonly-validate.mjs on from the
-      // bytes this rebuild put live.)
-      || PLAN.members[name].manifest === VALIDATOR_SQL204_REL, name);
+      // bytes this rebuild put live; read before the twenty-sixth production rebuild record, 2026-12-21, which names its applied
+      // record on that row.)
+      || PLAN_PRE_REBUILD26_RECORD.members[name].manifest === VALIDATOR_SQL204_REL, name);
     const rebuilt = rebuild.members[name]?.accepted_sha256 ?? rebuild.added[name];
     const planned = PLAN_PRE_REBUILD16_RECORD.members[name];
     // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash.
@@ -19511,7 +19535,9 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
     assert.ok(CT_NOTES.notes.includes(text), text);
   }
   // The row: a REPLACE on this plan's manifest, no hold; read before this plan it is the ADD planning row the record kept.
-  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_REL });
+  // (Read before the twenty-sixth production rebuild record, 2026-12-21, which put these bytes live and names its applied record
+  // on the row: PLAN_PRE_REBUILD26_RECORD.)
+  assert.deepEqual(PLAN_PRE_REBUILD26_RECORD.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_REL });
   const before = PLAN_PRE_CT_NOTES;
   assert.deepEqual(before.members[NAME], { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_REL });
   // SQL 204 is no hold and no prerequisite; index.mjs and claimtitan-sync.mjs are not overlay members; nothing else moves; the
@@ -19539,16 +19565,18 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
   assert.equal(WORKFLOW.includes('claimtitan-sync.mjs'), false);
   for (const dep of entry.required_imports) assert.ok(PLAN.order.indexOf(dep) >= 0 && PLAN.order.indexOf(dep) < PLAN.order.indexOf(NAME), dep);
-  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD }).ok, true);
   // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  // (Inspect and apply replay on the plan before the twenty-sixth production rebuild record, 2026-12-21, which put these
+  // bytes live and moved the row on to expect them: PLAN_PRE_REBUILD26_RECORD.)
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
-  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256 }) });
+  const ready = await run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(NAME, { sha256: entry.live_sha256, plan: PLAN_PRE_REBUILD26_RECORD }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
-  await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(NAME, { sha256: onMain, plan: PLAN_PRE_REBUILD26_RECORD }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64), plan: PLAN_PRE_REBUILD26_RECORD }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
   // Apply (dry) on the committed plan: the run's own approval plans one REPLACE and writes nothing.
-  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN });
+  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN_PRE_REBUILD26_RECORD });
   const planned = await run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
@@ -19579,15 +19607,20 @@ test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-vali
   assert.match(bytes, /table: 'check_intake_items',\n\s+trigger: 'aws_claimtitan_note_check_change',\n\s+functionName: 'aws_claimtitan_on_check_change'/);
   // The row: a REPLACE held on SQL 204; read back it is the sixteenth rebuild's applied row, held on SQL 195. Nothing else
   // moves; the notes gain one sentence.
-  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: SQL204_FILE, manifest: VALIDATOR_SQL204_REL });
+  // (Read before the twenty-sixth production rebuild record, 2026-12-21, which put these bytes live and names its applied record
+  // on the row: PLAN_PRE_REBUILD26_RECORD.)
+  const planned = PLAN_PRE_REBUILD26_RECORD;
+  assert.deepEqual(planned.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: SQL204_FILE, manifest: VALIDATOR_SQL204_REL });
   const before = PLAN_PRE_VALIDATOR_SQL204;
   assert.deepEqual(before.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: SQL195_FILE, manifest: REBUILD16_APPLIED_REL });
-  for (const name of Object.keys(PLAN.members)) if (name !== MEMBER) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  for (const name of Object.keys(PLAN.members)) if (name !== MEMBER) assert.deepEqual(before.members[name], planned.members[name], name);
   assert.deepEqual(before.order, PLAN.order);
   assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(VALIDATOR_SQL204_NOTE));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${VALIDATOR_SQL204_REL}. Nothing deployed.`));
+  // (The notes as this plan left them: read before the twenty-sixth production rebuild record, 2026-12-21, which added one
+  // notes sentence.)
+  assert.ok(planned.notes.startsWith(before.notes));
+  assert.ok(planned.notes.slice(before.notes.length).startsWith(VALIDATOR_SQL204_NOTE));
+  assert.ok(planned.notes.endsWith(`Manifest ${VALIDATOR_SQL204_REL}. Nothing deployed.`));
   assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL204_FILE), [MEMBER]);
   // SQL 204 is recorded live in staging (apply run 50633411233) and in production (record #2657), recorded verified_live true in
   // sql_prerequisites by the SQL 204 prerequisite record change (2026-12-20), which releases the hold.
@@ -19597,20 +19630,22 @@ test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-vali
   assert.equal(PLAN.sql_prerequisites[SQL204_FILE].verified_live, true);
   assert.match(PLAN.sql_prerequisites[SQL204_FILE].evidence, /SSM 844d1678-f54b-43c0-b341-4f1bce15b29d/);
   assert.match(PLAN.sql_prerequisites[SQL204_FILE].evidence, /record #2657/);
-  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD }).ok, true);
   // Inspect: READY on the SQL 195 validator bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  // (Inspect and apply replay on the plan before the twenty-sixth production rebuild record, 2026-12-21, which put these
+  // bytes live and moved the row on to expect them: PLAN_PRE_REBUILD26_RECORD.)
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) })).state, 'READY');
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PLAN_PRE_REBUILD26_RECORD }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(MEMBER, { sha256: onMain, plan: PLAN_PRE_REBUILD26_RECORD }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [VALIDATOR_SQL195.members[MEMBER].live_sha256, 'c'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(MEMBER, { sha256: other, plan: PLAN_PRE_REBUILD26_RECORD }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
   // Held: without SQL 204's production prerequisite record (a copy without the entry, as before its record change), the apply
   // is refused before any write or receipt.
-  const notLive204 = structuredClone(PLAN);
+  const notLive204 = structuredClone(PLAN_PRE_REBUILD26_RECORD);
   delete notLive204.sql_prerequisites[SQL204_FILE];
   const held = applyDeps(MEMBER, { plan: notLive204 });
   await assert.rejects(
@@ -19620,9 +19655,89 @@ test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-vali
   );
   assert.equal(held.calls.receipt, undefined);
   // With the production record (as committed), the apply is ready: a receipt for this one member, no write.
-  const { deps, calls } = applyDeps(MEMBER, { plan: structuredClone(PLAN) });
+  const { deps, calls } = applyDeps(MEMBER, { plan: structuredClone(PLAN_PRE_REBUILD26_RECORD) });
   const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
   assert.equal(result.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
+});
+
+test('Production record (2026-12-21): the twenty-sixth production rebuild (run 50710323132, VERIFIED) put main\'s accepted bytes live for the ClaimTitan notes and DB validator rows; both REPLACE rows expect the applied bytes and name the applied record', async () => {
+  const record = REBUILD26_APPLIED;
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  const CT = 'claimtitan.mjs';
+  const VALIDATOR = 'db-readonly-validate.mjs';
+  const SQL204_FILE = 'aws/workflows/sql/204_claimtitan_note_outbox.sql';
+  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  assert.equal(record.workstream_id, 'production-twenty-sixth-rebuild-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-21\)/);
+  assert.doesNotMatch(record.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  // The rebuild it records: the twenty-sixth production section, applied and VERIFIED.
+  assert.equal(rebuild.inspect.run_id, '50703045307');
+  assert.equal(rebuild.status, 'applied');
+  assert.equal(rebuild.applied.run_id, '50710323132');
+  assert.equal(rebuild.applied.state, 'VERIFIED');
+  for (const evidence of [`apply run ${rebuild.applied.run_id}`, `from main ${rebuild.applied.main_commit}`, `"${rebuild.applied.approval_phrase}"`,
+    rebuild.applied.staging_acceptance, rebuild.applied.code_sha256_before, rebuild.applied.revision_id_before, rebuild.applied.code_sha256_after,
+    rebuild.applied.revision_id_after, rebuild.applied.candidate_zip_sha256, '#2667', 'main 2a8dac160a4cb27f50ada844f8448030078438ff',
+    'inspect run 50712658734', 'inspect run 50712670680', 'ALREADY_ACCEPTED', 'mutation false', 'index.mjs, is do_not_overlay',
+    'claimtitan-sync.mjs, is not an overlay member', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // Every overlay row the rebuild changed or added, in plan order; nothing else. index.mjs is do_not_overlay and the job file
+  // is in no overlay plan.
+  const listed = PLAN.order.filter((name) => rebuild.members[name] || rebuild.added[name]);
+  assert.deepEqual(listed, [CT, VALIDATOR]);
+  assert.deepEqual(Object.keys(record.members), listed);
+  assert.deepEqual(Object.keys(rebuild.members).sort(), [CT, VALIDATOR, 'index.mjs'].sort());
+  assert.deepEqual(Object.keys(rebuild.added), ['claimtitan-sync.mjs']);
+  assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
+  assert.equal(PLAN.members['claimtitan-sync.mjs'], undefined);
+  const planned = PLAN_PRE_REBUILD26_RECORD.members;
+  for (const [name, manifest] of [[CT, CT_NOTES_REL], [VALIDATOR, VALIDATOR_SQL204_REL]]) {
+    // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from the bytes
+    // the row expected.
+    assert.equal(rebuild.members[name].accepted_sha256, onMain(name), name);
+    assert.equal(rebuild.members[name].live_sha256, planned[name].expected_live_sha256, name);
+    assert.equal(planned[name].manifest, manifest, name);
+    assert.equal(planned[name].accepted_sha256, onMain(name), name);
+    assert.deepEqual(record.members[name], { live_sha256: onMain(name), accepted_sha256: onMain(name), operation: 'replace', previous_manifest: manifest }, name);
+    assert.ok(record.notes.includes(`${name} REPLACE ${planned[name].expected_live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
+    // The row expects the applied bytes and names the record; its operation, accepted bytes and hold do not move.
+    assert.deepEqual(PLAN.members[name], { ...planned[name], expected_live_sha256: onMain(name), manifest: REBUILD26_APPLIED_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+  }
+  // The validator keeps its hold on SQL 204, which the plan records verified_live; claimtitan.mjs has none.
+  assert.equal(PLAN.members[VALIDATOR].sql_before, SQL204_FILE);
+  assert.equal(PLAN.sql_prerequisites[SQL204_FILE].verified_live, true);
+  assert.equal(PLAN.members[CT].sql_before, null);
+  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as runs 50712658734 and 50712670680 read); the pre-rebuild
+  // bytes, or anything else, a reconciliation stop.
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  for (const name of listed) {
+    const done = await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: onMain(name) }) });
+    assert.equal(done.state, 'ALREADY_ACCEPTED', name);
+    assert.equal(done.mutation, false, name);
+    for (const other of [planned[name].expected_live_sha256, 'd'.repeat(64)]) {
+      await assert.rejects(
+        run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }),
+        (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+        `${name} ${other}`,
+      );
+    }
+  }
+  // Nothing else in the plan moves; the notes gain one sentence.
+  const before = PLAN_PRE_REBUILD26_RECORD;
+  for (const name of Object.keys(PLAN.members)) if (!listed.includes(name)) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  assert.deepEqual(Object.keys(before.members), Object.keys(PLAN.members));
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
+  assert.ok(before.notes.endsWith(`Manifest ${VALIDATOR_SQL204_REL}. Nothing deployed.`));
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(REBUILD26_RECORD_NOTE));
+  assert.ok(PLAN.notes.endsWith('each names the applied record (production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json).'));
 });

@@ -472,6 +472,21 @@ const autoDepositJobSuperseded = (name) => {
 // sql_prerequisites record it; no rebuild section lists the new bytes. validatorSql204Before is a file's bytes before that plan
 // (its live_sha256, else main's); validatorSql204RowPre reads the row as it stood before it (the sixteenth rebuild's applied
 // row, held on SQL 195). It is the newest layer, so it is read back first: ctNotesBefore and ctNotesRowPre apply it.
+// Production record (2026-12-21): the twenty-sixth production section (apply run 50710323132, VERIFIED) put main's accepted
+// bytes live for the ClaimTitan notes and DB validator rows of the production overlay plan; both REPLACE rows now expect the
+// applied bytes and name the applied record. rebuild26RecordRowPre reads such a row as planned (its previous manifest,
+// expecting that manifest's live bytes). It is the newest layer, so it is read back first: validatorSql204RowPre applies it.
+const REBUILD26_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json';
+const REBUILD26_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD26_APPLIED_MANIFEST), 'utf8'));
+const rebuild26RecordRowPre = (row) => {
+  if (!row || row.manifest !== REBUILD26_APPLIED_MANIFEST) return row;
+  const found = Object.entries(REBUILD26_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a twenty-sixth rebuild applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 const VALIDATOR_SQL204_MANIFEST = 'aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json';
 const VALIDATOR_SQL204 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDATOR_SQL204_MANIFEST), 'utf8'));
 const validatorSql204Before = (name, onMain) => {
@@ -480,7 +495,9 @@ const validatorSql204Before = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 204 validator plan's accepted bytes`);
   return entry.live_sha256;
 };
-const validatorSql204RowPre = (row) => {
+const validatorSql204RowPre = (row0) => {
+  // (The twenty-sixth production rebuild record, which came later, is read back first.)
+  const row = rebuild26RecordRowPre(row0);
   if (!row || row.manifest !== VALIDATOR_SQL204_MANIFEST) return row;
   const found = Object.entries(VALIDATOR_SQL204.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a SQL 204 validator row names its manifest entry');
@@ -9493,13 +9510,21 @@ test('the production plan section accepts inspect run 50703045307 and records ap
   assert.deepEqual(production.members[CT], fortySecond.members[CT]);
   assert.deepEqual(production.members[INDEX], fortySecond.members[INDEX]);
   assert.equal(production.added[JOB], fortySecond.added[JOB]);
-  // The overlay plan is unchanged by this section: the claimtitan.mjs and validator rows are planning-only REPLACEs on their
-  // manifests, index.mjs is do_not_overlay, and the job file is not an overlay member.
+  // The overlay plan was not changed by this section: the claimtitan.mjs and validator rows were planning-only REPLACEs on their
+  // manifests, index.mjs is do_not_overlay, and the job file is not an overlay member. (The twenty-sixth production rebuild
+  // record, 2026-12-21, then moved both rows on to expect the applied bytes and name its applied record: rebuild26RecordRowPre.)
   const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  for (const name of [CT, VALIDATOR]) {
+    assert.equal(overlayPlan.members[name].manifest, REBUILD26_APPLIED_MANIFEST, name);
+    assert.equal(overlayPlan.members[name].expected_live_sha256, production.members[name].accepted_sha256, name);
+    assert.deepEqual(REBUILD26_APPLIED.members[name], { live_sha256: production.members[name].accepted_sha256, accepted_sha256: production.members[name].accepted_sha256, operation: 'replace', previous_manifest: name === CT ? CT_NOTES_MANIFEST : VALIDATOR_SQL204_MANIFEST }, name);
+  }
   assert.equal(overlayPlan.members[CT].accepted_sha256, production.members[CT].accepted_sha256);
-  assert.equal(overlayPlan.members[CT].manifest, CT_NOTES_MANIFEST);
+  assert.equal(rebuild26RecordRowPre(overlayPlan.members[CT]).manifest, CT_NOTES_MANIFEST);
+  assert.equal(rebuild26RecordRowPre(overlayPlan.members[CT]).expected_live_sha256, production.members[CT].live_sha256);
   assert.equal(overlayPlan.members[VALIDATOR].accepted_sha256, production.members[VALIDATOR].accepted_sha256);
-  assert.equal(overlayPlan.members[VALIDATOR].manifest, VALIDATOR_SQL204_MANIFEST);
+  assert.equal(rebuild26RecordRowPre(overlayPlan.members[VALIDATOR]).manifest, VALIDATOR_SQL204_MANIFEST);
+  assert.equal(rebuild26RecordRowPre(overlayPlan.members[VALIDATOR]).expected_live_sha256, production.members[VALIDATOR].live_sha256);
   assert.equal(overlayPlan.members[JOB], undefined);
   // What the inspect read, replayed: against the applied twenty-fifth section, which lists only auth-financial-totp.mjs, the
   // three files are unlisted_change and the job file unlisted_add; the file that section listed is the same on both sides.
@@ -9795,7 +9820,8 @@ test('the production history keeps the twenty-fourth section (inspect 5056495084
   // (The ADD row read before the ClaimTitan notes API plan, 2026-12-20, planning only, which made it a REPLACE from these
   // applied bytes: ctNotesRowPre.)
   const plannedAdd = ctNotesRowPre(overlayPlan.members[ADD]);
-  assert.equal(overlayPlan.members[ADD].expected_live_sha256, section.added[ADD]);
+  // (Read before the twenty-sixth production rebuild record, 2026-12-21, which moved the row on to expect the notes bytes.)
+  assert.equal(rebuild26RecordRowPre(overlayPlan.members[ADD]).expected_live_sha256, section.added[ADD]);
   assert.equal(plannedAdd.operation, 'add');
   assert.equal(plannedAdd.accepted_sha256, section.added[ADD]);
   assert.equal(plannedAdd.expected_live_sha256, null);
@@ -11517,7 +11543,9 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   // The overlay row is the REPLACE on this plan's manifest and reads back to the ADD planning row the twenty-fourth record
   // kept; index.mjs and the job file are not overlay members.
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
-  assert.deepEqual(overlay.members[NAME], { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_MANIFEST });
+  // (Read before the twenty-sixth production rebuild record, 2026-12-21, which put the new bytes live and names its applied
+  // record on the row: rebuild26RecordRowPre.)
+  assert.deepEqual(rebuild26RecordRowPre(overlay.members[NAME]), { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_MANIFEST });
   assert.deepEqual(ctNotesRowPre(overlay.members[NAME]), { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_MANIFEST });
   assert.ok(overlay.do_not_overlay.includes(INDEX));
   assert.equal(overlay.members[JOB], undefined);
