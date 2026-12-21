@@ -17,7 +17,10 @@ any app code depends on the report.
 One run, one New York calendar day (`commit_date`, midnight to midnight America/New_York, daylight
 saving handled), on `https://uatapi.checkalt.com` with merchant `lockbox5` only:
 
-1. `POST /public/fincapture/authenticate` (falls back to `/public/jwtauth/authenticate` on 404)
+1. Sign-in, one door per run, no fallback (`sign_in`):
+   - `jwtauth` (default): `POST /public/jwtauth/authenticate`, form fields `userId` and `password`.
+     This is the sign-in CheckAlt documents for the API user.
+   - `fincapture`: `POST /public/fincapture/authenticate`, JSON `userName` and `password`.
 2. `GET /query/getQueryMetadata/FreedomAdj_Deposits`: the report's columns and filters
 3. `POST /query/runQuery/FreedomAdj_Deposits`: that day's rows (a search)
 
@@ -46,6 +49,12 @@ The session policy narrows the role to `sts:GetCallerIdentity` and that one secr
 Actions, "Inspect staging CheckAlt deposit report (read-only)", Run workflow from `main`:
 
 - `commit_date`: e.g. `2026-11-25` (CheckAlt's example day)
+- `sign_in`: `jwtauth` (default) or `fincapture`
+- `bus_unit_id`: default `207841` (CheckAlt's example)
 - `authorization`: `OWNER_AUTHORIZED_STAGING_CHECKALT_REPORT_INSPECT`
 
-The result is in the run's summary.
+The result is in the run's summary, including CheckAlt's own error `message` when a call fails.
+
+First run (2026-12-21, sign-in through `fincapture`): sign-in 200, `getQueryMetadata` 404,
+`runQuery` 500 "Couldn't find business unit for id …7841". CheckAlt then documented
+`/public/jwtauth/authenticate` as the API user's sign-in, now the default.

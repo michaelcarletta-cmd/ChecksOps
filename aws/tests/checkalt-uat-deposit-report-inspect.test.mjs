@@ -5,6 +5,7 @@ import {
   METADATA_PATH,
   RUN_PATH,
   buildRunQueryBody,
+  parseBusUnitId,
   commitDateRangeForNewYorkDay,
   inspectDepositReport,
   redact,
@@ -31,7 +32,7 @@ const fakeCheckAlt = (overrides = {}) => {
     calls.push({ url, method: init.method, headers: init.headers, body: init.body });
     const path = new URL(url).pathname;
     if (overrides[path]) return overrides[path](init);
-    if (path === '/public/fincapture/authenticate') return response(200, TOKEN);
+    if (path === '/public/jwtauth/authenticate') return response(200, TOKEN);
     if (path === METADATA_PATH) {
       return response(200, {
         queryPath: 'FreedomAdj_Deposits',
@@ -83,6 +84,14 @@ test('bad dates are refused', () => {
 
 test('request body uses the Freedom Adjustment business unit', () => {
   assert.equal(buildRunQueryBody('2026-11-25').busUnitId, BUS_UNIT_ID);
+  assert.equal(buildRunQueryBody('2026-11-25', '3129254573').busUnitId, 3129254573);
+});
+
+test('business unit must be a positive whole number', () => {
+  assert.equal(parseBusUnitId('207841'), 207841);
+  for (const bad of ['0', '-1', '12.5', 'abc', '', '1234567890123']) {
+    assert.throws(() => parseBusUnitId(bad), /positive whole number/);
+  }
 });
 
 test('redact removes tokens, passwords and long digit runs', () => {
@@ -107,7 +116,7 @@ test('happy path: three read-only calls to the UAT host with merchant lockbox5',
   const report = await inspectDepositReport({ env: ENV, date: '2026-11-25', fetchImpl });
   assert.equal(report.ok, true);
   assert.deepEqual(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`), [
-    'POST /public/fincapture/authenticate',
+    'POST /public/jwtauth/authenticate',
     `GET ${METADATA_PATH}`,
     `POST ${RUN_PATH}`,
   ]);
@@ -135,20 +144,48 @@ test('nothing secret reaches the report', async () => {
   assert.ok(!text.includes('1029004573'));
 });
 
-test('falls back to jwtauth only when fincapture auth is 404', async () => {
+test('jwtauth sign-in sends the form fields CheckAlt documents', async () => {
+  const { calls, fetchImpl } = fakeCheckAlt();
+  await inspectDepositReport({ env: ENV, date: '2026-11-25', fetchImpl });
+  assert.equal(calls[0].headers['Content-Type'], 'application/x-www-form-urlencoded');
+  const form = new URLSearchParams(calls[0].body);
+  assert.equal(form.get('userId'), ENV.CHECKALT_UAT_USER_ID);
+  assert.equal(form.get('password'), ENV.CHECKALT_UAT_PASSWORD);
+});
+
+test('--sign-in fincapture uses only the FinCapture door, with no fallback', async () => {
   const { calls, fetchImpl } = fakeCheckAlt({
     '/public/fincapture/authenticate': () => response(404, 'no'),
-    '/public/jwtauth/authenticate': () => response(200, TOKEN),
+  });
+  const report = await inspectDepositReport({ env: ENV, date: '2026-11-25', signIn: 'fincapture', fetchImpl });
+  assert.equal(report.ok, false);
+  assert.equal(report.stoppedAt, 'auth');
+  assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ['/public/fincapture/authenticate']);
+  assert.deepEqual(JSON.parse(calls[0].body), { userName: ENV.CHECKALT_UAT_USER_ID, password: ENV.CHECKALT_UAT_PASSWORD });
+});
+
+test('an unknown sign-in door is refused before any call', async () => {
+  await assert.rejects(
+    inspectDepositReport({ env: ENV, date: '2026-11-25', signIn: 'other', fetchImpl: async () => { throw new Error('no network'); } }),
+    /jwtauth or fincapture/,
+  );
+});
+
+test("CheckAlt's error message is shown, redacted", async () => {
+  const { fetchImpl } = fakeCheckAlt({
+    [METADATA_PATH]: () => response(404, { httpCode: '404', message: 'Query not found' }),
+    [RUN_PATH]: () => response(500, { httpCode: '500', message: "Invalid Request: Couldn't find business unit for id 207841" }),
   });
   const report = await inspectDepositReport({ env: ENV, date: '2026-11-25', fetchImpl });
-  assert.equal(report.ok, true);
-  assert.equal(calls[1].method, 'POST');
-  assert.equal(new URL(calls[1].url).pathname, '/public/jwtauth/authenticate');
+  assert.equal(report.ok, false);
+  assert.equal(report.metadata.message, 'Query not found');
+  assert.equal(report.run.message, "Invalid Request: Couldn't find business unit for id …7841");
+  assert.equal(report.run.httpCode, '500');
 });
 
 test('stops after a failed sign-in and calls nothing else', async () => {
   const { calls, fetchImpl } = fakeCheckAlt({
-    '/public/fincapture/authenticate': () => response(403, 'bad credentials'),
+    '/public/jwtauth/authenticate': () => response(403, 'bad credentials'),
   });
   const report = await inspectDepositReport({ env: ENV, date: '2026-11-25', fetchImpl });
   assert.equal(report.ok, false);

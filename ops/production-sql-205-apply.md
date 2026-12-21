@@ -37,7 +37,18 @@ token or credential is read or stored, and nothing is sent to ClaimTitan. The jo
 switch `AWS_CLAIMTITAN_REFRESH_ENABLED` and the field updates of slice 2 are later, separate changes, each after this pin
 is applied. No API, Lambda or SPA change is part of this pin.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+**Status:** staging pin execute-authorized (wave 97); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-21).** Run 50877575769 (main `fb7b336f`, after executor inspect run 50874023808, which read
+the live executor `DjnLpq9vLmNIyloBJlU6vHhYk8FtLUn8CBjtRvgY8dc=` without main's package (it adds only
+`sql/205_claimtitan_refresh_reads.sql` and supersedes the three release-engine modules, no collisions), and executor
+deploy run 50876686573 (main `fb7b336f`), which left it at `olQYUsg6uILcPym7S32IJT4K1O+iTIN5CsfhntyyC6s=`, under the
+owner's "Deploy and read live"): `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`,
+`predecessors` `{}`, both functions absent. Live `3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f`, equal to the derived absent pre-state (below); intended
+`a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5`. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 97) on the owner's "Open staging pin PR" (recorded with wave 97
+in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
+executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 205.
 
 ## Order
 
