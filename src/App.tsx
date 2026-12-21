@@ -107,7 +107,7 @@ function CheckOpsRoutes() {
         element={isNativeApp() ? <Navigate to="/login" replace /> : <Suspense fallback={<PageLoader />}><CheckOpsLanding /></Suspense>}
       />
       <Route path="/login" element={<Suspense fallback={<PageLoader />}><CheckOpsLogin /></Suspense>} />
-      <Route path="/signup" element={<Suspense fallback={<PageLoader />}><CheckOpsSignup /></Suspense>} />
+      <Route path="/signup" element={isNativeApp() ? <Navigate to="/login" replace /> : <Suspense fallback={<PageLoader />}><CheckOpsSignup /></Suspense>} />
       <Route path="/account/security" element={<Suspense fallback={<PageLoader />}><AccountSecurity /></Suspense>} />
       <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
       <Route path="/reset-password" element={<Suspense fallback={<PageLoader />}><CheckOpsResetPassword /></Suspense>} />
