@@ -21,6 +21,7 @@ import {
   claimTitanErrorMessage,
   claimTitanImportFrom,
   claimTitanImportLine,
+  claimTitanLinkLine,
   claimTitanNotesAdvice,
   claimTitanNotesFrom,
   claimTitanNotesLines,
@@ -155,6 +156,36 @@ test('preview: summary, categories and candidates', () => {
   assert.equal(claimTitanClaimLine(preview.claims[2]), 'Pat Lee');
   assert.deepEqual(claimTitanClaimsFrom('nope'), []);
   assert.deepEqual(claimTitanPreviewFrom(null), { summary: { linked: 0, match: 0, needs_review: 0, new: 0 }, claims: [], more: false });
+});
+
+test('preview: the claims already linked, how each was linked, and the way to its ChecksOps claim', () => {
+  const preview = claimTitanPreviewFrom({
+    summary: { linked: 3, match: 0, needs_review: 0, new: 0 },
+    claims: [
+      { ct_claim_id: 21, claim_number: 'B-1', category: 'linked', claim_id: 'c1', match_method: 'matched_claim_number', stale: false },
+      { ct_claim_id: 22, claim_number: 'B-2', category: 'linked', claim_id: 'c2', match_method: 'manual', stale: true },
+      { ct_claim_id: 23, category: 'linked', claim_id: 'c3' },
+    ],
+  });
+  assert.deepEqual(preview.claims.map((c) => [c.category, c.claim_id, c.match_method, c.stale]), [
+    ['linked', 'c1', 'matched_claim_number', false],
+    ['linked', 'c2', 'manual', true],
+    ['linked', 'c3', null, false],
+  ]);
+  assert.equal(claimTitanLinkLine(preview.claims[0]), 'ClaimTitan claim 21 · Matched by claim number');
+  assert.equal(claimTitanLinkLine(preview.claims[1]), 'ClaimTitan claim 22 · Linked by hand · no longer found in ClaimTitan');
+  assert.equal(claimTitanLinkLine(preview.claims[2]), 'ClaimTitan claim 23 · Linked');
+  assert.equal(claimTitanLinkLine({ ct_claim_id: 24, match_method: 'created', stale: false }), 'ClaimTitan claim 24 · Created from ClaimTitan');
+  // Claims that are not linked carry no link fields.
+  const other = claimTitanClaimsFrom([{ ct_claim_id: 25, category: 'match', claim_id: 'c5' }])[0];
+  assert.equal(other.match_method, null);
+  assert.equal(other.stale, false);
+  // The card lists them first, with a link to the ChecksOps claim; the API is unchanged (it already returns them).
+  const previewBranch = CARD.slice(CARD.indexOf('{previewData && ('), CARD.indexOf('Will be linked'));
+  assert.match(previewBranch, /group\("Already linked", byCategory\("linked"\)/);
+  assert.match(previewBranch, /claimTitanLinkLine\(claim\)/);
+  assert.match(previewBranch, /<Link to=\{`\/claims\/\$\{claim\.claim_id\}`\}/);
+  assert.match(SERVER, /category: 'linked', claim_id: String\(link\.claim_id\), match_method: link\.match_method, stale: link\.stale === true/);
 });
 
 test('import: the toast line', () => {

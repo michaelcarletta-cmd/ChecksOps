@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { FileStack, Loader2 } from "lucide-react";
 import {
   AlertDialog,
@@ -26,6 +27,7 @@ import {
   claimTitanClaimLine,
   claimTitanConnectedLine,
   claimTitanImportLine,
+  claimTitanLinkLine,
   claimTitanNotesAdvice,
   claimTitanNotesLines,
   claimTitanReviewReason,
@@ -41,7 +43,7 @@ const LIST_LIMIT = 25;
 /**
  * Settings → Partners card: connect one ClaimTitan team (a ClaimTitan user's email and password; the password is sent
  * once and kept nowhere), see the connection, preview how ClaimTitan's open claims match this company's claims, link the
- * exact matches, link a needs-review claim to one of its candidates, turn check-update notes on or off (Phase B, shown
+ * exact matches (the preview also lists the claims already linked, each with a link to its ChecksOps claim), link a needs-review claim to one of its candidates, turn check-update notes on or off (Phase B, shown
  * only where the server reports notes), or disconnect. Any member of the company may use it.
  * Not shown where the server has no ClaimTitan configuration.
  */
@@ -250,6 +252,17 @@ export function ClaimTitanConnectionCard({ tenantId }: { tenantId: string }) {
                   ClaimTitan has more open claims than one preview reads. Import these, then preview again for the rest.
                 </p>
               )}
+              {group("Already linked", byCategory("linked"), (claim) => (
+                <p className="mt-1">
+                  {claimTitanLinkLine(claim)}
+                  {claim.claim_id && (
+                    <>
+                      {" · "}
+                      <Link to={`/claims/${claim.claim_id}`} className="underline underline-offset-2">Open the ChecksOps claim</Link>
+                    </>
+                  )}
+                </p>
+              ))}
               {group("Will be linked", byCategory("match"), () => null)}
               {group("Needs review", byCategory("needs_review"), (claim) => (
                 <div className="mt-1 space-y-1">
