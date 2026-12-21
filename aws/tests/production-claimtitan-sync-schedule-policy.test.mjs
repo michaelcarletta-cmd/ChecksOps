@@ -128,6 +128,11 @@ test('the runbook records the production create (run 50849573769), the refused f
     '9fd28689-704a-4dab-a175-e1371047716e', 'ChecksOpsProductionClaimTitanSyncScheduleDeploy',
     'Not verified in production: no note has been sent',
   ]) assert.ok(runbook.includes(evidence), evidence);
+  // The flag (step 6) is recorded: plan #2681, apply run 50856770238.
+  for (const evidence of ['- **Flag (step 6)**', '#2681', '50853652274', '50856476220', 'apply run\n  [50856770238]', '0b0c3023-a48c-476e-98d4-a61031428298']) {
+    assert.ok(runbook.includes(evidence), evidence);
+  }
+  assert.equal(runbook.includes('is not set on the\nprep Lambda'), false);
   assert.equal(runbook.includes('Nothing in this section is applied yet'), false);
 });
 
