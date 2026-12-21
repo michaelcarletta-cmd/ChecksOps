@@ -5040,8 +5040,8 @@ export const AUTHORIZED_SQL204_CLAIMTITAN_NOTE_OUTBOX = Object.freeze({
 // docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md with R1-R6 accepted ("Accept R1-R6 and merge"), then "Add SQL 205 first"). Two
 // read-only checksops-only SECURITY DEFINER functions the scheduled claimtitan-sync job calls, since RLS hides claims and
 // SQL 202's tables from it: the connections due for refresh, and one connection's links and candidate claims by claim
-// number. No predecessor (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live
-// (ops/production-sql-205-apply.md).
+// number. No predecessor (release-sql-specs.mjs). Staging apply authorized (wave 97) from staging read-live run
+// 50877575769: the two functions absent, equal to the derived pre-state (ops/production-sql-205-apply.md).
 export const AUTHORIZED_SQL205_CLAIMTITAN_REFRESH_READS = Object.freeze({
   key: 'sql205',
   filename: 'aws/workflows/sql/205_claimtitan_refresh_reads.sql',
@@ -5049,9 +5049,11 @@ export const AUTHORIZED_SQL205_CLAIMTITAN_REFRESH_READS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'db1ab058c5a82f64225b5c94f3317f2dddba4327',
   source_sha256: '6ba018edecbe0779141ad3bae945e24788c5c07783ed80295a1f6e27024d99b9',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-21: staging apply (wave 97) from staging read-live run 50877575769',
+  execute: true,
+  // Staging read-live run 50877575769 (main fb7b336f, executor deploy run 50876686573 after inspect run 50874023808):
+  // already_applied false, precondition_failures []. Equal to the derived pre-state (the two functions absent).
+  expected_live_definition_sha256: '3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f',
   // Code-derived: releaseIntendedHash('sql205', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: 'a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5',
   // The file creates and sets the ACL of these functions.
