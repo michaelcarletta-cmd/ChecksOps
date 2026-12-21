@@ -1,0 +1,104 @@
+# Production SQL 205 (ClaimTitan claim refresh reads)
+
+| key | file | what it does |
+|---|---|---|
+| `sql205` | `aws/workflows/sql/205_claimtitan_refresh_reads.sql` (sha256 `6ba018edecbe0779141ad3bae945e24788c5c07783ed80295a1f6e27024d99b9`, authored by `db1ab058c`) | Refuses without its prerequisites (`55000 sql205_prerequisite_missing`), or unless the applying login can read `claims`, `check_intake_items`, `claimtitan_connections` and `claimtitan_claim_links` past row security (`55000 sql205_definer_cannot_read`); then creates two read-only SECURITY DEFINER functions with EXECUTE for `checksops` only. |
+
+**Why.** Owner 2026-12-21: "Start claim refresh", the design `docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md` (PR 2683,
+"Accept R1-R6 and merge"), then "Add SQL 205 first". The claim refresh runs inside the scheduled `claimtitan-sync` job.
+That job runs as `checksops` with no app identity, and `checksops` is neither BYPASSRLS nor the owner of `claims`,
+`claimtitan_connections` or `claimtitan_claim_links`: their RLS policies (TO `authenticated`) hide every row from it. The
+Import button reads the same rows as a signed-in member; the job cannot. These two functions give the job exactly the
+rows it needs to link claims by claim number, and nothing else.
+
+**What it does.** Two functions (STABLE, SECURITY DEFINER, `search_path = public`, `row_security = off`, owned by the
+applying login; EXECUTE revoked from PUBLIC, `anon`, `authenticated` and `service_role`, granted to `checksops`):
+
+- `aws_claimtitan_refresh_connections(p_limit integer)` returns `TABLE(connection_id uuid, tenant_id uuid, team_id
+  bigint, refresh_cursor timestamptz, last_refresh_at timestamptz, catch_up boolean)`, LANGUAGE sql: up to `p_limit`
+  (clamped to 1-50; NULL is 10) connections with status `active`, never refreshed first, then the least recently
+  refreshed (then id). `catch_up` is true when the connection was never refreshed, or when its company has a claim with a
+  non-empty normalized claim number, created at or after `last_refresh_at` minus 10 minutes, that no link of the
+  connection holds (design §3 step 2, decision R3: a claim created by a check upload since the last refresh). The
+  company's claims are SQL 173's rule: `claims.org_id` is the tenant, or `org_id` is NULL and one of the tenant's
+  `check_intake_items` carries the claim.
+- `aws_claimtitan_refresh_candidates(p_connection_id uuid, p_numbers text[])` returns jsonb, plpgsql: for an active
+  connection `{"links": [{ct_claim_id, claim_id, match_method, stale}], "candidates": [{id, claim_number, normalized}]}`
+  (every link of the connection; the company's claims, by the same rule, whose normalized claim number is one of
+  `p_numbers`); NULL for a connection that does not exist or is not active. More than 500 numbers, or an entry NULL or
+  outside 1-100 characters, is `22023 claimtitan_invalid: numbers`. The normalization is `claimtitan.mjs`'s
+  `CLAIMTITAN_CANDIDATES_SQL`: lower case, spaces and dashes removed.
+- Idempotent: `CREATE OR REPLACE FUNCTION`; a REVOKE or GRANT already in place is a no-op; when both functions are in place
+  it notices `sql205_already_current`.
+
+**Not changed:** no existing table, column, constraint, index, policy, grant, trigger, function or row. Linking stays SQL
+202's `aws_claimtitan_claim_link_record`, the refresh outcome SQL 202's `aws_claimtitan_connection_refresh_result`. No
+token or credential is read or stored, and nothing is sent to ClaimTitan. The job code that calls these functions, its
+switch `AWS_CLAIMTITAN_REFRESH_ENABLED` and the field updates of slice 2 are later, separate changes, each after this pin
+is applied. No API, Lambda or SPA change is part of this pin.
+
+**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+
+## Order
+
+No predecessor in the release engine. The file needs SQL 202's `claimtitan_connections` and `claimtitan_claim_links`
+(applied in both environments on 2026-12-19), `claims` with `claim_number` and `created_at`, and `check_intake_items` as
+prerequisites, and refuses with `sql205_prerequisite_missing` without them.
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql205` in
+`release-sql-specs.mjs`). Intended `a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5`:
+
+```
+release sql205 v1
+function public.aws_claimtitan_refresh_connections(integer): lang=sql vol=s parallel=u secdef=true result=TABLE(connection_id uuid, tenant_id uuid, team_id bigint, refresh_cursor timestamp with time zone, last_refresh_at timestamp with time zone, catch_up boolean) config=row_security=off;search_path=public prosrc=39c97f6ba2231b9c18c911fd6b8b0560c9f89c2bea5c50a0008d7a75e9d11e3f acl=checksops EXECUTE;owner EXECUTE
+function public.aws_claimtitan_refresh_candidates(uuid, text[]): lang=plpgsql vol=s parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=bd382875e733cf618938edb31849bc5615ba1257cc81705cbe1e88255e6ce1bc acl=checksops EXECUTE;owner EXECUTE
+```
+
+**Expected pre-state (both environments).** Both functions absent:
+
+```
+release sql205 v1
+function public.aws_claimtitan_refresh_connections(integer): absent
+function public.aws_claimtitan_refresh_candidates(uuid, text[]): absent
+```
+
+That is `3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f` (`releaseStateHash('sql205', {})`). Each pin
+records its own environment's read; neither value is written into a pin before a run reads it. A pre-state other than
+this one is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present` (`claims`, `check_intake_items`, `claimtitan_connections`, `claimtitan_claim_links`, the columns
+the functions read, the role `checksops`); `definer_can_write_relations` on `claims`, `check_intake_items`,
+`claimtitan_connections` and `claimtitan_claim_links` (the functions read them past row security; the engine's check is
+the same ownership/BYPASSRLS test the file makes); `functions_owned_by_login`, `function_results_match` and
+`function_acl_replaceable` (each function absent, or owned by the login with the same result type and only the ACL
+entries the file sets or revokes).
+
+Post-conditions: the intended fingerprint; the new functions owned by the login; everything else in schema `public`
+unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 205 first (executor package refresh through the guarded staging executor
+   `deploy` mode, its own reviewed run). Then `read-live` for `sql205-claimtitan-refresh-reads`. Expected
+   `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, live
+   `3580d0c4…`. Otherwise stop. Record `LIVE_DEFINITION_SHA256` in the staging pin
+   (`expected_live_definition_sha256`, owner-approved `authorization`, `execute: true`) in a reviewed change, `apply`,
+   then `read-live` again.
+2. Production: with the owner's OK for that read, the read-only inspect on the runner
+   (`node scripts/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.mjs --inspect`); record
+   `production_inspect`, copy `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs
+   in `staging_acceptance`, set an owner-approved `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql205
+   --approval-scope sql205 … --phase apply` with the owner's words (authorization phrase `READ_CLAIMTITAN_REFRESH`).
+4. Record the apply and retire the pin (`execute: false`).
+5. Then slice 1 of the design: the refresh in the `claimtitan-sync` job behind `AWS_CLAIMTITAN_REFRESH_ENABLED`, each its
+   own PRs and runs with the owner's words.
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): drop the two functions. Nothing else depends
+on them until the job code that calls them is deployed.

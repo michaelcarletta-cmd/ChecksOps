@@ -1,0 +1,65 @@
+{
+  "id": "sql205-claimtitan-refresh-reads-production-apply",
+  "migration": "sql205",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/205_claimtitan_refresh_reads.sql",
+  "migration_id": "205_claimtitan_refresh_reads",
+  "staging_pin_commit": "db1ab058c5a82f64225b5c94f3317f2dddba4327",
+  "source_sha256": "6ba018edecbe0779141ad3bae945e24788c5c07783ed80295a1f6e27024d99b9",
+  "function_identities": [
+    "public.aws_claimtitan_refresh_connections(integer)",
+    "public.aws_claimtitan_refresh_candidates(uuid, text[])"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+  "authorization_phrase": "READ_CLAIMTITAN_REFRESH",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 205 creates two functions and replaces nothing (owner 2026-12-21: \"Start claim refresh\", the design docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md (PR 2683, \"Accept R1-R6 and merge\"), then \"Add SQL 205 first\"): the claimtitan-sync job runs as checksops with no app identity, and checksops is neither BYPASSRLS nor the owner of public.claims, public.claimtitan_connections or public.claimtitan_claim_links, so their RLS policies (TO authenticated) hide every row from it. Two SECURITY DEFINER functions, STABLE, search_path public, row_security off, read only, EXECUTE checksops and the owner (revoked from PUBLIC, anon, authenticated and service_role): aws_claimtitan_refresh_connections(integer) RETURNS TABLE(connection_id uuid, tenant_id uuid, team_id bigint, refresh_cursor timestamptz, last_refresh_at timestamptz, catch_up boolean), LANGUAGE sql: up to p_limit (clamped to 1-50, NULL 10) connections with status active, least recently refreshed first (never refreshed first, then id); catch_up is true when the connection was never refreshed or when its company (SQL 173's rule: claims.org_id is the tenant, or org_id is NULL and one of the tenant's check_intake_items carries the claim) has a claim with a non-empty normalized claim number (lower-cased, spaces and dashes removed), created at or after last_refresh_at minus 10 minutes, that no link of the connection holds (design §3 step 2, decision R3); aws_claimtitan_refresh_candidates(uuid, text[]) RETURNS jsonb, plpgsql: for an active connection {links: every link of the connection (ct_claim_id, claim_id, match_method, stale), candidates: the company's claims (SQL 173's rule) whose normalized claim number is one of p_numbers (id, claim_number, normalized)}, NULL for a connection that does not exist or is not active; p_numbers of more than 500 entries, or with an entry NULL or outside 1-100 characters, is 22023 claimtitan_invalid. The file refuses (55000) sql205_prerequisite_missing (claims, check_intake_items, SQL 202's claimtitan_connections and claimtitan_claim_links, the columns the functions read, role checksops) and sql205_definer_cannot_read (the applying login must own claims, check_intake_items, claimtitan_connections and claimtitan_claim_links without FORCE ROW LEVEL SECURITY, or be a superuser or BYPASSRLS; the engine's definer_can_write_relations). The applying login owns the new functions. No existing table, column, constraint, index, policy, grant, trigger, function or row changes. Expected pre-state in both environments: the two functions absent (release sql205 v1: 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, releaseStateHash('sql205', {})). Linking (SQL 202's aws_claimtitan_claim_link_record) and the refresh outcome (SQL 202's aws_claimtitan_connection_refresh_result) are unchanged; the job code that calls these functions, its switch AWS_CLAIMTITAN_REFRESH_ENABLED and the field updates of slice 2 are later, separate changes. No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql205-claimtitan-refresh-reads",
+    "one_shot_migration": "sql205",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-205-apply.md",
+    "tests": [
+      "aws/tests/release-sql205-executor.test.mjs",
+      "aws/tests/release-sql205-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql205-claimtitan-refresh-reads-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 205: sql205-claimtitan-refresh-reads-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql205-claimtitan-refresh-reads); production-sql-one-shot.mjs --migration sql205. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 205 yet. Expected: prerequisites_missing [], predecessors {} (none), claims, check_intake_items, claimtitan_connections and claimtitan_claim_links owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the two functions absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql205: 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+    "note": "aws_claimtitan_refresh_connections(integer) RETURNS TABLE(connection_id uuid, tenant_id uuid, team_id bigint, refresh_cursor timestamp with time zone, last_refresh_at timestamp with time zone, catch_up boolean), LANGUAGE sql, and aws_claimtitan_refresh_candidates(uuid, text[]) RETURNS jsonb, plpgsql; both STABLE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any table, column, constraint, policy, RLS setting, trigger, grant on an existing object or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql205', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 205 (choice sql205-claimtitan-refresh-reads) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql205-claimtitan-refresh-reads-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

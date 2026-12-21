@@ -1,7 +1,8 @@
 # ClaimTitan claim refresh: link claims by number, keep linked claims current (design)
 
-Status: **design, waiting for the owner's decisions R1–R6 (§8)**. Nothing here is built, applied or deployed. Each
-step in §9 is its own PR and its own approval. Owner 2026-12-21: "1 then 2" (production notes first, then claim
+Status: **R1–R6 accepted** (owner 2026-12-21: "Accept R1-R6 and merge", PR 2683). **Correction:** slice 1 needs a
+migration after all, SQL 205 (§4, §9), owner: "Add SQL 205 first". Its file and tooling are in review; nothing is applied
+or deployed. Each step in §9 is its own PR and its own approval. Owner 2026-12-21: "1 then 2" (production notes first, then claim
 refresh), with "A claim file won't be loaded into ChecksOps from claim titan until someone uploads a check, then the
 file will be created using the claim number. Hold off on mortgage company work. I do want the claim ledger in
 ChecksOps to update directly from the financials inputted into claim titan will they be possible?", then "Start claim
@@ -73,8 +74,24 @@ The rules the Import button already applies (`classifyClaimTitanClaims` in `aws/
 | no claim number, several matches, or the match is already linked | **needs review**: listed on the card; a member links it by hand |
 | no ChecksOps claim with that number | **in ClaimTitan only**: listed, nothing created |
 
-Auto-linking uses SQL 202's `aws_claimtitan_claim_link_record` exactly as Import does. **It needs no migration.**
-A link made by a member (`manual`) is never replaced by refresh.
+Auto-linking uses SQL 202's `aws_claimtitan_claim_link_record` exactly as Import does. A link made by a member
+(`manual`) is never replaced by refresh.
+
+**Correction (2026-12-21): the reads need a migration, SQL 205.** This note first said slice 1 needs none. But the
+`claimtitan-sync` job runs as `checksops` with no app identity, and `checksops` is neither BYPASSRLS nor the owner of
+`claims`, `claimtitan_connections` or `claimtitan_claim_links`: their RLS policies (TO `authenticated`) hide every row
+from it, so the job could not list the connections, their links or the company's claims. The Import button reads them as
+a signed-in member. `aws/workflows/sql/205_claimtitan_refresh_reads.sql` adds two read-only SECURITY DEFINER functions,
+EXECUTE for `checksops` only, and nothing else:
+
+- `aws_claimtitan_refresh_connections(p_limit)`: the active connections, never refreshed first, with `catch_up` true
+  when the connection was never refreshed or the company has an unlinked numbered claim created since 10 minutes
+  before its last refresh (step 2 of §3);
+- `aws_claimtitan_refresh_candidates(p_connection_id, p_numbers)`: that connection's links and the company's claims
+  whose normalized claim number is one of `p_numbers` (at most 500), the Import button's ownership rule and
+  normalization.
+
+Writing the link and the refresh outcome stay SQL 202's functions, which `checksops` can already call.
 
 ## 5. Field updates (needs a migration)
 
@@ -131,8 +148,8 @@ Decisions (recommended first):
 - **R4. The field list in §5** (no email, phone or claim amount). Alternative: add policyholder email and phone.
 - **R5. `claim_amount` is not updated from ClaimTitan's `estimated_loss`.** Alternative: update it (D3's original
   mapping).
-- **R6. Ship in two slices:** auto-linking first (no migration), field updates second (migration). Alternative: one
-  release after the migration.
+- **R6. Ship in two slices:** auto-linking first, field updates second (migration). Alternative: one release after the
+  migration. (Slice 1 turned out to need its own read-only migration, SQL 205; see §4.)
 
 Questions for ClaimTitan:
 
@@ -145,10 +162,12 @@ Questions for ClaimTitan:
 
 ## 9. Delivery plan (one PR, one approval each)
 
-Slice 1, auto-linking (no migration):
+Slice 1, auto-linking:
 
-1. **This design** (docs only).
-2. **API:** the refresh step in the `claimtitan-sync` job behind `AWS_CLAIMTITAN_REFRESH_ENABLED` (off), matching
+1. **This design** (docs only), merged as PR 2683 with R1–R6 accepted.
+1a. **SQL 205** (the job's reads, §4): the file and its guarded tooling, then staging read-live and apply, production
+   inspect, pin, apply with the owner's words, and the record, through `/guarded-step` (`ops/production-sql-205-apply.md`).
+2. **API** (after SQL 205 is applied in that environment): the refresh step in the `claimtitan-sync` job behind `AWS_CLAIMTITAN_REFRESH_ENABLED` (off), matching
    through the existing functions, the 20-request budget, 429 and 401 handling, and the card's last-refresh line.
    Mocked ClaimTitan in tests.
 3. **Staging:** API rebuild through the guarded path, the flag on, and a test: upload a check whose claim number is
@@ -157,7 +176,7 @@ Slice 1, auto-linking (no migration):
 
 Slice 2, field updates:
 
-5. **Migration** (next free SQL number): the field-update function with its audit rows; staging, then production,
+5. **Migration** (the next free SQL number after 205): the field-update function with its audit rows; staging, then production,
    through `/guarded-step`.
 6. **API** for §5, then staging and production as in steps 3–4.
 
