@@ -5055,7 +5055,11 @@ test('the staging history keeps the thirty-fourth section (inspect 50352441705, 
   assert.equal(staging.inspect.live_code_sha256, thirtyThird.applied.code_sha256_after);
   assert.equal(staging.inspect.live_revision_id, '6c722574-c875-4744-8721-1cbe317bdae9');
   assert.notEqual(staging.inspect.live_revision_id, thirtyThird.applied.revision_id_after);
-  const config = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.staging.applied;
+  // (Found by its apply run id: the ClaimTitan sync flag plan, inspect 50794042494, moved it into the config plan's history[12].)
+  const configSection = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.staging;
+  const configs = [...configSection.history, configSection].filter((entry) => entry.applied?.run_id === '50208335072');
+  assert.equal(configs.length, 1);
+  const config = configs[0].applied;
   assert.equal(config.run_id, '50208335072');
   assert.equal(config.revision_id_before, thirtyThird.applied.revision_id_after);
   assert.equal(config.revision_id_after, staging.inspect.live_revision_id);
