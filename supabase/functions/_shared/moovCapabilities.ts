@@ -47,10 +47,10 @@ export function capabilityFlags(
   caps: Array<{ capability: string; status: string }> | null | undefined,
 ) {
   return {
-    can_receive_payments: capabilityEnabled(caps, "transfers") || capabilityEnabled(caps, "collect-funds"),
-    can_send_payments: capabilityEnabled(caps, "transfers") || capabilityEnabled(caps, "send-funds"),
-    can_ach_debit: capabilityEnabled(caps, "collect-funds"),
-    can_ach_credit: capabilityEnabled(caps, "send-funds"),
+    can_receive_payments: capabilityEnabled(caps, "transfers") || capabilityEnabled(caps, "collect-funds.ach"),
+    can_send_payments: capabilityEnabled(caps, "transfers") || capabilityEnabled(caps, "send-funds.ach"),
+    can_ach_debit: capabilityEnabled(caps, "collect-funds.ach"),
+    can_ach_credit: capabilityEnabled(caps, "send-funds.ach"),
     restricted: (caps ?? []).some((c) => c.status === "disconnected"),
     disabled: (caps ?? []).length > 0 && (caps ?? []).every((c) => c.status !== "enabled"),
   };
