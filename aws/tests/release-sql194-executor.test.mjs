@@ -196,22 +196,23 @@ test('pin: SQL 194 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.predecessors, ['sql193']);
   assert.deepEqual(spec.supersedes, ['sql193']);
   for (const absent of ['runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
-  // Only SQL 194 supersedes SQL 193; nothing supersedes, refuses after or depends on SQL 194.
-  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql193')), [KEY]);
+  // Only SQL 194 and SQL 206 (fewer reminders, owner 2026-12-21) supersede SQL 193; only SQL 206 supersedes and follows
+  // SQL 194; nothing refuses after it.
+  assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes('sql193')), [KEY, 'sql206']);
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), []);
-  // No release migration but SQL 193 defines the claim; none defines the messages function.
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql206']);
+  // No release migration but SQL 193 and SQL 206 defines the claim; none defines the messages function.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
-    assert.ok(!touched.includes(CLAIM) || key === 'sql193', `${key} ${CLAIM}`);
+    assert.ok(!touched.includes(CLAIM) || ['sql193', 'sql206'].includes(key), `${key} ${CLAIM}`);
     assert.ok(!touched.includes(MESSAGES), `${key} ${MESSAGES}`);
   }
-  // Under aws/ and supabase/migrations only SQL 193 and this file define the reminder functions.
+  // Under aws/ and supabase/migrations only SQL 193, this file and SQL 206 define the reminder functions.
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const definers = sqlFiles.filter((file) => /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.aws_endorsement_remind/i.test(fs.readFileSync(path.join(ROOT, file), 'utf8')));
-  assert.deepEqual(definers, [PINS.sql193.filename, pin.filename]);
+  assert.deepEqual(definers, [PINS.sql193.filename, pin.filename, PINS.sql206.filename]);
   // No release migration but this one adds or grants the new columns.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];

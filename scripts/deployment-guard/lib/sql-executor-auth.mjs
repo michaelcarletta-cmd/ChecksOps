@@ -5063,6 +5063,37 @@ export const AUTHORIZED_SQL205_CLAIMTITAN_REFRESH_READS = Object.freeze({
   ]),
 });
 
+// Fewer endorsement reminders staging pin: SQL 206 (owner 2026-12-21: "send fewer reminders", to an offer of days 1, 3, 7
+// and 14). SQL 194's aws_endorsement_reminders_claim(timestamptz, integer) and SQL 193's
+// aws_endorsement_reminder_finish(uuid, boolean, text) replaced in place (same signature, result, attributes and grant):
+// waits of 1, 2, 4 and 7 days between emails, no automatic reminder after 5 emails, escalation_needed after the 5th.
+// Predecessors and supersedes SQL 194 and SQL 193 (release-sql-specs.mjs). Pending until a reviewed pin change records a
+// staging read-live (ops/production-sql-206-apply.md).
+export const AUTHORIZED_SQL206_ENDORSEMENT_FEWER_REMINDERS = Object.freeze({
+  key: 'sql206',
+  filename: 'aws/workflows/sql/206_endorsement_fewer_reminders.sql',
+  migration_id: '206_endorsement_fewer_reminders',
+  // The commit that last authored the file bytes.
+  commit: '3ea8dc8035042db6325bf7afe53ba9e79350cca3',
+  source_sha256: '962e2c66b829d6da2a1dec965216548782d525fab981526c96681d4fdd030892',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql206', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'c51739581e5b5af804adda1a94b6fedaca626257bc0d67499457cfc5d32271b4',
+  // Code-derived: releaseSupersededIntendedHash(<key>, its bytes, 'sql206', these bytes): SQL 194's and SQL 193's intended
+  // states with the functions these bytes replace as these bytes render them; re-derived by the tests.
+  superseded_intended_sha256: Object.freeze({
+    sql194: 'a374a519935283b91548854c054806caeeefcf06436ac495803eaa60b51d4e96',
+    sql193: '31036854e4346998fcf5f90ca574b77232a0ef7977adb4a882728755660d8924',
+  }),
+  // The two functions the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_endorsement_reminders_claim(timestamp with time zone, integer)',
+    'public.aws_endorsement_reminder_finish(uuid, boolean, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -5176,6 +5207,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql203: AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT,
   sql204: AUTHORIZED_SQL204_CLAIMTITAN_NOTE_OUTBOX,
   sql205: AUTHORIZED_SQL205_CLAIMTITAN_REFRESH_READS,
+  sql206: AUTHORIZED_SQL206_ENDORSEMENT_FEWER_REMINDERS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5192,7 +5224,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
