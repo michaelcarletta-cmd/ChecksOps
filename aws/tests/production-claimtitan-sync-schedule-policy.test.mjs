@@ -110,5 +110,6 @@ test('the runbook and the READMEs document the one-time IAM step and the guarded
 
 test('the production create names the staging create run as its staging acceptance', () => {
   const runbook = read('ops/claimtitan-sync-schedule.md');
-  assert.ok(runbook.includes('https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50721329799'));
+  // The runbook names the run as an inline code span (`...`), the form the create step copies.
+  assert.match(runbook, /`https:\/\/github\.com\/michaelcarletta-cmd\/ChecksOps\/actions\/runs\/50721329799`/);
 });
