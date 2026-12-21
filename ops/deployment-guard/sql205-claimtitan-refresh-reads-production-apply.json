@@ -1,8 +1,8 @@
 {
   "id": "sql205-claimtitan-refresh-reads-production-apply",
   "migration": "sql205",
-  "authorization": "pending",
-  "execute": false,
+  "authorization": "Owner approved 2026-12-21 (the owner's words: \"Run production inspect\" (then \"Signed in run inspect\" and \"Retry inspect\" once the AWS connector worked) and \"Open production pin PR\", approving the read-only production inspect and this pin change, not the run-time words for a production apply run): production apply of SQL 205 after the staging apply below (production 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f -> a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5; two new read-only checksops-only SECURITY DEFINER functions, nothing existing changed, no row written); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id. No API, Lambda or SPA change is part of this pin; the claimtitan-sync job that calls these functions (slice 1, behind AWS_CLAIMTITAN_REFRESH_ENABLED) is a later, separate change.",
+  "execute": true,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -14,7 +14,7 @@
     "public.aws_claimtitan_refresh_connections(integer)",
     "public.aws_claimtitan_refresh_candidates(uuid, text[])"
   ],
-  "expected_live_definition_sha256": null,
+  "expected_live_definition_sha256": "3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f",
   "intended_replacement_sha256": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
   "authorization_phrase": "READ_CLAIMTITAN_REFRESH",
   "predecessors": [],
@@ -42,24 +42,24 @@
     "note": "Guarded tooling for SQL 205: sql205-claimtitan-refresh-reads-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql205-claimtitan-refresh-reads); production-sql-one-shot.mjs --migration sql205. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
   },
   "production_inspect": {
-    "status": "pending",
-    "date": null,
-    "ssm_command_id": null,
-    "source_commit": null,
+    "status": "recorded",
+    "date": "2026-12-21",
+    "ssm_command_id": "85e03acb-d1b1-45e2-88c9-b0377a6752a9",
+    "source_commit": "0105d9ebf64bfab8115539e20fcd13681a3899f5",
     "read_only": true,
     "connected_as": "checksops_admin",
-    "live_definition_sha256": null,
-    "apply_preconditions_met": null,
-    "precondition_failures": null,
-    "note": "Pending: no release-engine production inspect has been run for SQL 205 yet. Expected: prerequisites_missing [], predecessors {} (none), claims, check_intake_items, claimtitan_connections and claimtitan_claim_links owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the two functions absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql205: 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+    "live_definition_sha256": "3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-21 (SSM command 85e03acb-d1b1-45e2-88c9-b0377a6752a9, AWS-RunShellScript, node scripts/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.mjs --inspect, under the owner's \"Run production inspect\" (then \"Signed in run inspect\" and \"Retry inspect\" once the AWS connector worked), on the SQL53 runner i-0c35557c4e5385406 (read as stopped before the command; started from stopped for it, SSM Online by 20:17:04Z; the command ran 20:17:29.535Z-20:17:34.535Z, Success; the runner was stopped again afterwards and read as stopped at 20:18:07Z) from main 0105d9eb (tarball sha256 43c43daeeca62be211b7ea5d173695d1c7bd936f55ea624d4c0f5c1dc82d6093, checked by sha256sum -c on the runner, SOURCE_COMMIT matched, staged by transfer run 50888410690); exit 0, output sha256 aa27cee2db80a55cdda47b51344b35ddce4f1543e6da02650f5fde706f1e610d): ok true, read_only true, source_ok true, connected as checksops_admin (current_user, session_user and admin_login), pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors {}, predecessors_applied true, successors_applied [], precondition_failures []; the two functions absent (acl []), definer_writes ok for claims, check_intake_items, claimtitan_connections and claimtitan_claim_links; counts null (SQL 205 declares none). live_definition_sha256 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f (not the intended a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5: already_applied false, live_matches_expected false), the derived absent pre-state the earlier note below names (releaseStateHash('sql205', {})), and the same catalog pre-state staging read before its apply (read-live runs 50877575769 and 50885122139 and the apply run's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). The one-shot's --phase inspect reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 193 to SQL 204. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 205 yet. Expected: prerequisites_missing [], predecessors {} (none), claims, check_intake_items, claimtitan_connections and claimtitan_claim_links owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the two functions absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql205: 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
   },
   "intended_post_state": {
     "fingerprint": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
     "note": "aws_claimtitan_refresh_connections(integer) RETURNS TABLE(connection_id uuid, tenant_id uuid, team_id bigint, refresh_cursor timestamp with time zone, last_refresh_at timestamp with time zone, catch_up boolean), LANGUAGE sql, and aws_claimtitan_refresh_candidates(uuid, text[]) RETURNS jsonb, plpgsql; both STABLE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any table, column, constraint, policy, RLS setting, trigger, grant on an existing object or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql205', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5."
   },
   "staging_acceptance": {
-    "ok": false,
-    "reference": null,
-    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 205 (choice sql205-claimtitan-refresh-reads) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql205-claimtitan-refresh-reads-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50885773000",
+    "basis": "Guarded staging SQL executor apply of sql205-claimtitan-refresh-reads, run 50885773000 (2026-12-21, main 1d72606b, wave 97, staging pin PR #2687 merged to main as 1d72606b998c94eb63102aca5d65d39f76d5fcdd; pin commit 0f71eb6f), with expected_live_definition_sha256 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, on the executor deployed by run 50884478430 at main 1d72606b (CodeSha256 olQYUsg6uILcPym7S32IJT4K1O+iTIN5CsfhntyyC6s= before, 2v8+1xKHgv8UfCg3cMhwPvUlz9uLyp0RAS4VYXpyW7A= after), from the staging pre-state read by read-live run 50877575769 (2026-12-21, main fb7b336f) and again by read-live run 50885122139 (main 1d72606b): 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, already_applied false, precondition_failures []: result applied, before 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, after a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5 == intended (the two functions intended). Read-live run 50887475280 (2026-12-21, main 0105d9eb; read-live run 50886575477 at main 1d72606b was refused before reading because main had moved) then reported already_applied true, precondition_failures [], LIVE_DEFINITION_SHA256 a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5. Staging's catalog pre-state is production's (the two functions absent; 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f in both), so production's catalog transition is the one staging made; the apply writes no row. The behavior (the connections due with catch_up, a connection's links and candidates by normalized claim number, the refusals) is covered on PostgreSQL 16 by aws/tests/sql205-claimtitan-refresh-reads-pg.test.mjs."
   }
 }
