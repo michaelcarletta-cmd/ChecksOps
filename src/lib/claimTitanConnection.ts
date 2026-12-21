@@ -74,6 +74,9 @@ export type ClaimTitanClaim = {
   reason: string | null;
   claim_id: string | null;
   candidates: ClaimTitanCandidate[];
+  /** Linked claims only: how the link was made (matched_claim_number, manual or created) and whether it is stale. */
+  match_method: string | null;
+  stale: boolean;
 };
 
 export type ClaimTitanSummary = { linked: number; match: number; needs_review: number; new: number };
@@ -298,12 +301,23 @@ export const claimTitanClaimsFrom = (value: unknown): ClaimTitanClaim[] => (Arra
       reason: str(c.reason),
       claim_id: str(c.claim_id),
       candidates: candidatesFrom(c.candidates),
+      match_method: str(c.match_method),
+      stale: c.stale === true,
     }))
   : []);
 
 const summaryFrom = (value: unknown): ClaimTitanSummary => {
   const s = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   return { linked: count(s.linked), match: count(s.match), needs_review: count(s.needs_review), new: count(s.new) };
+};
+
+/** How a linked claim was linked, in words: "Matched by claim number", "Linked by hand" or "Created from ClaimTitan". */
+export const claimTitanLinkLine = (claim: Pick<ClaimTitanClaim, "ct_claim_id" | "match_method" | "stale">) => {
+  const how = claim.match_method === "matched_claim_number" ? "Matched by claim number"
+    : claim.match_method === "manual" ? "Linked by hand"
+      : claim.match_method === "created" ? "Created from ClaimTitan"
+        : "Linked";
+  return `ClaimTitan claim ${claim.ct_claim_id} · ${how}${claim.stale ? " · no longer found in ClaimTitan" : ""}`;
 };
 
 export const claimTitanPreviewFrom = (reply: ClaimTitanReply | null): ClaimTitanPreview => ({
