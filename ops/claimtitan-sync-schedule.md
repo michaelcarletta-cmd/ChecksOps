@@ -1,4 +1,4 @@
-# ClaimTitan sync schedule (staging)
+# ClaimTitan sync schedule (staging and production)
 
 Every 5 minutes (design decision B4, `docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md`), EventBridge
 Scheduler invokes `checksops-staging-api` directly with job `claimtitan-sync`
@@ -29,8 +29,8 @@ which an HTTP request cannot produce. The event carries no actor and no limit. T
 is read by the job from Secrets Manager per connection and is never in the event, the template, a
 log or a result.
 
-This runbook covers staging only. Production gets its own template, writer, policy and phrases in a
-later PR, after the staging test with ClaimTitan.
+The steps below are staging. Production has its own template, writer, policy and phrases: see
+**Production** at the end.
 
 ## Order (each step is its own owner approval)
 
@@ -157,3 +157,108 @@ ClaimTitan's test team. What each scheduled run answered was not read (`index.mj
 result to the scheduler and does not log it), and the invocation counts above do not single out
 this schedule's calls from the others'; the schedule's own read-back and the error count are the
 evidence.
+
+## Production
+
+The same job in production: EventBridge Scheduler invokes `checksops-production-prep-api` directly
+with the same event, every 5 minutes. Definition: `aws/production/claimtitan-sync-schedule.yaml`
+(stack `checksops-production-claimtitan-sync-schedule`: one IAM role,
+`checksops-production-claimtitan-sync-schedule`, that may only call `lambda:InvokeFunction` on the
+prep Lambda, and one `AWS::Scheduler::Schedule`, `checksops-production-claimtitan-sync`,
+`rate(5 minutes)` (the only allowed value), no retry, events older than 60 seconds dropped). It
+differs from the staging template only in those names, the target function and the role policy
+name (`invoke-prep-api-only`). Workflow:
+`.github/workflows/guarded-production-claimtitan-sync-schedule.yml`; preflight
+`scripts/deployment-guard/github-production-claimtitan-sync-schedule.mjs`; writer
+`scripts/deployment-guard/production-claimtitan-sync-schedule.mjs` (the staging writer plus the
+production gate: the exact phrase and a staging acceptance reference). Each step is its own owner
+approval.
+
+1. Done before this schedule: SQL 204 is applied in production (record PR 2657); the
+   `claimtitan-sync` job and its route are live in production (twenty-sixth production rebuild,
+   apply run 50710323132, plan #2666, record #2667). `AWS_CLAIMTITAN_SYNC_ENABLED` is not set on
+   the prep Lambda (no production section of `ops/deployment-guard/lambda-config-plan.json` sets it), so a run answers disabled and claims nothing until step 6. Until a schedule
+   invokes `claimtitan-sync`, no note is sent in production.
+2. **One-time IAM prerequisite (owner-approved, manual).** The deploy role
+   `ChecksOpsGitHubProductionLambdaOverlay` has no CloudFormation, IAM or Scheduler rights for this
+   stack. Its inline policies are already at the 10,240-character limit (the endorsement reminder
+   and Check Alt schedules met it), so the owner creates
+   `aws/production-lambda-overlay/policies/claimtitan-sync-schedule-policy.json` once as the
+   customer-managed policy `ChecksOpsProductionClaimTitanSyncScheduleDeploy` and attaches it to the
+   role (no existing policy changes):
+
+   ```bash
+   aws iam create-policy \
+     --policy-name ChecksOpsProductionClaimTitanSyncScheduleDeploy \
+     --policy-document file://aws/production-lambda-overlay/policies/claimtitan-sync-schedule-policy.json
+   ```
+
+   ```bash
+   aws iam attach-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionClaimTitanSyncScheduleDeploy
+   ```
+
+   (If the role has room after all, the same document attached inline as
+   `ClaimTitanSyncScheduleDeploy` with `put-role-policy` grants the same.) Each statement is scoped
+   to this stack (`stack/checksops-production-claimtitan-sync-schedule/*`), this IAM role
+   (`role/checksops-production-claimtitan-sync-schedule`; PassRole only to
+   `scheduler.amazonaws.com`) or this schedule
+   (`schedule/default/checksops-production-claimtitan-sync`). There is no delete right. A role may
+   hold at most 10 managed policies by default; if `attach-role-policy` answers `LimitExceeded`,
+   stop and report it. Until it is attached, inspect fails with `AccessDenied` and nothing changes.
+   After the create, the create-only statements (`CreateExactClaimTitanSyncScheduleStack`,
+   `CreateExactClaimTitanSyncScheduleRole`) can be removed again; pause and resume need only the
+   inspect, update, PassRole and schedule statements. Rollback:
+
+   ```bash
+   aws iam detach-role-policy \
+     --role-name ChecksOpsGitHubProductionLambdaOverlay \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionClaimTitanSyncScheduleDeploy
+   ```
+
+   ```bash
+   aws iam delete-policy \
+     --policy-arn arn:aws:iam::806168576068:policy/ChecksOpsProductionClaimTitanSyncScheduleDeploy
+   ```
+3. **Inspect** through `.github/workflows/guarded-production-claimtitan-sync-schedule.yml`
+   (`mode: inspect`, production environment). It checks the template bytes against the pinned
+   sha256 in `scripts/deployment-guard/production-claimtitan-sync-schedule.mjs` and reads the
+   stack, the IAM role, the schedule and the prep Lambda. `ABSENT` means create may proceed. The
+   run summary shows the snapshot SHA-256.
+4. **Create** (`mode: create`) with `approved_commit` = main, `expected_snapshot_sha256` from the
+   inspect, `staging_acceptance_reference` = the staging create run
+   (`https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50721329799`) or the PR that
+   records the staging test, and `approval_phrase` exactly the owner's words for this run:
+
+   `CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION`
+
+   The preflight takes the `production-claimtitan-sync-schedule` lease and issues a KMS-signed
+   receipt whose preflight fingerprint is the whole snapshot and whose owned components carry the
+   pinned template sha256. The writer is the only thing that writes, behind the production gate: it
+   re-reads before and immediately before the write, then sends one `CreateStack` with exactly the
+   pinned template bytes, `CAPABILITY_NAMED_IAM`, no parameters (`ENABLED`, `rate(5 minutes)`) and
+   `OnFailure=DO_NOTHING`. It waits for `CREATE_COMPLETE`. On any other end state it prints the
+   failed stack events and stops: no retry, no delete. A failed create is reported to the owner,
+   and cleaning it up is a separate approved step.
+5. **Verify** (same run): the stack is `CREATE_COMPLETE` from the pinned template, the schedule
+   exists, `ENABLED`, `rate(5 minutes)`, its target is exactly `checksops-production-prep-api`, its
+   role is `checksops-production-claimtitan-sync-schedule` (trust: scheduler only, this account;
+   policy: invoke the prep Lambda only), its input is exactly the claimtitan-sync event, and the
+   prep Lambda did not move. The prep Lambda serves all production traffic, so its invocation
+   count does not single out this job. Then the **record PR**: the create run id, the snapshot
+   before and after, and what verify read.
+6. **Flag**: `AWS_CLAIMTITAN_SYNC_ENABLED=true` on `checksops-production-prep-api`, through the
+   guarded production configuration change (`ops/lambda-configuration-change.md`), its own plan PR
+   and the owner's words `APPLY API CONFIGURATION TO PRODUCTION`, then its record PR. Only then are
+   notes sent, and only for companies that turned notes on in their ClaimTitan card.
+
+To pause the job, run the same workflow with `mode: set-state`, `schedule_state: DISABLED` and the
+owner's words `PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION`; to resume, `schedule_state: ENABLED`
+and `RESUME CLAIMTITAN SYNC SCHEDULE IN PRODUCTION` (each after a fresh inspect, with its snapshot
+SHA-256 and a staging acceptance reference). Turning `AWS_CLAIMTITAN_SYNC_ENABLED` off (a
+configuration plan) also stops sending at once. The workflow cannot delete the stack. Each of these
+is a production change and needs the owner's approval of that run.
+
+Nothing in this section is applied yet: the deploy-role policy is not attached, and the production
+stack, role and schedule do not exist.

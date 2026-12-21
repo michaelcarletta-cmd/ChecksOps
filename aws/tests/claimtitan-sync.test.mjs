@@ -324,3 +324,10 @@ test('the staging schedule (aws/staging/claimtitan-sync-schedule.yaml) sends an 
   assert.deepEqual(event, { checksops_scheduler: 'eventbridge-scheduler', job: CLAIMTITAN_SYNC_JOB, rawPath: '/scheduled/claimtitan-sync' });
   assert.equal(CLAIMTITAN_SYNC_JOB, 'claimtitan-sync');
 });
+
+test('the production schedule (aws/production/claimtitan-sync-schedule.yaml) sends the same event as staging', () => {
+  const input = (rel) => JSON.parse(read(rel).match(/^\s+Input: '(\{.*\})'$/m)[1]);
+  const event = input('aws/production/claimtitan-sync-schedule.yaml');
+  assert.equal(isClaimTitanSyncInvocation(event), true);
+  assert.deepEqual(event, input('aws/staging/claimtitan-sync-schedule.yaml'));
+});

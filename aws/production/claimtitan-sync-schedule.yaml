@@ -1,0 +1,79 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  ClaimTitan note sender for production (stack
+  checksops-production-claimtitan-sync-schedule). Every 5 minutes EventBridge
+  Scheduler invokes checksops-production-prep-api directly with the job
+  claimtitan-sync (aws/functions/api/claimtitan-sync.mjs): it claims the
+  due rows of public.claimtitan_note_outbox (SQL 204) and posts each one
+  as a note on its linked ClaimTitan claim with the company's ClaimTitan
+  connection. It moves no money and writes nothing but the delivery state
+  of those notes (and, on a 401 or 404, the connection's or link's state).
+  The job does nothing unless AWS_CLAIMTITAN_SYNC_ENABLED is "true" on the
+  function, and sends nothing for a company that has not turned notes on.
+  The invoke is IAM-authorized (this stack's role may only call
+  lambda:InvokeFunction on that one function); there is no shared secret.
+  Creating this stack is a production deploy step, run only through
+  guarded-production-claimtitan-sync-schedule.yml
+  (ops/claimtitan-sync-schedule.md).
+  State DISABLED pauses the job without deleting it.
+
+Parameters:
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues:
+      - ENABLED
+      - DISABLED
+  ScheduleExpression:
+    Type: String
+    Default: rate(5 minutes)
+    AllowedValues:
+      - rate(5 minutes)
+
+Resources:
+  ClaimTitanSyncScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: checksops-production-claimtitan-sync-schedule
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-prep-api-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+
+  ClaimTitanSyncSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: checksops-production-claimtitan-sync
+      Description: ClaimTitan note sender (claimtitan-sync). Note delivery state only; no money.
+      ScheduleExpression: !Ref ScheduleExpression
+      ScheduleExpressionTimezone: UTC
+      State: !Ref ScheduleState
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:checksops-production-prep-api
+        RoleArn: !GetAtt ClaimTitanSyncScheduleRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+        Input: '{"checksops_scheduler":"eventbridge-scheduler","job":"claimtitan-sync","rawPath":"/scheduled/claimtitan-sync"}'
+
+Outputs:
+  ScheduleName:
+    Value: !Ref ClaimTitanSyncSchedule
+  ScheduleRoleArn:
+    Value: !GetAtt ClaimTitanSyncScheduleRole.Arn
