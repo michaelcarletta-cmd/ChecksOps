@@ -101,11 +101,32 @@ const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning 
 // scheduledBudgetMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan moved on
 // from. rebuild26RecordPre, validatorSql204Main and validatorSql204MainStandsIn apply it first, so every older read-back goes
 // through it.
+// Production record (2026-12-21): guarded overlay run 50815385778 (VERIFIED) put the Check Alt scheduled time-budget bytes live;
+// the checkalt-status-reconcile.mjs REPLACE row now expects them and names the applied record. Its own test is at the end. It is
+// the newest layer: scheduledBudgetRecordPre restates the row as planned (its previous manifest, expecting that manifest's live
+// bytes) and the notes without the record sentence; scheduledBudgetPre applies it first, so every older read-back goes through it.
+const SCHEDULED_BUDGET_APPLIED_REL = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json';
+const SCHEDULED_BUDGET_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, SCHEDULED_BUDGET_APPLIED_REL), 'utf8'));
+const SCHEDULED_BUDGET_RECORD_NOTE = ' Production record (2026-12-21): Check Alt scheduled job time budget applied';
+const scheduledBudgetRecordPre = (plan) => {
+  for (const [name, entry] of Object.entries(SCHEDULED_BUDGET_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== SCHEDULED_BUDGET_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(SCHEDULED_BUDGET_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_SCHEDULED_BUDGET_RECORD = scheduledBudgetRecordPre(structuredClone(PLAN));
 const SCHEDULED_BUDGET_REL = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-manifest-2026-12-21.json';
 const SCHEDULED_BUDGET = JSON.parse(fs.readFileSync(path.join(ROOT, SCHEDULED_BUDGET_REL), 'utf8'));
 const SCHEDULED_BUDGET_NOTE = ' Check Alt scheduled job time budget (2026-12-21, planning only)';
 const scheduledBudgetMain = (member) => SCHEDULED_BUDGET.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
 const scheduledBudgetPre = (plan) => {
+  // (The production record, which came later, is read back first.)
+  scheduledBudgetRecordPre(plan);
   for (const [name, entry] of Object.entries(SCHEDULED_BUDGET.members)) {
     if (plan.members[name]?.manifest !== SCHEDULED_BUDGET_REL) continue;
     const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -19788,6 +19809,8 @@ test('Check Alt scheduled job time budget (2026-12-21, planning only): status-re
   const RECONCILE = 'providers/production/checkalt-status-reconcile.mjs';
   const POLL = 'providers/production/checkalt-poll.mjs';
   const manifest = SCHEDULED_BUDGET;
+  // (Read before the production record, which came later and moved the row on to the applied record: its own test is next.)
+  const NOW = PLAN_PRE_SCHEDULED_BUDGET_RECORD;
   assert.equal(manifest.workstream_id, 'production-checkalt-scheduled-time-budget');
   assert.equal(manifest.deploy_authorized, false);
   assert.match(manifest.authorization, /^Pending owner review \(2026-12-21\)\. Planning only/);
@@ -19804,7 +19827,7 @@ test('Check Alt scheduled job time budget (2026-12-21, planning only): status-re
   assert.equal(entry.live_sha256, applied.live_sha256);
   assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${RECONCILE}`));
   assert.notEqual(entry.accepted_sha256, entry.live_sha256);
-  assert.deepEqual(PLAN.members[RECONCILE], {
+  assert.deepEqual(NOW.members[RECONCILE], {
     operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: SCHEDULED_BUDGET_REL,
   });
   // The read-back restores the applied row exactly.
@@ -19813,12 +19836,12 @@ test('Check Alt scheduled job time budget (2026-12-21, planning only): status-re
   });
   const evidence = `${RECONCILE} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`;
   assert.ok(manifest.notes.includes(evidence), evidence);
-  assert.ok(PLAN.notes.includes(evidence), evidence);
-  assert.ok(PLAN.notes.includes(`Manifest ${SCHEDULED_BUDGET_REL}. No owner approval exists for any overlay or rebuild run of this member. Nothing deployed.`));
+  assert.ok(NOW.notes.includes(evidence), evidence);
+  assert.ok(NOW.notes.endsWith(`Manifest ${SCHEDULED_BUDGET_REL}. No owner approval exists for any overlay or rebuild run of this member. Nothing deployed.`));
   // No SQL and no order change.
-  assert.deepEqual(PLAN.order, PLAN_PRE_SCHEDULED_BUDGET.order);
-  assert.deepEqual(PLAN.sql_prerequisites, PLAN_PRE_SCHEDULED_BUDGET.sql_prerequisites);
-  assert.equal(resolvePlannedMember(RECONCILE, { root: ROOT, plan: PLAN }).ok, true);
+  assert.deepEqual(NOW.order, PLAN_PRE_SCHEDULED_BUDGET.order);
+  assert.deepEqual(NOW.sql_prerequisites, PLAN_PRE_SCHEDULED_BUDGET.sql_prerequisites);
+  assert.equal(resolvePlannedMember(RECONCILE, { root: ROOT, plan: NOW }).ok, true);
   assert.equal(approvalPhrase(RECONCILE), `DEPLOY ${RECONCILE} TO PRODUCTION`);
   // The new imports are exports live poll and sandbox-credentials already have: nothing else must go first.
   const pollSource = fs.readFileSync(path.join(API, POLL), 'utf8');
@@ -19826,9 +19849,52 @@ test('Check Alt scheduled job time budget (2026-12-21, planning only): status-re
   assert.match(fs.readFileSync(path.join(API, 'sandbox-credentials.mjs'), 'utf8'), /export const isProviderNetworkError\b/);
   // Inspect: READY on the recorded live bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: RECONCILE };
-  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(RECONCILE, { sha256: entry.live_sha256 }) });
+  const ready = await run(inspect, { root: ROOT, plan: NOW, inspectLive: liveFor(RECONCILE, { sha256: entry.live_sha256, plan: NOW }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(RECONCILE, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
-  await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(RECONCILE, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  assert.equal((await run(inspect, { root: ROOT, plan: NOW, inspectLive: liveFor(RECONCILE, { sha256: entry.accepted_sha256, plan: NOW }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, plan: NOW, inspectLive: liveFor(RECONCILE, { sha256: 'c'.repeat(64), plan: NOW }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+});
+
+test('Production record (2026-12-21): guarded overlay run 50815385778 (VERIFIED) put the Check Alt scheduled time-budget bytes live; the REPLACE row expects them and names the applied record', async () => {
+  const RECONCILE = 'providers/production/checkalt-status-reconcile.mjs';
+  const record = SCHEDULED_BUDGET_APPLIED;
+  const onMain = sha(`aws/functions/api/${RECONCILE}`);
+  assert.equal(record.workstream_id, 'production-checkalt-scheduled-time-budget-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-21\)/);
+  assert.deepEqual(Object.keys(record.members), [RECONCILE]);
+  for (const evidence of ['run 50815385778', 'VERIFIED', '"DEPLOY providers/production/checkalt-status-reconcile.mjs TO PRODUCTION"',
+    'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50813388662', 'inspect run 50813691755', 'a43568775868d2d35eb149842c8be83d99616a65',
+    `${RECONCILE} REPLACE 15167f3d -> ${onMain.slice(0, 8)}`, 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // The applied bytes are main's and the planning manifest's accepted bytes; the record names that manifest.
+  const planned = PLAN_PRE_SCHEDULED_BUDGET_RECORD.members[RECONCILE];
+  assert.deepEqual(record.members[RECONCILE], { live_sha256: onMain, accepted_sha256: onMain, operation: 'replace', previous_manifest: SCHEDULED_BUDGET_REL });
+  assert.equal(SCHEDULED_BUDGET.members[RECONCILE].accepted_sha256, onMain);
+  assert.equal(planned.manifest, SCHEDULED_BUDGET_REL);
+  assert.equal(planned.expected_live_sha256, SCHEDULED_BUDGET.members[RECONCILE].live_sha256);
+  // The row expects the applied bytes and names the record; operation, accepted bytes and hold do not move.
+  assert.deepEqual(PLAN.members[RECONCILE], { ...planned, expected_live_sha256: onMain, manifest: SCHEDULED_BUDGET_APPLIED_REL });
+  assert.equal(resolvePlannedMember(RECONCILE, { root: ROOT, plan: PLAN }).ok, true);
+  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: RECONCILE };
+  const done = await run(inspect, { root: ROOT, inspectLive: liveFor(RECONCILE, { sha256: onMain }) });
+  assert.equal(done.state, 'ALREADY_ACCEPTED');
+  assert.equal(done.mutation, false);
+  for (const other of [planned.expected_live_sha256, 'd'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(RECONCILE, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
+  }
+  // Nothing else in the plan moves; the notes gain one sentence.
+  const before = PLAN_PRE_SCHEDULED_BUDGET_RECORD;
+  for (const name of Object.keys(PLAN.members)) if (name !== RECONCILE) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  assert.deepEqual(Object.keys(before.members), Object.keys(PLAN.members));
+  assert.deepEqual(before.order, PLAN.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(SCHEDULED_BUDGET_RECORD_NOTE));
+  assert.ok(PLAN.notes.endsWith('names the applied record (production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json).'));
 });

@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-checkalt-scheduled-time-budget-applied",
+  "authorization": "Record only (2026-12-21): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to this member needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Check Alt scheduled job time budget (#2673, merge a43568775868d2d35eb149842c8be83d99616a65) applied to production 2026-12-21 by one guarded overlay run. Staging: guarded staging overlay inspect run 50813234570 read the member at 15167f3d; guarded staging overlay apply run 50813388662 (approved_commit a43568775868d2d35eb149842c8be83d99616a65, REPLACE expecting 15167f3d) applied it on checksops-staging-api (CodeSha256 VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=, RevisionId 7d197bd2-39c2-459e-a243-231e2b9a49b4) and its public smoke answered /health 200, /db-health 200 and /db-readonly-validate 200; staging overlay inspect run 50813652422 read the member at 30b55f01. Production: read-only overlay inspect run 50813691755 (mode inspect, no approval phrase, mutation false) read the member at 15167f3d, state READY. Guarded production overlay apply run 50815385778 from main a43568775868d2d35eb149842c8be83d99616a65, on the owner's exact words \"DEPLOY providers/production/checkalt-status-reconcile.mjs TO PRODUCTION\" (2026-12-21), with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50813388662, replaced providers/production/checkalt-status-reconcile.mjs REPLACE 15167f3d -> 30b55f01 on checksops-production-prep-api: CodeSha256 D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M= (RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e) -> VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI= (RevisionId 9fd28689-704a-4dab-a175-e1371047716e), state VERIFIED. Observed after the apply (CloudWatch, read-only): the next scheduled checkalt-poll-deposits run, request 106b2932-e65a-4080-a47a-b1a9de92da45 (2026-12-21 14:08:49Z), ended in 18544.56 ms with no 'Status: timeout'; the checksops-production-prep-api-errors alarm last went OK -> ALARM at 13:44:58Z, before the apply, and not after it through 14:15Z. Not verified by this record: whether every later run stays under the time budget; why deposit/item answers 404 for the deposits that stay unresolved.",
+  "members": {
+    "providers/production/checkalt-status-reconcile.mjs": {
+      "live_sha256": "30b55f0184c004aeb641f71cbd15920ea248fd91c76f3e43501966e565aabdf9",
+      "accepted_sha256": "30b55f0184c004aeb641f71cbd15920ea248fd91c76f3e43501966e565aabdf9",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-checkalt-scheduled-time-budget-manifest-2026-12-21.json"
+    }
+  }
+}
