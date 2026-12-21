@@ -15276,6 +15276,64 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items"
     ]
   },
+  // SQL 205: ClaimTitan claim refresh, the two reads the scheduled claimtitan-sync job needs (owner 2026-12-21: "Start
+  // claim refresh", the design docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md with R1-R6 accepted ("Accept R1-R6 and merge"),
+  // then "Add SQL 205 first"). The job runs as checksops with no app identity, so the RLS policies of claims and SQL 202's
+  // tables hide every row from it; SQL 203's shape: read-only checksops-only SECURITY DEFINER functions, no table,
+  // policy or trigger. No predecessor: SQL 202's tables are prerequisites and no earlier release file is replaced.
+  // definer_writes: the four relations the file's sql205_definer_cannot_read check names (the engine's definer check
+  // is the same ownership/BYPASSRLS test the file makes; the functions only read them).
+  sql205: {
+    "key": "sql205",
+    "label": "SQL 205",
+    "choice": "sql205-claimtitan-refresh-reads",
+    "production_pin_rel": "ops/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.json",
+    "script": "sql205-claimtitan-refresh-reads-production-apply",
+    "prerequisites": [
+      "public.claims",
+      "public.check_intake_items",
+      "public.claimtitan_connections",
+      "public.claimtitan_claim_links",
+      "role checksops",
+      "column public.check_intake_items.claim_id",
+      "column public.check_intake_items.tenant_id",
+      "column public.claims.claim_number",
+      "column public.claims.created_at",
+      "column public.claims.id",
+      "column public.claims.org_id",
+      "column public.claimtitan_claim_links.claim_id",
+      "column public.claimtitan_claim_links.connection_id",
+      "column public.claimtitan_claim_links.ct_claim_id",
+      "column public.claimtitan_claim_links.match_method",
+      "column public.claimtitan_claim_links.stale",
+      "column public.claimtitan_connections.id",
+      "column public.claimtitan_connections.last_refresh_at",
+      "column public.claimtitan_connections.refresh_cursor",
+      "column public.claimtitan_connections.status",
+      "column public.claimtitan_connections.team_id",
+      "column public.claimtitan_connections.tenant_id"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_claimtitan_refresh_connections(integer)",
+        "result": "TABLE(connection_id uuid, tenant_id uuid, team_id bigint, refresh_cursor timestamp with time zone, last_refresh_at timestamp with time zone, catch_up boolean)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_claimtitan_refresh_candidates(uuid, text[])",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      }
+    ],
+    "definer_writes": [
+      "public.claims",
+      "public.check_intake_items",
+      "public.claimtitan_connections",
+      "public.claimtitan_claim_links"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
