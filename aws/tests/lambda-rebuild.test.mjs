@@ -11808,10 +11808,15 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   });
   assert.equal(overlay.members[JOB], undefined);
   assert.ok(overlay.do_not_overlay.includes(INDEX));
-  // The job's switch is new, off by default, and set in no configuration plan yet.
+  // The job's switch is new and off by default. Only the staging configuration plan (inspect 50917977478) lists it, planned;
+  // production's configuration lists it nowhere.
   const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', JOB), 'utf8');
   assert.ok(job.includes("export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';"));
-  assert.equal(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8').includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
+  const configPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments;
+  assert.equal(configPlan.staging.inspect.run_id, '50917977478');
+  assert.deepEqual(configPlan.staging.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
+  assert.equal(JSON.stringify(configPlan.production).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
+  assert.equal(JSON.stringify(configPlan.staging.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
   for (const text of ["AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'", 'No rebuild section lists the new bytes', 'Planning only']) {
     assert.ok(CT_REFRESH.notes.includes(text) && CT_REFRESH_JOB.notes.includes(text), text);
   }
