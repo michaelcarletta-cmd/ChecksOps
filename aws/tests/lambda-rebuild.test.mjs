@@ -10203,15 +10203,36 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 51159000360: the auto-deposit company switch rebuild (3 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 51156233614 verified', () => {
+test('the production plan section accepts inspect run 51159000360 and records apply 51163188489: the auto-deposit company switch rebuild (3 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 51156233614 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const twentyEighth = production.history[27];
   const sixteenth = production.history[15];
   const acceptance = [raw.environments.staging, ...raw.environments.staging.history].find((entry) => entry.applied?.run_id === '51156233614');
-  // Accepted, not applied: the apply needs this plan on main and the owner's phrase for that run.
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-22 (run 51163188489, job 158013533053) with the owner's phrase, from the staging reference the section
+  // names; the twenty-eighth section is kept verbatim as history[27].
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '51163188489');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51163188489');
+  assert.equal(production.applied.main_commit, '2fae161e6a92004b2b3cbb7fc2e7890b6bf3105e');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned.
+  assert.equal(production.applied.revision_id_after, '348f6350-9a9d-4862-8f5a-769aa8cbfbd9');
+  assert.equal(production.applied.applied_at, '2026-12-22T20:34:51.684Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the package the staging acceptance ran.
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, acceptance.applied.code_sha256_after);
+  for (const evidence of ['#2732', '2fae161e6', 'ca1148359', '"Merge 2732 when green, DEPLOY FULL API PACKAGE TO PRODUCTION"', '158013533053', '24 of 24',
+    'github-production-rebuild-51163188489', '2fbc623122eeda6ff3a504402ed0990348ce534ca9ad716e786f03707a02b502', '884ceab8-f610-48c6-9f87-864da0d8a1d6', '2425c42c4fa06f8384a05fafe1d45c784258ca825c7ad7e39e2477a11201d55f',
+    'f0647b27-e955-42b9-9ff7-a75f2f03556c', 'submitted is not cleared', 'need a plan reconcile PR', 'Not verified by this record']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history.length, 28);
   assert.equal(twentyEighth.status, 'applied');
