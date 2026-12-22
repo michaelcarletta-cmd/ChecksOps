@@ -39,7 +39,21 @@ the function until the slice 2 API change (its own PR, behind its own switch).
 
 **Predecessors.** None. SQL 202's tables are prerequisites.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 98); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-22).** Run 51053452986 (main `2069f6ff`, after executor inspect run 51018991426, which read
+the live executor `U7hXtQ9ZilBIzCk5Ldi5VKOKb61tJ8bkCwUMT0NFLMM=` without main's package (it adds only
+`sql/207_claimtitan_claim_refresh_fields.sql` and supersedes the three release-engine modules, no collisions), and
+executor deploy run 51023200981 (main `2965fc8c`), which left it at `99ZTVuSCCl0wxRA+BdGJF4zB1/HZhq+RWX6ERzk3nRw=`;
+main's later commits touch no executor member): `already_applied` false, `precondition_failures` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, the table, policy and function absent, and the definer can write all
+four tables. Live `e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59`, equal to the derived absent pre-state (below); intended
+`59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2`. An earlier read-live, run 51024110706, was refused
+(`UNRELATED_MUTATION`) because it could not connect: the staging database was stopped from 06:07 to 12:03 UTC (RDS
+events), and the request ran 10 s against the executor's 8 s connection timeout. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 98) on the owner's "Yes" to the staging pin PR (recorded with
+wave 98 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
+executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 207.
 
 ## Fingerprint
 

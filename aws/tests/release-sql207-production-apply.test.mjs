@@ -182,7 +182,7 @@ test('order: no predecessor; one new table and one new checksops-only function, 
     'executor package refresh through the guarded staging executor\n   `deploy` mode']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* not applied anywhere\. Staging pin and production pin pending \(`execute: false`\)\./);
+  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 98\); not applied anywhere\. The production pin is pending\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql207` \|/);
   assert.match(oneShot, /`sql205`, `sql206`, `sql207`\) \|/);
