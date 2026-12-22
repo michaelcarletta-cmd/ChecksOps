@@ -39,7 +39,80 @@ the function until the slice 2 API change (its own PR, behind its own switch).
 
 **Predecessors.** None. SQL 202's tables are prerequisites.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** applied in staging (wave 98, 2026-12-22, apply run 51062406408); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `275e9617-59ca-475b-97bd-07d04f49afb9`, 2026-12-22) by the owner-approved pin change; applied to production (2026-12-22); the production pin is retired (`execute: false`).
+
+**Staging read-live (2026-12-22).** Run 51053452986 (main `2069f6ff`, after executor inspect run 51018991426, which read
+the live executor `U7hXtQ9ZilBIzCk5Ldi5VKOKb61tJ8bkCwUMT0NFLMM=` without main's package (it adds only
+`sql/207_claimtitan_claim_refresh_fields.sql` and supersedes the three release-engine modules, no collisions), and
+executor deploy run 51023200981 (main `2965fc8c`), which left it at `99ZTVuSCCl0wxRA+BdGJF4zB1/HZhq+RWX6ERzk3nRw=`;
+main's later commits touch no executor member): `already_applied` false, `precondition_failures` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, the table, policy and function absent, and the definer can write all
+four tables. Live `e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59`, equal to the derived absent pre-state (below); intended
+`59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2`. An earlier read-live, run 51024110706, was refused
+(`UNRELATED_MUTATION`) because it could not connect: the staging database was stopped from 06:07 to 12:03 UTC (RDS
+events), and the request ran 10 s against the executor's 8 s connection timeout. Recorded in the staging pin
+(`expected_live_definition_sha256`, `execute: true`, wave 98) on the owner's "Yes" to the staging pin PR (recorded with
+wave 98 in `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run after this pin is merged and the
+executor is redeployed carrying it. The production pin stays pending; production has not been read for SQL 207.
+
+**Staging apply (2026-12-22).** After the staging pin change (#2709, merged to main as `dd8d2e02`), executor inspect run
+51059441833 read the live executor `99ZTVuSCCl0wxRA+BdGJF4zB1/HZhq+RWX6ERzk3nRw=` (only `lib/sql-executor-auth.mjs`
+superseded, nothing added or dropped, no collisions), deploy run 51060408387 (main `dd8d2e02`) redeployed it carrying the
+pin (`eJaoYd6uGpLjz3LD3GeMKm6R0B+su9WIfD5WIroT4Vc=` after), and read-live run 51061507806 (main `dd8d2e02`) read
+`e64f69a6…` again (`apply_preconditions_met` true). Apply run 51062406408 applied SQL 207 in staging (wave 98, expected
+`e64f69a6…`, under the owner's "Yes" to refreshing the staging executor and applying SQL 207 to staging): result
+`applied`, before `e64f69a6…`, after `59fdb293…` (the pin's intended; the table, its policy and the function intended).
+Read-live run 51063143970 (main `dd8d2e02`) read the intended `59fdb293…` (`already_applied` true,
+`precondition_failures` `[]`). This is the production pin's staging acceptance; production's pre-state is read by the
+production inspect.
+
+**Production inspect (2026-12-22).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql207-claimtitan-refresh-fields-production-apply.mjs --inspect`) through SSM
+`275e9617-59ca-475b-97bd-07d04f49afb9` (AWS-RunShellScript, 13:05:18Z-13:05:23Z, Success) on `i-0c35557c4e5385406`
+(under the owner's "Yes" to running the read-only production inspect; the runner read as stopped, was started for the
+command, SSM Online by 13:04:39Z, and read as stopped again at 13:15:38Z), main `dd8d2e02` (tarball sha256
+`0ff12a1864b829dddb7e3cb350e819874bf8f81a500a2fa3c81af27c149225eb`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 51064014118): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the table, its policy and the function
+absent (`acl` `[]`), `claims`, `check_intake_items`, `claimtitan_connections` and `claimtitan_claim_links` writable by
+the definer. Live `e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59`, the derived absent pre-state and staging's pre-state. The
+one-shot's `--phase inspect` reads only an execute-authorized pin, so the pre-pin read is the tool's own `--inspect`, as
+for SQL 193 to SQL 205. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`,
+`staging_acceptance`, `execute: true`) by the owner-approved pin change.
+
+**Production apply (2026-12-22).** After the pin change (#2711, merged to main as `2b98d3ef`), transfer run 51071750535
+(`sql53-temporary-transfer.yml`) staged main `2b98d3ef` (tarball sha256
+`e1d6af2ec350c835ef0609173bec12243fec25c20d9e4b2b0ffff4ad5904c53e`, checked by `sha256sum -c` on the runner;
+`SOURCE_COMMIT` matched). The owner's words for the run: "Apply SQL 207 now", the reply to "Do you approve the SQL 207
+production apply, and what are your exact words for this run?" (passed verbatim as the approval statement,
+`--approval-scope sql207`); the read-only inspect before it ran on the owner's "Start SQL 207 apply".
+Runner `i-0c35557c4e5385406`: started from stopped for each command (SSM Online 13:41:04Z and 13:43:35Z), stopped after
+each (read as stopped at 13:42:54Z and 13:45:57Z).
+
+One-shot `--phase inspect` (SSM `d2a5b145-2f37-45d3-ac3e-8b1ef8ca805e`, 13:41:41Z to 13:41:56Z, read-only, EXIT=0): steps
+pin, source, inspect and contracts ok; live `e64f69a6…` (`live_matches_expected` true, `already_applied` false,
+`apply_preconditions_met` true, `precondition_failures` `[]`); its output, 5368 bytes, sha256
+`10fa8f39c1dfbcfa862771b4ad764093d9ec1af12df53326baa4eb84f21e192d`, was returned in the command's stdout.
+
+One-shot `--phase apply` (SSM `e15e89e3-2a25-43ef-bb3a-62e319f47b2d`, 2026-12-22T13:44:11Z to 13:44:33Z, Success, EXIT=0,
+run `f6fc4e26-e63e-49b1-8b96-89ac555026db`, one_use_id `sql207-prod-b2f7dd60-41d1-49a1-a288-c9702690f71c`): all 11 steps ok;
+its inspect step read live `e64f69a6…` (`live_matches_expected` true, `precondition_failures` `[]`); contracts
+claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `e64f69a6…` →
+`59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2` (intended), result `applied`; post-apply inspect
+`already_applied` true, `precondition_failures` `[]`, the table `claimtitan_claim_field_changes` (RLS on, 10 columns), its
+policy `aws_select_claimtitan_claim_field_changes` and `aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamp with
+time zone, jsonb)` intended (EXECUTE `checksops` and the owner); `manifest_sha256` `e9247083…`, `manifest_deleted` true.
+
+The apply printed `sha256sum -c` OK and `EXIT=0`, then the one-shot's output gzip-compressed and base64-encoded, so the
+SSM output's 24,000-character limit could not cut it. Decoded, it is 23180 bytes of JSON, sha256
+`231fc030953b63cc925da5da8b14785772bb7a063cfa6af033e79d1d2a36a313` (top-level `ok` true, `errors` `[]`). The pin's
+`applied` is `details.applied` unchanged (sha256 `80fd32554f31d236f08905f5ce54fa9c8cdaf44e27540174ac75abfd939a60d2` of its
+compact JSON), with `source_staged_by`, the SSM command ids (inspect `d2a5b145`, apply `e15e89e3`), `steps`,
+`manifest_sha256`, `manifest_deleted`, `migration_source_sha256` and an `operator_note` added. `execute` is false again.
+The apply wrote no row. Nothing calls the function yet: the `claimtitan-sync` job code that uses it (slice 2, behind its
+own switch) is a later, separate change. Not verified: the owner had not reported a production acceptance when this was
+recorded, and no call of the function or row in the table since the apply was read.
 
 ## Fingerprint
 

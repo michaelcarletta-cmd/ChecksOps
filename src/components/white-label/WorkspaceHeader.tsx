@@ -1,11 +1,10 @@
 import { Link, useLocation } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TenantLogo } from "@/components/branding/TenantLogo";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
-import { LogOut, Settings, BadgeCheck, Banknote, Receipt, Hammer, Wallet } from "lucide-react";
+import { MessageSquare, Settings, BadgeCheck, Banknote, Receipt, Hammer, Wallet } from "lucide-react";
 
 const WORKSPACE_NAV = [
   { to: "checks", label: "Checks", Icon: Banknote },
@@ -53,12 +52,34 @@ export function WorkspaceNav({ basePath }: { basePath: string }) {
 }
 
 /**
- * The top bar of every workspace page: logo, workspace tabs, theme and sign out.
+ * Messages, in the top right corner of every workspace page. Opens the messages on the Checks page.
+ */
+export function WorkspaceMessagesLink({ basePath }: { basePath: string }) {
+  const { pathname, search } = useLocation();
+  const active = pathname === `${basePath}/checks` && new URLSearchParams(search).get("tab") === "messages";
+  return (
+    <Link
+      to={`${basePath}/checks?tab=messages`}
+      title="Messages"
+      aria-label="Messages"
+      aria-current={active ? "page" : undefined}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+        active ? "bg-primary/15 text-primary" : "text-foreground [@media(hover:hover)]:hover:bg-muted"
+      }`}
+    >
+      <MessageSquare className="h-4 w-4" />
+    </Link>
+  );
+}
+
+/**
+ * The top bar of every workspace page: logo, workspace tabs, theme and messages.
+ * Sign out is in Settings → Profile.
  * Shown on Checks, Cash Jobs, Wallet, Payments and Settings so every page can
  * reach the others. It stays pinned to the top while the page scrolls (above page
  * content, below dialogs), so switching pages never needs a scroll back up.
  */
-export function WorkspaceHeader({ basePath, onSignOut }: { basePath: string; onSignOut: () => void }) {
+export function WorkspaceHeader({ basePath }: { basePath: string }) {
   const { tenant } = useTenant();
   const { user } = useAuth();
   return (
@@ -96,9 +117,7 @@ export function WorkspaceHeader({ basePath, onSignOut }: { basePath: string; onS
         </span>
         {tenant && <WorkspaceNav basePath={basePath} />}
         <ThemeToggle />
-        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onSignOut} title="Sign Out">
-          <LogOut className="h-4 w-4" />
-        </Button>
+        {tenant && <WorkspaceMessagesLink basePath={basePath} />}
       </div>
     </header>
   );

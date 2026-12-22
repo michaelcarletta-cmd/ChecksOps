@@ -7,6 +7,7 @@ import {
 } from "@/lib/checkaltDepositOrchestrator";
 import { BANK_NOT_CONFIRMED_USER_ERROR } from "@/lib/awsCheckAltMoneyPath";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEPOSITS_DISABLED_MESSAGE, useTenantDepositsEnabled } from "@/lib/tenantDeposits";
@@ -15,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isAwsStaging, awsApiBaseUrl } from "@/lib/awsStaging";
 import { CheckAltImageComplianceCard } from "@/components/checks/CheckAltImageComplianceCard";
 import { ChecksHeaderOperatingBalance } from "@/components/checks/ChecksHeaderOperatingBalance";
+import { MobileSectionMenu } from "@/components/checks/MobileSectionMenu";
 import { getFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { FunctionsHttpError, FunctionsRelayError, FunctionsFetchError } from "@supabase/supabase-js";
 import { useToast } from "@/hooks/use-toast";
@@ -46,10 +48,10 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Upload, FileCheck, Clock, AlertTriangle, CheckCircle2,
-  Send, Eye, Users, Building2, Shield, ChevronRight,
+  Send, Eye, Building2, ChevronRight,
   RefreshCw, Banknote, ClipboardCheck, RotateCcw, Printer, Landmark, Trash2, Search,
   FileImage, Undo2, HelpCircle, X as XIcon, Loader2 as Loader2Icon,
-  MessageSquare, ArrowLeft, ShieldAlert,
+  MessageSquare, ArrowLeft, Home,
 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useListViewState } from "@/hooks/useListViewState";
@@ -87,7 +89,7 @@ import { CheckImageCropper } from "@/components/checks/CheckImageCropper";
 import { endorsementOverrideAtGuide, type EndorsementPhotoGuideBox } from "@/lib/endorsementPhotoGuide";
 import { EndorsementOverride } from "@/lib/endorsementLayout";
 import { LossDraftDetailPanel } from "@/components/loss-draft/LossDraftDetailPanel";
-import { ArrowDownToLine, FileBarChart, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { ListSkeleton } from "@/components/shell";
 
 // Help moved to Settings → ChecksOps Guide
@@ -116,9 +118,6 @@ import { ClaimCashFlowCard } from "@/components/loss-draft/ClaimCashFlowCard";
 
 
 // Lazy-loaded: heavy tab-only / dialog-only modules (each becomes its own JS chunk)
-const loadReturnedChecksPanel = () =>
-  import("@/components/checks/ReturnedChecksPanel").then(m => ({ default: m.ReturnedChecksPanel }));
-const ReturnedChecksPanel = lazy(loadReturnedChecksPanel);
 // Checks → Outstanding (owner 2026-11-17): claims with a balance above $0 by the claim ledger's figure.
 const loadOutstandingClaimsPanel = () =>
   import("@/components/checks/OutstandingClaimsPanel");
@@ -161,27 +160,9 @@ const CheckFilesSection = lazy(loadCheckFilesSection);
 const loadDepositPacketGenerator = () =>
   import("@/components/check-review/DepositPacketGenerator").then(m => ({ default: m.DepositPacketGenerator }));
 const DepositPacketGenerator = lazy(loadDepositPacketGenerator);
-const loadDepositReports = () =>
-  import("@/components/deposit-ops/DepositReports").then(m => ({ default: m.DepositReports }));
-const DepositReports = lazy(loadDepositReports);
-const loadTenantPartnerManager = () =>
-  import("@/components/white-label/TenantPartnerManager").then(m => ({ default: m.TenantPartnerManager }));
-const TenantPartnerManager = lazy(loadTenantPartnerManager);
-const loadHomeownerSubmittedChecksInbox = () =>
-  import("@/components/homeowner-ledger/HomeownerSubmittedChecksInbox").then(m => ({ default: m.HomeownerSubmittedChecksInbox }));
-const HomeownerSubmittedChecksInbox = lazy(loadHomeownerSubmittedChecksInbox);
 const loadSendHomeownerUploadLink = () =>
   import("@/components/homeowner-ledger/SendHomeownerUploadLink").then(m => ({ default: m.SendHomeownerUploadLink }));
 const SendHomeownerUploadLink = lazy(loadSendHomeownerUploadLink);
-const loadMortgageCompaniesDirectory = () =>
-  import("@/components/checks/MortgageCompaniesDirectory").then(m => ({ default: m.MortgageCompaniesDirectory }));
-const MortgageCompaniesDirectory = lazy(loadMortgageCompaniesDirectory);
-const loadPendingApprovalDeposits = () =>
-  import("@/components/settings/CheckAltSettings").then(m => ({ default: m.PendingApprovalDeposits }));
-const PendingApprovalDeposits = lazy(loadPendingApprovalDeposits);
-const loadBankDepositReconciliation = () =>
-  import("@/components/deposit-ops/BankDepositReconciliation");
-const BankDepositReconciliation = lazy(loadBankDepositReconciliation);
 const loadLossPreventionPanel = () =>
   import("@/components/check-review/LossPreventionPanel").then(m => ({ default: m.LossPreventionPanel }));
 const LossPreventionPanel = lazy(loadLossPreventionPanel);
@@ -197,20 +178,13 @@ const SharedCheckThread = lazy(loadSharedCheckThread);
 
 /** The tab sections and the check panel's parts, fetched in the background once the page is idle. */
 const SECTION_LOADERS: Array<() => Promise<unknown>> = [
-  loadReturnedChecksPanel,
   loadOutstandingClaimsPanel,
   loadLossDraftDashboard,
   loadEndorsementChecklist,
   loadSharedCheckEndorsements,
   loadCheckFilesSection,
   loadDepositPacketGenerator,
-  loadDepositReports,
-  loadTenantPartnerManager,
-  loadHomeownerSubmittedChecksInbox,
   loadSendHomeownerUploadLink,
-  loadMortgageCompaniesDirectory,
-  loadPendingApprovalDeposits,
-  loadBankDepositReconciliation,
   loadLossPreventionPanel,
   loadCheckMessagesPanel,
   loadCheckMessageThread,
@@ -445,6 +419,10 @@ export default function CheckCommandCenter() {
   const isMobile = useIsMobile();
   const listView = useListViewState({ defaultTab: "endorsements" });
   const activeTab = listView.tab;
+  // Manager lives in Settings → Manager (owner 2026-12-22); this page and Settings share one base path.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const managerPath = `${location.pathname.replace(/\/checks\/?$/, "")}/settings?tab=manager`;
 
   const handleTabChange = useCallback((newTab: string) => {
     listView.setTab(newTab);
@@ -464,7 +442,10 @@ export default function CheckCommandCenter() {
     patchListView({ selected: null }, { replace: true });
   }, [linkedCheckId, patchListView]);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [reviewCheckId, setReviewCheckId] = useState<string | null>(null);
+  // Settings → Manager → Homeowner Uploads hands over the check it just created, to open in Review.
+  const [reviewCheckId, setReviewCheckId] = useState<string | null>(
+    () => (location.state as { reviewCheckId?: string } | null)?.reviewCheckId ?? null,
+  );
   // Opening a check on Review: the panel opens first; the queue's highlight follows a moment later
   // (deferred), so the click does not wait for the whole queue to redraw.
   const reviewQueueHighlight = useDeferredValue(reviewCheckId);
@@ -739,8 +720,6 @@ export default function CheckCommandCenter() {
   // Realtime: consolidated in useCheckCommandRealtime (debounced invalidations).
   useCheckCommandRealtime(tenantId);
 
-  const canAccessManager = canMoveChecks;
-
   // Owner policy: every member of the check's tenant may delete it at any stage
   // through the accepted Delete Check workflow; partners may not. The server
   // checks the check's own tenant.
@@ -822,23 +801,6 @@ export default function CheckCommandCenter() {
     },
     enabled: !!tenantId,
     refetchOnWindowFocus: false, // Prevent page jump/refresh when switching tabs
-  });
-
-  // Open bank returns drive the Returned tab badge. Kept as a lightweight
-  // count query so the tab only appears when there is something to work.
-  const { data: returnedCount = 0 } = useQuery({
-    queryKey: ["returned-checks-count", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      const { count, error } = await supabase
-        .from("check_intake_items")
-        .select("id", { count: "exact", head: true })
-        .eq("tenant_id", tenantId!)
-        .not("returned_at", "is", null)
-        .is("return_resolved_at", null);
-      if (error) throw error;
-      return count ?? 0;
-    },
   });
 
   // Phase 9: paginated deposited-checks history. Loaded only when the
@@ -1491,11 +1453,54 @@ export default function CheckCommandCenter() {
     return () => { supabase.removeChannel(channel); };
   }, [tenantId, qc]);
 
+  // Phase 8: prefer RPC totals for tab badges when the user has no
+  // active search/class filter, so counts stay accurate past the
+  // 2,000-row queue cap. Fall back to in-memory counts otherwise.
+  // Partner tenants (e.g. Condition One) receive checks via shared_checks
+  // owned by another tenant — the per-tenant RPC misses those, so we
+  // always add in-memory shared-check counts on top of the aggregate.
+  const laneCount = (key: string, inMemory: CheckItem[]) =>
+    useAggregate ? laneCountFor(key, inMemory) : inMemory.length;
+  const tiles = [
+    { key: "review",       label: "Review",            count: laneCount("review", needsReview),         icon: ClipboardCheck },
+    { key: "endorsements", label: "Endorsing",         count: laneCount("endorsing", awaitingEndorsement), icon: Send },
+    { key: "ready",        label: "Ready for Deposit", count: laneCount("ready", readyForDeposit),     icon: CheckCircle2 },
+    { key: "deposited",    label: "Deposited",         count: laneCount("deposited", depositedChecks),     icon: Banknote },
+    { key: "lossdraft",    label: "Loss Draft",        count: useAggregate ? ((lossDraftCounts as any)?.total_active ?? lossDraftChecks.length) : lossDraftChecks.length, icon: Landmark },
+
+    // Bank Deposit card intentionally removed — users are pushed to CheckAlt for RDC.
+    // The branch_deposit_required status still exists in the pipeline as a fallback,
+    // but is no longer surfaced as a top-level tab in the command center.
+
+    // Manager (Returned, Reissue, Homeowner Uploads, Reports…) is Settings → Manager; Messages is the
+    // icon in the top bar; Partners is only in Settings → Partners (owner 2026-12-22).
+    { key: "fundsreleased", label: "Funds Released",   count: filteredFundsReleased.length,       icon: Banknote },
+    { key: "fundsreceived", label: "Funds Received",   count: filteredFundsReceived.length,       icon: Banknote },
+    // Claims with a balance above $0 by the claim ledger's figure (owner 2026-11-17). No badge: the list loads when opened.
+    { key: "outstanding",  label: "Outstanding",       count: null as number | null, icon: Scale },
+  ];
+
+  // Links and bookmarks from when Manager was a tab on this page.
+  if (activeTab === "manager") return <Navigate to={managerPath} replace />;
+
   return (
     <div className="space-y-4 max-w-full overflow-x-clip">
-      <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm md:p-6">
-      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-      <div className="relative flex flex-wrap items-start sm:items-end justify-between gap-3">
+      {/* Phones: one slim row (section menu + Upload), so the section fills the page. The Upload window keeps
+          its place in the tree, so turning the phone does not close it. */}
+      <div className={isMobile ? "" : "relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm md:p-6"}>
+      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 hidden h-64 w-64 rounded-full bg-primary/10 blur-3xl md:block" />
+      <div className={isMobile ? "flex items-center gap-2" : "relative flex flex-wrap items-start sm:items-end justify-between gap-3"}>
+        {isMobile ? (
+        <div className="min-w-0 flex-1">
+          <MobileSectionMenu
+            sections={tiles}
+            activeKey={activeTab}
+            title={tiles.find((t) => t.key === activeTab)?.label ?? (activeTab === "messages" ? "Messages" : LANE_TITLES[activeTab]?.title ?? "Checks")}
+            onSelect={handleTabChange}
+            header={isWhiteLabel ? <ChecksHeaderOperatingBalance /> : undefined}
+          />
+        </div>
+        ) : (
         <div className="min-w-0 space-y-1.5">
           <h1 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -1509,7 +1514,8 @@ export default function CheckCommandCenter() {
             <p className="text-sm text-muted-foreground">{"Insurance check intake, review & deposit readiness"}</p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-1 md:gap-2 w-full sm:w-auto">
+        )}
+        <div className={isMobile ? "shrink-0" : "flex flex-wrap items-center gap-1 md:gap-2 w-full sm:w-auto"}>
           {/* Help moved to Settings → ChecksOps Guide */}
           <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
             <DialogTrigger asChild>
@@ -1517,12 +1523,30 @@ export default function CheckCommandCenter() {
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader><DialogTitle>Upload Insurance Check</DialogTitle></DialogHeader>
-              <CheckUploadForm
-                onSuccess={() => {
-                  setUploadDialogOpen(false);
-                  qc.invalidateQueries({ queryKey: ["check-intake-items"] });
-                }}
-              />
+              <Tabs defaultValue="upload">
+                {canMoveChecks && (
+                  <TabsList className="grid h-auto w-full grid-cols-2">
+                    <TabsTrigger value="upload" className="gap-1.5 px-2 text-xs sm:text-sm"><Upload className="h-4 w-4 shrink-0" />Upload Check</TabsTrigger>
+                    <TabsTrigger value="homeowner" className="gap-1.5 px-2 text-xs sm:text-sm"><Home className="h-4 w-4 shrink-0" />Homeowner Upload</TabsTrigger>
+                  </TabsList>
+                )}
+                {/* Stays mounted, so a look at Homeowner Upload does not lose the photos already chosen. */}
+                <TabsContent value="upload" forceMount className="mt-4 data-[state=inactive]:hidden">
+                  <CheckUploadForm
+                    onSuccess={() => {
+                      setUploadDialogOpen(false);
+                      qc.invalidateQueries({ queryKey: ["check-intake-items"] });
+                    }}
+                  />
+                </TabsContent>
+                {canMoveChecks && (
+                  <TabsContent value="homeowner" className="mt-4">
+                    <Suspense fallback={<TabLoader />}>
+                      <SendHomeownerUploadLink tenantId={tenantId ?? undefined} />
+                    </Suspense>
+                  </TabsContent>
+                )}
+              </Tabs>
             </DialogContent>
           </Dialog>
         </div>
@@ -1553,46 +1577,11 @@ export default function CheckCommandCenter() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        {/* Unified gradient nav cards — all primary navigation */}
-        <div className={`grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 ${canAccessManager ? "xl:grid-cols-10" : "xl:grid-cols-9"} gap-1.5 sm:gap-2 md:gap-3`}>
-          {(() => {
-            // Phase 8: prefer RPC totals for tab badges when the user has no
-            // active search/class filter, so counts stay accurate past the
-            // 2,000-row queue cap. Fall back to in-memory counts otherwise.
-            // Partner tenants (e.g. Condition One) receive checks via shared_checks
-            // owned by another tenant — the per-tenant RPC misses those, so we
-            // always add in-memory shared-check counts on top of the aggregate.
-            const laneCount = (key: string, inMemory: CheckItem[]) =>
-              useAggregate ? laneCountFor(key, inMemory) : inMemory.length;
-            const tiles = [
-            { key: "review",       label: "Review",            count: laneCount("review", needsReview),         icon: ClipboardCheck },
-            { key: "endorsements", label: "Endorsing",         count: laneCount("endorsing", awaitingEndorsement), icon: Send },
-            { key: "ready",        label: "Ready for Deposit", count: laneCount("ready", readyForDeposit),     icon: CheckCircle2 },
-            { key: "deposited",    label: "Deposited",         count: laneCount("deposited", depositedChecks),     icon: Banknote },
-            // Returned moved into Manager → Returned sub-tab.
-            { key: "lossdraft",    label: "Loss Draft",        count: useAggregate ? ((lossDraftCounts as any)?.total_active ?? lossDraftChecks.length) : lossDraftChecks.length, icon: Landmark },
-
-            // Bank Deposit card intentionally removed — users are pushed to CheckAlt for RDC.
-            // The branch_deposit_required status still exists in the pipeline as a fallback,
-            // but is no longer surfaced as a top-level tab in the command center.
-
-            // Reissue moved into Manager → Reissue sub-tab.
-            { key: "fundsreleased", label: "Funds Released",   count: filteredFundsReleased.length,       icon: Banknote },
-            { key: "fundsreceived", label: "Funds Received",   count: filteredFundsReceived.length,       icon: Banknote },
-            // Claims with a balance above $0 by the claim ledger's figure (owner 2026-11-17). No badge: the list loads when opened.
-            { key: "outstanding",  label: "Outstanding",       count: null as number | null, icon: Scale },
-            // Partners moved into Manager → Partners sub-tab (2026-07-07).
-            ...(canAccessManager ? [{ key: "manager", label: "Manager", count: null as number | null, icon: Shield }] : []),
-            { key: "messages",     label: "Messages",          count: null as number | null, icon: MessageSquare },
-          ];
-          // Phones show three compact tiles per row; the last tile stretches to
-          // fill an incomplete final row. From sm up the desktop grid is unchanged.
-          const remainder = tiles.length % 3;
-          const lastTileMobileSpan = remainder === 0 ? "" : remainder === 1 ? "col-span-3 sm:col-span-1" : "col-span-2 sm:col-span-1";
-          return tiles.map((tab, index) => {
+        {/* Unified gradient nav cards — all primary navigation. Phones use MobileSectionMenu instead. */}
+        <div className="hidden md:grid md:grid-cols-4 xl:grid-cols-8 md:gap-3">
+          {tiles.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
-            const isLast = index === tiles.length - 1;
             return (
               <button
                 key={tab.key}
@@ -1601,8 +1590,6 @@ export default function CheckCommandCenter() {
                 aria-pressed={isActive}
                 onClick={() => handleTabChange(tab.key)}
                 className={`relative flex flex-col items-center gap-0.5 sm:gap-1.5 rounded-xl sm:rounded-2xl px-1 py-2 sm:p-4 transition-colors duration-100 border cursor-pointer ${
-                  isLast ? lastTileMobileSpan : ""
-                } ${
                   isActive
                     ? "border-primary/50 bg-primary/10"
                     : "border-border/60 bg-card hover:bg-muted/40"
@@ -1619,11 +1606,9 @@ export default function CheckCommandCenter() {
                 )}
               </button>
             );
-          });
-          })()}
+          })}
         </div>
 
-        {/* Returned checks now live in Manager → Returned sub-tab. */}
         {/* Every status tab's content: settles in each time a tab is picked (playSectionEntrance). */}
         <div data-lane-section="">
 
@@ -1637,92 +1622,7 @@ export default function CheckCommandCenter() {
           </div>
         )}
 
-        {/* Manager Hub — Bank Deposits, Reports, Mortgage Cos (admin only) */}
-        {activeTab === "manager" && canAccessManager && (
-          <div className="mt-3">
-            <Tabs defaultValue={SHOW_CHECKALT ? "pending_approvals" : "reports"}>
-              <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-2xl bg-muted p-1">
-                {SHOW_CHECKALT && (
-                  <>
-                    <TabsTrigger value="pending_approvals" className="text-xs gap-1"><ShieldAlert className="h-3 w-3" />Waiting on Deposit</TabsTrigger>
-                    <TabsTrigger value="bank_deposits" className="text-xs gap-1"><Banknote className="h-3 w-3" />Bank Deposits</TabsTrigger>
-                  </>
-                )}
-                <TabsTrigger value="returned" className="text-xs gap-1"><RotateCcw className="h-3 w-3" />Returned{returnedCount > 0 ? ` (${returnedCount})` : ""}</TabsTrigger>
-                <TabsTrigger value="mortgage_cos" className="text-xs gap-1"><Building2 className="h-3 w-3" />Mortgage Cos</TabsTrigger>
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("reissue")}
-                  className="text-xs gap-1 inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 font-medium ring-offset-background transition-all hover:bg-background/60"
-                >
-                  <RotateCcw className="h-3 w-3" />Reissue{reissueRequested.length > 0 ? ` (${reissueRequested.length})` : ""}
-                </button>
-                <TabsTrigger value="partners" className="text-xs gap-1"><Users className="h-3 w-3" />Partners</TabsTrigger>
-                <TabsTrigger value="homeowner_uploads" className="text-xs gap-1"><ArrowDownToLine className="h-3 w-3 rotate-180" />Homeowner Uploads</TabsTrigger>
-                <TabsTrigger value="reports" className="text-xs gap-1"><FileBarChart className="h-3 w-3" />Reports</TabsTrigger>
-              </TabsList>
-              {SHOW_CHECKALT && (
-                <>
-                  <TabsContent value="pending_approvals" className="mt-3">
-                    <Suspense fallback={<TabLoader />}>
-                      <PendingApprovalDeposits />
-                    </Suspense>
-                  </TabsContent>
-                  <TabsContent value="bank_deposits" className="mt-3">
-                    <Suspense fallback={<TabLoader />}>
-                      <BankDepositReconciliation searchQuery={searchQuery} />
-                    </Suspense>
-                  </TabsContent>
-                </>
-              )}
-              <TabsContent value="returned" className="mt-3">
-                <Suspense fallback={<TabLoader />}>
-                  <ReturnedChecksPanel searchQuery={searchQuery} />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="reports" className="mt-3">
-
-                <Suspense fallback={<TabLoader />}>
-                  <DepositReports />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="mortgage_cos" className="mt-3">
-                <Suspense fallback={<TabLoader />}>
-                  <MortgageCompaniesDirectory searchQuery={searchQuery} />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="partners" className="mt-3">
-                <Suspense fallback={<TabLoader />}>
-                  <TenantPartnerManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="homeowner_uploads" className="mt-3 space-y-4">
-                <Suspense fallback={<TabLoader />}>
-                  <SendHomeownerUploadLink />
-                </Suspense>
-                <Suspense fallback={<TabLoader />}>
-                  <HomeownerSubmittedChecksInbox 
-                    tenantId={tenantId} 
-                    onCheckCreated={(id) => {
-                      handleTabChange("review");
-                      setReviewCheckId(id);
-                      // Trigger OCR for the new check (not partner ingest).
-                      supabase.functions.invoke("check-ocr-intake", {
-                        body: { check_id: id, checkId: id }
-                      }).catch(console.error);
-                    }} 
-                  />
-                </Suspense>
-              </TabsContent>
-              {/* Reissue tab now uses the shared list+detail layout below so
-                  each check opens with full details, images, and notes. */}
-
-
-            </Tabs>
-          </div>
-        )}
-
-        {/* Messages Tab — top-level colored card */}
+        {/* Messages — opened from the top bar's Messages icon (?tab=messages) */}
         {activeTab === "messages" && (
           <div className="mt-3">
             <Suspense fallback={<TabLoader />}>
@@ -1736,11 +1636,6 @@ export default function CheckCommandCenter() {
             </Suspense>
           </div>
         )}
-
-        {/* Partners moved into Manager → Partners sub-tab (2026-07-07). */}
-
-
-        {/* Reissue moved into Manager → Reissue sub-tab. */}
 
         {/* Branch Deposit Tab */}
         {activeTab === "branch" && (
@@ -2235,14 +2130,14 @@ export default function CheckCommandCenter() {
             <span className="text-xs font-medium flex items-center gap-2">
               <RotateCcw className="h-3.5 w-3.5" /> Reissue requested ({reissueRequested.length})
             </span>
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => handleTabChange("manager")}>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => navigate(managerPath)}>
               Back to Manager
             </Button>
           </div>
         )}
 
         {/* All other tabs — only render the active one */}
-        {activeTab !== "review" && activeTab !== "lossdraft" && activeTab !== "manager" && activeTab !== "branch" && activeTab !== "messages" && activeTab !== "partners" && activeTab !== "fundsreleased" && activeTab !== "fundsreceived" && activeTab !== "outstanding" && (
+        {activeTab !== "review" && activeTab !== "lossdraft" && activeTab !== "branch" && activeTab !== "messages" && activeTab !== "partners" && activeTab !== "fundsreleased" && activeTab !== "fundsreceived" && activeTab !== "outstanding" && (
           <div className="mt-3 flex flex-col md:flex-row gap-4" style={{ minHeight: "calc(100vh - 400px)" }}>
             {/* Check list — hidden on mobile when a check is selected */}
             <Card

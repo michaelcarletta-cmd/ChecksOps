@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Navigate, Link } from "react-router-dom";
+import { Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { 
   LogOut, Building2, Users, Link2, CreditCard, Palette,
   Loader2, Save, Trash2, Receipt, Banknote, HelpCircle,
-  ArrowDownToLine, FileBarChart, Gift, ShieldCheck, FileText
+  ArrowDownToLine, FileBarChart, Gift, Shield, ShieldCheck, FileText
 } from "lucide-react";
 import { ReferralSettings } from "@/components/settings/ReferralSettings";
 import { CheckCenterHelpPanel } from "@/components/check-review/CheckCenterHelp";
@@ -29,6 +29,8 @@ import { ClaimTitanConnectionCard } from "@/components/settings/ClaimTitanConnec
 import { TenantUserManager } from "./TenantUserManager";
 import { TenantDocumentLibrary } from "@/components/settings/TenantDocumentLibrary";
 import { TenantPartnerManager } from "./TenantPartnerManager";
+import { ManagerPanel } from "@/components/settings/ManagerPanel";
+import { useCanMoveChecks } from "@/hooks/useCanMoveChecks";
 import { ComplianceSettings } from "@/components/settings/ComplianceSettings";
 import { isPlatformOwner } from "@/lib/masterMerchant";
 import { CompanyBrandingSettings } from "@/components/settings/CompanyBrandingSettings";
@@ -42,7 +44,7 @@ import { ContractorVerificationStatusCard } from "@/components/networking/Contra
 import { Search as SearchIcon } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 import { PageHero } from "@/components/shell";
-import { WorkspaceNav } from "@/components/white-label/WorkspaceHeader";
+import { WorkspaceMessagesLink, WorkspaceNav } from "@/components/white-label/WorkspaceHeader";
 
 
 import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
@@ -105,6 +107,8 @@ function MyVerificationStatus() {
 export function WhiteLabelSettings() {
   const { tenant } = useTenant();
   const { user, loading } = useAuth();
+  const canAccessManager = useCanMoveChecks();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => {
     const tab = searchParams.get("tab");
@@ -145,7 +149,8 @@ export function WhiteLabelSettings() {
 
   if (loading) return <PageLoader />;
   if (!user) return <Navigate to={tenant?.slug ? `${resolveTenantBase(tenant.slug)}/login` : "/login"} replace />;
-  const tenantBase = resolveTenantBase(tenant?.slug);
+  // Where this page is mounted (/{slug}, /wl/{slug}, or the root on a company's own domain).
+  const tenantBase = location.pathname.replace(/\/settings\/?$/, "");
 
 
   return (
@@ -170,9 +175,7 @@ export function WhiteLabelSettings() {
             </DialogContent>
           </Dialog>
           {tenant && <WorkspaceNav basePath={tenantBase} />}
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => supabase.auth.signOut()} title="Sign Out">
-            <LogOut className="h-4 w-4" />
-          </Button>
+          {tenant && <WorkspaceMessagesLink basePath={tenantBase} />}
         </div>
       </header>
 
@@ -201,6 +204,7 @@ export function WhiteLabelSettings() {
           <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-2xl bg-muted p-1">
             <TabsTrigger value="profile" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Building2 className="h-3 w-3" />Profile</TabsTrigger>
             <TabsTrigger value="usage" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Receipt className="h-3 w-3" />Usage</TabsTrigger>
+            {canAccessManager && <TabsTrigger value="manager" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Shield className="h-3 w-3" />Manager</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="users" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Users className="h-3 w-3" />Users</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="partners" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Link2 className="h-3 w-3" />Partners</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="banking" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Banknote className="h-3 w-3" />Bank Account/Payees</TabsTrigger>}
@@ -216,7 +220,14 @@ export function WhiteLabelSettings() {
             <PasskeyManagerCard />
             <TotpManagerCard />
             <FinancialTotpOnlyTestCard />
+            <SignOutCard loginPath={`${tenantBase}/login`} />
           </TabsContent>
+
+          {canAccessManager && tenant && (
+            <TabsContent value="manager">
+              <ManagerPanel tenantId={tenant.id} basePath={tenantBase} />
+            </TabsContent>
+          )}
 
 
 
@@ -302,6 +313,35 @@ export function WhiteLabelSettings() {
 
       </main>
     </div>
+  );
+}
+
+/** The workspace's only sign-out button (owner 2026-12-22: moved here from the top bar). */
+function SignOutCard({ loginPath }: { loginPath: string }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const handleSignOut = async () => {
+    setBusy(true);
+    try {
+      await supabase.auth.signOut();
+      navigate(loginPath, { replace: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SectionCard
+      title="Sign out"
+      icon={<LogOut className="h-4 w-4" />}
+      accent="bg-muted"
+      description={user?.email ? `Signed in as ${user.email}` : undefined}
+    >
+      <Button variant="outline" onClick={() => void handleSignOut()} disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <LogOut className="h-4 w-4 mr-2" />}
+        Sign out
+      </Button>
+    </SectionCard>
   );
 }
 

@@ -5098,7 +5098,8 @@ export const AUTHORIZED_SQL206_ENDORSEMENT_FEWER_REMINDERS = Object.freeze({
 // main, so this is the next free number; docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §5, R4 and R5). One new audit table
 // claimtitan_claim_field_changes and one checksops-only SECURITY DEFINER function that sets the listed claims fields of a
 // linked claim from ClaimTitan's newer values, never clearing one and never touching status. No predecessor
-// (release-sql-specs.mjs). Pending until a reviewed pin change records a staging read-live (ops/production-sql-207-apply.md).
+// (release-sql-specs.mjs). Staging apply authorized (wave 98) from staging read-live run 51053452986: the table, policy
+// and function absent, equal to the derived pre-state (ops/production-sql-207-apply.md).
 export const AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS = Object.freeze({
   key: 'sql207',
   filename: 'aws/workflows/sql/207_claimtitan_claim_refresh_fields.sql',
@@ -5106,9 +5107,11 @@ export const AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: 'e1fb50f8555eeb9b52b63396cdac870ed5ae8a26',
   source_sha256: '08c0b4f77a41a248179ea601361aaf4dee2390fed6f49e4a891f9b7be5a0a3e3',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-22: staging apply (wave 98) from staging read-live run 51053452986',
+  execute: true,
+  // Staging read-live run 51053452986 (main 2069f6ff, executor deploy run 51023200981 at main 2965fc8c after inspect run
+  // 51018991426): already_applied false, precondition_failures []. Equal to the derived pre-state (table, policy, function absent).
+  expected_live_definition_sha256: 'e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59',
   // Code-derived: releaseIntendedHash('sql207', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2',
   // The file creates and sets the ACL of this function.

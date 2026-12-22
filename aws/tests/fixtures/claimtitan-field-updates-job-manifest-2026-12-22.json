@@ -1,0 +1,14 @@
+{
+  "workstream_id": "claimtitan-field-updates-job",
+  "authorization": "Pending owner review (2026-12-22). Planning only: nothing is live or verified. claimtitan-sync.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "ClaimTitan claim refresh, slice 2: field updates (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §5 and §9 step 6; owner 2026-12-22 \"Start the slice 2 API PR\"). claimtitan-sync.mjs a17afd28 -> b861d8b3: in the refresh's change scan, each linked claim ClaimTitan returns (not a stale link, not one linked in the same run) gets ClaimTitan's mapped fields through SQL 207's aws_claimtitan_claim_refresh_apply (policyholder_name, policyholder_address, state_code, insurance_company, loss_date, loss_type, loss_description, and is_closed true only; never claim_number, claim_amount, email, phone, mortgage company or status), which writes only when ClaimTitan's updated_at is later than the link's and keeps one claimtitan_claim_field_changes row per changed field. A missing or unusable value is left out, so no ChecksOps value is cleared. At most 100 claims per connection per run, no extra ClaimTitan request. Off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true' (set nowhere), and read only when AWS_CLAIMTITAN_REFRESH_ENABLED is on; with it unset the job does exactly what slice 1 does. live_sha256 is the bytes the forty-fourth staging section and the twenty-seventh production section list (both applied). claimtitan.mjs and index.mjs do not change. No rebuild section lists the new bytes. SQL 207 is applied in staging (wave 98) and production (2026-12-22). No IAM, schedule, secret, configuration or SQL change. Not verified by this manifest. Planning only.",
+  "members": {
+    "claimtitan-sync.mjs": {
+      "live_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83",
+      "accepted_sha256": "b861d8b3d927c7e977b9493866234ecd8d6f34069e85f89195b6de922ed77c3d",
+      "operation": "replace"
+    }
+  }
+}

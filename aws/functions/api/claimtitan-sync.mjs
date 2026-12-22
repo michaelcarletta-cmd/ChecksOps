@@ -27,7 +27,9 @@
  *
  * Notes are off unless AWS_CLAIMTITAN_SYNC_ENABLED is exactly 'true', the refresh unless AWS_CLAIMTITAN_REFRESH_ENABLED
  * is (decision R1: either can be turned off alone), and both only where CHECKSOPS_ENV names a ClaimTitan environment
- * (claimTitanConfig). With notes off the job claims nothing and the queue is untouched.
+ * (claimTitanConfig). With notes off the job claims nothing and the queue is untouched. The refresh's field updates
+ * (slice 2, SQL 207) have a switch of their own, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED, read only when the refresh is on:
+ * with it off the refresh links claims as in slice 1 and changes no claim field.
  * The token is read only here and in claimtitan.mjs, and is never returned, logged or stored elsewhere. Results carry
  * counts and outcome codes only: never a token, the note text or ClaimTitan's response body.
  */
@@ -89,6 +91,7 @@ export const isClaimTitanSyncInvocation = (event) => {
 
 export const claimTitanSyncEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_SYNC_ENABLED || '') === 'true';
 export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';
+export const claimTitanFieldUpdatesEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED || '') === 'true';
 
 /**
  * A connection's ClaimTitan sign-in from Secrets Manager: { token, teamId }, or { error } when the secret cannot be
@@ -304,6 +307,84 @@ export const CLAIMTITAN_REFRESH_REQUEST_BUDGET = 20;
 export const CLAIMTITAN_REFRESH_CONNECTIONS_SQL = 'SELECT connection_id, tenant_id, team_id, refresh_cursor, last_refresh_at, catch_up FROM public.aws_claimtitan_refresh_connections($1)';
 export const CLAIMTITAN_REFRESH_CANDIDATES_SQL = 'SELECT public.aws_claimtitan_refresh_candidates($1::uuid, $2::text[]) AS result';
 
+// ---------------------------------------------------------------- field updates (refresh design §5, slice 2, SQL 207)
+
+/** Linked claims whose fields one connection's refresh applies per run (one database call each, no ClaimTitan request). */
+export const CLAIMTITAN_FIELD_UPDATES_PER_CONNECTION = 100;
+export const CLAIMTITAN_REFRESH_APPLY_SQL = 'SELECT public.aws_claimtitan_claim_refresh_apply($1::uuid, $2::bigint, $3::timestamptz, $4::jsonb) AS result';
+/** SQL 207's answers, counted in the summary's field_updates. */
+export const CLAIMTITAN_FIELD_UPDATE_STATUSES = Object.freeze(['updated', 'unchanged', 'not_newer', 'stale', 'not_found', 'not_owned']);
+
+/** One line of text, trimmed, or null when empty or longer than max: a value SQL 207 would refuse is left out, never cut. */
+const fieldText = (value, max) => {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  // eslint-disable-next-line no-control-regex
+  const text = String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, ' ').trim();
+  return text && text.length <= max ? text : null;
+};
+const oneLine = (value, max) => {
+  const text = fieldText(value, max * 4);
+  if (!text) return null;
+  const line = text.replace(/\s+/g, ' ');
+  return line.length <= max ? line : null;
+};
+
+/** ClaimTitan's loss date as YYYY-MM-DD when it is a real calendar date, from a date or a date-time. */
+const lossDate = (value) => {
+  if (typeof value !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(value.trim());
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+};
+
+/**
+ * The fields SQL 207 may set on a linked claim, mapped from one ClaimTitan claim as GET /claims returns it (design §5,
+ * decisions R4 and R5). Only values ClaimTitan gives in a usable shape are included: a missing, empty or unusable value
+ * is left out, so it leaves the ChecksOps value as it is (refresh never clears one). Never: the claim number, the
+ * estimated loss (R5), email, phone (R4), the mortgage company or the status itself.
+ *   policyholder.first_name + last_name      -> policyholder_name
+ *   address.street, city, state zip          -> policyholder_address ("street, city, ST zip", the parts given)
+ *   address.state (two letters)              -> state_code
+ *   insurance_company (text, or its name)    -> insurance_company
+ *   loss_date, loss_type, loss_description   -> the same names
+ *   status closed or canceled                -> is_closed true (never false: refresh never reopens a claim)
+ */
+export const claimTitanRefreshFields = (claim) => {
+  const fields = {};
+  const holder = claim?.policyholder && typeof claim.policyholder === 'object' ? claim.policyholder : {};
+  const name = oneLine([oneLine(holder.first_name, 100), oneLine(holder.last_name, 100)].filter(Boolean).join(' '), 200);
+  if (name) fields.policyholder_name = name;
+
+  const address = claim?.address && typeof claim.address === 'object' ? claim.address : {};
+  const state = oneLine(address.state, 2)?.toUpperCase() ?? null;
+  const stateCode = state && /^[A-Z]{2}$/.test(state) ? state : null;
+  const tail = [stateCode || oneLine(address.state, 50), oneLine(address.zip, 20)].filter(Boolean).join(' ');
+  const line = [oneLine(address.street, 200), oneLine(address.city, 100), tail].filter(Boolean).join(', ');
+  const fullAddress = oneLine(line, 500);
+  if (fullAddress && (oneLine(address.street, 200) || oneLine(address.city, 100))) fields.policyholder_address = fullAddress;
+  if (stateCode) fields.state_code = stateCode;
+
+  const insurer = claim?.insurance_company && typeof claim.insurance_company === 'object'
+    ? claim.insurance_company.name : claim?.insurance_company;
+  const insurerName = oneLine(insurer, 200);
+  if (insurerName) fields.insurance_company = insurerName;
+
+  const date = lossDate(claim?.loss_date);
+  if (date) fields.loss_date = date;
+  const lossType = claim?.loss_type && typeof claim.loss_type === 'object' ? claim.loss_type.name : claim?.loss_type;
+  const type = oneLine(lossType, 100);
+  if (type) fields.loss_type = type;
+  const description = fieldText(claim?.loss_description, 4000);
+  if (description) fields.loss_description = description;
+
+  const status = typeof claim?.status === 'string' ? claim.status.trim().toLowerCase() : '';
+  if (status === 'closed' || status === 'canceled' || status === 'cancelled') fields.is_closed = true;
+  return fields;
+};
+
 /** A link the job may skip: the claim moved, was taken or is not the company's since ClaimTitan was read. */
 const SKIPPABLE_LINK_ERRORS = new Set(['link_conflict', 'claim_already_linked', 'claim_not_found']);
 
@@ -324,19 +405,43 @@ const ctStop = (res) => {
 /**
  * Refreshes one connection: the change scan, then the open-claims catch-up when SQL 205 asks for it, each claim seen
  * matched by classifyClaimTitanClaims and auto-linked only on 'match' through SQL 202's link_record, exactly as the
- * Import button does. Existing links (manual ones included) are never written again: field updates are slice 2.
- * Returns { stop, outcome, error, cursor, requests, backlog, linked, needs_review, in_claimtitan_only, skipped }.
+ * Import button does. Existing links (manual ones included) are never replaced. With fieldUpdates on, each linked claim
+ * the change scan reads (not a stale link, not one linked in this run) gets ClaimTitan's mapped fields through SQL 207's
+ * aws_claimtitan_claim_refresh_apply, which writes only when ClaimTitan's updated_at is later than the link's, at most
+ * CLAIMTITAN_FIELD_UPDATES_PER_CONNECTION per run. The catch-up's reads only link (they are not changes).
+ * Returns { stop, outcome, error, cursor, requests, backlog, linked, needs_review, in_claimtitan_only, skipped,
+ * field_updates }.
  * The cursor is recorded only with outcome 'ok', that is when this run read everything it set out to.
  */
-const refreshConnection = async ({ client, config, deps, connection, auth, budget, pastDeadline }) => {
+const refreshConnection = async ({ client, config, deps, connection, auth, budget, pastDeadline, fieldUpdates = false }) => {
   const connectionId = String(connection.connection_id);
   const cursorIso = isoOf(connection.refresh_cursor);
   const cursorMs = cursorIso ? Date.parse(cursorIso) : null;
   const result = {
     stop: null, outcome: null, error: null, cursor: null, requests: 0, backlog: false,
-    linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0,
+    linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0, field_updates: {},
   };
   const seen = new Set();
+  let applied = 0;
+
+  /** SQL 207 for one linked claim; a value it refuses (22023) is counted and the claim left as it is. */
+  const applyFields = async (item, raw) => {
+    const code = (key) => { result.field_updates[key] = (result.field_updates[key] || 0) + 1; };
+    if (!item.updated_at) { code('no_updated_at'); return; }
+    if (applied >= CLAIMTITAN_FIELD_UPDATES_PER_CONNECTION) { code('limit'); return; }
+    if (pastDeadline()) { code('deadline'); return; }
+    applied += 1;
+    let answer;
+    try {
+      answer = (await client.query(CLAIMTITAN_REFRESH_APPLY_SQL,
+        [connectionId, item.ct_claim_id, item.updated_at, JSON.stringify(claimTitanRefreshFields(raw))])).rows[0]?.result ?? null;
+    } catch (error) {
+      if (error?.code === '22023') { code('refused'); return; }
+      throw error;
+    }
+    const status = CLAIMTITAN_FIELD_UPDATE_STATUSES.includes(answer?.status) ? answer.status : 'unknown';
+    code(status);
+  };
 
   const readPage = async (params) => {
     if (result.requests >= budget) { result.stop = 'budget'; return null; }
@@ -354,8 +459,11 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
     return { rows, lastPage: positiveId(res.body?.meta?.last_page) };
   };
 
-  /** Matches claims not seen before in this run. False when the connection stopped being active. */
-  const match = async (claims) => {
+  /**
+   * Matches claims not seen before in this run. False when the connection stopped being active. raws, when given, maps
+   * a ClaimTitan claim id to the claim as ClaimTitan sent it: its linked claims get their field updates.
+   */
+  const match = async (claims, raws = null) => {
     const fresh = claims.filter((c) => !seen.has(c.ct_claim_id));
     for (const c of fresh) seen.add(c.ct_claim_id);
     if (!fresh.length) return true;
@@ -367,6 +475,10 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
     for (const item of items) {
       if (item.category === 'needs_review') result.needs_review += 1;
       else if (item.category === 'new') result.in_claimtitan_only += 1;
+      if (item.category === 'linked' && raws && item.stale !== true) {
+        await applyFields(item, raws.get(item.ct_claim_id));
+        continue;
+      }
       if (item.category !== 'match') continue;
       try {
         await client.query(CLAIMTITAN_LINK_RECORD_SQL,
@@ -391,16 +503,18 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
     const read = await readPage({ sort: '-updated_at', per_page: String(CLAIMTITAN_PER_PAGE), page: String(page) });
     if (!read) return result;
     const claims = [];
+    const raws = fieldUpdates ? new Map() : null;
     let reachedCursor = false;
     for (const row of read.rows) {
       const claim = pickCtClaim(row);
       if (!claim) continue;
+      raws?.set(claim.ct_claim_id, row);
       const updatedMs = claim.updated_at ? Date.parse(claim.updated_at) : null;
       if (cursorMs !== null && updatedMs !== null && updatedMs <= cursorMs) { reachedCursor = true; break; }
       if (updatedMs !== null && (newest === null || updatedMs > newest)) newest = updatedMs;
       claims.push(claim);
     }
-    if (!(await match(claims))) return result;
+    if (!(await match(claims, raws))) return result;
     if (reachedCursor || read.rows.length === 0 || page >= (read.lastPage || page) || cursorMs === null) {
       scanComplete = true;
       break;
@@ -439,17 +553,20 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
  *   error          403, another status, or ClaimTitan unreachable (shown on the card; tried again next run)
  * and nothing when the run stopped early (429, the budget or the deadline): last_refresh_at stays, so the connection
  * comes first again and SQL 205 still asks for the catch-up. Results carry counts and outcome codes only.
+ * fieldUpdates (AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED) turns on slice 2's field updates; summary.field_updates counts
+ * SQL 207's answers (updated, unchanged, not_newer, stale, not_found, not_owned) and the claims left as they were
+ * (refused, limit, deadline, no_updated_at). Never a field's value.
  */
 export async function runClaimTitanRefresh({
   client, config, deps = {}, deadlineMs = CLAIMTITAN_SYNC_DEADLINE_MS, usage = null,
-  connections = CLAIMTITAN_REFRESH_CONNECTIONS,
+  connections = CLAIMTITAN_REFRESH_CONNECTIONS, fieldUpdates = false,
 } = {}) {
   const now = typeof deps.now === 'function' ? deps.now : Date.now;
   const started = now();
   const pastDeadline = () => now() - started > deadlineMs;
   const summary = {
     connections: 0, refreshed: 0, requests: 0, linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0,
-    outcomes: {}, stopped: null,
+    outcomes: {}, stopped: null, fieldUpdates: fieldUpdates === true, field_updates: {},
   };
   const count = (code) => {
     const key = String(code || 'unknown').slice(0, 60);
@@ -473,14 +590,15 @@ export async function runClaimTitanRefresh({
     }
     let result;
     try {
-      result = await refreshConnection({ client, config, deps, connection, auth, budget, pastDeadline });
+      result = await refreshConnection({ client, config, deps, connection, auth, budget, pastDeadline, fieldUpdates: fieldUpdates === true });
     } catch {
       // A database answer the job does not expect: recorded on the connection, and the next one is tried.
       result = { stop: 'refresh_failed', outcome: 'error', error: 'refresh_failed', cursor: null, requests: 0,
-        linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0 };
+        linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0, field_updates: {} };
     }
     if (usage) usage.set(connectionId, (usage.get(connectionId) || 0) + result.requests);
     for (const key of ['requests', 'linked', 'needs_review', 'in_claimtitan_only', 'skipped']) summary[key] += result[key];
+    for (const [key, n] of Object.entries(result.field_updates || {})) summary.field_updates[key] = (summary.field_updates[key] || 0) + n;
     if (result.backlog) count('backlog');
     if (result.outcome) {
       await client.query(CLAIMTITAN_REFRESH_RESULT_SQL, [connectionId, result.outcome, result.outcome === 'ok' ? result.cursor : null,
@@ -528,6 +646,7 @@ export async function handleClaimTitanSyncJob(event, deps = {}) {
       // Notes first (they are what users see), then the refresh in what is left of the same deadline.
       result.refresh = await runClaimTitanRefresh({
         client, config, deps, usage, deadlineMs: Math.max(0, CLAIMTITAN_SYNC_DEADLINE_MS - (now() - started)),
+        fieldUpdates: claimTitanFieldUpdatesEnabled(env),
       });
     }
     return { ...result, environment: config.environment, spoofFieldsIgnored: spoof };
