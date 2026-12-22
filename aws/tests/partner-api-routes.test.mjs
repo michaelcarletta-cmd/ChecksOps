@@ -427,6 +427,39 @@ test('reads: one check, the list and the events run as the acting user and commi
   assert.equal((await run('/partner/v1/events', event({ query: { after: '-1' } }), {})).out.error, 'invalid_field');
 });
 
+test('me: names the company of the key as the acting user, commits nothing but authenticate, and gives nothing to a bad key', async () => {
+  assert.deepEqual(matchPartnerApiRoute('/partner/v1/me', 'GET'), { name: 'get_me' });
+  assert.equal(matchPartnerApiRoute('/partner/v1/me', 'POST').name, 'method_not_allowed');
+  assert.equal(matchPartnerApiRoute('/partner/v1/me/x', 'GET').name, 'not_found');
+
+  const db = recordingDb({
+    aws_partner_api_authenticate: result(AUTH_OK),
+    'FROM public.tenants': { rows: [{ id: TENANT, name: 'Example Adjusting' }], rowCount: 1 },
+  });
+  assert.deepEqual(await handlePartnerApiRequest(event(), '/partner/v1/me', 'GET', { connect: async () => db }), {
+    ok: true,
+    statusCode: 200,
+    connection: { id: CONNECTION, partner: 'ClaimTitan' },
+    company: { id: TENANT, name: 'Example Adjusting' },
+  });
+  const read = db.calls.findIndex((c) => c.text.includes('FROM public.tenants'));
+  assert.deepEqual(db.calls[read].params, [TENANT]);
+  const bound = db.calls.findIndex((c) => c.text.includes('set_config') && c.params?.[1] === USER);
+  assert.ok(bound > -1 && bound < read, 'the acting user is bound before the read');
+  assert.equal(db.texts().filter((t) => t === 'COMMIT').length, 1);
+  assert.equal(db.texts().at(-1), 'ROLLBACK');
+  assert.equal(db.ended, 1);
+
+  const hidden = recordingDb({ aws_partner_api_authenticate: result(AUTH_OK) });
+  const unnamed = await handlePartnerApiRequest(event(), '/partner/v1/me', 'GET', { connect: async () => hidden });
+  assert.deepEqual([unnamed.statusCode, unnamed.company], [200, { id: TENANT, name: null }]);
+
+  const refused = recordingDb({ aws_partner_api_authenticate: result({ ok: false, error: 'invalid_key' }) });
+  const bad = await handlePartnerApiRequest(event(), '/partner/v1/me', 'GET', { connect: async () => refused });
+  assert.deepEqual([bad.statusCode, bad.error, bad.company], [401, 'invalid_key', undefined]);
+  assert.equal(refused.texts().some((t) => t.includes('public.tenants')), false);
+});
+
 test('a database refusal is answered in the API\'s own words; an unexpected error says only that a retry is safe', async () => {
   const withError = async (error) => {
     const db = recordingDb({ aws_partner_api_authenticate: result(AUTH_OK), aws_partner_api_list_events: () => { throw error; } });
