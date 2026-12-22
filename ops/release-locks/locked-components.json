@@ -189,8 +189,8 @@
       "production_active": false,
       "environment": "unknown",
       "source": {
-        "git_sha": "663e4571d4a5bcbfdd2f61aafa6f654661ee345c",
-        "tree_hash": "752655acfe5dff5e6e3cd0431df14c0a187977d7fa312986c4cc89e978118fb4",
+        "git_sha": "23cdd137119540af47961aa9c7d60bc93bf4b2f8",
+        "tree_hash": "57d4c0e80a6295fd65846dfc8ee3b8f3fa62df8857dc8d045f858e32bb93aae0",
         "merged": true,
         "merged_pr": null
       },
@@ -239,7 +239,7 @@
         "#322",
         "#323"
       ],
-      "notes": "template.yaml on main keeps AWS_CHECKALT_ENABLED false. PR #359 retargets tree_hash for persistPollOutcome FinCapture depositDate mapping only. The Check Alt business unit API (2026-12-04, SQL 179) retargets source.git_sha and tree_hash for checkalt-register.mjs only (action set_business_unit and the status fields); nothing else in this entry changes. The Check Alt tenant FI key API (2026-12-05) retargets source.git_sha and tree_hash for checkalt-register.mjs, checkalt-submit.mjs, checkalt-approve.mjs, checkalt-poll.mjs and checkalt-status-reconcile.mjs only (the tenant FI key from Secrets Manager, else the platform key; action set_fi_key and the status field); nothing else in this entry changes. The automatic check deposit job (2026-12-15, planning only, pending owner approval) retargets tree_hash for checkalt-authz.mjs and checkalt-submit.mjs only (the optional job-only automation argument and its authority: the company opt-in plus a member's per-check authenticator code; the request path and the button's step-up actions are unchanged); nothing else in this entry changes. The Check Alt scheduled job time budget (2026-12-21, planning only, pending owner approval) retargets tree_hash for checkalt-status-reconcile.mjs only (the scheduled job stops starting deposits after the batch budget and bounds every Check Alt call by one request deadline, as Poll Now does); nothing else in this entry changes. Writer SQL remains NOT_APPLIED. UNVERIFIED."
+      "notes": "template.yaml on main keeps AWS_CHECKALT_ENABLED false. PR #359 retargets tree_hash for persistPollOutcome FinCapture depositDate mapping only. The Check Alt business unit API (2026-12-04, SQL 179) retargets source.git_sha and tree_hash for checkalt-register.mjs only (action set_business_unit and the status fields); nothing else in this entry changes. The Check Alt tenant FI key API (2026-12-05) retargets source.git_sha and tree_hash for checkalt-register.mjs, checkalt-submit.mjs, checkalt-approve.mjs, checkalt-poll.mjs and checkalt-status-reconcile.mjs only (the tenant FI key from Secrets Manager, else the platform key; action set_fi_key and the status field); nothing else in this entry changes. The automatic check deposit job (2026-12-15, planning only, pending owner approval) retargets tree_hash for checkalt-authz.mjs and checkalt-submit.mjs only (the optional job-only automation argument and its authority: the company opt-in plus a member's per-check authenticator code; the request path and the button's step-up actions are unchanged); nothing else in this entry changes. The Check Alt scheduled job time budget (2026-12-21, planning only, pending owner approval) retargets tree_hash for checkalt-status-reconcile.mjs only (the scheduled job stops starting deposits after the batch budget and bounds every Check Alt call by one request deadline, as Poll Now does); nothing else in this entry changes. The auto-deposit front image fix (2026-12-22, planning only, pending owner approval) retargets source.git_sha and tree_hash for checkalt-images.mjs and checkalt-submit.mjs only (the scheduled job's submit builds a missing bank-ready front copy from the check's own photo; the Deposit button's path is unchanged); nothing else in this entry changes. Writer SQL remains NOT_APPLIED. UNVERIFIED."
     },
     "financial-ledger": {
       "id": "financial-ledger",

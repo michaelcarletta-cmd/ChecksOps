@@ -1,0 +1,25 @@
+{
+  "workstream_id": "production-auto-deposit-front-image",
+  "authorization": "Pending owner review (2026-12-22). Planning only: nothing is live or verified. Every staging and production step still needs its own owner approval, a staging acceptance reference and a read-only inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Owner 2026-12-22: \"yes, build the fix and open a draft PR\" (a check moved to ready to deposit was not deposited by the scheduled auto-deposit job). Observed (read-only, 2026-12-22): every run of the job that found the check ended submit_failed with no Check Alt call, and storage held the check's photos and the stamped rear but no bank-ready front copy. Cause: only the browser writes that copy, when a person presses Deposit, so the job's submit had no front to read; the job reported only submit_failed. providers/production/checkalt-images.mjs REPLACE ccfd2577 -> 355adbab: for the scheduled job only, a missing or non-compliant front copy is built from the check's own front photo, stored at the same path before anything is sent, and used; a photo that cannot be made compliant is refused with its reason. providers/production/checkalt-submit.mjs REPLACE 4d6b6234 -> 6e394c54: the submit asks for that only when the row that authorized it is a deposit.auto_authorize row; the Deposit button's path is unchanged. auto-deposit.mjs REPLACE af66a236 -> 1bf5a666: a failed submit logs its reason code, never the message. live_sha256 is the bytes the applied rebuild sections list (the first staging section for checkalt-images.mjs, the twenty-sixth staging and sixteenth production sections for the other two). Only checkalt-submit.mjs is an overlay member; checkalt-images.mjs and auto-deposit.mjs reach a function only through a full-package rebuild, and the submit does nothing new without them. No rebuild section lists the new bytes. No SQL, no hold, no IAM, schedule or configuration change. Not verified by this manifest: that the real front photo fits the bank's size limit.",
+  "members": {
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b",
+      "accepted_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json"
+    },
+    "providers/production/checkalt-images.mjs": {
+      "live_sha256": "ccfd2577337100a90737826061e2e70e919b6aee5166180855840f431c69b4b9",
+      "accepted_sha256": "355adbab8413b260c4aa8cdaebb4e9cac7a298b002e41f0b91b8b08971aba98e",
+      "operation": "replace"
+    },
+    "auto-deposit.mjs": {
+      "live_sha256": "af66a2369c991915e6f19546bae3d3d5ce1bc32adceb42de58b458cbb4572220",
+      "accepted_sha256": "1bf5a666b9715a98e50bcbfd2e2be3101ce2d767a9522224c91e8a5ca5aeb455",
+      "operation": "replace"
+    }
+  }
+}
