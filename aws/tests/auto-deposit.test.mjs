@@ -38,7 +38,11 @@ import {
 } from '../functions/api/providers/production/checkalt-authz.mjs';
 import { runProductionCheckAltHandler } from '../functions/api/providers/production/checkalt-dispatch.mjs';
 import { buildCompletedEndorsementState } from '../functions/api/providers/production/checkalt-eligibility.mjs';
-import { syntheticCompliantCheckAltJpeg } from '../functions/api/providers/production/checkalt-image-compliance.mjs';
+import {
+  evaluateCheckAltImageCompliance,
+  syntheticCompliantCheckAltJpeg,
+} from '../functions/api/providers/production/checkalt-image-compliance.mjs';
+import { loadProductionDepositImages } from '../functions/api/providers/production/checkalt-images.mjs';
 import { handleProductionCheckAltSubmit } from '../functions/api/providers/production/checkalt-submit.mjs';
 import {
   CHECKALT_PARITY_HANDLERS,
@@ -393,6 +397,117 @@ test('a provider failure keeps the attempt, so the check is not submitted again 
       assert.equal(store.processPosts, 2, mode);
     });
   }
+});
+
+const noSuchKey = () => Object.assign(new Error('The specified key does not exist.'), { name: 'NoSuchKey' });
+/** Storage where nobody pressed Deposit: the rear bank copy is there, the front one is not. */
+const storageWithoutFront = (s, { front = syntheticCheckRaster({ width: 1400, height: 700 }), rear = syntheticCompliantCheckAltJpeg() } = {}) => {
+  const files = new Map([
+    [`checks/${s.check.id}/front.jpg`, front],
+    [`checks/${s.check.id}/back.checkalt.jpg`, rear],
+  ].filter(([, bytes]) => bytes));
+  const uploads = [];
+  return {
+    files,
+    uploads,
+    deps: {
+      downloadClaimFile: async (p) => { if (!files.has(p)) throw noSuchKey(); return files.get(p); },
+      uploadClaimFile: async (p, bytes, type) => { uploads.push([p, type]); files.set(p, bytes); },
+    },
+  };
+};
+
+test('nobody pressed Deposit, so no bank-ready front exists: the production submit builds it, stores it, deposits once', async () => {
+  await withEnv(PRODUCTION, async () => {
+    const s = scenario(1);
+    const store = createStore([s]);
+    const storage = storageWithoutFront(s);
+    const original = Buffer.from(storage.files.get(`checks/${s.check.id}/front.jpg`));
+    const bodies = [];
+    const inner = fakeFetch(store);
+    const fetchImpl = async (url, options) => {
+      if (String(url).includes('/fincapture/deposit/process')) {
+        // The front was on file before anything was sent.
+        assert.equal(storage.uploads.length, 1);
+        bodies.push(String(options.body));
+      }
+      return inner(url, options);
+    };
+    const r = await run(store, 'production', { deps: storage.deps, fetchImpl });
+    assert.equal(r.checks[0].reason, 'submitted');
+    assert.equal(store.processPosts, 1);
+    const artifact = `checks/${s.check.id}/front.checkalt.jpg`;
+    assert.deepEqual(storage.uploads, [[artifact, 'image/jpeg']]);
+    const built = storage.files.get(artifact);
+    assert.equal(evaluateCheckAltImageCompliance(built, 'front').pass, true);
+    assert.ok(bodies[0].includes(built.toString('base64')), 'the stored front is the one sent');
+    assert.deepEqual(storage.files.get(`checks/${s.check.id}/front.jpg`), original);
+
+    const again = await run(store, 'production', { deps: storage.deps, fetchImpl });
+    assert.equal(again.checks[0].reason, 'deposit_already_exists');
+    assert.equal(store.processPosts, 1);
+  });
+});
+
+test('an existing bank-ready front is reused; one that is not compliant is rebuilt from the photo', async () => {
+  await withEnv(PRODUCTION, async () => {
+    for (const [stored, uploads] of [[syntheticCompliantCheckAltJpeg(), 0], [Buffer.from('not a jpeg'), 1]]) {
+      const s = scenario(1);
+      const store = createStore([s]);
+      const storage = storageWithoutFront(s);
+      storage.files.set(`checks/${s.check.id}/front.checkalt.jpg`, stored);
+      const r = await run(store, 'production', { deps: storage.deps });
+      assert.equal(r.checks[0].reason, 'submitted');
+      assert.equal(storage.uploads.length, uploads);
+    }
+  });
+});
+
+test('images the job cannot use: nothing is sent or recorded, the reason is reported, and the next check still goes', async () => {
+  await withEnv(PRODUCTION, async () => {
+    const small = syntheticCheckRaster({ width: 600, height: 300 });
+    for (const [options, reason, detail] of [
+      [{ front: null }, 'checkalt_image_noncompliant', 'front_source_missing'],
+      [{ front: Buffer.from('not an image') }, 'checkalt_image_noncompliant', 'front_source_unreadable'],
+      [{ front: small }, 'checkalt_image_noncompliant', 'front_source_too_small'],
+      [{ rear: null }, 'provider_rear_image_missing', 'rear_missing'],
+    ]) {
+      const [bad, good] = [scenario(1), scenario(2)];
+      const store = createStore([bad, good]);
+      const badStorage = storageWithoutFront(bad, options);
+      const goodStorage = storageWithoutFront(good);
+      const of = (p) => (p.includes(bad.check.id) ? badStorage : goodStorage).deps;
+      const r = await run(store, 'production', { deps: {
+        downloadClaimFile: (p) => of(p).downloadClaimFile(p),
+        uploadClaimFile: (p, ...rest) => of(p).uploadClaimFile(p, ...rest),
+      } });
+      assert.deepEqual([r.checks[0].reason, r.checks[0].detail, r.checks[0].submitted], [reason, detail, false]);
+      assert.equal(r.checks[1].reason, 'submitted');
+      assert.deepEqual([store.processPosts, store.deposits.length], [1, 1]);
+    }
+  });
+});
+
+test('storage that fails (not a missing file): nothing is sent, and the error is named without its message', async () => {
+  await withEnv(PRODUCTION, async () => {
+    const denied = () => { throw Object.assign(new Error('secret-path denied'), { name: 'AccessDenied' }); };
+    for (const broken of ['downloadClaimFile', 'uploadClaimFile']) {
+      const s = scenario(1);
+      const store = createStore([s]);
+      const storage = storageWithoutFront(s);
+      const r = await run(store, 'production', { deps: { ...storage.deps, [broken]: async () => denied() } });
+      assert.deepEqual([r.checks[0].reason, r.checks[0].detail, r.stopped], ['submit_failed', 'accessdenied', 'submit_error']);
+      assert.deepEqual([store.fetches, store.deposits.length], [0, 0]);
+      assert.doesNotMatch(JSON.stringify(r), /secret-path/);
+    }
+  });
+});
+
+test('without the job, a missing front is not built: the Deposit button still relies on the browser\'s copy', async () => {
+  const s = scenario(1);
+  const storage = storageWithoutFront(s);
+  await assert.rejects(loadProductionDepositImages(s.check, {}, storage.deps), { name: 'NoSuchKey' });
+  assert.equal(storage.uploads.length, 0);
 });
 
 test('the per-check code decides: none, another check\'s, a changed amount, a button code, a gone member, the newest wins (both modes)', async () => {

@@ -15,7 +15,9 @@
  *   have there", "Code per check"): the newest server-written financial_stepup_log row with action
  *   deposit.auto_authorize for the check, at the check's current amount (a changed amount voids the code);
  * - everything the Deposit button's submit requires: that member still belongs to the company, the ownership chain,
- *   every endorsement signed, the official images present and stamped for these signatures, no earlier deposit.
+ *   every endorsement signed, the official images present and stamped for these signatures, no earlier deposit. The
+ *   bank-ready front is the one image a person's Deposit press makes in the browser; the production submit builds it for
+ *   the job when it is missing (checkalt-images.mjs loadOrBuildFront).
  *
  * Two phases, one database connection:
  * A. Selection, read only, exactly as the practice job: one READ ONLY transaction bound to the reviewed platform-owner
@@ -343,6 +345,8 @@ export async function submitAutoDepositCheck({
     try { await client.query(durable || providerCalled ? 'COMMIT' : 'ROLLBACK'); } catch { /* ignore */ }
     return {
       reason: error?.code === '42501' ? 'rls_denied' : 'submit_failed',
+      // The error's code or class name, never its message (a message can carry a path or a value).
+      detail: reasonCodeOf(error?.code || error?.name, 'unknown_error'),
       providerCalled,
       threw: true,
     };
@@ -356,8 +360,10 @@ export async function submitAutoDepositCheck({
     || (result?.duplicate === true || result?.replayed === true ? 'deposit_already_exists' : null)
     || (result?.status === 'rejected' ? 'provider_rejected' : (posted ? 'provider_error' : null)),
   );
+  const detail = CODE_RE.test(String(result?.reason || '')) ? String(result.reason) : null;
   return {
     reason: accepted ? 'submitted' : (NOT_MEMBER_ERRORS.has(raw) ? 'authorizer_not_member' : raw),
+    ...(!accepted && detail ? { detail } : {}),
     ...(!accepted && NOT_MEMBER_ERRORS.has(raw) ? { detail: raw } : {}),
     submitted: accepted,
     posted,

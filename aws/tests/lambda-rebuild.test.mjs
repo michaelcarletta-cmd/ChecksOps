@@ -205,6 +205,9 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   // collect-funds.ach): capabilityFlags reads only collect-funds.ach and send-funds.ach, not the legacy family IDs. A
   // rebuild-only change (see OVERLAY_PLAN_CHANGES), not a member of the current rebuild section.
   'providers/parity/moov-capabilities.mjs': 'changed',
+  // Auto-deposit front image (2026-12-22, planning only): the scheduled job's submit builds a missing bank-ready front copy. A
+  // rebuild-only change (see OVERLAY_PLAN_CHANGES), not a member of any rebuild section yet.
+  'providers/production/checkalt-images.mjs': 'changed',
 };
 // Members of the current (third) rebuild sections that main changed after those rebuilds were
 // applied (staging run 39666390516, production run 39669873076 of main 008af40e2). The sections keep
@@ -506,9 +509,34 @@ const autoDepositJobSuperseded = (name) => {
 // bytes live for the ClaimTitan claim refresh row of the production overlay plan; the REPLACE row now expects the applied bytes
 // and names the applied record. rebuild27RecordRowPre reads such a row as planned (its previous manifest, expecting that
 // manifest's live bytes). It is the newest layer, so it is read back first: ctRefreshRowPre applies it.
+// Auto-deposit front image (2026-12-22, planning only, owner "yes, build the fix and open a draft PR"): checkalt-submit.mjs (an
+// overlay REPLACE row) with checkalt-images.mjs and auto-deposit.mjs (rebuild only) move on from the bytes the applied sections
+// put live. No rebuild section lists the new bytes. frontImageBefore is a file's bytes before that plan (its live_sha256, when
+// main's are this plan's) and frontImageRowPre reads the submit row as it stood before it (the sixteenth record's row). It is
+// the newest layer, so it is read back first: ctFieldsBefore and rebuild27RecordRowPre apply it.
+const FRONT_IMAGE_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-front-image-manifest-2026-12-22.json';
+const FRONT_IMAGE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FRONT_IMAGE_MANIFEST), 'utf8'));
+const frontImageBefore = (name, onMain) => {
+  const entry = FRONT_IMAGE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit front image plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const frontImageRowPre = (row) => {
+  if (!row || row.manifest !== FRONT_IMAGE_MANIFEST) return row;
+  const found = Object.entries(FRONT_IMAGE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an auto-deposit front image row names its manifest entry');
+  const [name, entry] = found;
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(record.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+};
 const REBUILD27_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json';
 const REBUILD27_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD27_APPLIED_MANIFEST), 'utf8'));
-const rebuild27RecordRowPre = (row) => {
+const rebuild27RecordRowPre = (row0) => {
+  // (The auto-deposit front image plan, which came later, is read back first.)
+  const row = frontImageRowPre(row0);
   if (!row || row.manifest !== REBUILD27_APPLIED_MANIFEST) return row;
   const found = Object.entries(REBUILD27_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a twenty-seventh rebuild applied row names its applied record entry');
@@ -528,7 +556,9 @@ const CT_REFRESH_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRES
 // first: ctRefreshBefore applies it.
 const CT_FIELDS_JOB_MANIFEST = 'aws/tests/fixtures/claimtitan-field-updates-job-manifest-2026-12-22.json';
 const CT_FIELDS_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_FIELDS_JOB_MANIFEST), 'utf8'));
-const ctFieldsBefore = (name, onMain) => {
+const ctFieldsBefore = (name, onMain0) => {
+  // (The auto-deposit front image plan, which came later, is read back first.)
+  const onMain = frontImageBefore(name, onMain0);
   const entry = CT_FIELDS_JOB.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -2025,6 +2055,9 @@ const vendorApiPre = (row0) => {
 };
 // Listed changes that go through the production overlay plan, never the current rebuild section.
 const OVERLAY_PLAN_CHANGES = new Set([
+  // Auto-deposit front image (2026-12-22, planning only): not an overlay member; it reaches a function only with a rebuild.
+  // No section lists it yet.
+  'providers/production/checkalt-images.mjs',
   // Granular Moov ACH capability IDs (2026-12-21, planning only): not an overlay member; it reaches a function only with a
   // rebuild. The forty-fifth staging section (inspect 50960417648) lists it.
   'providers/parity/moov-capabilities.mjs',
@@ -11005,7 +11038,8 @@ function assertSixteenthProductionApplied(raw) {
   // (index.mjs, which this section lists, moved on with the wallet top-up route plan, 2026-12-17, planning only, and three
   // overlay members with the wallet top-up robot plan: both are read back. This section does not cover a main that carries them.)
   for (const [name, entry] of Object.entries(production.members)) assert.equal(entry.accepted_sha256, stampGrowBefore(name, walletTopupRouteBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))))), name);
-  for (const [name, bytes] of Object.entries(production.added)) assert.equal(bytes, sha256(fs.readFileSync(path.join(apiRoot, name))), name);
+  // (auto-deposit.mjs, which this section added, moved on with the auto-deposit front image plan, 2026-12-22, planning only.)
+  for (const [name, bytes] of Object.entries(production.added)) assert.equal(bytes, frontImageBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name)))), name);
 }
 
 // The seventeenth production section (inspect 49846575163), applied by run 49855695519, lists main's bytes. It is history[16]
@@ -12316,4 +12350,32 @@ test('ClaimTitan field updates API (2026-12-22, planning only): claimtitan-sync.
   for (const text of ['"Start the slice 2 API PR"', "AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true' (set nowhere)", 'No rebuild section lists the new bytes', 'Not verified by this manifest', 'Planning only']) {
     assert.ok(CT_FIELDS_JOB.notes.includes(text), text);
   }
+});
+
+test('Auto-deposit front image (2026-12-22, planning only): checkalt-images.mjs, checkalt-submit.mjs and auto-deposit.mjs move on from the bytes the applied sections put live; no section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const { staging, production } = raw.environments;
+  const SUBMIT = 'providers/production/checkalt-submit.mjs';
+  const IMAGES = 'providers/production/checkalt-images.mjs';
+  const JOB = 'auto-deposit.mjs';
+  assert.equal(FRONT_IMAGE.deploy_authorized, false);
+  assert.deepEqual(Object.keys(FRONT_IMAGE.members), [SUBMIT, IMAGES, JOB]);
+  // Each starts from the last bytes a section put live: the sixteenth production section for the submit and the job, the
+  // first staging section for the images.
+  const sixteenth = production.history.find((section) => section.inspect?.run_id === '49693064485');
+  assert.equal(sixteenth.applied.run_id, '49696437587');
+  assert.equal(FRONT_IMAGE.members[SUBMIT].live_sha256, sixteenth.members[SUBMIT].accepted_sha256);
+  assert.equal(FRONT_IMAGE.members[JOB].live_sha256, sixteenth.added[JOB]);
+  const first = staging.history.find((section) => section.inspect?.run_id === '39585059839');
+  assert.equal(FRONT_IMAGE.members[IMAGES].live_sha256, first.members[IMAGES].accepted_sha256);
+  for (const [name, entry] of Object.entries(FRONT_IMAGE.members)) {
+    assert.equal(entry.accepted_sha256, mainBytes(name), name);
+    assert.equal(frontImageBefore(name, mainBytes(name)), entry.live_sha256, name);
+    for (const section of [staging, ...staging.history, production, ...production.history]) {
+      assert.notEqual(section.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${name} ${section.inspect?.run_id}`);
+      assert.notEqual(section.added?.[name], entry.accepted_sha256, `${name} ${section.inspect?.run_id}`);
+    }
+  }
+  // Nothing else moves: the button's authorization and the image rules read back to themselves.
+  for (const name of ['providers/production/checkalt-authz.mjs', 'providers/production/checkalt-image-compliance.mjs']) assert.equal(frontImageBefore(name, mainBytes(name)), mainBytes(name), name);
 });
