@@ -1484,8 +1484,8 @@ export default function CheckCommandCenter() {
               <Tabs defaultValue="upload">
                 {canMoveChecks && (
                   <TabsList className="grid h-auto w-full grid-cols-2">
-                    <TabsTrigger value="upload" className="gap-1.5"><Upload className="h-4 w-4" />Upload Check</TabsTrigger>
-                    <TabsTrigger value="homeowner" className="gap-1.5"><Home className="h-4 w-4" />Homeowner Upload</TabsTrigger>
+                    <TabsTrigger value="upload" className="gap-1.5 px-2 text-xs sm:text-sm"><Upload className="h-4 w-4 shrink-0" />Upload Check</TabsTrigger>
+                    <TabsTrigger value="homeowner" className="gap-1.5 px-2 text-xs sm:text-sm"><Home className="h-4 w-4 shrink-0" />Homeowner Upload</TabsTrigger>
                   </TabsList>
                 )}
                 {/* Stays mounted, so a look at Homeowner Upload does not lose the photos already chosen. */}

@@ -1,6 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TenantLogo } from "@/components/branding/TenantLogo";
 import { useTenant } from "@/contexts/TenantContext";
@@ -59,16 +58,17 @@ export function WorkspaceMessagesLink({ basePath }: { basePath: string }) {
   const { pathname, search } = useLocation();
   const active = pathname === `${basePath}/checks` && new URLSearchParams(search).get("tab") === "messages";
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className={`h-8 w-8 shrink-0 ${active ? "bg-primary/10 text-primary" : ""}`}
-      asChild
+    <Link
+      to={`${basePath}/checks?tab=messages`}
+      title="Messages"
+      aria-label="Messages"
+      aria-current={active ? "page" : undefined}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+        active ? "bg-primary/15 text-primary" : "text-foreground [@media(hover:hover)]:hover:bg-muted"
+      }`}
     >
-      <Link to={`${basePath}/checks?tab=messages`} title="Messages" aria-label="Messages" aria-current={active ? "page" : undefined}>
-        <MessageSquare className="h-4 w-4" />
-      </Link>
-    </Button>
+      <MessageSquare className="h-4 w-4" />
+    </Link>
   );
 }
 

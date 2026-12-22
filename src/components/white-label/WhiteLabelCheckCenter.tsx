@@ -41,7 +41,8 @@ export function WhiteLabelCheckCenter({ basePath }: { basePath?: string } = {}) 
 
   return (
     <div className="min-h-screen bg-background">
-      <WorkspaceHeader basePath={resolveTenantBase() ?? `/wl/${tenant?.slug ?? ""}`} />
+      {/* The base this page is mounted on: a link through another base is redirected and loses ?tab=. */}
+      <WorkspaceHeader basePath={basePath ?? location.pathname.replace(/\/checks\/?$/, "")} />
       <main className="p-2 sm:p-3 md:p-6 max-w-full overflow-x-clip">
         <Suspense fallback={<PageLoader />}>
           <CheckCommandCenter />

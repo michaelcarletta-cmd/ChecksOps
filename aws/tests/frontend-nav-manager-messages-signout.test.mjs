@@ -32,6 +32,8 @@ test('Partners is only in Settings → Partners', () => {
 
 test('the top bars show Messages, and Sign out is only on the Profile tab', () => {
   assert.doesNotMatch(header, /LogOut|onSignOut/);
+  // The Checks page's header links use the base the page is on: another base is redirected and loses ?tab=messages.
+  assert.match(read('src/components/white-label/WhiteLabelCheckCenter.tsx'), /<WorkspaceHeader basePath=\{basePath \?\? location\.pathname\.replace\(/);
   const settingsHeader = settings.slice(settings.indexOf('<header'), settings.indexOf('</header>'));
   assert.match(settingsHeader, /<WorkspaceMessagesLink basePath=\{tenantBase\} \/>/);
   assert.doesNotMatch(settingsHeader, /signOut|LogOut/);
