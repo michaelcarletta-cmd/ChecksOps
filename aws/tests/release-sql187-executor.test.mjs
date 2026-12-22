@@ -8,10 +8,10 @@
  * included); this file covers what is new:
  *
  *   - the pin: staging-authorized (wave 79) from staging read-live run 47914382588, code-derived, selectable, packed, in step with the
- *     production pin (applied 2026-12-08 from the same pre-state, retired); the pinned commit authored the bytes; no predecessor, supersedes nothing; nothing names it;
+ *     production pin (applied 2026-12-08 from the same pre-state, retired); the pinned commit authored the bytes; no predecessor, supersedes nothing; only SQL 209 names it;
  *   - the file and spec: four tables (RLS on, no policy, no grant; SQL 118's revoke block for the four), sixteen
  *     functions with their attributes and ACLs (EXECUTE checksops on twelve), one AFTER UPDATE trigger on
- *     check_intake_items; no other release migration or SQL file names them; the absent and intended states derived;
+ *     check_intake_items; no other release migration names them, and no other SQL file but SQL 209; the absent and intended states derived;
  *   - the engine's identity columns (new with SQL 187, tables[].identity): partner_api_events.sequence and its sequence
  *     are part of the table's fingerprint and the sequence is left out of the unrelated snapshot; no other spec has the
  *     field, so no other key's state text or scope changes;
@@ -184,7 +184,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor; nothing names it', () => {
+test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectable, packed, in step with the applied and retired production pin; no predecessor; only SQL 209 names it', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -236,10 +236,25 @@ test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectab
     assert.ok(![...(other.triggers || []), ...(other.dropped_triggers || [])].some((tr) => tr.name === TRIGGER), `${key} ${TRIGGER}`);
   }
   // No other SQL file under aws/ or supabase/migrations names the tables or the functions in its code (a comment may cite
-  // them, as SQL 204's cites SQL 187's trigger as its pattern).
+  // them, as SQL 204's cites SQL 187's trigger as its pattern), except SQL 209, which adds company-wide keys and alert
+  // addresses beside them (aws/tests/sql209-partner-company-hooks-pg.test.mjs).
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const namers = sqlFiles.filter((f) => f !== PINS[KEY].filename && /\bpartner_api_(connections|check_links|events|rate_windows)\b|\baws_partner_api_\w+/.test(fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/--[^\n]*/g, '')));
-  assert.deepEqual(namers, []);
+  const SQL209 = 'aws/workflows/sql/209_partner_company_hooks.sql';
+  assert.deepEqual(namers, [SQL209]);
+  // SQL 209 uses SQL 187's objects and replaces none: it defines, alters, drops or grants none of its functions, alters,
+  // drops or grants none of its tables, and leaves its trigger alone. Its own trigger on partner_api_events is new.
+  const later = fs.readFileSync(path.join(ROOT, SQL209), 'utf8').replace(/--[^\n]*/g, '');
+  for (const fn of FNS) {
+    const name = fn.slice(0, fn.indexOf('(')).replace('public.', '');
+    assert.doesNotMatch(later, new RegExp(`\\bFUNCTION\\s+(IF\\s+EXISTS\\s+)?(public\\.)?${name}\\s*\\(`, 'i'), name);
+  }
+  for (const table of TABLES) {
+    const name = table.replace('public.', '');
+    assert.doesNotMatch(later, new RegExp(`\\b(ALTER|DROP|CREATE)\\s+TABLE\\s+(IF\\s+(NOT\\s+)?EXISTS\\s+)?(ONLY\\s+)?(public\\.)?${name}\\b`, 'i'), name);
+    assert.doesNotMatch(later, new RegExp(`\\b(GRANT|REVOKE)\\b[^;]*\\b${name}\\b`, 'i'), name);
+  }
+  assert.doesNotMatch(later, new RegExp(`\\b(CREATE|REPLACE|CONSTRAINT|ALTER|DROP|ENABLE|DISABLE)\\s+TRIGGER\\s+(IF\\s+EXISTS\\s+)?${TRIGGER}\\b`, 'i'));
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);
