@@ -1,0 +1,21 @@
+{
+  "workstream_id": "production-twenty-ninth-rebuild-applied",
+  "authorization": "Record only (2026-12-22): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Twenty-ninth production rebuild recorded against the production overlay plan. Not an overlay apply: guarded production rebuild apply run 51163188489 from main 2fae161e6a92004b2b3cbb7fc2e7890b6bf3105e, on the owner's words \"Merge 2732 when green, DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-22), with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51156233614, put a fresh build of main's whole API package live on checksops-production-prep-api: CodeSha256 JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo= (RevisionId 791778be-06b7-4248-8bae-8a4ea443b9cf) -> JuUlfV1A8qoycjnYJ7TdjFPb1k/j6ulMnXVN+6o+LBE= (RevisionId 348f6350-9a9d-4862-8f5a-769aa8cbfbd9), candidate ZIP 26e5257d5d40f2aa327239d827b4dd8c53dbd64fe3eae94c9d754dfbaa3e2c11, state VERIFIED, recorded in the twenty-ninth production section of ops/deployment-guard/lambda-rebuild-plan.json (#2733). Two of its three files are production overlay plan rows whose accepted bytes are main's: providers/production/checkalt-authz.mjs REPLACE ebad536f -> 00e3eae8 (inspect run 51169154890), providers/production/checkalt-submit.mjs REPLACE 6e394c54 -> a34396d9 (inspect run 51169197816). Each was read by a read-only production overlay inspect on main f94c5955cd9ba20d331fda9f34ab8ed81d6a9cef (2026-12-22, mode inspect, no approval phrase, mutation false): ALREADY_ACCEPTED, live CodeSha256 JuUlfV1A8qoycjnYJ7TdjFPb1k/j6ulMnXVN+6o+LBE= and RevisionId 348f6350-9a9d-4862-8f5a-769aa8cbfbd9. The accepted hashes equal the sha256 of the files on that main and the section's accepted bytes. Both rows now expect the applied bytes and name this record. The other file is not an overlay member: auto-deposit.mjs (1bf5a666 -> dc3bab47). Not verified by this record: that the bank accepted or cleared the scheduled job's first deposit on these bytes (submitted 2026-12-22T20:40Z). No SQL, IAM, schedule, secret, configuration or release-lock change. Nothing deployed by this record.",
+  "members": {
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "a34396d9114921899f1915d1455935606caafad4f1e9785a24fcda77ae8c5d45",
+      "accepted_sha256": "a34396d9114921899f1915d1455935606caafad4f1e9785a24fcda77ae8c5d45",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-company-switch-manifest-2026-12-22.json"
+    },
+    "providers/production/checkalt-authz.mjs": {
+      "live_sha256": "00e3eae8b8f9ede77301dc0df5803b722dc81470ba48921fb1ceaad9cff51a9e",
+      "accepted_sha256": "00e3eae8b8f9ede77301dc0df5803b722dc81470ba48921fb1ceaad9cff51a9e",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-company-switch-manifest-2026-12-22.json"
+    }
+  }
+}
