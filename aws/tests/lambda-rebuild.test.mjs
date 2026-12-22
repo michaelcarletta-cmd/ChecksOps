@@ -201,6 +201,10 @@ const CHANGED_SINCE_SECOND_REBUILD = {
   // Negative Moov wallet balance (2026-12-18, planning only): a provider balance below zero is saved as 0. A REPLACE row of
   // the production overlay plan (see OVERLAY_PLAN_CHANGES), not a member of the current rebuild section.
   'providers/parity/moov-wallet.mjs': 'changed',
+  // Granular Moov ACH capability IDs (2026-12-21, planning only; owner: "wait for approval then switch", after Moov enabled
+  // collect-funds.ach): capabilityFlags reads only collect-funds.ach and send-funds.ach, not the legacy family IDs. A
+  // rebuild-only change (see OVERLAY_PLAN_CHANGES), not a member of the current rebuild section.
+  'providers/parity/moov-capabilities.mjs': 'changed',
 };
 // Members of the current (third) rebuild sections that main changed after those rebuilds were
 // applied (staging run 39666390516, production run 39669873076 of main 008af40e2). The sections keep
@@ -1999,6 +2003,9 @@ const vendorApiPre = (row0) => {
 };
 // Listed changes that go through the production overlay plan, never the current rebuild section.
 const OVERLAY_PLAN_CHANGES = new Set([
+  // Granular Moov ACH capability IDs (2026-12-21, planning only): not an overlay member; it reaches a function only with a
+  // rebuild. No section lists it yet.
+  'providers/parity/moov-capabilities.mjs',
   // Partner paid on its saved Moov account (2026-12-19, planning only): a REPLACE row of the production plan; no section lists it yet.
   'providers/production/moov-send.mjs',
   // Negative Moov wallet balance (2026-12-18, planning only): a REPLACE row of the production plan; no section lists it yet.
