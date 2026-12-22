@@ -514,9 +514,33 @@ const autoDepositJobSuperseded = (name) => {
 // put live. The forty-seventh staging section (inspect 51105806739) lists the new bytes. frontImageBefore is a file's bytes before that plan (its live_sha256, when
 // main's are this plan's) and frontImageRowPre reads the submit row as it stood before it (the sixteenth record's row). It is
 // the newest layer, so it is read back first: ctFieldsBefore and rebuild27RecordRowPre apply it.
+// Auto-deposit company switch (2026-12-22, planning only, owner "yes, build it and open a draft PR"): checkalt-authz.mjs,
+// checkalt-submit.mjs (overlay REPLACE rows) and auto-deposit.mjs (rebuild only) move on from the bytes the applied sections put
+// live. No rebuild section lists the new bytes. It is the newest layer, so it is read back first: frontImageBefore applies
+// companySwitchBefore, and rebuild28RecordRowPre applies companySwitchRowPre.
+const COMPANY_SWITCH_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-company-switch-manifest-2026-12-22.json';
+const COMPANY_SWITCH = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_SWITCH_MANIFEST), 'utf8'));
+const companySwitchBefore = (name, onMain) => {
+  const entry = COMPANY_SWITCH.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit company switch plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const companySwitchRowPre = (row) => {
+  if (!row || row.manifest !== COMPANY_SWITCH_MANIFEST) return row;
+  const found = Object.entries(COMPANY_SWITCH.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'an auto-deposit company switch row names its manifest entry');
+  const [name, entry] = found;
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(record.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+};
 const FRONT_IMAGE_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-front-image-manifest-2026-12-22.json';
 const FRONT_IMAGE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, FRONT_IMAGE_MANIFEST), 'utf8'));
-const frontImageBefore = (name, onMain) => {
+const frontImageBefore = (name, onMain0) => {
+  // (The auto-deposit company switch plan, which came later, is read back first.)
+  const onMain = companySwitchBefore(name, onMain0);
   const entry = FRONT_IMAGE.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -528,7 +552,9 @@ const frontImageBefore = (name, onMain) => {
 // rebuild28RecordRowPre reads such a row as planned. It is the newest layer, so it is read back first: frontImageRowPre applies it.
 const REBUILD28_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-eighth-rebuild-applied-manifest-2026-12-22.json';
 const REBUILD28_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD28_APPLIED_MANIFEST), 'utf8'));
-const rebuild28RecordRowPre = (row) => {
+const rebuild28RecordRowPre = (row0) => {
+  // (The auto-deposit company switch plan, which came later, is read back first.)
+  const row = companySwitchRowPre(row0);
   if (!row || row.manifest !== REBUILD28_APPLIED_MANIFEST) return row;
   const found = Object.entries(REBUILD28_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a twenty-eighth rebuild applied row names its applied record entry');
@@ -4173,7 +4199,8 @@ test('the staging plan section accepts inspect run 51105806739 and records apply
   assert.equal(section.members[SUBMIT].live_sha256, twentySixth.members[SUBMIT].accepted_sha256);
   assert.equal(section.members[IMAGES].live_sha256, first.members[IMAGES].accepted_sha256);
   for (const [name, row] of Object.entries(section.members)) {
-    assert.deepEqual(row, { live_sha256: FRONT_IMAGE.members[name].live_sha256, accepted_sha256: mainBytes(name) }, name);
+    // (Main's bytes, read before the auto-deposit company switch plan, 2026-12-22, which came later.)
+    assert.deepEqual(row, { live_sha256: FRONT_IMAGE.members[name].live_sha256, accepted_sha256: companySwitchBefore(name, mainBytes(name)) }, name);
     assert.equal(row.accepted_sha256, FRONT_IMAGE.members[name].accepted_sha256, name);
     assert.ok(staging.inspect.notes.includes(`unlisted_change ${name} ${row.live_sha256.slice(0, 8)}... -> ${row.accepted_sha256.slice(0, 8)}...`), name);
     for (const later of staging.history.slice(name === IMAGES ? 1 : 26)) {
@@ -10129,7 +10156,8 @@ test('the production plan section accepts inspect run 51115969431 and records ap
   assert.deepEqual(Object.keys(section.added), ['app-review-login.mjs']);
   assert.deepEqual(section.removed, {});
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
-  for (const [name, row] of Object.entries(section.members)) assert.equal(row.accepted_sha256, mainBytes(name), name);
+  // (Main's bytes, read before the auto-deposit company switch plan, 2026-12-22, which came later.)
+  for (const [name, row] of Object.entries(section.members)) assert.equal(row.accepted_sha256, companySwitchBefore(name, mainBytes(name)), name);
   for (const [name, accepted] of Object.entries(section.added)) assert.equal(accepted, mainBytes(name), name);
   // What the inspect read, replayed against the applied twenty-seventh section: claimtitan-sync.mjs collides, the rest is unlisted.
   const JOB = 'claimtitan-sync.mjs';
@@ -12618,7 +12646,8 @@ test('Auto-deposit front image (2026-12-22, planning only): checkalt-images.mjs,
   for (const [name, entry] of Object.entries(FRONT_IMAGE.members)) {
     assert.deepEqual(twentyEighth.members[name], fortySeventh.members[name], name);
     assert.deepEqual(fortySeventh.members[name], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 }, name);
-    assert.equal(entry.accepted_sha256, mainBytes(name), name);
+    // (Main's bytes, read before the auto-deposit company switch plan, 2026-12-22, which came later.)
+    assert.equal(entry.accepted_sha256, companySwitchBefore(name, mainBytes(name)), name);
     assert.equal(frontImageBefore(name, mainBytes(name)), entry.live_sha256, name);
     for (const section of [staging, ...staging.history, production, ...production.history].filter((row) => row !== fortySeventh && row !== twentyEighth)) {
       assert.notEqual(section.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${name} ${section.inspect?.run_id}`);
@@ -12626,5 +12655,29 @@ test('Auto-deposit front image (2026-12-22, planning only): checkalt-images.mjs,
     }
   }
   // Nothing else moves: the button's authorization and the image rules read back to themselves.
-  for (const name of ['providers/production/checkalt-authz.mjs', 'providers/production/checkalt-image-compliance.mjs']) assert.equal(frontImageBefore(name, mainBytes(name)), mainBytes(name), name);
+  for (const name of ['providers/production/checkalt-authz.mjs', 'providers/production/checkalt-image-compliance.mjs']) assert.equal(frontImageBefore(name, mainBytes(name)), companySwitchBefore(name, mainBytes(name)), name);
+});
+
+test('Auto-deposit company switch (2026-12-22, planning only): checkalt-authz.mjs, checkalt-submit.mjs and auto-deposit.mjs move on from the bytes the applied production sections put live; no rebuild section lists the new bytes', () => {
+  const { staging, production } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments;
+  assert.equal(COMPANY_SWITCH.deploy_authorized, false);
+  assert.deepEqual(Object.keys(COMPANY_SWITCH.members), ['providers/production/checkalt-authz.mjs', 'providers/production/checkalt-submit.mjs', 'auto-deposit.mjs']);
+  for (const [name, entry] of Object.entries(COMPANY_SWITCH.members)) {
+    assert.equal(entry.accepted_sha256, mainBytes(name), name);
+    assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
+    assert.equal(companySwitchBefore(name, mainBytes(name)), entry.live_sha256, name);
+    // Each environment's newest applied section to list the file put the live bytes there.
+    for (const environment of [staging, production]) {
+      const sections = [...environment.history, environment];
+      const last = sections.filter((section) => section.members?.[name] || section.added?.[name]).at(-1);
+      assert.equal(last.status, 'applied', name);
+      assert.equal(last.members?.[name]?.accepted_sha256 ?? last.added[name], entry.live_sha256, name);
+      for (const section of sections) {
+        assert.notEqual(section.members?.[name]?.accepted_sha256, entry.accepted_sha256, `${name} ${section.inspect?.run_id}`);
+        assert.notEqual(section.added?.[name], entry.accepted_sha256, `${name} ${section.inspect?.run_id}`);
+      }
+    }
+  }
+  // Nothing else moves.
+  for (const name of ['providers/production/checkalt-images.mjs', 'auto-deposit-optin.mjs', 'index.mjs']) assert.equal(companySwitchBefore(name, mainBytes(name)), mainBytes(name), name);
 });

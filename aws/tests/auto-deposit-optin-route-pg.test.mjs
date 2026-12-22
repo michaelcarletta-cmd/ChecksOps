@@ -16,6 +16,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { AUTO_DEPOSIT_OPTIN_TOTP_ACTION, runTenantAutoDepositOptin } from '../functions/api/auto-deposit-optin.mjs';
+import { notForAutoDeposit } from '../functions/api/auto-deposit.mjs';
+import { loadAutoDepositOptinAuthority } from '../functions/api/providers/production/checkalt-authz.mjs';
 import { insertAppStepUpLog, resolveFinancialStepUpBinding } from '../functions/api/auth-financial-totp.mjs';
 import { MEMBER_A, MEMBER_B, PLATFORM_OWNER, TENANT_A, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
 
@@ -34,6 +36,8 @@ const CLAIMS = { sub: 'c4386408-60e1-70e2-abb6-e6194e8e635f', origin_jti: 'b2c3d
 const SCHEMA = [
   'GRANT UPDATE, DELETE ON TABLE public.financial_stepup_log TO checksops;',
   'ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS slug text;',
+  // Two columns of the real table the scheduled job reads and the shared fixture's check_intake_items does not carry.
+  'ALTER TABLE public.check_intake_items ADD COLUMN IF NOT EXISTS check_stage text, ADD COLUMN IF NOT EXISTS deposit_recommendation text;',
 ];
 
 test('PostgreSQL 16: the route on the real SQL 195: a member turns the opt-in on only after the server recorded their deposit.auto_optin step-up, anyone in the company turns it off, the platform owner only off', { timeout: 600000 }, async (t) => {
@@ -118,11 +122,39 @@ test('PostgreSQL 16: the route on the real SQL 195: a member turns the opt-in on
     assert.equal(seen.optin.enabled, true);
     assert.equal(typeof seen.optin.enabled_by_name, 'string');
 
+    // What the scheduled job reads: the platform owner (its selection) and the member (its submit) both see who turned the
+    // switch on and the step-up row; a member of another company sees nothing.
+    const authority = (user) => request(user, (client) => loadAutoDepositOptinAuthority(client, TENANT_A));
+    for (const user of [PLATFORM_OWNER, MEMBER_A]) {
+      const row = await authority(user);
+      assert.deepEqual([row?.id, row?.user_id, row?.tenant_id, row?.action_key], [recorded.stepup_id, MEMBER_A, TENANT_A, 'deposit.auto_optin'], user);
+    }
+    assert.equal(await authority(MEMBER_B), null);
+    // And the check's own state, on the real columns: only an approved, ready check with no manual deposit is the job's.
+    const leave = (user, checkId) => request(user, (client) => notForAutoDeposit(client, checkId));
+    const checkId = (await fx.admin.query('SELECT id::text FROM public.check_intake_items WHERE tenant_id = $1 LIMIT 1', [TENANT_A])).rows[0].id;
+    const setCheck = (status, stage, recommendation) => fx.admin.query(
+      'UPDATE public.check_intake_items SET status = $2, check_stage = $3, deposit_recommendation = $4 WHERE id = $1', [checkId, status, stage, recommendation],
+    );
+    for (const user of [PLATFORM_OWNER, MEMBER_A]) {
+      await fx.admin.query('DELETE FROM public.deposit_items WHERE check_id = $1', [checkId]);
+      await setCheck('approved_for_deposit', 'ready_for_deposit', null);
+      assert.equal(await leave(user, checkId), null, user);
+      await fx.admin.query('INSERT INTO public.deposit_items (id, check_id, amount) VALUES (gen_random_uuid(), $1, 1)', [checkId]);
+      assert.equal(await leave(user, checkId), 'manual_deposit_started', user);
+      await setCheck('branch_deposit_required', 'ready_for_deposit', 'branch_deposit_recommended');
+      assert.equal(await leave(user, checkId), 'branch_deposit', user);
+      await setCheck('needs_review', 'ready_for_deposit', null);
+      assert.equal(await leave(user, checkId), 'check_not_ready', user);
+    }
+
     // The kill switch: the platform owner turns it off with no code; the last turn-on stays recorded.
     const off = await route(PLATFORM_OWNER, { action: 'set', enabled: false });
     assert.equal(off.ok, true, JSON.stringify(off));
     assert.equal(off.optin.enabled, false);
     assert.deepEqual(await rows(), [{ enabled: false, enabled_by: MEMBER_A, stepup_log_id: recorded.stepup_id, disabled_by: PLATFORM_OWNER }]);
+    // Off: nobody's authority is left for the job.
+    assert.equal(await authority(MEMBER_A), null);
     // A member turns off what is already off: still fine, still off.
     const again = await route(MEMBER_A, { action: 'set', enabled: false });
     assert.equal(again.ok, true, JSON.stringify(again));
