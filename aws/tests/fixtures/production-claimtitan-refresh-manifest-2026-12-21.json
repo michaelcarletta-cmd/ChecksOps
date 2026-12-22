@@ -1,0 +1,15 @@
+{
+  "workstream_id": "claimtitan-refresh-api",
+  "authorization": "Pending owner review (2026-12-21). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "ClaimTitan claim refresh, slice 1 (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9 step 2; owner 2026-12-21 \"Start the slice 1 API PR\", after R1-R6 were accepted with PR 2683 and SQL 205 was applied in staging and production; planning only). claimtitan.mjs REPLACEs the bytes production runs (55b465fe -> 1ed88c91; the twenty-sixth production rebuild, apply 50710323132, put 55b465fe live, recorded in aws/tests/fixtures/production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json): the only change is that pickCtClaim (the fields kept from one ClaimTitan claim) is exported for the claimtitan-sync job; no route, action or answer changes and it imports nothing new. The refresh itself is in claimtitan-sync.mjs (1ccb2914 -> a17afd28), which is in no overlay plan and is reached only through index.mjs (do_not_overlay, unchanged), so both reach a function only through a full-package rebuild; its bytes have their own manifest (aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json). The refresh is off unless AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true', which is set nowhere. It reads through SQL 205 (applied in staging and production) and writes through SQL 202's link_record and refresh_result, so the row holds no SQL. No rebuild section lists the new bytes. No IAM, schedule, secret, configuration, SQL or release-lock change. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "claimtitan.mjs": {
+      "live_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17",
+      "accepted_sha256": "1ed88c91e2e0e50f5e6ce3c0edbd5bbcf2d161aea12b866c58f1ae1de1053450",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json"
+    }
+  }
+}

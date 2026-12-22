@@ -29,6 +29,7 @@ import {
   claimTitanLinkLine,
   claimTitanNotesAdvice,
   claimTitanNotesLines,
+  claimTitanRefreshLines,
   claimTitanReviewReason,
   claimTitanState,
   type ClaimTitanClaim,
@@ -104,6 +105,7 @@ export function ClaimTitanConnectionCard({ tenantId }: { tenantId: string }) {
   const links = status.data?.links;
   const notes = status.data?.notes ?? null;
   const notesLines = claimTitanNotesLines(notes);
+  const refreshLines = claimTitanRefreshLines(status.data);
 
   const loginForm = teams ? (
     <form className="space-y-3" onSubmit={submitTeam}>
@@ -205,6 +207,9 @@ export function ClaimTitanConnectionCard({ tenantId }: { tenantId: string }) {
             {connectedLine && <span className="text-sm text-muted-foreground">{connectedLine}</span>}
             {links && <span className="text-sm text-muted-foreground">· {links.linked} linked {links.linked === 1 ? "claim" : "claims"}</span>}
           </div>
+          {refreshLines.map((line) => (
+            <p key={line} className="text-xs text-muted-foreground">{line}</p>
+          ))}
           {notes && (
             <div className="space-y-2 rounded-lg border border-border/70 p-3">
               <div className="flex items-center justify-between gap-3">

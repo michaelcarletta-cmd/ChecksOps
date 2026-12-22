@@ -178,13 +178,13 @@ test('pin: SQL 193 staging-authorized from its read-live, code-derived, selectab
   assert.deepEqual(spec.predecessors, []);
   for (const absent of ['supersedes', 'runs_before', 'refuse_after', 'production_only', 'production_noop']) assert.equal(spec[absent], undefined, absent);
   assert.equal(pin.superseded_intended_sha256, undefined);
-  // Only SQL 194 (stakeholder fees, per-check link days, edited email message) supersedes and follows SQL 193; nothing
-  // refuses after it.
+  // Only SQL 194 (stakeholder fees, per-check link days, edited email message) and SQL 206 (fewer reminders, owner
+  // 2026-12-21) supersede and follow SQL 193; nothing refuses after it.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql194']);
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql194', 'sql206']);
   // No other release migration creates, replaces, drops or re-grants either function, but SQL 194, which replaces the
-  // claim in place (same result, same ACL).
+  // claim in place (same result, same ACL), and SQL 206, which replaces both the same way.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
@@ -192,13 +192,18 @@ test('pin: SQL 193 staging-authorized from its read-live, code-derived, selectab
       assert.deepEqual(touched.filter((identity) => IDENTITIES.includes(identity)), [IDENTITIES[0]], key);
       continue;
     }
+    if (key === 'sql206') {
+      assert.deepEqual(touched, [...IDENTITIES], key);
+      continue;
+    }
     assert.ok(!touched.some((identity) => IDENTITIES.includes(identity)), key);
   }
-  // Under aws/ and supabase/migrations only this file defines them, and SQL 194 after it (the claim, in place, and its own
-  // aws_endorsement_reminder_messages).
+  // Under aws/ and supabase/migrations only this file defines them, SQL 194 after it (the claim, in place, and its own
+  // aws_endorsement_reminder_messages) and SQL 206 (both, in place).
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const definers = sqlFiles.filter((file) => /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.aws_endorsement_remind/i.test(fs.readFileSync(path.join(ROOT, file), 'utf8')));
-  assert.deepEqual(definers, [pin.filename, 'aws/workflows/sql/194_review_fees_link_days_email_message.sql']);
+  assert.deepEqual(definers, [pin.filename, 'aws/workflows/sql/194_review_fees_link_days_email_message.sql',
+    'aws/workflows/sql/206_endorsement_fewer_reminders.sql']);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);
   assert.equal(prod.intended_replacement_sha256, pin.intended_replacement_sha256);

@@ -63,6 +63,14 @@ connection's notes):
 3. **429:** stop this connection for this run; the next run starts where it left off. **401:** the connection goes to
    `needs_reconnect` (as today) and refresh stops for it until a member reconnects.
 
+As built in slice 1 (`runClaimTitanRefresh` in `aws/functions/api/claimtitan-sync.mjs`): a connection never refreshed
+reads one change page to start its cursor and then the open claims. If more than 5 pages changed since the cursor (the
+refresh was off for a long time), the cursor moves to the newest claim read and the open claims are read in the same
+run, rather than stalling on the same newest pages every run. `refresh_result` records `ok` (with the cursor) only when
+the run did everything it set out to; a run cut short by 429, the request budget or the deadline records nothing, so
+the connection comes first again and SQL 205 still asks for the catch-up. 403, other statuses and an unreachable
+ClaimTitan are recorded as `error` and shown on the card.
+
 ## 4. Matching (unchanged rules, automatic)
 
 The rules the Import button already applies (`classifyClaimTitanClaims` in `aws/functions/api/claimtitan.mjs`):

@@ -1,0 +1,14 @@
+{
+  "workstream_id": "claimtitan-refresh-job",
+  "authorization": "Pending owner review (2026-12-21). Planning only: nothing is live or verified. claimtitan-sync.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "ClaimTitan claim refresh, slice 1 (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §3-4 and §9 step 2; owner 2026-12-21 \"Start the slice 1 API PR\"). claimtitan-sync.mjs 1ccb2914 -> a17afd28: after the notes, the same scheduled run (claimtitan-sync, every 5 minutes) refreshes up to 10 active ClaimTitan connections through SQL 205's aws_claimtitan_refresh_connections and aws_claimtitan_refresh_candidates: a change scan of GET /claims newest first until the connection's cursor, the open-claims catch-up when SQL 205 asks for it, and an automatic link only for an exact, unique claim-number match through SQL 202's aws_claimtitan_claim_link_record ('matched_claim_number', no user), as the Import button does. Existing links are never written again. At most 20 ClaimTitan requests per connection per run, less its notes; 401 marks the connection needs_reconnect, 429 stops it for the run, other errors are recorded through SQL 202's aws_claimtitan_connection_refresh_result. Off unless AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true' (set nowhere); with it unset the job does exactly what the notes sender did. live_sha256 is the bytes the forty-second staging section and the twenty-sixth production section list (both applied). index.mjs does not change. claimtitan.mjs moves in its own manifest (aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json). No rebuild section lists the new bytes. No IAM, schedule, secret, configuration or SQL change. Not verified by this manifest. Planning only.",
+  "members": {
+    "claimtitan-sync.mjs": {
+      "live_sha256": "1ccb29149d4182e7b10e099db125bbb0d9f39d002f3f5570ff2620364ed7df22",
+      "accepted_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83",
+      "operation": "replace"
+    }
+  }
+}

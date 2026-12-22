@@ -71,7 +71,7 @@ interface CheckEndorsement extends EndorsementEmailFields {
   contact_email: string | null;
   contact_phone: string | null;
   notes: string | null;
-  /** SQL 194: the company's own words in this payee's email, resends and daily reminders. */
+  /** SQL 194: the company's own words in this payee's email, resends and automatic reminders. */
   email_message?: string | null;
   loss_draft_task_created: boolean;
   created_at: string;
@@ -753,7 +753,7 @@ function EndorsementCard({
     }
   }, [defaultContractorCc]);
   const [sending, setSending] = useState(false);
-  // Owner 2026-12-14: the email can be edited and resent sooner than the next daily reminder.
+  // Owner 2026-12-14: the email can be edited and resent sooner than the next automatic reminder.
   const savedMessage = endorsement.email_message ?? "";
   const [editingMessage, setEditingMessage] = useState(false);
   const [message, setMessage] = useState(savedMessage);
@@ -1170,13 +1170,13 @@ function EndorsementCard({
               />
             )}
           </div>
-          {/* The company's own words in the email (saved for resends and the daily reminders). */}
+          {/* The company's own words in the email (saved for resends and the automatic reminders). */}
           {editingMessage ? (
             <div className="space-y-1">
               <Textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value.slice(0, MESSAGE_MAX))}
-                placeholder="Add a message to this payee (optional). It goes in this email and the daily reminders."
+                placeholder="Add a message to this payee (optional). It goes in this email and the automatic reminders."
                 className="min-h-[72px] text-xs"
                 aria-label="Message in the endorsement email"
               />
@@ -1203,7 +1203,7 @@ function EndorsementCard({
           )}
           {isResend && (
             <p className="text-[10px] text-muted-foreground">
-              A reminder goes out automatically every 24 hours until they sign. Resend now to send it sooner.
+              A few reminders go out automatically until they sign. Resend now to send one sooner.
             </p>
           )}
           <div className="flex gap-1">

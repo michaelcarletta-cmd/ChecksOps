@@ -485,9 +485,57 @@ const autoDepositJobSuperseded = (name) => {
 // Production record (2026-12-21): guarded overlay run 50815385778 (VERIFIED) put the Check Alt scheduled time-budget bytes live;
 // the REPLACE row expects them and names the applied record. scheduledBudgetRecordRowPre reads such a row as planned (its
 // previous manifest, expecting that manifest's live bytes). It is the newest layer: scheduledBudgetRowPre applies it.
+// ClaimTitan claim refresh API (2026-12-21, planning only, owner "Start the slice 1 API PR"): claimtitan.mjs REPLACEs the bytes
+// the twenty-sixth production section put live (the overlay row named that applied record) with main's, which only export
+// pickCtClaim; claimtitan-sync.mjs, which is in no overlay plan, moves on from the bytes the forty-second staging and
+// twenty-sixth production sections added, in its own job manifest. No rebuild section lists the new bytes; the sections keep the
+// hashes they recorded as evidence. ctRefreshBefore is a file's bytes before that plan (its live_sha256, when main's are this
+// plan's), ctRefreshMainBytes is main's bytes read that way, and ctRefreshRowPre reads the claimtitan.mjs row as it stood
+// before it (the twenty-sixth record's row). It is the newest layer, so it is read back first: scheduledBudgetBefore and
+// scheduledBudgetRecordRowPre apply it.
+// Production record (2026-12-22): the twenty-seventh production section (apply run 50942136088, VERIFIED) put main's accepted
+// bytes live for the ClaimTitan claim refresh row of the production overlay plan; the REPLACE row now expects the applied bytes
+// and names the applied record. rebuild27RecordRowPre reads such a row as planned (its previous manifest, expecting that
+// manifest's live bytes). It is the newest layer, so it is read back first: ctRefreshRowPre applies it.
+const REBUILD27_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json';
+const REBUILD27_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD27_APPLIED_MANIFEST), 'utf8'));
+const rebuild27RecordRowPre = (row) => {
+  if (!row || row.manifest !== REBUILD27_APPLIED_MANIFEST) return row;
+  const found = Object.entries(REBUILD27_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a twenty-seventh rebuild applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const CT_REFRESH_MANIFEST = 'aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json';
+const CT_REFRESH = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRESH_MANIFEST), 'utf8'));
+const CT_REFRESH_JOB_MANIFEST = 'aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json';
+const CT_REFRESH_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRESH_JOB_MANIFEST), 'utf8'));
+const ctRefreshBefore = (name, onMain) => {
+  const entry = CT_REFRESH.members[name] ?? CT_REFRESH_JOB.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan refresh API plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const ctRefreshMainBytes = (name) => ctRefreshBefore(name, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', name))));
+const ctRefreshRowPre = (row0) => {
+  // (The twenty-seventh production rebuild record, which came later, is read back first.)
+  const row = rebuild27RecordRowPre(row0);
+  if (!row || row.manifest !== CT_REFRESH_MANIFEST) return row;
+  const found = Object.entries(CT_REFRESH.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a ClaimTitan refresh API row names its manifest entry');
+  const [name, entry] = found;
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(record.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+};
 const SCHEDULED_BUDGET_APPLIED_MANIFEST = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json';
 const SCHEDULED_BUDGET_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCHEDULED_BUDGET_APPLIED_MANIFEST), 'utf8'));
-const scheduledBudgetRecordRowPre = (row) => {
+const scheduledBudgetRecordRowPre = (row0) => {
+  // (The ClaimTitan refresh API plan, which came later, is read back first.)
+  const row = ctRefreshRowPre(row0);
   if (!row || row.manifest !== SCHEDULED_BUDGET_APPLIED_MANIFEST) return row;
   const found = Object.entries(SCHEDULED_BUDGET_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a Check Alt scheduled time-budget applied row names its applied record entry');
@@ -498,7 +546,9 @@ const scheduledBudgetRecordRowPre = (row) => {
 };
 const SCHEDULED_BUDGET_MANIFEST = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-manifest-2026-12-21.json';
 const SCHEDULED_BUDGET = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCHEDULED_BUDGET_MANIFEST), 'utf8'));
-const scheduledBudgetBefore = (name, onMain) => {
+const scheduledBudgetBefore = (name, onMain0) => {
+  // (The ClaimTitan refresh API plan, which came later, is read back first.)
+  const onMain = ctRefreshBefore(name, onMain0);
   const entry = SCHEDULED_BUDGET.members[name];
   if (!entry) return onMain;
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt scheduled time-budget plan's accepted bytes`);
@@ -2116,7 +2166,7 @@ test('the committed plan loads for both environments', () => {
 
 test('the production history keeps the first rebuild (inspect 39587583692, apply 39588578627) and every accepted hash is the bytes on main or a listed later change', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   const production = raw.environments.production.history[0];
   assert.equal(production.status, 'applied');
   assert.equal(production.applied.run_id, '39588578627');
@@ -2697,7 +2747,7 @@ test('the production history keeps the fifth section (inspect 43210883811, apply
 test('the staging history keeps the first rebuild (inspect 39585059839, apply 39587414391) and every accepted hash is the bytes on main or a listed later change', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
-  assert.equal(staging.history.length, 42);
+  assert.equal(staging.history.length, 43);
   const first = staging.history[0];
   assert.equal(first.status, 'applied');
   assert.equal(first.applied.run_id, '39587414391');
@@ -3929,16 +3979,19 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.equal(fifteenthProduction.members['db-readonly-validate.mjs'].accepted_sha256, validatorSql195Before('db-readonly-validate.mjs', sha256(fs.readFileSync(path.join(apiRoot, 'db-readonly-validate.mjs')))));
   assertSixteenthProductionApplied(raw);
   assertSeventeenthProductionApplied(raw);
-  // The twenty-sixth production section (inspect 50703045307) lists db-readonly-validate.mjs alone of the nine, at main's
+  // The twenty-sixth production section (inspect 50703045307, history[25]) lists db-readonly-validate.mjs alone of the nine, at main's
   // bytes after the SQL 204 validator plan (2026-12-20) moved it on: read back, they are the SQL 195 validator bytes.
   for (const name of [...CHANGED, ADD]) {
     if (name === 'db-readonly-validate.mjs') {
-      assert.equal(raw.environments.production.inspect.run_id, '50703045307');
-      assert.equal(validatorSql204Before(name, raw.environments.production.members[name].accepted_sha256), raw.environments.production.members[name].live_sha256);
+      assert.equal(raw.environments.production.history[25].inspect.run_id, '50703045307');
+      assert.equal(validatorSql204Before(name, raw.environments.production.history[25].members[name].accepted_sha256), raw.environments.production.history[25].members[name].live_sha256);
       continue;
     }
-    assert.equal(raw.environments.production.members[name], undefined, name);
-    assert.equal(raw.environments.production.added[name], undefined, name);
+    // (history[25] since the twenty-seventh, inspect 50936856346, which lists none of the nine.)
+    for (const section of [raw.environments.production.history[25], raw.environments.production]) {
+      assert.equal(section.members[name], undefined, name);
+      assert.equal(section.added[name], undefined, name);
+    }
   }
   for (const production of raw.environments.production.history.slice(0, 15)) {
     for (const name of [...CHANGED, ADD]) {
@@ -3970,10 +4023,126 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-test('the staging plan section accepts inspect run 50664106030 and records apply 50686024143: the DB validator SQL 204 trigger rebuild (1 changed, 0 added, 0 removed, no dependency change), its validator smoke 200', () => {
+test('the staging plan section accepts inspect run 50910145307 and records apply 50914577098: the ClaimTitan claim refresh slice 1 rebuild (2 changed, 0 added, 0 removed, no dependency change), its smoke 200', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
+  const fortyThird = staging.history[42];
   const fortySecond = staging.history[41];
+  // Applied 2026-12-21 (run 50914577098, job 157167643754) with the phrase "DEPLOY FULL API PACKAGE TO STAGING", given after
+  // this plan merged. The package is live and verified; the configuration did not change, so the refresh step stays off.
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '50914577098');
+  assert.equal(staging.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098');
+  assert.equal(staging.applied.main_commit, 'b1cbd93230bbce11f6c9ec8c0b696548b1d8a33a');
+  assert.equal(staging.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO STAGING');
+  assert.equal(staging.applied.code_sha256_before, staging.inspect.live_code_sha256);
+  assert.equal(staging.applied.revision_id_before, staging.inspect.live_revision_id);
+  assert.equal(staging.applied.candidate_zip_sha256, staging.inspect.candidate_zip_sha256);
+  assert.equal(staging.applied.code_sha256_after, 'aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (3e0267c3...).
+  assert.equal(staging.applied.revision_id_after, '0cc1a316-9954-4161-a274-0a4944a67fe1');
+  assert.equal(staging.applied.applied_at, '2026-12-21T22:28:48.424Z');
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.deepEqual(staging.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  assert.equal(staging.applied.smoke_failed, undefined);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: the live package is the candidate ZIP.
+  assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), staging.applied.candidate_zip_sha256);
+  for (const evidence of ['#2695', '#2696', 'b1cbd9323', 'bf029038', '157167643754', '24 of 24', 'github-staging-rebuild-50914577098',
+    '4e5f3bc18c76a4893bdbf3e9c13309f3d8491064c3bb0d4545548b429cce2fb0', '3e0267c3-161f-493c-a01f-35cc60920d7c',
+    'd034a662e45fb582877ae32891abadc4f280bca8fa14d213f4dcc4a71f811b18', '6815 members', 'same 56 variable names',
+    'AWS_CLAIMTITAN_REFRESH_ENABLED is not', 'answered 200 ok for /health, /db-health and /db-readonly-validate',
+    'Not verified by this record', 'Production does not have these bytes']) {
+    assert.ok(staging.applied.notes.includes(evidence), evidence);
+  }
+  assert.equal(staging.history.length, 43);
+  assert.equal(fortyThird.inspect.run_id, '50664106030');
+  assert.equal(fortyThird.applied.run_id, '50686024143');
+  assert.equal(staging.inspect.run_id, '50910145307');
+  assert.equal(staging.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50910145307');
+  assert.equal(staging.inspect.main_commit, '33fa721e2180cbf15668a6ca7e6de6eab332990b');
+  assert.equal(staging.inspect.candidate_zip_sha256, '68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9');
+  assert.equal(staging.inspect.live_member_count, 6815);
+  assert.equal(staging.inspect.candidate_member_count, 6815);
+  assert.equal(staging.inspect.same, 237);
+  assert.equal(staging.inspect.changed, 2);
+  assert.equal(staging.inspect.added, 0);
+  assert.equal(staging.inspect.removed, 0);
+  assert.deepEqual(staging.inspect.dependency_counts, { live: 54, candidate: 54 });
+  // The live package is not the forty-third apply's after-state: the recorded Check Alt scheduled time budget overlay (staging
+  // apply run 50813388662) moved it from that code to VLnpu9jg... (RevisionId d998fb9f..., its after fingerprint), and the
+  // production record manifest names that code. Nothing else moved it.
+  assert.equal(fortyThird.applied.code_sha256_after, 'D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=');
+  assert.notEqual(staging.inspect.live_code_sha256, fortyThird.applied.code_sha256_after);
+  assert.equal(staging.inspect.live_code_sha256, 'VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=');
+  assert.equal(staging.inspect.live_revision_id, 'd998fb9f-e56c-4b0f-a376-d186929a245c');
+  const checkAlt = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json'), 'utf8'));
+  assert.ok(checkAlt.notes.includes('50813388662'));
+  assert.ok(checkAlt.notes.includes(`CodeSha256 ${staging.inspect.live_code_sha256}`));
+  for (const evidence of [
+    '#2695', '33fa721e2', '8 of 8 checks green on c2b3565e', '"Start staging inspect"', 'BLOCKED with 2 problems',
+    'unlisted_change claimtitan-sync.mjs 1ccb2914... -> a17afd28...', 'unlisted_change claimtitan.mjs 55b465fe... -> 1ed88c91...',
+    'no DEPLOYMENT_COLLISION', 'among the 237 same', 'history[42]', 'not drift', 'run 50813388662',
+    'immediately_before D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=', 'd998fb9f-e56c-4b0f-a376-d186929a245c', '7d197bd2-39c2-459e-a243-231e2b9a49b4',
+    CT_REFRESH_MANIFEST, CT_REFRESH_JOB_MANIFEST, 'no SQL, IAM, secret, configuration, schedule or flag change', 'AWS_CLAIMTITAN_REFRESH_ENABLED is set nowhere',
+    'expected_live_code_sha256 VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=', 'which the owner has not given for this rebuild yet',
+    'The apply has not run yet', 'Planning only until applied', 'Not verified by this record', 'Production does not have these bytes',
+  ]) {
+    assert.ok(staging.inspect.notes.includes(evidence), evidence);
+  }
+  const section = loadRebuildPlan(REPO_ROOT, 'staging');
+  const CT = 'claimtitan.mjs';
+  const JOB = 'claimtitan-sync.mjs';
+  assert.deepEqual(Object.keys(section.members).sort(), [JOB, CT].sort());
+  assert.deepEqual(section.added, {});
+  assert.deepEqual(section.removed, {});
+  assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
+  // Accepted is main's bytes, the planning manifests'; live is the bytes the forty-second staging section put live (the notes
+  // claimtitan.mjs and the new job file) and no later section changed.
+  assert.deepEqual(section.members[CT], { live_sha256: fortySecond.members[CT].accepted_sha256, accepted_sha256: mainBytes(CT) });
+  assert.deepEqual(section.members[JOB], { live_sha256: fortySecond.added[JOB], accepted_sha256: mainBytes(JOB) });
+  assert.equal(CT_REFRESH.members[CT].accepted_sha256, mainBytes(CT));
+  assert.equal(CT_REFRESH_JOB.members[JOB].accepted_sha256, mainBytes(JOB));
+  assert.equal(CT_REFRESH_JOB.members[JOB].live_sha256, section.members[JOB].live_sha256);
+  assert.equal(fortyThird.members[CT], undefined);
+  assert.equal(fortyThird.members[JOB], undefined);
+  assert.equal(fortyThird.added[JOB], undefined);
+  // What the inspect read, replayed: against the applied forty-third section, both files are unlisted_change.
+  const live = { [CT]: section.members[CT].live_sha256, [JOB]: section.members[JOB].live_sha256 };
+  const candidate = { [CT]: section.members[CT].accepted_sha256, [JOB]: section.members[JOB].accepted_sha256 };
+  const carried = Object.fromEntries(Object.entries(fortyThird.members).map(([name, row]) => [name, row.accepted_sha256]));
+  const fortyThirdPlan = { environments: { staging: { function_name: staging.function_name, ...fortyThird } } };
+  const asInspected = evaluateRebuild({ plan: fortyThirdPlan, environment: 'staging', liveMemberHashes: { ...live, ...carried }, candidateMemberHashes: { ...candidate, ...carried }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(asInspected.ok, false);
+  assert.deepEqual(asInspected.details.problems.map((p) => [p.code, p.reason, p.name]).sort(), [
+    ['SOURCE_RECONCILIATION_REQUIRED', 'unlisted_change', JOB],
+    ['SOURCE_RECONCILIATION_REQUIRED', 'unlisted_change', CT],
+  ].sort());
+  // The plan as committed makes the inspected live package READY, not BLOCKED; another live hash is a collision.
+  const result = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, ...carried }, candidateMemberHashes: { ...candidate, ...carried }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.details.state, 'READY');
+  const drifted = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, [CT]: 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(drifted.ok, false);
+  assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
+  // Another changed member, addition or dependency still blocks.
+  const extra = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'check-endorsement.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'check-endorsement.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(extra.ok, false);
+  assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
+  const extraAdd = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: { ...candidate, 'bedrock.mjs': 'a'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(extraAdd.ok, false);
+  assert.deepEqual(extraAdd.details.problems.map((p) => p.reason), ['unlisted_add']);
+  const dep = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: { 'node_modules/@smithy/types': '4.17.2' }, candidateInventory: { 'node_modules/@smithy/types': '4.22.0' } });
+  assert.equal(dep.ok, false);
+  assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
+});
+
+test('the staging history keeps the forty-third section (inspect 50664106030, apply 50686024143): the DB validator SQL 204 trigger rebuild (1 changed, 0 added, 0 removed, no dependency change), its validator smoke 200', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  // The forty-fourth section (inspect 50910145307) moved the forty-third into history[42] verbatim.
+  const top = raw.environments.staging;
+  const staging = top.history[42];
+  const fortySecond = top.history[41];
+  const fortyThirdPlan = { environments: { staging: { function_name: top.function_name, ...staging } } };
   // Applied 2026-12-20 (run 50686024143, job 156402204052) with the phrase "DEPLOY FULL API PACKAGE TO STAGING", given after
   // this plan merged. The package is live and verified, and the smoke that answered 503 on /db-readonly-validate after the
   // forty-second apply answered 200 on these bytes.
@@ -4001,7 +4170,7 @@ test('the staging plan section accepts inspect run 50664106030 and records apply
     'Production does not have these bytes']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(staging.history.length, 42);
+  assert.equal(top.history.length, 43);
   assert.equal(fortySecond.inspect.run_id, '50656194341');
   assert.equal(fortySecond.applied.run_id, '50658634192');
   assert.equal(staging.inspect.run_id, '50664106030');
@@ -4029,7 +4198,7 @@ test('the staging plan section accepts inspect run 50664106030 and records apply
   ]) {
     assert.ok(staging.inspect.notes.includes(evidence), evidence);
   }
-  const section = loadRebuildPlan(REPO_ROOT, 'staging');
+  const section = staging;
   const NAME = 'db-readonly-validate.mjs';
   assert.deepEqual(Object.keys(section.members), [NAME]);
   assert.deepEqual(section.added, {});
@@ -4041,33 +4210,33 @@ test('the staging plan section accepts inspect run 50664106030 and records apply
   assert.deepEqual(section.members[NAME], { live_sha256: VALIDATOR_SQL204.members[NAME].live_sha256, accepted_sha256: mainBytes(NAME) });
   assert.equal(VALIDATOR_SQL204.members[NAME].accepted_sha256, mainBytes(NAME));
   assert.equal(validatorSql204Before(NAME, mainBytes(NAME)), section.members[NAME].live_sha256);
-  assert.equal(staging.history[22].inspect.run_id, '49570309367');
-  assert.equal(staging.history[22].members[NAME].accepted_sha256, section.members[NAME].live_sha256);
-  for (const later of staging.history.slice(23)) assert.equal(later.members?.[NAME], undefined, later.inspect?.run_id);
+  assert.equal(top.history[22].inspect.run_id, '49570309367');
+  assert.equal(top.history[22].members[NAME].accepted_sha256, section.members[NAME].live_sha256);
+  for (const later of top.history.slice(23, 42)) assert.equal(later.members?.[NAME], undefined, later.inspect?.run_id);
   // What the inspect read, replayed: against the applied forty-second section, the new bytes are an unlisted_change.
   const live = { [NAME]: section.members[NAME].live_sha256 };
   const candidate = { [NAME]: section.members[NAME].accepted_sha256 };
   const carried = Object.fromEntries(Object.entries(fortySecond.members).map(([name, row]) => [name, row.accepted_sha256]));
   const carriedAdded = { ...fortySecond.added };
-  const fortySecondPlan = { environments: { staging: { function_name: staging.function_name, ...fortySecond } } };
+  const fortySecondPlan = { environments: { staging: { function_name: top.function_name, ...fortySecond } } };
   const asInspected = evaluateRebuild({ plan: fortySecondPlan, environment: 'staging', liveMemberHashes: { ...live, ...carried, ...carriedAdded }, candidateMemberHashes: { ...candidate, ...carried, ...carriedAdded }, liveInventory: {}, candidateInventory: {} });
   assert.equal(asInspected.ok, false);
   assert.deepEqual(asInspected.details.problems.map((p) => [p.code, p.reason, p.name]), [['SOURCE_RECONCILIATION_REQUIRED', 'unlisted_change', NAME]]);
-  // The plan as committed makes the inspected live package READY, not BLOCKED; another live hash is a collision.
-  const result = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, ...carried, ...carriedAdded }, candidateMemberHashes: { ...candidate, ...carried, ...carriedAdded }, liveInventory: {}, candidateInventory: {} });
+  // The section as committed made the inspected live package READY, not BLOCKED; another live hash is a collision.
+  const result = evaluateRebuild({ plan: fortyThirdPlan, environment: 'staging', liveMemberHashes: { ...live, ...carried, ...carriedAdded }, candidateMemberHashes: { ...candidate, ...carried, ...carriedAdded }, liveInventory: {}, candidateInventory: {} });
   assert.equal(result.ok, true, result.message);
   assert.equal(result.details.state, 'READY');
-  const drifted = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { [NAME]: 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const drifted = evaluateRebuild({ plan: fortyThirdPlan, environment: 'staging', liveMemberHashes: { [NAME]: 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(drifted.ok, false);
   assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
   // Another changed member, addition or dependency still blocks.
-  const extra = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: { ...live, 'check-endorsement.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'check-endorsement.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  const extra = evaluateRebuild({ plan: fortyThirdPlan, environment: 'staging', liveMemberHashes: { ...live, 'check-endorsement.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'check-endorsement.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
   assert.equal(extra.ok, false);
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
-  const extraAdd = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: { ...candidate, 'bedrock.mjs': 'a'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  const extraAdd = evaluateRebuild({ plan: fortyThirdPlan, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: { ...candidate, 'bedrock.mjs': 'a'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
   assert.equal(extraAdd.ok, false);
   assert.deepEqual(extraAdd.details.problems.map((p) => p.reason), ['unlisted_add']);
-  const dep = evaluateRebuild({ plan: raw, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: { 'node_modules/@smithy/types': '4.17.2' }, candidateInventory: { 'node_modules/@smithy/types': '4.22.0' } });
+  const dep = evaluateRebuild({ plan: fortyThirdPlan, environment: 'staging', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: { 'node_modules/@smithy/types': '4.17.2' }, candidateInventory: { 'node_modules/@smithy/types': '4.22.0' } });
   assert.equal(dep.ok, false);
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
@@ -4105,7 +4274,7 @@ test('the staging history keeps the forty-second section (inspect 50656194341, a
     'run 50633411233', 'Production does not have these bytes']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(top.history.length, 42);
+  assert.equal(top.history.length, 43);
   assert.equal(fortyFirst.inspect.run_id, '50629870113');
   assert.equal(fortyFirst.applied.run_id, '50632985471');
   assert.equal(staging.inspect.run_id, '50656194341');
@@ -4146,9 +4315,9 @@ test('the staging history keeps the forty-second section (inspect 50656194341, a
   assert.equal(CT_NOTES_ROUTE.deploy_authorized, false);
   // Accepted is main's bytes, each the planning manifest's; live is the bytes each manifest starts from, the ones the
   // earlier sections put live.
-  assert.deepEqual(section.members[CT], { live_sha256: CT_NOTES.members[CT].live_sha256, accepted_sha256: mainBytes(CT) });
+  assert.deepEqual(section.members[CT], { live_sha256: CT_NOTES.members[CT].live_sha256, accepted_sha256: ctRefreshMainBytes(CT) });
   assert.deepEqual(section.members[INDEX], { live_sha256: CT_NOTES_ROUTE.members[INDEX].live_sha256, accepted_sha256: mainBytes(INDEX) });
-  assert.equal(section.added[JOB], mainBytes(JOB));
+  assert.equal(section.added[JOB], ctRefreshMainBytes(JOB));
   assert.equal(top.history[39].members[CT].accepted_sha256, section.members[CT].live_sha256);
   assert.equal(top.history[32].members[INDEX].accepted_sha256, section.members[INDEX].live_sha256);
   for (const later of top.history.slice(40, 41)) assert.equal(later.members?.[CT], undefined, later.inspect?.run_id);
@@ -4213,7 +4382,7 @@ test('the staging history keeps the forty-first section (inspect 50629870113, ap
   for (const evidence of ['#2649', '#2651', '994e7f543', '4285119b', '156235844129', '24 of 24', 'github-staging-rebuild-50632985471', 'ed2f6e48b9e7291d15be8991a12eb6870ad777bebd7519f7719061784474fa8f', '2961b1e7-2bf1-4625-a0df-9a59d33d0692', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6814 members', 'same 55 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', '50633492488', 'Staging works, go to production', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(top.history.length, 42);
+  assert.equal(top.history.length, 43);
   assert.equal(fortieth.inspect.run_id, '50559017505');
   assert.equal(fortieth.applied.run_id, '50562823838');
   assert.equal(staging.inspect.run_id, '50629870113');
@@ -4309,7 +4478,7 @@ test('the staging history keeps the fortieth section (inspect 50559017505, apply
   for (const evidence of ['#2638', '#2640', '63560dfa5', '7daf8ff0', '156017028933', '24 of 24', 'github-staging-rebuild-50562823838', '910604f2133032ca395b63e4bbbc23eddb0ba04eb36cd8fd220b81402ff9477e', '0aef19fd-7087-4c7a-b356-daafaed7421b', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6814 members', 'same 55 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtyNinth.inspect.run_id, '50532731043');
   assert.equal(thirtyNinth.applied.run_id, '50534864451');
   assert.equal(staging.inspect.run_id, '50559017505');
@@ -4419,7 +4588,7 @@ test('the staging history keeps the thirty-ninth section (inspect 50532731043, a
   for (const evidence of ['#2631', '#2633', '283c9fcbd', '168a7bd0', '155929357211', '24 of 24', 'github-staging-rebuild-50534864451', 'e95849f06a5028529906a33e771a7e476e9e533598fa0113494f9f190b09efad', '4cfb682c-e075-4d80-90a2-1ac759fa599c', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6814 members', 'same 55 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtyEighth.inspect.run_id, '50488219426');
   assert.equal(thirtyEighth.applied.run_id, '50491913609');
   assert.equal(thirtyThird.inspect.run_id, '50151636919');
@@ -4494,9 +4663,12 @@ test('the staging history keeps the thirty-ninth section (inspect 50532731043, a
   assert.equal(raw.environments.production.history[23].added[ADD], raw.environments.staging.history[39].members[ADD].accepted_sha256);
   // (The twenty-fifth production section is history[24] since the twenty-sixth, inspect 50703045307, which moves claimtitan.mjs
   // on from the production-prep fix's bytes for the check-update notes and does not list the router.)
-  assert.equal(raw.environments.production.inspect.run_id, '50703045307');
+  // (The twenty-sixth is history[25] since the twenty-seventh, inspect 50936856346, which lists neither the router nor the ADD's
+  // first bytes.)
+  assert.equal(raw.environments.production.history[25].inspect.run_id, '50703045307');
+  assert.equal(raw.environments.production.history[25].members[ROUTER], undefined);
+  assert.equal(raw.environments.production.history[25].members[ADD].live_sha256, raw.environments.production.history[23].added[ADD]);
   assert.equal(raw.environments.production.members[ROUTER], undefined);
-  assert.equal(raw.environments.production.members[ADD].live_sha256, raw.environments.production.history[23].added[ADD]);
   for (const other of [...raw.environments.staging.history.slice(0, 38), ...raw.environments.production.history.slice(0, 23), raw.environments.production.history[24]]) {
     assert.notEqual(other.members?.[ROUTER]?.accepted_sha256, mainBytes(ROUTER), other.inspect?.run_id);
     for (const where of ['members', 'added', 'removed']) assert.equal(other[where]?.[ADD], undefined, `${where} ${other.inspect?.run_id}`);
@@ -4570,7 +4742,7 @@ test('the staging history keeps the thirty-eighth section (inspect 50488219426, 
   for (const evidence of ['#2610', '#2612', '130d102d5', 'c404827c', '155796181395', '24 of 24', 'github-staging-rebuild-50491913609', '79d247ce10045b7753daa937966dbf29d9cb118ed36bd76cb6de6738a35edae7', '1103cbf1-2704-481c-a89e-6a26cadf6da9', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6813 members', 'same 55 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtySeventh.inspect.run_id, '50437105122');
   assert.equal(thirtySeventh.applied.run_id, '50439148394');
   assert.equal(thirtyThird.inspect.run_id, '50151636919');
@@ -4703,7 +4875,7 @@ test('the staging history keeps the thirty-seventh section (inspect 50437105122,
   for (const evidence of ['#2604', '#2552', '#2606', 'fc6dc7716', '718dae60', '155630962313', '24 of 24', 'github-staging-rebuild-50439148394', '6e4550e719fa75faaf1ab5354c11939ea124b1799125388c72971867fc88058a', 'e174d3dd-4346-45f5-9a87-e74f811a39c3', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6813 members', 'same 55 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtySixth.inspect.run_id, '50398897473');
   assert.equal(thirtySixth.applied.run_id, '50402094483');
   assert.equal(thirtySecond.inspect.run_id, '50114434679');
@@ -4839,7 +5011,7 @@ test('the staging history keeps the thirty-sixth section (inspect 50398897473, a
   for (const evidence of ['#2592', '#2595', '703a9f538', '6ae887fb', '155507047428', '24 of 24', 'github-staging-rebuild-50402094483', 'e7fd4bf2e12ff3aa6dbda60e504d36961b8ce48970ad4fb1b4319fab599f043b', '1b5bbf2b-69e4-4fe7-938f-44c493924307', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6813 members', 'same 55 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtyFifth.inspect.run_id, '50389911342');
   assert.equal(thirtyFifth.applied.run_id, '50392429025');
   assert.equal(first.inspect.run_id, '39585059839');
@@ -4960,7 +5132,7 @@ test('the staging history keeps the thirty-fifth section (inspect 50389911342, a
   for (const evidence of ['#2590', '#2591', '8767cf3ec', '7c62fabd', '155473658893', '24 of 24', 'github-staging-rebuild-50392429025', '5abcf19ab6a8d2380458e584408f0a5f3fa61f2c82567184cdb60a4411c6c359', '3ea2bf02-203f-402c-868c-e131587b9402', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6813 members', 'same 55 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtyFourth.inspect.run_id, '50352441705');
   assert.equal(thirtyFourth.applied.run_id, '50356351382');
   assert.equal(twentyNinth.inspect.run_id, '49840598166');
@@ -5078,7 +5250,7 @@ test('the staging history keeps the thirty-fourth section (inspect 50352441705, 
   for (const evidence of ['#2580', '#2581', 'ce1a6f414', '491ab30d', '155346620394', '24 of 24', 'github-staging-rebuild-50356351382', '60727cec9f5bc987bc73ad47570db2b7e6fb9a64789dba1f6d84529d2592af32', 'dfb3713a-e412-4360-a48d-7483ea710db6', '58f255f125da2170d839f06580a7afa37ce14a2497fb793a787fe4e440524fec', '6813 members', 'same 55 variable names', 'AWS_WALLET_TOPUP_DRY_RUN_ENABLED, set by the recorded configuration apply 50208335072', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtyThird.inspect.run_id, '50151636919');
   assert.equal(thirtyThird.applied.run_id, '50156700910');
   assert.equal(staging.inspect.run_id, '50352441705');
@@ -5232,7 +5404,7 @@ test('the staging history keeps the thirty-third section (inspect 50151636919, a
   for (const evidence of ['#2547', '#2557', '51cbc8602', '88bf2192', '154668411597', '24 of 24', 'github-staging-rebuild-50156700910', '2012065269a53dfdda1a6afff1dae86284911970b015712f52e1527b154b9fc9', 'f8179f1f-cd76-4244-a0a7-15859e62e511', 'f2942f4811506d51356ea0e8486db88ddb57b9e9f06ae3115276f17e7094b94d', '6812 members', 'same 54 variable names', 'Neither AWS_WALLET_TOPUP_DRY_RUN_ENABLED nor AWS_WALLET_TOPUP_ENABLED is among the 54 names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtySecond.inspect.run_id, '50114434679');
   assert.equal(thirtySecond.applied.run_id, '50118593579');
   assert.equal(twentySixth.inspect.run_id, '49629913566');
@@ -5432,7 +5604,7 @@ test('the staging history keeps the thirty-second section (inspect 50114434679, 
   for (const evidence of ['#2537', '#2541', '1518f24f3', '771f7f0b', '154534392561', '24 of 24', 'github-staging-rebuild-50118593579', 'e588cb7b19ff0d4aee6367ff6646d93215ba73cef4dd7cce93373f7be7c50683', '1054a4a7-0a42-4cf1-b267-025a2918ab8d', 'f2942f4811506d51356ea0e8486db88ddb57b9e9f06ae3115276f17e7094b94d', '6808 members', 'same 54 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'ProcoreStagingSecrets policy as planned, not applied', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtyFirst.inspect.run_id, '50069763626');
   assert.equal(thirtyFirst.applied.run_id, '50078838519');
   assert.equal(twentyFourth.inspect.run_id, '49594479345');
@@ -5594,7 +5766,7 @@ test('the staging history keeps the thirty-first section (inspect 50069763626, a
   for (const evidence of ['#2528', '#2532', '33f7e4faf', 'af79521b', 'Merge both when green and deploy to staging', '154393735447', '24 of 24', 'github-staging-rebuild-50078838519', '786bceb572d24f04f5dce7d0b7ba959a1f38cf55fec469cb5771f70f058bbc25', 'cb2b6527-6830-4e24-a0a0-94df3ef0b527', 'f2942f4811506d51356ea0e8486db88ddb57b9e9f06ae3115276f17e7094b94d', '6807 members', 'same 54 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(thirtieth.inspect.run_id, '49956447868');
   assert.equal(thirtieth.applied.run_id, '49961053513');
   assert.equal(twentySeventh.inspect.run_id, '49648041013');
@@ -5767,7 +5939,7 @@ test('the staging history keeps the thirtieth section (inspect 49956447868, appl
   for (const evidence of ['#2499', '#2519', 'c2307f3f9', '96530a81', 'Merge 2519 and deploy', '153996149869', '24 of 24', 'github-staging-rebuild-49961053513', '80500149c1806342caac4665afffc5ed902f55c648ad33f7b42a9f4cd4ef5a48', '50acda2d-537d-40b5-93c4-5d6dc4f53201', 'f2942f4811506d51356ea0e8486db88ddb57b9e9f06ae3115276f17e7094b94d', '6807 members', 'same 54 variable names', '49955397158', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentyNinth.inspect.run_id, '49840598166');
   assert.equal(twentyNinth.applied.run_id, '49846230950');
   assert.equal(twelfth.inspect.run_id, '47203539094');
@@ -5915,7 +6087,7 @@ test('the staging history keeps the twenty-ninth section (inspect 49840598166, a
   for (const evidence of ['#2485', '#2486', '651ff717b', '71347fc68', 'Yes, merge both when green and run it', '153592875738', 'github-staging-rebuild-49846230950', '11b52925068e01604bd2f88f165be1fb3a0f955e10ef044e074c3843579ef3b8', '3ae3ebc6-7836-4a29-bc02-a93e6e008720', 'f2942f4811506d51356ea0e8486db88ddb57b9e9f06ae3115276f17e7094b94d', '6807 members', 'same 54 variable names', '49806584563', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentyEighth.inspect.run_id, '49687536157');
   assert.equal(twentyEighth.applied.run_id, '49692899801');
   assert.equal(twentySecond.inspect.run_id, '49507335695');
@@ -6070,7 +6242,7 @@ test('the staging history keeps the twenty-eighth section (inspect 49687536157, 
   for (const evidence of ['#2466', '#2467', 'c02cfabbb', 'be7fa601', 'trailing period', '153070848852', 'github-staging-rebuild-49692899801', '889e06d16a3db65bcb8baf109b90f780dfed211718935a5d5566c31adf070872', '56a8733a-7e45-480c-a3b9-05f9063d0fc4', 'f0adbf991d8554000270df55c25b4d29024930fff64b2c8aa77d3123eadb875a', '6807 members', 'same 53 variable names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'claude/bedrock-saved', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentySeventh.inspect.run_id, '49648041013');
   assert.equal(twentySeventh.applied.run_id, '49651323633');
   assert.equal(seventeenth.inspect.run_id, '49187725360');
@@ -6273,7 +6445,7 @@ test('the staging history keeps the twenty-seventh section (inspect 49648041013,
   for (const evidence of ['#2454', '#2452', 'Then deploy the auto payout job to staging', 'Yes, merge the payout plan and record PRs when green', 'ddea20f', '7c5a50b', '49651105211', '152923842612', '152924628487', 'github-staging-rebuild-49651323633', '9c3611bc69cceda09c14b0962929b273a53a15911d85978f994391c6433a91e2', 'fa173126-d7c6-4170-a2aa-0fdc4fc08dd1', '8326668ef8419f47886a8b3742319acfe1973be3a42cc858440bda9fcbad41b9', '49646007170', '7069 members', 'AWS_AUTO_PAYOUT_ENABLED is not among the 51 names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentySixth.inspect.run_id, '49629913566');
   assert.equal(twentySixth.applied.run_id, '49634774076');
   assert.equal(staging.inspect.run_id, '49648041013');
@@ -6444,7 +6616,7 @@ test('the staging history keeps the twenty-sixth section (inspect 49629913566, a
   for (const evidence of ['#2448', '#2446', 'Then deploy the auto-deposit job to staging', 'Yes, merge the plan and record PRs when green', '5a6b86f', '2290568', '49634570011', '152864577796', '152865321395', 'github-staging-rebuild-49634774076', 'a74fd98517bae107e2a29530f3a73bf3b26a2b28b8e49fac8b2a2a07da5c098d', '2d0bdefd-bba1-4c6d-b0be-6ff60b650a61', 'fccfb1e462d87e7c8cb8c487d9b80efc3d6a278d739ad670808971b90ed1805d', '49611429093', '7068 members', 'AWS_AUTO_DEPOSIT_ENABLED is not among the 50 names', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentyFifth.inspect.run_id, '49603094722');
   assert.equal(twentyFifth.applied.run_id, '49606788394');
   assert.equal(staging.inspect.run_id, '49629913566');
@@ -6620,7 +6792,7 @@ test('the staging history keeps the twenty-fifth section (inspect 49603094722, a
   for (const evidence of ['#2441', '#2439', 'Then deploy the practice-mode job to staging', 'Yes, merge the plan and record PRs when green', 'a1a9bfb', '3c632e4', '152764827338', 'github-staging-rebuild-49606788394', 'f11bfcebddfa241c86c52a1ba52b341f535b2002ec874fa4c9b947f922d6177d', '50af23bd-d9df-4161-ad47-dc2f5707120a', '718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9', '7067 members', 'AWS_AUTO_PAYOUT_DRY_RUN_ENABLED', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentyFourth.inspect.run_id, '49594479345');
   assert.equal(twentyFourth.applied.run_id, '49599871283');
   assert.equal(staging.inspect.run_id, '49603094722');
@@ -6734,7 +6906,7 @@ test('the staging history keeps the twenty-fourth section (inspect 49594479345, 
   for (const evidence of ['#2438', '#2436', 'Then deploy the auto payout API to staging', 'Yes, merge the plan and record PRs when green', '696b1c1', '5f4dbe2', '152739926610', 'github-staging-rebuild-49599871283', '907269c745d931a8b459592ee76edbdc75c378361cae3f445c253cfa4a5c7c26', 'cbe725f2-6f3f-4e6a-b1b8-3465c61aa750', '718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9', '7066 members', 'live_mismatch', 'answered 200 ok for /health, /db-health and /db-readonly-validate', '#2437', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentyThird.inspect.run_id, '49570309367');
   assert.equal(twentyThird.applied.run_id, '49574604454');
   assert.equal(staging.inspect.run_id, '49594479345');
@@ -6885,7 +7057,7 @@ test('the staging history keeps the twenty-third section (inspect 49570309367, a
   for (const evidence of ['#2433', '#2430', '#2432', 'Then deploy the opt-in card to staging', 'Merge plan PR when green', 'daca822', '1522723', '152649104135', 'github-staging-rebuild-49574604454', 'cc31d9c001b51635ea66f7664574371b7f6f7408aa699f508d64c0ebfd4a21f9', 'be555310-ad58-4937-9f5d-92f07f1e81f7', '718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9', '7065 members', 'answered 200 ok for /health, /db-health and /db-readonly-validate', 'turned green with this apply', 'consistent with the inferred trigger-count cause', '49574825233', '49574947533', 'index-CY8P1F2E.js', 'not in the run log', 'Not verified by this record', 'not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentySecond.inspect.run_id, '49507335695');
   assert.equal(twentySecond.applied.run_id, '49535596847');
   assert.equal(staging.inspect.run_id, '49570309367');
@@ -7045,7 +7217,7 @@ test('the staging history keeps the twenty-second section (inspect 49507335695, 
   for (const evidence of ['#2424', 'Then deploy the stamp and crop screen to staging', 'Merge 2424 when it\'s green, DEPLOY FULL API PACKAGE TO STAGING', '1a6ba67', '152510947418', 'github-staging-rebuild-49535596847', '87f6bbdf375bdf784e26ae26e453b2b8cb382db2d10c46cd6760bfe0294f2fd3', '45c969d2-15c2-4d21-9726-13a74f0e3cf1', '718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9', '49508395276', 'Operator observation', '7064 members', 'Not verified by this record', 'not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentyFirst.inspect.run_id, '49449472355');
   assert.equal(twentyFirst.applied.run_id, '49453095067');
   assert.equal(staging.inspect.run_id, '49507335695');
@@ -7161,7 +7333,7 @@ test('the staging history keeps the twenty-first section (inspect 49449472355, a
   for (const evidence of ['#2417', 'Then deploy 2414 to staging', 'Merge the plan PR when it\'s green', '1c8232d', '152231203401', 'github-staging-rebuild-49453095067', 'aee8ba5665f2c04bb0b923dc78d5078347aaecac92ce8140d98d3ab5fd42e272', '175152ae-7379-4d3a-8c64-4a000b6f15d5', '718b0a83a4118375ad85e0f5da8d9c9bed92dbcafb0e338097c6e47dcf8684e9', '7064 members', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(twentieth.inspect.run_id, '49437482411');
   assert.equal(twentieth.applied.run_id, '49439797541');
   assert.equal(staging.inspect.run_id, '49449472355');
@@ -7258,7 +7430,7 @@ test('the staging history keeps the twentieth section (inspect 49437482411, appl
   for (const evidence of ['#2409', 'Merge 2409 when green, DEPLOY FULL API PACKAGE TO STAGING', 'e1ca97d', '152186002563', 'github-staging-rebuild-49439797541', '70b4777a6cb7009d1c884cee8a0aa2c614c2ace913c3ccd30585526ad61e9432', 'c4e36a5d-0acc-4f40-aeeb-9313dfef8fa7', '6a84042790cebeafcde7988655a698c099d7084a3edca4d4aafa9d25339692a7', '7064 members', 'on staging and off', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(nineteenth.inspect.run_id, '49428234240');
   assert.equal(nineteenth.applied.run_id, '49432160526');
   assert.equal(staging.inspect.run_id, '49437482411');
@@ -7356,7 +7528,7 @@ test('the staging history keeps the nineteenth section (inspect 49428234240, app
   for (const evidence of ['#2406', 'Merge 2406, DEPLOY FULL API PACKAGE TO STAGING', '2089c99', '152159793788', 'github-staging-rebuild-49432160526', '5bd77137d2a81853143ca4fb3bec3a09998f2fab34ed0835cc5a9bf6671dab01', 'a5d95998-7ca6-4869-8375-5a2086cf5783', '6a84042790cebeafcde7988655a698c099d7084a3edca4d4aafa9d25339692a7', '7063 members', '49429399055', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(eighteenth.inspect.run_id, '49390174765');
   assert.equal(eighteenth.applied.run_id, '49393590626');
   assert.equal(staging.inspect.run_id, '49428234240');
@@ -7451,7 +7623,7 @@ test('the staging history keeps the eighteenth section (inspect 49390174765, app
   for (const evidence of ['#2398', 'Merge 2398 when green', '81bd446', '152024110296', 'github-staging-rebuild-49393590626', '8aeb04c6e79791a73dbc5463ebb5f28f04c0b8c060f2abeb3bb20fddbb17c986', 'f7bc5381-c2cf-4a9b-b3cf-483fa46ee135', '6a84042790cebeafcde7988655a698c099d7084a3edca4d4aafa9d25339692a7', '7063 members', 'Not verified by this record', 'no reminder email has been sent']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(seventeenth.inspect.run_id, '49187725360');
   assert.equal(seventeenth.applied.run_id, '49191355477');
   assert.equal(staging.inspect.run_id, '49390174765');
@@ -7542,7 +7714,7 @@ test('the staging history keeps the seventeenth section (inspect 49187725360, ap
   for (const evidence of ['#2375', 'Merge 2375', 'a898d37', '151327065930', 'github-staging-rebuild-49191355477', '144546409cd34614317a07ec07e2b75579a5f068ccd73ec7f25ca9ef7c7afcd3', '9133df57-80b1-40d2-a645-e4d8189a3e30', '6a84042790cebeafcde7988655a698c099d7084a3edca4d4aafa9d25339692a7', '7062 members', 'Not verified by this record', 'no Bedrock call']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(sixteenth.inspect.run_id, '48377463103');
   assert.equal(sixteenth.applied.run_id, '48383258836');
   assert.equal(staging.inspect.run_id, '49187725360');
@@ -7677,7 +7849,7 @@ test('the staging history keeps the sixteenth section (inspect 48377463103, appl
   for (const evidence of ['#2314', '3423be32e', '148586747425', 'github-staging-rebuild-48383258836', '6d2cb6bd9007c99496e5723004cfe02dd9d9c66ef3569618bb0d5494e6841c17', '85e61a41-a409-4b99-809d-6906be45b436', 'fb2994d9d5c17218d482c181796b40b4725b3e48328036faaf227d6204041b1b', '6800 members', 'Not verified by this record']) {
     assert.ok(staging.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.staging.history.length, 42);
+  assert.equal(raw.environments.staging.history.length, 43);
   assert.equal(staging.inspect.run_id, '48377463103');
   assert.equal(staging.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48377463103');
   assert.equal(staging.inspect.main_commit, '1b072233ce74a7c38b717402dd2d91af7e4771fa');
@@ -8573,7 +8745,7 @@ test('the production history keeps the fifteenth section (inspect 48584011141, a
     assert.ok(production.applied.notes.includes(evidence), evidence);
   }
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(fourteenth.status, 'applied');
   assert.equal(fourteenth.applied.run_id, '47457490843');
   assert.equal(production.function_name, 'checksops-production-prep-api');
@@ -8689,7 +8861,7 @@ test('the production history keeps the sixteenth section (inspect 49693064485, a
     assert.ok(production.applied.notes.includes(evidence), evidence);
   }
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(fifteenth.status, 'applied');
   assert.equal(fifteenth.applied.run_id, '48590589163');
   assert.equal(production.function_name, 'checksops-production-prep-api');
@@ -8853,7 +9025,7 @@ test('the production history keeps the seventeenth section (inspect 49846575163,
   }
   assertSixteenthProductionApplied(raw);
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(sixteenth.status, 'applied');
   assert.equal(sixteenth.applied.run_id, '49696437587');
   assert.equal(production.function_name, 'checksops-production-prep-api');
@@ -8991,7 +9163,7 @@ test('the production history keeps the eighteenth section (inspect 49966420626, 
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assertSeventeenthProductionApplied(raw);
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(production.inspect.run_id, '49966420626');
   assert.equal(production.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49966420626');
   assert.equal(production.inspect.main_commit, '67c35fa296f9ac7b4d0ca4dd86d155844b97000d');
@@ -9121,7 +9293,7 @@ test('the production history keeps the nineteenth section (inspect 50119923177, 
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assertEighteenthProductionApplied(raw);
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(production.inspect.run_id, '50119923177');
   assert.equal(production.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50119923177');
   assert.equal(production.inspect.main_commit, 'b69e611a4fbb43f7fe60368a94f682a4d279571d');
@@ -9316,7 +9488,7 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.ok(nineteenth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(nineteenth.inspect.run_id, '50119923177');
   assert.equal(nineteenth.status, 'applied');
   assert.equal(nineteenth.applied.run_id, '50125628887');
@@ -9451,18 +9623,145 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 50703045307 and records apply 50710323132: the ClaimTitan check-update notes and DB validator SQL 204 trigger rebuild (3 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50686024143 verified', () => {
+test('the production plan section accepts inspect run 50936856346 and records apply 50942136088: the ClaimTitan claim refresh slice 1 rebuild (2 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 50914577098 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const histP = production.history;
+  const twentySixth = histP[25];
+  const staging = raw.environments.staging;
+  const CT = 'claimtitan.mjs';
+  const JOB = 'claimtitan-sync.mjs';
+  // Applied 2026-12-22 (run 50942136088, job 157260617486) with the approval phrase "DEPLOY FULL API PACKAGE TO PRODUCTION",
+  // from the staging reference the section names; the twenty-sixth section is kept verbatim as history[25].
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50942136088');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50942136088');
+  assert.equal(production.applied.main_commit, '92b02c4a06e59d5f4489cb45842ee2bd7568cd35');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (5dcf4e62...).
+  assert.equal(production.applied.revision_id_after, '655e08c6-2168-450b-87b8-80ecfdf30097');
+  assert.equal(production.applied.applied_at, '2026-12-22T01:11:49.551Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package the staging
+  // acceptance apply ran (the forty-fourth staging section).
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2700', '92b02c4a0', '23ce43054', '"Yes"', '157260617486', '24 of 24', 'github-production-rebuild-50942136088',
+    'b14dd356c45a5b27530ff04edacb6c23d3e416dd1c7ed8c7df122fa594aefae1', '5dcf4e62-a767-4eac-9c7f-c085b97f2d97', 'b9453cfaaf998cd087864d6d0a36a4ae62aa7e41cc2a7956813ca615cbff8cf4',
+    'AWS_CLAIMTITAN_REFRESH_ENABLED is not among the names', '62 variables', 'needs a plan reconcile PR', 'Not verified by this record', 'no claim refresh has run in production']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
+  assert.equal(production.function_name, 'checksops-production-prep-api');
+  assert.equal(histP.length, 26);
+  assert.equal(twentySixth.inspect.run_id, '50703045307');
+  assert.equal(twentySixth.status, 'applied');
+  assert.equal(twentySixth.applied.run_id, '50710323132');
+  assert.equal(twentySixth.history, undefined);
+  assert.equal(production.inspect.run_id, '50936856346');
+  assert.equal(production.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50936856346');
+  assert.equal(production.inspect.main_commit, '69b4d84eb41616c7a90fa255ba824de07d76a3ca');
+  assert.equal(production.inspect.live_code_sha256, 'VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=');
+  assert.equal(production.inspect.live_revision_id, '0b0c3023-a48c-476e-98d4-a61031428298');
+  assert.equal(production.inspect.candidate_zip_sha256, '68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9');
+  assert.equal(production.inspect.live_member_count, 6815);
+  assert.equal(production.inspect.candidate_member_count, 6815);
+  assert.equal(production.inspect.same, 237);
+  assert.equal(production.inspect.changed, 2);
+  assert.equal(production.inspect.added, 0);
+  assert.equal(production.inspect.removed, 0);
+  assert.deepEqual(production.inspect.dependency_counts, { live: 54, candidate: 54 });
+  // The live package is not the twenty-sixth apply's after-state, and that is recorded, not drift: the Check Alt overlay moved
+  // the code to VLnpu9jg... (the staging forty-fourth section's live code too), and the production sync flag config apply
+  // 50856770238 moved the RevisionId to 0b0c3023 with the code unchanged.
+  assert.equal(twentySixth.applied.code_sha256_after, 'D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=');
+  assert.notEqual(production.inspect.live_code_sha256, twentySixth.applied.code_sha256_after);
+  assert.equal(production.inspect.live_code_sha256, staging.inspect.live_code_sha256);
+  // (The production config apply 50856770238 is history[13] since the production refresh flag plan, inspect 50950520134.)
+  const configProductionNow = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.production;
+  assert.equal(configProductionNow.inspect.run_id, '50950520134');
+  const configApplied = configProductionNow.history[13].applied;
+  assert.equal(configApplied.run_id, '50856770238');
+  assert.equal(configApplied.code_sha256, production.inspect.live_code_sha256);
+  assert.equal(configApplied.revision_id_after, production.inspect.live_revision_id);
+  // The staging acceptance is the forty-fourth staging apply, which uploaded and verified this same candidate ZIP; main moved
+  // after it in plan, record and test files only, so the ZIP hash is the same.
+  assert.equal(production.inspect.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098');
+  assert.equal(staging.applied.run_url, production.inspect.staging_acceptance);
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.equal(staging.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), production.inspect.candidate_zip_sha256);
+  for (const evidence of [
+    '#2695', '"Card looks right, start the production rebuild inspect"', '50922214195', '#2699', '"Yes"', 'SQL 205', '#2693',
+    '157242830631', 'mutation false', 'SOURCE_RECONCILIATION_REQUIRED', 'DEPLOYMENT_COLLISION live_mismatch', 'e2be6e80', 'history[25]',
+    '237 same, 2 changed, 0 added, 0 removed, dependencies 54/54', 'not drift', '50710323132', '50815385778', '50856770238', '9fd28689',
+    'AWS_CLAIMTITAN_REFRESH_ENABLED is not set there', 'DEPLOY FULL API PACKAGE TO PRODUCTION', 'Planning only',
+  ]) {
+    assert.ok(production.inspect.notes.includes(evidence), evidence);
+  }
+  // The section lists the staging forty-fourth's two rows exactly: accepted is main's bytes, live is the bytes the twenty-sixth
+  // production section put live (the notes claimtitan.mjs and the job file it added).
+  const section = loadRebuildPlan(REPO_ROOT, 'production');
+  assert.deepEqual(Object.keys(section.members).sort(), [JOB, CT].sort());
+  assert.deepEqual(section.added, {});
+  assert.deepEqual(section.removed, {});
+  assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
+  assert.deepEqual(section.members[CT], { live_sha256: twentySixth.members[CT].accepted_sha256, accepted_sha256: mainBytes(CT) });
+  assert.deepEqual(section.members[JOB], { live_sha256: twentySixth.added[JOB], accepted_sha256: mainBytes(JOB) });
+  assert.deepEqual(section.members, staging.members);
+  // What the inspect read, replayed against the applied twenty-sixth section: the job file is an unlisted change, and
+  // claimtitan.mjs collides with the twenty-sixth's expected live bytes (e2be6e80...).
+  const live = { [CT]: section.members[CT].live_sha256, [JOB]: section.members[JOB].live_sha256 };
+  const candidate = { [CT]: section.members[CT].accepted_sha256, [JOB]: section.members[JOB].accepted_sha256 };
+  const carried = Object.fromEntries(Object.entries(twentySixth.members).filter(([name]) => name !== CT).map(([name, row]) => [name, row.accepted_sha256]));
+  const twentySixthPlan = { environments: { production: { function_name: production.function_name, ...twentySixth } } };
+  const asInspected = evaluateRebuild({ plan: twentySixthPlan, environment: 'production', liveMemberHashes: { ...live, ...carried }, candidateMemberHashes: { ...candidate, ...carried }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(asInspected.ok, false);
+  assert.deepEqual(asInspected.details.problems.map((p) => [p.code, p.reason, p.name]).sort(), [
+    ['DEPLOYMENT_COLLISION', 'live_mismatch', CT],
+    ['SOURCE_RECONCILIATION_REQUIRED', 'unlisted_change', JOB],
+  ].sort());
+  // The plan as committed makes the inspected live package READY; another live hash is a collision.
+  const result = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { ...live, ...carried }, candidateMemberHashes: { ...candidate, ...carried }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(result.details.state, 'READY');
+  const drifted = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { ...live, [CT]: 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  assert.equal(drifted.ok, false);
+  assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
+  // Another changed member, addition or dependency still blocks.
+  const extra = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { ...live, 'check-endorsement.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'check-endorsement.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(extra.ok, false);
+  assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
+  const extraAdd = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: live, candidateMemberHashes: { ...candidate, 'bedrock.mjs': 'a'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  assert.equal(extraAdd.ok, false);
+  assert.deepEqual(extraAdd.details.problems.map((p) => p.reason), ['unlisted_add']);
+  const dep = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: { 'node_modules/@smithy/types': '4.17.2' }, candidateInventory: { 'node_modules/@smithy/types': '4.22.0' } });
+  assert.equal(dep.ok, false);
+  assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
+});
+
+test('the production history keeps the twenty-sixth section (inspect 50703045307, apply 50710323132): the ClaimTitan check-update notes and DB validator SQL 204 trigger rebuild (3 changed, 1 added, 0 removed, no dependency change), the candidate the staging apply 50686024143 verified', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  // The twenty-seventh production section (inspect 50936856346) moved it into history[25] verbatim.
+  const histP = raw.environments.production.history;
+  const production = histP[25];
+  assert.equal(raw.environments.production.inspect.run_id, '50936856346');
+  // The plan as it stood with this section on top, for the replays below.
+  const twentySixthPlan = { ...raw, environments: { ...raw.environments, production: { ...production, history: histP.slice(0, 25) } } };
   const twentyFifth = histP[24];
   const twentyFourth = histP[23];
   const twentieth = histP[19];
   const sixteenth = histP[15];
-  // The staging section it rests on: the forty-third, the staging top (apply 50686024143, the staging acceptance, this same ZIP),
-  // and the forty-second (inspect 50656194341, apply 50658634192), history[41], which put the notes files live in staging.
-  const staging = raw.environments.staging;
-  const fortySecond = staging.history[41];
+  // The staging section it rests on: the forty-third (apply 50686024143, the staging acceptance, this same ZIP), history[42]
+  // since the forty-fourth moved it there, and the forty-second (inspect 50656194341, apply 50658634192), history[41], which
+  // put the notes files live in staging.
+  const staging = raw.environments.staging.history[42];
+  const fortySecond = raw.environments.staging.history[41];
   assert.equal(staging.inspect.run_id, '50664106030');
   assert.equal(staging.applied.run_id, '50686024143');
   assert.equal(fortySecond.inspect.run_id, '50656194341');
@@ -9490,14 +9789,14 @@ test('the production plan section accepts inspect run 50703045307 and records ap
   // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package the staging
   // acceptance apply ran (the forty-third staging section).
   assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
-  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  assert.equal(production.applied.code_sha256_after, staging.applied.code_sha256_after);
   for (const evidence of ['#2666', '3cc8d67dd', 'd90ec9f3', '"Merge when green"', '156479140972', '24 of 24', 'github-production-rebuild-50710323132', '658d1c0863782130d97a1a5911ca19d38ab83f6d0cd131cdb8d6fe43c792aec7', 'd7f31d34-a069-4b05-a642-a93cf5abc241', '445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae', 'same 61 variable names', '6815 members', 'answered 200 ok for /health and /db-health', 'AWS_CLAIMTITAN_SYNC_ENABLED is not among them', 'need a plan reconcile PR', 'Not verified by this record']) {
     assert.ok(production.applied.notes.includes(evidence), evidence);
   }
   // The configuration hash is the twenty-fifth apply's: the configuration did not change.
   assert.ok(twentyFifth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
-  assert.equal(histP.length, 25);
+  assert.equal(histP.length, 26);
   assert.equal(twentyFifth.inspect.run_id, '50636331779');
   assert.equal(twentyFifth.status, 'applied');
   assert.equal(twentyFifth.applied.run_id, '50640294506');
@@ -9538,12 +9837,13 @@ test('the production plan section accepts inspect run 50703045307 and records ap
   ]) {
     assert.ok(production.inspect.notes.includes(evidence), evidence);
   }
-  // The rows: accepted is main's bytes; live is the bytes an earlier production section accepted and no later one changed.
+  // The rows: accepted is main's bytes (read before the ClaimTitan refresh API plan, 2026-12-21, which moved claimtitan.mjs and
+  // the job file on); live is the bytes an earlier production section accepted and no later one changed.
   assert.deepEqual(Object.keys(production.members).sort(), [CT, VALIDATOR, INDEX].sort());
-  assert.deepEqual(production.added, { [JOB]: mainBytes(JOB) });
+  assert.deepEqual(production.added, { [JOB]: ctRefreshMainBytes(JOB) });
   assert.deepEqual(production.removed, {});
   assert.deepEqual(production.dependencies, { added: {}, removed: {}, changed: {} });
-  for (const name of [CT, VALIDATOR, INDEX]) assert.equal(production.members[name].accepted_sha256, mainBytes(name), name);
+  for (const name of [CT, VALIDATOR, INDEX]) assert.equal(production.members[name].accepted_sha256, ctRefreshMainBytes(name), name);
   assert.equal(production.members[CT].live_sha256, twentyFourth.added[CT]);
   assert.equal(production.members[INDEX].live_sha256, twentieth.members[INDEX].accepted_sha256);
   assert.equal(production.members[VALIDATOR].live_sha256, sixteenth.members[VALIDATOR].accepted_sha256);
@@ -9559,8 +9859,10 @@ test('the production plan section accepts inspect run 50703045307 and records ap
   assert.equal(production.added[JOB], fortySecond.added[JOB]);
   // The overlay plan was not changed by this section: the claimtitan.mjs and validator rows were planning-only REPLACEs on their
   // manifests, index.mjs is do_not_overlay, and the job file is not an overlay member. (The twenty-sixth production rebuild
-  // record, 2026-12-21, then moved both rows on to expect the applied bytes and name its applied record: rebuild26RecordRowPre.)
-  const overlayPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  // record, 2026-12-21, then moved both rows on to expect the applied bytes and name its applied record: rebuild26RecordRowPre.
+  // The ClaimTitan refresh API plan, 2026-12-21, then moved the claimtitan.mjs row on; it is read back here: ctRefreshRowPre.)
+  const overlayPlan0 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  const overlayPlan = { ...overlayPlan0, members: { ...overlayPlan0.members, [CT]: ctRefreshRowPre(overlayPlan0.members[CT]) } };
   for (const name of [CT, VALIDATOR]) {
     assert.equal(overlayPlan.members[name].manifest, REBUILD26_APPLIED_MANIFEST, name);
     assert.equal(overlayPlan.members[name].expected_live_sha256, production.members[name].accepted_sha256, name);
@@ -9590,20 +9892,20 @@ test('the production plan section accepts inspect run 50703045307 and records ap
     ['SOURCE_RECONCILIATION_REQUIRED', 'unlisted_change', INDEX, live[INDEX], candidate[INDEX]],
   ]);
   // The section as committed makes the inspected live package READY; other live bytes and anything unlisted refuse.
-  const result = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { ...live, ...carried }, candidateMemberHashes: { ...candidate, ...carried }, liveInventory: {}, candidateInventory: {} });
+  const result = evaluateRebuild({ plan: twentySixthPlan, environment: 'production', liveMemberHashes: { ...live, ...carried }, candidateMemberHashes: { ...candidate, ...carried }, liveInventory: {}, candidateInventory: {} });
   assert.equal(result.ok, true, result.message);
   assert.equal(result.details.state, 'READY');
-  const drifted = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { ...live, [CT]: 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
+  const drifted = evaluateRebuild({ plan: twentySixthPlan, environment: 'production', liveMemberHashes: { ...live, [CT]: 'c'.repeat(64) }, candidateMemberHashes: candidate, liveInventory: {}, candidateInventory: {} });
   assert.equal(drifted.ok, false);
   assert.equal(drifted.code, 'DEPLOYMENT_COLLISION');
-  const extra = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: { ...live, 'check-endorsement.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'check-endorsement.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  const extra = evaluateRebuild({ plan: twentySixthPlan, environment: 'production', liveMemberHashes: { ...live, 'check-endorsement.mjs': 'a'.repeat(64) }, candidateMemberHashes: { ...candidate, 'check-endorsement.mjs': 'b'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
   assert.equal(extra.ok, false);
   assert.equal(extra.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
-  const extraAdd = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: live, candidateMemberHashes: { ...candidate, 'bedrock.mjs': 'a'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
+  const extraAdd = evaluateRebuild({ plan: twentySixthPlan, environment: 'production', liveMemberHashes: live, candidateMemberHashes: { ...candidate, 'bedrock.mjs': 'a'.repeat(64) }, liveInventory: {}, candidateInventory: {} });
   assert.equal(extraAdd.ok, false);
   assert.deepEqual(extraAdd.details.problems.map((p) => p.reason), ['unlisted_add']);
-  const dep = evaluateRebuild({ plan: raw, environment: 'production', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: { 'node_modules/@smithy/types': '4.17.2' }, candidateInventory: { 'node_modules/@smithy/types': '4.22.0' } });
+  const dep = evaluateRebuild({ plan: twentySixthPlan, environment: 'production', liveMemberHashes: live, candidateMemberHashes: candidate, liveInventory: { 'node_modules/@smithy/types': '4.17.2' }, candidateInventory: { 'node_modules/@smithy/types': '4.22.0' } });
   assert.equal(dep.ok, false);
   assert.equal(dep.code, 'SOURCE_RECONCILIATION_REQUIRED');
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
@@ -9650,7 +9952,7 @@ test('the production history keeps the twenty-fifth section (inspect 50636331779
   assert.ok(twentyFourth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history, undefined);
-  assert.equal(histP.length, 25);
+  assert.equal(histP.length, 26);
   assert.equal(twentyFourth.inspect.run_id, '50564950840');
   assert.equal(twentyFourth.status, 'applied');
   assert.equal(twentyFourth.applied.run_id, '50566338369');
@@ -9786,7 +10088,7 @@ test('the production history keeps the twenty-fourth section (inspect 5056495084
   assert.ok(twentyThird.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history, undefined);
-  assert.equal(histP.length, 25);
+  assert.equal(histP.length, 26);
   assert.equal(twentyThird.inspect.run_id, '50495398763');
   assert.equal(twentyThird.status, 'applied');
   assert.equal(twentyThird.applied.run_id, '50499277181');
@@ -9960,7 +10262,7 @@ test('the production history keeps the twenty-third section (inspect 50495398763
   // The configuration hash is the twenty-second apply's: the configuration did not change.
   assert.ok(twentySecond.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
-  assert.equal(histP.length, 25);
+  assert.equal(histP.length, 26);
   assert.equal(twentySecond.inspect.run_id, '50402561398');
   assert.equal(twentySecond.status, 'applied');
   assert.equal(twentySecond.applied.run_id, '50414573691');
@@ -10147,7 +10449,7 @@ test('the production history keeps the twenty-second section (inspect 5040256139
   assert.ok(twentyFirst.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(production.history, undefined);
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(twentyFirst.inspect.run_id, '50358459353');
   assert.equal(twentyFirst.status, 'applied');
   assert.equal(twentyFirst.applied.run_id, '50364300889');
@@ -10299,7 +10601,7 @@ test('the production history keeps the twenty-first section (inspect 50358459353
   // The configuration hash is the twentieth apply's: the configuration did not change.
   assert.ok(twentieth.applied.notes.includes('445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae'));
   assert.equal(production.function_name, 'checksops-production-prep-api');
-  assert.equal(raw.environments.production.history.length, 25);
+  assert.equal(raw.environments.production.history.length, 26);
   assert.equal(twentieth.inspect.run_id, '50316872565');
   assert.equal(twentieth.status, 'applied');
   assert.equal(twentieth.applied.run_id, '50322408537');
@@ -11430,8 +11732,10 @@ test('ClaimTitan connection API (2026-12-19, planning only): claimtitan.mjs is a
       for (const where of ['members', 'added', 'removed']) assert.equal(section[where]?.[ADD], undefined, `${env} ${where}`);
     }
   }
-  assert.equal(raw.environments.production.inspect.run_id, '50703045307');
-  assert.deepEqual(raw.environments.production.members[ADD], { live_sha256: twentyFourth.added[ADD], accepted_sha256: mainBytes(ADD) });
+  // (The twenty-sixth production section is history[25] since the twenty-seventh, inspect 50936856346.)
+  assert.equal(raw.environments.production.history[25].inspect.run_id, '50703045307');
+  assert.deepEqual(raw.environments.production.history[25].members[ADD], { live_sha256: twentyFourth.added[ADD], accepted_sha256: ctRefreshMainBytes(ADD) });
+  assert.equal(raw.environments.production.history[25].members[ROUTER], undefined);
   assert.equal(raw.environments.production.members[ROUTER], undefined);
   // The overlay rows read back to the plan before it: the ADD row did not exist; the router row was the wallet top-up robot's.
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
@@ -11542,7 +11846,7 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   const twentyFourth = raw.environments.production.history[23];
   assert.equal(twentyFourth.inspect.run_id, '50564950840');
   assert.equal(twentyFourth.applied.run_id, '50566338369');
-  assert.deepEqual(entry, { live_sha256: twentyFourth.added[NAME], accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: REBUILD24_APPLIED_MANIFEST, required_imports: ['data.mjs', 'tenant-email-domain.mjs'] });
+  assert.deepEqual(entry, { live_sha256: twentyFourth.added[NAME], accepted_sha256: ctRefreshMainBytes(NAME), operation: 'replace', previous_manifest: REBUILD24_APPLIED_MANIFEST, required_imports: ['data.mjs', 'tenant-email-domain.mjs'] });
   assert.equal(REBUILD24_APPLIED.members[NAME].accepted_sha256, entry.live_sha256);
   assert.notEqual(entry.live_sha256, entry.accepted_sha256);
   assert.equal(ctNotesBefore(NAME, mainBytes(NAME)), entry.live_sha256);
@@ -11567,22 +11871,26 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   assert.equal(fortySecond.inspect.run_id, '50656194341');
   assert.deepEqual(fortySecond.members[NAME], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 });
   assert.deepEqual(fortySecond.members[INDEX], { live_sha256: route.live_sha256, accepted_sha256: route.accepted_sha256 });
-  assert.equal(fortySecond.added[JOB], mainBytes(JOB));
+  assert.equal(fortySecond.added[JOB], ctRefreshMainBytes(JOB));
   // The twenty-sixth production section (inspect 50703045307, staging acceptance the forty-third staging apply 50686024143)
   // lists the same rows and the same new file, from the bytes production runs.
-  const prodTop = raw.environments.production;
+  // (history[25] since the twenty-seventh production section, inspect 50936856346.)
+  const prodTop = raw.environments.production.history[25];
   assert.equal(prodTop.inspect.run_id, '50703045307');
   assert.deepEqual(prodTop.members[NAME], { live_sha256: entry.live_sha256, accepted_sha256: entry.accepted_sha256 });
   assert.deepEqual(prodTop.members[INDEX], { live_sha256: route.live_sha256, accepted_sha256: route.accepted_sha256 });
-  assert.equal(prodTop.added[JOB], mainBytes(JOB));
+  assert.equal(prodTop.added[JOB], ctRefreshMainBytes(JOB));
   // No other section, in either environment, lists the new bytes or the new file; the sections keep the hashes they recorded.
-  // (The forty-third staging section, the staging top, lists db-readonly-validate.mjs alone.)
-  const sections = [raw.environments.staging, ...raw.environments.staging.history.slice(0, 41), ...raw.environments.production.history];
+  // (The forty-third staging section, history[42], lists db-readonly-validate.mjs alone; the forty-fourth, the staging top,
+  // moves claimtitan.mjs on from these bytes to the claim refresh bytes.) The notes bytes are the ones before the claim
+  // refresh plan, ctRefreshMainBytes, not main's.
+  // (The twenty-seventh production section, the production top, moves claimtitan.mjs on from these bytes like the forty-fourth.)
+  const sections = [raw.environments.staging, ...raw.environments.staging.history.slice(0, 41), raw.environments.staging.history[42], ...raw.environments.production.history.slice(0, 25), raw.environments.production];
   for (const section of sections) {
     for (const where of ['members', 'added']) {
       for (const name of [NAME, INDEX]) {
         const value = section[where]?.[name];
-        assert.notEqual(typeof value === 'string' ? value : value?.accepted_sha256, mainBytes(name), `${where} ${name} ${section.inspect?.run_id}`);
+        assert.notEqual(typeof value === 'string' ? value : value?.accepted_sha256, ctRefreshMainBytes(name), `${where} ${name} ${section.inspect?.run_id}`);
       }
     }
     assert.equal(section.added?.[JOB], undefined, section.inspect?.run_id);
@@ -11592,9 +11900,95 @@ test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   // (Read before the twenty-sixth production rebuild record, 2026-12-21, which put the new bytes live and names its applied
   // record on the row: rebuild26RecordRowPre.)
-  assert.deepEqual(rebuild26RecordRowPre(overlay.members[NAME]), { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_MANIFEST });
+  assert.deepEqual(rebuild26RecordRowPre(overlay.members[NAME]), { operation: 'replace', accepted_sha256: ctRefreshMainBytes(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_MANIFEST });
   assert.deepEqual(ctNotesRowPre(overlay.members[NAME]), { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_MANIFEST });
   assert.ok(overlay.do_not_overlay.includes(INDEX));
   assert.equal(overlay.members[JOB], undefined);
   assert.equal(overlay.members[INDEX], undefined);
+});
+
+test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs and claimtitan-sync.mjs move on from the bytes the twenty-sixth production section put live; index.mjs does not change; only the forty-fourth staging section and the twenty-seventh production section list the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const NAME = 'claimtitan.mjs';
+  const JOB = 'claimtitan-sync.mjs';
+  const INDEX = 'index.mjs';
+  const production = raw.environments.production;
+  const staging = raw.environments.staging;
+  for (const manifest of [CT_REFRESH, CT_REFRESH_JOB]) {
+    assert.equal(manifest.deploy_authorized, false);
+    assert.match(manifest.authorization, /^Pending owner review \(2026-12-21\)\. Planning only/);
+  }
+  assert.equal(CT_REFRESH.workstream_id, 'claimtitan-refresh-api');
+  assert.equal(CT_REFRESH_JOB.workstream_id, 'claimtitan-refresh-job');
+  // The bytes each starts from are the ones the twenty-sixth production section (applied, run 50710323132; history[25] since the
+  // twenty-seventh) and the forty-second staging section (applied, run 50658634192) put live; accepted is main's.
+  const twentySixth = production.history[25];
+  assert.equal(twentySixth.applied.run_id, '50710323132');
+  assert.equal(twentySixth.status, 'applied');
+  assert.deepEqual(CT_REFRESH.members[NAME], {
+    live_sha256: twentySixth.members[NAME].accepted_sha256, accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: REBUILD26_APPLIED_MANIFEST,
+  });
+  assert.deepEqual(CT_REFRESH_JOB.members, { [JOB]: { live_sha256: twentySixth.added[JOB], accepted_sha256: mainBytes(JOB), operation: 'replace' } });
+  const fortySecond = staging.history.find((section) => section.inspect?.run_id === '50656194341');
+  assert.equal(fortySecond.applied.run_id, '50658634192');
+  assert.equal(fortySecond.added[JOB], twentySixth.added[JOB]);
+  assert.equal(fortySecond.members[NAME].accepted_sha256, twentySixth.members[NAME].accepted_sha256);
+  for (const name of [NAME, JOB]) assert.notEqual(mainBytes(name), ctRefreshMainBytes(name), name);
+  // index.mjs is not changed by this plan: main's bytes are the ones the notes route plan accepted and production runs.
+  assert.equal(ctRefreshMainBytes(INDEX), mainBytes(INDEX));
+  assert.equal(mainBytes(INDEX), twentySixth.members[INDEX].accepted_sha256);
+  // Only the forty-fourth staging section (inspect 50910145307, the staging top) lists the new bytes, from the bytes staging
+  // runs (the notes bytes the forty-second staging section put live); no other section, current or past, lists them.
+  assert.equal(staging.inspect.run_id, '50910145307');
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '50914577098');
+  assert.deepEqual(staging.members, {
+    [JOB]: { live_sha256: fortySecond.added[JOB], accepted_sha256: mainBytes(JOB) },
+    [NAME]: { live_sha256: fortySecond.members[NAME].accepted_sha256, accepted_sha256: mainBytes(NAME) },
+  });
+  assert.deepEqual(Object.keys(staging.members), [JOB, NAME]);
+  // The twenty-seventh production section (inspect 50936856346, the production top) lists the same two rows, from the bytes
+  // production ran (the twenty-sixth's); applied by run 50942136088.
+  assert.equal(production.inspect.run_id, '50936856346');
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50942136088');
+  assert.deepEqual(production.members, staging.members);
+  assert.deepEqual(production.members[NAME].live_sha256, twentySixth.members[NAME].accepted_sha256);
+  assert.deepEqual(production.members[JOB].live_sha256, twentySixth.added[JOB]);
+  const sections = [...staging.history, ...production.history];
+  for (const section of sections) {
+    for (const [name, sha] of [[NAME, mainBytes(NAME)], [JOB, mainBytes(JOB)]]) {
+      assert.notEqual(section.members?.[name]?.accepted_sha256, sha, name);
+      assert.notEqual(section.added?.[name], sha, name);
+    }
+  }
+  // The overlay row: a REPLACE on the refresh manifest; read back it is the twenty-sixth record's row. (Read before the
+  // twenty-seventh production rebuild record, 2026-12-22, which put the new bytes live and names its applied record on the
+  // row: rebuild27RecordRowPre.)
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.deepEqual(overlay.members[NAME], { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: mainBytes(NAME), sql_before: null, manifest: REBUILD27_APPLIED_MANIFEST });
+  assert.deepEqual(REBUILD27_APPLIED.members[NAME], { live_sha256: mainBytes(NAME), accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: CT_REFRESH_MANIFEST });
+  assert.deepEqual(rebuild27RecordRowPre(overlay.members[NAME]), { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: twentySixth.members[NAME].accepted_sha256, sql_before: null, manifest: CT_REFRESH_MANIFEST });
+  assert.deepEqual(ctRefreshRowPre(overlay.members[NAME]), {
+    operation: 'replace', accepted_sha256: twentySixth.members[NAME].accepted_sha256, expected_live_sha256: twentySixth.members[NAME].accepted_sha256, sql_before: null, manifest: REBUILD26_APPLIED_MANIFEST,
+  });
+  assert.equal(overlay.members[JOB], undefined);
+  assert.ok(overlay.do_not_overlay.includes(INDEX));
+  // The job's switch is new and off by default. Only staging's configuration lists it: applied by run 50922214195 (plan
+  // inspect 50917977478). Production's configuration listed it nowhere until the production refresh flag plan (inspect
+  // 50950520134), which lists it planned and not applied; no production apply lists it.
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', JOB), 'utf8');
+  assert.ok(job.includes("export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';"));
+  const configPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments;
+  assert.equal(configPlan.staging.inspect.run_id, '50917977478');
+  assert.equal(configPlan.staging.applied.run_id, '50922214195');
+  assert.deepEqual(configPlan.staging.applied.applied_change.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
+  assert.equal(JSON.stringify(configPlan.production.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
+  assert.equal(configPlan.production.inspect.run_id, '50950520134');
+  assert.equal(configPlan.production.applied, undefined);
+  assert.deepEqual(configPlan.production.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
+  assert.equal(JSON.stringify(configPlan.staging.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
+  for (const text of ["AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'", 'No rebuild section lists the new bytes', 'Planning only']) {
+    assert.ok(CT_REFRESH.notes.includes(text) && CT_REFRESH_JOB.notes.includes(text), text);
+  }
 });
