@@ -48,34 +48,26 @@ test('persistPollOutcome does not invent a date from submittedDate', async () =>
   assert.equal(calls[0].params[4], null);
 });
 
-test('Manager tab order keeps Reports after the six Manager items and omits Deposit Ops and Deposit History', () => {
-  const src = fs.readFileSync(path.join(spaRoot, 'pages/CheckCommandCenter.tsx'), 'utf8');
+test('Manager tab order keeps Reports last and omits Partners, Deposit Ops and Deposit History', () => {
+  // Manager is Settings → Manager, and Partners is only in Settings → Partners (owner 2026-12-22).
+  const src = fs.readFileSync(path.join(spaRoot, 'components/settings/ManagerPanel.tsx'), 'utf8');
   const triggers = [...src.matchAll(/<TabsTrigger value="([^"]+)"/g)].map((m) => m[1]);
-  const manager = [];
-  for (const value of triggers) {
-    if ([
-      'pending_approvals', 'bank_deposits', 'deposit_history', 'returned',
-      'mortgage_cos', 'partners', 'homeowner_uploads', 'deposit_ops', 'reports',
-    ].includes(value)) manager.push(value);
-  }
-  const start = manager.lastIndexOf('pending_approvals');
-  const slice = manager.slice(start, start + 7);
-  assert.deepEqual(slice, [
+  assert.deepEqual(triggers, [
     'pending_approvals',
     'bank_deposits',
     'returned',
     'mortgage_cos',
-    'partners',
     'homeowner_uploads',
     'reports',
   ]);
+  assert.equal(/TenantPartnerManager/.test(src), false);
   assert.equal(src.includes('value="deposit_ops"'), false);
   // Deposit History is removed (owner, 2026-10-26): Bank Deposits carries the history by date.
   assert.equal(src.includes('value="deposit_history"'), false);
   assert.equal(/CheckAltDepositHistory/.test(src), false);
   assert.equal(/DepositOperationsConsole/.test(src), false);
-  assert.match(src, /defaultValue=\{SHOW_CHECKALT \? "pending_approvals" : "reports"\}/);
-  assert.match(src, /handleTabChange\("reissue"\)/);
+  assert.match(src, /useState\(SHOW_CHECKALT \? "pending_approvals" : "reports"\)/);
+  assert.match(src, /\/checks\?tab=reissue/);
   assert.match(src, /<DepositReports/);
 });
 
