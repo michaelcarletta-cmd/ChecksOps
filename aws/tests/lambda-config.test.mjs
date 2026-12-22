@@ -2088,6 +2088,14 @@ test('the committed plan holds the ClaimTitan field updates flag on in staging (
   assert.equal(row.applied.configuration_sha256_before, '082b3ec7a17034a577c83b595cd0dacdaec46cfafa6f9b9e160f397165a34155');
   assert.equal(row.applied.configuration_sha256_after, '60763a5d9c1267e846b85a8d3e67a38f364d54b9aaa1ff5262066ef2c7f7d1d1');
   assert.equal(row.applied.code_sha256, 'JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=');
+  // That rebuild's own record: it started from the plan inspect's RevisionId and left the one the apply started from.
+  const stagingRebuilds = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const between = [...stagingRebuilds.history, stagingRebuilds].filter((entry) => entry.applied?.run_id === '51108866737');
+  assert.equal(between.length, 1);
+  assert.equal(between[0].applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(between[0].applied.revision_id_after, row.applied.revision_id_before);
+  assert.equal(between[0].applied.code_sha256_after, row.applied.code_sha256);
+  assert.equal(Object.keys({ ...between[0].members, ...between[0].added, ...between[0].removed }).includes('claimtitan-sync.mjs'), false);
   assert.equal(row.applied.applied_at, '2026-12-22T16:45:39.551Z');
   assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
   // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
