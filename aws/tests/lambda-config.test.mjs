@@ -61,11 +61,11 @@ test('lambda-config is a registered deployment type and the component carries th
 });
 
 const PARTNER_WEBHOOK_KEYS = ['AWS_PARTNER_WEBHOOK_ENVIRONMENT', 'AWS_PARTNER_WEBHOOK_SENDER_ENABLED'];
-// Staging's section holds the ClaimTitan field updates flag plan (inspect 51102363709), planned and not applied: the one
-// listed change is that flag. (Until that plan, staging's section was empty after each recorded apply.)
-const assertStagingHoldsOnlyTheClaimTitanFieldUpdatesPlan = () => {
+// Staging's section records the ClaimTitan field updates flag apply (run 51113500210) and lists no change: the next one
+// starts from a fresh inspect.
+const assertStagingStartsTheNextChangeEmpty = () => {
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
-  assert.deepEqual(staging.set, { AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: { from: null, to: 'true' } });
+  assert.deepEqual(staging.set, {});
   assert.deepEqual(staging.unset, {});
 };
 
@@ -258,8 +258,8 @@ test('the committed plan records the production onboarding keys config (run 4110
   // Both values are production KMS key ARNs, never a staging key.
   for (const arn of [documents, pii]) assert.match(arn, /^arn:aws:kms:us-east-1:806168576068:key\/[0-9a-f-]{36}$/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section holds the ClaimTitan field updates flag plan, inspect 51102363709, planned and not applied.)
-  assertStagingHoldsOnlyTheClaimTitanFieldUpdatesPlan();
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records production sends on (run 41953736410); production keeps it in history', () => {
@@ -291,8 +291,8 @@ test('the committed plan records production sends on (run 41953736410); producti
   const sendSource = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/production/moov-send.mjs'), 'utf8');
   assert.match(sendSource, /export const sendPostEnabled = \(\) => transferPostEnabled\(\) && flagTrue\('AWS_MOOV_SEND_POST_ENABLED'\);/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section holds the ClaimTitan field updates flag plan, inspect 51102363709, planned and not applied.)
-  assertStagingHoldsOnlyTheClaimTitanFieldUpdatesPlan();
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the staging financial TOTP wrap key (run 40219217811); staging keeps it in history', () => {
@@ -834,8 +834,8 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
-  // (Staging's section holds the ClaimTitan field updates flag plan, inspect 51102363709, planned and not applied.)
-  assertStagingHoldsOnlyTheClaimTitanFieldUpdatesPlan();
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the push sender on in production (run 47245047934); production keeps it in history', () => {
@@ -903,8 +903,8 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.match(apns, /production: 'checksops\/production\/apns'/);
   // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
   for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  // (Staging's section holds the ClaimTitan field updates flag plan, inspect 51102363709, planned and not applied.)
-  assertStagingHoldsOnlyTheClaimTitanFieldUpdatesPlan();
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
+  assertStagingStartsTheNextChangeEmpty();
 });
 
 test('the committed plan records the partner webhook sender flags on in staging (inspect 48411665091, apply 48415859001); staging keeps it in history', () => {
@@ -2066,14 +2066,47 @@ test('the committed plan records the ClaimTitan claim refresh flag on in product
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
 
-test('the committed plan holds the ClaimTitan field updates flag on in staging (inspect 51102363709), planned and not applied', () => {
+test('the committed plan holds the ClaimTitan field updates flag on in staging (inspect 51102363709, apply 51113500210) and starts the next change empty', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'staging');
   const row = raw.environments.staging;
-  assert.equal(section.status, 'planned');
-  assert.equal(row.applied, undefined);
+  assert.equal(section.status, 'applied');
   assert.equal(row.function_name, 'checksops-staging-api');
-  assertStagingHoldsOnlyTheClaimTitanFieldUpdatesPlan();
+  assertStagingStartsTheNextChangeEmpty();
+  // The applied change is the field updates flag alone.
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The apply ran on a fresh inspect (51112578364), not the plan's: another workstream's forty-seventh staging rebuild
+  // (apply 51108866737) moved the code and RevisionId in between, not the variables. The code was untouched by the apply.
+  assert.equal(row.applied.run_id, '51113500210');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51113500210');
+  assert.equal(row.applied.main_commit, '6b74af48ab6f06c5ea8e4d86836e01f9f659cfcd');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, '01f02bbf-61a4-43d7-af97-4e73a0ae3dbe');
+  assert.notEqual(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '1a867f14-e956-4da4-aabb-5aad19b28aa7');
+  assert.equal(row.applied.configuration_sha256_before, '082b3ec7a17034a577c83b595cd0dacdaec46cfafa6f9b9e160f397165a34155');
+  assert.equal(row.applied.configuration_sha256_after, '60763a5d9c1267e846b85a8d3e67a38f364d54b9aaa1ff5262066ef2c7f7d1d1');
+  assert.equal(row.applied.code_sha256, 'JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=');
+  // That rebuild's own record: it started from the plan inspect's RevisionId and left the one the apply started from.
+  const stagingRebuilds = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const between = [...stagingRebuilds.history, stagingRebuilds].filter((entry) => entry.applied?.run_id === '51108866737');
+  assert.equal(between.length, 1);
+  assert.equal(between[0].applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(between[0].applied.revision_id_after, row.applied.revision_id_before);
+  assert.equal(between[0].applied.code_sha256_after, row.applied.code_sha256);
+  assert.equal(Object.keys({ ...between[0].members, ...between[0].added, ...between[0].removed }).includes('claimtitan-sync.mjs'), false);
+  assert.equal(row.applied.applied_at, '2026-12-22T16:45:39.551Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '05dc6ed4b661428ac7a0ecce5e5080fead4c789a57cd14c14948803a04dee431');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO STAGING"', '"Merge 2719 when green"', '#2719', '6b74af48', 'ffd38cca', '#2720', '51108866737', '51112578364', '157836566043',
+    '157839897077', 'github-staging-config-51113500210', 'cc547c94b40ccb25b2881a6c7663865d988fd1f14a51020000d5238278d35097', 'cb496de6-3774-443d-8cf5-a3848615a61a',
+    '58 variables', 'GetFunctionConfiguration', 'CHECKSOPS_ENV staging', 'claimtitan-sync.mjs b861d8b3 stayed live', 'never clears a value', 'moves no money',
+    'whether any claim field was updated', 'Production is not touched', 'unsets AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
   assert.doesNotMatch('AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   assert.equal(row.history.length, 15);
   assert.equal(row.history[14].applied.run_id, '50922214195');
@@ -2109,14 +2142,15 @@ test('the committed plan holds the ClaimTitan field updates flag on in staging (
   // Production does not list the key, and no earlier staging section does.
   assert.equal(JSON.stringify(raw.environments.production).includes('AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED'), false);
   assert.equal(JSON.stringify(row.history).includes('AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED'), false);
-  // The planned change, evaluated: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
   const before = { KEEP: '1', AWS_CLAIMTITAN_SYNC_ENABLED: 'true', AWS_CLAIMTITAN_REFRESH_ENABLED: 'true' };
-  const ready = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: before });
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
   assert.equal(ready.ok, true, ready.message);
   assert.equal(ready.details.state, 'READY');
   assert.deepEqual(ready.details.target, { ...before, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'true' });
-  assert.equal(evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
-  const collision = evaluateConfigChange({ plan: raw, environment: 'staging', liveVariables: { ...before, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'false' } });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
