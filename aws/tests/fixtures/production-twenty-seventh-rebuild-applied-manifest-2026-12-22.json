@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-twenty-seventh-rebuild-applied",
+  "authorization": "Record only (2026-12-22): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Twenty-seventh production rebuild (the ClaimTitan claim refresh, slice 1) recorded against the production overlay plan. Not an overlay apply: guarded production rebuild apply run 50942136088 from main 92b02c4a06e59d5f4489cb45842ee2bd7568cd35, on the owner's words \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-22), with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098, put a fresh build of main's whole API package live on checksops-production-prep-api: CodeSha256 VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI= (RevisionId 0b0c3023-a48c-476e-98d4-a61031428298) -> aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= (RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097), candidate ZIP 68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9, state VERIFIED, recorded in the twenty-seventh production section of ops/deployment-guard/lambda-rebuild-plan.json (#2701). One of its two changed files is a production overlay plan row whose accepted bytes are main's: claimtitan.mjs REPLACE 55b465fe -> 1ed88c91 (inspect run 50947761450). It was read by a read-only production overlay inspect on main f4c01432071c4989117be8aa9ec8d06f59175cd5 (2026-12-22, mode inspect, no approval phrase, mutation false): ALREADY_ACCEPTED, the member PRESENT at its accepted bytes, live CodeSha256 aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= and RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097. The accepted hash equals the sha256 of the file on main f4c014320 and the twenty-seventh production section's accepted bytes. The other changed file, claimtitan-sync.mjs (1ccb2914 -> a17afd28), is not an overlay member (its own job manifest, aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json, planned it); the rebuild added and removed no file and changed no dependency. The record keeps the applied bytes as live_sha256 and accepted_sha256 and chains the member to the manifest that planned it (previous_manifest), which keeps the pre-rebuild state. claimtitan.mjs has no SQL hold. Not verified by this record: the ClaimTitan routes were not called in production for this record, and no claim refresh has run in production, because AWS_CLAIMTITAN_REFRESH_ENABLED is not set there.",
+  "members": {
+    "claimtitan.mjs": {
+      "live_sha256": "1ed88c91e2e0e50f5e6ce3c0edbd5bbcf2d161aea12b866c58f1ae1de1053450",
+      "accepted_sha256": "1ed88c91e2e0e50f5e6ce3c0edbd5bbcf2d161aea12b866c58f1ae1de1053450",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json"
+    }
+  }
+}

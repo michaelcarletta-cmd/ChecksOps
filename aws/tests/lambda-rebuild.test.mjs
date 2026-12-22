@@ -493,6 +493,21 @@ const autoDepositJobSuperseded = (name) => {
 // plan's), ctRefreshMainBytes is main's bytes read that way, and ctRefreshRowPre reads the claimtitan.mjs row as it stood
 // before it (the twenty-sixth record's row). It is the newest layer, so it is read back first: scheduledBudgetBefore and
 // scheduledBudgetRecordRowPre apply it.
+// Production record (2026-12-22): the twenty-seventh production section (apply run 50942136088, VERIFIED) put main's accepted
+// bytes live for the ClaimTitan claim refresh row of the production overlay plan; the REPLACE row now expects the applied bytes
+// and names the applied record. rebuild27RecordRowPre reads such a row as planned (its previous manifest, expecting that
+// manifest's live bytes). It is the newest layer, so it is read back first: ctRefreshRowPre applies it.
+const REBUILD27_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json';
+const REBUILD27_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD27_APPLIED_MANIFEST), 'utf8'));
+const rebuild27RecordRowPre = (row) => {
+  if (!row || row.manifest !== REBUILD27_APPLIED_MANIFEST) return row;
+  const found = Object.entries(REBUILD27_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a twenty-seventh rebuild applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 const CT_REFRESH_MANIFEST = 'aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json';
 const CT_REFRESH = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRESH_MANIFEST), 'utf8'));
 const CT_REFRESH_JOB_MANIFEST = 'aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json';
@@ -505,7 +520,9 @@ const ctRefreshBefore = (name, onMain) => {
   return entry.live_sha256;
 };
 const ctRefreshMainBytes = (name) => ctRefreshBefore(name, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', name))));
-const ctRefreshRowPre = (row) => {
+const ctRefreshRowPre = (row0) => {
+  // (The twenty-seventh production rebuild record, which came later, is read back first.)
+  const row = rebuild27RecordRowPre(row0);
   if (!row || row.manifest !== CT_REFRESH_MANIFEST) return row;
   const found = Object.entries(CT_REFRESH.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a ClaimTitan refresh API row names its manifest entry');
@@ -11942,9 +11959,13 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
       assert.notEqual(section.added?.[name], sha, name);
     }
   }
-  // The overlay row: a REPLACE on the refresh manifest; read back it is the twenty-sixth record's row.
+  // The overlay row: a REPLACE on the refresh manifest; read back it is the twenty-sixth record's row. (Read before the
+  // twenty-seventh production rebuild record, 2026-12-22, which put the new bytes live and names its applied record on the
+  // row: rebuild27RecordRowPre.)
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
-  assert.deepEqual(overlay.members[NAME], { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: twentySixth.members[NAME].accepted_sha256, sql_before: null, manifest: CT_REFRESH_MANIFEST });
+  assert.deepEqual(overlay.members[NAME], { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: mainBytes(NAME), sql_before: null, manifest: REBUILD27_APPLIED_MANIFEST });
+  assert.deepEqual(REBUILD27_APPLIED.members[NAME], { live_sha256: mainBytes(NAME), accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: CT_REFRESH_MANIFEST });
+  assert.deepEqual(rebuild27RecordRowPre(overlay.members[NAME]), { operation: 'replace', accepted_sha256: mainBytes(NAME), expected_live_sha256: twentySixth.members[NAME].accepted_sha256, sql_before: null, manifest: CT_REFRESH_MANIFEST });
   assert.deepEqual(ctRefreshRowPre(overlay.members[NAME]), {
     operation: 'replace', accepted_sha256: twentySixth.members[NAME].accepted_sha256, expected_live_sha256: twentySixth.members[NAME].accepted_sha256, sql_before: null, manifest: REBUILD26_APPLIED_MANIFEST,
   });
