@@ -4035,13 +4035,39 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   assert.deepEqual(extra.details.problems.map((p) => p.reason), ['unlisted_change']);
 });
 
-test('the staging plan section accepts inspect run 50960417648: the granular Moov ACH capability IDs rebuild (1 changed, 0 added, 0 removed, no dependency change)', () => {
+test('the staging plan section accepts inspect run 50960417648 and records apply 51027987417: the granular Moov ACH capability IDs rebuild (1 changed, 0 added, 0 removed, no dependency change), its /db-health smoke 503 on the stopped staging database', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const staging = raw.environments.staging;
   const fortyFourth = staging.history[43];
-  // Accepted, not applied: the apply needs the owner's phrase for this rebuild, given after this plan merges.
-  assert.equal(staging.status, 'accepted');
-  assert.equal(staging.applied, undefined);
+  // Applied 2026-12-22 (run 51027987417, job 157544465040) with the phrase "DEPLOY FULL API PACKAGE TO STAGING", given after
+  // this plan merged. The package is live and verified; the run's smoke answered 503 on /db-health because the nightly schedule
+  // had stopped the staging database (06:00Z), and all three answered 200 once the morning schedule started it again.
+  assert.equal(staging.status, 'applied');
+  assert.equal(staging.applied.run_id, '51027987417');
+  assert.equal(staging.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51027987417');
+  assert.equal(staging.applied.main_commit, '58382410243c0fb89fe1dedcc2592fb2b6f30a50');
+  assert.equal(staging.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO STAGING');
+  assert.equal(staging.applied.code_sha256_before, staging.inspect.live_code_sha256);
+  assert.equal(staging.applied.revision_id_before, staging.inspect.live_revision_id);
+  assert.equal(staging.applied.candidate_zip_sha256, staging.inspect.candidate_zip_sha256);
+  assert.equal(staging.applied.code_sha256_after, '4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (d9827215...).
+  assert.equal(staging.applied.revision_id_after, 'a776cd01-9b2b-4170-8763-283394a29cd2');
+  assert.equal(staging.applied.applied_at, '2026-12-22T09:57:46.572Z');
+  assert.equal(staging.applied.state, 'VERIFIED');
+  assert.deepEqual(staging.applied.smoke, ['/health']);
+  assert.deepEqual(staging.applied.smoke_failed, ['/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: the live package is the candidate ZIP.
+  assert.equal(Buffer.from(staging.applied.code_sha256_after, 'base64').toString('hex'), staging.applied.candidate_zip_sha256);
+  for (const evidence of ['#2688', '#2706', '583824102', '50b82f22', '157544465040', '24 steps, 21 success, 2 skipped (post steps), 1 failure',
+    'github-staging-rebuild-51027987417', 'ee2e2a5000454ca551a034e02381f90df1ced0f6060f19c30037e748d34b7443', 'd9827215-cf51-404e-8f98-d95460b09ca7',
+    '21d03c58b100e409d896f5713b89dd988aceb1b853fbbda00acf8e8e9692bd8e', '6815 members', 'same 57 variable names',
+    '503 unhealthy for /db-health', '/db-readonly-validate was not called', 'ChecksOpsStagingDbNightSchedule', 'checksops-staging-db-stop-nightly',
+    'checksops-staging-db-start-morning', 'answered 200 until 06:00Z and 503 from 06:05Z',
+    'answered 200 ok for /health, /db-health and /db-readonly-validate (readOnly true)', 'not a workflow run',
+    'Not verified by this record', 'Production does not have these bytes']) {
+    assert.ok(staging.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(staging.history.length, 44);
   assert.equal(fortyFourth.inspect.run_id, '50910145307');
   assert.equal(fortyFourth.applied.run_id, '50914577098');
