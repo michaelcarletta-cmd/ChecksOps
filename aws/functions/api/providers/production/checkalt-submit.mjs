@@ -3,7 +3,7 @@ import { ignoredOwnershipSpoof, verifyOwnershipChain } from '../../financial-own
 import { TENANT_MEMBERSHIP_SQL } from '../../identity.mjs';
 import { isProviderNetworkError } from '../../sandbox-credentials.mjs';
 import { buildDepositProcessBody, checkAltFetch, getCheckAltJwt } from '../parity/checkalt-client.mjs';
-import { AUTO_DEPOSIT_CHECK_TOTP_ACTION, authorizeCheckAltProduction } from './checkalt-authz.mjs';
+import { AUTO_DEPOSIT_OPTIN_TOTP_ACTION, authorizeCheckAltProduction } from './checkalt-authz.mjs';
 import { loadProductionCheckAltConfig, loadProductionTenantAccount } from './checkalt-config.mjs';
 import {
   checkAltIdempotencyKey,
@@ -418,7 +418,7 @@ export async function handleProductionCheckAltSubmit({
   deps = {},
   // Only the scheduled auto-deposit job passes this, as an argument (auto-deposit.mjs). It is never read from body or
   // deps, and checkalt-dispatch.mjs does not pass it, so no HTTP request can set it. checkalt-authz.mjs then takes the
-  // company's opt-in and the per-check code in place of the caller's fresh step-up; everything else here is unchanged.
+  // company's opt-in in place of the caller's fresh step-up; everything else here is unchanged.
   automation = null,
 } = {}) {
   const now = typeof deps.now === 'function' ? deps.now : Date.now;
@@ -620,9 +620,9 @@ export async function handleProductionCheckAltSubmit({
   }
 
   // No browser prepared the front for the scheduled job, so its submit may build the bank-ready copy. The row that
-  // authorized this submit says which it is: a person's step-up is never an AUTO_DEPOSIT_CHECK_TOTP_ACTION row.
+  // authorized this submit says which it is: a person's step-up is never an AUTO_DEPOSIT_OPTIN_TOTP_ACTION row.
   const images = await loadProductionDepositImages(check, {}, deps, {
-    automated: authz.totpRow?.action_key === AUTO_DEPOSIT_CHECK_TOTP_ACTION,
+    automated: authz.totpRow?.action_key === AUTO_DEPOSIT_OPTIN_TOTP_ACTION,
   });
   if (!images.ok) {
     const mapped = mapCheckAltImageGateError(images);

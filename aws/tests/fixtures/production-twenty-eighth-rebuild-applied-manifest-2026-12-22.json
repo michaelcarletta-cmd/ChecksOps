@@ -1,0 +1,27 @@
+{
+  "workstream_id": "production-twenty-eighth-rebuild-applied",
+  "authorization": "Record only (2026-12-22): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Twenty-eighth production rebuild recorded against the production overlay plan. Not an overlay apply: guarded production rebuild apply run 51119110093 from main bf0f87508c9bd146eef95638b0b24898c77f2c88, on the owner's words \"Merge 2722 when green, DEPLOY FULL API PACKAGE TO PRODUCTION\" (2026-12-22), with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737, put a fresh build of main's whole API package live on checksops-production-prep-api: CodeSha256 aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= (RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db) -> JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo= (RevisionId 791778be-06b7-4248-8bae-8a4ea443b9cf), candidate ZIP 24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba, state VERIFIED, recorded in the twenty-eighth production section of ops/deployment-guard/lambda-rebuild-plan.json (#2724). Three of its eight files are production overlay plan rows whose accepted bytes are main's: app-review-login.mjs ADD 70ed6e4a (inspect run 51125772863), login-mfa.mjs REPLACE a2bdeea9 -> 6df249b5 (inspect run 51125969464), providers/production/checkalt-submit.mjs REPLACE 4d6b6234 -> 6e394c54 (inspect run 51126256352). Each was read by a read-only production overlay inspect on main 72e412a690ea16b81d6d49322cf1ecde320061a4 (2026-12-22, mode inspect, no approval phrase, mutation false): ALREADY_ACCEPTED, live CodeSha256 JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo= and RevisionId 791778be-06b7-4248-8bae-8a4ea443b9cf. The accepted hashes equal the sha256 of the files on that main and the section's accepted bytes. The two REPLACE rows now expect the applied bytes and name this record; the ADD row keeps its planning row (expected live null), as earlier records' ADD rows did. The other five files are not overlay members: auth-cognito.mjs (0223b4b1 -> b7fca757), auto-deposit.mjs (af66a236 -> 1bf5a666), claimtitan-sync.mjs (a17afd28 -> b861d8b3), providers/parity/moov-capabilities.mjs (35467356 -> 6b04fec5), providers/production/checkalt-images.mjs (ccfd2577 -> 355adbab). The App Store review sign-in stays off: neither of its variables is set there. Not verified by this record: a real scheduled deposit building its front copy, and that a real check photo fits the bank's size limit. No SQL, IAM, schedule, secret, configuration or release-lock change. Nothing deployed by this record.",
+  "members": {
+    "app-review-login.mjs": {
+      "live_sha256": "70ed6e4acba98eb186985b3b0598982e101f5902ab5643ee4c60d3611dedd1b5",
+      "accepted_sha256": "70ed6e4acba98eb186985b3b0598982e101f5902ab5643ee4c60d3611dedd1b5",
+      "operation": "add",
+      "previous_manifest": "aws/tests/fixtures/production-app-review-login-manifest-2026-12-22.json"
+    },
+    "login-mfa.mjs": {
+      "live_sha256": "6df249b54c337d45c2ad3c603d0be2dbf6b2ca9ce8480617c4c89bd74628df88",
+      "accepted_sha256": "6df249b54c337d45c2ad3c603d0be2dbf6b2ca9ce8480617c4c89bd74628df88",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-app-review-login-manifest-2026-12-22.json"
+    },
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c",
+      "accepted_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-auto-deposit-front-image-manifest-2026-12-22.json"
+    }
+  }
+}

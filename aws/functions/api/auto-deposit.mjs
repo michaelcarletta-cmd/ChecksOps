@@ -9,23 +9,24 @@
  * What lets it deposit one check, all of them:
  * - the job itself is on: AWS_AUTO_DEPOSIT_ENABLED is exactly "true" (off by default; no schedule calls it yet);
  * - the company is listed in the schedule definition (tenant_ids), its opt-in is on (SQL 195,
- *   public.aws_tenant_auto_deposit_optin) and its deposits are enabled (SQL 98);
- * - a member of the company entered their own authenticator code for that check when they pushed it forward after
- *   review (owner 2026-12-15: "Once a company pushed the check forward after review adding the Authenticator is fine to
- *   have there", "Code per check"): the newest server-written financial_stepup_log row with action
- *   deposit.auto_authorize for the check, at the check's current amount (a changed amount voids the code);
- * - everything the Deposit button's submit requires: that member still belongs to the company, the ownership chain,
- *   every endorsement signed, the official images present and stamped for these signatures, no earlier deposit. The
- *   bank-ready front is the one image a person's Deposit press makes in the browser; the production submit builds it for
- *   the job when it is missing (checkalt-images.mjs loadOrBuildFront).
+ *   public.aws_tenant_auto_deposit_optin) and its deposits are enabled (SQL 98). That opt-in is the
+ *   permission (owner 2026-12-22, replacing 2026-12-15's code per check): a member turned it on with their own
+ *   authenticator check, and nothing is asked per check;
+ * - the check is waiting for this kind of deposit: status approved_for_deposit and stage ready_for_deposit, not
+ *   recommended for a branch deposit, and not already in the manual deposit pipeline (deposit_items). A branch deposit
+ *   check shares the ready stage, and a person may be carrying it to the bank;
+ * - everything the Deposit button's submit requires: the member who turned the opt-in on still belongs to the company,
+ *   the ownership chain, every endorsement signed, the official images present and stamped for these signatures, no
+ *   earlier deposit. The bank-ready front is the one image a person's Deposit press makes in the browser; the
+ *   production submit builds it for the job when it is missing (checkalt-images.mjs loadOrBuildFront).
  *
  * Two phases, one database connection:
  * A. Selection, read only, exactly as the practice job: one READ ONLY transaction bound to the reviewed platform-owner
  *    id from the schedule definition, refused unless public.is_platform_owner(), always rolled back.
- * B. Submit, oldest check first, each in its own transaction that acts as the member who entered the code for that
- *    check (row security lets only a company member write a deposit). It calls the same submit code the Deposit button
- *    calls, through an argument only a job can pass: the production submit (handleProductionCheckAltSubmit with
- *    `automation`) when production Check Alt execution is allowed, the sandbox submit
+ * B. Submit, oldest check first, each in its own transaction that acts as the member who turned the
+ *    company's opt-in on (row security lets only a company member write a deposit). It calls the same submit code the
+ *    Deposit button calls, through an argument only a job can pass: the production submit
+ *    (handleProductionCheckAltSubmit with `automation`) when production Check Alt execution is allowed, the sandbox submit
  *    (runSandboxCheckAltSubmitForAutoDeposit) when only sandbox execution is on. Both on, or neither: nothing runs.
  *
  * Never twice: a check that already has a deposit attempt is skipped (production: checkalt_deposits, the submit's own
@@ -60,11 +61,8 @@ import {
   AUTO_DEPOSIT_AUTOMATION_KIND,
   AUTO_DEPOSIT_OPTIN_SQL,
   ERROR_AUTO_DEPOSIT_NOT_OPTED_IN,
-  ERROR_CHECK_AUTHORIZATION_AMOUNT_CHANGED,
-  ERROR_CHECK_NOT_AUTHORIZED,
-  autoDepositAuthorizedCents,
-  loadAutoDepositCheckAuthorization,
-  serverAmountCentsFromCheck,
+  ERROR_AUTO_DEPOSIT_OPTIN_NOT_AUTHORIZED,
+  loadAutoDepositOptinAuthority,
 } from './providers/production/checkalt-authz.mjs';
 import { CHECK_ELIGIBILITY_SELECT } from './providers/production/checkalt-eligibility.mjs';
 import {
@@ -161,10 +159,26 @@ const baseSummary = (mode = null) => ({
 
 const loadSandboxSubmit = async () => (await import('./providers/parity/checkalt-functions.mjs'));
 
+/** The check's own state, and whether a person has started a deposit of it another way. */
+export const AUTO_DEPOSIT_WAITING_SQL = `SELECT c.status, c.check_stage::text AS check_stage, c.deposit_recommendation,
+            EXISTS (SELECT 1 FROM public.deposit_items di WHERE di.check_id = c.id) AS manual_deposit
+       FROM public.check_intake_items c
+      WHERE c.id = $1::uuid`;
+
+/** Why the job must leave this check to a person, or null when it is waiting for an automatic deposit. */
+export async function notForAutoDeposit(client, checkId) {
+  const row = (await client.query(AUTO_DEPOSIT_WAITING_SQL, [checkId])).rows[0];
+  if (!row) return 'check_not_visible';
+  if (row.status === 'branch_deposit_required' || row.deposit_recommendation === 'branch_deposit_recommended') return 'branch_deposit';
+  if (row.status !== AUTO_DEPOSIT_READY_STATUS || row.check_stage !== AUTO_DEPOSIT_READY_STAGE) return 'check_not_ready';
+  if (row.manual_deposit !== false) return 'manual_deposit_started';
+  return null;
+}
+
 /**
  * Phase A. Read only, as the reviewed platform owner: which of the listed companies are in (opted in, deposits on),
- * and for each of their waiting checks whether it is eligible, not already deposited, and authorized by a per-check
- * code at its current amount. Returns { refusal } or { tenants, verdicts, eligible, stopped }.
+ * and for each of their waiting checks whether it is eligible, not already deposited, and not left to a person
+ * (notForAutoDeposit). Returns { refusal } or { tenants, verdicts, eligible, stopped }.
  */
 export async function selectAutoDepositCandidates({
   client, actorId, tenantIds, limit = AUTO_DEPOSIT_DRY_RUN_DEFAULT_LIMIT, mode, deps = {},
@@ -185,6 +199,7 @@ export async function selectAutoDepositCandidates({
     if (sandbox) await client.query('SELECT set_config($1, $2, true)', ['request.provider_sandbox', '1']);
 
     const tenants = [];
+    const authorizers = new Map();
     for (const tenantId of tenantIds) {
       const optedIn = (await client.query(AUTO_DEPOSIT_OPTIN_SQL, [tenantId])).rows[0]?.enabled === true;
       if (!optedIn) {
@@ -198,6 +213,12 @@ export async function selectAutoDepositCandidates({
         });
         continue;
       }
+      const authority = await loadAutoDepositOptinAuthority(client, tenantId);
+      if (!authority || !UUID_RE.test(String(authority.user_id || ''))) {
+        tenants.push({ tenant_id: tenantId, included: false, reason: ERROR_AUTO_DEPOSIT_OPTIN_NOT_AUTHORIZED });
+        continue;
+      }
+      authorizers.set(tenantId, String(authority.user_id));
       tenants.push({ tenant_id: tenantId, included: true, reason: 'opted_in' });
     }
     const included = tenants.filter((t) => t.included).map((t) => t.tenant_id);
@@ -226,19 +247,14 @@ export async function selectAutoDepositCandidates({
         verdicts.push({ ...base, reason: 'deposit_already_exists' });
         continue;
       }
-      const code = await loadAutoDepositCheckAuthorization(client, { tenantId: check.tenant_id, checkId: check.id });
-      if (!code || !UUID_RE.test(String(code.user_id || ''))) {
-        verdicts.push({ ...base, reason: ERROR_CHECK_NOT_AUTHORIZED });
-        continue;
-      }
-      const cents = serverAmountCentsFromCheck(check);
-      if (!Number.isInteger(cents) || autoDepositAuthorizedCents(code) !== cents) {
-        verdicts.push({ ...base, reason: ERROR_CHECK_AUTHORIZATION_AMOUNT_CHANGED });
+      const leave = await notForAutoDeposit(client, check.id);
+      if (leave) {
+        verdicts.push({ ...base, reason: leave });
         continue;
       }
       const entry = { ...base, reason: 'eligible' };
       verdicts.push(entry);
-      eligible.push({ entry, checkId: check.id, tenantId: check.tenant_id, userId: String(code.user_id) });
+      eligible.push({ entry, checkId: check.id, tenantId: check.tenant_id, userId: authorizers.get(String(check.tenant_id).toLowerCase()) });
     }
     return { tenants, verdicts, eligible, stopped };
   } finally {
@@ -253,7 +269,7 @@ const bindSandboxActor = async (client, mapping) => {
 };
 
 /**
- * Phase B for one check: its own transaction, acting as the member who entered the code for it. Returns
+ * Phase B for one check: its own transaction, acting as the member who turned the opt-in on. Returns
  * { reason, detail?, result?, providerCalled, threw }.
  */
 export async function submitAutoDepositCheck({
@@ -288,6 +304,13 @@ export async function submitAutoDepositCheck({
     if (!optedIn) {
       await client.query('ROLLBACK');
       return { reason: ERROR_AUTO_DEPOSIT_NOT_OPTED_IN, providerCalled, threw: false };
+    }
+
+    // A person may have sent the check to a branch or started a manual deposit since the selection.
+    const leave = await notForAutoDeposit(client, candidate.checkId);
+    if (leave) {
+      await client.query('ROLLBACK');
+      return { reason: leave, providerCalled, threw: false };
     }
 
     if (mode === AUTO_DEPOSIT_MODE_PRODUCTION) {

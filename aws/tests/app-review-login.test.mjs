@@ -210,11 +210,15 @@ test('overlay plan (2026-12-22, planning only): app-review-login.mjs ADD before 
   assert.equal(mfa.accepted_sha256, sha('aws/functions/api/login-mfa.mjs'));
   // Live is the bytes the login MFA overlay put live (its 2026-11-06 manifest's accepted bytes).
   assert.equal(JSON.parse(read(mfa.previous_manifest)).members['login-mfa.mjs'].accepted_sha256, mfa.live_sha256);
-  for (const name of ['app-review-login.mjs', 'login-mfa.mjs']) {
-    assert.equal(plan.members[name].manifest, MANIFEST, name);
-    assert.equal(plan.members[name].accepted_sha256, manifest.members[name].accepted_sha256, name);
-    assert.equal(plan.members[name].expected_live_sha256, manifest.members[name].live_sha256, name);
-  }
+  for (const name of ['app-review-login.mjs', 'login-mfa.mjs']) assert.equal(plan.members[name].accepted_sha256, manifest.members[name].accepted_sha256, name);
+  assert.equal(plan.members['app-review-login.mjs'].manifest, MANIFEST);
+  assert.equal(plan.members['app-review-login.mjs'].expected_live_sha256, null);
+  // The twenty-eighth production rebuild (run 51119110093, 2026-12-22) put both live: the login-mfa.mjs row now expects the
+  // applied bytes and names the applied record, which chains back to this manifest.
+  const APPLIED = 'aws/tests/fixtures/production-twenty-eighth-rebuild-applied-manifest-2026-12-22.json';
+  assert.equal(plan.members['login-mfa.mjs'].manifest, APPLIED);
+  assert.equal(plan.members['login-mfa.mjs'].expected_live_sha256, mfa.accepted_sha256);
+  for (const name of ['app-review-login.mjs', 'login-mfa.mjs']) assert.equal(JSON.parse(read(APPLIED)).members[name].previous_manifest, MANIFEST, name);
   // The ADD comes first: login-mfa.mjs imports it.
   assert.equal(plan.order.indexOf('app-review-login.mjs') + 1, plan.order.indexOf('login-mfa.mjs'));
   assert.match(read('aws/functions/api/login-mfa.mjs'), /from '\.\/app-review-login\.mjs'/);
