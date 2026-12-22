@@ -523,7 +523,23 @@ const frontImageBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit front image plan's accepted bytes`);
   return entry.live_sha256;
 };
-const frontImageRowPre = (row) => {
+// Production record (2026-12-22): the twenty-eighth production section (apply run 51119110093, VERIFIED) put main's accepted
+// bytes live for the auto-deposit front image row; the REPLACE row now expects the applied bytes and names the applied record.
+// rebuild28RecordRowPre reads such a row as planned. It is the newest layer, so it is read back first: frontImageRowPre applies it.
+const REBUILD28_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-eighth-rebuild-applied-manifest-2026-12-22.json';
+const REBUILD28_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD28_APPLIED_MANIFEST), 'utf8'));
+const rebuild28RecordRowPre = (row) => {
+  if (!row || row.manifest !== REBUILD28_APPLIED_MANIFEST) return row;
+  const found = Object.entries(REBUILD28_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a twenty-eighth rebuild applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const frontImageRowPre = (row0) => {
+  // (The twenty-eighth production rebuild record, which came later, is read back first.)
+  const row = rebuild28RecordRowPre(row0);
   if (!row || row.manifest !== FRONT_IMAGE_MANIFEST) return row;
   const found = Object.entries(FRONT_IMAGE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'an auto-deposit front image row names its manifest entry');
