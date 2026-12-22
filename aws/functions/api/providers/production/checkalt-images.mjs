@@ -6,6 +6,8 @@ import {
   failCheckAltImageCompliance,
   isAllowedCheckAltArtifactPath,
   isCheckAltArtifactPath,
+  normalizeClaimRel,
+  normalizeToCheckAltCanvas,
   resolveCheckAltArtifactPaths,
   sha256,
 } from './checkalt-image-compliance.mjs';
@@ -44,6 +46,32 @@ export async function downloadClaimFileBytes(path, deps = {}) {
   return Buffer.concat(chunks);
 }
 
+async function uploadClaimFileBytes(path, bytes, deps = {}) {
+  if (typeof deps.uploadClaimFile === 'function') return deps.uploadClaimFile(path, bytes, 'image/jpeg');
+  const { PutObjectCommand, S3Client } = await import('@aws-sdk/client-s3');
+  const { s3KeyFor } = await import('../../storage-paths.mjs');
+  const bucket = process.env.FILES_BUCKET;
+  if (!bucket) throw Object.assign(new Error('FILES_BUCKET is not configured'), { statusCode: 503 });
+  const key = s3KeyFor('claim-files', path);
+  if (!key) throw Object.assign(new Error('invalid claim-files path'), { statusCode: 400 });
+  const s3 = deps.s3 || new S3Client({ region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1' });
+  return s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: 'image/jpeg' }));
+}
+
+const isMissingObject = (error) => (
+  error?.name === 'NoSuchKey' || error?.name === 'NotFound' || error?.$metadata?.httpStatusCode === 404
+);
+
+/** The file's bytes, or null when it is not in storage. Any other failure (access, network) still throws. */
+const downloadIfPresent = async (path, deps) => {
+  try {
+    return await downloadClaimFileBytes(path, deps);
+  } catch (error) {
+    if (isMissingObject(error)) return null;
+    throw error;
+  }
+};
+
 const assertCompliantJpeg = async (bytes, side) => {
   if (!bytes || !bytes.length) {
     return failCheckAltImageCompliance(side, `${side}_missing`);
@@ -62,7 +90,40 @@ const assertCompliantJpeg = async (bytes, side) => {
   return { ok: true, bytes, report };
 };
 
-export async function loadProductionDepositImages(check, body = {}, deps = {}) {
+/**
+ * The bank-ready front for a submit nobody pressed Deposit for. The browser writes that copy only when a person
+ * presses Deposit (src/lib/prepareCheckAltDeposit.ts), so the scheduled job builds it here by the same rule: reuse a
+ * compliant copy, else build one from the check's own front photo, store it at the same path, and use those bytes.
+ * The original photo is never changed. A photo that cannot be made compliant is refused with its reason.
+ */
+async function loadOrBuildFront(check, artifactPath, deps) {
+  const existing = await downloadIfPresent(artifactPath, deps);
+  const ready = await assertCompliantJpeg(existing, 'front');
+  if (ready.ok) return ready;
+
+  const source = normalizeClaimRel(check.front_image_path);
+  // The recorded front is itself the bank copy: there is no photo to build from.
+  if (!source || isCheckAltArtifactPath(source)) return ready;
+  const sourceBytes = await downloadIfPresent(source, deps);
+  if (!sourceBytes?.length) return failCheckAltImageCompliance('front', 'front_source_missing');
+
+  let built;
+  try {
+    built = normalizeToCheckAltCanvas(sourceBytes);
+  } catch {
+    // Not a JPEG or PNG, or not decodable.
+    return failCheckAltImageCompliance('front', 'front_source_unreadable');
+  }
+  if (!built.ok) return failCheckAltImageCompliance('front', `front_${built.error}`);
+  const front = await assertCompliantJpeg(built.bytes, 'front');
+  if (!front.ok) return front;
+  // Stored before anything is sent, so the image the bank gets is always on file.
+  await uploadClaimFileBytes(artifactPath, front.bytes, deps);
+  return front;
+}
+
+/** `automated` is set only by the scheduled auto-deposit job's submit; every other caller reads what is stored. */
+export async function loadProductionDepositImages(check, body = {}, deps = {}, { automated = false } = {}) {
   if (body.frontImage || body.rearImage || body.front_image || body.rear_image) {
     return imageFail('untrusted_image_bytes', {
       statusCode: 400,
@@ -84,11 +145,14 @@ export async function loadProductionDepositImages(check, body = {}, deps = {}) {
     return imageFail('prepared_path_denied', { statusCode: 403, side: 'back' });
   }
 
-  const frontBytes = await downloadClaimFileBytes(resolved.front, deps);
-  const front = await assertCompliantJpeg(frontBytes, 'front');
+  const front = automated
+    ? await loadOrBuildFront(check, resolved.front, deps)
+    : await assertCompliantJpeg(await downloadClaimFileBytes(resolved.front, deps), 'front');
   if (!front.ok) return front;
 
-  const rearBytes = await downloadClaimFileBytes(resolved.rear, deps);
+  const rearBytes = automated
+    ? await downloadIfPresent(resolved.rear, deps)
+    : await downloadClaimFileBytes(resolved.rear, deps);
   const rear = await assertCompliantJpeg(rearBytes, 'rear');
   if (!rear.ok) return rear;
 
