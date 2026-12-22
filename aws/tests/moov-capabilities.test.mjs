@@ -43,7 +43,7 @@ test('merchant set is the granular ACH collect/send + wallet.balance IDs', () =>
   assert.deepEqual([...LEGACY_CAPABILITY_IDS], ['send-funds', 'collect-funds', 'wallet']);
 });
 
-test('capabilityFlags accepts both legacy and granular enabled IDs', () => {
+test('capabilityFlags reads only the granular ACH IDs (legacy family IDs no longer count)', () => {
   const legacy = capabilityFlags([
     { capability: 'transfers', status: 'enabled' },
     { capability: 'send-funds', status: 'enabled' },
@@ -56,8 +56,8 @@ test('capabilityFlags accepts both legacy and granular enabled IDs', () => {
     { capability: 'collect-funds.ach', status: 'enabled' },
     { capability: 'wallet.balance', status: 'enabled' },
   ]);
-  assert.equal(legacy.can_ach_credit, true);
-  assert.equal(legacy.can_ach_debit, true);
+  assert.equal(legacy.can_ach_credit, false);
+  assert.equal(legacy.can_ach_debit, false);
   assert.equal(granular.can_ach_credit, true);
   assert.equal(granular.can_ach_debit, true);
   assert.equal(capabilityEnabled([

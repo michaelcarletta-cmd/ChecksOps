@@ -52,7 +52,7 @@ test('PR #598 merchant set is the candidate capability source', () => {
   assert.doesNotMatch(caps, /byName\.get\(name\) === 'enabled'/);
 });
 
-test('capabilityFlags still reads both legacy and granular enabled IDs', () => {
+test('capabilityFlags reads only the granular ACH IDs, not the legacy family IDs', () => {
   const legacy = capabilityFlags([
     { capability: 'send-funds', status: 'enabled' },
     { capability: 'collect-funds', status: 'enabled' },
@@ -61,8 +61,8 @@ test('capabilityFlags still reads both legacy and granular enabled IDs', () => {
     { capability: 'send-funds.ach', status: 'enabled' },
     { capability: 'collect-funds.ach', status: 'enabled' },
   ]);
-  assert.equal(legacy.can_ach_credit, true);
-  assert.equal(legacy.can_ach_debit, true);
+  assert.equal(legacy.can_ach_credit, false);
+  assert.equal(legacy.can_ach_debit, false);
   assert.equal(granular.can_ach_credit, true);
   assert.equal(granular.can_ach_debit, true);
 });
