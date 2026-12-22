@@ -200,6 +200,15 @@ Slice 2, field updates:
 5. **Migration** (the next free SQL number after 205; SQL 207, see the §5 correction): the field-update function with its
    audit rows; staging, then production, through `/guarded-step` (`ops/production-sql-207-apply.md`).
 6. **API** for §5, then staging and production as in steps 3–4.
+   As built (`claimTitanRefreshFields` and the field-update step of `runClaimTitanRefresh` in
+   `aws/functions/api/claimtitan-sync.mjs`): its own switch, `AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED` (off unless exactly
+   `true`, read only when the refresh is on). Each linked claim the change scan reads (not a stale link, not one linked
+   in the same run) goes through SQL 207 with ClaimTitan's `updated_at`; the catch-up's reads only link. A value
+   ClaimTitan leaves out or sends in a shape SQL 207 would refuse is left out, so the ChecksOps value stays. At most 100
+   claims per connection per run, no extra ClaimTitan request; the run's summary counts SQL 207's answers, never a
+   value. A claim linked in the same run keeps its fields until ClaimTitan changes it again (its link already carries
+   that `updated_at`). Whether ClaimTitan's list rows carry the address, insurer and loss fields is checked in the
+   staging step (question Q2).
 
 ## 10. Not in this design
 

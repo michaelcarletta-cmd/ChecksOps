@@ -20077,9 +20077,14 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs R
   assert.match(source, /^export const pickCtClaim = \(claim\) => \{$/m);
   assert.deepEqual(localImports(source, NAME), ['data.mjs', 'tenant-email-domain.mjs']);
   // The job file is in no overlay plan: its own manifest moves it from the bytes the twenty-sixth production section added.
+  // (Read before the ClaimTitan field updates plan, 2026-12-22, which moved the job file on again in its own job manifest:
+  // main's bytes, its accepted, read back to its live, the bytes this plan accepted.)
+  const FIELDS_JOB = JSON.parse(fs.readFileSync(path.join(ROOT, 'aws/tests/fixtures/claimtitan-field-updates-job-manifest-2026-12-22.json'), 'utf8'));
+  assert.equal(FIELDS_JOB.members[JOB].accepted_sha256, sha(`aws/functions/api/${JOB}`));
+  const jobOnMain = FIELDS_JOB.members[JOB].live_sha256;
   assert.equal(JOB_MANIFEST.workstream_id, 'claimtitan-refresh-job');
-  assert.deepEqual(JOB_MANIFEST.members, { [JOB]: { live_sha256: rebuild.added[JOB], accepted_sha256: sha(`aws/functions/api/${JOB}`), operation: 'replace' } });
-  assert.ok(JOB_MANIFEST.notes.includes(`${rebuild.added[JOB].slice(0, 8)} -> ${sha(`aws/functions/api/${JOB}`).slice(0, 8)}`));
+  assert.deepEqual(JOB_MANIFEST.members, { [JOB]: { live_sha256: rebuild.added[JOB], accepted_sha256: jobOnMain, operation: 'replace' } });
+  assert.ok(JOB_MANIFEST.notes.includes(`${rebuild.added[JOB].slice(0, 8)} -> ${jobOnMain.slice(0, 8)}`));
   assert.equal(PLAN.members[JOB], undefined);
   assert.equal(PLAN.order.includes(JOB), false);
   assert.ok(PLAN.do_not_overlay.includes('index.mjs'));

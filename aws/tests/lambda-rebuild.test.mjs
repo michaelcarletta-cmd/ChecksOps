@@ -521,7 +521,24 @@ const CT_REFRESH_MANIFEST = 'aws/tests/fixtures/production-claimtitan-refresh-ma
 const CT_REFRESH = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRESH_MANIFEST), 'utf8'));
 const CT_REFRESH_JOB_MANIFEST = 'aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json';
 const CT_REFRESH_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_REFRESH_JOB_MANIFEST), 'utf8'));
-const ctRefreshBefore = (name, onMain) => {
+// ClaimTitan field updates API (2026-12-22, planning only, owner "Start the slice 2 API PR"): claimtitan-sync.mjs, which is in no
+// overlay plan, moves on from the slice 1 bytes the forty-fourth staging and twenty-seventh production sections put live, in its
+// own job manifest. No rebuild section lists the new bytes. ctFieldsBefore is a file's bytes before that plan (its live_sha256,
+// when main's are this plan's), ctFieldsMainBytes is main's bytes read that way. It is the newest layer, so it is read back
+// first: ctRefreshBefore applies it.
+const CT_FIELDS_JOB_MANIFEST = 'aws/tests/fixtures/claimtitan-field-updates-job-manifest-2026-12-22.json';
+const CT_FIELDS_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_FIELDS_JOB_MANIFEST), 'utf8'));
+const ctFieldsBefore = (name, onMain) => {
+  const entry = CT_FIELDS_JOB.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the ClaimTitan field updates plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const ctFieldsMainBytes = (name) => ctFieldsBefore(name, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', name))));
+const ctRefreshBefore = (name, onMain0) => {
+  // (The ClaimTitan field updates plan, which came later, is read back first.)
+  const onMain = ctFieldsBefore(name, onMain0);
   const entry = CT_REFRESH.members[name] ?? CT_REFRESH_JOB.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -4220,9 +4237,9 @@ test('the staging history keeps the forty-fourth section (inspect 50910145307, a
   // Accepted is main's bytes, the planning manifests'; live is the bytes the forty-second staging section put live (the notes
   // claimtitan.mjs and the new job file) and no later section changed.
   assert.deepEqual(section.members[CT], { live_sha256: fortySecond.members[CT].accepted_sha256, accepted_sha256: mainBytes(CT) });
-  assert.deepEqual(section.members[JOB], { live_sha256: fortySecond.added[JOB], accepted_sha256: mainBytes(JOB) });
+  assert.deepEqual(section.members[JOB], { live_sha256: fortySecond.added[JOB], accepted_sha256: ctFieldsMainBytes(JOB) });
   assert.equal(CT_REFRESH.members[CT].accepted_sha256, mainBytes(CT));
-  assert.equal(CT_REFRESH_JOB.members[JOB].accepted_sha256, mainBytes(JOB));
+  assert.equal(CT_REFRESH_JOB.members[JOB].accepted_sha256, ctFieldsMainBytes(JOB));
   assert.equal(CT_REFRESH_JOB.members[JOB].live_sha256, section.members[JOB].live_sha256);
   assert.equal(fortyThird.members[CT], undefined);
   assert.equal(fortyThird.members[JOB], undefined);
@@ -9835,7 +9852,7 @@ test('the production plan section accepts inspect run 50936856346 and records ap
   assert.deepEqual(section.removed, {});
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   assert.deepEqual(section.members[CT], { live_sha256: twentySixth.members[CT].accepted_sha256, accepted_sha256: mainBytes(CT) });
-  assert.deepEqual(section.members[JOB], { live_sha256: twentySixth.added[JOB], accepted_sha256: mainBytes(JOB) });
+  assert.deepEqual(section.members[JOB], { live_sha256: twentySixth.added[JOB], accepted_sha256: ctFieldsMainBytes(JOB) });
   assert.deepEqual(section.members, staging.members);
   // What the inspect read, replayed against the applied twenty-sixth section: the job file is an unlisted change, and
   // claimtitan.mjs collides with the twenty-sixth's expected live bytes (e2be6e80...).
@@ -12052,7 +12069,7 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   assert.deepEqual(CT_REFRESH.members[NAME], {
     live_sha256: twentySixth.members[NAME].accepted_sha256, accepted_sha256: mainBytes(NAME), operation: 'replace', previous_manifest: REBUILD26_APPLIED_MANIFEST,
   });
-  assert.deepEqual(CT_REFRESH_JOB.members, { [JOB]: { live_sha256: twentySixth.added[JOB], accepted_sha256: mainBytes(JOB), operation: 'replace' } });
+  assert.deepEqual(CT_REFRESH_JOB.members, { [JOB]: { live_sha256: twentySixth.added[JOB], accepted_sha256: ctFieldsMainBytes(JOB), operation: 'replace' } });
   const fortySecond = staging.history.find((section) => section.inspect?.run_id === '50656194341');
   assert.equal(fortySecond.applied.run_id, '50658634192');
   assert.equal(fortySecond.added[JOB], twentySixth.added[JOB]);
@@ -12067,7 +12084,7 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   assert.equal(fortyFourth.status, 'applied');
   assert.equal(fortyFourth.applied.run_id, '50914577098');
   assert.deepEqual(fortyFourth.members, {
-    [JOB]: { live_sha256: fortySecond.added[JOB], accepted_sha256: mainBytes(JOB) },
+    [JOB]: { live_sha256: fortySecond.added[JOB], accepted_sha256: ctFieldsMainBytes(JOB) },
     [NAME]: { live_sha256: fortySecond.members[NAME].accepted_sha256, accepted_sha256: mainBytes(NAME) },
   });
   assert.deepEqual(Object.keys(fortyFourth.members), [JOB, NAME]);
@@ -12081,7 +12098,7 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   assert.deepEqual(production.members[JOB].live_sha256, twentySixth.added[JOB]);
   const sections = [...staging.history.filter((section) => section !== fortyFourth), staging, ...production.history];
   for (const section of sections) {
-    for (const [name, sha] of [[NAME, mainBytes(NAME)], [JOB, mainBytes(JOB)]]) {
+    for (const [name, sha] of [[NAME, mainBytes(NAME)], [JOB, ctFieldsMainBytes(JOB)]]) {
       assert.notEqual(section.members?.[name]?.accepted_sha256, sha, name);
       assert.notEqual(section.added?.[name], sha, name);
     }
@@ -12114,5 +12131,45 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   assert.equal(JSON.stringify(configPlan.staging.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
   for (const text of ["AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'", 'No rebuild section lists the new bytes', 'Planning only']) {
     assert.ok(CT_REFRESH.notes.includes(text) && CT_REFRESH_JOB.notes.includes(text), text);
+  }
+});
+
+test('ClaimTitan field updates API (2026-12-22, planning only): claimtitan-sync.mjs moves on from the slice 1 bytes the forty-fourth staging and twenty-seventh production sections put live; nothing else moves; no section lists the new bytes', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const JOB = 'claimtitan-sync.mjs';
+  const production = raw.environments.production;
+  const staging = raw.environments.staging;
+  assert.equal(CT_FIELDS_JOB.deploy_authorized, false);
+  assert.match(CT_FIELDS_JOB.authorization, /^Pending owner review \(2026-12-22\)\. Planning only/);
+  assert.equal(CT_FIELDS_JOB.workstream_id, 'claimtitan-field-updates-job');
+  // It starts from the bytes both environments run: the slice 1 bytes the forty-fourth staging section (applied, run
+  // 50914577098) and the twenty-seventh production section (applied, run 50942136088) put live; accepted is main's.
+  const fortyFourth = staging.history.find((section) => section.inspect?.run_id === '50910145307');
+  assert.equal(fortyFourth.applied.run_id, '50914577098');
+  assert.equal(production.inspect.run_id, '50936856346');
+  assert.equal(production.applied.run_id, '50942136088');
+  const slice1 = production.members[JOB].accepted_sha256;
+  assert.equal(fortyFourth.members[JOB].accepted_sha256, slice1);
+  assert.deepEqual(CT_FIELDS_JOB.members, { [JOB]: { live_sha256: slice1, accepted_sha256: mainBytes(JOB), operation: 'replace' } });
+  assert.notEqual(mainBytes(JOB), slice1);
+  assert.equal(ctFieldsMainBytes(JOB), slice1);
+  assert.ok(CT_FIELDS_JOB.notes.includes(`${slice1.slice(0, 8)} -> ${mainBytes(JOB).slice(0, 8)}`));
+  // Nothing else moves: every other API file reads back to itself.
+  for (const name of ['claimtitan.mjs', 'index.mjs', 'data.mjs']) assert.equal(ctFieldsBefore(name, mainBytes(name)), mainBytes(name), name);
+  // No section, current or past, lists the new bytes.
+  for (const section of [staging, ...staging.history, production, ...production.history]) {
+    assert.notEqual(section.members?.[JOB]?.accepted_sha256, mainBytes(JOB), section.inspect?.run_id);
+    assert.notEqual(section.added?.[JOB], mainBytes(JOB), section.inspect?.run_id);
+  }
+  // Not an overlay member.
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.equal(overlay.members[JOB], undefined);
+  // The switch is new, off by default and set nowhere: no configuration plan, current or past, lists it.
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', JOB), 'utf8');
+  assert.ok(job.includes("export const claimTitanFieldUpdatesEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED || '') === 'true';"));
+  assert.ok(job.includes('fieldUpdates: claimTitanFieldUpdatesEnabled(env),'));
+  assert.equal(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8').includes('AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED'), false);
+  for (const text of ['"Start the slice 2 API PR"', "AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true' (set nowhere)", 'No rebuild section lists the new bytes', 'Not verified by this manifest', 'Planning only']) {
+    assert.ok(CT_FIELDS_JOB.notes.includes(text), text);
   }
 });
