@@ -15427,6 +15427,113 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.tenant_email_settings"
     ]
   },
+  // SQL 207: ClaimTitan claim refresh, slice 2, field updates on linked claims (owner 2026-12-22: "Start SQL 206 PR";
+  // 206 was taken on main, so this is the next free number; docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §5, R4 and R5).
+  // SQL 204's shape for the table and SQL 202's for its policy and ACL: one new audit table claimtitan_claim_field_changes
+  // (RLS on, one tenant SELECT policy, SELECT only for checksops and authenticated), because the design's claim_events
+  // does not exist in the AWS database; and one checksops-only SECURITY DEFINER function that applies ClaimTitan's newer
+  // values to the listed claims columns of a linked claim, with one audit row per changed field. No predecessor: SQL
+  // 202's tables are prerequisites and no earlier release file is replaced. No trigger, and claims.status is never
+  // written. definer_writes: the four relations the file's sql207_definer_cannot_write check names (the function updates
+  // claims and claimtitan_claim_links and reads the other two).
+  sql207: {
+    "key": "sql207",
+    "label": "SQL 207",
+    "choice": "sql207-claimtitan-refresh-fields",
+    "production_pin_rel": "ops/deployment-guard/sql207-claimtitan-refresh-fields-production-apply.json",
+    "script": "sql207-claimtitan-refresh-fields-production-apply",
+    "prerequisites": [
+      "public.claims",
+      "public.check_intake_items",
+      "public.claimtitan_connections",
+      "public.claimtitan_claim_links",
+      "public.aws_can_access_tenant(uuid)",
+      "public.aws_is_cross_tenant_reader()",
+      "gen_random_uuid()",
+      "role checksops",
+      "role authenticated",
+      "column public.check_intake_items.claim_id",
+      "column public.check_intake_items.tenant_id",
+      "column public.claims.id",
+      "column public.claims.insurance_company",
+      "column public.claims.is_closed",
+      "column public.claims.loss_date",
+      "column public.claims.loss_description",
+      "column public.claims.loss_type",
+      "column public.claims.org_id",
+      "column public.claims.policyholder_address",
+      "column public.claims.policyholder_name",
+      "column public.claims.state_code",
+      "column public.claimtitan_claim_links.claim_id",
+      "column public.claimtitan_claim_links.connection_id",
+      "column public.claimtitan_claim_links.ct_claim_id",
+      "column public.claimtitan_claim_links.ct_updated_at",
+      "column public.claimtitan_claim_links.last_synced_at",
+      "column public.claimtitan_claim_links.stale",
+      "column public.claimtitan_claim_links.tenant_id",
+      "column public.claimtitan_claim_links.updated_at",
+      "column public.claimtitan_connections.id",
+      "column public.claimtitan_connections.status",
+      "column public.claimtitan_connections.tenant_id"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamp with time zone, jsonb)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      }
+    ],
+    "policies": [
+      {
+        "table": "public.claimtitan_claim_field_changes",
+        "name": "aws_select_claimtitan_claim_field_changes",
+        "cmd": "SELECT",
+        "roles": ["authenticated"],
+        "permissive": true,
+        "qual": "(public.aws_is_cross_tenant_reader() OR public.aws_can_access_tenant(tenant_id))",
+        "with_check": null
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.claimtitan_claim_field_changes",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["tenant_id", "uuid", true, null],
+          ["claim_id", "uuid", true, null],
+          ["connection_id", "uuid", true, null],
+          ["ct_claim_id", "bigint", true, null],
+          ["field", "text", true, null],
+          ["old_value", "text", false, null],
+          ["new_value", "text", false, null],
+          ["ct_updated_at", "timestamp with time zone", true, null],
+          ["changed_at", "timestamp with time zone", true, "now()"]
+        ],
+        "constraints": [
+          ["claimtitan_claim_field_changes_claim_id_fkey", "FOREIGN KEY (claim_id) REFERENCES public.claims(id) ON DELETE CASCADE"],
+          ["claimtitan_claim_field_changes_connection_id_fkey", "FOREIGN KEY (connection_id) REFERENCES public.claimtitan_connections(id)"],
+          ["claimtitan_claim_field_changes_ct_claim", "CHECK ((ct_claim_id > 0))"],
+          ["claimtitan_claim_field_changes_field", "CHECK ((field = ANY (ARRAY['policyholder_name'::text, 'policyholder_address'::text, 'state_code'::text, 'insurance_company'::text, 'loss_date'::text, 'loss_type'::text, 'loss_description'::text, 'is_closed'::text])))"],
+          ["claimtitan_claim_field_changes_pkey", "PRIMARY KEY (id)"]
+        ],
+        "indexes": [
+          ["claimtitan_claim_field_changes_claim_idx", "CREATE INDEX claimtitan_claim_field_changes_claim_idx ON public.claimtitan_claim_field_changes USING btree (claim_id, changed_at DESC)"],
+          ["claimtitan_claim_field_changes_pkey", "CREATE UNIQUE INDEX claimtitan_claim_field_changes_pkey ON public.claimtitan_claim_field_changes USING btree (id)"],
+          ["claimtitan_claim_field_changes_tenant_idx", "CREATE INDEX claimtitan_claim_field_changes_tenant_idx ON public.claimtitan_claim_field_changes USING btree (tenant_id, changed_at DESC)"]
+        ],
+        "acl": ["authenticated SELECT", "checksops SELECT"]
+      }
+    ],
+    "definer_writes": [
+      "public.claims",
+      "public.check_intake_items",
+      "public.claimtitan_connections",
+      "public.claimtitan_claim_links"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",

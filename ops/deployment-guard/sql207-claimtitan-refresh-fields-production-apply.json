@@ -1,0 +1,64 @@
+{
+  "id": "sql207-claimtitan-refresh-fields-production-apply",
+  "migration": "sql207",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/207_claimtitan_claim_refresh_fields.sql",
+  "migration_id": "207_claimtitan_claim_refresh_fields",
+  "staging_pin_commit": "e1fb50f8555eeb9b52b63396cdac870ed5ae8a26",
+  "source_sha256": "08c0b4f77a41a248179ea601361aaf4dee2390fed6f49e4a891f9b7be5a0a3e3",
+  "function_identities": [
+    "public.aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamp with time zone, jsonb)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2",
+  "authorization_phrase": "APPLY_CLAIMTITAN_REFRESH_FIELDS",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 207 creates one table and one function and replaces nothing (owner 2026-12-22: \"Start SQL 206 PR\"; 206 was taken on main by 206_endorsement_fewer_reminders.sql, so this is the next free number; slice 2 of docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md, §5 and decisions R4 and R5). The claimtitan-sync job runs as checksops with no app identity and cannot update public.claims past row security, and the design's audit table, claim_events, does not exist in the AWS database. Table public.claimtitan_claim_field_changes (id, tenant_id, claim_id REFERENCES claims ON DELETE CASCADE, connection_id REFERENCES claimtitan_connections, ct_claim_id > 0, field one of the eight below, old_value, new_value, ct_updated_at, changed_at): one row per field a refresh changed; RLS on, one policy aws_select_claimtitan_claim_field_changes FOR SELECT TO authenticated (cross-tenant reader or a member of the tenant), SELECT only for checksops and authenticated. Function aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamptz, jsonb) RETURNS jsonb, plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner (revoked from PUBLIC, anon, authenticated and service_role): for an active connection's link that is not stale and whose ct_updated_at is older than ClaimTitan's updated_at, on a claim of the connection's company (SQL 173's rule), sets only policyholder_name, policyholder_address, state_code, insurance_company, loss_date, loss_type, loss_description and is_closed (true only) to the values given; an empty or missing value never clears one; claim_number, claim_amount, contact details and status are never written, so the claims status triggers do not act. It writes one audit row per changed field, then the link's ct_updated_at and last_synced_at, and returns {status: updated, unchanged, not_newer, stale, not_found or not_owned, changed: [...]}; a malformed argument or value is 22023 claimtitan_invalid. The file refuses (55000) sql207_prerequisite_missing (the four tables, the columns it reads and writes, aws_can_access_tenant(uuid), aws_is_cross_tenant_reader(), gen_random_uuid(), roles checksops and authenticated), sql207_unexpected_column_type (claims.loss_date not date or is_closed not boolean), sql207_definer_cannot_write (the applying login must own claims, check_intake_items, claimtitan_connections and claimtitan_claim_links without FORCE ROW LEVEL SECURITY, or be a superuser or BYPASSRLS) and sql207_unexpected_table (a claimtitan_claim_field_changes with other columns). No existing table, column, constraint, index, policy, grant, trigger, function or row changes. Expected pre-state in both environments: the table and the function absent (release sql207 v1: e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59, releaseStateHash('sql207', {})). The job code that calls the function and its switch are a later, separate change (the slice 2 API PR). No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql207-claimtitan-refresh-fields-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql207-claimtitan-refresh-fields",
+    "one_shot_migration": "sql207",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-207-apply.md",
+    "tests": [
+      "aws/tests/release-sql207-executor.test.mjs",
+      "aws/tests/release-sql207-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql207-claimtitan-refresh-fields-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 207: sql207-claimtitan-refresh-fields-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql207-claimtitan-refresh-fields); production-sql-one-shot.mjs --migration sql207. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the table's columns, constraints, indexes, RLS, policy and grants, and the function's attributes, body and ACL. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 207 yet. Expected: prerequisites_missing [], predecessors {} (none), claims, check_intake_items, claimtitan_connections and claimtitan_claim_links owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the table and the function absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql207: e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59 (releaseStateHash('sql207', {})). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (the table or the function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2",
+    "note": "Table public.claimtitan_claim_field_changes (ten columns, five constraints, three indexes, RLS on, policy aws_select_claimtitan_claim_field_changes, SELECT for checksops and authenticated) and aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamp with time zone, jsonb) RETURNS jsonb as the file defines it, VOLATILE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, both owned by the applying login. No change to any existing table, column, constraint, policy, RLS setting, trigger, grant or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql207', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 207 (choice sql207-claimtitan-refresh-fields) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql207-claimtitan-refresh-fields-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

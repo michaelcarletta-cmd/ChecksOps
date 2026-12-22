@@ -126,6 +126,19 @@ and production path), which checks that the link belongs to the connection's com
 fields, and writes the audit rows in the same transaction. A linked claim that answers 404 is marked stale with
 SQL 202's `aws_claimtitan_claim_link_mark_stale`; the ChecksOps claim is kept.
 
+**Correction (2026-12-22): SQL 207, with its own audit table.** Owner: "Start SQL 206 PR". 206 was already taken on
+main (`206_endorsement_fewer_reminders.sql`), so the migration is SQL 207. And `claim_events` does not exist in the AWS
+database: it is not among the 166 public tables copied from Supabase, and no AWS migration creates it. So
+`aws/workflows/sql/207_claimtitan_claim_refresh_fields.sql` adds its own audit table,
+`claimtitan_claim_field_changes` (one row per changed field: claim, connection, ClaimTitan claim id, field, old and new
+value, ClaimTitan's `updated_at`, time; members read their company's rows, nobody but the owner writes them), and
+`aws_claimtitan_claim_refresh_apply(connection, ClaimTitan claim id, ClaimTitan updated_at, fields)`, EXECUTE for
+`checksops` only. The fields are the table above (R4, R5): `policyholder_name`, `policyholder_address`, `state_code`,
+`insurance_company`, `loss_date`, `loss_type`, `loss_description`, and `is_closed` set to true only. In addition to the
+rules above: an empty value never clears one, and `status` is never written, so the claims status triggers (retention,
+activity, claim ops) do not act. The function answers `updated`, `unchanged`, `not_newer`, `stale`, `not_found` or
+`not_owned`; the job (step 6) maps ClaimTitan's fields to these names and decides 404s as before.
+
 ## 6. The ledger from ClaimTitan financials
 
 Not possible today. ClaimTitan's API documents no financial fields or endpoints: no payments, invoices, ledger
@@ -184,8 +197,8 @@ Slice 1, auto-linking:
 
 Slice 2, field updates:
 
-5. **Migration** (the next free SQL number after 205): the field-update function with its audit rows; staging, then production,
-   through `/guarded-step`.
+5. **Migration** (the next free SQL number after 205; SQL 207, see the §5 correction): the field-update function with its
+   audit rows; staging, then production, through `/guarded-step` (`ops/production-sql-207-apply.md`).
 6. **API** for §5, then staging and production as in steps 3–4.
 
 ## 10. Not in this design
