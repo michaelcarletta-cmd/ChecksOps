@@ -19770,7 +19770,10 @@ test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-vali
 
 test('Production record (2026-12-21): the twenty-sixth production rebuild (run 50710323132, VERIFIED) put main\'s accepted bytes live for the ClaimTitan notes and DB validator rows; both REPLACE rows expect the applied bytes and name the applied record', async () => {
   const record = REBUILD26_APPLIED;
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // The twenty-sixth production section, history[25] since the twenty-seventh (inspect 50936856346) moved it there.
+  const rebuildPlanP = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  assert.equal(rebuildPlanP.inspect.run_id, '50936856346');
+  const rebuild = rebuildPlanP.history[25];
   const CT = 'claimtitan.mjs';
   const VALIDATOR = 'db-readonly-validate.mjs';
   const SQL204_FILE = 'aws/workflows/sql/204_claimtitan_note_outbox.sql';
@@ -19956,7 +19959,10 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs R
   const JOB = 'claimtitan-sync.mjs';
   const JOB_REL = 'aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json';
   const JOB_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, JOB_REL), 'utf8'));
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  // The twenty-sixth production section, history[25] since the twenty-seventh (inspect 50936856346) moved it there.
+  const rebuildPlanP = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  assert.equal(rebuildPlanP.inspect.run_id, '50936856346');
+  const rebuild = rebuildPlanP.history[25];
   for (const manifest of [CT_REFRESH, JOB_MANIFEST]) {
     assert.equal(manifest.deploy_authorized, false);
     assert.match(manifest.authorization, /^Pending owner review \(2026-12-21\)\. Planning only/);
