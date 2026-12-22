@@ -9606,7 +9606,7 @@ test('the production history keeps the twentieth section (inspect 50316872565, a
   assert.deepEqual(dep.details.problems.map((p) => p.reason), ['unlisted_dependency_change']);
 });
 
-test('the production plan section accepts inspect run 50936856346: the ClaimTitan claim refresh slice 1 rebuild (2 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 50914577098 verified', () => {
+test('the production plan section accepts inspect run 50936856346 and records apply 50942136088: the ClaimTitan claim refresh slice 1 rebuild (2 changed, 0 added, 0 removed, no dependency change), the candidate the staging apply 50914577098 verified', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
   const production = raw.environments.production;
   const histP = production.history;
@@ -9614,9 +9614,32 @@ test('the production plan section accepts inspect run 50936856346: the ClaimTita
   const staging = raw.environments.staging;
   const CT = 'claimtitan.mjs';
   const JOB = 'claimtitan-sync.mjs';
-  // Planning only: accepted, not applied, and the twenty-sixth section kept verbatim as history[25].
-  assert.equal(production.status, 'accepted');
-  assert.equal(production.applied, undefined);
+  // Applied 2026-12-22 (run 50942136088, job 157260617486) with the approval phrase "DEPLOY FULL API PACKAGE TO PRODUCTION",
+  // from the staging reference the section names; the twenty-sixth section is kept verbatim as history[25].
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50942136088');
+  assert.equal(production.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50942136088');
+  assert.equal(production.applied.main_commit, '92b02c4a06e59d5f4489cb45842ee2bd7568cd35');
+  assert.equal(production.applied.approval_phrase, 'DEPLOY FULL API PACKAGE TO PRODUCTION');
+  assert.equal(production.applied.staging_acceptance, production.inspect.staging_acceptance);
+  assert.equal(production.applied.code_sha256_before, production.inspect.live_code_sha256);
+  assert.equal(production.applied.revision_id_before, production.inspect.live_revision_id);
+  assert.equal(production.applied.candidate_zip_sha256, production.inspect.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, 'aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=');
+  // The after read and the verify step's RevisionId, not the in-progress one the update returned (5dcf4e62...).
+  assert.equal(production.applied.revision_id_after, '655e08c6-2168-450b-87b8-80ecfdf30097');
+  assert.equal(production.applied.applied_at, '2026-12-22T01:11:49.551Z');
+  assert.equal(production.applied.state, 'VERIFIED');
+  assert.deepEqual(production.applied.smoke, ['/health', '/db-health']);
+  // A Lambda CodeSha256 is the base64 of the package's SHA-256: production runs the candidate ZIP, the package the staging
+  // acceptance apply ran (the forty-fourth staging section).
+  assert.equal(Buffer.from(production.applied.code_sha256_after, 'base64').toString('hex'), production.applied.candidate_zip_sha256);
+  assert.equal(production.applied.code_sha256_after, raw.environments.staging.applied.code_sha256_after);
+  for (const evidence of ['#2700', '92b02c4a0', '23ce43054', '"Yes"', '157260617486', '24 of 24', 'github-production-rebuild-50942136088',
+    'b14dd356c45a5b27530ff04edacb6c23d3e416dd1c7ed8c7df122fa594aefae1', '5dcf4e62-a767-4eac-9c7f-c085b97f2d97', 'b9453cfaaf998cd087864d6d0a36a4ae62aa7e41cc2a7956813ca615cbff8cf4',
+    'AWS_CLAIMTITAN_REFRESH_ENABLED is not among the names', '62 variables', 'needs a plan reconcile PR', 'Not verified by this record', 'no claim refresh has run in production']) {
+    assert.ok(production.applied.notes.includes(evidence), evidence);
+  }
   assert.equal(production.function_name, 'checksops-production-prep-api');
   assert.equal(histP.length, 26);
   assert.equal(twentySixth.inspect.run_id, '50703045307');
@@ -11905,9 +11928,10 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   });
   assert.deepEqual(Object.keys(staging.members), [JOB, NAME]);
   // The twenty-seventh production section (inspect 50936856346, the production top) lists the same two rows, from the bytes
-  // production runs (the twenty-sixth's); it is planning only.
+  // production ran (the twenty-sixth's); applied by run 50942136088.
   assert.equal(production.inspect.run_id, '50936856346');
-  assert.equal(production.status, 'accepted');
+  assert.equal(production.status, 'applied');
+  assert.equal(production.applied.run_id, '50942136088');
   assert.deepEqual(production.members, staging.members);
   assert.deepEqual(production.members[NAME].live_sha256, twentySixth.members[NAME].accepted_sha256);
   assert.deepEqual(production.members[JOB].live_sha256, twentySixth.added[JOB]);
