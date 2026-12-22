@@ -280,9 +280,9 @@ test('Checks page: an Outstanding tile, its own panel beside the check file open
   // A named loader since 2026-11-18, so the page can also fetch it in the background (preloadWhenIdle).
   assert.match(page, /const loadOutstandingClaimsPanel = \(\) =>\s*import\("@\/components\/checks\/OutstandingClaimsPanel"\);\s*const OutstandingClaimsPanel = lazy\(loadOutstandingClaimsPanel\);/);
   assert.match(page, /\{ key: "outstanding",\s+label: "Outstanding",\s+count: null as number \| null, icon: Scale \}/);
-  // The tile sits with the money lanes, before Manager and Messages.
+  // The tile sits with the money lanes, last (Manager and Messages are not tiles since 2026-12-22).
   assert.ok(page.indexOf('key: "fundsreceived", label: "Funds Received"') < page.indexOf('key: "outstanding"'));
-  assert.ok(page.indexOf('key: "outstanding"') < page.indexOf('key: "manager", label: "Manager"'));
+  assert.doesNotMatch(page, /key: "(manager|messages)"/);
   const section = page.slice(page.indexOf('{activeTab === "outstanding" && ('), page.indexOf('{activeTab === "fundsreceived" && ('));
   assert.match(section, /<OutstandingClaimsPanel/);
   assert.match(section, /tenantId=\{tenantId\}/);
