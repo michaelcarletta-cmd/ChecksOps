@@ -9682,7 +9682,10 @@ test('the production plan section accepts inspect run 50936856346 and records ap
   assert.equal(twentySixth.applied.code_sha256_after, 'D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=');
   assert.notEqual(production.inspect.live_code_sha256, twentySixth.applied.code_sha256_after);
   assert.equal(production.inspect.live_code_sha256, staging.inspect.live_code_sha256);
-  const configApplied = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.production.applied;
+  // (The production config apply 50856770238 is history[13] since the production refresh flag plan, inspect 50950520134.)
+  const configProductionNow = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments.production;
+  assert.equal(configProductionNow.inspect.run_id, '50950520134');
+  const configApplied = configProductionNow.history[13].applied;
   assert.equal(configApplied.run_id, '50856770238');
   assert.equal(configApplied.code_sha256, production.inspect.live_code_sha256);
   assert.equal(configApplied.revision_id_after, production.inspect.live_revision_id);
@@ -11972,14 +11975,18 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   assert.equal(overlay.members[JOB], undefined);
   assert.ok(overlay.do_not_overlay.includes(INDEX));
   // The job's switch is new and off by default. Only staging's configuration lists it: applied by run 50922214195 (plan
-  // inspect 50917977478); production's configuration lists it nowhere.
+  // inspect 50917977478). Production's configuration listed it nowhere until the production refresh flag plan (inspect
+  // 50950520134), which lists it planned and not applied; no production apply lists it.
   const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', JOB), 'utf8');
   assert.ok(job.includes("export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';"));
   const configPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments;
   assert.equal(configPlan.staging.inspect.run_id, '50917977478');
   assert.equal(configPlan.staging.applied.run_id, '50922214195');
   assert.deepEqual(configPlan.staging.applied.applied_change.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
-  assert.equal(JSON.stringify(configPlan.production).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
+  assert.equal(JSON.stringify(configPlan.production.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
+  assert.equal(configPlan.production.inspect.run_id, '50950520134');
+  assert.equal(configPlan.production.applied, undefined);
+  assert.deepEqual(configPlan.production.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
   assert.equal(JSON.stringify(configPlan.staging.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
   for (const text of ["AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'", 'No rebuild section lists the new bytes', 'Planning only']) {
     assert.ok(CT_REFRESH.notes.includes(text) && CT_REFRESH_JOB.notes.includes(text), text);

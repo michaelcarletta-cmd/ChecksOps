@@ -644,47 +644,23 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
-      "set": {},
+      "status": "planned",
+      "set": {
+        "AWS_CLAIMTITAN_REFRESH_ENABLED": {
+          "from": null,
+          "to": "true"
+        }
+      },
       "unset": {},
       "inspect": {
-        "run_id": "50853652274",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50853652274",
-        "main_commit": "d8149dc0f934870055db3231f4a263e0fc3bda78",
-        "live_code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
-        "live_revision_id": "9fd28689-704a-4dab-a175-e1371047716e",
-        "live_configuration_sha256": "19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69",
-        "live_variable_count": 61,
-        "notes": "Owner, 2026-12-21: \"1 then 2\" (ClaimTitan notes in production first, then claim refresh), \"CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION\" (create run 50849573769, recorded in #2680), then \"Start flag plan PR\". This plan is step 6 of the Production section of ops/claimtitan-sync-schedule.md: the flag. It sets AWS_CLAIMTITAN_SYNC_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: handleClaimTitanSyncJob (aws/functions/api/claimtitan-sync.mjs) answers claimtitan_sync_disabled and opens no database connection unless claimTitanSyncEnabled() reads AWS_CLAIMTITAN_SYNC_ENABLED as exactly true, and the key is absent on production. What is already in place on production: SQL 204 (record PR #2657); the twenty-sixth production rebuild (apply 50710323132, record #2667) put claimtitan-sync.mjs and its index.mjs route on checksops-production-prep-api (CodeSha256 D9B/0eAp..., RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e), and production overlay apply 50815385778 then replaced only providers/production/checkalt-status-reconcile.mjs, leaving CodeSha256 VLnpu9jg... and RevisionId 9fd28689-704a-4dab-a175-e1371047716e; the stack checksops-production-claimtitan-sync-schedule was created by run 50849573769 (VERIFIED: ENABLED, rate(5 minutes), target checksops-production-prep-api, recorded in #2680) with the deploy rights of the managed policy ChecksOpsProductionClaimTitanSyncScheduleDeploy. What the flag does: each scheduled run claims the queued check-update notes of SQL 204's claimtitan_note_outbox (only for connections whose company turned notes on), reads that connection's ClaimTitan token from Secrets Manager and posts each note to its linked ClaimTitan claim, then records the outcome per note. It is a Lambda-wide flag: it applies to every company on production, but only a connection with notes switched on has anything queued. It moves no money and changes no check. The key is not credential-like: it is a flag. Inspect run 50853652274 (job 156956896729, main d8149dc, read-only, mutation false) read PENDING_PLAN with 61 live variable names and no CLAIMTITAN key among them, so from is null; its public smoke answered /health 200 and /db-health 200. CodeSha256 VLnpu9jg..., RevisionId 9fd28689-704a-4dab-a175-e1371047716e (the values overlay apply 50815385778 left), configuration 19111e65...; 61 variables, the count the previous section's apply 49876107894 left. Staging acceptance: staging apply run 50798361169 (recorded in #2672) set the same key from absent to \"true\" on checksops-staging-api, and the owner then saw a check-update note arrive on the linked claim in ClaimTitan's staging notes (\"It shows up in notes for claim titan\"). Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this plan: nothing is applied; the plan was not re-inspected after this change; no note has been sent to ClaimTitan from production; which production companies have a ClaimTitan connection or turned notes on was not read. Rollback: a plan with from and to swapped (each run answers claimtitan_sync_disabled again; notes already posted stay in ClaimTitan), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs. The previous section (automatic payout sweep save flag, inspect 49872072547, apply 49876107894) is history[12], verbatim."
-      },
-      "applied": {
-        "run_id": "50856770238",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50856770238",
-        "main_commit": "47197568810559d244a1a04b77e0f4851ba237a7",
-        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169",
-        "change_sha256": "ff5a8d65823a2c3c2aa23bd18e2e32c8646de9af33e157b48fae5fe637d2c31c",
-        "revision_id_before": "9fd28689-704a-4dab-a175-e1371047716e",
-        "revision_id_after": "0b0c3023-a48c-476e-98d4-a61031428298",
-        "configuration_sha256_before": "19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69",
-        "configuration_sha256_after": "321837c32cbc71df38312232be4e69fbb9d96a20998d5d456333bb1b1bd95c6b",
-        "code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
-        "applied_at": "2026-12-21T17:21:46.567Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Owner, 2026-12-21: \"Merge 2681 when green\" (#2681 merged as 4719756 with 8 of 8 checks green on 52f0487), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main 4719756 (run 50856476220, job 156966670635, mutation false) read READY with one change on RevisionId 9fd28689-704a-4dab-a175-e1371047716e, configuration 19111e65..., 61 variables, change sha256 ff5a8d65...: the values the plan's inspect 50853652274 recorded. Apply run 50856770238 (job 156967678131, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-50856770238 (acquired 2026-12-21T17:21:43.652Z), receipt MAC c868251fc06b9651dff2fae7c2e415a17acfe852f40f00ccfbcd0ef2dd71f6b5 consumed, update RevisionId 72b20321-1cea-4b44-be0a-d7ddfd448270 while the update was still in progress. Verify step VERIFIED (62 variables: 61 + 1 set; AWS_CLAIMTITAN_SYNC_ENABLED reads live \"true\", already_accepted), RevisionId 0b0c3023-a48c-476e-98d4-a61031428298, configuration 321837c3.... CodeSha256 unchanged. Smoke /health and /db-health 200, 0 ##[error] lines. From here each run of the schedule checksops-production-claimtitan-sync (every 5 minutes) posts the queued check-update notes of companies that turned notes on to their linked ClaimTitan claims. It moves no money and changes no check. Not verified by this record: no note has been seen arriving in ClaimTitan from production; no scheduled run's result or the production API logs were read (this session's AWS sign-in had expired); which production companies have a ClaimTitan connection or turned notes on was not read. Rollback: a plan with from and to swapped (each run answers claimtitan_sync_disabled again; notes already posted stay in ClaimTitan), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs.",
-        "applied_change": {
-          "set": {
-            "AWS_CLAIMTITAN_SYNC_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
-          },
-          "unset": {}
-        }
+        "run_id": "50950520134",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50950520134",
+        "main_commit": "c51e0a6725a54b5e59501b7d03739a06c65e670f",
+        "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+        "live_revision_id": "655e08c6-2168-450b-87b8-80ecfdf30097",
+        "live_configuration_sha256": "72e17a641776389d0375072aa3abfddd6c585e2290785b2a7f1bd5cd229166cb",
+        "live_variable_count": 62,
+        "notes": "Owner, 2026-12-22: \"Card looks right, start the production rebuild inspect\" (after the staging refresh apply 50922214195), \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (the twenty-seventh production rebuild, apply 50942136088, record #2701, overlay record #2702), then \"Yes\" when asked whether to run the production config inspect and open the plan PR that turns claim refresh on. This plan is step 3 of the claim refresh design (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9), on production: the flag. It sets AWS_CLAIMTITAN_REFRESH_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: runClaimTitanRefresh (aws/functions/api/claimtitan-sync.mjs) does nothing unless claimTitanRefreshEnabled() reads AWS_CLAIMTITAN_REFRESH_ENABLED as exactly true, and the key is absent on production. What is already in place on production: SQL 205 (the refresh read functions; production record #2693); the twenty-seventh production rebuild (apply 50942136088, record #2701) put the refresh step on checksops-production-prep-api (CodeSha256 aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=, RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097, the package staging apply 50914577098 verified); the sync flag AWS_CLAIMTITAN_SYNC_ENABLED is on (apply 50856770238, now history[13]) and the stack checksops-production-claimtitan-sync-schedule (run 50849573769, rate(5 minutes), #2680) invokes the job. What the flag does: on each scheduled run, after the notes step, for up to 10 active ClaimTitan connections, the job reads that connection's ClaimTitan token from Secrets Manager, lists ClaimTitan claims changed since the stored cursor (and, when asked or behind, the active claims), and links a ClaimTitan claim to the one ChecksOps claim in the same company with the same claim number through aws_claimtitan_link_record. It never creates a ChecksOps claim, never rewrites an existing link, and makes at most 20 ClaimTitan requests per connection per run, shared with notes. It writes no token anywhere. It is a Lambda-wide flag: it applies to every company on production with an active ClaimTitan connection. It moves no money and changes no check. The key is not credential-like: it is a flag. Inspect run 50950520134 (job 157288484303, main c51e0a672, read-only, mutation false) read PENDING_PLAN with 62 live variable names, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent, so from is null; its public smoke answered /health 200 and /db-health 200. CodeSha256 aKaAj162..., RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097 (the values rebuild apply 50942136088 left), configuration 72e17a64...; 62 variables, the count the previous section's apply 50856770238 left. The configuration hash differs from that apply's configuration_sha256_after (321837c3...) because it covers the whole configuration, CodeSha256 included, and the twenty-seventh rebuild changed only the code: its variables_sha256 b9453cfa... read the same before and after, with the same 62 names. Not drift. Staging acceptance: staging apply run 50922214195 (recorded in #2699) set the same key from absent to \"true\" on checksops-staging-api, and the owner then checked the staging ClaimTitan card (\"Card looks right\"). Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this plan: nothing is applied; the plan was not re-inspected after this change; no claim refresh has run against ClaimTitan from production; which production companies have an active ClaimTitan connection was not read. Rollback: a plan with from and to swapped (the refresh step does nothing again; links already made stay), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs. The previous section (ClaimTitan sync flag, inspect 50853652274, apply 50856770238) is history[13], verbatim."
       },
       "history": [
         {
@@ -1261,6 +1237,47 @@
             "applied_change": {
               "set": {
                 "AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
+        },
+        {
+          "inspect": {
+            "run_id": "50853652274",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50853652274",
+            "main_commit": "d8149dc0f934870055db3231f4a263e0fc3bda78",
+            "live_code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+            "live_revision_id": "9fd28689-704a-4dab-a175-e1371047716e",
+            "live_configuration_sha256": "19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69",
+            "live_variable_count": 61,
+            "notes": "Owner, 2026-12-21: \"1 then 2\" (ClaimTitan notes in production first, then claim refresh), \"CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION\" (create run 50849573769, recorded in #2680), then \"Start flag plan PR\". This plan is step 6 of the Production section of ops/claimtitan-sync-schedule.md: the flag. It sets AWS_CLAIMTITAN_SYNC_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: handleClaimTitanSyncJob (aws/functions/api/claimtitan-sync.mjs) answers claimtitan_sync_disabled and opens no database connection unless claimTitanSyncEnabled() reads AWS_CLAIMTITAN_SYNC_ENABLED as exactly true, and the key is absent on production. What is already in place on production: SQL 204 (record PR #2657); the twenty-sixth production rebuild (apply 50710323132, record #2667) put claimtitan-sync.mjs and its index.mjs route on checksops-production-prep-api (CodeSha256 D9B/0eAp..., RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e), and production overlay apply 50815385778 then replaced only providers/production/checkalt-status-reconcile.mjs, leaving CodeSha256 VLnpu9jg... and RevisionId 9fd28689-704a-4dab-a175-e1371047716e; the stack checksops-production-claimtitan-sync-schedule was created by run 50849573769 (VERIFIED: ENABLED, rate(5 minutes), target checksops-production-prep-api, recorded in #2680) with the deploy rights of the managed policy ChecksOpsProductionClaimTitanSyncScheduleDeploy. What the flag does: each scheduled run claims the queued check-update notes of SQL 204's claimtitan_note_outbox (only for connections whose company turned notes on), reads that connection's ClaimTitan token from Secrets Manager and posts each note to its linked ClaimTitan claim, then records the outcome per note. It is a Lambda-wide flag: it applies to every company on production, but only a connection with notes switched on has anything queued. It moves no money and changes no check. The key is not credential-like: it is a flag. Inspect run 50853652274 (job 156956896729, main d8149dc, read-only, mutation false) read PENDING_PLAN with 61 live variable names and no CLAIMTITAN key among them, so from is null; its public smoke answered /health 200 and /db-health 200. CodeSha256 VLnpu9jg..., RevisionId 9fd28689-704a-4dab-a175-e1371047716e (the values overlay apply 50815385778 left), configuration 19111e65...; 61 variables, the count the previous section's apply 49876107894 left. Staging acceptance: staging apply run 50798361169 (recorded in #2672) set the same key from absent to \"true\" on checksops-staging-api, and the owner then saw a check-update note arrive on the linked claim in ClaimTitan's staging notes (\"It shows up in notes for claim titan\"). Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this plan: nothing is applied; the plan was not re-inspected after this change; no note has been sent to ClaimTitan from production; which production companies have a ClaimTitan connection or turned notes on was not read. Rollback: a plan with from and to swapped (each run answers claimtitan_sync_disabled again; notes already posted stay in ClaimTitan), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs. The previous section (automatic payout sweep save flag, inspect 49872072547, apply 49876107894) is history[12], verbatim."
+          },
+          "applied": {
+            "run_id": "50856770238",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50856770238",
+            "main_commit": "47197568810559d244a1a04b77e0f4851ba237a7",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169",
+            "change_sha256": "ff5a8d65823a2c3c2aa23bd18e2e32c8646de9af33e157b48fae5fe637d2c31c",
+            "revision_id_before": "9fd28689-704a-4dab-a175-e1371047716e",
+            "revision_id_after": "0b0c3023-a48c-476e-98d4-a61031428298",
+            "configuration_sha256_before": "19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69",
+            "configuration_sha256_after": "321837c32cbc71df38312232be4e69fbb9d96a20998d5d456333bb1b1bd95c6b",
+            "code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+            "applied_at": "2026-12-21T17:21:46.567Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Owner, 2026-12-21: \"Merge 2681 when green\" (#2681 merged as 4719756 with 8 of 8 checks green on 52f0487), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main 4719756 (run 50856476220, job 156966670635, mutation false) read READY with one change on RevisionId 9fd28689-704a-4dab-a175-e1371047716e, configuration 19111e65..., 61 variables, change sha256 ff5a8d65...: the values the plan's inspect 50853652274 recorded. Apply run 50856770238 (job 156967678131, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-50856770238 (acquired 2026-12-21T17:21:43.652Z), receipt MAC c868251fc06b9651dff2fae7c2e415a17acfe852f40f00ccfbcd0ef2dd71f6b5 consumed, update RevisionId 72b20321-1cea-4b44-be0a-d7ddfd448270 while the update was still in progress. Verify step VERIFIED (62 variables: 61 + 1 set; AWS_CLAIMTITAN_SYNC_ENABLED reads live \"true\", already_accepted), RevisionId 0b0c3023-a48c-476e-98d4-a61031428298, configuration 321837c3.... CodeSha256 unchanged. Smoke /health and /db-health 200, 0 ##[error] lines. From here each run of the schedule checksops-production-claimtitan-sync (every 5 minutes) posts the queued check-update notes of companies that turned notes on to their linked ClaimTitan claims. It moves no money and changes no check. Not verified by this record: no note has been seen arriving in ClaimTitan from production; no scheduled run's result or the production API logs were read (this session's AWS sign-in had expired); which production companies have a ClaimTitan connection or turned notes on was not read. Rollback: a plan with from and to swapped (each run answers claimtitan_sync_disabled again; notes already posted stay in ClaimTitan), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs.",
+            "applied_change": {
+              "set": {
+                "AWS_CLAIMTITAN_SYNC_ENABLED": {
                   "from": null,
                   "to": "true"
                 }
