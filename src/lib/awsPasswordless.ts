@@ -15,6 +15,8 @@ type StartResult = {
   session: string;
   challenge: "EMAIL_OTP";
   destination?: string | null;
+  /** The App Store review demo account: no email is sent; the code is the account's demo code. */
+  appReview?: boolean;
 };
 
 type VerifyResult = {
@@ -75,6 +77,7 @@ export async function startAwsEmailOtp(
     session: String(result.session),
     challenge: "EMAIL_OTP",
     destination: result.delivery?.destination ?? null,
+    appReview: result.appReview === true,
   };
   try { sessionStorage.setItem(pendingKey, JSON.stringify(pending)); } catch { /* best effort */ }
   return pending;
@@ -93,13 +96,18 @@ export async function verifyAwsEmailOtp(
   options: AwsPasswordlessOptions & {
     /** Portal AWS client with establishCognitoSession (preferred). */
     authClient?: { auth: { establishCognitoSession?: Function } };
+    /** Set when startAwsEmailOtp returned appReview (the App Store review demo account). */
+    appReview?: boolean;
   } = {},
 ): Promise<VerifyResult> {
   const { sessionKey, pendingKey } = resolveKeys(options);
   const normalized = email.trim().toLowerCase();
-  const otp = code.trim().replace(/\s+/g, "");
+  // An email code never has spaces; the review account's demo code is sent as typed, trimmed.
+  const otp = options.appReview ? code.trim() : code.trim().replace(/\s+/g, "");
   if (!normalized || !session || !otp) throw new Error("Enter the email verification code.");
-  const result = await post("/auth/passwordless/verify", { email: normalized, session, code: otp });
+  const result = options.appReview
+    ? await post("/auth/app-review/verify", { email: normalized, code: otp })
+    : await post("/auth/passwordless/verify", { email: normalized, session, code: otp });
   const tokens = result.authentication as VerifyResult | undefined;
   if (!tokens?.idToken || !tokens?.accessToken) throw new Error("We couldn't sign you in. Try again.");
 

@@ -118,10 +118,60 @@ const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning 
 // ALREADY_ACCEPTED. The REPLACE row now expects the applied bytes and names the applied record. Its own test is at the end. It
 // is the newest layer: rebuild27RecordPre restates the row as planned (its previous manifest, expecting that manifest's live
 // bytes) and the notes without the record sentence; ctRefreshPre applies it first, so every older read-back goes through it.
+// App Store review sign-in (2026-12-22, planning only, owner option "A"): app-review-login.mjs is a new ADD row just before
+// login-mfa.mjs, the first member that imports it, and login-mfa.mjs REPLACEs the bytes production runs (a2bdeea9, which login
+// MFA overlay run 42283495148 put live and every full-package rebuild since kept; its ADD row still named that planning
+// manifest) with main's, which skip the authenticator gate for the one review account (off unless APP_REVIEW_LOGIN_EMAIL and
+// APP_REVIEW_LOGIN_SUB are both set). auth-cognito.mjs (the routes) is not an overlay member. Its own test is in app-review-login.test.mjs. It
+// is the newest layer: appReviewMain is a member's bytes before that plan (its live_sha256, else main's), appReviewPre
+// restates the plan as it stood before it (the ADD row and its order entry gone, the login-mfa.mjs row back on its planning
+// manifest's ADD row, and the notes without its sentence), and appReviewMainStandsIn lets a replay of an older plan accept
+// main's bytes where it accepted the ones this plan moved on from. rebuild27RecordPre, ctRefreshMain and
+// ctRefreshMainStandsIn apply it first, so every older read-back goes through it.
+const APP_REVIEW_REL = 'aws/tests/fixtures/production-app-review-login-manifest-2026-12-22.json';
+const APP_REVIEW = JSON.parse(fs.readFileSync(path.join(ROOT, APP_REVIEW_REL), 'utf8'));
+const APP_REVIEW_NOTE = ' App Store review sign-in (2026-12-22, planning only';
+const APP_REVIEW_ADD = Object.keys(APP_REVIEW.members).find((m) => APP_REVIEW.members[m].operation === 'add');
+const appReviewMain = (member) => APP_REVIEW.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const appReviewPre = (plan) => {
+  for (const [name, entry] of Object.entries(APP_REVIEW.members)) {
+    if (plan.members[name]?.manifest !== APP_REVIEW_REL) continue;
+    if (entry.operation === 'add') {
+      delete plan.members[name];
+      if (Array.isArray(plan.order)) plan.order = plan.order.filter((m) => m !== name);
+      continue;
+    }
+    // The row as its previous manifest states it (login-mfa.mjs: the ADD planning row, whose applied record is still pending).
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = {
+      ...plan.members[name], operation: previous.live_sha256 === null ? 'add' : 'replace', accepted_sha256: previous.accepted_sha256,
+      expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest,
+    };
+  }
+  const at = plan.notes.indexOf(APP_REVIEW_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_APP_REVIEW = appReviewPre(structuredClone(PLAN));
+/** The overlay workflow's member options as they stood before the App Store review sign-in plan (its ADD option gone). */
+const WORKFLOW_PRE_APP_REVIEW = WORKFLOW.replace(`          - ${APP_REVIEW_ADD}\n`, '');
+/** A replay of a plan before the App Store review sign-in plan: main's bytes stand in for the ones it moved on from. */
+const appReviewMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(APP_REVIEW.members)) {
+    if (entry.operation !== 'replace') continue;
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 const REBUILD27_APPLIED_REL = 'aws/tests/fixtures/production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json';
 const REBUILD27_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD27_APPLIED_REL), 'utf8'));
 const REBUILD27_RECORD_NOTE = ' Production record (2026-12-22): the twenty-seventh production rebuild';
 const rebuild27RecordPre = (plan) => {
+  // (The App Store review sign-in plan, which came later, is read back first.)
+  appReviewPre(plan);
   for (const [name, entry] of Object.entries(REBUILD27_APPLIED.members)) {
     if (plan.members[name]?.manifest !== REBUILD27_APPLIED_REL) continue;
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -136,7 +186,8 @@ const PLAN_PRE_REBUILD27_RECORD = rebuild27RecordPre(structuredClone(PLAN));
 const CT_REFRESH_REL = 'aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json';
 const CT_REFRESH = JSON.parse(fs.readFileSync(path.join(ROOT, CT_REFRESH_REL), 'utf8'));
 const CT_REFRESH_NOTE = ' ClaimTitan claim refresh API (2026-12-21, planning only)';
-const ctRefreshMain = (member) => CT_REFRESH.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the App Store review sign-in plan, which came later.)
+const ctRefreshMain = (member) => CT_REFRESH.members[member]?.live_sha256 ?? appReviewMain(member);
 const ctRefreshPre = (plan) => {
   // (The twenty-seventh production rebuild record, which came later, is read back first.)
   rebuild27RecordPre(plan);
@@ -152,8 +203,9 @@ const ctRefreshPre = (plan) => {
 };
 const PLAN_PRE_CT_REFRESH = ctRefreshPre(structuredClone(PLAN));
 /** A replay of a plan before the ClaimTitan refresh API plan: main's bytes stand in for the ones it moved on from. */
-const ctRefreshMainStandsIn = (plan0) => {
-  const plan = structuredClone(plan0);
+const ctRefreshMainStandsIn = (plan1) => {
+  // (The App Store review sign-in plan, which came later, stands in first.)
+  const plan = appReviewMainStandsIn(plan1);
   for (const [name, entry] of Object.entries(CT_REFRESH.members)) {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
@@ -394,7 +446,8 @@ const claimTitanPre = (plan0) => {
 const PLAN_PRE_CLAIMTITAN = claimTitanPre(structuredClone(PLAN));
 const CLAIMTITAN_ADD = Object.keys(CLAIMTITAN.members).find((m) => CLAIMTITAN.members[m].operation === 'add');
 /** The overlay workflow's member options as they stood before the ClaimTitan connection API plan (its ADD option gone). */
-const WORKFLOW_PRE_CLAIMTITAN = WORKFLOW.replace(`          - ${CLAIMTITAN_ADD}\n`, '');
+// (Read before the App Store review sign-in plan, 2026-12-22, planning only, whose ADD sits before login-mfa.mjs.)
+const WORKFLOW_PRE_CLAIMTITAN = WORKFLOW_PRE_APP_REVIEW.replace(`          - ${CLAIMTITAN_ADD}\n`, '');
 /** A replay of a plan before the ClaimTitan connection API plan: main's bytes stand in for the ones it moved on from. */
 const claimTitanMainStandsIn = (plan1) => {
   // (The ClaimTitan production-prep fix, which came later, stands in first.)
@@ -10396,7 +10449,11 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
   const DATA = 'data.mjs';
   const TOTP = 'auth-financial-totp.mjs';
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, LOGIN_MFA_REL), 'utf8'));
-  const acceptedAdd = sha(`aws/functions/api/${ADD}`);
+  // (The ADD's bytes as this plan accepted them, before the App Store review sign-in plan, 2026-12-22, planning only, moved
+  // main and the row on (a REPLACE from these bytes, which overlay run 42283495148 put live); its own test is in app-review-login.test.mjs.
+  // SP_ADD is the plan before it with main's bytes standing in, for the runs.)
+  const acceptedAdd = appReviewMain(ADD);
+  const SP_ADD = appReviewMainStandsIn(PLAN_PRE_APP_REVIEW);
   // The data.mjs bytes this REPLACE accepted (overlay run 42284228921 put them live; the record is still pending in
   // this workstream). Main has since moved on (incoming transfers, SQL 144, its own test below).
   const acceptedData = LOGIN_MFA_DATA_BYTES;
@@ -10429,10 +10486,13 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
   assert.deepEqual(PLAN_PRE_SQL177.members[DATA], dataRowNow());
   assert.equal(RECORDED_2026_11_PRE[DATA].expected_live_sha256, acceptedData);
   assert.deepEqual(PLAN_PRE_SQL177.members[TOTP], { operation: 'replace', accepted_sha256: acceptedTotp, expected_live_sha256: FINDING8_BYTES, sql_before: SQL132_FILE, manifest: LOGIN_MFA_REL });
-  const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD).sort();
+  // (Main's bytes add one local import since, the App Store review sign-in plan's ADD, 2026-12-22, planning only.)
+  const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD).filter((dep) => dep !== APP_REVIEW_ADD).sort();
   assert.deepEqual(addImports, ['ops-readiness.mjs', 'providers/production/moov-fund-authz.mjs']);
   assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: acceptedAdd, operation: 'add', required_imports: addImports });
-  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: null, manifest: LOGIN_MFA_REL });
+  // (Read before the App Store review sign-in plan, 2026-12-22, planning only, which made the row a REPLACE.)
+  assert.deepEqual(PLAN_PRE_APP_REVIEW.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: null, manifest: LOGIN_MFA_REL });
+  assert.equal(resolvePlannedMember(ADD, { root: ROOT, plan: SP_ADD }).ok, true);
   for (const member of [ADD, DATA, TOTP]) assert.equal(resolvePlannedMember(member, { root: ROOT, plan: PLAN }).ok, true, member);
   // The ADD comes before both members that import it; index.mjs (never overlaid) is untouched.
   for (const importer of [DATA, TOTP]) {
@@ -10441,13 +10501,16 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
   }
   assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
   assert.ok(!fs.readFileSync(path.join(API, 'index.mjs'), 'utf8').includes('login-mfa'));
-  assert.ok(WORKFLOW.includes(`          - providers/checkalt-account-mask.mjs\n          - ${ADD}\n          - ${DATA}\n`));
+  // (Read before the App Store review sign-in plan, 2026-12-22, planning only, whose ADD option sits just before this one.)
+  assert.ok(WORKFLOW_PRE_APP_REVIEW.includes(`          - providers/checkalt-account-mask.mjs\n          - ${ADD}\n          - ${DATA}\n`));
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   // The ADD: READY while absent, ALREADY_ACCEPTED at the accepted bytes, a collision for anything else present.
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: acceptedAdd }) })).state, 'ALREADY_ACCEPTED');
+  // (Replayed on the plan before the App Store review sign-in plan, with main's bytes standing in: SP_ADD.)
+  const addMain = sha(`aws/functions/api/${ADD}`);
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: SP_ADD, inspectLive: liveFor(ADD, { plan: SP_ADD }) })).state, 'READY');
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: SP_ADD, inspectLive: liveFor(ADD, { sha256: addMain, plan: SP_ADD }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
-    run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64) }) }),
+    run(inspect(ADD), { root: ROOT, plan: SP_ADD, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64), plan: SP_ADD }) }),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // Each REPLACE: READY from its recorded pre-state, ALREADY_ACCEPTED at main's bytes, a stop for anything else.
@@ -10492,8 +10555,9 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // ... the ADD applies into the live package ...
-  const { deps: addDeps, calls } = applyDeps(ADD);
-  const added = await run(applyEnv(ADD), addDeps);
+  // (Replayed on the plan before the App Store review sign-in plan, 2026-12-22, which moved the row on to a REPLACE: SP_ADD.)
+  const { deps: addDeps, calls } = applyDeps(ADD, { plan: SP_ADD });
+  const added = await run(applyEnv(ADD, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: '' }), { ...addDeps, plan: SP_ADD });
   assert.equal(added.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [], add: [ADD] });
   // ... and data.mjs then links.
@@ -19377,7 +19441,8 @@ test('ClaimTitan connection API (2026-12-19, planning only): ADD claimtitan.mjs 
   assert.equal(PLAN_AT.order.indexOf(ADD) + 1, PLAN_AT.order.indexOf(ROUTER));
   assert.deepEqual(PLAN_AT.order.filter((name) => name !== ADD), before.order);
   assert.ok(WORKFLOW.includes(`          - wallet-topup-settings.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
-  assert.equal(WORKFLOW_PRE_CLAIMTITAN.length + `          - ${ADD}\n`.length, WORKFLOW.length);
+  // (Measured before the App Store review sign-in plan, 2026-12-22, planning only, which adds its own option.)
+  assert.equal(WORKFLOW_PRE_CLAIMTITAN.length + `          - ${ADD}\n`.length, WORKFLOW_PRE_APP_REVIEW.length);
   for (const name of [ADD, ROUTER]) {
     // (Main's bytes stand in for the ones the ClaimTitan notes API plan, 2026-12-20, and the refresh API plan, 2026-12-21, moved
     // claimtitan.mjs on from.)
@@ -19485,7 +19550,8 @@ test('ClaimTitan production-prep fix (2026-12-20, planning only): the claimtitan
   // which moved the router row on to expect the bytes the rebuild put live and added one notes sentence.)
   const AT = PLAN_PRE_REBUILD24_RECORD;
   for (const name of Object.keys(PLAN.members)) if (name !== ADD) assert.deepEqual(before.members[name], AT.members[name], name);
-  assert.deepEqual(before.order, PLAN.order);
+  // (The order as this fix left it: read before the App Store review sign-in plan, 2026-12-22, planning only, which adds its ADD.)
+  assert.deepEqual(before.order, AT.order);
   assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
   assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
   assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
@@ -19742,7 +19808,8 @@ test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-vali
   const before = PLAN_PRE_VALIDATOR_SQL204;
   assert.deepEqual(before.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: SQL195_FILE, manifest: REBUILD16_APPLIED_REL });
   for (const name of Object.keys(PLAN.members)) if (name !== MEMBER) assert.deepEqual(before.members[name], planned.members[name], name);
-  assert.deepEqual(before.order, PLAN.order);
+  // (The order as this plan left it: read before the App Store review sign-in plan, 2026-12-22, planning only, which adds its ADD.)
+  assert.deepEqual(before.order, planned.order);
   assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
   // (The notes as this plan left them: read before the twenty-sixth production rebuild record, 2026-12-21, which added one
   // notes sentence.)
@@ -20112,16 +20179,18 @@ test('Production record (2026-12-22): the twenty-seventh production rebuild (run
   for (const other of [planned[CT].expected_live_sha256, 'd'.repeat(64)]) {
     await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(CT, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
   }
-  // Nothing else in the plan moves; the notes gain one sentence.
+  // Nothing else in the plan moves; the notes gain one sentence. (Read before the App Store review sign-in plan, 2026-12-22,
+  // planning only, which came later and moves login-mfa.mjs, the order and the notes after this record: its own test is in app-review-login.test.mjs.)
   const before = PLAN_PRE_REBUILD27_RECORD;
-  for (const name of Object.keys(PLAN.members)) if (name !== CT) assert.deepEqual(before.members[name], PLAN.members[name], name);
-  assert.deepEqual(Object.keys(before.members), Object.keys(PLAN.members));
-  assert.deepEqual(before.order, PLAN.order);
-  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
+  const NOW = PLAN_PRE_APP_REVIEW;
+  for (const name of Object.keys(NOW.members)) if (name !== CT) assert.deepEqual(before.members[name], NOW.members[name], name);
+  assert.deepEqual(Object.keys(before.members), Object.keys(NOW.members));
+  assert.deepEqual(before.order, NOW.order);
+  assert.deepEqual(before.sql_prerequisites, NOW.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, NOW.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, NOW.live_identity_at_plan);
   assert.ok(before.notes.endsWith(`Manifest ${CT_REFRESH_REL}. Nothing deployed.`));
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(REBUILD27_RECORD_NOTE));
-  assert.ok(PLAN.notes.endsWith('names the applied record (production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json).'));
+  assert.ok(NOW.notes.startsWith(before.notes));
+  assert.ok(NOW.notes.slice(before.notes.length).startsWith(REBUILD27_RECORD_NOTE));
+  assert.ok(NOW.notes.endsWith('names the applied record (production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json).'));
 });
