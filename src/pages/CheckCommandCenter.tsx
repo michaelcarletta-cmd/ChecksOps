@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isAwsStaging, awsApiBaseUrl } from "@/lib/awsStaging";
 import { CheckAltImageComplianceCard } from "@/components/checks/CheckAltImageComplianceCard";
 import { ChecksHeaderOperatingBalance } from "@/components/checks/ChecksHeaderOperatingBalance";
+import { MobileSectionMenu } from "@/components/checks/MobileSectionMenu";
 import { getFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { FunctionsHttpError, FunctionsRelayError, FunctionsFetchError } from "@supabase/supabase-js";
 import { useToast } from "@/hooks/use-toast";
@@ -1452,14 +1453,54 @@ export default function CheckCommandCenter() {
     return () => { supabase.removeChannel(channel); };
   }, [tenantId, qc]);
 
+  // Phase 8: prefer RPC totals for tab badges when the user has no
+  // active search/class filter, so counts stay accurate past the
+  // 2,000-row queue cap. Fall back to in-memory counts otherwise.
+  // Partner tenants (e.g. Condition One) receive checks via shared_checks
+  // owned by another tenant — the per-tenant RPC misses those, so we
+  // always add in-memory shared-check counts on top of the aggregate.
+  const laneCount = (key: string, inMemory: CheckItem[]) =>
+    useAggregate ? laneCountFor(key, inMemory) : inMemory.length;
+  const tiles = [
+    { key: "review",       label: "Review",            count: laneCount("review", needsReview),         icon: ClipboardCheck },
+    { key: "endorsements", label: "Endorsing",         count: laneCount("endorsing", awaitingEndorsement), icon: Send },
+    { key: "ready",        label: "Ready for Deposit", count: laneCount("ready", readyForDeposit),     icon: CheckCircle2 },
+    { key: "deposited",    label: "Deposited",         count: laneCount("deposited", depositedChecks),     icon: Banknote },
+    { key: "lossdraft",    label: "Loss Draft",        count: useAggregate ? ((lossDraftCounts as any)?.total_active ?? lossDraftChecks.length) : lossDraftChecks.length, icon: Landmark },
+
+    // Bank Deposit card intentionally removed — users are pushed to CheckAlt for RDC.
+    // The branch_deposit_required status still exists in the pipeline as a fallback,
+    // but is no longer surfaced as a top-level tab in the command center.
+
+    // Manager (Returned, Reissue, Homeowner Uploads, Reports…) is Settings → Manager; Messages is the
+    // icon in the top bar; Partners is only in Settings → Partners (owner 2026-12-22).
+    { key: "fundsreleased", label: "Funds Released",   count: filteredFundsReleased.length,       icon: Banknote },
+    { key: "fundsreceived", label: "Funds Received",   count: filteredFundsReceived.length,       icon: Banknote },
+    // Claims with a balance above $0 by the claim ledger's figure (owner 2026-11-17). No badge: the list loads when opened.
+    { key: "outstanding",  label: "Outstanding",       count: null as number | null, icon: Scale },
+  ];
+
   // Links and bookmarks from when Manager was a tab on this page.
   if (activeTab === "manager") return <Navigate to={managerPath} replace />;
 
   return (
     <div className="space-y-4 max-w-full overflow-x-clip">
-      <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm md:p-6">
-      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-      <div className="relative flex flex-wrap items-start sm:items-end justify-between gap-3">
+      {/* Phones: one slim row (section menu + Upload), so the section fills the page. The Upload window keeps
+          its place in the tree, so turning the phone does not close it. */}
+      <div className={isMobile ? "" : "relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm md:p-6"}>
+      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 hidden h-64 w-64 rounded-full bg-primary/10 blur-3xl md:block" />
+      <div className={isMobile ? "flex items-center gap-2" : "relative flex flex-wrap items-start sm:items-end justify-between gap-3"}>
+        {isMobile ? (
+        <div className="min-w-0 flex-1">
+          <MobileSectionMenu
+            sections={tiles}
+            activeKey={activeTab}
+            title={tiles.find((t) => t.key === activeTab)?.label ?? (activeTab === "messages" ? "Messages" : LANE_TITLES[activeTab]?.title ?? "Checks")}
+            onSelect={handleTabChange}
+            header={isWhiteLabel ? <ChecksHeaderOperatingBalance /> : undefined}
+          />
+        </div>
+        ) : (
         <div className="min-w-0 space-y-1.5">
           <h1 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -1473,7 +1514,8 @@ export default function CheckCommandCenter() {
             <p className="text-sm text-muted-foreground">{"Insurance check intake, review & deposit readiness"}</p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-1 md:gap-2 w-full sm:w-auto">
+        )}
+        <div className={isMobile ? "shrink-0" : "flex flex-wrap items-center gap-1 md:gap-2 w-full sm:w-auto"}>
           {/* Help moved to Settings → ChecksOps Guide */}
           <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
             <DialogTrigger asChild>
@@ -1535,43 +1577,11 @@ export default function CheckCommandCenter() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        {/* Unified gradient nav cards — all primary navigation */}
-        <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-8 gap-1.5 sm:gap-2 md:gap-3">
-          {(() => {
-            // Phase 8: prefer RPC totals for tab badges when the user has no
-            // active search/class filter, so counts stay accurate past the
-            // 2,000-row queue cap. Fall back to in-memory counts otherwise.
-            // Partner tenants (e.g. Condition One) receive checks via shared_checks
-            // owned by another tenant — the per-tenant RPC misses those, so we
-            // always add in-memory shared-check counts on top of the aggregate.
-            const laneCount = (key: string, inMemory: CheckItem[]) =>
-              useAggregate ? laneCountFor(key, inMemory) : inMemory.length;
-            const tiles = [
-            { key: "review",       label: "Review",            count: laneCount("review", needsReview),         icon: ClipboardCheck },
-            { key: "endorsements", label: "Endorsing",         count: laneCount("endorsing", awaitingEndorsement), icon: Send },
-            { key: "ready",        label: "Ready for Deposit", count: laneCount("ready", readyForDeposit),     icon: CheckCircle2 },
-            { key: "deposited",    label: "Deposited",         count: laneCount("deposited", depositedChecks),     icon: Banknote },
-            { key: "lossdraft",    label: "Loss Draft",        count: useAggregate ? ((lossDraftCounts as any)?.total_active ?? lossDraftChecks.length) : lossDraftChecks.length, icon: Landmark },
-
-            // Bank Deposit card intentionally removed — users are pushed to CheckAlt for RDC.
-            // The branch_deposit_required status still exists in the pipeline as a fallback,
-            // but is no longer surfaced as a top-level tab in the command center.
-
-            // Manager (Returned, Reissue, Homeowner Uploads, Reports…) is Settings → Manager; Messages is the
-            // icon in the top bar; Partners is only in Settings → Partners (owner 2026-12-22).
-            { key: "fundsreleased", label: "Funds Released",   count: filteredFundsReleased.length,       icon: Banknote },
-            { key: "fundsreceived", label: "Funds Received",   count: filteredFundsReceived.length,       icon: Banknote },
-            // Claims with a balance above $0 by the claim ledger's figure (owner 2026-11-17). No badge: the list loads when opened.
-            { key: "outstanding",  label: "Outstanding",       count: null as number | null, icon: Scale },
-          ];
-          // Phones show three compact tiles per row; the last tile stretches to
-          // fill an incomplete final row. From sm up the desktop grid is unchanged.
-          const remainder = tiles.length % 3;
-          const lastTileMobileSpan = remainder === 0 ? "" : remainder === 1 ? "col-span-3 sm:col-span-1" : "col-span-2 sm:col-span-1";
-          return tiles.map((tab, index) => {
+        {/* Unified gradient nav cards — all primary navigation. Phones use MobileSectionMenu instead. */}
+        <div className="hidden md:grid md:grid-cols-4 xl:grid-cols-8 md:gap-3">
+          {tiles.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
-            const isLast = index === tiles.length - 1;
             return (
               <button
                 key={tab.key}
@@ -1580,8 +1590,6 @@ export default function CheckCommandCenter() {
                 aria-pressed={isActive}
                 onClick={() => handleTabChange(tab.key)}
                 className={`relative flex flex-col items-center gap-0.5 sm:gap-1.5 rounded-xl sm:rounded-2xl px-1 py-2 sm:p-4 transition-colors duration-100 border cursor-pointer ${
-                  isLast ? lastTileMobileSpan : ""
-                } ${
                   isActive
                     ? "border-primary/50 bg-primary/10"
                     : "border-border/60 bg-card hover:bg-muted/40"
@@ -1598,8 +1606,7 @@ export default function CheckCommandCenter() {
                 )}
               </button>
             );
-          });
-          })()}
+          })}
         </div>
 
         {/* Every status tab's content: settles in each time a tab is picked (playSectionEntrance). */}

@@ -41,3 +41,16 @@ test('the top bars show Messages, and Sign out is only on the Profile tab', () =
   const profile = settings.slice(settings.indexOf('<TabsContent value="profile"'), settings.indexOf('<TabsContent value="usage"'));
   assert.match(profile.slice(0, profile.indexOf('</TabsContent>')), /<SignOutCard loginPath=/);
 });
+
+test('phones get the sections as a swipe-in menu, in the owner\'s order, instead of the tile grid', () => {
+  const menu = read('src/components/checks/MobileSectionMenu.tsx');
+  assert.match(menu, /const MENU_ORDER = \["review", "endorsements", "ready", "deposited", "lossdraft", "fundsreceived", "fundsreleased", "outstanding"\];/);
+  for (const key of menu.match(/const MENU_ORDER = \[(.*)\]/)[1].match(/\w+/g)) assert.ok(page.includes(`{ key: "${key}",`), key);
+  assert.match(menu, /<SheetContent\s*side="left"/);
+  assert.match(menu, /if \(direction === "right"\) setOpen\(true\);/);
+  assert.match(page, /\{isMobile \? \(\s*<div[^>]*>\s*<MobileSectionMenu\s*sections=\{tiles\}\s*activeKey=\{activeTab\}/);
+  assert.match(page, /onSelect=\{handleTabChange\}/);
+  assert.match(page, /<div className="hidden md:grid md:grid-cols-4 xl:grid-cols-8 md:gap-3">\s*\{tiles\.map/);
+  // One Upload window for both layouts: turning the phone must not close it.
+  assert.equal(page.split('<Dialog open={uploadDialogOpen}').length, 2);
+});
