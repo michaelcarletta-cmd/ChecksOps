@@ -19901,7 +19901,7 @@ test('Production record (2026-12-21): the twenty-sixth production rebuild (run 5
   const record = REBUILD26_APPLIED;
   // The twenty-sixth production section, history[25] since the twenty-seventh (inspect 50936856346) moved it there.
   const rebuildPlanP = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
-  assert.equal(rebuildPlanP.inspect.run_id, '50936856346');
+  assert.equal(rebuildPlanP.history[26].inspect.run_id, '50936856346');
   const rebuild = rebuildPlanP.history[25];
   const CT = 'claimtitan.mjs';
   const VALIDATOR = 'db-readonly-validate.mjs';
@@ -20090,7 +20090,7 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs R
   const JOB_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, JOB_REL), 'utf8'));
   // The twenty-sixth production section, history[25] since the twenty-seventh (inspect 50936856346) moved it there.
   const rebuildPlanP = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
-  assert.equal(rebuildPlanP.inspect.run_id, '50936856346');
+  assert.equal(rebuildPlanP.history[26].inspect.run_id, '50936856346');
   const rebuild = rebuildPlanP.history[25];
   for (const manifest of [CT_REFRESH, JOB_MANIFEST]) {
     assert.equal(manifest.deploy_authorized, false);
@@ -20173,7 +20173,7 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs R
 
 test('Production record (2026-12-22): the twenty-seventh production rebuild (run 50942136088, VERIFIED) put main\'s accepted bytes live for the ClaimTitan claim refresh row; the REPLACE row expects the applied bytes and names the applied record; nothing else moves', async () => {
   const record = REBUILD27_APPLIED;
-  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[26];
   const CT = 'claimtitan.mjs';
   const JOB = 'claimtitan-sync.mjs';
   const onMain = (name) => sha(`aws/functions/api/${name}`);
@@ -20182,7 +20182,8 @@ test('Production record (2026-12-22): the twenty-seventh production rebuild (run
   assert.equal(record.live_lambda, FUNCTION_NAME);
   assert.match(record.authorization, /^Record only \(2026-12-22\)/);
   assert.doesNotMatch(record.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
-  // The rebuild it records: the twenty-seventh production section, applied and VERIFIED.
+  // The rebuild it records: the twenty-seventh production section, applied and VERIFIED (history[26] since the twenty-eighth,
+  // inspect 51115969431).
   assert.equal(rebuild.inspect.run_id, '50936856346');
   assert.equal(rebuild.status, 'applied');
   assert.equal(rebuild.applied.run_id, '50942136088');
