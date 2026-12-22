@@ -11976,7 +11976,7 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   assert.ok(overlay.do_not_overlay.includes(INDEX));
   // The job's switch is new and off by default. Only staging's configuration lists it: applied by run 50922214195 (plan
   // inspect 50917977478). Production's configuration listed it nowhere until the production refresh flag plan (inspect
-  // 50950520134), which lists it planned and not applied; no production apply lists it.
+  // 50950520134), applied by run 50954254859; no earlier production apply lists it.
   const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', JOB), 'utf8');
   assert.ok(job.includes("export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';"));
   const configPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-config-plan.json'), 'utf8')).environments;
@@ -11985,8 +11985,8 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs a
   assert.deepEqual(configPlan.staging.applied.applied_change.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
   assert.equal(JSON.stringify(configPlan.production.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
   assert.equal(configPlan.production.inspect.run_id, '50950520134');
-  assert.equal(configPlan.production.applied, undefined);
-  assert.deepEqual(configPlan.production.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
+  assert.equal(configPlan.production.applied.run_id, '50954254859');
+  assert.deepEqual(configPlan.production.applied.applied_change.set, { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } });
   assert.equal(JSON.stringify(configPlan.staging.history).includes('AWS_CLAIMTITAN_REFRESH_ENABLED'), false);
   for (const text of ["AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'", 'No rebuild section lists the new bytes', 'Planning only']) {
     assert.ok(CT_REFRESH.notes.includes(text) && CT_REFRESH_JOB.notes.includes(text), text);
