@@ -169,7 +169,7 @@ async function runFile(connectAs) {
 const objectsPresent = async (admin) => (await admin.query(`SELECT
   (pg_catalog.to_regprocedure('${FN}') IS NOT NULL)::int + (pg_catalog.to_regclass('${TABLE}') IS NOT NULL)::int AS n`)).rows[0].n;
 
-test('PostgreSQL 16: SQL 207 through its production tool: the checksops-only function updates only the listed fields of a linked claim of the company, newer only, never clearing, never status, one audit row per change; members read their own audit rows; re-run a no-op', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql207-prod-', 64630, [...SQL207_SCHEMA, SEED], async ({ admin, connectAs }) => {
+test('PostgreSQL 16: SQL 207 through its production tool: the checksops-only function updates only the listed fields of a linked claim of the company, newer only, never clearing, never status, one audit row per change; members read their own audit rows; re-run a no-op', { timeout: 600000 }, async (t) => withPg(t, 'pg-sql207-prod-', 32170, [...SQL207_SCHEMA, SEED], async ({ admin, connectAs }) => {
   const connect = () => connectAs('checksops_admin');
   const s = (await inspectReleaseProduction(KEY, { connect, pin: PIN, root: ROOT })).details;
   assert.deepEqual(s.precondition_failures, [], JSON.stringify(s.release_sql_inspect));
@@ -361,24 +361,24 @@ test('PostgreSQL 16: the SQL 207 file refuses (55000), changing nothing, with sq
     assert.match(r.error.message, pattern);
   };
   // A column the function writes is missing.
-  await withPg(t, 'pg-sql207-refuse-column-', 64640, [...SQL207_SCHEMA, 'ALTER TABLE public.claims DROP COLUMN loss_type'], async ({ admin, connectAs }) => {
+  await withPg(t, 'pg-sql207-refuse-column-', 32270, [...SQL207_SCHEMA, 'ALTER TABLE public.claims DROP COLUMN loss_type'], async ({ admin, connectAs }) => {
     await expect(connectAs, admin, /^sql207_prerequisite_missing: column public\.claims\.loss_type$/);
     assert.equal(await objectsPresent(admin), 0);
   });
   // loss_date stored as text, not date.
-  await withPg(t, 'pg-sql207-refuse-type-', 64650, [...SQL207_SCHEMA, 'ALTER TABLE public.claims ALTER COLUMN loss_date TYPE text'], async ({ admin, connectAs }) => {
+  await withPg(t, 'pg-sql207-refuse-type-', 32370, [...SQL207_SCHEMA, 'ALTER TABLE public.claims ALTER COLUMN loss_date TYPE text'], async ({ admin, connectAs }) => {
     await expect(connectAs, admin, /^sql207_unexpected_column_type: /);
     assert.equal(await objectsPresent(admin), 0);
   });
   // claims owned by another role: the definer could not write it past row security.
-  await withPg(t, 'pg-sql207-refuse-definer-', 64660, SQL207_SCHEMA, async ({ admin, connectAs }) => {
+  await withPg(t, 'pg-sql207-refuse-definer-', 32470, SQL207_SCHEMA, async ({ admin, connectAs }) => {
     await admin.query('CREATE ROLE other_owner_sql207 NOLOGIN');
     await admin.query('ALTER TABLE public.claims OWNER TO other_owner_sql207');
     await expect(connectAs, admin, /^sql207_definer_cannot_write: /);
     assert.equal(await objectsPresent(admin), 0);
   });
   // A table of that name with other columns.
-  await withPg(t, 'pg-sql207-refuse-table-', 64670, [...SQL207_SCHEMA, `CREATE TABLE ${TABLE} (id uuid PRIMARY KEY, note text)`], async ({ admin, connectAs }) => {
+  await withPg(t, 'pg-sql207-refuse-table-', 32570, [...SQL207_SCHEMA, `CREATE TABLE ${TABLE} (id uuid PRIMARY KEY, note text)`], async ({ admin, connectAs }) => {
     await expect(connectAs, admin, /^sql207_unexpected_table: /);
     assert.equal((await admin.query('SELECT pg_catalog.to_regprocedure($1) IS NULL AS absent', [FN])).rows[0].absent, true);
   });
