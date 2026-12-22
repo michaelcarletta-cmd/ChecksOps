@@ -3506,40 +3506,22 @@
     },
     "production": {
       "function_name": "checksops-production-prep-api",
-      "status": "applied",
+      "status": "accepted",
       "members": {
-        "auth-cognito.mjs": {
-          "live_sha256": "0223b4b1672c9ceeb2c50c4fb2c1a5952567e45da03f7ded95dcfdcb6c61e1ea",
-          "accepted_sha256": "b7fca75740ba810018e40030a4c6114e39055d3667feb29308138b5aa9a63eba"
-        },
         "auto-deposit.mjs": {
-          "live_sha256": "af66a2369c991915e6f19546bae3d3d5ce1bc32adceb42de58b458cbb4572220",
-          "accepted_sha256": "1bf5a666b9715a98e50bcbfd2e2be3101ce2d767a9522224c91e8a5ca5aeb455"
+          "live_sha256": "1bf5a666b9715a98e50bcbfd2e2be3101ce2d767a9522224c91e8a5ca5aeb455",
+          "accepted_sha256": "dc3bab4788c41db8cc9d54220eb0ca09670e44db676e5e7387a8b7cd8b52ff2d"
         },
-        "claimtitan-sync.mjs": {
-          "live_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83",
-          "accepted_sha256": "b861d8b3d927c7e977b9493866234ecd8d6f34069e85f89195b6de922ed77c3d"
-        },
-        "login-mfa.mjs": {
-          "live_sha256": "a2bdeea9ba70d382f7e3a386aa35731d9a1dafd7badba0ccc1c2a65e11bce316",
-          "accepted_sha256": "6df249b54c337d45c2ad3c603d0be2dbf6b2ca9ce8480617c4c89bd74628df88"
-        },
-        "providers/parity/moov-capabilities.mjs": {
-          "live_sha256": "35467356e9e7c0109da6fabcb27219a2cf61fc58601d5db0ae5439fc2b072665",
-          "accepted_sha256": "6b04fec58cc5a612a66650474a6dcef18141094086d9ff96164a4485df411753"
-        },
-        "providers/production/checkalt-images.mjs": {
-          "live_sha256": "ccfd2577337100a90737826061e2e70e919b6aee5166180855840f431c69b4b9",
-          "accepted_sha256": "355adbab8413b260c4aa8cdaebb4e9cac7a298b002e41f0b91b8b08971aba98e"
+        "providers/production/checkalt-authz.mjs": {
+          "live_sha256": "ebad536f48fe533453bd6360dcb293b429e29230e234b131c674ca9c99f1acfa",
+          "accepted_sha256": "00e3eae8b8f9ede77301dc0df5803b722dc81470ba48921fb1ceaad9cff51a9e"
         },
         "providers/production/checkalt-submit.mjs": {
-          "live_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b",
-          "accepted_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c"
+          "live_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c",
+          "accepted_sha256": "a34396d9114921899f1915d1455935606caafad4f1e9785a24fcda77ae8c5d45"
         }
       },
-      "added": {
-        "app-review-login.mjs": "70ed6e4acba98eb186985b3b0598982e101f5902ab5643ee4c60d3611dedd1b5"
-      },
+      "added": {},
       "removed": {},
       "dependencies": {
         "added": {},
@@ -3547,43 +3529,24 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "51115969431",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51115969431",
-        "main_commit": "b9d4e0f39117d68406e2d4fee4dac6038dc2d90b",
-        "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
-        "live_revision_id": "7448ba3a-6929-43c1-803e-7e36600fc7db",
-        "live_member_count": 6815,
-        "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
+        "run_id": "51159000360",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51159000360",
+        "main_commit": "41f942d50920b14b06bf8bd9fd1c5a6e5abcf540",
+        "live_code_sha256": "JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=",
+        "live_revision_id": "791778be-06b7-4248-8bae-8a4ea443b9cf",
+        "live_member_count": 6816,
+        "candidate_zip_sha256": "26e5257d5d40f2aa327239d827b4dd8c53dbd64fe3eae94c9d754dfbaa3e2c11",
         "candidate_member_count": 6816,
-        "same": 232,
-        "changed": 7,
-        "added": 1,
+        "same": 237,
+        "changed": 3,
+        "added": 0,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737",
-        "notes": "Twenty-eighth production rebuild, started for the auto-deposit front image fix (#2718). A rebuild ships all of main, so it also carries what staging already runs and production does not. Four changes: (1) #2718, staging section forty-seven: auto-deposit.mjs af66a236... -> 1bf5a666..., providers/production/checkalt-images.mjs ccfd2577... -> 355adbab..., providers/production/checkalt-submit.mjs 4d6b6234... -> 6e394c54...: the scheduled deposit job builds a missing bank-ready front copy from the check's own front photo and logs a reason code when a submit fails; the Deposit button's path is unchanged; the job is already on in production, so this takes effect with the apply. (2) #2688, staging section forty-five: providers/parity/moov-capabilities.mjs 35467356... -> 6b04fec5...: only collect-funds.ach and send-funds.ach count; it has no switch, so it takes effect with the apply (its PR read all 20 Moov accounts on 2026-12-21: none relies on a legacy family ID). (3) #2708, staging section forty-six: auth-cognito.mjs 0223b4b1... -> b7fca757..., login-mfa.mjs a2bdeea9... -> 6df249b5..., app-review-login.mjs added 70ed6e4a...: off unless APP_REVIEW_LOGIN_EMAIL and APP_REVIEW_LOGIN_SUB are both set; the production configuration plan sets neither. (4) #2715, staging section forty-six: claimtitan-sync.mjs a17afd28... -> b861d8b3...: field updates, off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true'; the production configuration plan does not set it. Owner, 2026-12-22: \"yes, merge 2721 when green and start the production comparison\". Inspect run 51115969431 (job 157848552483, main b9d4e0f39, read-only, mutation false) read BLOCKED with 8 problems: SOURCE_RECONCILIATION_REQUIRED for six unlisted changes and one unlisted add, and DEPLOYMENT_COLLISION live_mismatch for claimtitan-sync.mjs (the twenty-seventh section, history[26], expected live 1ccb2914 and accepted a17afd28, which is what is live); 232 same, 7 changed, 1 added, 0 removed, dependencies 54/54; /health and /db-health answered 200. The candidate ZIP 24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba is the one the forty-seventh staging apply 51108866737 uploaded and verified (the staging acceptance). Live code aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= is the twenty-seventh apply's (run 50942136088); RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db is the one the production refresh flag config apply 50954254859 left with the code unchanged, so not drift. Planning only: the apply needs the owner's words DEPLOY FULL API PACKAGE TO PRODUCTION for that run, with the inspect's live CodeSha256 and this staging acceptance. No configuration, SQL, IAM or schedule change. Not verified: a real scheduled deposit building its front copy (staging deposits go to the provider sandbox handler, so that path is covered by unit tests only), and that a real check photo fits the bank's size limit after conversion."
-      },
-      "applied": {
-        "run_id": "51119110093",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51119110093",
-        "main_commit": "bf0f87508c9bd146eef95638b0b24898c77f2c88",
-        "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737",
-        "code_sha256_before": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
-        "revision_id_before": "7448ba3a-6929-43c1-803e-7e36600fc7db",
-        "code_sha256_after": "JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=",
-        "revision_id_after": "791778be-06b7-4248-8bae-8a4ea443b9cf",
-        "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
-        "applied_at": "2026-12-22T17:10:38.722Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Twenty-eighth production rebuild (auto-deposit front image #2718, granular Moov capability IDs #2688, App Store review sign-in #2708, ClaimTitan field updates #2715: 7 changed, app-review-login.mjs added, nothing removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO PRODUCTION\" as the run's input. Owner, 2026-12-22: \"Merge 2722 when green, DEPLOY FULL API PACKAGE TO PRODUCTION\". Main bf0f87508 is the merged plan #2722, 8 of 8 checks green on 06547ee37; expected_live_code_sha256 aKaAj162... (inspect 51115969431), staging acceptance run 51108866737. Apply run 51119110093 (job 157859704864): every step success (24 of 24). The job's own inspect step read READY (7 changed, 1 added, 0 removed, 232 same; 6815 live and 6816 candidate members; candidate 24a44f7f...) and took the lease of workstream github-production-rebuild-51119110093 (acquired 2026-12-22T17:10:36.992Z). The receipt-gated writer consumed the receipt (MAC dabe72ef35c2056d7503498210d04453791784b9d5e10ae6e676bdc679e46b3a); its immediately_before fingerprint read aKaAj162... with RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db; its update returned RevisionId 2ea352cc-d032-49ea-8390-310c4da4075a while LastUpdateStatus was InProgress, and its after fingerprint read JKRPf8Ml... with RevisionId 791778be-06b7-4248-8bae-8a4ea443b9cf, the one this record keeps. Role checksops-production-api-execution, 1024 MB and 45 s, 63 variables, variables_sha256 2425c42c4fa06f8384a05fafe1d45c784258ca825c7ad7e39e2477a11201d55f before and after (names and a hash only; no value was printed): the configuration did not change. APP_REVIEW_LOGIN_EMAIL, APP_REVIEW_LOGIN_SUB and AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED are not among the names, so the review sign-in and the field updates stay off in production; AWS_AUTO_DEPOSIT_ENABLED is among them. The verify step re-read the live package as the candidate: VERIFIED. Production now runs the package the staging acceptance apply 51108866737 uploaded and verified. The run's public production smoke answered 200 ok for /health and /db-health. A separate read-only GetFunctionConfiguration at 17:12 UTC read the same CodeSha256 and RevisionId, LastUpdateStatus Successful. No SQL, IAM, schedule, secret or configuration change went with this rebuild. Overlay rows of members this rebuild changed now have a stale live value (ops/production-lambda-rebuild.md step 5) and need a plan reconcile PR, which this record does not make. Not verified by this record: a real scheduled deposit building its front copy, and that a real check photo fits the bank's size limit after conversion (no scheduled run had happened after the apply when this was written); a Moov capability read on the new code."
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51156233614",
+        "notes": "Twenty-ninth production rebuild, for the auto-deposit company switch (#2727, staging section forty-eight), the only change production does not have: auto-deposit.mjs 1bf5a666... -> dc3bab47..., providers/production/checkalt-authz.mjs ebad536f... -> 00e3eae8..., providers/production/checkalt-submit.mjs 6e394c54... -> a34396d9.... The scheduled job is authorized by the company's automatic deposit switch (SQL 195) and acts as the member who turned it on, with no per-check code; it leaves a check to a person when it is a branch deposit, is not both approved_for_deposit and ready_for_deposit, or is already in deposit_items; the Deposit button's step-up is unchanged. The job is already on in production, so this takes effect with the apply: its next run may deposit, for real, any check that waits only for that code. Owner, 2026-12-22: \"yes\" to running the read-only production comparison, then \"yes, merge 2730 when green and open the production plan\". Inspect run 51159000360 (job 157999015822, main 41f942d50, read-only, mutation false) read BLOCKED with 3 problems: DEPLOYMENT_COLLISION live_mismatch for auto-deposit.mjs and providers/production/checkalt-submit.mjs (the twenty-eighth section, history[27], is applied: what is live is the bytes it accepted, not the ones it expected before its apply) and SOURCE_RECONCILIATION_REQUIRED unlisted_change for providers/production/checkalt-authz.mjs (its live bytes are the ones the sixteenth section, history[15], apply 49696437587, put live); 237 same, 3 changed, 0 added, 0 removed, dependencies 54/54; /health and /db-health answered 200. The candidate ZIP 26e5257d5d40f2aa327239d827b4dd8c53dbd64fe3eae94c9d754dfbaa3e2c11 is the one the forty-eighth staging apply 51156233614 uploaded and verified (the staging acceptance). Live code JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo= and RevisionId 791778be-06b7-4248-8bae-8a4ea443b9cf are the twenty-eighth apply's after-state (run 51119110093), so not drift. The twenty-eighth section moves to history[27] unchanged. Planning only: the apply needs the owner's words DEPLOY FULL API PACKAGE TO PRODUCTION for that run, with the inspect's live CodeSha256 and this staging acceptance. No configuration, SQL, IAM or schedule change. Not verified: a real scheduled deposit on these bytes (on staging the job was authorized by the switch and stopped at the image step; staging deposits go to the provider sandbox handler), the production switch rows, that the production job's logins can read deposit_items, and that a real check photo fits the bank's size limit after conversion."
       },
       "history": [
         {
@@ -5492,6 +5455,87 @@
               "/db-health"
             ],
             "notes": "Twenty-seventh production rebuild (ClaimTitan claim refresh slice 1: claimtitan-sync.mjs 1ccb2914... -> a17afd28..., claimtitan.mjs 55b465fe... -> 1ed88c91...; nothing added or removed, no dependency change; #2695), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO PRODUCTION\" as the run's input (the owner typed the phrase in exactly those words for this rebuild on 2026-12-22, after \"Yes\" to merging #2700 when green) from main 92b02c4a0 (the merged plan #2700, 8 of 8 checks green on 23ce43054), with expected_live_code_sha256 VLnpu9jg... (inspect 50936856346) and staging acceptance run 50914577098. Before dispatching, a separate read-only GetFunctionConfiguration read CodeSha256 VLnpu9jg..., RevisionId 0b0c3023-a48c-476e-98d4-a61031428298, LastUpdateStatus Successful: the values the inspect recorded. Apply run 50942136088 (job 157260617486): every step success (24 of 24). The job's own inspect step read READY (2 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate; 6815 live and 6815 candidate members, candidate 68a6808f...) and took the lease of workstream github-production-rebuild-50942136088 (acquired 2026-12-22T01:11:47.421Z). The receipt-gated writer consumed the receipt (MAC b14dd356c45a5b27530ff04edacb6c23d3e416dd1c7ed8c7df122fa594aefae1); its immediately_before fingerprint read VLnpu9jg... (RevisionId 0b0c3023-a48c-476e-98d4-a61031428298); its update returned RevisionId 5dcf4e62-a767-4eac-9c7f-c085b97f2d97 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read aKaAj162... with RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097, the one this record keeps. Role checksops-production-api-execution, 1024 MB and 45 s; variables_sha256 b9453cfaaf998cd087864d6d0a36a4ae62aa7e41cc2a7956813ca615cbff8cf4 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply: AWS_CLAIMTITAN_REFRESH_ENABLED is not among the names, so the refresh step stays off in production. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 aKaAj162... (the base64 of the candidate ZIP's sha256 68a6808f...). Production now runs the package the staging acceptance apply 50914577098 uploaded and verified. The run's public production smoke answered 200 ok for /health and /db-health. A separate read-only GetFunctionConfiguration at 01:12 UTC read the same CodeSha256 and RevisionId 655e08c6, LastUpdateStatus Successful, 62 variables, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent; the function's Errors metric read 0 from 01:11 to 01:12 UTC. No SQL, IAM, schedule, secret or configuration change went with this rebuild; SQL 205 was already applied in production (record #2693). The overlay member claimtitan.mjs (REPLACE) is now live with its accepted bytes, so its overlay row's live value is stale (ops/production-lambda-rebuild.md step 5) and needs a plan reconcile PR, which this record does not make. Not verified by this record: /db-readonly-validate was not called in production by this run (staging answered 200 for it on the same ZIP in run 50914577098); no claim refresh has run in production, because the flag is off."
+          }
+        },
+        {
+          "status": "applied",
+          "members": {
+            "auth-cognito.mjs": {
+              "live_sha256": "0223b4b1672c9ceeb2c50c4fb2c1a5952567e45da03f7ded95dcfdcb6c61e1ea",
+              "accepted_sha256": "b7fca75740ba810018e40030a4c6114e39055d3667feb29308138b5aa9a63eba"
+            },
+            "auto-deposit.mjs": {
+              "live_sha256": "af66a2369c991915e6f19546bae3d3d5ce1bc32adceb42de58b458cbb4572220",
+              "accepted_sha256": "1bf5a666b9715a98e50bcbfd2e2be3101ce2d767a9522224c91e8a5ca5aeb455"
+            },
+            "claimtitan-sync.mjs": {
+              "live_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83",
+              "accepted_sha256": "b861d8b3d927c7e977b9493866234ecd8d6f34069e85f89195b6de922ed77c3d"
+            },
+            "login-mfa.mjs": {
+              "live_sha256": "a2bdeea9ba70d382f7e3a386aa35731d9a1dafd7badba0ccc1c2a65e11bce316",
+              "accepted_sha256": "6df249b54c337d45c2ad3c603d0be2dbf6b2ca9ce8480617c4c89bd74628df88"
+            },
+            "providers/parity/moov-capabilities.mjs": {
+              "live_sha256": "35467356e9e7c0109da6fabcb27219a2cf61fc58601d5db0ae5439fc2b072665",
+              "accepted_sha256": "6b04fec58cc5a612a66650474a6dcef18141094086d9ff96164a4485df411753"
+            },
+            "providers/production/checkalt-images.mjs": {
+              "live_sha256": "ccfd2577337100a90737826061e2e70e919b6aee5166180855840f431c69b4b9",
+              "accepted_sha256": "355adbab8413b260c4aa8cdaebb4e9cac7a298b002e41f0b91b8b08971aba98e"
+            },
+            "providers/production/checkalt-submit.mjs": {
+              "live_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b",
+              "accepted_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c"
+            }
+          },
+          "added": {
+            "app-review-login.mjs": "70ed6e4acba98eb186985b3b0598982e101f5902ab5643ee4c60d3611dedd1b5"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "51115969431",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51115969431",
+            "main_commit": "b9d4e0f39117d68406e2d4fee4dac6038dc2d90b",
+            "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+            "live_revision_id": "7448ba3a-6929-43c1-803e-7e36600fc7db",
+            "live_member_count": 6815,
+            "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
+            "candidate_member_count": 6816,
+            "same": 232,
+            "changed": 7,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737",
+            "notes": "Twenty-eighth production rebuild, started for the auto-deposit front image fix (#2718). A rebuild ships all of main, so it also carries what staging already runs and production does not. Four changes: (1) #2718, staging section forty-seven: auto-deposit.mjs af66a236... -> 1bf5a666..., providers/production/checkalt-images.mjs ccfd2577... -> 355adbab..., providers/production/checkalt-submit.mjs 4d6b6234... -> 6e394c54...: the scheduled deposit job builds a missing bank-ready front copy from the check's own front photo and logs a reason code when a submit fails; the Deposit button's path is unchanged; the job is already on in production, so this takes effect with the apply. (2) #2688, staging section forty-five: providers/parity/moov-capabilities.mjs 35467356... -> 6b04fec5...: only collect-funds.ach and send-funds.ach count; it has no switch, so it takes effect with the apply (its PR read all 20 Moov accounts on 2026-12-21: none relies on a legacy family ID). (3) #2708, staging section forty-six: auth-cognito.mjs 0223b4b1... -> b7fca757..., login-mfa.mjs a2bdeea9... -> 6df249b5..., app-review-login.mjs added 70ed6e4a...: off unless APP_REVIEW_LOGIN_EMAIL and APP_REVIEW_LOGIN_SUB are both set; the production configuration plan sets neither. (4) #2715, staging section forty-six: claimtitan-sync.mjs a17afd28... -> b861d8b3...: field updates, off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true'; the production configuration plan does not set it. Owner, 2026-12-22: \"yes, merge 2721 when green and start the production comparison\". Inspect run 51115969431 (job 157848552483, main b9d4e0f39, read-only, mutation false) read BLOCKED with 8 problems: SOURCE_RECONCILIATION_REQUIRED for six unlisted changes and one unlisted add, and DEPLOYMENT_COLLISION live_mismatch for claimtitan-sync.mjs (the twenty-seventh section, history[26], expected live 1ccb2914 and accepted a17afd28, which is what is live); 232 same, 7 changed, 1 added, 0 removed, dependencies 54/54; /health and /db-health answered 200. The candidate ZIP 24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba is the one the forty-seventh staging apply 51108866737 uploaded and verified (the staging acceptance). Live code aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= is the twenty-seventh apply's (run 50942136088); RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db is the one the production refresh flag config apply 50954254859 left with the code unchanged, so not drift. Planning only: the apply needs the owner's words DEPLOY FULL API PACKAGE TO PRODUCTION for that run, with the inspect's live CodeSha256 and this staging acceptance. No configuration, SQL, IAM or schedule change. Not verified: a real scheduled deposit building its front copy (staging deposits go to the provider sandbox handler, so that path is covered by unit tests only), and that a real check photo fits the bank's size limit after conversion."
+          },
+          "applied": {
+            "run_id": "51119110093",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51119110093",
+            "main_commit": "bf0f87508c9bd146eef95638b0b24898c77f2c88",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737",
+            "code_sha256_before": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+            "revision_id_before": "7448ba3a-6929-43c1-803e-7e36600fc7db",
+            "code_sha256_after": "JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=",
+            "revision_id_after": "791778be-06b7-4248-8bae-8a4ea443b9cf",
+            "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
+            "applied_at": "2026-12-22T17:10:38.722Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Twenty-eighth production rebuild (auto-deposit front image #2718, granular Moov capability IDs #2688, App Store review sign-in #2708, ClaimTitan field updates #2715: 7 changed, app-review-login.mjs added, nothing removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO PRODUCTION\" as the run's input. Owner, 2026-12-22: \"Merge 2722 when green, DEPLOY FULL API PACKAGE TO PRODUCTION\". Main bf0f87508 is the merged plan #2722, 8 of 8 checks green on 06547ee37; expected_live_code_sha256 aKaAj162... (inspect 51115969431), staging acceptance run 51108866737. Apply run 51119110093 (job 157859704864): every step success (24 of 24). The job's own inspect step read READY (7 changed, 1 added, 0 removed, 232 same; 6815 live and 6816 candidate members; candidate 24a44f7f...) and took the lease of workstream github-production-rebuild-51119110093 (acquired 2026-12-22T17:10:36.992Z). The receipt-gated writer consumed the receipt (MAC dabe72ef35c2056d7503498210d04453791784b9d5e10ae6e676bdc679e46b3a); its immediately_before fingerprint read aKaAj162... with RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db; its update returned RevisionId 2ea352cc-d032-49ea-8390-310c4da4075a while LastUpdateStatus was InProgress, and its after fingerprint read JKRPf8Ml... with RevisionId 791778be-06b7-4248-8bae-8a4ea443b9cf, the one this record keeps. Role checksops-production-api-execution, 1024 MB and 45 s, 63 variables, variables_sha256 2425c42c4fa06f8384a05fafe1d45c784258ca825c7ad7e39e2477a11201d55f before and after (names and a hash only; no value was printed): the configuration did not change. APP_REVIEW_LOGIN_EMAIL, APP_REVIEW_LOGIN_SUB and AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED are not among the names, so the review sign-in and the field updates stay off in production; AWS_AUTO_DEPOSIT_ENABLED is among them. The verify step re-read the live package as the candidate: VERIFIED. Production now runs the package the staging acceptance apply 51108866737 uploaded and verified. The run's public production smoke answered 200 ok for /health and /db-health. A separate read-only GetFunctionConfiguration at 17:12 UTC read the same CodeSha256 and RevisionId, LastUpdateStatus Successful. No SQL, IAM, schedule, secret or configuration change went with this rebuild. Overlay rows of members this rebuild changed now have a stale live value (ops/production-lambda-rebuild.md step 5) and need a plan reconcile PR, which this record does not make. Not verified by this record: a real scheduled deposit building its front copy, and that a real check photo fits the bank's size limit after conversion (no scheduled run had happened after the apply when this was written); a Moov capability read on the new code."
           }
         }
       ]
