@@ -574,7 +574,7 @@ export function TenantManagement() {
       {payTarget && <TenantPaymentAccountPanel tenantId={payTarget.id} tenantName={payTarget.name} isOpen={true} onClose={() => setPayTarget(null)} />}
 
       <Dialog open={!!securityTarget} onOpenChange={(open) => { if (!open) setSecurityTarget(null); }}>
-        <DialogContent className="w-[95vw] max-w-[1400px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] max-w-[1400px] max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Security & Compliance — {securityTarget?.name}</DialogTitle>
           </DialogHeader>

@@ -255,7 +255,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-11-11
   assert.equal(STAGING.sql151, undefined);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql154-tenant-starter-package-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql154-production-apply"\]/);
-  assert.match(rows, /sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199\)/);
+  assert.match(rows, /sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207\)/);
   assert.doesNotMatch(rows, /sql151/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
@@ -316,12 +316,12 @@ test('order: predecessor SQL 102 (supersedes SQL 102 and SQL 98); four functions
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
   assert.match(validator, /table: 'check_billing_events',\n\s+trigger: 'aws_check_billing_event_starter_package',\n\s+functionName: 'aws_apply_starter_package_to_event'/);
   assert.match(validator, /table: 'tenants',\n\s+trigger: 'aws_tenant_starter_package_audit',\n\s+functionName: 'aws_tenant_starter_package_audit_row'/);
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   // (tenant-billing-handlers.mjs is counted as it stood before the tenant company type API field plan moved it on to SQL 175.)
   const movedOnTo175 = (m) => m === 'tenant-billing-handlers.mjs' && plan.members[m].sql_before === SQL175_FILE;
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL154_FILE || movedOnTo175(m)).sort(), ['tenant-billing-engine.mjs', 'tenant-billing-handlers.mjs']);
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL175_FILE), ['tenant-billing-handlers.mjs']);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/204_claimtitan_note_outbox.sql');
   assert.equal(plan.sql_prerequisites[SQL151_FILE], undefined);
   assert.equal(readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL151_FILE], undefined);
   // SQL 154's statements outside function bodies: two DO blocks, two ALTER TABLE, the REVOKEs and the two GRANTs.
@@ -354,7 +354,7 @@ test('order: predecessor SQL 102 (supersedes SQL 102 and SQL 98); four functions
   assert.match(runbook, /APPLY_TENANT_STARTER_PACKAGE/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql154` \|/);
-  assert.match(oneShot, /`sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`\) \|/);
+  assert.match(oneShot, /`sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql154-tenant-starter-package-production-apply\.mjs --inspect/);
 });
 

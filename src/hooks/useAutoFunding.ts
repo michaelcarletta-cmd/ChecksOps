@@ -69,7 +69,8 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> 
   return data as T;
 }
 
-export const AUTHORIZATION_VERSION = "2026-01-ach-debit-v1";
+// The authorization wording version lives with the re-accept rule (src/lib/payments/autoFundingAuthorization.ts).
+export { AUTHORIZATION_VERSION } from "@/lib/payments/autoFundingAuthorization";
 
 export function useAutoFunding() {
   const { tenant } = useTenant();

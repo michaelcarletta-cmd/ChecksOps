@@ -94,6 +94,14 @@ This runs only after the change is merged to main and the owner approves the run
 5. Record the date, SSM command id, source commit and the answer in `production_inspect` of the
    configuration file, in a reviewed change.
 
+**Result (2026-12-18).** Owner: "yes, run the deposit state check", asking why Property Pros
+Consulting gets an error on Deposit. SSM `35eceb33-74dd-4870-9226-93643b974172` (Success, exit 0)
+on main `385aaa039` (transfer run 50317325048). One stranded row: created and attempted 14:25Z,
+`status` `error`, `failure_class` `provider_error`, on a check still `approved_for_deposit` /
+`ready_for_deposit` with no other row, so every later press on it answers
+`reconciliation_required`. The output names no tenant and no error text, so it does not show
+whose check it is or CheckAlt's reason. Recorded in `production_inspect`.
+
 ## Reading the answer
 
 - `row_security` has a `true`: the rows are what `checksops_admin` can see, not every row. Stop

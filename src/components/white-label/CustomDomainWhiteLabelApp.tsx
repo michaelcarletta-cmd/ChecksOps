@@ -5,10 +5,9 @@ import { ThemeScope } from "@/hooks/useTheme";
 import { WhiteLabelLogin } from "@/components/white-label/WhiteLabelLogin";
 import { WhiteLabelCheckCenter } from "@/components/white-label/WhiteLabelCheckCenter";
 import { WorkspaceHeader } from "@/components/white-label/WorkspaceHeader";
-import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
-import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useWorkspaceMembership } from "@/hooks/useWorkspaceMembership";
 import { loginPathWithNext, postLoginPath } from "@/lib/loginReturnPath";
@@ -20,19 +19,6 @@ const WalletOps = lazy(() => import("@/pages/WalletOps"));
 const WhiteLabelSettings = lazy(() =>
   import("@/components/white-label/WhiteLabelSettings").then((m) => ({ default: m.WhiteLabelSettings })),
 );
-
-function SubPageHeader() {
-  const navigate = useNavigate();
-  return (
-    <WorkspaceHeader
-      basePath=""
-      onSignOut={async () => {
-        await supabase.auth.signOut();
-        navigate("/login", { replace: true });
-      }}
-    />
-  );
-}
 
 function CustomDomainRoutes() {
   const { tenant, loading, error } = useTenant();
@@ -131,8 +117,8 @@ function CustomDomainRoutes() {
       <Route
         path="/payments"
         element={requireAuth(
-          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
-            <SubPageHeader />
+          <div className="min-h-screen bg-background max-w-full overflow-x-clip">
+            <WorkspaceHeader basePath="" />
             <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
               <Payments />
@@ -144,8 +130,8 @@ function CustomDomainRoutes() {
       <Route
         path="/cash-jobs"
         element={requireAuth(
-          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
-            <SubPageHeader />
+          <div className="min-h-screen bg-background max-w-full overflow-x-clip">
+            <WorkspaceHeader basePath="" />
             <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
               <CashJobs />
@@ -159,8 +145,8 @@ function CustomDomainRoutes() {
       <Route
         path="/wallet-ops"
         element={requireAuth(
-          <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
-            <SubPageHeader />
+          <div className="min-h-screen bg-background max-w-full overflow-x-clip">
+            <WorkspaceHeader basePath="" />
             <div className="p-2 sm:p-3 md:p-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
               <WalletOps />

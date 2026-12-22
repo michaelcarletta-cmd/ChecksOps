@@ -103,7 +103,7 @@ export const payrollRecipientName = (run: PayrollRun): string => {
 
 /** Payroll History: the payee's name and second line, for a stakeholder or a vendor payee. */
 export function payrollPayeeLines(run: PayrollRun): { name: string; detail: string | null } {
-  if (isVendorPayrollRun(run)) return { name: run.vendor_name || PAYROLL_VENDOR_FALLBACK_NAME, detail: "Vendor · ChecksOps wallet" };
+  if (isVendorPayrollRun(run)) return { name: run.vendor_name || PAYROLL_VENDOR_FALLBACK_NAME, detail: "Vendor · ChecksOps Wallet" };
   const acct = run.stakeholder_accounts ?? null;
   return { name: acct?.nickname ?? "—", detail: acct?.custname ?? null };
 }

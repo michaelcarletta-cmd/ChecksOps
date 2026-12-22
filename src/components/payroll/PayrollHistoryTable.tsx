@@ -15,7 +15,7 @@ const STATUS_STYLE: Record<string, string> = {
   unknown: "bg-amber-500/10 text-amber-600 border-amber-500/20",
 };
 
-const SPEED_LABEL: Record<string, string> = { next_day: "Next Day", same_day: "Same Day", instant: "Instant" };
+const SPEED_LABEL: Record<string, string> = { next_day: "Next Day", same_day: "Same Day", instant: "Instant transfer" };
 
 export function PayrollHistoryTable() {
   const { tenant } = useTenant();

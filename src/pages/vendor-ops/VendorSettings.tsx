@@ -16,7 +16,7 @@ export default function VendorSettings() {
         eyebrow="Vendor Portal"
         icon={<SettingsIcon />}
         title="Settings"
-        description="Sign-in security, and your payment account, wallet and bank account."
+        description="Sign-in security, and your payment account, ChecksOps Wallet and bank account."
       />
       <section className="space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Security</h2>

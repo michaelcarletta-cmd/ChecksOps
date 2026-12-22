@@ -217,7 +217,7 @@ export function LossDraftDocsManager({
         openTemplateFor(preset, insertedId);
       }
     } catch (e: any) {
-      toast({ title: "Failed to add", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't add the document. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -228,7 +228,7 @@ export function LossDraftDocsManager({
     const { preset, docId } = templateOpen;
     if (!preset.template) return;
     if (!templateForm.homeowner_name?.trim()) {
-      toast({ title: "Homeowner name required", variant: "destructive" });
+      toast({ title: "Enter the homeowner's name", variant: "destructive" });
       return;
     }
     setBusy(true);
@@ -251,7 +251,7 @@ export function LossDraftDocsManager({
         },
       });
       if (error) throw error;
-      if (!data?.ok || !data?.path) throw new Error(data?.error || "Failed to generate document");
+      if (!data?.ok || !data?.path) throw new Error(data?.error || "We couldn't create the document. Try again.");
       // The generator answers signedUrl (signed_url on older builds) and no file name.
       const signedUrl: string | undefined = data.signedUrl ?? data.signed_url;
       const fileName: string = data.file_name || fileNameFromPath(data.path);
@@ -289,7 +289,7 @@ export function LossDraftDocsManager({
         });
       }
     } catch (e: any) {
-      toast({ title: "Generation failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't create the document. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -321,7 +321,7 @@ export function LossDraftDocsManager({
       toast({ title: "Uploaded" });
       onChanged();
     } catch (e: any) {
-      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the file. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setUploadingDocId(null);
     }
@@ -341,7 +341,7 @@ export function LossDraftDocsManager({
       toast({ title: "Removed" });
       onChanged();
     } catch (e: any) {
-      toast({ title: "Delete failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't delete the document. Try again.", description: e.message, variant: "destructive" });
     }
   };
 
@@ -366,7 +366,7 @@ export function LossDraftDocsManager({
       toast({ title: "Attachment removed" });
       onChanged();
     } catch (e: any) {
-      toast({ title: "Remove failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't remove the attachment. Try again.", description: e.message, variant: "destructive" });
     }
   };
 
@@ -387,7 +387,7 @@ export function LossDraftDocsManager({
       if (error) throw error;
       onChanged();
     } catch (e: any) {
-      toast({ title: "Update failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't update the document. Try again.", description: e.message, variant: "destructive" });
     }
   };
 
@@ -402,7 +402,7 @@ export function LossDraftDocsManager({
       if (error) throw error;
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (e: any) {
-      toast({ title: "Download failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't download the file. Try again.", description: e.message, variant: "destructive" });
     }
   };
 
@@ -422,7 +422,7 @@ export function LossDraftDocsManager({
         signedUrl: data.signedUrl,
       });
     } catch (e: any) {
-      toast({ title: "Could not open", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't open the file. Try again.", description: e.message, variant: "destructive" });
     }
   };
 
@@ -653,7 +653,7 @@ export function LossDraftDocsManager({
               print as underlines on the generated PDF.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto">
+          <div className="grid grid-cols-2 gap-2 max-h-[60dvh] overflow-y-auto">
             <div className="col-span-2">
               <Label className="text-xs">Homeowner name *</Label>
               <Input value={templateForm.homeowner_name ?? ""} onChange={(e) => setTemplateForm({ ...templateForm, homeowner_name: e.target.value })} />

@@ -137,7 +137,7 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
       qc.invalidateQueries({ queryKey: signatureSourceFilesQueryKey(resolvedClaimId, checkIntakeItemId) });
     } catch (err: any) {
       toast({
-        title: "Upload failed",
+        title: "We couldn't upload the file. Try again.",
         description: err.message,
         variant: "destructive",
       });
@@ -163,7 +163,7 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
     },
     onError: (err: Error) =>
       toast({
-        title: "Could not delete",
+        title: "We couldn't delete the file. Try again.",
         description: err.message,
         variant: "destructive",
       }),
@@ -191,7 +191,7 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
     },
     onError: (err: Error) =>
       toast({
-        title: "Could not send",
+        title: "We couldn't send it to the homeowner. Try again.",
         description: err.message,
         variant: "destructive",
       }),
@@ -203,7 +203,7 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
       .createSignedUrl(file.file_path, 300);
     if (error || !data?.signedUrl) {
       toast({
-        title: "Could not open file",
+        title: "We couldn't open the file. Try again.",
         description: error?.message,
         variant: "destructive",
       });
@@ -393,7 +393,7 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
       </div>
 
       <Dialog open={!!preview} onOpenChange={() => setPreview(null)}>
-        <DialogContent className="max-w-3xl max-h-[85vh]">
+        <DialogContent className="max-w-3xl max-h-[85dvh]">
           <DialogHeader>
             <DialogTitle className="text-sm">{preview?.name}</DialogTitle>
           </DialogHeader>
@@ -401,13 +401,13 @@ export function CheckFilesSection({ checkIntakeItemId, claimId = null }: CheckFi
             (preview.name.toLowerCase().endsWith(".pdf") ? (
               <iframe
                 src={preview.url}
-                className="w-full h-[70vh] rounded border"
+                className="w-full h-[70dvh] rounded border"
               />
             ) : (
               <img
                 src={preview.url}
                 alt={preview.name}
-                className="max-w-full max-h-[70vh] object-contain mx-auto rounded"
+                className="max-w-full max-h-[70dvh] object-contain mx-auto rounded"
               />
             ))}
         </DialogContent>

@@ -27,7 +27,7 @@ const addedOn = (at: string | null) => {
 };
 
 /**
- * Settings → Bank Account/Stakeholders → Vendors: the vendor payees this organization can pay.
+ * Settings → Bank Account/Payees → Vendors: the vendor payees this organization can pay.
  * Any member adds a vendor by the vendor's Partner Code and removes it again. Adding one creates no
  * partnership and shares nothing; it only lets this organization pay the vendor's ChecksOps wallet
  * from a check's Funds tab or the Payroll payment dialog.
@@ -45,7 +45,7 @@ export function VendorPayeesSettings() {
 
   const add = useMutation({
     mutationFn: async () => {
-      if (!tenantId) throw new Error("No organization selected.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       if (!isValidVendorCode(code)) {
         throw new Error(`Vendor codes are ${VENDOR_CODE_MIN} to ${VENDOR_CODE_MAX} characters: letters, numbers, "-" and "_".`);
       }
@@ -59,26 +59,26 @@ export function VendorPayeesSettings() {
       setCode("");
       refresh();
     },
-    onError: (e: Error) => toast({ title: "Vendor not added", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't add the vendor. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const remove = useMutation({
     mutationFn: async (vendorTenantId: string) => {
-      if (!tenantId) throw new Error("No organization selected.");
+      if (!tenantId) throw new Error("Your company hasn't loaded yet. Wait a moment and try again.");
       await removeVendorPayee(tenantId, vendorTenantId);
     },
     onSuccess: () => {
       toast({ title: "Vendor removed" });
       refresh();
     },
-    onError: (e: Error) => toast({ title: "Vendor not removed", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => toast({ title: "We couldn't remove the vendor. Try again.", description: e.message, variant: "destructive" }),
   });
 
   return (
     <SectionCard
       title="Vendors"
       icon={<Store className="h-4 w-4 text-primary" />}
-      description="Companies you pay to their ChecksOps wallet. Add a vendor by its Partner Code."
+      description="Companies you pay to their ChecksOps Wallet. Add a vendor by its Partner Code."
     >
       <div className="space-y-4" data-testid="vendor-payees-card">
         <div className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">

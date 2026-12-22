@@ -8,14 +8,14 @@
       "set": {},
       "unset": {},
       "inspect": {
-        "run_id": "49803619671",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49803619671",
-        "main_commit": "1a31f3dd0293774b449572809b0ad62a442bfbab",
-        "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
-        "live_revision_id": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
-        "live_configuration_sha256": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
-        "live_variable_count": 53,
-        "notes": "Owner, 2026-12-16: \"Start the 24-hour reminders in staging\", then \"Yes\" to the one-time IAM step, \"Yes\" to attaching it as a separate managed policy, and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING\" for the schedule. This plan is the last staging step of ops/endorsement-reminders-schedule.md: the flag. Why: runEndorsementReminders (aws/functions/api/endorsement-reminder-sender.mjs) claims nothing and changes nothing unless endorsementRemindersEnabled() is true, and the key is absent on staging. Until then each run of the schedule answers that it is disabled. What is already in place on staging: SQL 193 (aws_endorsement_reminders_claim and aws_endorsement_reminder_finish); the live package eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo= carries endorsement-reminder-sender.mjs and its index.mjs route; the stack checksops-staging-endorsement-reminders-schedule was created by run 49803226225 (VERIFIED: ENABLED, cron(0/15 9-10 * * ? *) America/New_York, target checksops-staging-api) after #2479 shortened the template Description (the first create, run 49798052817, failed at CreateStack and created nothing). The deploy role's rights for that stack are the managed policy ChecksOpsStagingEndorsementRemindersScheduleDeploy, created from ops/endorsement-reminders-schedule/staging-deploy-policy.json and attached on 2026-12-16 because the role's inline policies were at the 10240-byte limit. What the flag does: each scheduled run claims the endorsements still waiting for a signature (sent, unsigned, not a mortgage company, with an email and a link, fewer than 30 emails, the last one at least 20 hours old, the check not deposited or closed), stamps each one first so no run sends it twice, and sends each payee one reminder email (the signing request's email, subject marked Reminder:), recording the outcome in the audit logs (auto_reminder_sent or auto_reminder_failed). It is a Lambda-wide flag: it applies to every company on staging. It moves no money, changes no check status and signs nothing. On staging the email goes through the same mailers as the first request (AWS_EMAIL_MODE is among the live names). endorsementRemindersEnabled reads the value trimmed and lower-cased and compares it with true; the plan sets exactly true. The key is not credential-like: it is a flag. Inspect run 49803619671 (job 153441855048, main 1a31f3d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and this key not among them, so from is null. CodeSha256 eeAS+XMV..., RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c... are not the values the previous section's apply 49673578343 left: a full-package rebuild ran in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no run of the schedule was read; which endorsements on staging are due a reminder was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped). The previous section (endorsement auto-advance flag on, inspect 49669505619, apply 49673578343) is history[10], verbatim."
+        "run_id": "51102363709",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51102363709",
+        "main_commit": "23cdd137119540af47961aa9c7d60bc93bf4b2f8",
+        "live_code_sha256": "GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs=",
+        "live_revision_id": "9cd620e1-8314-4cd4-8e31-4fd7f1568ed9",
+        "live_configuration_sha256": "8aeb442911ab71fc52718abf86c71ef9402749f34d164055c90ec97015b5d828",
+        "live_variable_count": 57,
+        "notes": "Owner, 2026-12-22: \"Start the staging config plan\", then, after the combined forty-sixth staging rebuild was recorded, \"Record PR merged, start the staging config plan\". This plan is the switch step for ClaimTitan claim refresh slice 2 (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9 step 6, field updates). Why: the field-update step of runClaimTitanRefresh (aws/functions/api/claimtitan-sync.mjs) does nothing unless claimTitanFieldUpdatesEnabled() reads AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED as exactly true, and the key is absent on staging (read-only inspect 51102363709 on main 23cdd1371 read PENDING_PLAN, 57 variables, AWS_CLAIMTITAN_SYNC_ENABLED and AWS_CLAIMTITAN_REFRESH_ENABLED present and AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED absent; mutation false). What is already in place on staging: SQL 207 (aws_claimtitan_claim_refresh_apply; staging apply, wave 98); the live package GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs= with RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9 from the forty-sixth staging rebuild (apply 51098858947, #2716, #2717) carries claimtitan-sync.mjs b861d8b3 with the field-update step; that rebuild changed only the code (its variables hash read the same before and after), which is why the configuration hash moved on from the previous apply's configuration_sha256_after; the refresh flag AWS_CLAIMTITAN_REFRESH_ENABLED is on (apply 50922214195, now history[14]) and the stack checksops-staging-claimtitan-sync-schedule (run 50721329799, rate(5 minutes)) invokes the job. What the flag does: in each scheduled refresh, for each linked claim the change scan reads (not a stale link, not one linked in the same run; the catch-up only links), the job sends ClaimTitan's mapped fields to aws_claimtitan_claim_refresh_apply, which writes only when ClaimTitan's updated_at is later than the link's and keeps one claimtitan_claim_field_changes row per changed field. Fields: policyholder name and address, state code, insurer, loss date, loss type, loss description, and closed (true only). It never changes the claim number, claim amount, email, phone, mortgage company or status, and never clears a value: a value ClaimTitan leaves out or sends in a shape SQL 207 would refuse is left out. At most 100 claims per connection per run and no extra ClaimTitan request; it writes no token anywhere. It is a Lambda-wide flag: it applies to every company on staging with an active ClaimTitan connection. It moves no money and changes no check. The inspect's public smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId. Production is not touched. Not verified by this plan: no field update has run against ClaimTitan, and whether ClaimTitan's claim list rows carry the address, insurer and loss fields is not known (design Q2); the staging acceptance is the owner's check of a ClaimTitan claim changed after the apply and its ChecksOps claim. The previous staging section (ClaimTitan claim refresh flag, apply 50922214195) moved to history[14] verbatim."
       },
       "history": [
         {
@@ -487,30 +487,194 @@
               "unset": {}
             }
           }
+        },
+        {
+          "inspect": {
+            "run_id": "49803619671",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49803619671",
+            "main_commit": "1a31f3dd0293774b449572809b0ad62a442bfbab",
+            "live_code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "live_revision_id": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
+            "live_configuration_sha256": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
+            "live_variable_count": 53,
+            "notes": "Owner, 2026-12-16: \"Start the 24-hour reminders in staging\", then \"Yes\" to the one-time IAM step, \"Yes\" to attaching it as a separate managed policy, and \"CREATE ENDORSEMENT REMINDER SCHEDULE IN STAGING\" for the schedule. This plan is the last staging step of ops/endorsement-reminders-schedule.md: the flag. Why: runEndorsementReminders (aws/functions/api/endorsement-reminder-sender.mjs) claims nothing and changes nothing unless endorsementRemindersEnabled() is true, and the key is absent on staging. Until then each run of the schedule answers that it is disabled. What is already in place on staging: SQL 193 (aws_endorsement_reminders_claim and aws_endorsement_reminder_finish); the live package eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo= carries endorsement-reminder-sender.mjs and its index.mjs route; the stack checksops-staging-endorsement-reminders-schedule was created by run 49803226225 (VERIFIED: ENABLED, cron(0/15 9-10 * * ? *) America/New_York, target checksops-staging-api) after #2479 shortened the template Description (the first create, run 49798052817, failed at CreateStack and created nothing). The deploy role's rights for that stack are the managed policy ChecksOpsStagingEndorsementRemindersScheduleDeploy, created from ops/endorsement-reminders-schedule/staging-deploy-policy.json and attached on 2026-12-16 because the role's inline policies were at the 10240-byte limit. What the flag does: each scheduled run claims the endorsements still waiting for a signature (sent, unsigned, not a mortgage company, with an email and a link, fewer than 30 emails, the last one at least 20 hours old, the check not deposited or closed), stamps each one first so no run sends it twice, and sends each payee one reminder email (the signing request's email, subject marked Reminder:), recording the outcome in the audit logs (auto_reminder_sent or auto_reminder_failed). It is a Lambda-wide flag: it applies to every company on staging. It moves no money, changes no check status and signs nothing. On staging the email goes through the same mailers as the first request (AWS_EMAIL_MODE is among the live names). endorsementRemindersEnabled reads the value trimmed and lower-cased and compares it with true; the plan sets exactly true. The key is not credential-like: it is a flag. Inspect run 49803619671 (job 153441855048, main 1a31f3d, read-only, mutation false) read PENDING_PLAN with 53 live variable names and this key not among them, so from is null. CodeSha256 eeAS+XMV..., RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c... are not the values the previous section's apply 49673578343 left: a full-package rebuild ran in between. Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), approval phrase APPLY API CONFIGURATION TO STAGING. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no run of the schedule was read; which endorsements on staging are due a reminder was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped). The previous section (endorsement auto-advance flag on, inspect 49669505619, apply 49673578343) is history[10], verbatim."
+          },
+          "applied": {
+            "run_id": "49806584563",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49806584563",
+            "main_commit": "5c5001a5c566abd6f4680b1d8056fa996a05ed19",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "d8f0ad8a4458a4d920b852f1bde971e2195684a4ddd407e50c25cf4b31d27ed3",
+            "revision_id_before": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
+            "revision_id_after": "e3684a92-f8b9-4ac1-9c36-194b1116a52a",
+            "configuration_sha256_before": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
+            "configuration_sha256_after": "1ed1179c4930b3ae73526256b94da6849d7364482c3aa53b25192a0f8678fba7",
+            "applied_at": "2026-12-16T13:22:14.585Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+            "state": "VERIFIED",
+            "notes": "Owner, 2026-12-16: \"merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2480 merged as 5c5001a with 8 of 8 checks green on 972926f). A fresh read-only inspect on main 5c5001a (run 49806458078, job 153451749770, mutation false) read READY with one change on RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c..., 53 variables, change sha256 d8f0ad8a...: the values the plan's inspect 49803619671 recorded. Apply run 49806584563 (job 153452198742, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49806584563 (acquired 2026-12-16T13:22:12.412Z), receipt MAC d5fefa9faaf4a9c788c58788c6473ea18b5ee6a2121df4fec92adfabb5f6d737 consumed, the same RevisionId re-read immediately before the write, update RevisionId bef813f1-ecd4-4194-b754-1aee9179661f while the update was still in progress. Verify step VERIFIED (54 variables: 53 + 1 set; the key reads live \"true\", already_accepted), RevisionId e3684a92-f8b9-4ac1-9c36-194b1116a52a, configuration 1ed1179c.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, 54 variables and the key \"true\". With the flag on, each run of the schedule checksops-staging-endorsement-reminders (created by run 49803226225) claims the endorsements due a reminder and sends each payee one reminder email, for every company on staging; it moves no money. Not verified by this record: no run of the schedule has happened yet (the first is 9:00 New York the next morning), so no reminder has been read as sent; which endorsements are due was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped).",
+            "applied_change": {
+              "set": {
+                "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
+        },
+        {
+          "inspect": {
+            "run_id": "50206370755",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50206370755",
+            "main_commit": "98d4f5a1ad2bc242b41ce64a0236effa020cb687",
+            "live_code_sha256": "8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=",
+            "live_revision_id": "bbe4daed-86d0-4242-b6a7-dc62aa080219",
+            "live_configuration_sha256": "1f99e01d6545262adc792e4249f5d0d75f15b4bda73ddc31912244ea803369b6",
+            "live_variable_count": 54,
+            "notes": "Owner, 2026-12-18: \"Yes\" when asked whether to build the PR that turns on the staging practice switch. This plan is step 4 of ops/wallet-topup-dry-run-schedule.md: the flag. Why: runWalletTopupDryRun (aws/functions/api/wallet-topup.mjs) answers wallet_topup_dry_run_disabled and opens no database connection unless AWS_WALLET_TOPUP_DRY_RUN_ENABLED is exactly true, and the key is absent on staging (read-only inspect 50206370755 on main 98d4f5a read PENDING_PLAN, 54 variables, neither wallet top-up key present). What is already in place on staging: SQL 199 (apply 50149355942, read-live 50150158324); the live package 8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew= from the thirty-third staging rebuild (apply 50156700910, #2558) carries wallet-topup.mjs and its index.mjs route; the stack checksops-staging-wallet-topup-dry-run-schedule was created by run 50203964846 (VERIFIED: ENABLED, cron(0/30 * * * ? *) America/New_York, 1 tenant, recorded in #2561) with the deploy rights of the managed policy ChecksOpsStagingWalletTopupDryRunScheduleDeploy. What the flag does: each scheduled run reads, in one READ ONLY transaction that is always rolled back, the listed companies' wallet top-up robots and the wallet balance last stored from Moov, and logs what the daily and pull-early robots would pull and why it would skip the rest. It calls no provider, posts no transfer and moves no money. The pulling job's flag AWS_WALLET_TOPUP_ENABLED is not set by this plan and stays absent. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId. Production is not touched. Not verified by this plan: no run of the job has been read; the staging acceptance (step 5) is the first run after the apply. The previous staging section (endorsement reminders flag, apply 49806584563) moved to history[11] verbatim."
+          },
+          "applied": {
+            "run_id": "50208335072",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50208335072",
+            "main_commit": "cec89d4ad3d44ae29724c023a29cf0c9b9b43b51",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "1bdb61f485d8400c461d3c309d3e00455636a30d88cf747884ba4e7336790cd1",
+            "revision_id_before": "bbe4daed-86d0-4242-b6a7-dc62aa080219",
+            "revision_id_after": "6c722574-c875-4744-8721-1cbe317bdae9",
+            "configuration_sha256_before": "1f99e01d6545262adc792e4249f5d0d75f15b4bda73ddc31912244ea803369b6",
+            "configuration_sha256_after": "c24b504e65645ba8f7a54245101a8894ca7226b19700b40b25c81a97d74afc0f",
+            "applied_at": "2026-12-18T02:19:08.610Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=",
+            "state": "VERIFIED",
+            "notes": "Owner, 2026-12-18: \"APPLY API CONFIGURATION TO STAGING\", in answer to whether to merge #2563 when green and turn the switch on (#2563 merged as cec89d4 with 8 of 8 checks green on 7fd2a66). A fresh read-only inspect on main cec89d4 (run 50208189821, job 154845826895, mutation false) read READY with one change on RevisionId bbe4daed-86d0-4242-b6a7-dc62aa080219, configuration 1f99e01d..., 54 variables, change sha256 1bdb61f4...: the values the plan's inspect 50206370755 recorded. Apply run 50208335072 (job 154846315178, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-50208335072, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId e206503c-8e9c-49b5-88d9-8694f4b7c537, LastUpdateStatus InProgress, then settled); receipt mac c8d286e0eb2a2f5b05d3715f5bab4b376f4d85cca28dc0c6e07d5bf80bb84632 consumed. Verify read VERIFIED: 55 variables, AWS_WALLET_TOPUP_DRY_RUN_ENABLED live \"true\", code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards read the same RevisionId 6c722574, LastUpdateStatus Successful, the practice flag \"true\" and AWS_WALLET_TOPUP_ENABLED absent. It is a Lambda-wide flag: it applies to every company on staging, but the job reads only the tenants the schedule lists (1). It moves no money. First runs, read from the function's log group: the 02:00:30 UTC run (before the apply) answered wallet_topup_dry_run_disabled (statusCode 403, tenantsListed 0); the 02:30:30 UTC run answered ok true, statusCode 200, mode sandbox, dryRun true, liveProviderCalled false, transferPosted false, moneyMoved false, tenantsListed 1, unknownTenants 0, robots 0, pulls [], skipped [], openPulls []. robots 0: no company in staging has turned a wallet top-up robot on, so no pull or skip reason has been exercised yet. Not verified by this record: a run with a robot on. Production is not touched. Rollback: a new plan section that unsets AWS_WALLET_TOPUP_DRY_RUN_ENABLED (from \"true\"), through the same guarded path, or pause the schedule.",
+            "applied_change": {
+              "set": {
+                "AWS_WALLET_TOPUP_DRY_RUN_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
+        },
+        {
+          "inspect": {
+            "run_id": "50794042494",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50794042494",
+            "main_commit": "93a395068fec1b86de5df83c679a1657cce5d35e",
+            "live_code_sha256": "D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=",
+            "live_revision_id": "34a8345d-7791-41b4-8fe9-a79cbb1a91df",
+            "live_configuration_sha256": "1b237a28d3375af1ce7c4dfb0e22f5f4cb6ac3f3de17d43f6f14b87a35ba9284",
+            "live_variable_count": 55,
+            "notes": "Owner, 2026-12-21: \"Yes\" when asked whether to start the plan that turns ClaimTitan sync on in staging. This plan is step 7 of ops/claimtitan-sync-schedule.md: the flag. Why: handleClaimTitanSyncJob (aws/functions/api/claimtitan-sync.mjs) answers claimtitan_sync_disabled and opens no database connection unless claimTitanSyncEnabled() reads AWS_CLAIMTITAN_SYNC_ENABLED as exactly true, and the key is absent on staging (read-only inspect 50794042494 on main 93a3950 read PENDING_PLAN, 55 variables, no CLAIMTITAN key present). What is already in place on staging: SQL 204 (record PR #2657); the live package D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M= from the forty-third staging rebuild (apply 50686024143) carries claimtitan-sync.mjs and its index.mjs route; the stack checksops-staging-claimtitan-sync-schedule was created by run 50721329799 (VERIFIED: ENABLED, rate(5 minutes), target checksops-staging-api, recorded in #2670) with the deploy rights of the managed policy ChecksOpsStagingClaimTitanSyncScheduleDeploy. What the flag does: each scheduled run claims the queued check-update notes of SQL 204's claimtitan_note_outbox (only for connections whose company turned notes on), reads that connection's ClaimTitan token from Secrets Manager and posts each note to its linked ClaimTitan claim, then records the outcome per note. It is a Lambda-wide flag: it applies to every company on staging, but only a connection with notes switched on has anything queued. It moves no money and changes no check. The inspect's public smoke answered /db-health 503 because the staging database checksops-staging was stopped (read-only DescribeDBInstances, 2026-12-21 11:50 UTC); the inspect itself read the configuration (mutation false). While the database is stopped, a run with the flag on answers claimtitan_sync_failed and sends nothing. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId, with the staging database running (the apply's smoke requires /db-health). Production is not touched. Not verified by this plan: no note has been sent to ClaimTitan; the staging acceptance is the test with ClaimTitan's test team after the apply. The previous staging section (wallet top-up dry run flag, apply 50208335072) moved to history[12] verbatim."
+          },
+          "applied": {
+            "run_id": "50798361169",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169",
+            "main_commit": "396f550d7c6779fc0f0ff519b12f29349f7f5ad5",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "1c9dfd1f2879c0a935eccbc2868934d3a0d014fb224e0e28d4db9cb9b1f729e2",
+            "revision_id_before": "34a8345d-7791-41b4-8fe9-a79cbb1a91df",
+            "revision_id_after": "5b69f2bb-07bd-4fbe-9af1-69e1e63bc400",
+            "configuration_sha256_before": "1b237a28d3375af1ce7c4dfb0e22f5f4cb6ac3f3de17d43f6f14b87a35ba9284",
+            "configuration_sha256_after": "3afca5e5c151a87eb2525612c995a668ce6fbf7a597c6348c6594198ebcee85a",
+            "applied_at": "2026-12-21T12:15:53.843Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=",
+            "state": "VERIFIED",
+            "notes": "Owner, 2026-12-21: \"APPLY API CONFIGURATION TO STAGING\", after \"Yes\" to merging #2671 when green (#2671 merged as 396f550 with 8 of 8 checks green on 6731094). A fresh read-only inspect on main 396f550 (run 50797785590, job 156763938861, mutation false), with the staging database running again, read READY with one change on RevisionId 34a8345d-7791-41b4-8fe9-a79cbb1a91df, configuration 1b237a28..., 55 variables, change sha256 1c9dfd1f...: the values the plan's inspect 50794042494 recorded; its smoke answered 200 on all three paths. Apply run 50798361169 (job 156765894509, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-50798361169, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId fb292b48-9b95-4a82-b098-60ef4ccb91f8, LastUpdateStatus InProgress, then settled); receipt mac 02f31e198f4b7620ec0803a79a35389ab3a4ada058c8b6e6b5efdd6f12b0f8d4 consumed. Verify read VERIFIED: 56 variables, code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards (12:18 UTC) read the same RevisionId 5b69f2bb, LastUpdateStatus Successful, 56 variables, AWS_CLAIMTITAN_SYNC_ENABLED \"true\" and CHECKSOPS_ENV staging. It is a Lambda-wide flag: it applies to every company on staging, but only a ClaimTitan connection whose company turned notes on has anything queued. It moves no money. The function's Errors metric read 0 from the apply to 12:18 UTC (read at 12:18). Not verified by this record: what each scheduled run answered (index.mjs returns the job result to the scheduler and does not log it), and no note has been seen arriving in ClaimTitan; that is the staging test with ClaimTitan's test team. Production is not touched. Rollback: a new plan section that unsets AWS_CLAIMTITAN_SYNC_ENABLED (from \"true\"), through the same guarded path, or pause the schedule (PAUSE CLAIMTITAN SYNC SCHEDULE IN STAGING).",
+            "applied_change": {
+              "set": {
+                "AWS_CLAIMTITAN_SYNC_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
+        },
+        {
+          "inspect": {
+            "run_id": "50917977478",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50917977478",
+            "main_commit": "e8bbe40b140271bb5b153e39de33e1f559a35255",
+            "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+            "live_revision_id": "0cc1a316-9954-4161-a274-0a4944a67fe1",
+            "live_configuration_sha256": "a5bbb9f90e541e7badd6a6f7fa78265f12760034bbde4989245455f77694da08",
+            "live_variable_count": 56,
+            "notes": "Owner, 2026-12-21: \"Yes\" when asked whether to start the plan that turns ClaimTitan claim refresh on in staging. This plan is step 3 of the claim refresh design (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9): the flag. Why: runClaimTitanRefresh (aws/functions/api/claimtitan-sync.mjs) does nothing unless claimTitanRefreshEnabled() reads AWS_CLAIMTITAN_REFRESH_ENABLED as exactly true, and the key is absent on staging (read-only inspect 50917977478 on main e8bbe40b1 read PENDING_PLAN, 56 variables, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent; mutation false). What is already in place on staging: SQL 205 (the refresh read functions; staging pin #2687 and its apply); the live package aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= with RevisionId 0cc1a316-9954-4161-a274-0a4944a67fe1 from the forty-fourth staging rebuild (apply 50914577098, #2695, #2696, #2697) carries the refresh step; the sync flag AWS_CLAIMTITAN_SYNC_ENABLED is on (apply 50798361169, now history[13]) and the stack checksops-staging-claimtitan-sync-schedule (run 50721329799, rate(5 minutes)) invokes the job. What the flag does: on each scheduled run, after the notes step, for up to 10 active ClaimTitan connections, the job reads that connection's ClaimTitan token from Secrets Manager, lists ClaimTitan claims changed since the stored cursor (and, when asked or behind, the active claims), and links a ClaimTitan claim to the one ChecksOps claim in the same company with the same claim number through aws_claimtitan_link_record. It never creates a ChecksOps claim, never rewrites an existing link, and makes at most 20 ClaimTitan requests per connection per run, shared with notes. It writes no token anywhere. It is a Lambda-wide flag: it applies to every company on staging with an active ClaimTitan connection. It moves no money and changes no check. The inspect's public smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId. Production is not touched. Not verified by this plan: no claim refresh has run against ClaimTitan; the staging acceptance is the owner's check of the ClaimTitan card and the linked claims after the apply. The previous staging section (ClaimTitan sync flag, apply 50798361169) moved to history[13] verbatim."
+          },
+          "applied": {
+            "run_id": "50922214195",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195",
+            "main_commit": "4558ea61da21ba3d9106a6663d69d7c1475ead98",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "00fe93b53d41ce2a2a6e19a04464e58612a033616d595cacee77a0781a32f655",
+            "revision_id_before": "0cc1a316-9954-4161-a274-0a4944a67fe1",
+            "revision_id_after": "c00dfd19-e526-4c5b-82da-1e575efde9d6",
+            "configuration_sha256_before": "a5bbb9f90e541e7badd6a6f7fa78265f12760034bbde4989245455f77694da08",
+            "configuration_sha256_after": "a9ff43bd723e6cf5d03027441be2fe8dc7f03a2811e35fdf4fef936a1e792e25",
+            "applied_at": "2026-12-21T23:11:15.540Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+            "state": "VERIFIED",
+            "notes": "Owner, 2026-12-21: \"APPLY API CONFIGURATION TO STAGING\", after \"Yes\" to merging #2698 (#2698 merged as 4558ea6 with 8 of 8 checks green on 0a12873). A fresh read-only inspect on main 4558ea6 (run 50921950687, job 157192632743, mutation false) read READY with one change on RevisionId 0cc1a316-9954-4161-a274-0a4944a67fe1, configuration a5bbb9f9..., 56 variables, change sha256 00fe93b5...: the values the plan's inspect 50917977478 recorded; its smoke answered 200 on all three paths. Apply run 50922214195 (job 157193506391, all 23 steps success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-50922214195, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId 1ff103bb-e041-41e9-b22b-a1acc6367cd2, LastUpdateStatus InProgress, then settled); receipt mac 3e71d8fa61e885cd37c70ed24e5a4385caea2db1415ff743dd56331a90bd63ce consumed. Verify read VERIFIED: 57 variables, code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards (23:12 UTC) read the same RevisionId c00dfd19, LastUpdateStatus Successful, 57 variables, AWS_CLAIMTITAN_REFRESH_ENABLED \"true\", AWS_CLAIMTITAN_SYNC_ENABLED \"true\" and CHECKSOPS_ENV staging. The function's Errors metric read 0 from the apply to 23:12 UTC. It is a Lambda-wide flag: on each scheduled run the job links ClaimTitan claims to the one ChecksOps claim with the same claim number in the same company, for every company on staging with an active ClaimTitan connection; it never creates a ChecksOps claim and never rewrites a link. It moves no money. Not verified by this record: what each scheduled run answered (the job does not log its result) and whether any claim was linked by refresh; that is the staging acceptance, the owner's check of the ClaimTitan card's last-refresh line and the linked claims. Production is not touched. Rollback: a new plan section that unsets AWS_CLAIMTITAN_REFRESH_ENABLED (from \"true\"), through the same guarded path.",
+            "applied_change": {
+              "set": {
+                "AWS_CLAIMTITAN_REFRESH_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
       ],
       "applied": {
-        "run_id": "49806584563",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49806584563",
-        "main_commit": "5c5001a5c566abd6f4680b1d8056fa996a05ed19",
+        "run_id": "51113500210",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51113500210",
+        "main_commit": "6b74af48ab6f06c5ea8e4d86836e01f9f659cfcd",
         "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "d8f0ad8a4458a4d920b852f1bde971e2195684a4ddd407e50c25cf4b31d27ed3",
-        "revision_id_before": "8ddfde57-47af-4445-b365-9bbc600bd9f0",
-        "revision_id_after": "e3684a92-f8b9-4ac1-9c36-194b1116a52a",
-        "configuration_sha256_before": "fade591c7fa29a9e350b09dc3c17022148a14e7ef1e4eab4c21bc0ff329b2f49",
-        "configuration_sha256_after": "1ed1179c4930b3ae73526256b94da6849d7364482c3aa53b25192a0f8678fba7",
-        "applied_at": "2026-12-16T13:22:14.585Z",
+        "change_sha256": "05dc6ed4b661428ac7a0ecce5e5080fead4c789a57cd14c14948803a04dee431",
+        "revision_id_before": "01f02bbf-61a4-43d7-af97-4e73a0ae3dbe",
+        "revision_id_after": "1a867f14-e956-4da4-aabb-5aad19b28aa7",
+        "configuration_sha256_before": "082b3ec7a17034a577c83b595cd0dacdaec46cfafa6f9b9e160f397165a34155",
+        "configuration_sha256_after": "60763a5d9c1267e846b85a8d3e67a38f364d54b9aaa1ff5262066ef2c7f7d1d1",
+        "applied_at": "2026-12-22T16:45:39.551Z",
         "smoke": [
           "/health",
           "/db-health",
           "/db-readonly-validate"
         ],
-        "code_sha256": "eeAS+XMVdr6ac04qEvvKa5Njhkgcug5boFxdhYRGYHo=",
+        "code_sha256": "JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=",
         "state": "VERIFIED",
-        "notes": "Owner, 2026-12-16: \"merge it when green, APPLY API CONFIGURATION TO STAGING\" (#2480 merged as 5c5001a with 8 of 8 checks green on 972926f). A fresh read-only inspect on main 5c5001a (run 49806458078, job 153451749770, mutation false) read READY with one change on RevisionId 8ddfde57-47af-4445-b365-9bbc600bd9f0, configuration fade591c..., 53 variables, change sha256 d8f0ad8a...: the values the plan's inspect 49803619671 recorded. Apply run 49806584563 (job 153452198742, every step success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-49806584563 (acquired 2026-12-16T13:22:12.412Z), receipt MAC d5fefa9faaf4a9c788c58788c6473ea18b5ee6a2121df4fec92adfabb5f6d737 consumed, the same RevisionId re-read immediately before the write, update RevisionId bef813f1-ecd4-4194-b754-1aee9179661f while the update was still in progress. Verify step VERIFIED (54 variables: 53 + 1 set; the key reads live \"true\", already_accepted), RevisionId e3684a92-f8b9-4ac1-9c36-194b1116a52a, configuration 1ed1179c.... CodeSha256 unchanged. Smoke /health, /db-health and /db-readonly-validate 200. A read-back through the AWS API after the run (GetFunctionConfiguration) read the same RevisionId, LastUpdateStatus Successful, 54 variables and the key \"true\". With the flag on, each run of the schedule checksops-staging-endorsement-reminders (created by run 49803226225) claims the endorsements due a reminder and sends each payee one reminder email, for every company on staging; it moves no money. Not verified by this record: no run of the schedule has happened yet (the first is 9:00 New York the next morning), so no reminder has been read as sent; which endorsements are due was not read; the email mode was not read (the runs print variable names, not values). Production is not touched. Rollback: a plan with from and to swapped (runs answer disabled again; reminders already sent stay sent and stamped).",
+        "notes": "Owner, 2026-12-22: \"APPLY API CONFIGURATION TO STAGING\", after \"Merge 2719 when green\" (#2719 merged as 6b74af48 with 8 of 8 checks green on ffd38cca, after main was merged in twice for #2718 and #2720). Between the plan's inspect 51102363709 and the apply, another workstream's forty-seventh staging rebuild (auto-deposit front image, plan #2720, apply run 51108866737 at 16:24 UTC; it changed only auto-deposit.mjs, providers/production/checkalt-images.mjs and providers/production/checkalt-submit.mjs, so claimtitan-sync.mjs b861d8b3 stayed live) moved the code to JKRPf8Ml... on RevisionId 01f02bbf-61a4-43d7-af97-4e73a0ae3dbe; the variables were not touched (57 variables, the field updates key absent). A fresh read-only inspect on main 6b74af48 (run 51112578364, job 157836566043, mutation false) read READY with one change on RevisionId 01f02bbf-61a4-43d7-af97-4e73a0ae3dbe, configuration 082b3ec7..., 57 variables, change sha256 05dc6ed4...; its smoke answered 200 on all three paths. The apply's expected_live_revision_id was that inspect's RevisionId, not the plan's (9cd620e1), which is why revision_id_before and configuration_sha256_before are not the plan inspect's. Apply run 51113500210 (job 157839897077, all 23 steps success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-51113500210, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId cb496de6-3774-443d-8cf5-a3848615a61a, then settled); receipt mac cc547c94b40ccb25b2881a6c7663865d988fd1f14a51020000d5238278d35097 consumed. Verify read VERIFIED: 58 variables, code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards (16:50 UTC) read the same RevisionId 1a867f14, LastUpdateStatus Successful, 58 variables, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED \"true\", AWS_CLAIMTITAN_REFRESH_ENABLED \"true\", AWS_CLAIMTITAN_SYNC_ENABLED \"true\" and CHECKSOPS_ENV staging. The function's Errors metric read 0 from 16:45 to 16:50 UTC (10 invocations). It is a Lambda-wide flag: on each scheduled refresh, each linked claim the change scan reads gets ClaimTitan's mapped fields through aws_claimtitan_claim_refresh_apply (SQL 207), written only when ClaimTitan's updated_at is newer, for every company on staging with an active ClaimTitan connection; it never changes the claim number, claim amount, email, phone, mortgage company or status, and never clears a value. It moves no money. Not verified by this record: what each scheduled run answered (the job does not log its result; the staging log group held no ClaimTitan run summary from 16:30 to 16:50 UTC), whether any claim field was updated, and whether ClaimTitan's claim list rows carry the address, insurer and loss fields (design Q2); that is the staging acceptance, the owner's check of a ClaimTitan claim changed after the apply and its ChecksOps claim. Production is not touched. Rollback: a new plan section that unsets AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED (from \"true\"), through the same guarded path.",
         "applied_change": {
           "set": {
-            "AWS_ENDORSEMENT_REMINDERS_ENABLED": {
+            "AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED": {
               "from": null,
               "to": "true"
             }
@@ -525,14 +689,43 @@
       "set": {},
       "unset": {},
       "inspect": {
-        "run_id": "49872072547",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49872072547",
-        "main_commit": "a3cb647b599651e39dab1a6c8ff0cae9bffb41df",
-        "live_code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
-        "live_revision_id": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
-        "live_configuration_sha256": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
-        "live_variable_count": 60,
-        "notes": "Owner, 2026-12-16: \"Plan sweep fix\", \"yes start step 1\", \"Merge and deploy staging\", \"Run production inspect\", \"DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION\", \"DEPLOY providers.mjs TO PRODUCTION\", then \"Turn on the switch\". This plan sets AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: since #2491 (production overlay runs 49867491435 and 49867840925, VERIFIED) providers.mjs sends a production moov-sweep-config create, update, enable or disable to handleProductionSweepWrite in providers/parity/moov-onboard.mjs only while moovSweepWriteProductionEnabled() is true (the value compared exactly with \"true\"); while the key is absent every such save still answers production_execution_blocked, which is why the provider lists no sweep for a production company that saved one. What the flag does: a member of the company saves automatic payouts (Treasury & daily payouts); the API checks membership through the production read context, sets the money-write flag, resolves the chosen payout speed to the company's own verified settlement bank (push) and its ACH debit method (pull), reads the recorded wallet (it never creates a provider wallet), and creates or changes the company's sweep at the payment provider. From then on the provider itself pushes the wallet's money above the minimum balance to that bank and pulls from it when the balance falls below the minimum. It is a Lambda-wide flag: any company in production can then save its own sweep; none is created for a company that does not save one. Staging needs no change: on staging the sandbox path serves sweep saves without this flag; the sandbox save the owner made after staging overlay runs 49864019372 and 49864288861 was listed by the provider (enabled, RTP push and ACH debit pull to the verified bank). The key is not credential-like: it is a flag. Inspect run 49872072547 (job 153684679979, main a3cb647, read-only, mutation false) read PENDING_PLAN with 60 live variable names and this key not among them, so from is null. CodeSha256 Eb7ed3ak..., RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23: the values production overlay run 49867840925 left; configuration 156bd9ad... Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = this plan PR (staging needs no change), approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no production sweep has been saved; the production provider account and its bank were not read. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider). The previous section (automatic deposit, payout and reminder flags on, inspect 49812802753, apply 49818248843) is history[11], verbatim."
+        "run_id": "50950520134",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50950520134",
+        "main_commit": "c51e0a6725a54b5e59501b7d03739a06c65e670f",
+        "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+        "live_revision_id": "655e08c6-2168-450b-87b8-80ecfdf30097",
+        "live_configuration_sha256": "72e17a641776389d0375072aa3abfddd6c585e2290785b2a7f1bd5cd229166cb",
+        "live_variable_count": 62,
+        "notes": "Owner, 2026-12-22: \"Card looks right, start the production rebuild inspect\" (after the staging refresh apply 50922214195), \"DEPLOY FULL API PACKAGE TO PRODUCTION\" (the twenty-seventh production rebuild, apply 50942136088, record #2701, overlay record #2702), then \"Yes\" when asked whether to run the production config inspect and open the plan PR that turns claim refresh on. This plan is step 3 of the claim refresh design (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9), on production: the flag. It sets AWS_CLAIMTITAN_REFRESH_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: runClaimTitanRefresh (aws/functions/api/claimtitan-sync.mjs) does nothing unless claimTitanRefreshEnabled() reads AWS_CLAIMTITAN_REFRESH_ENABLED as exactly true, and the key is absent on production. What is already in place on production: SQL 205 (the refresh read functions; production record #2693); the twenty-seventh production rebuild (apply 50942136088, record #2701) put the refresh step on checksops-production-prep-api (CodeSha256 aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=, RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097, the package staging apply 50914577098 verified); the sync flag AWS_CLAIMTITAN_SYNC_ENABLED is on (apply 50856770238, now history[13]) and the stack checksops-production-claimtitan-sync-schedule (run 50849573769, rate(5 minutes), #2680) invokes the job. What the flag does: on each scheduled run, after the notes step, for up to 10 active ClaimTitan connections, the job reads that connection's ClaimTitan token from Secrets Manager, lists ClaimTitan claims changed since the stored cursor (and, when asked or behind, the active claims), and links a ClaimTitan claim to the one ChecksOps claim in the same company with the same claim number through aws_claimtitan_link_record. It never creates a ChecksOps claim, never rewrites an existing link, and makes at most 20 ClaimTitan requests per connection per run, shared with notes. It writes no token anywhere. It is a Lambda-wide flag: it applies to every company on production with an active ClaimTitan connection. It moves no money and changes no check. The key is not credential-like: it is a flag. Inspect run 50950520134 (job 157288484303, main c51e0a672, read-only, mutation false) read PENDING_PLAN with 62 live variable names, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent, so from is null; its public smoke answered /health 200 and /db-health 200. CodeSha256 aKaAj162..., RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097 (the values rebuild apply 50942136088 left), configuration 72e17a64...; 62 variables, the count the previous section's apply 50856770238 left. The configuration hash differs from that apply's configuration_sha256_after (321837c3...) because it covers the whole configuration, CodeSha256 included, and the twenty-seventh rebuild changed only the code: its variables_sha256 b9453cfa... read the same before and after, with the same 62 names. Not drift. Staging acceptance: staging apply run 50922214195 (recorded in #2699) set the same key from absent to \"true\" on checksops-staging-api, and the owner then checked the staging ClaimTitan card (\"Card looks right\"). Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this plan: nothing is applied; the plan was not re-inspected after this change; no claim refresh has run against ClaimTitan from production; which production companies have an active ClaimTitan connection was not read. Rollback: a plan with from and to swapped (the refresh step does nothing again; links already made stay), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs. The previous section (ClaimTitan sync flag, inspect 50853652274, apply 50856770238) is history[13], verbatim."
+      },
+      "applied": {
+        "run_id": "50954254859",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50954254859",
+        "main_commit": "c419b6124807c4f3027160912694d2f709dee0af",
+        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195",
+        "change_sha256": "12effdf45fcb38e92480fc54b128dadba5439e287615934a57795532a8bf3686",
+        "revision_id_before": "655e08c6-2168-450b-87b8-80ecfdf30097",
+        "revision_id_after": "7448ba3a-6929-43c1-803e-7e36600fc7db",
+        "configuration_sha256_before": "72e17a641776389d0375072aa3abfddd6c585e2290785b2a7f1bd5cd229166cb",
+        "configuration_sha256_after": "99c772886ad38331dae06334d1bdd2c63e1cb7b8758dc5422974e3bd083f33ab",
+        "code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+        "applied_at": "2026-12-22T02:28:50.943Z",
+        "state": "VERIFIED",
+        "smoke": [
+          "/health",
+          "/db-health"
+        ],
+        "notes": "Owner, 2026-12-22: \"APPLY API CONFIGURATION TO PRODUCTION\", after \"Yes\" to merging #2703 (#2703 merged as c419b61 with 8 of 8 checks green on 588e659). A fresh read-only inspect on main c419b61 (run 50954127215, job 157300558144, mutation false) read READY with one change on RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097, configuration 72e17a64..., 62 variables, change sha256 12effdf4...: the values the plan's inspect 50950520134 recorded. Apply run 50954254859 (job 157300974993, all 23 steps success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-50954254859 (acquired 2026-12-22T02:28:49.130Z), and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId 2b3a98ce-da25-410e-a427-2790d6f14129, LastUpdateStatus InProgress, then settled); receipt mac fd1b969a81e53430e4aa63ecdffff7bb881ced90d2882e6b47100edbfbab869e consumed. Verify read VERIFIED: 63 variables (62 + 1 set), RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db, configuration 99c77288..., code unchanged; /health and /db-health answered 200 ok; 0 ##[error] lines. A separate read-only GetFunctionConfiguration afterwards (02:29 UTC) read the same RevisionId 7448ba3a, LastUpdateStatus Successful, 63 variables, AWS_CLAIMTITAN_REFRESH_ENABLED \"true\", AWS_CLAIMTITAN_SYNC_ENABLED \"true\" and CHECKSOPS_ENV production-prep. The function's Errors metric read 0 from the apply to 02:29 UTC. It is a Lambda-wide flag: from here each run of the schedule checksops-production-claimtitan-sync (every 5 minutes) links ClaimTitan claims to the one ChecksOps claim with the same claim number in the same company, for every company on production with an active ClaimTitan connection; it never creates a ChecksOps claim and never rewrites a link. It moves no money and changes no check. Not verified by this record: what each scheduled run answered (the job does not log its result), whether any claim was linked by refresh in production, and which production companies have an active ClaimTitan connection; no refresh run had happened at the read-back. Rollback: a new plan section that unsets AWS_CLAIMTITAN_REFRESH_ENABLED (from \"true\"), through the same guarded path; links already made stay. PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION stops the runs.",
+        "applied_change": {
+          "set": {
+            "AWS_CLAIMTITAN_REFRESH_ENABLED": {
+              "from": null,
+              "to": "true"
+            }
+          },
+          "unset": {}
+        }
       },
       "history": [
         {
@@ -1075,37 +1268,90 @@
               "unset": {}
             }
           }
-        }
-      ],
-      "applied": {
-        "run_id": "49876107894",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49876107894",
-        "main_commit": "cd0c7153f524244a08e298c60d1ce7b6092596b9",
-        "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497",
-        "change_sha256": "b090341670f1f83edadabc45b27949ac3e4dc789985193d02ef9d941483e258a",
-        "revision_id_before": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
-        "revision_id_after": "60da76bc-f8ee-4f86-81ef-7522c48c98eb",
-        "configuration_sha256_before": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
-        "configuration_sha256_after": "cc0db78a25699383e2da867b2806f127c27bff6f2c47479f5757f7cc7e935032",
-        "code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
-        "applied_at": "2026-12-16T18:47:41.502Z",
-        "state": "VERIFIED",
-        "smoke": [
-          "/health",
-          "/db-health"
-        ],
-        "notes": "Owner, 2026-12-16: \"Merge both when green\" (#2497 merged as cd0c715 with 8 of 8 checks green on 57dd7ff), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main cd0c715 (run 49875493685, job 153696880291, mutation false) read READY with one change on RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23, configuration 156bd9ad..., 60 variables, change sha256 b0903416...: the values the plan's inspect 49872072547 recorded. Apply run 49876107894 (job 153699049740, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-49876107894 (acquired 2026-12-16T18:47:38.910Z), receipt MAC ab85bb33821ad83972c599f615677edb13329edf03fa4a6768b7d94028eaacba consumed, update RevisionId 4a2d8d67-df36-44b4-8491-0f0bad2864b3 while the update was still in progress. Verify step VERIFIED (61 variables: 60 + 1 set; AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED reads live \"true\", already_accepted), RevisionId 60da76bc-f8ee-4f86-81ef-7522c48c98eb, configuration cc0db78a.... CodeSha256 unchanged. Smoke /health and /db-health 200, 0 ##[error] lines. After the apply the owner saved automatic payouts for their company on the production site and reported that the payment provider's dashboard lists the sweep (\"Moov shows the sweep\"). Not verified by this record: the sweep's settings (minimum balance, push and pull methods) were not read from the provider (this session's provider access reaches sandbox accounts only); the production API logs of the save were not read; no sweep has yet pushed or pulled money. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider).",
-        "applied_change": {
-          "set": {
-            "AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED": {
-              "from": null,
-              "to": "true"
-            }
+        },
+        {
+          "inspect": {
+            "run_id": "49872072547",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49872072547",
+            "main_commit": "a3cb647b599651e39dab1a6c8ff0cae9bffb41df",
+            "live_code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
+            "live_revision_id": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
+            "live_configuration_sha256": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
+            "live_variable_count": 60,
+            "notes": "Owner, 2026-12-16: \"Plan sweep fix\", \"yes start step 1\", \"Merge and deploy staging\", \"Run production inspect\", \"DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION\", \"DEPLOY providers.mjs TO PRODUCTION\", then \"Turn on the switch\". This plan sets AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: since #2491 (production overlay runs 49867491435 and 49867840925, VERIFIED) providers.mjs sends a production moov-sweep-config create, update, enable or disable to handleProductionSweepWrite in providers/parity/moov-onboard.mjs only while moovSweepWriteProductionEnabled() is true (the value compared exactly with \"true\"); while the key is absent every such save still answers production_execution_blocked, which is why the provider lists no sweep for a production company that saved one. What the flag does: a member of the company saves automatic payouts (Treasury & daily payouts); the API checks membership through the production read context, sets the money-write flag, resolves the chosen payout speed to the company's own verified settlement bank (push) and its ACH debit method (pull), reads the recorded wallet (it never creates a provider wallet), and creates or changes the company's sweep at the payment provider. From then on the provider itself pushes the wallet's money above the minimum balance to that bank and pulls from it when the balance falls below the minimum. It is a Lambda-wide flag: any company in production can then save its own sweep; none is created for a company that does not save one. Staging needs no change: on staging the sandbox path serves sweep saves without this flag; the sandbox save the owner made after staging overlay runs 49864019372 and 49864288861 was listed by the provider (enabled, RTP push and ACH debit pull to the verified bank). The key is not credential-like: it is a flag. Inspect run 49872072547 (job 153684679979, main a3cb647, read-only, mutation false) read PENDING_PLAN with 60 live variable names and this key not among them, so from is null. CodeSha256 Eb7ed3ak..., RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23: the values production overlay run 49867840925 left; configuration 156bd9ad... Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = this plan PR (staging needs no change), approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this record: nothing is applied; the plan was not re-inspected after this change; no production sweep has been saved; the production provider account and its bank were not read. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider). The previous section (automatic deposit, payout and reminder flags on, inspect 49812802753, apply 49818248843) is history[11], verbatim."
           },
-          "unset": {}
+          "applied": {
+            "run_id": "49876107894",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49876107894",
+            "main_commit": "cd0c7153f524244a08e298c60d1ce7b6092596b9",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497",
+            "change_sha256": "b090341670f1f83edadabc45b27949ac3e4dc789985193d02ef9d941483e258a",
+            "revision_id_before": "2b7662f6-d12d-44e9-8f15-2eabdf9e8a23",
+            "revision_id_after": "60da76bc-f8ee-4f86-81ef-7522c48c98eb",
+            "configuration_sha256_before": "156bd9adea04b5830ef44202abfc50a900b8d5a1ffdecb002c243dbe1260d8f0",
+            "configuration_sha256_after": "cc0db78a25699383e2da867b2806f127c27bff6f2c47479f5757f7cc7e935032",
+            "code_sha256": "Eb7ed3akQD0pvb1G7yIhutewVXIPl1Vy/LVaQKl0QCY=",
+            "applied_at": "2026-12-16T18:47:41.502Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Owner, 2026-12-16: \"Merge both when green\" (#2497 merged as cd0c715 with 8 of 8 checks green on 57dd7ff), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main cd0c715 (run 49875493685, job 153696880291, mutation false) read READY with one change on RevisionId 2b7662f6-d12d-44e9-8f15-2eabdf9e8a23, configuration 156bd9ad..., 60 variables, change sha256 b0903416...: the values the plan's inspect 49872072547 recorded. Apply run 49876107894 (job 153699049740, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/pull/2497) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-49876107894 (acquired 2026-12-16T18:47:38.910Z), receipt MAC ab85bb33821ad83972c599f615677edb13329edf03fa4a6768b7d94028eaacba consumed, update RevisionId 4a2d8d67-df36-44b4-8491-0f0bad2864b3 while the update was still in progress. Verify step VERIFIED (61 variables: 60 + 1 set; AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED reads live \"true\", already_accepted), RevisionId 60da76bc-f8ee-4f86-81ef-7522c48c98eb, configuration cc0db78a.... CodeSha256 unchanged. Smoke /health and /db-health 200, 0 ##[error] lines. After the apply the owner saved automatic payouts for their company on the production site and reported that the payment provider's dashboard lists the sweep (\"Moov shows the sweep\"). Not verified by this record: the sweep's settings (minimum balance, push and pull methods) were not read from the provider (this session's provider access reaches sandbox accounts only); the production API logs of the save were not read; no sweep has yet pushed or pulled money. Rollback: a plan with from and to swapped (saves answer production_execution_blocked again; a sweep already created at the provider stays until the company turns it off or it is disabled at the provider).",
+            "applied_change": {
+              "set": {
+                "AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
+        },
+        {
+          "inspect": {
+            "run_id": "50853652274",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50853652274",
+            "main_commit": "d8149dc0f934870055db3231f4a263e0fc3bda78",
+            "live_code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+            "live_revision_id": "9fd28689-704a-4dab-a175-e1371047716e",
+            "live_configuration_sha256": "19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69",
+            "live_variable_count": 61,
+            "notes": "Owner, 2026-12-21: \"1 then 2\" (ClaimTitan notes in production first, then claim refresh), \"CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION\" (create run 50849573769, recorded in #2680), then \"Start flag plan PR\". This plan is step 6 of the Production section of ops/claimtitan-sync-schedule.md: the flag. It sets AWS_CLAIMTITAN_SYNC_ENABLED from absent to \"true\" on checksops-production-prep-api. Why: handleClaimTitanSyncJob (aws/functions/api/claimtitan-sync.mjs) answers claimtitan_sync_disabled and opens no database connection unless claimTitanSyncEnabled() reads AWS_CLAIMTITAN_SYNC_ENABLED as exactly true, and the key is absent on production. What is already in place on production: SQL 204 (record PR #2657); the twenty-sixth production rebuild (apply 50710323132, record #2667) put claimtitan-sync.mjs and its index.mjs route on checksops-production-prep-api (CodeSha256 D9B/0eAp..., RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e), and production overlay apply 50815385778 then replaced only providers/production/checkalt-status-reconcile.mjs, leaving CodeSha256 VLnpu9jg... and RevisionId 9fd28689-704a-4dab-a175-e1371047716e; the stack checksops-production-claimtitan-sync-schedule was created by run 50849573769 (VERIFIED: ENABLED, rate(5 minutes), target checksops-production-prep-api, recorded in #2680) with the deploy rights of the managed policy ChecksOpsProductionClaimTitanSyncScheduleDeploy. What the flag does: each scheduled run claims the queued check-update notes of SQL 204's claimtitan_note_outbox (only for connections whose company turned notes on), reads that connection's ClaimTitan token from Secrets Manager and posts each note to its linked ClaimTitan claim, then records the outcome per note. It is a Lambda-wide flag: it applies to every company on production, but only a connection with notes switched on has anything queued. It moves no money and changes no check. The key is not credential-like: it is a flag. Inspect run 50853652274 (job 156956896729, main d8149dc, read-only, mutation false) read PENDING_PLAN with 61 live variable names and no CLAIMTITAN key among them, so from is null; its public smoke answered /health 200 and /db-health 200. CodeSha256 VLnpu9jg..., RevisionId 9fd28689-704a-4dab-a175-e1371047716e (the values overlay apply 50815385778 left), configuration 19111e65...; 61 variables, the count the previous section's apply 49876107894 left. Staging acceptance: staging apply run 50798361169 (recorded in #2672) set the same key from absent to \"true\" on checksops-staging-api, and the owner then saw a check-update note arrive on the linked claim in ClaimTitan's staging notes (\"It shows up in notes for claim titan\"). Apply inputs: approved_commit = the main commit after this plan merges, expected_live_revision_id from a fresh inspect (it must read READY), staging_acceptance_reference = https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169, approval phrase APPLY API CONFIGURATION TO PRODUCTION. Planning only until applied. Not verified by this plan: nothing is applied; the plan was not re-inspected after this change; no note has been sent to ClaimTitan from production; which production companies have a ClaimTitan connection or turned notes on was not read. Rollback: a plan with from and to swapped (each run answers claimtitan_sync_disabled again; notes already posted stay in ClaimTitan), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs. The previous section (automatic payout sweep save flag, inspect 49872072547, apply 49876107894) is history[12], verbatim."
+          },
+          "applied": {
+            "run_id": "50856770238",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50856770238",
+            "main_commit": "47197568810559d244a1a04b77e0f4851ba237a7",
+            "approval_phrase": "APPLY API CONFIGURATION TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169",
+            "change_sha256": "ff5a8d65823a2c3c2aa23bd18e2e32c8646de9af33e157b48fae5fe637d2c31c",
+            "revision_id_before": "9fd28689-704a-4dab-a175-e1371047716e",
+            "revision_id_after": "0b0c3023-a48c-476e-98d4-a61031428298",
+            "configuration_sha256_before": "19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69",
+            "configuration_sha256_after": "321837c32cbc71df38312232be4e69fbb9d96a20998d5d456333bb1b1bd95c6b",
+            "code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+            "applied_at": "2026-12-21T17:21:46.567Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Owner, 2026-12-21: \"Merge 2681 when green\" (#2681 merged as 4719756 with 8 of 8 checks green on 52f0487), then \"APPLY API CONFIGURATION TO PRODUCTION\". A fresh read-only inspect on main 4719756 (run 50856476220, job 156966670635, mutation false) read READY with one change on RevisionId 9fd28689-704a-4dab-a175-e1371047716e, configuration 19111e65..., 61 variables, change sha256 ff5a8d65...: the values the plan's inspect 50853652274 recorded. Apply run 50856770238 (job 156967678131, every step success, staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-production-config-50856770238 (acquired 2026-12-21T17:21:43.652Z), receipt MAC c868251fc06b9651dff2fae7c2e415a17acfe852f40f00ccfbcd0ef2dd71f6b5 consumed, update RevisionId 72b20321-1cea-4b44-be0a-d7ddfd448270 while the update was still in progress. Verify step VERIFIED (62 variables: 61 + 1 set; AWS_CLAIMTITAN_SYNC_ENABLED reads live \"true\", already_accepted), RevisionId 0b0c3023-a48c-476e-98d4-a61031428298, configuration 321837c3.... CodeSha256 unchanged. Smoke /health and /db-health 200, 0 ##[error] lines. From here each run of the schedule checksops-production-claimtitan-sync (every 5 minutes) posts the queued check-update notes of companies that turned notes on to their linked ClaimTitan claims. It moves no money and changes no check. Not verified by this record: no note has been seen arriving in ClaimTitan from production; no scheduled run's result or the production API logs were read (this session's AWS sign-in had expired); which production companies have a ClaimTitan connection or turned notes on was not read. Rollback: a plan with from and to swapped (each run answers claimtitan_sync_disabled again; notes already posted stay in ClaimTitan), or PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION to stop the runs.",
+            "applied_change": {
+              "set": {
+                "AWS_CLAIMTITAN_SYNC_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
-      }
+      ]
     }
   }
 }

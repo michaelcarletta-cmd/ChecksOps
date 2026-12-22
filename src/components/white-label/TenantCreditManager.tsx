@@ -142,7 +142,7 @@ export function TenantCreditManager() {
                   {isEmpty ? "No credits — AI processing is paused. Top up below." : "Low balance — consider topping up."}
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-3 text-center pt-2">
+              <div className="grid grid-cols-3 gap-3 text-center pt-2 grid-cells-fit">
                 <div>
                   <div className="text-lg font-semibold tabular-nums">{(balance?.lifetime_purchased ?? 0).toLocaleString()}</div>
                   <div className="text-[10px] text-muted-foreground">Lifetime Purchased</div>

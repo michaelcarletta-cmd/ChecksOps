@@ -175,7 +175,7 @@ export function ProjectPlanCard({ claimId, tenantId }: Props) {
       toast({ title: "Project details saved", description: "The homeowner timeline is updated." });
       qc.invalidateQueries({ queryKey: ["claim-project-plan", claimId] });
     } catch (e: any) {
-      toast({ title: "Couldn't save", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't save the project plan. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }

@@ -235,9 +235,10 @@ test('pin: SQL 187 staging-authorized from its read-live, code-derived, selectab
     for (const fn of FNS) assert.ok(!touched.includes(fn), `${key} ${fn}`);
     assert.ok(![...(other.triggers || []), ...(other.dropped_triggers || [])].some((tr) => tr.name === TRIGGER), `${key} ${TRIGGER}`);
   }
-  // No other SQL file under aws/ or supabase/migrations names the tables or the functions.
+  // No other SQL file under aws/ or supabase/migrations names the tables or the functions in its code (a comment may cite
+  // them, as SQL 204's cites SQL 187's trigger as its pattern).
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
-  const namers = sqlFiles.filter((f) => f !== PINS[KEY].filename && /\bpartner_api_(connections|check_links|events|rate_windows)\b|\baws_partner_api_\w+/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  const namers = sqlFiles.filter((f) => f !== PINS[KEY].filename && /\bpartner_api_(connections|check_links|events|rate_windows)\b|\baws_partner_api_\w+/.test(fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/--[^\n]*/g, '')));
   assert.deepEqual(namers, []);
   const prod = productionPin();
   assert.equal(prod.migration, KEY);

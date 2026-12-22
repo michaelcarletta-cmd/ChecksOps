@@ -111,7 +111,7 @@ export function ClaimSettlementEditor({ open, onOpenChange, claimId, settlement 
       onOpenChange(false);
     },
     onError: (e: any) => {
-      toast({ title: "Save failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't save the settlement. Try again.", description: e.message, variant: "destructive" });
     },
   });
 
@@ -124,7 +124,7 @@ export function ClaimSettlementEditor({ open, onOpenChange, claimId, settlement 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Claim Settlement Amounts</DialogTitle>
         </DialogHeader>

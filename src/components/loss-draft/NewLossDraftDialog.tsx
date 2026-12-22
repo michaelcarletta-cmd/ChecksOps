@@ -99,7 +99,7 @@ export function NewLossDraftDialog({ onCreated }: { onCreated: () => void }) {
 
   const handleSave = async () => {
     if (!claimId || !servicer) {
-      toast({ title: "Required", description: "Select a claim and mortgage company.", variant: "destructive" });
+      toast({ title: "Some details are missing", description: "Choose a claim and a mortgage company.", variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -113,7 +113,7 @@ export function NewLossDraftDialog({ onCreated }: { onCreated: () => void }) {
         .limit(1);
 
       if (existing && existing.length > 0) {
-        toast({ title: "Already exists", description: "An active loss draft already exists for this claim and servicer.", variant: "destructive" });
+        toast({ title: "This loss draft already exists", description: "This claim already has an open loss draft with this mortgage company.", variant: "destructive" });
         setSaving(false);
         return;
       }
@@ -203,7 +203,7 @@ export function NewLossDraftDialog({ onCreated }: { onCreated: () => void }) {
       resetForm();
       onCreated();
     } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't create the loss draft. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }

@@ -97,6 +97,7 @@ import { handleSaveTenantWalletWithdrawLimits } from './wallet-withdraw-limits.m
 import { handleSaveAchAuthorization } from './ach-authorization.mjs';
 import { handleTenantAutoDepositOptin } from './auto-deposit-optin.mjs';
 import { handleProcoreConnection } from './procore.mjs';
+import { handleClaimTitanConnection } from './claimtitan.mjs';
 import { handleCheckAutoPayout } from './check-auto-payout.mjs';
 import { handleTenantWalletTopup } from './wallet-topup-settings.mjs';
 import {
@@ -212,6 +213,8 @@ export const CLASS_A_FUNCTIONS = new Set([
   'tenant-auto-deposit-optin',
   // Procore connection (procore.mjs): a member connects the company's Procore account and lists its projects (read-only)
   'procore-connection',
+  // ClaimTitan connection (claimtitan.mjs, SQL 202): a member connects one ClaimTitan team, previews and links its claims
+  'claimtitan-connection',
   // Automatic payout for one check (SQL 196): any member of the check's company; turning on needs the payout.auto_arm step-up of this login
   'check-auto-payout',
   // Wallet top-up robots (SQL 199): any member of the company; turning one on needs the wallet.topup_authorize step-up of this login
@@ -427,6 +430,8 @@ export const handleAppServiceRequest = async (event, path, method) => {
       return handleTenantAutoDepositOptin(event);
     case 'procore-connection':
       return handleProcoreConnection(event);
+    case 'claimtitan-connection':
+      return handleClaimTitanConnection(event);
     case 'check-auto-payout':
       return handleCheckAutoPayout(event);
     case 'tenant-wallet-topup':

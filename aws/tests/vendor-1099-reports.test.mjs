@@ -72,11 +72,11 @@ test('the other finance views label a vendor send as a vendor, not a partner', (
   assert.equal(payment.recipientKind, 'vendor');
   assert.equal(payment.partnerTenantId, 'V1');
   assert.equal(sendLedgerRows([leg('a')])[0].recipient_type, 'vendor');
-  assert.equal(sendRecipientReportRows([leg('a')])[0].acct4, 'Vendor wallet');
+  assert.equal(sendRecipientReportRows([leg('a')])[0].acct4, 'Vendor ChecksOps Wallet');
   // A partner send is unchanged.
   const partner = leg('p', { provider_metadata: { purpose: 'send', request_hash: 'h-p', recipient_kind: 'partner', recipient_name: 'Freedom' } });
   assert.equal(sentPayments([partner])[0].recipientKind, 'partner');
-  assert.equal(sendRecipientReportRows([partner])[0].acct4, 'Partner wallet');
+  assert.equal(sendRecipientReportRows([partner])[0].acct4, 'Partner ChecksOps Wallet');
 });
 
 test('aggregate: one row per vendor organization, sends and payroll together, per year, next to stakeholders', () => {
@@ -120,9 +120,9 @@ test('labels and CSV: "Vendor (ChecksOps)" type, the missing bank account shown 
   const rows = aggregateRecipientRows({ vendorPayments: [{ vendor_tenant_id: 'V1', vendor_name: 'Acme Supply Co', at: '2026-01-05T12:00:00Z', amount: 650 }], year: 2026 });
   const csv = buildPaymentReportingCsv({ year: 2026, recipients: rows, monthlyTotals: rows[0].monthly, totalPaid: 650 });
   const line = csv.split('\n')[1];
-  assert.match(line, /^"Acme Supply Co","Vendor · ChecksOps wallet","Vendor \(ChecksOps\)","Missing: no bank account \(ChecksOps wallet\)",/);
+  assert.match(line, /^"Acme Supply Co","Vendor · ChecksOps Wallet","Vendor \(ChecksOps\)","Missing: no bank account \(ChecksOps Wallet\)",/);
   assert.match(line, /"650\.00","1","YES"$/);
-  assert.equal(VENDOR_ACCOUNT_MISSING, 'Missing: no bank account (ChecksOps wallet)');
+  assert.equal(VENDOR_ACCOUNT_MISSING, 'Missing: no bank account (ChecksOps Wallet)');
   assert.equal(csvContainsTin(csv), false);
 });
 

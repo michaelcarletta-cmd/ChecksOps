@@ -32,7 +32,7 @@ export const VENDOR_OPS_HOME_PATH = `${VENDOR_OPS_BASE_PATH}/wallet`;
 export const VENDOR_OPS_TITLE = "ChecksOps Vendor Portal";
 
 export const VENDOR_OPS_NAV = [
-  { to: `${VENDOR_OPS_BASE_PATH}/wallet`, label: "Wallet" },
+  { to: `${VENDOR_OPS_BASE_PATH}/wallet`, label: "ChecksOps Wallet" },
   { to: `${VENDOR_OPS_BASE_PATH}/payments`, label: "Payments & Financials" },
   { to: `${VENDOR_OPS_BASE_PATH}/settings`, label: "Settings" },
 ] as const;
@@ -49,7 +49,7 @@ export type VendorWorkspaceResult = LoginMembershipResult | { kind: "not_enabled
 
 export const VENDOR_OPS_NOT_ENABLED_MESSAGE = {
   title: "Vendor Portal not available",
-  description: "The Vendor Portal isn't enabled for your organization. Sign in to ChecksOps at /login instead.",
+  description: "The Vendor Portal isn't turned on for your company. Sign in to ChecksOps at /login instead.",
 } as const;
 
 /**

@@ -84,7 +84,7 @@ export function CheckUsageCard() {
       toast.success(`Usage reported: ${res?.succeeded ?? 0} events sent`);
       qc.invalidateQueries({ queryKey: ["check-usage-current-month"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to report usage"),
+    onError: (e: any) => toast.error(e?.message ?? "We couldn't send your usage report. Try again."),
   });
 
   if (!tenantId) return null;
@@ -127,13 +127,13 @@ export function CheckUsageCard() {
             </div>
           </div>
           <div className="rounded-lg bg-muted/30 p-3">
-            <div className="text-xs text-muted-foreground">Same Day ACH</div>
+            <div className="text-xs text-muted-foreground">Same-day bank transfer</div>
             <div className="text-2xl font-bold">
               {isLoading ? "—" : data?.events?.filter(e => e.event_type === 'moov_same_day').length ?? 0}
             </div>
           </div>
           <div className="rounded-lg bg-muted/30 p-3">
-            <div className="text-xs text-muted-foreground">Instant ACH</div>
+            <div className="text-xs text-muted-foreground">Instant transfer</div>
             <div className="text-2xl font-bold">
               {isLoading ? "—" : data?.events?.filter(e => e.event_type === 'moov_instant').length ?? 0}
             </div>
@@ -153,7 +153,7 @@ export function CheckUsageCard() {
 
         <p className="text-[11px] text-muted-foreground leading-snug flex items-start gap-1.5">
           <AlertCircle className="h-3 w-3 mt-0.5 flex-shrink-0" />
-          Usage is tracked automatically as checks are processed and disbursements are triggered.
+          Usage is tracked automatically as checks are processed and payments are sent.
         </p>
 
         <Button

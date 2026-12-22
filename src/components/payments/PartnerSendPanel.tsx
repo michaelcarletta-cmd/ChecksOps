@@ -189,7 +189,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           );
           if (!confirmed) {
             pendingSend.current = null;
-            throw new Error("Payment was cancelled. Two-factor confirmation is required.");
+            throw new Error("Payment not sent. Enter the 6-digit code from your authenticator app to send it.");
           }
           return call();
         }
@@ -219,10 +219,10 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
         if (isFinal(e.code)) pendingSend.current = null;
         toast({
           title: e.code === "send_partial"
-            ? "Partially sent"
+            ? "Only some payments were sent"
             : isFinal(e.code) && e.code !== "provider_outcome_unknown"
               ? "Payment not sent"
-              : "Check the payment history",
+              : "We're not sure this payment went through. Check the payment history before you try again.",
           description: e.message,
           variant: "destructive",
         });
@@ -248,7 +248,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           Send from this check
         </Button>
         <p className="text-[10px] text-muted-foreground">
-          Up to {money(availableCents)}: what you received on this check and have not sent yet. Paid from your balance.
+          Up to {money(availableCents)}: what you received on this check and have not sent yet. Paid from your ChecksOps Wallet.
         </p>
       </div>
     );
@@ -285,7 +285,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           </Select>
           {payees.length === 0 && (
             <p className="text-[10px] text-muted-foreground">
-              Add a verified stakeholder bank account, a partner organization or a vendor in Settings first.
+              Add a verified payee bank account, a partner organization or a vendor in Settings first.
             </p>
           )}
         </div>
@@ -333,7 +333,7 @@ export function PartnerSendPanel({ checkIntakeItemId, checkNumber, settledRecord
           {continuing ? "Finish this payment" : `Send ${amountCents > 0 ? money(amountCents) : ""}`}
         </Button>
         <p className="text-[10px] text-muted-foreground">
-          Paid from your ChecksOps balance; any shortfall comes from your linked bank.
+          Paid from your ChecksOps Wallet; any shortfall comes from your linked bank.
         </p>
       </CardContent>
     </Card>

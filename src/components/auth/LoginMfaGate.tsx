@@ -88,7 +88,7 @@ function LoginMfaGateCore({ children, auth }: { children: ReactNode; auth: GateA
           ChecksOps asks every user for a code from an authenticator app after signing in.
         </p>
         {checkError && (
-          <p className="text-sm text-destructive">Could not check your sign-in: {checkError}</p>
+          <p className="text-sm text-destructive">We couldn't check your sign-in. Refresh the page and try again. ({checkError})</p>
         )}
         <div className="flex flex-col gap-2">
           <Button onClick={() => (checkError ? void check() : setDialogOpen(true))}>

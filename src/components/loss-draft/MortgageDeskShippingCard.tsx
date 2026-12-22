@@ -40,7 +40,7 @@ export function MortgageDeskShippingCard({ checkIntakeItemId }: { checkIntakeIte
       await navigator.clipboard.writeText(text);
       toast({ title: "Address copied" });
     } catch {
-      toast({ title: "Could not copy", variant: "destructive" });
+      toast({ title: "We couldn't copy it. Select the text and copy it yourself.", variant: "destructive" });
     }
   };
 
@@ -49,7 +49,7 @@ export function MortgageDeskShippingCard({ checkIntakeItemId }: { checkIntakeIte
       .from("claim-files")
       .createSignedUrl(req.shipping_label_path, 3600);
     if (error || !data?.signedUrl) {
-      toast({ title: "Could not open label", description: error?.message, variant: "destructive" });
+      toast({ title: "We couldn't open the shipping label. Try again.", description: error?.message, variant: "destructive" });
       return;
     }
     window.open(data.signedUrl, "_blank", "noopener");

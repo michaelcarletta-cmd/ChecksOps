@@ -150,7 +150,7 @@ export function TenantUsageDashboard({ tenantId, tenantName, isOpen, onClose }: 
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
+      <DialogContent className="max-w-4xl max-h-[85dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Receipt className="h-5 w-5 text-primary" />
@@ -169,7 +169,7 @@ export function TenantUsageDashboard({ tenantId, tenantName, isOpen, onClose }: 
         ) : error ? (
           <div className="p-8 text-center space-y-4">
             <AlertCircle className="h-12 w-12 text-destructive mx-auto opacity-50" />
-            <p className="text-sm text-destructive font-medium">Failed to load usage data</p>
+            <p className="text-sm text-destructive font-medium">We couldn't load your usage. Refresh the page to try again.</p>
             <p className="text-xs text-muted-foreground">{(error as any).message}</p>
           </div>
         ) : (

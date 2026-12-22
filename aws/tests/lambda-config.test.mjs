@@ -61,7 +61,7 @@ test('lambda-config is a registered deployment type and the component carries th
 });
 
 const PARTNER_WEBHOOK_KEYS = ['AWS_PARTNER_WEBHOOK_ENVIRONMENT', 'AWS_PARTNER_WEBHOOK_SENDER_ENABLED'];
-// Staging's section records the endorsement reminders flag apply (run 49806584563) and lists no change: the next one
+// Staging's section records the ClaimTitan field updates flag apply (run 51113500210) and lists no change: the next one
 // starts from a fresh inspect.
 const assertStagingStartsTheNextChangeEmpty = () => {
   const staging = loadConfigPlan(REPO_ROOT, 'staging');
@@ -182,7 +182,7 @@ test('the committed plan keeps the dead credential-key removals (runs 3965802303
     assert.equal(row.inspect.live_revision_id, want.revision);
     assert.equal(row.inspect.live_variable_count, want.count);
     // The earlier changes stay in history, oldest first.
-    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001', '49445452196', '49611429093', '49646007170', '49661153022', '49673578343'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843']);
+    assert.deepEqual(section.history.map((entry) => entry.applied.run_id), environment === 'staging' ? ['39594167097', '39616453836', want.run, '40219217811', '42283026717', '48415859001', '49445452196', '49611429093', '49646007170', '49661153022', '49673578343', '49806584563', '50208335072', '50798361169', '50922214195'] : ['39594352935', '39617806126', want.run, '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843', '49876107894', '50856770238']);
     assert.equal(row.applied.run_id, want.run);
     assert.equal(row.applied.main_commit, 'fdde89459b5fb3a6669427677141ce955eaa9aac');
     assert.equal(row.applied.state, 'VERIFIED');
@@ -203,7 +203,7 @@ test('the committed plan records production payees on (run 40148243435); product
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = raw.environments.production;
   const row = section.history[3];
-  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843']);
+  assert.deepEqual(section.history.map((entry) => entry.applied.run_id), ['39594352935', '39617806126', '39658423786', '40148243435', '41106380051', '41953736410', '42293184319', '44447831441', '47245047934', '48606344958', '49792465608', '49818248843', '49876107894', '50856770238']);
   assert.equal(row.inspect.run_id, '40147060785');
   assert.equal(row.inspect.main_commit, '2670a22d3ff077b3dc199be30afe638429d44ad8');
   // The inspect starts from the revision the credential-key removal left behind.
@@ -258,7 +258,7 @@ test('the committed plan records the production onboarding keys config (run 4110
   // Both values are production KMS key ARNs, never a staging key.
   for (const arn of [documents, pii]) assert.match(arn, /^arn:aws:kms:us-east-1:806168576068:key\/[0-9a-f-]{36}$/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -291,7 +291,7 @@ test('the committed plan records production sends on (run 41953736410); producti
   const sendSource = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/providers/production/moov-send.mjs'), 'utf8');
   assert.match(sendSource, /export const sendPostEnabled = \(\) => transferPostEnabled\(\) && flagTrue\('AWS_MOOV_SEND_POST_ENABLED'\);/);
   // Staging needed no change for it (its login MFA change is recorded, its own test).
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -834,7 +834,7 @@ test('the committed plan records the platform sender notify@ with replies to sup
   assert.match(policy, /process\.env\.AWS_EMAIL_FROM/);
   assert.match(policy, /process\.env\.AWS_EMAIL_REPLY_TO \|\| 'support@checksops\.com'/);
   // Staging needed no change (it never delivers).
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -903,7 +903,7 @@ test('the committed plan records the push sender on in production (run 472450479
   assert.match(apns, /production: 'checksops\/production\/apns'/);
   // Neither key is credential-like, and staging needed no change (no APNs secret; the app's aps-environment is production).
   for (const key of Object.keys(appliedChange.set)) assert.doesNotMatch(key, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  // (Staging's section records the endorsement reminders flag, apply 49806584563, and starts the next change empty.)
+  // (Staging's section records the ClaimTitan field updates flag, apply 51113500210, and starts the next change empty.)
   assertStagingStartsTheNextChangeEmpty();
 });
 
@@ -913,7 +913,7 @@ test('the committed plan records the partner webhook sender flags on in staging 
   const row = { function_name: raw.environments.staging.function_name, ...raw.environments.staging.history[5] };
   assert.deepEqual(Object.keys(raw.environments.staging.history[5]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 15);
   assert.equal(row.inspect.run_id, '48411665091');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48411665091');
   assert.equal(row.inspect.main_commit, '338e3d1ef7f1f4a1b3852f899cc39b937c0d9063');
@@ -983,7 +983,7 @@ test('the committed plan records the auto-deposit dry run flag on in staging (in
   assert.deepEqual(Object.keys(raw.environments.staging.history[6]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_DEPOSIT_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 15);
   assert.equal(raw.environments.staging.history[5].applied.run_id, '48415859001');
   assert.equal(row.inspect.run_id, '49440808476');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49440808476');
@@ -1042,7 +1042,7 @@ test('the committed plan records the auto-payout dry run flag on in staging (ins
   assert.deepEqual(Object.keys(raw.environments.staging.history[7]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_PAYOUT_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 15);
   assert.equal(raw.environments.staging.history[6].applied.run_id, '49445452196');
   assert.equal(row.inspect.run_id, '49607748729');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49607748729');
@@ -1105,7 +1105,7 @@ test('the committed plan records the automatic check deposit flag on in staging 
   assert.deepEqual(Object.keys(raw.environments.staging.history[8]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_DEPOSIT_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 15);
   assert.equal(raw.environments.staging.history[7].applied.run_id, '49611429093');
   assert.equal(row.inspect.run_id, '49635660460');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49635660460');
@@ -1178,7 +1178,7 @@ test('the committed plan records the automatic payout flag on in staging (inspec
   assert.deepEqual(Object.keys(raw.environments.staging.history[9]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_AUTO_PAYOUT_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(raw.environments.staging.history.length, 11);
+  assert.equal(raw.environments.staging.history.length, 15);
   assert.equal(raw.environments.staging.history[8].applied.run_id, '49646007170');
   assert.equal(row.inspect.run_id, '49651649489');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49651649489');
@@ -1253,7 +1253,7 @@ test('the committed plan records the endorsement auto-advance flag on in staging
   assert.deepEqual(Object.keys(staging.history[10]), ['inspect', 'applied']);
   assert.equal(row.function_name, 'checksops-staging-api');
   assert.doesNotMatch('AWS_ENDORSEMENT_AUTO_ADVANCE', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
-  assert.equal(staging.history.length, 11);
+  assert.equal(staging.history.length, 15);
   assert.equal(staging.history[9].applied.run_id, '49661153022');
   assert.equal(row.inspect.run_id, '49669505619');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/49669505619');
@@ -1319,14 +1319,14 @@ test('the committed plan records the endorsement auto-advance flag on in staging
   assert.equal(raw.environments.production.unset.AWS_ENDORSEMENT_AUTO_ADVANCE, undefined);
 });
 
-test('the committed plan records the endorsement reminders flag on in staging (inspect 49803619671, apply 49806584563) and starts the next change empty', () => {
+test('the committed plan records the endorsement reminders flag on in staging (inspect 49803619671, apply 49806584563); staging keeps it in history', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
-  const section = loadConfigPlan(REPO_ROOT, 'staging');
-  const row = raw.environments.staging;
-  assert.equal(section.status, 'applied');
+  // The wallet top-up dry run flag plan (inspect 50206370755) moved it into history[11] verbatim.
+  const staging = raw.environments.staging;
+  assert.deepEqual(Object.keys(staging.history[11]), ['inspect', 'applied']);
+  const row = { function_name: staging.function_name, history: staging.history.slice(0, 11), ...staging.history[11] };
   assert.equal(row.function_name, 'checksops-staging-api');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
+  assert.equal(staging.history.length, 15);
   assert.doesNotMatch('AWS_ENDORSEMENT_REMINDERS_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
   assert.equal(row.history.length, 11);
   assert.equal(row.history[10].applied.run_id, '49673578343');
@@ -1383,6 +1383,209 @@ test('the committed plan records the endorsement reminders flag on in staging (i
   assert.equal(raw.environments.production.history[11].applied.applied_change.unset.AWS_ENDORSEMENT_REMINDERS_ENABLED, undefined);
 });
 
+test('the committed plan records the wallet top-up dry run flag on in staging (inspect 50206370755, apply 50208335072); staging keeps it in history', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  // The ClaimTitan sync flag plan (inspect 50794042494) moved it into history[12] verbatim.
+  const staging = raw.environments.staging;
+  assert.deepEqual(Object.keys(staging.history[12]), ['inspect', 'applied']);
+  const row = { function_name: staging.function_name, history: staging.history.slice(0, 12), ...staging.history[12] };
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.equal(staging.history.length, 15);
+  assert.doesNotMatch('AWS_WALLET_TOPUP_DRY_RUN_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  // The applied change is the practice flag alone; the pulling job's flag was not part of it.
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_WALLET_TOPUP_DRY_RUN_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '50208335072');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50208335072');
+  assert.equal(row.applied.main_commit, 'cec89d4ad3d44ae29724c023a29cf0c9b9b43b51');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '6c722574-c875-4744-8721-1cbe317bdae9');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'c24b504e65645ba8f7a54245101a8894ca7226b19700b40b25c81a97d74afc0f');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-18T02:19:08.610Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '1bdb61f485d8400c461d3c309d3e00455636a30d88cf747884ba4e7336790cd1');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO STAGING"', '#2563', 'cec89d4', '7fd2a66', '50208189821', '154845826895', '154846315178', 'github-staging-config-50208335072', 'c8d286e0eb2a2f5b05d3715f5bab4b376f4d85cca28dc0c6e07d5bf80bb84632', '55 variables', 'GetFunctionConfiguration', 'AWS_WALLET_TOPUP_ENABLED absent', 'It moves no money', 'wallet_topup_dry_run_disabled', 'moneyMoved false', 'robots 0', 'Not verified by this record', 'Production is not touched', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.equal(row.history.length, 12);
+  assert.equal(row.history[11].applied.run_id, '49806584563');
+  assert.equal(row.inspect.run_id, '50206370755');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50206370755');
+  assert.equal(row.inspect.main_commit, '98d4f5a1ad2bc242b41ce64a0236effa020cb687');
+  assert.equal(row.inspect.live_variable_count, 54);
+  assert.equal(row.inspect.live_revision_id, 'bbe4daed-86d0-4242-b6a7-dc62aa080219');
+  assert.equal(row.inspect.live_configuration_sha256, '1f99e01d6545262adc792e4249f5d0d75f15b4bda73ddc31912244ea803369b6');
+  // The live package is the one the thirty-third staging rebuild's apply recorded (run 50156700910).
+  assert.equal(row.inspect.live_code_sha256, '8BqBvLT1Tq9o6tVb+Otu5DYy15A6URjbJ1DYb97kaew=');
+  // (Found by its apply run id: the thirty-fourth staging section, inspect 50352441705, moved it into history[32].)
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const rebuilds = [...rebuildPlan.history, rebuildPlan].filter((section) => section.applied?.run_id === '50156700910');
+  assert.equal(rebuilds.length, 1);
+  const rebuild = rebuilds[0];
+  assert.equal(rebuild.applied.code_sha256_after, row.inspect.live_code_sha256);
+  assert.equal(rebuild.applied.revision_id_after, row.inspect.live_revision_id);
+  for (const evidence of ['"Yes"', 'PENDING_PLAN', 'runWalletTopupDryRun', 'wallet_topup_dry_run_disabled', '50203964846', '#2561', '#2558', 'ChecksOpsStagingWalletTopupDryRunScheduleDeploy', 'READ ONLY', 'moves no money', 'AWS_WALLET_TOPUP_ENABLED is not set by this plan', 'APPLY API CONFIGURATION TO STAGING', 'Planning only until applied', 'Production is not touched', 'history[11]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads: off unless exactly "true".
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/wallet-topup.mjs'), 'utf8');
+  assert.ok(job.includes("export const walletTopupDryRunEnabled = () => process.env.AWS_WALLET_TOPUP_DRY_RUN_ENABLED === 'true';"));
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_AUTO_PAYOUT_DRY_RUN_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_WALLET_TOPUP_DRY_RUN_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_WALLET_TOPUP_DRY_RUN_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+});
+
+test('the committed plan records the ClaimTitan sync flag on in staging (inspect 50794042494, apply 50798361169); staging keeps it in history', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  // The ClaimTitan claim refresh flag plan (inspect 50917977478) moved it into history[13] verbatim.
+  const staging = raw.environments.staging;
+  assert.deepEqual(Object.keys(staging.history[13]), ['inspect', 'applied']);
+  const row = { function_name: staging.function_name, history: staging.history.slice(0, 13), ...staging.history[13] };
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.equal(staging.history.length, 15);
+  // The applied change is the sync flag alone.
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_CLAIMTITAN_SYNC_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '50798361169');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169');
+  assert.equal(row.applied.main_commit, '396f550d7c6779fc0f0ff519b12f29349f7f5ad5');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '5b69f2bb-07bd-4fbe-9af1-69e1e63bc400');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '3afca5e5c151a87eb2525612c995a668ce6fbf7a597c6348c6594198ebcee85a');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-21T12:15:53.843Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '1c9dfd1f2879c0a935eccbc2868934d3a0d014fb224e0e28d4db9cb9b1f729e2');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO STAGING"', '#2671', '396f550', '6731094', '50797785590', '156763938861', '156765894509', 'github-staging-config-50798361169', '02f31e198f4b7620ec0803a79a35389ab3a4ada058c8b6e6b5efdd6f12b0f8d4', '56 variables', 'GetFunctionConfiguration', 'CHECKSOPS_ENV staging', 'moves no money', 'no note has been seen arriving in ClaimTitan', 'Production is not touched', 'PAUSE CLAIMTITAN SYNC SCHEDULE IN STAGING']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch('AWS_CLAIMTITAN_SYNC_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  assert.equal(row.history.length, 13);
+  assert.equal(row.history[12].applied.run_id, '50208335072');
+  assert.equal(row.inspect.run_id, '50794042494');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50794042494');
+  assert.equal(row.inspect.main_commit, '93a395068fec1b86de5df83c679a1657cce5d35e');
+  assert.equal(row.inspect.live_variable_count, 55);
+  assert.equal(row.inspect.live_revision_id, '34a8345d-7791-41b4-8fe9-a79cbb1a91df');
+  assert.equal(row.inspect.live_configuration_sha256, '1b237a28d3375af1ce7c4dfb0e22f5f4cb6ac3f3de17d43f6f14b87a35ba9284');
+  // The live package is the one the forty-third staging rebuild's apply recorded (run 50686024143).
+  assert.equal(row.inspect.live_code_sha256, 'D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=');
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const rebuilds = [...rebuildPlan.history, rebuildPlan].filter((entry) => entry.applied?.run_id === '50686024143');
+  assert.equal(rebuilds.length, 1);
+  assert.equal(rebuilds[0].applied.code_sha256_after, row.inspect.live_code_sha256);
+  assert.equal(rebuilds[0].applied.revision_id_after, row.inspect.live_revision_id);
+  for (const evidence of ['"Yes"', 'PENDING_PLAN', 'handleClaimTitanSyncJob', 'claimtitan_sync_disabled', '50721329799', '#2670', '#2657', 'ChecksOpsStagingClaimTitanSyncScheduleDeploy', 'moves no money', 'checksops-staging was stopped', 'claimtitan_sync_failed', 'APPLY API CONFIGURATION TO STAGING', 'Production is not touched', 'no note has been sent to ClaimTitan', 'history[12]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads: off unless exactly "true".
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/claimtitan-sync.mjs'), 'utf8');
+  assert.ok(job.includes("export const claimTitanSyncEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_SYNC_ENABLED || '') === 'true';"));
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_PARTNER_WEBHOOK_SENDER_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_CLAIMTITAN_SYNC_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_CLAIMTITAN_SYNC_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+});
+
+test('the committed plan records the ClaimTitan claim refresh flag on in staging (inspect 50917977478, apply 50922214195); staging keeps it in history', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  // The ClaimTitan field updates flag plan (inspect 51102363709) moved it into history[14] verbatim.
+  const staging = raw.environments.staging;
+  assert.deepEqual(Object.keys(staging.history[14]), ['inspect', 'applied']);
+  const row = { function_name: staging.function_name, history: staging.history.slice(0, 14), ...staging.history[14] };
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assert.equal(staging.history.length, 15);
+  // The applied change is the refresh flag alone.
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The apply: the same RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '50922214195');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195');
+  assert.equal(row.applied.main_commit, '4558ea61da21ba3d9106a6663d69d7c1475ead98');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, 'c00dfd19-e526-4c5b-82da-1e575efde9d6');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, 'a9ff43bd723e6cf5d03027441be2fe8dc7f03a2811e35fdf4fef936a1e792e25');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-21T23:11:15.540Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '00fe93b53d41ce2a2a6e19a04464e58612a033616d595cacee77a0781a32f655');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO STAGING"', '#2698', '4558ea6', '0a12873', '50921950687', '157192632743', '157193506391', 'github-staging-config-50922214195', '3e71d8fa61e885cd37c70ed24e5a4385caea2db1415ff743dd56331a90bd63ce', '1ff103bb-e041-41e9-b22b-a1acc6367cd2', '57 variables', 'GetFunctionConfiguration', 'CHECKSOPS_ENV staging', 'never creates a ChecksOps claim', 'moves no money', 'whether any claim was linked by refresh', 'Production is not touched', 'unsets AWS_CLAIMTITAN_REFRESH_ENABLED']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch('AWS_CLAIMTITAN_REFRESH_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  assert.equal(row.history.length, 14);
+  assert.equal(row.history[13].applied.run_id, '50798361169');
+  assert.equal(row.inspect.run_id, '50917977478');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50917977478');
+  assert.equal(row.inspect.main_commit, 'e8bbe40b140271bb5b153e39de33e1f559a35255');
+  assert.equal(row.inspect.live_variable_count, 56);
+  assert.equal(row.inspect.live_revision_id, '0cc1a316-9954-4161-a274-0a4944a67fe1');
+  assert.equal(row.inspect.live_configuration_sha256, 'a5bbb9f90e541e7badd6a6f7fa78265f12760034bbde4989245455f77694da08');
+  // The live package is the one the forty-fourth staging rebuild's apply recorded (run 50914577098), which carries the refresh step.
+  assert.equal(row.inspect.live_code_sha256, 'aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=');
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const rebuilds = [...rebuildPlan.history, rebuildPlan].filter((entry) => entry.applied?.run_id === '50914577098');
+  assert.equal(rebuilds.length, 1);
+  assert.equal(rebuilds[0].applied.code_sha256_after, row.inspect.live_code_sha256);
+  assert.equal(rebuilds[0].applied.revision_id_after, row.inspect.live_revision_id);
+  // The sync flag the refresh step rides on is on: the previous section's applied change, now history[13].
+  assert.deepEqual(row.history[13].applied.applied_change, { set: { AWS_CLAIMTITAN_SYNC_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  for (const evidence of ['"Yes"', 'PENDING_PLAN', 'runClaimTitanRefresh', '56 variables', 'AWS_CLAIMTITAN_REFRESH_ENABLED absent', 'SQL 205', '50914577098', '50721329799',
+    'never creates a ChecksOps claim', 'never rewrites an existing link', 'at most 20 ClaimTitan requests per connection per run', 'writes no token anywhere',
+    'moves no money', 'APPLY API CONFIGURATION TO STAGING', 'Production is not touched', 'no claim refresh has run against ClaimTitan', 'history[13]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads: off unless exactly "true".
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/claimtitan-sync.mjs'), 'utf8');
+  assert.ok(job.includes("export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';"));
+  // Production did not list the key when this was applied. (The production refresh flag plan, inspect 50950520134, then
+  // production apply 50954254859 cited this apply as its staging acceptance: its own test is at the end.)
+  assert.equal(raw.environments.production.history[13].applied.applied_change.set.AWS_CLAIMTITAN_REFRESH_ENABLED, undefined);
+  assert.equal(raw.environments.production.inspect.run_id, '50950520134');
+  assert.equal(raw.environments.production.applied.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195');
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_CLAIMTITAN_SYNC_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_CLAIMTITAN_REFRESH_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_CLAIMTITAN_REFRESH_ENABLED: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+});
+
 test('the committed plan records the partner webhook sender flags on in production (inspect 48602243307, apply 48606344958); production keeps it in history', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   // The production practice-run flags plan (inspect 49789450235) moved it into history[9] verbatim.
@@ -1416,7 +1619,7 @@ test('the committed plan records the partner webhook sender flags on in producti
   for (const evidence of ['Merge 2335', '48605979801', '149366238660', '4a5f82da637689b800e228c2665c99d71b8ad6008ab299828035f43aedd4603d', '55 variables', 'LastUpdateStatus Successful', 'Not verified by this record', 'Rollback']) {
     assert.ok(row.applied.notes.includes(evidence), evidence);
   }
-  assert.equal(raw.environments.production.history.length, 12);
+  assert.equal(raw.environments.production.history.length, 14);
   assert.equal(row.inspect.run_id, '48602243307');
   assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/48602243307');
   assert.equal(row.inspect.main_commit, '56e128d47b650903350f881389a8d0b2c3b999da');
@@ -1614,16 +1817,16 @@ test('the committed plan records the automatic deposit, automatic payout and end
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });
 
-test('the committed plan turns the automatic payout sweep save on in production (inspect 49872072547) and records the apply (run 49876107894)', () => {
+test('the committed plan turns the automatic payout sweep save on in production (inspect 49872072547) and records the apply (run 49876107894); production keeps it in history', () => {
   // Owner, 2026-12-16: "DEPLOY providers/parity/moov-onboard.mjs TO PRODUCTION", "DEPLOY providers.mjs TO PRODUCTION", then "Turn on the switch".
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
   const section = loadConfigPlan(REPO_ROOT, 'production');
-  const row = raw.environments.production;
+  // The ClaimTitan sync flag plan (inspect 50853652274) moved it into history[12] verbatim.
+  const production = raw.environments.production;
+  assert.deepEqual(Object.keys(production.history[12]), ['inspect', 'applied']);
+  const row = { function_name: production.function_name, history: production.history.slice(0, 12), ...production.history[12] };
   assert.equal(row.function_name, 'checksops-production-prep-api');
-  // Record-and-retire: the section is applied and lists no change; the applied change is the planned one.
-  assert.equal(section.status, 'applied');
-  assert.deepEqual(section.set, {});
-  assert.deepEqual(section.unset, {});
+  assert.equal(production.history.length, 14);
   const KEY = 'AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED';
   assert.deepEqual(row.applied.applied_change, { set: { [KEY]: { from: null, to: 'true' } }, unset: {} });
   // The apply: the RevisionId and configuration the inspect read, the code untouched.
@@ -1686,6 +1889,268 @@ test('the committed plan turns the automatic payout sweep save on in production 
   assert.deepEqual(ready.details.target, { ...before, [KEY]: 'true' });
   assert.equal(evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
   const collision = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { ...before, [KEY]: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+});
+
+test('the committed plan records the ClaimTitan sync flag on in production (inspect 50853652274, apply 50856770238); production keeps it in history', () => {
+  // Owner, 2026-12-21: "1 then 2", "CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION" (run 50849573769, #2680), "Start flag plan PR",
+  // "Merge 2681 when green", then "APPLY API CONFIGURATION TO PRODUCTION".
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  // The ClaimTitan claim refresh flag plan (inspect 50950520134) moved it into history[13] verbatim.
+  const production = raw.environments.production;
+  assert.deepEqual(Object.keys(production.history[13]), ['inspect', 'applied']);
+  const row = { function_name: production.function_name, history: production.history.slice(0, 13), status: 'applied', ...production.history[13] };
+  assert.equal(production.history.length, 14);
+  const KEY = 'AWS_CLAIMTITAN_SYNC_ENABLED';
+  assert.equal(row.function_name, 'checksops-production-prep-api');
+  // Record-and-retire: the applied change is the planned one, the sync flag from absent.
+  assert.deepEqual(row.applied.applied_change, { set: { [KEY]: { from: null, to: 'true' } }, unset: {} });
+  // The apply: the RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '50856770238');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50856770238');
+  assert.equal(row.applied.main_commit, '47197568810559d244a1a04b77e0f4851ba237a7');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO PRODUCTION');
+  assert.equal(row.applied.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '0b0c3023-a48c-476e-98d4-a61031428298');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '321837c32cbc71df38312232be4e69fbb9d96a20998d5d456333bb1b1bd95c6b');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-21T17:21:46.567Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, 'ff5a8d65823a2c3c2aa23bd18e2e32c8646de9af33e157b48fae5fe637d2c31c');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"Merge 2681 when green"', '"APPLY API CONFIGURATION TO PRODUCTION"', '#2681', '4719756', '52f0487', '50856476220', '156966670635', '156967678131',
+    'github-production-config-50856770238', 'c868251fc06b9651dff2fae7c2e415a17acfe852f40f00ccfbcd0ef2dd71f6b5', '72b20321-1cea-4b44-be0a-d7ddfd448270', '62 variables',
+    'moves no money', 'no note has been seen arriving in ClaimTitan from production', 'Not verified by this record', 'PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch(KEY, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  // It is the key staging applied (run 50798361169), the change replayed against production's function.
+  const staging = raw.environments.staging;
+  const stagingApply = [...staging.history, staging].filter((entry) => entry.applied?.run_id === '50798361169');
+  assert.equal(stagingApply.length, 1);
+  assert.deepEqual(stagingApply[0].applied.applied_change, { set: { [KEY]: { from: null, to: 'true' } }, unset: {} });
+  assert.equal(row.history.length, 13);
+  assert.equal(row.history[12].applied.run_id, '49876107894');
+  assert.equal(row.inspect.run_id, '50853652274');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50853652274');
+  assert.equal(row.inspect.main_commit, 'd8149dc0f934870055db3231f4a263e0fc3bda78');
+  assert.equal(row.inspect.live_variable_count, 61);
+  assert.equal(row.inspect.live_revision_id, '9fd28689-704a-4dab-a175-e1371047716e');
+  assert.equal(row.inspect.live_configuration_sha256, '19111e65d3455e7137c70d061e755add3522db10b97f660ab0543d06d2b26a69');
+  assert.equal(row.inspect.live_code_sha256, 'VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=');
+  // The variable count is the previous apply's 61: nothing was added or removed in between.
+  assert.ok(row.history[12].applied.notes.includes('61 variables'));
+  // The live package: the twenty-sixth production rebuild (apply 50710323132) carried claimtitan-sync.mjs, and production
+  // overlay apply 50815385778 then replaced one Check Alt member, leaving this CodeSha256 and RevisionId.
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  const rebuilds = [...rebuildPlan.history, rebuildPlan].filter((entry) => entry.applied?.run_id === '50710323132');
+  assert.equal(rebuilds.length, 1);
+  assert.equal(rebuilds[0].applied.code_sha256_after, 'D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M=');
+  const overlay = fs.readFileSync(path.join(REPO_ROOT, 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json'), 'utf8');
+  assert.ok(overlay.includes(`50815385778`));
+  assert.ok(overlay.includes(`D9B/0eAp0eTRaiKTXqzbCVnUDtxgDcucS6q6Czm3j0M= (RevisionId ${rebuilds[0].applied.revision_id_after}) -> ${row.inspect.live_code_sha256} (RevisionId ${row.inspect.live_revision_id})`));
+  for (const evidence of ['"1 then 2"', '"CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION"', '"Start flag plan PR"', '50849573769', '#2680', '#2657', '#2667', '#2672',
+    '156956896729', 'PENDING_PLAN', 'handleClaimTitanSyncJob', 'claimtitan_sync_disabled', 'ChecksOpsProductionClaimTitanSyncScheduleDeploy', 'moves no money',
+    'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50798361169', 'APPLY API CONFIGURATION TO PRODUCTION', 'Planning only until applied',
+    'no note has been sent to ClaimTitan from production', 'PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION', 'Rollback', 'history[12]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads: off unless exactly "true".
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/claimtitan-sync.mjs'), 'utf8');
+  assert.ok(job.includes("export const claimTitanSyncEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_SYNC_ENABLED || '') === 'true';"));
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, production: { ...row, status: 'planned', ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_MOOV_SWEEP_WRITE_PRODUCTION_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, [KEY]: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { ...before, [KEY]: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+});
+
+test('the committed plan records the ClaimTitan claim refresh flag on in production (inspect 50950520134, apply 50954254859) and starts the next change empty', () => {
+  // Owner, 2026-12-22: "Card looks right, start the production rebuild inspect", "DEPLOY FULL API PACKAGE TO PRODUCTION" (apply
+  // 50942136088, #2701, #2702), "Yes" to the production config inspect and the plan (#2703), "Yes" to merging it, then
+  // "APPLY API CONFIGURATION TO PRODUCTION".
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'production');
+  const row = raw.environments.production;
+  const KEY = 'AWS_CLAIMTITAN_REFRESH_ENABLED';
+  assert.equal(row.function_name, 'checksops-production-prep-api');
+  // Record-and-retire: the section is applied and lists no change; the applied change is the planned one, the refresh flag from absent.
+  assert.equal(section.status, 'applied');
+  assert.deepEqual(section.set, {});
+  assert.deepEqual(section.unset, {});
+  assert.deepEqual(row.applied.applied_change, { set: { [KEY]: { from: null, to: 'true' } }, unset: {} });
+  // The apply: the RevisionId and configuration the inspect read, the code untouched.
+  assert.equal(row.applied.run_id, '50954254859');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50954254859');
+  assert.equal(row.applied.main_commit, 'c419b6124807c4f3027160912694d2f709dee0af');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO PRODUCTION');
+  assert.equal(row.applied.staging_acceptance, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '7448ba3a-6929-43c1-803e-7e36600fc7db');
+  assert.equal(row.applied.configuration_sha256_before, row.inspect.live_configuration_sha256);
+  assert.equal(row.applied.configuration_sha256_after, '99c772886ad38331dae06334d1bdd2c63e1cb7b8758dc5422974e3bd083f33ab');
+  assert.equal(row.applied.code_sha256, row.inspect.live_code_sha256);
+  assert.equal(row.applied.applied_at, '2026-12-22T02:28:50.943Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '12effdf45fcb38e92480fc54b128dadba5439e287615934a57795532a8bf3686');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO PRODUCTION"', '#2703', 'c419b61', '588e659', '50954127215', '157300558144', '157300974993',
+    'github-production-config-50954254859', 'fd1b969a81e53430e4aa63ecdffff7bb881ced90d2882e6b47100edbfbab869e', '2b3a98ce-da25-410e-a427-2790d6f14129', '63 variables',
+    'production-prep', 'never creates a ChecksOps claim', 'moves no money', 'no refresh run had happened at the read-back', 'Not verified by this record',
+    'PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION', 'Rollback']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch(KEY, /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  // It is the key staging applied (run 50922214195), the change replayed against production's function.
+  const staging = raw.environments.staging;
+  const stagingApply = [...staging.history, staging].filter((entry) => entry.applied?.run_id === '50922214195');
+  assert.equal(stagingApply.length, 1);
+  assert.deepEqual(stagingApply[0].applied.applied_change, { set: { [KEY]: { from: null, to: 'true' } }, unset: {} });
+  assert.equal(row.history.length, 14);
+  assert.equal(row.history[13].applied.run_id, '50856770238');
+  assert.equal(row.inspect.run_id, '50950520134');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50950520134');
+  assert.equal(row.inspect.main_commit, 'c51e0a6725a54b5e59501b7d03739a06c65e670f');
+  assert.equal(row.inspect.live_variable_count, 62);
+  assert.equal(row.inspect.live_revision_id, '655e08c6-2168-450b-87b8-80ecfdf30097');
+  assert.equal(row.inspect.live_configuration_sha256, '72e17a641776389d0375072aa3abfddd6c585e2290785b2a7f1bd5cd229166cb');
+  assert.equal(row.inspect.live_code_sha256, 'aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=');
+  // The variable count is the previous apply's 62: nothing was added or removed in between.
+  assert.ok(row.history[13].applied.notes.includes('62 variables'));
+  // The live package and RevisionId are the ones the twenty-seventh production rebuild (apply 50942136088) left; that rebuild
+  // changed only the code (its variables hash read the same before and after), which is why the configuration hash moved on
+  // from the previous apply's configuration_sha256_after.
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  const rebuilds = [...rebuildPlan.history, rebuildPlan].filter((entry) => entry.applied?.run_id === '50942136088');
+  assert.equal(rebuilds.length, 1);
+  assert.equal(rebuilds[0].applied.code_sha256_after, row.inspect.live_code_sha256);
+  assert.equal(rebuilds[0].applied.revision_id_after, row.inspect.live_revision_id);
+  assert.equal(rebuilds[0].applied.revision_id_before, row.history[13].applied.revision_id_after);
+  assert.ok(rebuilds[0].applied.notes.includes('b9453cfaaf998cd087864d6d0a36a4ae62aa7e41cc2a7956813ca615cbff8cf4 before and after'));
+  assert.notEqual(row.inspect.live_configuration_sha256, row.history[13].applied.configuration_sha256_after);
+  // The sync flag the refresh step rides on is on: the previous section's applied change, now history[13].
+  assert.deepEqual(row.history[13].applied.applied_change, { set: { AWS_CLAIMTITAN_SYNC_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  for (const evidence of ['"Card looks right, start the production rebuild inspect"', '"DEPLOY FULL API PACKAGE TO PRODUCTION"', '"Yes"', '#2701', '#2702', '#2693', '#2680', '#2699',
+    '157288484303', 'PENDING_PLAN', 'runClaimTitanRefresh', '62 variables', 'AWS_CLAIMTITAN_REFRESH_ENABLED absent', 'SQL 205', '50849573769', 'Not drift',
+    'never creates a ChecksOps claim', 'never rewrites an existing link', 'at most 20 ClaimTitan requests per connection per run', 'writes no token anywhere', 'moves no money',
+    'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195', '"Card looks right"', 'APPLY API CONFIGURATION TO PRODUCTION', 'Planning only until applied',
+    'no claim refresh has run against ClaimTitan from production', 'PAUSE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION', 'Rollback', 'history[13]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads: off unless exactly "true".
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/claimtitan-sync.mjs'), 'utf8');
+  assert.ok(job.includes("export const claimTitanRefreshEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_REFRESH_ENABLED || '') === 'true';"));
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, production: { ...row, status: 'planned', ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_CLAIMTITAN_SYNC_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, [KEY]: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'production', liveVariables: { ...before, [KEY]: 'false' } });
+  assert.equal(collision.ok, false);
+  assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
+});
+
+test('the committed plan holds the ClaimTitan field updates flag on in staging (inspect 51102363709, apply 51113500210) and starts the next change empty', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CONFIG_PLAN_REL), 'utf8'));
+  const section = loadConfigPlan(REPO_ROOT, 'staging');
+  const row = raw.environments.staging;
+  assert.equal(section.status, 'applied');
+  assert.equal(row.function_name, 'checksops-staging-api');
+  assertStagingStartsTheNextChangeEmpty();
+  // The applied change is the field updates flag alone.
+  assert.deepEqual(row.applied.applied_change, { set: { AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  // The apply ran on a fresh inspect (51112578364), not the plan's: another workstream's forty-seventh staging rebuild
+  // (apply 51108866737) moved the code and RevisionId in between, not the variables. The code was untouched by the apply.
+  assert.equal(row.applied.run_id, '51113500210');
+  assert.equal(row.applied.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51113500210');
+  assert.equal(row.applied.main_commit, '6b74af48ab6f06c5ea8e4d86836e01f9f659cfcd');
+  assert.equal(row.applied.approval_phrase, 'APPLY API CONFIGURATION TO STAGING');
+  assert.equal(row.applied.state, 'VERIFIED');
+  assert.equal(row.applied.revision_id_before, '01f02bbf-61a4-43d7-af97-4e73a0ae3dbe');
+  assert.notEqual(row.applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(row.applied.revision_id_after, '1a867f14-e956-4da4-aabb-5aad19b28aa7');
+  assert.equal(row.applied.configuration_sha256_before, '082b3ec7a17034a577c83b595cd0dacdaec46cfafa6f9b9e160f397165a34155');
+  assert.equal(row.applied.configuration_sha256_after, '60763a5d9c1267e846b85a8d3e67a38f364d54b9aaa1ff5262066ef2c7f7d1d1');
+  assert.equal(row.applied.code_sha256, 'JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=');
+  // That rebuild's own record: it started from the plan inspect's RevisionId and left the one the apply started from.
+  const stagingRebuilds = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const between = [...stagingRebuilds.history, stagingRebuilds].filter((entry) => entry.applied?.run_id === '51108866737');
+  assert.equal(between.length, 1);
+  assert.equal(between[0].applied.revision_id_before, row.inspect.live_revision_id);
+  assert.equal(between[0].applied.revision_id_after, row.applied.revision_id_before);
+  assert.equal(between[0].applied.code_sha256_after, row.applied.code_sha256);
+  assert.equal(Object.keys({ ...between[0].members, ...between[0].added, ...between[0].removed }).includes('claimtitan-sync.mjs'), false);
+  assert.equal(row.applied.applied_at, '2026-12-22T16:45:39.551Z');
+  assert.deepEqual(row.applied.smoke, ['/health', '/db-health', '/db-readonly-validate']);
+  // The recorded change hash is the one the repo's own function derives from the applied change (and the one the runs printed).
+  assert.equal(row.applied.change_sha256, '05dc6ed4b661428ac7a0ecce5e5080fead4c789a57cd14c14948803a04dee431');
+  assert.equal(row.applied.change_sha256, changeSha256({ function_name: row.function_name, ...row.applied.applied_change }));
+  for (const evidence of ['"APPLY API CONFIGURATION TO STAGING"', '"Merge 2719 when green"', '#2719', '6b74af48', 'ffd38cca', '#2720', '51108866737', '51112578364', '157836566043',
+    '157839897077', 'github-staging-config-51113500210', 'cc547c94b40ccb25b2881a6c7663865d988fd1f14a51020000d5238278d35097', 'cb496de6-3774-443d-8cf5-a3848615a61a',
+    '58 variables', 'GetFunctionConfiguration', 'CHECKSOPS_ENV staging', 'claimtitan-sync.mjs b861d8b3 stayed live', 'never clears a value', 'moves no money',
+    'whether any claim field was updated', 'Production is not touched', 'unsets AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED']) {
+    assert.ok(row.applied.notes.includes(evidence), evidence);
+  }
+  assert.doesNotMatch('AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED', /SECRET|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY|ACCESS_KEY|TOKEN|CREDENTIAL/);
+  assert.equal(row.history.length, 15);
+  assert.equal(row.history[14].applied.run_id, '50922214195');
+  assert.equal(row.inspect.run_id, '51102363709');
+  assert.equal(row.inspect.run_url, 'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51102363709');
+  assert.equal(row.inspect.main_commit, '23cdd137119540af47961aa9c7d60bc93bf4b2f8');
+  assert.equal(row.inspect.live_variable_count, 57);
+  assert.equal(row.inspect.live_revision_id, '9cd620e1-8314-4cd4-8e31-4fd7f1568ed9');
+  assert.equal(row.inspect.live_configuration_sha256, '8aeb442911ab71fc52718abf86c71ef9402749f34d164055c90ec97015b5d828');
+  // The live package is the one the forty-sixth staging rebuild's apply recorded (run 51098858947), which carries the
+  // field-update step; that rebuild changed only the code (its variables hash read the same before and after), which is
+  // why the configuration hash moved on from the previous apply's configuration_sha256_after.
+  assert.equal(row.inspect.live_code_sha256, 'GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs=');
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.staging;
+  const rebuilds = [...rebuildPlan.history, rebuildPlan].filter((entry) => entry.applied?.run_id === '51098858947');
+  assert.equal(rebuilds.length, 1);
+  assert.equal(rebuilds[0].applied.code_sha256_after, row.inspect.live_code_sha256);
+  assert.equal(rebuilds[0].applied.revision_id_after, row.inspect.live_revision_id);
+  assert.ok(rebuilds[0].applied.notes.includes('21d03c58b100e409d896f5713b89dd988aceb1b853fbbda00acf8e8e9692bd8e before and after'));
+  assert.ok(rebuilds[0].applied.notes.includes('claimtitan-sync.mjs changed a17afd28... -> b861d8b3...'));
+  assert.notEqual(row.inspect.live_configuration_sha256, row.history[14].applied.configuration_sha256_after);
+  // The refresh flag the field-update step rides on is on: the previous section's applied change, now history[14].
+  assert.deepEqual(row.history[14].applied.applied_change, { set: { AWS_CLAIMTITAN_REFRESH_ENABLED: { from: null, to: 'true' } }, unset: {} });
+  for (const evidence of ['"Start the staging config plan"', '"Record PR merged, start the staging config plan"', 'PENDING_PLAN', 'claimTitanFieldUpdatesEnabled',
+    '57 variables', 'AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED absent', 'SQL 207', '51098858947', '#2716', '#2717', '50721329799',
+    'never changes the claim number, claim amount, email, phone, mortgage company or status', 'never clears a value', 'At most 100 claims per connection per run',
+    'writes no token anywhere', 'moves no money', 'APPLY API CONFIGURATION TO STAGING', 'Production is not touched', 'no field update has run against ClaimTitan', 'history[14]']) {
+    assert.ok(row.inspect.notes.includes(evidence), evidence);
+  }
+  // The switch the code reads: off unless exactly "true".
+  const job = fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api/claimtitan-sync.mjs'), 'utf8');
+  assert.ok(job.includes("export const claimTitanFieldUpdatesEnabled = (env = process.env) => String(env.AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED || '') === 'true';"));
+  // Production does not list the key, and no earlier staging section does.
+  assert.equal(JSON.stringify(raw.environments.production).includes('AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED'), false);
+  assert.equal(JSON.stringify(row.history).includes('AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED'), false);
+  // The applied change, replayed: READY while the key is absent, ALREADY_ACCEPTED once it is "true", a collision on another value.
+  const replay = { ...raw, environments: { ...raw.environments, staging: { ...row, ...row.applied.applied_change } } };
+  const before = { KEEP: '1', AWS_CLAIMTITAN_SYNC_ENABLED: 'true', AWS_CLAIMTITAN_REFRESH_ENABLED: 'true' };
+  const ready = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: before });
+  assert.equal(ready.ok, true, ready.message);
+  assert.equal(ready.details.state, 'READY');
+  assert.deepEqual(ready.details.target, { ...before, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'true' });
+  assert.equal(evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: ready.details.target }).details.state, 'ALREADY_ACCEPTED');
+  const collision = evaluateConfigChange({ plan: replay, environment: 'staging', liveVariables: { ...before, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'false' } });
   assert.equal(collision.ok, false);
   assert.equal(collision.code, CODES.DEPLOYMENT_COLLISION);
 });

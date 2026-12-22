@@ -199,7 +199,7 @@ export function SharedCheckPaymentDirection({
       const { error: uploadErr } = await supabase.storage
         .from("claim-files")
         .upload(docPath, pdfBlob, { contentType: "application/pdf", upsert: true });
-      if (uploadErr) throw new Error(`Could not upload DTP PDF: ${uploadErr.message}`);
+      if (uploadErr) throw new Error(`We couldn't upload the Direction to Pay PDF: ${uploadErr.message}`);
 
       const { data: req, error: reqErr } = await supabase
         .from("signature_requests")
@@ -275,7 +275,7 @@ export function SharedCheckPaymentDirection({
         body: { requestId: req.id },
       });
       if (error) {
-        throw new Error(await getFunctionErrorMessage(error, "Could not send DTP request"));
+        throw new Error(await getFunctionErrorMessage(error, "We couldn't send the Direction to Pay request."));
       }
       if (data?.error) throw new Error(data.error);
 
@@ -302,7 +302,7 @@ export function SharedCheckPaymentDirection({
       qc.invalidateQueries({ queryKey: ["dtp-status", checkIntakeItemId] });
     },
     onError: (err: Error) =>
-      toast({ title: "Failed to send", description: err.message, variant: "destructive" }),
+      toast({ title: "We couldn't send the Direction to Pay request. Try again.", description: err.message, variant: "destructive" }),
   });
 
   const resendMutation = useMutation({
@@ -310,7 +310,7 @@ export function SharedCheckPaymentDirection({
       const { data, error } = await supabase.functions.invoke("send-signature-request", {
         body: { requestId },
       });
-      if (error) throw new Error(await getFunctionErrorMessage(error, "Could not resend"));
+      if (error) throw new Error(await getFunctionErrorMessage(error, "We couldn't resend the request."));
       if (data?.error) throw new Error(data.error);
 
       await logAudit({
@@ -327,7 +327,7 @@ export function SharedCheckPaymentDirection({
       qc.invalidateQueries({ queryKey: ["dtp-status", checkIntakeItemId] });
     },
     onError: (err: Error) =>
-      toast({ title: "Resend failed", description: err.message, variant: "destructive" }),
+      toast({ title: "We couldn't resend the request. Try again.", description: err.message, variant: "destructive" }),
   });
 
   const copySignLink = (token: string) => {
@@ -340,7 +340,7 @@ export function SharedCheckPaymentDirection({
     setTouched({ email: true, name: true, recipient: true });
     if (hasErrors) {
       toast({
-        title: "Fix the errors below",
+        title: "Some details need fixing",
         description: Object.values(errors).filter(Boolean).join(" · "),
         variant: "destructive",
       });
@@ -361,7 +361,7 @@ export function SharedCheckPaymentDirection({
         </div>
         <p className="text-xs text-muted-foreground">
           Use this when a contractor, PA, or sales rep will be paid from this check but is{" "}
-          <strong>not a named payee</strong>. The insured signs authorizing the disbursement —
+          <strong>not a named payee</strong>. The insured signs authorizing the payment —
           endorsements come from the named payees separately above.
         </p>
       </CardHeader>

@@ -233,7 +233,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-08
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql187-partner-api-connections-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql187-production-apply"\]/);
-  assert.match(rows, /sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199\)/);
+  assert.match(rows, /sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql187-executor.test.mjs', 'aws/tests/release-sql187-production-apply.test.mjs', 'aws/tests/sql187-partner-api-connections-pg.test.mjs']) {
@@ -290,12 +290,12 @@ test('order: no predecessor, supersedes nothing; four tables, sixteen functions 
   // 187's functions: held on it the same way and released by the same record. Since the SQL 195 validator plan, 2026-12-15,
   // the validator's row waits on SQL 195 instead, 200.)
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL187_FILE), ['partner-api.mjs', 'partner-connections.mjs']);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/204_claimtitan_note_outbox.sql');
   const staging187 = readJson('ops/deployment-guard/staging-sql-live.json').sql[SQL187_FILE];
   assert.equal(staging187.verified_live, true);
   assert.match(staging187.evidence, /run 47923346574/);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   assert.match(validator, /table: 'check_intake_items',\n\s+trigger: 'aws_partner_api_check_change',\n\s+functionName: 'aws_partner_api_on_check_change'/);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   for (const value of [COMMITTED.intended_replacement_sha256, COMMITTED.source_sha256, DERIVED_PRE, 'ADD_PARTNER_API_CONNECTIONS', 'tables[].identity']) {
@@ -306,7 +306,7 @@ test('order: no predecessor, supersedes nothing; four tables, sixteen functions 
   assert.match(runbook, /\*\*Production inspect \(2026-12-08\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql187` \|/);
-  assert.match(oneShot, /`sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`\) \|/);
+  assert.match(oneShot, /`sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql187-partner-api-connections-production-apply\.mjs --inspect/);
 });
 

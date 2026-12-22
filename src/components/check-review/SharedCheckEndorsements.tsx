@@ -54,7 +54,7 @@ export function SharedCheckEndorsements({
         .filter((s) => s.name && s.email && /.+@.+\..+/.test(s.email));
 
       if (valid.length === 0) {
-        throw new Error("Add at least one signer with a valid name and email.");
+        throw new Error("Add at least one signer with a name and a working email address.");
       }
 
       const docName = documentName || "Check Endorsement";
@@ -92,7 +92,7 @@ export function SharedCheckEndorsements({
         body: { requestId: req.id },
       });
       if (error) {
-        throw new Error(await getFunctionErrorMessage(error, "Could not send endorsement emails"));
+        throw new Error(await getFunctionErrorMessage(error, "We couldn't send the signing emails."));
       }
       if (data?.error) throw new Error(data.error);
       return data;
@@ -103,7 +103,7 @@ export function SharedCheckEndorsements({
       qc.invalidateQueries({ queryKey: ["shared-check-sig-requests", checkIntakeItemId] });
     },
     onError: (err: Error) => {
-      toast({ title: "Failed to send", description: err.message, variant: "destructive" });
+      toast({ title: "We couldn't send the signing emails. Try again.", description: err.message, variant: "destructive" });
     },
   });
 
@@ -113,7 +113,7 @@ export function SharedCheckEndorsements({
         body: { requestId },
       });
       if (error) {
-        throw new Error(await getFunctionErrorMessage(error, "Could not resend"));
+        throw new Error(await getFunctionErrorMessage(error, "We couldn't resend the email."));
       }
       if (data?.error) throw new Error(data.error);
       return data;
@@ -123,7 +123,7 @@ export function SharedCheckEndorsements({
       qc.invalidateQueries({ queryKey: ["shared-check-sig-requests", checkIntakeItemId] });
     },
     onError: (err: Error) =>
-      toast({ title: "Resend failed", description: err.message, variant: "destructive" }),
+      toast({ title: "We couldn't resend the email. Try again.", description: err.message, variant: "destructive" }),
   });
 
   const copySignLink = (token: string) => {

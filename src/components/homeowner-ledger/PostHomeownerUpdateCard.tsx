@@ -59,7 +59,7 @@ export function PostHomeownerUpdateCard({ claimId, tenantId, checkId, label, com
 
     if (!resolvedTenantId || !resolvedClaimId) {
       setSaving(false);
-      toast.error("Cannot post: this check isn't linked to a claim yet");
+      toast.error("You can't post yet because this check isn't linked to a claim. Add a claim number first.");
       return;
     }
 

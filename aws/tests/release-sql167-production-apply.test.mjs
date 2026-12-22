@@ -214,7 +214,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-11-14
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql167-claim-ledger-relink-check-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql167-production-apply"\]/);
-  assert.match(rows, /sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199\)/);
+  assert.match(rows, /sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql167-executor.test.mjs', 'aws/tests/release-sql167-production-apply.test.mjs', 'aws/tests/sql167-claim-ledger-relink-check-pg.test.mjs']) {
@@ -261,8 +261,11 @@ test('order: no predecessor; one new SECURITY DEFINER function with its ACL, not
   // manifest chains back to that applied record. The hold stays SQL 185. Applied 2026-12-08, production run 47979777499: the row
   // names the second loss draft applied record, which chains to that plan. The loss draft Add document API plan, 2026-12-08,
   // planning only, moved the row on from those applied bytes; its manifest chains back to that applied record. Applied
-  // 2026-12-08, production run 48188914228: the row names the loss draft Add document applied record, which chains to that plan.)
-  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-loss-draft-add-document-api-applied-manifest-2026-12-08.json');
+  // 2026-12-08, production run 48188914228: the row names the loss draft Add document applied record, which chains to that plan.
+  // The first endorsement emails API plan, 2026-12-18, planning only, moved the row on from those applied bytes; its manifest
+  // chains back to that applied record.)
+  assert.equal(plan.members['workflow-rpc.mjs'].manifest, 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json');
+  assert.equal(readJson('aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-loss-draft-add-document-api-applied-manifest-2026-12-08.json');
   assert.equal(readJson('aws/tests/fixtures/production-loss-draft-add-document-api-applied-manifest-2026-12-08.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json');
   assert.equal(readJson('aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json');
   assert.equal(readJson('aws/tests/fixtures/production-second-loss-draft-api-applied-manifest-2026-12-08.json').members['workflow-rpc.mjs'].previous_manifest, 'aws/tests/fixtures/production-second-loss-draft-api-manifest-2026-12-08.json');
@@ -293,7 +296,7 @@ test('order: no predecessor; one new SECURITY DEFINER function with its ACL, not
   assert.match(runbook, /Not covered by the inspect \(not verified\): the live-only trigger `touch_claim_on_signature`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql167` \|/);
-  assert.match(oneShot, /`sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`\) \|/);
+  assert.match(oneShot, /`sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql167-claim-ledger-relink-check-production-apply\.mjs --inspect/);
 });
 

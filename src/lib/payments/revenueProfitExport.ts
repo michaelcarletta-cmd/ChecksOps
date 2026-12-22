@@ -32,7 +32,7 @@ export { revenueProfitTotals, type RevenueProfitParts, type RevenueProfitTotals 
 
 export const REVENUE_PROFIT_REPORT_TITLE = "Revenue & Profit";
 /** The sections (Excel sheets, PDF headings) in the order they are written. */
-export const REVENUE_PROFIT_SECTIONS = ["Summary", "Revenue Sources", "Disbursements", "Payroll", "Usage Fees", "Profit by File"] as const;
+export const REVENUE_PROFIT_SECTIONS = ["Summary", "Revenue Sources", "Payments", "Payroll", "Usage Fees", "Profit by File"] as const;
 
 /** A Revenue Sources row as the screen lists it. */
 export type RevenueSourceRow = {
@@ -120,7 +120,7 @@ export function revenueProfitTables(input: {
       [RECEIVED, "Deposited checks", dollars(cents(parts.depositedChecksCents))],
       [RECEIVED, "Paid invoices", dollars(cents(parts.paidInvoicesCents))],
       [RECEIVED, "Partner payments", dollars(cents(parts.partnerPaymentsCents))],
-      [PAID, "Settled disbursements", dollars(cents(parts.settledDisbursementsCents))],
+      [PAID, "Settled check payments", dollars(cents(parts.settledDisbursementsCents))],
       [PAID, counted("Payments sent", parts.paymentsSentCount), dollars(cents(parts.paymentsSentCents))],
       [PAID, PAYROLL_SOURCE_LABEL, dollars(cents(parts.payrollCents))],
       [PAID, counted(USAGE_FEES_LABEL, parts.usageFeeCount), dollars(cents(parts.usageFeesCents))],
@@ -155,8 +155,8 @@ export function revenueProfitTables(input: {
     subtitle,
     columns: OUTGOING_PAYMENTS_COLUMNS,
     rows: outgoing.disbursements.rows.map(expense),
-    totals: [detailTotal(`Disbursements subtotal (${plural(outgoing.disbursements.rows.length, "payment", "payments")})`, outgoing.disbursements.totalCents)],
-    note: "Settled disbursements (payments made outside ChecksOps included) and payments sent to partners, vendors and other recipients.",
+    totals: [detailTotal(`Payments subtotal (${plural(outgoing.disbursements.rows.length, "payment", "payments")})`, outgoing.disbursements.totalCents)],
+    note: "Settled check payments (payments made outside ChecksOps included) and payments sent to partners, vendors and other recipients.",
   };
   const payroll: ReportTable = {
     sheetName: REVENUE_PROFIT_SECTIONS[3],
@@ -175,7 +175,7 @@ export function revenueProfitTables(input: {
     rows: outgoing.usageFees.rows.map(expense),
     totals: [
       detailTotal(`Usage fees subtotal (${plural(outgoing.usageFees.rows.length, "line", "lines")})`, outgoing.usageFees.totalCents),
-      detailTotal("Total Paid (Disbursements + Payroll + Usage Fees)", outgoing.totalCents),
+      detailTotal("Total Paid (Payments + Payroll + Usage Fees)", outgoing.totalCents),
     ],
     note: "ChecksOps usage fees by month and kind of fee. The Usage page lists each charge.",
   };

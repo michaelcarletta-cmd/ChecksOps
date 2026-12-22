@@ -365,6 +365,13 @@ All colors MUST be HSL.
     gap: clamp(0.5rem, 1.2vw, 1.5rem);
   }
 
+  /* Cells of a fixed multi-column grid (stat rows on a phone) stay inside their box: a long
+     amount wraps instead of widening the cell past the screen edge. */
+  .grid-cells-fit > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   /* Sticky bars (bulk actions, mobile detail headers) clear the iOS home indicator */
   .safe-bottom {
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
@@ -789,6 +796,17 @@ html.native-app body::before {
 }
 html.native-app header.sticky.top-0 {
   top: var(--app-safe-top);
+}
+/* Bars that stick below that header on a phone (the Checks page's Review bar at top-14 and its
+   Review / Settlement / Deposit Packet tabs at top-[104px]) move down with it, so they do not
+   slide under the header. */
+@media (max-width: 767px) {
+  html.native-app .sticky.top-14 {
+    top: calc(3.5rem + var(--app-safe-top));
+  }
+  html.native-app .sticky.top-\[104px\] {
+    top: calc(104px + var(--app-safe-top));
+  }
 }
 
 /* Taps press in, and settle back on release (no overshoot). */

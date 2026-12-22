@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Navigate, Link } from "react-router-dom";
+import { Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { 
   LogOut, Building2, Users, Link2, CreditCard, Palette,
   Loader2, Save, Trash2, Receipt, Banknote, HelpCircle,
-  ArrowDownToLine, FileBarChart, Gift, ShieldCheck, FileText
+  ArrowDownToLine, FileBarChart, Gift, Shield, ShieldCheck, FileText
 } from "lucide-react";
 import { ReferralSettings } from "@/components/settings/ReferralSettings";
 import { CheckCenterHelpPanel } from "@/components/check-review/CheckCenterHelp";
@@ -25,9 +25,12 @@ import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
 import { TenantBankAccountSettings } from "@/components/settings/TenantBankAccountSettings";
 import { AutoDepositOptinCard } from "@/components/settings/AutoDepositOptinCard";
 import { ProcoreConnectionCard } from "@/components/settings/ProcoreConnectionCard";
+import { ClaimTitanConnectionCard } from "@/components/settings/ClaimTitanConnectionCard";
 import { TenantUserManager } from "./TenantUserManager";
 import { TenantDocumentLibrary } from "@/components/settings/TenantDocumentLibrary";
 import { TenantPartnerManager } from "./TenantPartnerManager";
+import { ManagerPanel } from "@/components/settings/ManagerPanel";
+import { useCanMoveChecks } from "@/hooks/useCanMoveChecks";
 import { ComplianceSettings } from "@/components/settings/ComplianceSettings";
 import { isPlatformOwner } from "@/lib/masterMerchant";
 import { CompanyBrandingSettings } from "@/components/settings/CompanyBrandingSettings";
@@ -41,7 +44,7 @@ import { ContractorVerificationStatusCard } from "@/components/networking/Contra
 import { Search as SearchIcon } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 import { PageHero } from "@/components/shell";
-import { WorkspaceNav } from "@/components/white-label/WorkspaceHeader";
+import { WorkspaceMessagesLink, WorkspaceNav } from "@/components/white-label/WorkspaceHeader";
 
 
 import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
@@ -104,6 +107,8 @@ function MyVerificationStatus() {
 export function WhiteLabelSettings() {
   const { tenant } = useTenant();
   const { user, loading } = useAuth();
+  const canAccessManager = useCanMoveChecks();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => {
     const tab = searchParams.get("tab");
@@ -144,34 +149,33 @@ export function WhiteLabelSettings() {
 
   if (loading) return <PageLoader />;
   if (!user) return <Navigate to={tenant?.slug ? `${resolveTenantBase(tenant.slug)}/login` : "/login"} replace />;
-  const tenantBase = resolveTenantBase(tenant?.slug);
+  // Where this page is mounted (/{slug}, /wl/{slug}, or the root on a company's own domain).
+  const tenantBase = location.pathname.replace(/\/settings\/?$/, "");
 
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="h-14 border-b border-border/70 bg-background/95 backdrop-blur flex items-center px-4 sticky top-0 z-10">
-        <div className="flex items-center gap-3">
+      <header className="h-14 border-b border-border/70 bg-background/95 backdrop-blur flex items-center px-3 md:px-4 sticky top-0 z-40">
+        <div className="flex flex-1 items-center gap-3 min-w-0 overflow-hidden">
           {tenant?.logo_url ? (
-            <img src={tenant.logo_url} alt={tenant.name} className="h-8 object-contain" />
+            <img src={tenant.logo_url} alt={tenant.name} className="h-7 md:h-8 w-auto max-w-full sm:max-w-[200px] object-contain object-left min-w-0" />
           ) : (
-            <span className="text-sm font-medium">{tenant?.name || "Settings"}</span>
+            <span className="text-sm font-medium truncate">{tenant?.name || "Settings"}</span>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-1 md:gap-2">
+        <div className="ml-2 flex shrink-0 items-center gap-1 md:gap-2">
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="ghost" size="icon" title="ChecksOps Guide" aria-label="Open ChecksOps Guide">
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="ChecksOps Guide" aria-label="Open ChecksOps Guide">
                 <HelpCircle className="h-4 w-4" />
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+            <DialogContent className="max-w-3xl max-h-[85dvh] overflow-y-auto">
               <CheckCenterHelpPanel />
             </DialogContent>
           </Dialog>
           {tenant && <WorkspaceNav basePath={tenantBase} />}
-          <Button variant="ghost" size="icon" onClick={() => supabase.auth.signOut()} title="Sign Out">
-            <LogOut className="h-4 w-4" />
-          </Button>
+          {tenant && <WorkspaceMessagesLink basePath={tenantBase} />}
         </div>
       </header>
 
@@ -200,9 +204,10 @@ export function WhiteLabelSettings() {
           <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-2xl bg-muted p-1">
             <TabsTrigger value="profile" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Building2 className="h-3 w-3" />Profile</TabsTrigger>
             <TabsTrigger value="usage" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Receipt className="h-3 w-3" />Usage</TabsTrigger>
+            {canAccessManager && <TabsTrigger value="manager" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Shield className="h-3 w-3" />Manager</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="users" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Users className="h-3 w-3" />Users</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="partners" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Link2 className="h-3 w-3" />Partners</TabsTrigger>}
-            {canManageTenant && <TabsTrigger value="banking" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Banknote className="h-3 w-3" />Bank Account/Stakeholders</TabsTrigger>}
+            {canManageTenant && <TabsTrigger value="banking" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Banknote className="h-3 w-3" />Bank Account/Payees</TabsTrigger>}
             {canManageTenant && <TabsTrigger value="branding" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Palette className="h-3 w-3" />Branding</TabsTrigger>}
             <TabsTrigger value="referrals" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><Gift className="h-3 w-3" />Referrals</TabsTrigger>
             {canViewCompliance && <TabsTrigger value="compliance" className="gap-1.5 rounded-xl px-3 py-1.5 text-xs"><ShieldCheck className="h-3 w-3" />Compliance & Docs</TabsTrigger>}
@@ -215,7 +220,14 @@ export function WhiteLabelSettings() {
             <PasskeyManagerCard />
             <TotpManagerCard />
             <FinancialTotpOnlyTestCard />
+            <SignOutCard loginPath={`${tenantBase}/login`} />
           </TabsContent>
+
+          {canAccessManager && tenant && (
+            <TabsContent value="manager">
+              <ManagerPanel tenantId={tenant.id} basePath={tenantBase} />
+            </TabsContent>
+          )}
 
 
 
@@ -233,6 +245,7 @@ export function WhiteLabelSettings() {
               <TabsContent value="partners" className="space-y-6">
                 <TenantPartnerManager />
                 {tenant && <ProcoreConnectionCard tenantId={tenant.id} />}
+                {tenant && <ClaimTitanConnectionCard tenantId={tenant.id} />}
               </TabsContent>
 
               <TabsContent value="banking" className="space-y-6">
@@ -303,6 +316,35 @@ export function WhiteLabelSettings() {
   );
 }
 
+/** The workspace's only sign-out button (owner 2026-12-22: moved here from the top bar). */
+function SignOutCard({ loginPath }: { loginPath: string }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const handleSignOut = async () => {
+    setBusy(true);
+    try {
+      await supabase.auth.signOut();
+      navigate(loginPath, { replace: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SectionCard
+      title="Sign out"
+      icon={<LogOut className="h-4 w-4" />}
+      accent="bg-muted"
+      description={user?.email ? `Signed in as ${user.email}` : undefined}
+    >
+      <Button variant="outline" onClick={() => void handleSignOut()} disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <LogOut className="h-4 w-4 mr-2" />}
+        Sign out
+      </Button>
+    </SectionCard>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Profile Settings                                                    */
 /* ------------------------------------------------------------------ */
@@ -321,7 +363,7 @@ function ProfileSettings({ tenant }: { tenant: any }) {
       .eq("id", tenant.id);
     setSaving(false);
     if (error) {
-      toast({ title: "Failed to save", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save the company name. Try again.", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Profile updated" });
     }
@@ -392,7 +434,7 @@ function BankingSettings({ tenantId }: { tenantId: string }) {
   const addMutation = useMutation({
     mutationFn: async () => {
       if (!bankName || !holderName || !routingNumber || !accountNumber) {
-        throw new Error("All fields are required");
+        throw new Error("Fill in every field.");
       }
       const last4 = accountNumber.slice(-4);
       const { error } = await supabase.from("tenant_bank_accounts").insert({
@@ -415,7 +457,7 @@ function BankingSettings({ tenantId }: { tenantId: string }) {
       qc.invalidateQueries({ queryKey: ["tenant-bank-accounts", tenantId] });
     },
     onError: (e: any) => {
-      toast({ title: "Failed to add", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't add the bank account. Try again.", description: e.message, variant: "destructive" });
     },
   });
 
@@ -543,11 +585,11 @@ function BrandingSettings({ tenant }: { tenant: any }) {
   const handleLogoUpload = async (file: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast({ title: "Invalid file", description: "Please choose an image file (PNG, JPG, SVG).", variant: "destructive" });
+      toast({ title: "We can't use that file", description: "Choose a picture file (PNG, JPG or SVG).", variant: "destructive" });
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "File too large", description: "Logo must be under 5MB.", variant: "destructive" });
+      toast({ title: "That file is too big", description: "Choose a logo file under 5 MB.", variant: "destructive" });
       return;
     }
     setUploading(true);
@@ -562,7 +604,7 @@ function BrandingSettings({ tenant }: { tenant: any }) {
       setLogoUrl(data.publicUrl);
       toast({ title: "Logo uploaded", description: "Click Save to apply." });
     } catch (e: any) {
-      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the logo. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setUploading(false);
     }
@@ -580,7 +622,7 @@ function BrandingSettings({ tenant }: { tenant: any }) {
       .eq("id", tenant.id);
     setSaving(false);
     if (error) {
-      toast({ title: "Failed to save", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save your branding. Try again.", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Branding updated", description: "Refresh to see changes." });
     }

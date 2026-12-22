@@ -61,9 +61,9 @@ export function TenantSecurityComplianceAws({ tenantId, tenantName }: TenantSecu
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Unable to load AWS compliance data</p>
+              <p className="text-sm font-medium">We couldn't load your security details</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {query.error instanceof Error ? query.error.message : "The compliance read request failed."}
+                {query.error instanceof Error ? query.error.message : "Click Retry to try again."}
               </p>
               <Button className="mt-3" size="sm" variant="outline" onClick={() => query.refetch()}>
                 <RefreshCw className="mr-2 h-3.5 w-3.5" /> Retry

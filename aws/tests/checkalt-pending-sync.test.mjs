@@ -177,7 +177,10 @@ test('Deposit Ops Manager tab is gone while the console module remains', () => {
   const hub = fs.readFileSync(path.join(SPA, 'pages/CheckCommandCenter.tsx'), 'utf8');
   assert.equal(/value="deposit_ops"/.test(hub), false);
   assert.equal(/Deposit Ops/.test(hub), false);
-  assert.match(hub, /pending_approvals/);
+  // Manager is Settings → Manager since 2026-12-22 (ManagerPanel.tsx).
+  const manager = fs.readFileSync(path.join(SPA, 'components/settings/ManagerPanel.tsx'), 'utf8');
+  assert.equal(/deposit_ops|Deposit Ops/.test(manager), false);
+  assert.match(manager, /pending_approvals/);
   const ops = fs.readFileSync(path.join(SPA, 'components/deposit-ops/DepositOperationsConsole.tsx'), 'utf8');
   assert.match(ops, /deposit_action/);
   assert.match(ops, /deposit_items/);

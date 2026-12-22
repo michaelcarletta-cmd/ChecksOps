@@ -175,7 +175,7 @@ export default function HomeownerClaimPortal() {
       return;
     }
     if (f.size > MAX_MB * 1024 * 1024) {
-      toast.error(`File too large (${MAX_MB} MB max)`);
+      toast.error(`That file is too big. Choose a file under ${MAX_MB} MB.`);
       return;
     }
     setFile(f);
@@ -206,15 +206,15 @@ export default function HomeownerClaimPortal() {
       if (fileInput.current) fileInput.current.value = "";
       await load();
     } catch (e: any) {
-      toast.error(e.message ?? "Upload failed");
+      toast.error(e.message ?? "We couldn't upload it. Try again.");
     } finally {
       setUploading(false);
     }
   };
 
   const signDtp = async () => {
-    if (!agree) return toast.error("Please confirm authorization");
-    if (sigName.trim().length < 2) return toast.error("Type your full legal name");
+    if (!agree) return toast.error("Check the box to give your authorization first.");
+    if (sigName.trim().length < 2) return toast.error("Type your full legal name to sign.");
     setSigning(true);
     try {
       const { data, error: err } = await supabase.functions.invoke("homeowner-claim-portal", {
@@ -233,7 +233,7 @@ export default function HomeownerClaimPortal() {
       toast.success("Direction to Pay signed");
       await load();
     } catch (e: any) {
-      toast.error(e.message ?? "Could not save signature");
+      toast.error(e.message ?? "We couldn't save your signature. Try again.");
     } finally {
       setSigning(false);
     }
@@ -241,7 +241,7 @@ export default function HomeownerClaimPortal() {
 
   const completeActionFile = async (docId: string, f: File) => {
     if (f.size > MAX_MB * 1024 * 1024) {
-      toast.error(`File too large (${MAX_MB} MB max)`);
+      toast.error(`That file is too big. Choose a file under ${MAX_MB} MB.`);
       return;
     }
     setActionBusyId(docId);
@@ -262,7 +262,7 @@ export default function HomeownerClaimPortal() {
       toast.success("Sent to your contractor");
       await load();
     } catch (e: any) {
-      toast.error(e.message ?? "Could not submit");
+      toast.error(e.message ?? "We couldn't send it. Try again.");
     } finally {
       setActionBusyId(null);
       pendingActionRef.current = null;
@@ -276,8 +276,8 @@ export default function HomeownerClaimPortal() {
   };
   const submitSignAction = async () => {
     if (!signAction) return;
-    if (!signActionAgree) return toast.error("Please agree to sign");
-    if (signActionName.trim().length < 2) return toast.error("Type your full legal name");
+    if (!signActionAgree) return toast.error("Check the box to agree before you sign.");
+    if (signActionName.trim().length < 2) return toast.error("Type your full legal name to sign.");
     setSignActionBusy(true);
     try {
       const { data, error: err } = await supabase.functions.invoke("homeowner-claim-portal", {
@@ -295,7 +295,7 @@ export default function HomeownerClaimPortal() {
       setSignAction(null);
       await load();
     } catch (e: any) {
-      toast.error(e.message ?? "Could not sign");
+      toast.error(e.message ?? "We couldn't save your signature. Try again.");
     } finally {
       setSignActionBusy(false);
     }
@@ -316,10 +316,10 @@ export default function HomeownerClaimPortal() {
   };
   const submitIntake = async () => {
     if (!intakeAction) return;
-    if (intake.mortgage_servicer.trim().length < 2) return toast.error("Enter mortgage servicer");
-    if (intake.borrower_names.trim().length < 2) return toast.error("Enter borrower name(s)");
-    if (intake.signer_name.trim().length < 2) return toast.error("Type your full legal name");
-    if (intake.ssn_last4 && !/^\d{4}$/.test(intake.ssn_last4)) return toast.error("SSN last 4 must be 4 digits");
+    if (intake.mortgage_servicer.trim().length < 2) return toast.error("Enter your mortgage company.");
+    if (intake.borrower_names.trim().length < 2) return toast.error("Enter the name of each borrower on the loan.");
+    if (intake.signer_name.trim().length < 2) return toast.error("Type your full legal name to sign.");
+    if (intake.ssn_last4 && !/^\d{4}$/.test(intake.ssn_last4)) return toast.error("Enter exactly 4 digits for the last 4 of the SSN.");
     setIntakeBusy(true);
     try {
       const { data, error: err } = await supabase.functions.invoke("homeowner-claim-portal", {
@@ -345,7 +345,7 @@ export default function HomeownerClaimPortal() {
       setIntakeAction(null);
       await load();
     } catch (e: any) {
-      toast.error(e.message ?? "Could not submit");
+      toast.error(e.message ?? "We couldn't send it. Try again.");
     } finally {
       setIntakeBusy(false);
     }
@@ -840,7 +840,7 @@ export default function HomeownerClaimPortal() {
 
       {/* Mortgage intake dialog */}
       <Dialog open={!!intakeAction} onOpenChange={(o) => !o && setIntakeAction(null)}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base flex items-center gap-2">
               <Landmark className="h-4 w-4" /> {intakeAction?.label ?? "Mortgage information"}

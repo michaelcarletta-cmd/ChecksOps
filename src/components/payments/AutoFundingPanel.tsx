@@ -27,6 +27,7 @@ import {
   autoFundingSweepBlockedMessage,
   planAutoFundingSweep,
 } from "@/lib/payments/autoFundingSweep";
+import { autoFundingAuthorizationState } from "@/lib/payments/autoFundingAuthorization";
 import { useWalletTopup } from "@/hooks/useWalletTopup";
 import {
   PULL_STATUS_LABEL,
@@ -43,14 +44,14 @@ const toCents = (v: string) => Math.round(Number(v || 0) * 100);
 
 const STRATEGY_LABEL: Record<FundingStrategy, string> = {
   payment_shortage: "Fund payment shortage (recommended)",
-  target_balance: "Maintain a wallet reserve",
+  target_balance: "Keep a minimum balance in your ChecksOps Wallet",
   manual: "Manual funding only",
 };
 
 const STRATEGY_HINT: Record<FundingStrategy, string> = {
   payment_shortage: "Pulls only the amount an approved payment is short by.",
   target_balance:
-    "Moov keeps your wallet at your target each banking day: it pulls from your bank when you are below it and sends anything above it to your bank.",
+    "Our payment service keeps your ChecksOps Wallet at your target each banking day: it pulls from your bank when you are below it and sends anything above it to your bank.",
   manual: "Nothing is pulled automatically — you start each transfer yourself.",
 };
 
@@ -111,6 +112,24 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
   }, [s?.id]);
 
   const authorized = Boolean(s?.authorization_accepted_at);
+  // Ask again when the wording changed or the form's limits differ from the accepted ones (owner, 2026-12-19).
+  const formLimits = {
+    targetCents: toCents(target),
+    maxSingleCents: toCents(maxSingle),
+    maxDailyCents: toCents(maxDaily),
+  };
+  const auth = autoFundingAuthorizationState({
+    acceptedAt: s?.authorization_accepted_at,
+    acceptedVersion: s?.authorization_version,
+    saved: s
+      ? {
+          targetCents: s.target_wallet_balance_cents,
+          maxSingleCents: s.maximum_single_pull_cents,
+          maxDailyCents: s.maximum_daily_pull_cents,
+        }
+      : null,
+    form: formLimits,
+  });
   const selectedBank = (banks.data ?? []).find((b: any) => b.id === bankId);
   const fundingOn = Boolean(s?.auto_funding_enabled);
   const lastRequest = requests.data?.[0];
@@ -169,17 +188,17 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     return {
       ok: true,
       message: step.kind === "disable"
-        ? (next.keep_extra_in_wallet ? "Moov sweep turned off: the extra now stays in your wallet." : "Moov sweep turned off.")
-        : `Moov now keeps your wallet at ${money(step.minimumBalanceCents)} and sends anything above it to your bank each banking day.`,
+        ? (next.keep_extra_in_wallet ? "Move to bank turned off: the extra now stays in your ChecksOps Wallet." : "Move to bank turned off.")
+        : `Your ChecksOps Wallet is now kept at ${money(step.minimumBalanceCents)} and sends anything above it to your bank each banking day.`,
     };
   }
 
-  async function persist(patch: Record<string, unknown>) {
+  async function persist(patch: Record<string, unknown>): Promise<boolean> {
     try {
       await saveSettings.mutateAsync(patch as any);
     } catch (e) {
       toast({ title: "Could not save", description: (e as Error).message, variant: "destructive" });
-      return;
+      return false;
     }
     const moov = await syncMoovSweep({
       auto_funding_enabled: "auto_funding_enabled" in patch
@@ -196,6 +215,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     } else {
       toast({ title: "Moov was not updated", description: moov.message ?? undefined, variant: "destructive" });
     }
+    return true;
   }
 
   /**
@@ -216,7 +236,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       target_wallet_balance_cents: s?.target_wallet_balance_cents ?? toCents(target),
       keep_extra_in_wallet: !sendExtra,
     });
-    const title = sendExtra ? "The extra goes to your bank" : "The extra stays in your wallet";
+    const title = sendExtra ? "The extra goes to your bank" : "The extra stays in your ChecksOps Wallet";
     if (moov.ok) toast({ title, description: moov.message ?? undefined });
     else toast({ title: "Moov was not updated", description: moov.message ?? undefined, variant: "destructive" });
   }
@@ -246,6 +266,29 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
     });
   }
 
+  /**
+   * "Save funding settings". New limits on an accepted authorization are not saved here: only
+   * "Accept and save" saves them, with a fresh acceptance. The other settings still save.
+   */
+  async function handleSave() {
+    const patch: Record<string, unknown> = {
+      funding_bank_account_id: bankId || null,
+      funding_strategy: strategy,
+    };
+    if (!auth.limitsChanged) {
+      patch.target_wallet_balance_cents = formLimits.targetCents;
+      patch.maximum_single_pull_cents = formLimits.maxSingleCents;
+      patch.maximum_daily_pull_cents = formLimits.maxDailyCents;
+    }
+    const saved = await persist(patch);
+    if (saved && auth.limitsChanged) {
+      toast({
+        title: "Your new limits are not saved yet",
+        description: "You changed your limits. Please accept again to save them.",
+      });
+    }
+  }
+
   return (
     <div className="space-y-5">
       {attention.length > 0 && (
@@ -255,7 +298,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             <p className="font-medium">Funding needs attention</p>
             <p className="text-muted-foreground">
               {attention[0].failure_reason ??
-                "A bank transfer into your wallet did not complete, so the related payment is on hold."}
+                "A bank transfer into your ChecksOps Wallet did not complete, so the related payment is on hold."}
             </p>
           </div>
         </div>
@@ -265,7 +308,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
         <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="min-w-0 break-words">
-            <p className="font-medium">Wallet top-ups turned off</p>
+            <p className="font-medium">Balance top-ups turned off</p>
             <p className="text-muted-foreground">{stoppedMessage}</p>
           </div>
         </div>
@@ -292,7 +335,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             </Badge>
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Top your wallet up from your own bank account when an approved payment is short.
+            Top up your ChecksOps Wallet from your own bank account when an approved payment is short.
           </p>
           <MoovSweepLine sweep={sweep} keepExtra={keepExtra} />
           {authorized && (
@@ -313,22 +356,39 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
         />
       </div>
 
-      {!authorized && (
+      {/* Authorization */}
+      {auth.needsAcceptance && (
         <div className="space-y-2 break-words rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
           <p className="flex items-center gap-2 font-medium">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            Bank debit authorization required
+            Allow automatic bank pulls
           </p>
+          {auth.termsChanged && (
+            <p className="font-medium text-amber-600">The terms changed. Please review and accept again.</p>
+          )}
+          {auth.limitsChanged && (
+            <p className="font-medium text-amber-600">You changed your limits. Please accept again to save them.</p>
+          )}
           <p className="text-muted-foreground">
-            You authorize ChecksOps to debit{" "}
+            You allow ChecksOps to take money from{" "}
             {selectedBank
               ? `${displayCaseOrNull(selectedBank.bank_name) ?? "your bank"} ••••${selectedBank.last_four ?? ""}`
               : "your selected bank account"}{" "}
-            for the amount an approved payment is short by (plus any reserve target you set), up to{" "}
-            {money(toCents(maxSingle))} per transfer and {money(toCents(maxDaily))} per day. Each
-            debit is initiated only for a payment you approved. You can revoke this authorization at
-            any time by turning automatic funding off here.
+            to cover the payments you set up when you reviewed a check.
           </p>
+          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            <li>When: 2 business days after a check is deposited, so the money is ready when the deposit clears.</li>
+            <li>
+              How much: only the flat amounts and percentages you entered for that check, plus any reserve you
+              set — never more than {money(formLimits.maxSingleCents)} per pull or{" "}
+              {money(formLimits.maxDailyCents)} per day.
+            </li>
+            <li>Only for payments you approved. Nothing else.</li>
+            <li>
+              You can stop at any time by turning automatic funding off on this page. Pulls already started will
+              finish.
+            </li>
+          </ul>
           <Button size="sm" onClick={handleAuthorize} disabled={!canEdit || saveSettings.isPending}>
             {saveSettings.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
             Accept and save
@@ -376,7 +436,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             </Select>
             <p className="text-xs text-muted-foreground">
               {strategy === "target_balance" && keepExtra
-                ? "ChecksOps tops your wallet up to your target from your bank each banking day. Anything above it stays in your wallet."
+                ? "ChecksOps tops up your ChecksOps Wallet to your target from your bank each banking day. Anything above it stays in your balance."
                 : STRATEGY_HINT[strategy]}
             </p>
           </div>
@@ -386,13 +446,13 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
       <div className="space-y-3">
         <SettingsHeading icon={<Gauge className="h-3.5 w-3.5" />} label="Limits" />
         <p className="text-xs text-muted-foreground">
-          The transfer limits apply to ChecksOps pulls (the daily top-up and pull early). The Moov
-          sweep does not use them.
+          The transfer limits apply to ChecksOps pulls (the daily top-up and pull early). Move to bank
+          does not use them.
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {strategy === "target_balance" && (
             <div className="space-y-1.5">
-              <Label>Target wallet balance</Label>
+              <Label>Target ChecksOps Wallet balance</Label>
               <MoneyInput value={target} onChange={setTarget} disabled={!canEdit} />
             </div>
           )}
@@ -416,7 +476,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
             <p className="mt-0.5 break-words text-xs text-muted-foreground">
               {keepExtra
                 ? WALLET_TOPUP_DAILY_HINT
-                : "On: the Moov sweep keeps your target and sends anything above it to your bank."}
+                : "On: we keep your target and move anything above it to your bank."}
             </p>
           </div>
           <Switch
@@ -437,7 +497,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold">Pull early when a check is deposited</p>
+                <p className="text-sm font-semibold">Pull two business days after a check is deposited</p>
                 <Badge variant="outline" className="rounded-full text-[10px]">
                   {topup.early.enabled ? "On" : "Off"}
                 </Badge>
@@ -477,15 +537,7 @@ export function AutoFundingPanel({ canEdit = true }: { canEdit?: boolean }) {
           size="sm"
           className="rounded-lg"
           disabled={!canEdit || saveSettings.isPending}
-          onClick={() =>
-            persist({
-              funding_bank_account_id: bankId || null,
-              funding_strategy: strategy,
-              target_wallet_balance_cents: toCents(target),
-              maximum_single_pull_cents: toCents(maxSingle),
-              maximum_daily_pull_cents: toCents(maxDaily),
-            })
-          }
+          onClick={handleSave}
         >
           {saveSettings.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
           Save funding settings
@@ -607,13 +659,13 @@ function Stat({
 function MoovSweepLine({ sweep, keepExtra }: { sweep: ReturnType<typeof useSweepConfig>; keepExtra: boolean }) {
   if (!sweep.enabled) return null;
   let text: string;
-  if (sweep.isLoading) text = "Moov sweep: checking…";
+  if (sweep.isLoading) text = "Move to bank: checking…";
   else if (keepExtra && String(sweep.config?.status ?? "").toLowerCase() !== "enabled") {
-    text = "Moov sweep: off. ChecksOps tops your wallet up to your target each banking day; the extra stays in your wallet.";
+    text = "Move to bank: off. ChecksOps tops up your balance to your target each banking day; the extra stays in your ChecksOps Wallet.";
   }
-  else if (sweep.error || sweep.snapshot?.provider_unavailable) text = "Moov sweep: could not be read right now.";
-  else if (!sweep.config?.provider_sweep_config_id) text = "Moov sweep: not set up.";
-  else if (String(sweep.config.status).toLowerCase() !== "enabled") text = "Moov sweep: off.";
-  else text = `Moov sweep: on, keeps ${money(sweep.config.minimum_balance_cents)} and sends anything above it to your bank each banking day.`;
+  else if (sweep.error || sweep.snapshot?.provider_unavailable) text = "Move to bank: could not be read right now.";
+  else if (!sweep.config?.provider_sweep_config_id) text = "Move to bank: not set up.";
+  else if (String(sweep.config.status).toLowerCase() !== "enabled") text = "Move to bank: off.";
+  else text = `Move to bank: on, keeps ${money(sweep.config.minimum_balance_cents)} and sends anything above it to your bank each banking day.`;
   return <p className="mt-1 break-words text-[11px] text-muted-foreground">{text}</p>;
 }

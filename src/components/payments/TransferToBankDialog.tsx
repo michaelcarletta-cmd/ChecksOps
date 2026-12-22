@@ -29,7 +29,7 @@ type Step = "form" | "confirm" | "done";
 
 /**
  * Wallet & Treasury → "Transfer to bank": the operating wallet to one of the organization's own
- * banks by same-day ACH. No fee, no admin approval, the same wallet.fund two-factor as Add funds.
+ * banks by same-day bank transfer. No fee, no admin approval, the same wallet.fund two-factor as Add funds.
  * It starts on the settlement bank (owner 2026-11-15: "The default bank should be the settlement
  * bank that each tenant sets up"), the same bank the Settlement bank tile shows, and offers the
  * organization's other banks; a bank that cannot receive a transfer is listed, disabled, with the
@@ -137,7 +137,7 @@ export function TransferToBankDialog({
     const nextPerTransfer = limitInputToCents(perTransfer);
     const nextPerDay = limitInputToCents(perDay);
     if (nextPerTransfer === "invalid" || nextPerDay === "invalid") {
-      setLimitsError("Each limit must be empty (no limit) or an amount greater than zero.");
+      setLimitsError("Enter an amount more than $0 for each limit, or leave it empty for no limit.");
       return;
     }
     setLimitsError(null);
@@ -167,7 +167,7 @@ export function TransferToBankDialog({
           Transfer to bank
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Transfer to bank</DialogTitle>
           <DialogDescription>
@@ -223,7 +223,7 @@ export function TransferToBankDialog({
             )}
 
             {banks.error && (
-              <p className="text-destructive">Could not load your banks: {(banks.error as Error).message}</p>
+              <p className="text-destructive">We couldn't load your bank accounts. Close this and try again. ({(banks.error as Error).message})</p>
             )}
 
             {!banks.isLoading && !banks.error && settlementOption?.disabled && !bank && (
@@ -290,7 +290,7 @@ export function TransferToBankDialog({
             </div>
 
             <div className="space-y-1 rounded-md border p-3">
-              <p className="font-medium">Same-day ACH · No fee</p>
+              <p className="font-medium">Same-day bank transfer · No fee</p>
               <p className="text-xs text-muted-foreground">{SAME_DAY_RULE_TEXT}</p>
             </div>
 
@@ -389,8 +389,8 @@ export function TransferToBankDialog({
         {step === "confirm" && amountCents && (
           <div className="space-y-4 text-sm">
             <p className="break-words">
-              Send <span className="font-semibold">{money(amountCents)}</span> from your ChecksOps balance to{" "}
-              <span className="font-semibold">{bankLabel}</span> by same-day ACH.
+              Send <span className="font-semibold">{money(amountCents)}</span> from your ChecksOps Wallet to{" "}
+              <span className="font-semibold">{bankLabel}</span> by same-day bank transfer.
             </p>
             <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
               <li>{SAME_DAY_RULE_TEXT}</li>
@@ -440,7 +440,7 @@ export function TransferToBankDialog({
                   <p className="text-muted-foreground">Expected at your bank: {arrivalText(result.expected_arrival)}.</p>
                 )}
                 <p className="text-muted-foreground">
-                  It shows in Recent Wallet Activity as "Transfer to bank" until it completes.
+                  It shows in Recent ChecksOps Wallet Activity as "Transfer to bank" until it completes.
                 </p>
               </div>
             </div>

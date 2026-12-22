@@ -137,7 +137,7 @@ export function buildCheckStakeholderRows(input: {
       kind: "stakeholder",
       source: "manual",
       // Show the row even when the account itself cannot be read.
-      name: stakeholderLabel(acct) || "Saved stakeholder",
+      name: stakeholderLabel(acct) || "Saved payee",
       checkStakeholderId: s.id,
       stakeholderAccountId: String(accountId),
       partnerTenantId: null,

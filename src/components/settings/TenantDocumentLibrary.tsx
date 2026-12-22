@@ -133,7 +133,7 @@ export function TenantDocumentLibrary({ tenantId }: { tenantId: string }) {
       .like("doc_type", `${PREFIX}%`)
       .order("created_at", { ascending: false });
     if (error) {
-      toast({ title: "Failed to load library", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't load your document library. Refresh and try again.", description: error.message, variant: "destructive" });
     } else {
       setRows(((data as any) || []) as LibraryRow[]);
     }
@@ -222,12 +222,12 @@ function UploadBar({
 
   const handleUpload = async (file: File) => {
     if (file.size < 1 || file.size > MAX_BYTES) {
-      toast({ title: "File too large", description: "Maximum 25MB.", variant: "destructive" });
+      toast({ title: "That file is too big", description: "Choose a file under 25 MB.", variant: "destructive" });
       return;
     }
     const contentType = (file.type || "").toLowerCase() === "image/jpg" ? "image/jpeg" : (file.type || "").toLowerCase();
     if (!LIBRARY_TYPES.has(contentType)) {
-      toast({ title: "Unsupported file type", description: "Upload a PDF, Word document or image.", variant: "destructive" });
+      toast({ title: "We can't use that kind of file", description: "Upload a PDF, Word document or image.", variant: "destructive" });
       return;
     }
     const label = displayName || (kinds && kind ? kind : "") || file.name;
@@ -236,7 +236,7 @@ function UploadBar({
       const canonical = mortgageLibraryDocTypeForLabel(kind);
       if (!canonical || !isApprovedMortgageLibraryDocType(canonical)) {
         toast({
-          title: "Unsupported document type",
+          title: "Choose a document type",
           description: "Choose one of the Mortgage Ops packet types.",
           variant: "destructive",
         });
@@ -286,7 +286,7 @@ function UploadBar({
       if (uploadedPath) {
         await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => undefined);
       }
-      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't upload the file. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -358,7 +358,7 @@ function LibraryItem({ row, onChange }: { row: LibraryRow; onChange: () => void 
       .from(BUCKET)
       .createSignedUrl(row.file_path, 60 * 5);
     if (error || !data) {
-      toast({ title: "Could not open", description: error?.message, variant: "destructive" });
+      toast({ title: "We couldn't open the file. Try again.", description: error?.message, variant: "destructive" });
       return;
     }
     window.open(data.signedUrl, "_blank", "noopener,noreferrer");
@@ -374,7 +374,7 @@ function LibraryItem({ row, onChange }: { row: LibraryRow; onChange: () => void 
     if (error) {
       setSaving(false);
       setAutoShare(!next);
-      toast({ title: "Could not update", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't save the change. Try again.", description: error.message, variant: "destructive" });
       return;
     }
 
@@ -420,7 +420,7 @@ function LibraryItem({ row, onChange }: { row: LibraryRow; onChange: () => void 
     await supabase.storage.from(BUCKET).remove([row.file_path]);
     const { error } = await supabase.from("tenant_documents" as any).delete().eq("id", row.id);
     if (error) {
-      toast({ title: "Delete failed", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't delete the file. Try again.", description: error.message, variant: "destructive" });
       return;
     }
     toast({ title: "Removed" });

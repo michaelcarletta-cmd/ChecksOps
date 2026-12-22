@@ -55,7 +55,7 @@ export function TenantBankAccountSettings() {
         body: { stakeholder_account_id: id },
       });
       if (error) {
-        let msg = error.message ?? "Failed to resend verification";
+        let msg = error.message ?? "We couldn't resend the verification. Try again.";
         try {
           const body = await (error as any).context?.json?.();
           if (body?.error) msg = body.error;
@@ -65,7 +65,7 @@ export function TenantBankAccountSettings() {
       if ((data as any)?.error) throw new Error((data as any).error);
     },
     onSuccess: () => toast({ title: "Verification email resent" }),
-    onError: (e: any) => toast({ title: "Couldn't resend", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't resend the link. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const deleteAccount = useMutation({
@@ -89,7 +89,7 @@ export function TenantBankAccountSettings() {
       qc.invalidateQueries({ queryKey: ["check-stakeholders"] });
       qc.invalidateQueries({ queryKey: ["disbursement-accounts"] });
     },
-    onError: (e: any) => toast({ title: "Couldn't remove account", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't remove the bank account. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const adminOverride = useMutation({

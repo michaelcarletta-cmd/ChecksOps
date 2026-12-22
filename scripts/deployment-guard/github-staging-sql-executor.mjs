@@ -203,6 +203,14 @@ export const MIGRATIONS = Object.freeze({
   'sql197-auto-payout-deposit-age-fallback': RELEASE_2026_10_17_PENDING_SQL_PINS.sql197,
   'sql198-standard-send-fee': RELEASE_2026_10_17_PENDING_SQL_PINS.sql198,
   'sql199-wallet-topup': RELEASE_2026_10_17_PENDING_SQL_PINS.sql199,
+  'sql200-procore-project-links': RELEASE_2026_10_17_PENDING_SQL_PINS.sql200,
+  'sql201-checkalt-reset-error-attempt': RELEASE_2026_10_17_PENDING_SQL_PINS.sql201,
+  'sql202-claimtitan-connections': RELEASE_2026_10_17_PENDING_SQL_PINS.sql202,
+  'sql203-partner-payment-account': RELEASE_2026_10_17_PENDING_SQL_PINS.sql203,
+  'sql204-claimtitan-note-outbox': RELEASE_2026_10_17_PENDING_SQL_PINS.sql204,
+  'sql205-claimtitan-refresh-reads': RELEASE_2026_10_17_PENDING_SQL_PINS.sql205,
+  'sql206-endorsement-fewer-reminders': RELEASE_2026_10_17_PENDING_SQL_PINS.sql206,
+  'sql207-claimtitan-refresh-fields': RELEASE_2026_10_17_PENDING_SQL_PINS.sql207,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;

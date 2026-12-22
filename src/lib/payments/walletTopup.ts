@@ -132,9 +132,9 @@ export function walletTopupStoppedMessage(topup: WalletTopup | null | undefined)
     ? ` on ${when.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
     : "";
   if (topup.stopped_reason === "pull_returned") {
-    return `Your bank sent back a pull${on}, so the wallet top-ups were turned off. Check your bank balance, then turn them on again.`;
+    return `Your bank sent back a pull${on}, so the ChecksOps Wallet top-ups were turned off. Check your bank balance, then turn them on again.`;
   }
-  return `Your bank refused a pull${on}, so the wallet top-ups were turned off. Check your bank account, then turn them on again.`;
+  return `Your bank refused a pull${on}, so the ChecksOps Wallet top-ups were turned off. Check your bank account, then turn them on again.`;
 }
 
 export const PULL_STATUS_LABEL: Record<string, string> = {
@@ -147,11 +147,12 @@ export const PULL_STATUS_LABEL: Record<string, string> = {
 };
 
 export const WALLET_TOPUP_EARLY_WARNING =
-  "When Check Alt accepts a check's deposit, ChecksOps pulls what that check will pay out from your bank. "
+  "Two business days after a check is deposited, ChecksOps pulls what that check will pay out from your bank: "
+  + "the flat amounts and percentages set at review, never the whole check. "
   + "Bank pulls take 1–3 banking days, and the money must already be in your bank when the pull runs. "
-  + "Payouts for that check wait until the pulled money arrives. If your bank refuses or sends back a pull, "
-  + "the wallet top-ups turn off and you will see why here.";
+  + "Payments for that check wait until the pulled money arrives. If your bank refuses or sends back a pull, "
+  + "the ChecksOps Wallet top-ups turn off and you will see why here.";
 
 export const WALLET_TOPUP_DAILY_HINT =
-  "Off: anything above your target stays in your wallet. ChecksOps tops your wallet up to the target "
-  + "from your bank each banking day, within your limits, and the Moov sweep is turned off.";
+  "Off: anything above your target stays in your ChecksOps Wallet. ChecksOps tops up your balance to the target "
+  + "from your bank each banking day, within your limits, and Move to bank is turned off.";

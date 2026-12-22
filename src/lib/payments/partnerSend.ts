@@ -154,7 +154,7 @@ export function partnerPayeeOptions(input: {
       key: `stakeholder:${a.id}`,
       kind: "stakeholder",
       id: a.id,
-      name: String(a.custname || a.nickname || "Stakeholder").trim() || "Stakeholder",
+      name: String(a.custname || a.nickname || "Payee").trim() || "Payee",
       detail: bank,
     });
   }
@@ -166,7 +166,7 @@ export function partnerPayeeOptions(input: {
       const id = lower(v?.vendor_tenant_id);
       if (!id || id === self || v.vendor_active === false || seenVendors.has(id) || partners.has(id)) continue;
       seenVendors.add(id);
-      vendors.push({ key: `vendor:${id}`, kind: "vendor", id, name: v.vendor_name || "Vendor", detail: "Vendor wallet" });
+      vendors.push({ key: `vendor:${id}`, kind: "vendor", id, name: v.vendor_name || "Vendor", detail: "Vendor ChecksOps Wallet" });
     }
   }
 

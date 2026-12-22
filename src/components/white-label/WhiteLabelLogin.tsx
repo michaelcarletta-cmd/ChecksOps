@@ -65,7 +65,7 @@ export function WhiteLabelLogin() {
 
     if (membershipError) {
       await supabase.auth.signOut();
-      throw new Error("Unable to verify organization access");
+      throw new Error("We couldn't check your access to this company. Try again.");
     }
     if (!membership) {
       await supabase.auth.signOut();
@@ -85,7 +85,7 @@ export function WhiteLabelLogin() {
     try {
       if (awsStaging) {
         if (!awsHttpsPasskeys) {
-          throw new Error("Passkeys require https://staging.checksops.com. Use email verification on this origin.");
+          throw new Error("Passkeys only work on staging.checksops.com. Use the email code to sign in here.");
         }
         await signInWithAwsPasskey(email);
         window.location.assign(loginReturnPath());
@@ -93,11 +93,11 @@ export function WhiteLabelLogin() {
       }
       const result = await signInWithPasskey(email || undefined);
       const authedId = result.user?.id;
-      if (!authedId) throw new Error("Unable to start your session");
+      if (!authedId) throw new Error("We couldn't sign you in. Try again.");
       await resolveAndRedirect(authedId, result.user?.email ?? email);
     } catch (err: any) {
       toast({
-        title: "Passkey sign-in failed",
+        title: "We couldn't sign you in with your passkey",
         description: err.message || "Try the email link instead.",
         variant: "destructive",
       });
@@ -144,7 +144,7 @@ export function WhiteLabelLogin() {
       window.location.assign(loginReturnPath());
     } catch (err: any) {
       toast({
-        title: "Verification failed",
+        title: "That code didn't work",
         description: err.message || "Request a new code and try again.",
         variant: "destructive",
       });

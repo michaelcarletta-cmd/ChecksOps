@@ -210,7 +210,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-10-28
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql123-checkalt-deposit-check-status-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql123-production-apply"\]/);
-  assert.match(rows, /sql117, sql118, sql119, sql120, sql121, sql122, sql123, sql124, sql125, sql126, sql127, sql128, sql129, sql130, sql131, sql132, sql133, sql134, sql135, sql136, sql137, sql138, sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199\)/);
+  assert.match(rows, /sql117, sql118, sql119, sql120, sql121, sql122, sql123, sql124, sql125, sql126, sql127, sql128, sql129, sql130, sql131, sql132, sql133, sql134, sql135, sql136, sql137, sql138, sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql123-executor.test.mjs', 'aws/tests/release-sql123-production-apply.test.mjs', 'aws/tests/sql123-checkalt-check-status-pg.test.mjs']) {
@@ -238,11 +238,11 @@ test('order: no predecessor and no order; the check, deposit, audit and usage ta
     assert.doesNotMatch(fs.readFileSync(path.join(ROOT, file), 'utf8'), /aws_checkalt_mark_check_deposited|aws_apply_checkalt_check_status/, file);
   }
   // One trigger, on checkalt_deposits: the DB validator followed the staging (run 40721665524) and
-  // production applies, as #1309 did for SQL 120 and 6a4bfa328 for SQL 121, and justifies it by name (184; 185 since SQL 143's trigger followed; 187 since SQL 152's two; 189 since SQL 154's two; 190 since SQL 155's; 192 since SQL 168's two; 197 since SQL 176's five; 198 since SQL 180's one; 199 since SQL 187's one; 200 since SQL 195's one).
+  // production applies, as #1309 did for SQL 120 and 6a4bfa328 for SQL 121, and justifies it by name (184; 185 since SQL 143's trigger followed; 187 since SQL 152's two; 189 since SQL 154's two; 190 since SQL 155's; 192 since SQL 168's two; 197 since SQL 176's five; 198 since SQL 180's one; 199 since SQL 187's one; 200 since SQL 195's one; 201 since SQL 204's one).
   assert.deepEqual(spec.triggers.map((t) => [t.table, t.name]), [['public.checkalt_deposits', 'aws_checkalt_deposit_apply_check_status']]);
   const validator = fs.readFileSync(path.join(ROOT, 'aws/functions/api/db-readonly-validate.mjs'), 'utf8');
   assert.match(validator, /trigger: 'aws_checkalt_deposit_apply_check_status',\n\s+functionName: 'aws_apply_checkalt_check_status'/);
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   const runbook = fs.readFileSync(path.join(ROOT, COMMITTED.tooling.runbook), 'utf8');
   assert.ok(runbook.includes(COMMITTED.intended_replacement_sha256));
   assert.ok(runbook.includes(COMMITTED.source_sha256));
@@ -253,7 +253,7 @@ test('order: no predecessor and no order; the check, deposit, audit and usage ta
   assert.match(runbook, /read-live \(2026-10-28\)\.\*\* Run 40717225525/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql123` \|/);
-  assert.match(oneShot, /`sql121`, `sql122`, `sql123`, `sql124`, `sql125`, `sql126`, `sql127`, `sql128`, `sql129`, `sql130`, `sql131`, `sql132`, `sql133`, `sql134`, `sql135`, `sql136`, `sql137`, `sql138`, `sql139`, `sql140`, `sql141`, `sql142`, `sql143`, `sql144`, `sql145`, `sql146`, `sql147`, `sql148`, `sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`\) \|/);
+  assert.match(oneShot, /`sql121`, `sql122`, `sql123`, `sql124`, `sql125`, `sql126`, `sql127`, `sql128`, `sql129`, `sql130`, `sql131`, `sql132`, `sql133`, `sql134`, `sql135`, `sql136`, `sql137`, `sql138`, `sql139`, `sql140`, `sql141`, `sql142`, `sql143`, `sql144`, `sql145`, `sql146`, `sql147`, `sql148`, `sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql123-checkalt-deposit-check-status-production-apply\.mjs --inspect/);
 });
 

@@ -51,7 +51,7 @@ export function DeleteCashJobButton({
     try {
       const { data, error } = await deleteCashJob(supabase as unknown as CashJobDeleteClient, true, job.id);
       if (error) {
-        toast({ title: "Cash job not deleted", description: error.message || "Nothing was changed.", variant: "destructive" });
+        toast({ title: "We couldn't delete the cash job. Try again.", description: error.message || "Nothing was changed.", variant: "destructive" });
         return;
       }
       const unlinked = Number(data?.unlinked_checks) || 0;

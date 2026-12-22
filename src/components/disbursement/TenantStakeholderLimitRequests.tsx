@@ -97,7 +97,7 @@ export function TenantStakeholderLimitRequests() {
       setDecisionRow(null);
       setNotes("");
     },
-    onError: (e: any) => toast({ title: "Couldn't save decision", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't save your decision. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const openDecision = (row: Row, kind: "approve" | "deny") => {
@@ -114,7 +114,7 @@ export function TenantStakeholderLimitRequests() {
         <CardDescription className="text-xs">
           {canApprove
             ? "Review and approve your team's requests to raise sales rep or subcontractor caps."
-            : "Requests your team has submitted. Only tenant owners and admins can approve."}
+            : "Requests your team has submitted. Only company owners and admins can approve."}
         </CardDescription>
       </CardHeader>
       <CardContent>

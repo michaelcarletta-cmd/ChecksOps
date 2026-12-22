@@ -24,6 +24,7 @@ on:
           - check-deposited.mjs
           - claim-settlement-rpc.mjs
           - providers/checkalt-account-mask.mjs
+          - app-review-login.mjs
           - login-mfa.mjs
           - data.mjs
           - providers/parity/moov-wallet.mjs
@@ -43,6 +44,7 @@ on:
           - privileged-auth.mjs
           - identity.mjs
           - workflow-transitions.mjs
+          - first-endorsement-emails.mjs
           - workflow.mjs
           - providers/parity/checkalt-functions.mjs
           - providers/parity/db.mjs
@@ -102,6 +104,7 @@ on:
           - check-auto-payout.mjs
           - procore.mjs
           - wallet-topup-settings.mjs
+          - claimtitan.mjs
           - app-services.mjs
           - mortgage-agent-compensation.mjs
           - ingest-shared-check.mjs

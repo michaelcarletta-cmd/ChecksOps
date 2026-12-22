@@ -337,7 +337,7 @@ export function RevenueSummary() {
       if (kind === "pdf") await downloadReportFile(reportTablesPdf(tables, report), name, PDF_MIME);
       else await downloadReportFile(await reportTablesXlsx(tables, report.title), name, XLSX_MIME);
     } catch (e) {
-      toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: "We couldn't create the export file. Try again.", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setExporting(null);
     }
@@ -448,7 +448,7 @@ export function RevenueSummary() {
             {parts.payrollCents > 0 || parts.paymentsSentCents > 0 || parts.usageFeesCents > 0 ? (
               <div className="text-xs text-muted-foreground space-y-0.5">
                 <p className="flex justify-between gap-2">
-                  <span>Settled disbursements</span>
+                  <span>Settled check payments</span>
                   <span>{formatCents(parts.settledDisbursementsCents)}</span>
                 </p>
                 {parts.paymentsSentCents > 0 && (
@@ -471,7 +471,7 @@ export function RevenueSummary() {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">Settled disbursements, payments sent, payroll and usage fees</p>
+              <p className="text-xs text-muted-foreground">Settled check payments, payments sent, payroll and usage fees</p>
             )}
             {usageFailed && (
               <p className="text-[11px] text-destructive" role="status">Usage fees could not be loaded and are not included.</p>
@@ -628,16 +628,16 @@ export function RevenueSummary() {
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
-                  <Send className="h-4 w-4" /> Disbursements
+                  <Send className="h-4 w-4" /> Payments
                 </span>
                 <span className="text-sm font-semibold whitespace-nowrap">{formatCents(outgoing.disbursements.totalCents)}</span>
               </CardTitle>
               <p className="text-xs text-muted-foreground">
-                Settled disbursements (payments made outside ChecksOps included) and payments sent to partners, vendors and other recipients.
+                Settled check payments (payments made outside ChecksOps included) and payments sent to partners, vendors and other recipients.
               </p>
             </CardHeader>
             <CardContent className="p-0">
-              <ExpenseTable rows={outgoing.disbursements.rows} emptyText="No settled disbursements or sent payments found." />
+              <ExpenseTable rows={outgoing.disbursements.rows} emptyText="No settled check payments or sent payments found." />
             </CardContent>
           </Card>
 
@@ -672,7 +672,7 @@ export function RevenueSummary() {
           </Card>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-            <span className="text-muted-foreground">Disbursements + Payroll + Usage fees = Total Paid</span>
+            <span className="text-muted-foreground">Payments + Payroll + Usage fees = Total Paid</span>
             <span className="font-semibold">{formatCents(outgoing.totalCents)}</span>
           </div>
         </>

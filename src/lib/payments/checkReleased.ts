@@ -66,7 +66,7 @@ export interface ReleasedSendRow {
   key: string;
   /** Who the money went to. */
   recipientName: string;
-  /** "Partner wallet", "Vendor wallet" or "Bank transfer". */
+  /** "Partner ChecksOps Wallet", "Vendor ChecksOps Wallet" or "Bank transfer". */
   methodLabel: string;
   at: string | null;
   amountCents: number;
@@ -92,7 +92,7 @@ export function releasedSendRows(
       : `leg|${leg.id}`;
     const kind = lower(meta.recipient_kind);
     const toWallet = !!leg.destination_tenant_id || lower(meta.destination_kind) === "wallet";
-    const methodLabel = toWallet ? (kind === "vendor" ? "Vendor wallet" : "Partner wallet") : "Bank transfer";
+    const methodLabel = toWallet ? (kind === "vendor" ? "Vendor ChecksOps Wallet" : "Partner ChecksOps Wallet") : "Bank transfer";
     const organization = leg.destination_tenant_id ? organizationNames?.get(lower(leg.destination_tenant_id)) : undefined;
     const fallback = kind === "vendor" ? "Vendor" : toWallet ? "Partner" : "Recipient";
     const at = leg.completed_at || leg.submitted_at || leg.created_at || null;

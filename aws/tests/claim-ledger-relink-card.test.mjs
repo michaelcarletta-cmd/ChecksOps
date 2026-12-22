@@ -150,7 +150,7 @@ test('card: AWS-only inspect -> confirm -> relink, rename kept for no_match and 
   assert.match(card, /claimLedgerRelinkedToast/);
   assert.match(card, /claimLedgerRenameWarning/);
   // The move is proven from the authoritative link before it is reported.
-  assert.match(card, /Authoritative claim_id did not match the moved claim\./);
+  assert.match(card, /We couldn't confirm the claim number changed\. Refresh the page and check it\./);
   // Today's rename stays the only write the card makes itself, update-only.
   assert.match(card, /mode === "update_existing"/);
   assert.match(card, /\.from\("claims"\)[\s\S]*\.update\(\{ claim_number: plan\.claimNumber \}\)/);

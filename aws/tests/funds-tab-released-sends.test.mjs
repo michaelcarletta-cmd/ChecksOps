@@ -39,7 +39,7 @@ test('a settled wallet send counts as released and names who it went to', () => 
   assert.equal(rows.length, 1);
   assert.deepEqual(
     { name: rows[0].recipientName, method: rows[0].methodLabel, cents: rows[0].amountCents, settled: rows[0].settled, at: rows[0].at },
-    { name: 'Condition One LLC', method: 'Partner wallet', cents: 614177, settled: true, at: '2026-11-27T15:00:05Z' },
+    { name: 'Condition One LLC', method: 'Partner ChecksOps Wallet', cents: 614177, settled: true, at: '2026-11-27T15:00:05Z' },
   );
   // Without the organization lookup, the name recorded on the leg is used.
   assert.equal(releasedSendRows(legs)[0].recipientName, 'Condition One');
@@ -75,9 +75,9 @@ test('a send drawn from the balance and the bank is one row; rows are newest fir
     leg({ id: 'v', amount_cents: 2500, provider_metadata: { recipient_kind: 'vendor', destination_kind: 'wallet' }, destination_tenant_id: 'v-tenant', created_at: '2026-11-01T00:00:00Z', completed_at: null }),
   ]);
   assert.deepEqual(rows.map((r) => [r.recipientName, r.methodLabel, r.amountCents, r.settled]), [
-    ['Condition One', 'Partner wallet', 614177, true],
+    ['Condition One', 'Partner ChecksOps Wallet', 614177, true],
     ['Roofer Inc', 'Bank transfer', 150000, false],
-    ['Vendor', 'Vendor wallet', 2500, true],
+    ['Vendor', 'Vendor ChecksOps Wallet', 2500, true],
   ]);
 });
 

@@ -581,6 +581,21 @@ export const handler = async (event) => {
     }
   }
 
+  // ClaimTitan sync (claimtitan-sync.mjs, SQL 204): EventBridge Scheduler direct invocation of job 'claimtitan-sync'
+  // only. It sends the queued check-update notes to linked ClaimTitan claims; off unless AWS_CLAIMTITAN_SYNC_ENABLED
+  // is exactly 'true'.
+  if (path === '/scheduled/claimtitan-sync') {
+    const { handleClaimTitanSyncJob, isClaimTitanSyncInvocation } = await import('./claimtitan-sync.mjs');
+    if (isClaimTitanSyncInvocation(event)) {
+      const sent = await handleClaimTitanSyncJob(event);
+      return json(sent.statusCode || (sent.ok ? 200 : 403), {
+        service: 'checksops-api',
+        environment: process.env.CHECKSOPS_ENV || 'unknown',
+        ...sent,
+      });
+    }
+  }
+
   // Auto-deposit dry run (auto-deposit-dry-run.mjs): EventBridge Scheduler direct invocation of job
   // 'auto-deposit-dry-run' only. Read-only: it reports what an automatic deposit would submit and moves nothing.
   if (path === '/scheduled/auto-deposit-dry-run') {

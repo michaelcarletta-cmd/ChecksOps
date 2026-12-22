@@ -238,11 +238,11 @@ test('failed AWS writes cannot produce a false success toast', () => {
   assert.ok(successIdx > infoThrowIdx);
   assert.ok(successIdx < catchIdx);
   assert.ok(refreshIdx > tenantThrowIdx && refreshIdx < infoThrowIdx, 'refresh after the core save, even if company info fails');
-  assert.match(saveSettings, /if \(logoUrl \|\| letterheadUrl\) throw new Error\("Unable to persist company logo without a tenant\."\)/);
+  assert.match(saveSettings, /if \(logoUrl \|\| letterheadUrl\) throw new Error\("Your company hasn't loaded yet, so the logo can't be saved\. Refresh the page and try again\."\)/);
 
   const catchBlock = saveSettings.slice(catchIdx);
   assert.doesNotMatch(catchBlock, /Company settings saved/);
-  assert.match(catchBlock, /title: "Error saving settings"/);
+  assert.match(catchBlock, /title: "We couldn't save your settings\. Try again\."/);
   assert.match(catchBlock, /variant: "destructive"/);
 });
 
@@ -334,7 +334,7 @@ test('core tenant branding still saves when the company info write fails', async
 
   const noTenant = await runSave({ tenantId: null });
   assert.deepEqual(noTenant.calls, []);
-  assert.match(noTenant.thrown?.message || '', /without a tenant/);
+  assert.match(noTenant.thrown?.message || '', /Your company hasn't loaded yet, so the logo can't be saved/);
 });
 
 test('write allowlist adds only the tenant company info columns', () => {

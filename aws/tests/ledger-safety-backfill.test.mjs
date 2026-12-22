@@ -187,7 +187,7 @@ test('existing claim number save updates in place and does not create or relink'
     p_action: 'inspect',
   });
   assert.equal(CLAIM_LEDGER_LINK_RPC, 'claim_ledger_link_or_create');
-  assert.match(claimLedgerUserMessage('cross_tenant'), /another tenant/);
+  assert.match(claimLedgerUserMessage('cross_tenant'), /another company/);
   const existingLedger = claimLedgerDiscoverySummary({
     code: 'existing_found',
     claim_number: '695064-GQ',
@@ -263,7 +263,7 @@ test('existing claim number save updates in place and does not create or relink'
   assert.match(src, /resolveAuthoritativeClaimId/);
   assert.match(src, /mode === "update_existing"/);
   assert.match(src, /\.from\("claims"\)[\s\S]*\.update\(\{ claim_number: plan\.claimNumber \}\)/);
-  assert.match(src, /Claim number save did not keep the existing claim/);
+  assert.match(src, /The claim number didn't save the way we expected/);
   assert.match(src, /handleLinkedSave/);
   assert.match(src, /onClick=\{handleLinkedSave\}/);
   assert.match(src, /claim_ledger_link_or_create|CLAIM_LEDGER_LINK_RPC/);

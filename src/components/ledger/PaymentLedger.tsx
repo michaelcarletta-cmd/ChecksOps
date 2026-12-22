@@ -84,7 +84,7 @@ export function PaymentLedger() {
       .update({ recipient_type: newType })
       .eq("id", id);
     if (error) {
-      toast.error("Could not update type");
+      toast.error("We couldn't change the type. Try again.");
       return;
     }
     toast.success("Type updated");
@@ -255,7 +255,7 @@ export function PaymentLedger() {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <StatTile
-          label="Disbursements (Settled)"
+          label="Payments (Settled)"
           value={`$${stats.totalOut.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
           icon={<TrendingDown />}
           tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
@@ -419,7 +419,7 @@ export function PaymentLedger() {
             <div className="px-3 pt-3 pb-2 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
               <p className="text-sm font-medium">Payments received</p>
-              <p className="text-xs text-muted-foreground">{INCOMING_SOURCE_LABEL}s other organizations sent into this wallet (income, not 1099 payments)</p>
+              <p className="text-xs text-muted-foreground">{INCOMING_SOURCE_LABEL}s other organizations sent into your ChecksOps Wallet (income, not 1099 payments)</p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

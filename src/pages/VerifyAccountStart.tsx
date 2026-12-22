@@ -21,13 +21,13 @@ export default function VerifyAccountStart() {
             <CardTitle>This link is no longer active</CardTitle>
           </div>
           <CardDescription>
-            We upgraded how bank accounts are connected for payouts.
+            We upgraded how bank accounts are connected for payments.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-muted-foreground">
           <p>
             Please ask the company that sent you this link to send you a new
-            payout setup link. The new link starts with <code>/pay-setup/</code>{" "}
+            payment setup link. The new link starts with <code>/pay-setup/</code>{" "}
             and walks you through verifying your details and connecting your
             bank account securely.
           </p>

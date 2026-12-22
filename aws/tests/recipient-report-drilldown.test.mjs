@@ -58,9 +58,9 @@ const reportRows = () => [
 ];
 
 test('labels: split methods, payroll, sends and statuses read as words', () => {
-  assert.equal(drilldownMethodLabel('actum'), 'ACH');
-  assert.equal(drilldownMethodLabel('plaid'), 'ACH');
-  assert.equal(drilldownMethodLabel(null), 'ACH');
+  assert.equal(drilldownMethodLabel('actum'), 'Bank transfer');
+  assert.equal(drilldownMethodLabel('plaid'), 'Bank transfer');
+  assert.equal(drilldownMethodLabel(null), 'Bank transfer');
   assert.equal(drilldownMethodLabel('external_check'), 'External check');
   assert.equal(drilldownMethodLabel('wire'), 'Wire');
   assert.equal(drilldownMethodLabel('manual'), 'Manual payment');
@@ -82,7 +82,7 @@ test('sent: split, payroll and send rows become transactions; a send carries its
   const send = rows.find((r) => r.method === 'send');
   assert.deepEqual(
     { name: send.name, amount: send.amount, methodLabel: send.methodLabel, status: send.status, reference: send.reference, orgId: send.orgId, counted: send.counted, direction: send.direction },
-    { name: 'Condition One Commercial', amount: 8307, methodLabel: 'Partner wallet', status: 'in_transit', reference: 'Ck #1001', orgId: 'c1-tenant', counted: true, direction: 'sent' },
+    { name: 'Condition One Commercial', amount: 8307, methodLabel: 'Partner ChecksOps Wallet', status: 'in_transit', reference: 'Ck #1001', orgId: 'c1-tenant', counted: true, direction: 'sent' },
   );
   assert.equal(byId.get('s2').methodLabel, 'External check');
   assert.equal(byId.get('s2').reference, 'Ck #5550');
@@ -98,7 +98,7 @@ test('sent: split, payroll and send rows become transactions; a send carries its
   assert.equal(done[0].status, 'settled');
   // Rows with no date are left out; no legs means no send details, never a crash.
   assert.deepEqual(sentTransactions([split('x', { date: null })]), []);
-  assert.equal(sentTransactions(sendRecipientReportRows(FREEDOM_LEGS), null)[0].methodLabel, 'Wallet send');
+  assert.equal(sentTransactions(sendRecipientReportRows(FREEDOM_LEGS), null)[0].methodLabel, 'Sent from ChecksOps Wallet');
 });
 
 test('received: incoming partner payments, returned ones listed but not counted, the date range applied', () => {
@@ -109,7 +109,7 @@ test('received: incoming partner payments, returned ones listed but not counted,
     incoming('old', { created_at: '2025-01-01T09:00:00Z', submitted_at: null, completed_at: '2025-01-01T10:00:00Z' }),
   ]);
   assert.deepEqual(rows.map((r) => [r.status, r.counted, r.amount]), [['returned', false, 200], ['completed', true, 200], ['completed', true, 200]]);
-  assert.equal(rows[1].methodLabel, 'Partner wallet');
+  assert.equal(rows[1].methodLabel, 'Partner ChecksOps Wallet');
   assert.equal(rows[1].reference, 'Ck #2002 · Claim CL-77');
   assert.equal(rows[1].orgId, 'c1-tenant');
   assert.equal(rows[1].direction, 'received');

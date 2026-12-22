@@ -244,7 +244,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-14
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql194-review-fees-link-days-email-message-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql194-production-apply"\]/);
-  assert.match(rows, /sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199\)/);
+  assert.match(rows, /sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql194-executor.test.mjs', 'aws/tests/release-sql194-production-apply.test.mjs', 'aws/tests/sql194-review-fees-link-days-email-message-pg.test.mjs']) {
@@ -276,9 +276,9 @@ test('order: predecessor and superseded SQL 193 (its claim replaced in place, sa
   assert.deepEqual(spec.prerequisites.filter((p) => p.startsWith('column ')).map((p) => p.replace(/^column public\./, '')), named);
   assert.deepEqual(spec.prerequisites.filter((p) => /^public\.[a-z_]+$/.test(p)).sort(), [...new Set(named.map((n) => `public.${n.split('.')[0]}`))].sort());
   assert.ok(text.includes("to_regprocedure('public.aws_endorsement_reminders_claim(timestamptz, integer)') IS NULL"));
-  // No other release migration but SQL 193 defines the claim.
+  // No other release migration but SQL 193 and SQL 206 (fewer reminders) defines the claim.
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
-    assert.ok(!(RELEASE_SQL_SPECS[key].functions || []).some((f) => f.identity === CLAIM) || key === 'sql193', key);
+    assert.ok(!(RELEASE_SQL_SPECS[key].functions || []).some((f) => f.identity === CLAIM) || ['sql193', 'sql206'].includes(key), key);
   }
   assert.match(COMMITTED.order_note, /^Predecessor SQL 193; supersedes SQL 193 \(owner 2026-12-14/);
   for (const value of ['sql194_prerequisite_missing', 'altered_relations_owned_by_login', 'definer_can_write_relations',
@@ -300,7 +300,7 @@ test('order: predecessor and superseded SQL 193 (its claim replaced in place, sa
   assert.match(runbook, /\*\*Production inspect \(2026-12-14\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql194` \|/);
-  assert.match(oneShot, /`sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`\) \|/);
+  assert.match(oneShot, /`sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql194-review-fees-link-days-email-message-production-apply\.mjs --inspect/);
 });
 

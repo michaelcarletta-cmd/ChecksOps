@@ -916,6 +916,7 @@ const insertAppStepUpLogRow = async (client, mapping, bound) => {
           login_session: bound.loginSession,
           operation: bound.actionKey,
           source: 'app_financial_totp',
+          ...(bound.satisfiedBy || {}),
         }),
       ],
     )).rows[0];
@@ -945,6 +946,7 @@ const insertAppStepUpLogRow = async (client, mapping, bound) => {
         login_session: bound.loginSession,
         operation: bound.actionKey,
         source: 'app_financial_totp',
+        ...(bound.satisfiedBy || {}),
       }),
     ],
   )).rows[0];
@@ -960,8 +962,101 @@ const insertAppStepUpLogRow = async (client, mapping, bound) => {
   };
 };
 
+/** Body value that asks the server to count this login's authenticator check (no new code). */
+export const STEPUP_VIA_LOGIN_MFA = 'login_mfa';
+
+/**
+ * Owner, 2026-12-20: the authenticator code is asked only at sign-in, "not when sending the check
+ * for endorsement, not for adding payees, not for anything else". A login that has passed login MFA
+ * (login-mfa.mjs: its login.mfa row, same user and same login session) has every other step-up
+ * recorded for it without a new code. The row is written exactly as a code-checked one, with the
+ * same binding (tenant, check, server amount, login session), so every reader and SQL setter keeps
+ * working; metadata.satisfied_by = 'login_mfa' and login_mfa_stepup_id say how it was satisfied.
+ * Refused when login MFA is off or not passed for this login: the app then asks for a code as before.
+ */
+export const handleMfaStepUpViaLogin = async (event, deps = {}) => {
+  const body = parseBody(event);
+  const identity = deps.withIdentityWrite || withIdentityWrite;
+  return identity(event, async (ctx) => {
+    try {
+      const { LOGIN_MFA_ACTION, loginMfaState } = await import('./login-mfa.mjs');
+      const actionKey = String(body.action_key || body.actionKey || '');
+      if (actionKey === LOGIN_MFA_ACTION) {
+        return { ok: false, statusCode: 400, error: 'code_required', message: 'Enter the 6-digit code from your authenticator app.', ...financialGate() };
+      }
+      const state = await (deps.loginMfaState || loginMfaState)(
+        { client: ctx.client, mapping: ctx.mapping, claims: ctx.claims },
+        deps.loginMfaDeps || {},
+      );
+      if (!state.required || !state.satisfied || !state.loginSession) {
+        return {
+          ok: false,
+          statusCode: 401,
+          error: 'totp_required',
+          message: 'Enter the 6-digit code from your authenticator app to continue.',
+          ...financialGate(),
+        };
+      }
+      const bound = await resolveFinancialStepUpBinding({
+        client: ctx.client,
+        mapping: ctx.mapping,
+        claims: ctx.claims,
+        body,
+        spoof: ctx.spoof,
+      });
+      if (!bound.ok) return bound;
+      if (bound.loginSession !== state.loginSession) {
+        return { ok: false, statusCode: 401, error: 'login_session_unbound', message: 'Sign out and sign back in, then try again.', ...financialGate() };
+      }
+      const { loadLoginMfaStepUp } = await import('./login-mfa.mjs');
+      const loginRow = await loadLoginMfaStepUp(ctx.client, {
+        userId: ctx.mapping.application_user_id,
+        loginSession: state.loginSession,
+      });
+      if (!loginRow) {
+        return { ok: false, statusCode: 401, error: 'totp_required', message: 'Enter the 6-digit code from your authenticator app to continue.', ...financialGate() };
+      }
+      const recorded = await insertAppStepUpLog(ctx.client, ctx.mapping, {
+        ...bound,
+        satisfiedBy: { satisfied_by: STEPUP_VIA_LOGIN_MFA, login_mfa_stepup_id: loginRow.id },
+      });
+      if (!recorded?.ok) {
+        return {
+          ok: false,
+          statusCode: recorded?.statusCode || 401,
+          error: recorded?.error || 'stepup_log_failed',
+          recorded: false,
+          message: recorded?.message || 'The server-side step-up log was not recorded.',
+          spoofFieldsIgnored: ctx.spoof,
+          ...financialGate(),
+        };
+      }
+      return {
+        ok: true,
+        statusCode: 200,
+        verified: true,
+        recorded: true,
+        satisfied_by: STEPUP_VIA_LOGIN_MFA,
+        stepup_id: recorded.stepup_id,
+        factorType: 'totp',
+        source: 'app_financial_totp',
+        check_id: recorded.check_id,
+        tenant_id: recorded.tenant_id,
+        amount_cents: recorded.amount_cents,
+        spoofFieldsIgnored: ctx.spoof,
+        ...financialGate(),
+      };
+    } catch (error) {
+      return wrapFail(error);
+    }
+  }, deps);
+};
+
 export const handleMfaStepUp = async (event, deps = {}) => {
   const body = parseBody(event);
+  if (body.via === STEPUP_VIA_LOGIN_MFA && (body.code === undefined || body.code === null || body.code === '')) {
+    return handleMfaStepUpViaLogin(event, deps);
+  }
   const normalized = normalizeTotpCode(body.code ?? body.userCode);
   if (!normalized.ok) {
     return {

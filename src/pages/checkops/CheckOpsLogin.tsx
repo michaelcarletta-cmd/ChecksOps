@@ -33,6 +33,8 @@ export default function CheckOpsLogin() {
   const [loading, setLoading] = useState(false);
   const [linkSent, setLinkSent] = useState(Boolean(pendingAws));
   const [awsSession, setAwsSession] = useState(pendingAws?.session || "");
+  // App Store review demo account: no email is sent and its demo code may contain letters.
+  const [appReview, setAppReview] = useState(pendingAws?.appReview === true);
   const [code, setCode] = useState("");
   // Production: Supabase SimpleWebAuthn. AWS staging: Cognito WebAuthn only on https://staging.checksops.com.
   const supportsPasskeys = awsStaging
@@ -62,7 +64,7 @@ export default function CheckOpsLogin() {
     const hasChecksOpsRole = roles.has("admin") || roles.has("staff") || roles.has("read_only") || roles.has("guided") || roles.has("contractor") || roles.has("client");
     if (!hasChecksOpsRole && roles.has("mortgage_agent")) {
       await supabase.auth.signOut();
-      toast({ title: "Wrong portal", description: "This account is for the Mortgage Desk. Please sign in at /mortgage-ops/login.", variant: "destructive" });
+      toast({ title: "This is the wrong sign-in page for your account", description: "Your account is for the Mortgage Desk. Sign in at /mortgage-ops/login instead.", variant: "destructive" });
       return;
     }
     // No `!inner`: keep membership rows whose tenant is inactive (AWS embeds read the active-only tenants_public view).
@@ -90,7 +92,7 @@ export default function CheckOpsLogin() {
     try {
       if (awsStaging) {
         if (!awsHttpsPasskeys) {
-          throw new Error("Passkeys require https://staging.checksops.com. Use email verification on this origin.");
+          throw new Error("Passkeys only work on staging.checksops.com. Use the email code to sign in here.");
         }
         // Persist Cognito tokens + emit SIGNED_IN, then full reload so useAuth()
         // hydrates before route guards run (same pattern as EMAIL_OTP verify).
@@ -100,10 +102,10 @@ export default function CheckOpsLogin() {
       }
       const result = await signInWithPasskey(email || undefined);
       const authedId = result.user?.id;
-      if (!authedId) throw new Error("Unable to start your session");
+      if (!authedId) throw new Error("We couldn't sign you in. Try again.");
       await resolveAndRedirect(authedId, result.user?.email ?? email);
     } catch (err: any) {
-      toast({ title: "Passkey sign-in failed", description: err.message || "Try the email link instead.", variant: "destructive" });
+      toast({ title: "We couldn't sign you in with your passkey", description: err.message || "Try the email link instead.", variant: "destructive" });
     } finally { setLoading(false); }
   };
 
@@ -116,6 +118,7 @@ export default function CheckOpsLogin() {
         const pending = await startAwsEmailOtp(email);
         setEmail(pending.email);
         setAwsSession(pending.session);
+        setAppReview(pending.appReview === true);
         setLinkSent(true);
       } else {
         await sendMagicLink(email, `${window.location.origin}/login`);
@@ -132,10 +135,11 @@ export default function CheckOpsLogin() {
     try {
       await verifyAwsEmailOtp(email, awsSession, code, {
         authClient: supabase as any,
+        appReview,
       });
       window.location.assign("/login");
     } catch (err: any) {
-      toast({ title: "Verification failed", description: err.message || "Request a new code and try again.", variant: "destructive" });
+      toast({ title: "That code didn't work", description: err.message || "Request a new code and try again.", variant: "destructive" });
     } finally { setLoading(false); }
   };
 
@@ -153,17 +157,17 @@ export default function CheckOpsLogin() {
               <Alert>
                 <CheckCircle2 className="h-4 w-4" />
                 <AlertDescription className="text-sm">
-                  {awsStaging ? <>Check <span className="font-medium">{email}</span> for your one-time verification code.</> : <>Check <span className="font-medium">{email}</span> for your one-time sign-in link. It expires shortly.</>}
+                  {awsStaging ? (appReview ? <>Enter the sign-in code for <span className="font-medium">{email}</span>.</> : <>Check <span className="font-medium">{email}</span> for your one-time verification code.</>) : <>Check <span className="font-medium">{email}</span> for your one-time sign-in link. It expires shortly.</>}
                 </AlertDescription>
               </Alert>
               {awsStaging && (
                 <form onSubmit={handleAwsVerify} className="space-y-3">
                   <div className="space-y-2">
-                    <Label htmlFor="email-code">Email verification code</Label>
-                    <Input id="email-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+                    <Label htmlFor="email-code">{appReview ? "Sign-in code" : "Email verification code"}</Label>
+                    <Input id="email-code" inputMode={appReview ? "text" : "numeric"} autoComplete={appReview ? "off" : "one-time-code"} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
                   </div>
                   <Button type="submit" className="w-full" disabled={loading || !code.trim()}>{loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Verify and sign in</Button>
-                  <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={() => { setLinkSent(false); setAwsSession(""); setCode(""); }}>Request a new code</Button>
+                  <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={() => { setLinkSent(false); setAwsSession(""); setAppReview(false); setCode(""); }}>Request a new code</Button>
                 </form>
               )}
             </>
@@ -180,7 +184,7 @@ export default function CheckOpsLogin() {
                 : "Two-factor verification is still required before any money moves."}</p>
             </form>
           )}
-          <div className="mt-6 pt-4 border-t border-border/40 flex flex-col items-center gap-1"><Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/signup">Need an account? Create one</Link></Button>{/* In the app, / is this login screen, so there is no website to go back to. */}{!isNativeApp() && <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/"><ArrowLeft className="h-3 w-3 mr-1" /> Back to checksops.com</Link></Button>}</div>
+          <div className="mt-6 pt-4 border-t border-border/40 flex flex-col items-center gap-1">{/* No sign-up in the app: accounts are created on the website, so the App Store's in-app account deletion rule (5.1.1(v)) does not apply to the app. */}{!isNativeApp() && <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/signup">Need an account? Create one</Link></Button>}{/* In the app, / is this login screen, so there is no website to go back to. */}{!isNativeApp() && <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground"><Link to="/"><ArrowLeft className="h-3 w-3 mr-1" /> Back to checksops.com</Link></Button>}</div>
         </CardContent>
       </Card>
     </div>

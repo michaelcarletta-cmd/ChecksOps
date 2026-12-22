@@ -289,7 +289,7 @@ export function EndorsementAdjuster({
           setSignedEndorsements(Array.from(byKey.values()));
         }
       } catch (e: any) {
-        if (!cancelled) setEndorsementsError(e.message || "Failed to load endorsements");
+        if (!cancelled) setEndorsementsError(e.message || "We couldn't load the signatures. Refresh the page to try again.");
       } finally {
         if (!cancelled) setEndorsementsLoading(false);
       }
@@ -364,7 +364,8 @@ export function EndorsementAdjuster({
       clientSignatures: clientEndorsements,
       companySignature: companyEndorsement,
       companyName,
-      showPayToOrder: override.showPayToOrder,
+      // Always on (owner 2026-12-18), as renderDepositImage and the server stamp draw it.
+      showPayToOrder: true,
     },
     previewLayout,
   );
@@ -480,8 +481,7 @@ export function EndorsementAdjuster({
     override.xPct !== savedOverrideRef.current.xPct ||
     override.yPct !== savedOverrideRef.current.yPct ||
     override.scale !== savedOverrideRef.current.scale ||
-    override.rotationDeg !== savedOverrideRef.current.rotationDeg ||
-    override.showPayToOrder !== savedOverrideRef.current.showPayToOrder;
+    override.rotationDeg !== savedOverrideRef.current.rotationDeg;
 
   const handleSavePosition = async () => {
     setStatus("saving_position");
@@ -511,21 +511,21 @@ export function EndorsementAdjuster({
     } catch (err: any) {
       console.error("[EndorsementAdjuster] save position", err);
       setStatus("failed");
-      setStatusMessage(err?.message || "Failed to save placement");
-      toast.error(err?.message || "Failed to save placement");
+      setStatusMessage(err?.message || "We couldn't save where the endorsement goes. Try again.");
+      toast.error(err?.message || "We couldn't save where the endorsement goes. Try again.");
     }
   };
 
   const handleGenerate = async () => {
     if (!originalImageUrl || !originalImagePath) {
-      toast.error("Original back-of-check image is not available.");
+      toast.error("We can't find the original picture of the back of the check. Upload it again.");
       return;
     }
     // Prevent stacked endorsements: never render from a previously generated artifact.
     try {
       assertCleanBackOriginalPath(originalImagePath);
     } catch (e: any) {
-      toast.error(e?.message || "Original back-of-check image is not available.");
+      toast.error(e?.message || "We can't find the original picture of the back of the check. Upload it again.");
       return;
     }
     setStatus("rendering");
@@ -659,7 +659,7 @@ export function EndorsementAdjuster({
           request_id: requestId,
         },
       });
-      toast.error(err?.message || "Failed to generate deposit image");
+      toast.error(err?.message || "We couldn't create the deposit image. Try again.");
     }
   };
 
@@ -693,7 +693,7 @@ export function EndorsementAdjuster({
       // approved it yet…") because the flag hasn't been flushed yet.
     } catch (err: any) {
       console.error("[EndorsementAdjuster] approve", err);
-      toast.error(err?.message || "Failed to approve deposit image");
+      toast.error(err?.message || "We couldn't approve the deposit image. Try again.");
     }
   };
 
@@ -727,7 +727,7 @@ export function EndorsementAdjuster({
       );
       if (error) throw error;
       if (!data?.detected || !data?.suggested) {
-        toast.error("Couldn't detect the endorsement box.");
+        toast.error("We couldn't find the endorsement box. Drag the box into place yourself.");
         return;
       }
       const { xPct, yPct, scale } = data.suggested;
@@ -736,7 +736,7 @@ export function EndorsementAdjuster({
       );
       toast.success("Endorsement zone detected");
     } catch (err: any) {
-      toast.error(err?.message || "Auto-detect failed");
+      toast.error(err?.message || "We couldn't find the endorsement box. Drag the box into place yourself.");
     } finally {
       setDetecting(false);
     }
@@ -971,23 +971,20 @@ export function EndorsementAdjuster({
             lineHeight: 1,
           }}
         >
-          {override.showPayToOrder && (
+          {/* Always shown (owner 2026-12-18); a blank Company Name leaves the pay-to lines out. */}
+          {companyName && (
             <>
-              {companyName && (
-                <>
-                  <div style={{ fontSize: payToFontPx, fontWeight: 600, marginBottom: lineGapPx }}>
-                    Pay to the order of
-                  </div>
-                  <div style={{ fontSize: companyFontPx, fontWeight: 700, marginBottom: lineGapPx }}>
-                    {companyName}
-                  </div>
-                </>
-              )}
-              <div style={{ fontSize: payToFontPx, fontWeight: 700, marginBottom: rowGap * displayScale }}>
-                For Mobile Deposit Only
+              <div style={{ fontSize: payToFontPx, fontWeight: 600, marginBottom: lineGapPx }}>
+                Pay to the order of
+              </div>
+              <div style={{ fontSize: companyFontPx, fontWeight: 700, marginBottom: lineGapPx }}>
+                {companyName}
               </div>
             </>
           )}
+          <div style={{ fontSize: payToFontPx, fontWeight: 700, marginBottom: rowGap * displayScale }}>
+            For Mobile Deposit Only
+          </div>
 
           {clientRows.map((row, rowIndex) => (
             <div
@@ -1205,24 +1202,6 @@ export function EndorsementAdjuster({
                 setOverride((p) => clampEndorsementOverride({ ...p, scale: v }))
               }
             />
-          </div>
-
-          {/* Pay to order toggle */}
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setOverride((p) =>
-                  clampEndorsementOverride({
-                    ...p,
-                    showPayToOrder: !p.showPayToOrder,
-                  }),
-                )
-              }
-            >
-              {override.showPayToOrder ? "Remove Pay to Order Text" : "Add Pay to Order Text"}
-            </Button>
           </div>
 
           {/* Action bar */}

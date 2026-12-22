@@ -14,6 +14,7 @@ import {
   AUTO_DEPOSIT_JOB,
   AUTO_DEPOSIT_MAX_PROVIDER_SUBMITS,
   AUTO_DEPOSIT_START_CUTOFF_MS,
+  AUTO_DEPOSIT_WAITING_SQL,
   autoDepositMode,
   handleAutoDepositJob,
   isAutoDepositInvocation,
@@ -25,12 +26,15 @@ import {
   AUTO_DEPOSIT_CHECK_TOTP_ACTION as STEPUP_ENDPOINT_ACTION,
   insertAppStepUpLog,
   resolveFinancialStepUpBinding,
+  AUTO_DEPOSIT_OPTIN_TOTP_ACTION as OPTIN_ENDPOINT_ACTION,
 } from '../functions/api/auth-financial-totp.mjs';
 import { APP_USER_ID_GUC } from '../functions/api/cognito.mjs';
 import { LOOKUP_MAPPING_SQL, TENANT_MEMBERSHIP_SQL } from '../functions/api/identity.mjs';
 import {
   AUTO_DEPOSIT_AUTOMATION_KIND,
   AUTO_DEPOSIT_CHECK_TOTP_ACTION,
+  AUTO_DEPOSIT_OPTIN_AUTHORITY_SQL,
+  AUTO_DEPOSIT_OPTIN_TOTP_ACTION,
   FINANCIAL_CHECKALT_STEPUP_ACTIONS,
   authorizeAutoDepositAutomation,
   authorizeCheckAltProduction,
@@ -38,7 +42,11 @@ import {
 } from '../functions/api/providers/production/checkalt-authz.mjs';
 import { runProductionCheckAltHandler } from '../functions/api/providers/production/checkalt-dispatch.mjs';
 import { buildCompletedEndorsementState } from '../functions/api/providers/production/checkalt-eligibility.mjs';
-import { syntheticCompliantCheckAltJpeg } from '../functions/api/providers/production/checkalt-image-compliance.mjs';
+import {
+  evaluateCheckAltImageCompliance,
+  syntheticCompliantCheckAltJpeg,
+} from '../functions/api/providers/production/checkalt-image-compliance.mjs';
+import { loadProductionDepositImages } from '../functions/api/providers/production/checkalt-images.mjs';
 import { handleProductionCheckAltSubmit } from '../functions/api/providers/production/checkalt-submit.mjs';
 import {
   CHECKALT_PARITY_HANDLERS,
@@ -109,7 +117,7 @@ function scenario(n, { signed = true, tenant = TENANT, amount = '1250.50' } = {}
 
 const cents = (amount) => Math.round(Number(amount) * 100);
 
-/** The row the step-up endpoint writes when a member enters their code for one check. */
+/** A step-up row as the endpoint writes it, by default the former per-check one, which the job no longer reads. */
 const code = (s, { user = MEMBER, action = AUTO_DEPOSIT_CHECK_TOTP_ACTION, amountCents = cents(s.check.amount), at = '2026-12-10T00:00:00Z', source = 'app_financial_totp' } = {}) => ({
   id: crypto.randomUUID(), user_id: user, tenant_id: s.check.tenant_id, action_key: action, factor_type: 'totp', succeeded: true,
   metadata: { check_id: s.check.id, amount_cents: amountCents, login_session: 'sub:jti:x', operation: action, source },
@@ -118,7 +126,7 @@ const code = (s, { user = MEMBER, action = AUTO_DEPOSIT_CHECK_TOTP_ACTION, amoun
 
 function createStore(scenarios, {
   optin = { [TENANT]: true }, depositsEnabled = { [TENANT]: true }, members = { [MEMBER]: [TENANT] }, stepups = null,
-  owner = true, leak = false,
+  owner = true, leak = false, optedBy = { [TENANT]: MEMBER, [OTHER_TENANT]: MEMBER }, manual = [],
 } = {}) {
   return {
     scenarios,
@@ -126,7 +134,9 @@ function createStore(scenarios, {
     optin: { ...optin },
     depositsEnabled: { ...depositsEnabled },
     members: structuredClone(members),
-    stepups: stepups || scenarios.map((s) => code(s)),
+    stepups: stepups || [],
+    optedBy: { ...optedBy },
+    manual: new Set(manual),
     owner,
     leak,
     deposits: [],
@@ -158,6 +168,14 @@ function fakeClient(store) {
       if (text.includes('is_platform_owner')) {
         const is = store.owner && store.user === ACTOR;
         return { rows: [{ ok: is, is_owner: is }] };
+      }
+      if (text === AUTO_DEPOSIT_OPTIN_AUTHORITY_SQL) {
+        const by = store.optin[params[0]] === true ? store.optedBy[params[0]] : null;
+        return { rows: by ? [{ id: id('e', 1), user_id: by, tenant_id: params[0], created_at: '2026-12-10T00:00:00Z' }] : [] };
+      }
+      if (text === AUTO_DEPOSIT_WAITING_SQL) {
+        const c = store.byId.get(params[0])?.check;
+        return { rows: c ? [{ status: c.status, check_stage: c.check_stage, deposit_recommendation: c.deposit_recommendation ?? null, manual_deposit: store.manual.has(c.id) }] : [] };
       }
       if (text.includes('aws_tenant_auto_deposit_optin')) return { rows: [{ enabled: store.optin[params[0]] === true }] };
       if (text.includes('aws_tenant_deposits_enabled')) return { rows: [{ enabled: store.depositsEnabled[params[0]] ?? null }] };
@@ -281,7 +299,7 @@ const MODES = [['production', PRODUCTION], ['sandbox', SANDBOX]];
 const attempts = (store, mode) => (mode === 'production' ? store.deposits : store.sandboxOps);
 const shape = (r) => [r.ok, r.mode, r.dryRun, r.liveProviderCalled, r.submitPosted, r.evaluated, r.submitted, r.skipped, r.stopped];
 
-test('an eligible, authorized check is submitted once, acting as the member who entered the code for it (both modes)', async () => {
+test('an eligible, authorized check is submitted once, acting as the member who turned the company switch on, with nothing asked per check (both modes)', async () => {
   for (const [mode, env] of MODES) {
     await withEnv(env, async () => {
       assert.equal(autoDepositMode(), mode);
@@ -307,7 +325,7 @@ test('an eligible, authorized check is submitted once, acting as the member who 
       const phaseA = store.log.slice(0, firstRollback + 1);
       for (const q of phaseA) assert.doesNotMatch(q.sql, /\b(INSERT|UPDATE|DELETE|COMMIT)\b|READ WRITE|HTTP/, mode);
       assert.ok(phaseA.filter((q) => q.sql.includes('is_platform_owner')).every((q) => q.user === ACTOR), mode);
-      // Phase B: a new READ WRITE transaction in which every statement runs as the code's user, never the platform owner.
+      // Phase B: a new READ WRITE transaction in which every statement runs as the switch's member, never the platform owner.
       const phaseB = store.log.slice(firstRollback + 1);
       assert.deepEqual(phaseB.slice(0, 2).map((q) => q.sql), ['BEGIN', 'SET TRANSACTION READ WRITE'], mode);
       const writes = phaseB.filter((q) => /\b(INSERT|UPDATE)\b|HTTP/.test(q.sql));
@@ -395,52 +413,181 @@ test('a provider failure keeps the attempt, so the check is not submitted again 
   }
 });
 
-test('the per-check code decides: none, another check\'s, a changed amount, a button code, a gone member, the newest wins (both modes)', async () => {
+const noSuchKey = () => Object.assign(new Error('The specified key does not exist.'), { name: 'NoSuchKey' });
+/** Storage where nobody pressed Deposit: the rear bank copy is there, the front one is not. */
+const storageWithoutFront = (s, { front = syntheticCheckRaster({ width: 1400, height: 700 }), rear = syntheticCompliantCheckAltJpeg() } = {}) => {
+  const files = new Map([
+    [`checks/${s.check.id}/front.jpg`, front],
+    [`checks/${s.check.id}/back.checkalt.jpg`, rear],
+  ].filter(([, bytes]) => bytes));
+  const uploads = [];
+  return {
+    files,
+    uploads,
+    deps: {
+      downloadClaimFile: async (p) => { if (!files.has(p)) throw noSuchKey(); return files.get(p); },
+      uploadClaimFile: async (p, bytes, type) => { uploads.push([p, type]); files.set(p, bytes); },
+    },
+  };
+};
+
+test('nobody pressed Deposit, so no bank-ready front exists: the production submit builds it, stores it, deposits once', async () => {
+  await withEnv(PRODUCTION, async () => {
+    const s = scenario(1);
+    const store = createStore([s]);
+    const storage = storageWithoutFront(s);
+    const original = Buffer.from(storage.files.get(`checks/${s.check.id}/front.jpg`));
+    const bodies = [];
+    const inner = fakeFetch(store);
+    const fetchImpl = async (url, options) => {
+      if (String(url).includes('/fincapture/deposit/process')) {
+        // The front was on file before anything was sent.
+        assert.equal(storage.uploads.length, 1);
+        bodies.push(String(options.body));
+      }
+      return inner(url, options);
+    };
+    const r = await run(store, 'production', { deps: storage.deps, fetchImpl });
+    assert.equal(r.checks[0].reason, 'submitted');
+    assert.equal(store.processPosts, 1);
+    const artifact = `checks/${s.check.id}/front.checkalt.jpg`;
+    assert.deepEqual(storage.uploads, [[artifact, 'image/jpeg']]);
+    const built = storage.files.get(artifact);
+    assert.equal(evaluateCheckAltImageCompliance(built, 'front').pass, true);
+    assert.ok(bodies[0].includes(built.toString('base64')), 'the stored front is the one sent');
+    assert.deepEqual(storage.files.get(`checks/${s.check.id}/front.jpg`), original);
+
+    const again = await run(store, 'production', { deps: storage.deps, fetchImpl });
+    assert.equal(again.checks[0].reason, 'deposit_already_exists');
+    assert.equal(store.processPosts, 1);
+  });
+});
+
+test('an existing bank-ready front is reused; one that is not compliant is rebuilt from the photo', async () => {
+  await withEnv(PRODUCTION, async () => {
+    for (const [stored, uploads] of [[syntheticCompliantCheckAltJpeg(), 0], [Buffer.from('not a jpeg'), 1]]) {
+      const s = scenario(1);
+      const store = createStore([s]);
+      const storage = storageWithoutFront(s);
+      storage.files.set(`checks/${s.check.id}/front.checkalt.jpg`, stored);
+      const r = await run(store, 'production', { deps: storage.deps });
+      assert.equal(r.checks[0].reason, 'submitted');
+      assert.equal(storage.uploads.length, uploads);
+    }
+  });
+});
+
+test('images the job cannot use: nothing is sent or recorded, the reason is reported, and the next check still goes', async () => {
+  await withEnv(PRODUCTION, async () => {
+    const small = syntheticCheckRaster({ width: 600, height: 300 });
+    for (const [options, reason, detail] of [
+      [{ front: null }, 'checkalt_image_noncompliant', 'front_source_missing'],
+      [{ front: Buffer.from('not an image') }, 'checkalt_image_noncompliant', 'front_source_unreadable'],
+      [{ front: small }, 'checkalt_image_noncompliant', 'front_source_too_small'],
+      [{ rear: null }, 'provider_rear_image_missing', 'rear_missing'],
+    ]) {
+      const [bad, good] = [scenario(1), scenario(2)];
+      const store = createStore([bad, good]);
+      const badStorage = storageWithoutFront(bad, options);
+      const goodStorage = storageWithoutFront(good);
+      const of = (p) => (p.includes(bad.check.id) ? badStorage : goodStorage).deps;
+      const r = await run(store, 'production', { deps: {
+        downloadClaimFile: (p) => of(p).downloadClaimFile(p),
+        uploadClaimFile: (p, ...rest) => of(p).uploadClaimFile(p, ...rest),
+      } });
+      assert.deepEqual([r.checks[0].reason, r.checks[0].detail, r.checks[0].submitted], [reason, detail, false]);
+      assert.equal(r.checks[1].reason, 'submitted');
+      assert.deepEqual([store.processPosts, store.deposits.length], [1, 1]);
+    }
+  });
+});
+
+test('storage that fails (not a missing file): nothing is sent, and the error is named without its message', async () => {
+  await withEnv(PRODUCTION, async () => {
+    const denied = () => { throw Object.assign(new Error('secret-path denied'), { name: 'AccessDenied' }); };
+    for (const broken of ['downloadClaimFile', 'uploadClaimFile']) {
+      const s = scenario(1);
+      const store = createStore([s]);
+      const storage = storageWithoutFront(s);
+      const r = await run(store, 'production', { deps: { ...storage.deps, [broken]: async () => denied() } });
+      assert.deepEqual([r.checks[0].reason, r.checks[0].detail, r.stopped], ['submit_failed', 'accessdenied', 'submit_error']);
+      assert.deepEqual([store.fetches, store.deposits.length], [0, 0]);
+      assert.doesNotMatch(JSON.stringify(r), /secret-path/);
+    }
+  });
+});
+
+test('without the job, a missing front is not built: the Deposit button still relies on the browser\'s copy', async () => {
+  const s = scenario(1);
+  const storage = storageWithoutFront(s);
+  await assert.rejects(loadProductionDepositImages(s.check, {}, storage.deps), { name: 'NoSuchKey' });
+  assert.equal(storage.uploads.length, 0);
+});
+
+test('the company switch decides: no per-check code is needed or read; who turned it on acts; off, unreadable or a gone member deposits nothing (both modes)', async () => {
   for (const [mode, env] of MODES) {
     await withEnv(env, async () => {
       const one = scenario(1);
-      const two = scenario(2);
-      const refusedAt = async (store) => {
+      // No code, another check's code, or one for an older amount: the check goes at its current amount all the same.
+      for (const stepups of [[], [code(scenario(2))], [code(one, { amountCents: 100 })]]) {
+        const store = createStore([one], { stepups });
         const r = await run(store, mode);
-        assert.deepEqual([r.submitted, r.liveProviderCalled, r.submitPosted, store.fetches, attempts(store, mode).length], [0, false, false, 0, 0], mode);
-        return r.checks.map((c) => c.reason);
-      };
-      // No code at all.
-      assert.deepEqual(await refusedAt(createStore([one], { stepups: [] })), ['check_not_authorized'], mode);
-      // A code for another check does not cover this one.
-      assert.deepEqual(await refusedAt(createStore([one], { stepups: [code(two)] })), ['check_not_authorized'], mode);
-      // The Deposit button's own step-up, the opt-in's, or a row the server did not write: not an authorization.
-      for (const row of [code(one, { action: 'deposit.submit' }), code(one, { action: 'deposit.auto_optin' }), code(one, { source: 'browser' }), { ...code(one), succeeded: false }]) {
-        assert.deepEqual(await refusedAt(createStore([one], { stepups: [row] })), ['check_not_authorized'], mode);
+        assert.deepEqual([r.submitted, r.checks[0].reason, r.checks[0].acting_user_id, store.processPosts], [1, 'submitted', MEMBER, 1], mode);
+        assert.equal(store.log.some((q) => q.sql.includes('financial_stepup_log')), false, mode);
+        if (mode === 'production') assert.equal(store.deposits[0].amount_cents, 125050);
       }
-      // The amount changed after the code was entered.
-      assert.deepEqual(await refusedAt(createStore([one], { stepups: [code(one, { amountCents: 100 })] })), ['check_authorization_amount_changed'], mode);
-      assert.deepEqual(await refusedAt(createStore([scenario(1, { amount: '1250.51' })], { stepups: [code(one)] })), ['check_authorization_amount_changed'], mode);
-      // The opt-in is off although the code exists: the company is out and its checks are not even read.
-      const off = createStore([one], { optin: { [TENANT]: false } });
-      const offRun = await run(off, mode);
-      assert.deepEqual([offRun.evaluated, offRun.submitted, offRun.tenants, off.fetches], [0, 0, [{ tenant_id: TENANT, included: false, reason: 'not_opted_in' }], 0], mode);
-      assert.equal(off.log.some((q) => q.sql === CANDIDATES_SQL), false, mode);
-
-      // The code's user is no longer a member: the submit's own membership check refuses, before any provider call.
-      const gone = createStore([one], { members: {} });
+      // The member who turned the switch on acts, whoever else is a member or entered a code.
+      const both = createStore([one], { members: { [MEMBER]: [TENANT], [MEMBER_2]: [TENANT] }, optedBy: { [TENANT]: MEMBER_2 }, stepups: [code(one)] });
+      assert.deepEqual((await run(both, mode)).checks.map((c) => [c.reason, c.acting_user_id]), [['submitted', MEMBER_2]], mode);
+      // Off, or on with nobody readable behind it: the company is out and its checks are not even read.
+      for (const [options, reason] of [
+        [{ optin: { [TENANT]: false } }, 'not_opted_in'],
+        [{ optedBy: {} }, 'opt_in_not_authorized'],
+        [{ optedBy: { [TENANT]: 'not-a-user' } }, 'opt_in_not_authorized'],
+      ]) {
+        const off = createStore([one], { ...options, stepups: [code(one)] });
+        const r = await run(off, mode);
+        assert.deepEqual([r.evaluated, r.submitted, r.tenants, off.fetches], [0, 0, [{ tenant_id: TENANT, included: false, reason }], 0], mode);
+        assert.equal(off.log.some((q) => q.sql === CANDIDATES_SQL), false, mode);
+      }
+      // That member left the company: the submit's own membership check refuses, before any provider call.
+      const gone = createStore([one], { members: { [MEMBER_2]: [TENANT] } });
       const goneRun = await run(gone, mode);
       assert.deepEqual([goneRun.submitted, goneRun.checks[0].reason, goneRun.checks[0].acting_user_id, gone.fetches, attempts(gone, mode).length], [0, 'authorizer_not_member', MEMBER, 0, 0], mode);
       assert.match(goneRun.checks[0].detail, /^(tenant_membership_required|cross_tenant_denied|financial_unauthorized)$/, mode);
-      // ...and the run moves on: a refusal before the provider does not use up the one submit.
-      const mixed = createStore([one, two], { members: { [MEMBER_2]: [TENANT] }, stepups: [code(one), code(two, { user: MEMBER_2 })] });
-      const mixedRun = await run(mixed, mode);
-      assert.deepEqual(mixedRun.checks.map((c) => [c.reason, c.acting_user_id]), [['authorizer_not_member', MEMBER], ['submitted', MEMBER_2]], mode);
-      assert.equal(mixed.processPosts, 1, mode);
-
-      // Two members entered a code: the newest one's user acts, and its amount is the one that counts.
-      const both = createStore([one], { members: { [MEMBER]: [TENANT], [MEMBER_2]: [TENANT] }, stepups: [code(one, { at: '2026-12-10T00:00:00Z' }), code(one, { user: MEMBER_2, at: '2026-12-12T00:00:00Z' })] });
-      const bothRun = await run(both, mode);
-      assert.deepEqual([bothRun.checks[0].reason, bothRun.checks[0].acting_user_id], ['submitted', MEMBER_2], mode);
-      const stale = createStore([one], { stepups: [code(one, { at: '2026-12-10T00:00:00Z' }), code(one, { at: '2026-12-12T00:00:00Z', amountCents: 5 })] });
-      assert.deepEqual(await refusedAt(stale), ['check_authorization_amount_changed'], mode);
     });
   }
+});
+
+test('a check left to a person is never deposited by the job: branch deposit, not marked ready, or a manual deposit started (both modes)', async () => {
+  for (const [mode, env] of MODES) {
+    await withEnv(env, async () => {
+      for (const [patch, manual, reason] of [
+        // The review decision and the admin status change both leave a branch deposit check in the ready stage.
+        [{ status: 'branch_deposit_required' }, false, 'branch_deposit'],
+        [{ status: 'branch_deposit_required', deposit_recommendation: 'branch_deposit_recommended' }, false, 'branch_deposit'],
+        // Marking it deposited moves the status to approved first.
+        [{ deposit_recommendation: 'branch_deposit_recommended' }, false, 'branch_deposit'],
+        [{ status: 'endorsements_complete' }, false, 'check_not_ready'],
+        [{ status: 'needs_review' }, false, 'check_not_ready'],
+        [{ check_stage: 'review' }, false, 'check_not_ready'],
+        [{ check_stage: 'loss_draft' }, false, 'check_not_ready'],
+        [{}, true, 'manual_deposit_started'],
+      ]) {
+        const kept = scenario(1);
+        Object.assign(kept.check, patch);
+        const store = createStore([kept, scenario(2)], { manual: manual ? [kept.check.id] : [] });
+        const r = await run(store, mode);
+        // Everything is signed and the switch is on: only this rule holds it, and the next check still goes.
+        assert.deepEqual(r.checks.map((c) => [c.check_id, c.reason]), [[id('c', 1), reason], [id('c', 2), 'submitted']], `${mode} ${reason}`);
+        assert.equal(attempts(store, mode).length, 1, mode);
+      }
+      const ready = scenario(1);
+      ready.check.deposit_recommendation = 'ready_for_deposit';
+      assert.equal((await run(createStore([ready]), mode)).checks[0].reason, 'submitted', mode);
+    });
+  }
+  assert.match(AUTO_DEPOSIT_WAITING_SQL, /EXISTS \(SELECT 1 FROM public\.deposit_items di WHERE di\.check_id = c\.id\) AS manual_deposit/);
 });
 
 test('companies: not listed, not opted in, deposits turned off; a check that is not ready is skipped with the submit\'s reason (both modes)', async () => {
@@ -467,7 +614,7 @@ test('companies: not listed, not opted in, deposits turned off; a check that is 
         assert.deepEqual([c.evaluated, c.submitted, c.tenants, closed.fetches], [0, 0, [{ tenant_id: TENANT, included: false, reason }], 0], mode);
       }
       // Two listed, one opted in: only that one's checks are read.
-      const two = createStore([mine, theirs], { ...everyone, optin: { [TENANT]: false, [OTHER_TENANT]: true }, stepups: [code(mine), code(theirs)] });
+      const two = createStore([mine, theirs], { ...everyone, optin: { [TENANT]: false, [OTHER_TENANT]: true } });
       const t = await run(two, mode, { args: { tenantIds: [TENANT, OTHER_TENANT] } });
       assert.deepEqual(t.tenants.map((x) => [x.tenant_id, x.included, x.reason]), [[TENANT, false, 'not_opted_in'], [OTHER_TENANT, true, 'opted_in']], mode);
       assert.deepEqual(t.checks.map((c) => [c.check_id, c.reason]), [[id('c', 2), 'submitted']], mode);
@@ -475,7 +622,7 @@ test('companies: not listed, not opted in, deposits turned off; a check that is 
   }
 });
 
-test('between the selection and the submit: the opt-in or deposits are turned off, the code is superseded, the check stops being ready (both modes)', async () => {
+test('between the selection and the submit: the opt-in or deposits are turned off, someone else turns the switch on, a person takes the check over, the check stops being ready (both modes)', async () => {
   for (const [mode, env] of MODES) {
     await withEnv(env, async () => {
       // `change` runs when phase B opens its transaction (the first READ WRITE).
@@ -488,10 +635,11 @@ test('between the selection and the submit: the opt-in or deposits are turned of
       };
       assert.equal((await racing((s) => { s.optin[TENANT] = false; })).reason, 'not_opted_in', mode);
       assert.equal((await racing((s) => { s.depositsEnabled[TENANT] = false; })).reason, 'deposits_disabled', mode);
-      // The amount on the check changes: the code no longer matches inside the submit.
-      assert.equal((await racing((s) => { s.byId.get(id('c', 1)).check.amount = '99.00'; })).reason, 'check_authorization_amount_changed', mode);
-      // The code's rows disappear from view (for example another user's newer code is all that is left).
-      assert.equal((await racing((s) => { s.stepups = [code(s.scenarios[0], { user: MEMBER_2 })]; })).reason, 'check_not_authorized', mode);
+      // The switch was turned off and on again by someone else: this run stops, the next one acts as them.
+      assert.equal((await racing((s) => { s.optedBy[TENANT] = MEMBER_2; })).reason, 'opt_in_not_authorized', mode);
+      assert.equal((await racing((s) => { s.byId.get(id('c', 1)).check.status = 'branch_deposit_required'; })).reason, 'branch_deposit', mode);
+      assert.equal((await racing((s) => { s.manual.add(id('c', 1)); })).reason, 'manual_deposit_started', mode);
+      assert.equal((await racing((s) => { s.byId.get(id('c', 1)).check.status = 'needs_review'; })).reason, 'check_not_ready', mode);
       // An endorsement is no longer signed.
       const unsigned = scenario(1, { signed: false });
       const c = await racing((s) => { Object.assign(s.byId.get(id('c', 1)), { payees: unsigned.payees, endorsements: unsigned.endorsements }); });
@@ -636,7 +784,7 @@ test('the job is off by default; on, it needs one execution mode, the reviewed a
 
 test('no HTTP request can switch the job-only authority on: not the body, not deps, not the dispatch wrap', async () => {
   await withEnv(PRODUCTION, async () => {
-    // Everything the job would need is in place: opt-in on, a per-check code by a member. Only a button step-up is missing.
+    // Everything the job would need is in place: the opt-in on, turned on by this member. Only a button step-up is missing.
     const call = (store, extra) => handleProductionCheckAltSubmit({
       client: fakeClient(store), mapping: { application_user_id: MEMBER, email: '' }, claims: { sub: COGNITO_SUB, origin_jti: 'j1' },
       body: { check_intake_item_id: id('c', 1) }, spoof: {}, fetchImpl: fakeFetch(store), deps: submitDeps(), ...extra,
@@ -719,9 +867,8 @@ test('the sandbox job entry: the same authority as production, before anything i
       [{}, { body: { check_intake_item_id: id('c', 9) } }, 'Check not found'],
       [{ members: {} }, {}, 'financial_unauthorized'],
       [{ optin: {} }, {}, 'not_opted_in'],
-      [{ stepups: [] }, {}, 'check_not_authorized'],
-      [{ stepups: [code(scenario(1), { user: MEMBER_2 })] }, {}, 'check_not_authorized'],
-      [{ stepups: [code(scenario(1), { amountCents: 1 })] }, {}, 'check_authorization_amount_changed'],
+      [{ optedBy: {} }, {}, 'opt_in_not_authorized'],
+      [{ optedBy: { [TENANT]: MEMBER_2 }, stepups: [code(scenario(1))] }, {}, 'opt_in_not_authorized'],
     ]) {
       const store = createStore([scenario(1)], options);
       const r = await call(store, extra);
@@ -741,11 +888,14 @@ test('the sandbox job entry: the same authority as production, before anything i
   });
 });
 
-test('authority: the opt-in and the per-check code replace the step-up only for the job; the button still needs its own', async () => {
+test('authority: the company switch replaces the step-up only for the job; the button still needs its own', async () => {
   assert.equal(AUTO_DEPOSIT_CHECK_TOTP_ACTION, 'deposit.auto_authorize');
   assert.equal(STEPUP_ENDPOINT_ACTION, AUTO_DEPOSIT_CHECK_TOTP_ACTION);
-  // Not a button action: a per-check code never counts as the Deposit button's step-up, and the reverse.
+  assert.equal(AUTO_DEPOSIT_OPTIN_TOTP_ACTION, 'deposit.auto_optin');
+  assert.equal(OPTIN_ENDPOINT_ACTION, AUTO_DEPOSIT_OPTIN_TOTP_ACTION);
+  // Not a button action: neither the switch nor a former per-check code ever counts as the Deposit button's step-up, and the reverse.
   assert.equal(FINANCIAL_CHECKALT_STEPUP_ACTIONS.includes(AUTO_DEPOSIT_CHECK_TOTP_ACTION), false);
+  assert.equal(FINANCIAL_CHECKALT_STEPUP_ACTIONS.includes(AUTO_DEPOSIT_OPTIN_TOTP_ACTION), false);
   assert.deepEqual([...FINANCIAL_CHECKALT_STEPUP_ACTIONS], ['deposit.submit', 'deposit.approve']);
   await withEnv(PRODUCTION, async () => {
     const s = scenario(1);
@@ -753,27 +903,26 @@ test('authority: the opt-in and the per-check code replace the step-up only for 
     const authorize = (store, extra = {}) => authorizeCheckAltProduction({
       client: fakeClient(store), mapping: { application_user_id: MEMBER }, claims: { sub: COGNITO_SUB, origin_jti: 'j1' }, memberships, check: s.check, requireStepUp: true, ...extra,
     });
-    // The button: a per-check code and the opt-in do not help; its own fresh step-up does.
+    // The button: the opt-in does not help; its own fresh step-up does.
     assert.equal((await authorize(createStore([s]))).error, 'step_up_required');
     const withButtonCode = createStore([s], { stepups: [{ ...code(s, { action: 'deposit.submit' }), metadata: { ...code(s).metadata, login_session: `${COGNITO_SUB}:jti:j1` } }] });
     assert.equal((await authorize(withButtonCode)).ok, true);
-    // The job: the button's step-up does not help; the per-check code and the opt-in do.
-    assert.equal((await authorize(withButtonCode, { automation: AUTOMATION })).error, 'check_not_authorized');
+    // The job: the switch, turned on by the acting member, is the whole authority; a button step-up adds nothing.
+    assert.equal((await authorize(createStore([s], { optedBy: { [TENANT]: MEMBER_2 }, stepups: withButtonCode.stepups }), { automation: AUTOMATION })).error, 'opt_in_not_authorized');
     const ok = await authorize(createStore([s]), { automation: AUTOMATION });
-    assert.deepEqual([ok.ok, ok.totpRow.action_key, ok.totpRow.user_id, ok.amountCents], [true, AUTO_DEPOSIT_CHECK_TOTP_ACTION, MEMBER, 125050]);
+    assert.deepEqual([ok.ok, ok.totpRow.action_key, ok.totpRow.user_id, ok.totpRow.id, ok.amountCents], [true, 'deposit.auto_optin', MEMBER, id('e', 1), 125050]);
     assert.equal((await authorize(createStore([s], { optin: {} }), { automation: AUTOMATION })).error, 'not_opted_in');
     // Not a member: refused as for the button, and the log is not even read.
     const outsider = createStore([s], { members: {} });
     assert.equal((await authorize(outsider, { automation: AUTOMATION })).error, 'financial_unauthorized');
     assert.equal(outsider.log.some((q) => q.sql.includes('financial_stepup_log') || q.sql.includes('aws_tenant_auto_deposit_optin')), false);
     assert.equal((await authorize(createStore([s]), { automation: AUTOMATION, memberships: [] })).error, 'cross_tenant_denied');
-    // The lookup itself: this user's rows only, server-written, this action, this check.
+    // The lookup itself: this company's switch, on, with who turned it on and the step-up row behind it.
     const store = createStore([s]);
     await authorizeAutoDepositAutomation(fakeClient(store), { userId: MEMBER, check: s.check, amountCents: 125050 });
-    const q = store.log.find((x) => x.sql.includes('financial_stepup_log'));
-    assert.deepEqual(q.params, [TENANT, 'deposit.auto_authorize', s.check.id, MEMBER]);
-    for (const clause of [/action_key = \$2/, /succeeded IS TRUE/, /factor_type = 'totp'/, /\(metadata->>'source'\) = 'app_financial_totp'/, /\(metadata->>'check_id'\) = \$3/, /user_id = \$4::uuid/, /ORDER BY created_at DESC/]) assert.match(q.sql, clause);
-    assert.doesNotMatch(q.sql, /login_session|make_interval|interval/);
+    assert.deepEqual(store.log.find((x) => x.sql === AUTO_DEPOSIT_OPTIN_AUTHORITY_SQL).params, [TENANT]);
+    for (const clause of [/FROM public\.tenant_auto_deposit_optins o/, /o\.tenant_id = \$1::uuid/, /o\.enabled IS TRUE/, /o\.enabled_by IS NOT NULL/, /o\.stepup_log_id IS NOT NULL/]) assert.match(AUTO_DEPOSIT_OPTIN_AUTHORITY_SQL, clause);
+    assert.equal(store.log.some((x) => x.sql.includes('financial_stepup_log')), false);
     for (const bad of [{ userId: null, check: s.check, amountCents: 125050 }, { userId: MEMBER, check: {}, amountCents: 125050 }, { userId: MEMBER, check: s.check, amountCents: null }]) {
       assert.equal((await authorizeAutoDepositAutomation(fakeClient(createStore([s])), bad)).ok, false);
     }
@@ -791,7 +940,7 @@ test('the step-up endpoint records a per-check code with the check id and the se
   assert.deepEqual([recorded.ok, recorded.check_id, recorded.tenant_id, recorded.amount_cents], [true, s.check.id, TENANT, 125050]);
   const [row] = store.stepups;
   assert.deepEqual([row.user_id, row.tenant_id, row.action_key, row.metadata.check_id, row.metadata.amount_cents, row.metadata.source], [MEMBER, TENANT, 'deposit.auto_authorize', s.check.id, 125050, 'app_financial_totp']);
-  // That row is exactly what the job accepts.
+  // The review screen still records it; the job runs the same with or without it.
   await withEnv(PRODUCTION, async () => {
     const r = await run(store, 'production');
     assert.deepEqual([r.submitted, r.checks[0].acting_user_id], [1, MEMBER]);

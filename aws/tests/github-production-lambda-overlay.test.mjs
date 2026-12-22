@@ -13,6 +13,7 @@ import {
   approvalPhrase,
   loadPlan,
   localImports,
+  namedImports,
   optionalImportProblems,
   resolvePlannedMember,
   run,
@@ -33,17 +34,763 @@ const ENV = {
 };
 
 const API = path.join(ROOT, 'aws/functions/api');
+// Procore side panel API (2026-12-17, planning only, owner 2026-12-17 "start the API step for the side panel"): procore.mjs
+// REPLACEs the bytes the Procore connection API plan's ADD row accepted (334ac722, which the nineteenth production rebuild
+// put live), so that row becomes a REPLACE. No new member, no order or workflow change, no hold: SQL 200 is applied nowhere
+// and the panel actions answer 503 procore_panel_not_ready without it. Its own test is at the end. It is the newest layer:
+// procorePanelMain is a member's bytes before that plan (its live_sha256, else main's), procorePanelPre restates the plan
+// as it stood before it (the row back on the ADD row it replaced, and the notes without its sentence), and
+// procorePanelMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan moved on
+// from. negWalletMain, negWalletPre and negWalletMainStandsIn apply it first, so every older read-back goes through it.
+// ClaimTitan connection API (2026-12-19, planning only, owner 2026-12-19 "start the ClaimTitan API routes PR"): claimtitan.mjs
+// is a new ADD row (no hold: SQL 202 is applied in staging and production, and without it the route answers 503
+// claimtitan_not_ready), and app-services.mjs REPLACEs the bytes production runs (the wallet top-up robot bytes, which the
+// twentieth production rebuild put live; the row still named that planning manifest) with main's, which dispatch the new
+// Class A route claimtitan-connection. Its own test is at the end. It is the newest layer: claimTitanMain is a member's bytes
+// before that plan (its live_sha256 for the REPLACE, else main's), claimTitanPre restates the plan as it stood before it (the
+// ADD row and its order entry gone, the REPLACE row back on its previous manifest, accepting the bytes this plan starts from
+// and expecting that manifest's live bytes, and the notes without its sentence), and claimTitanMainStandsIn lets a replay of
+// an older plan accept main's bytes where it accepted the ones this plan moved on from. partnerSavedMain, partnerSavedPre and
+// partnerSavedMainStandsIn apply it first, so every older read-back goes through it.
+const CLAIMTITAN_REL = 'aws/tests/fixtures/production-claimtitan-connection-api-manifest-2026-12-19.json';
+const CLAIMTITAN = JSON.parse(fs.readFileSync(path.join(ROOT, CLAIMTITAN_REL), 'utf8'));
+const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning only)';
+// Production record (2026-12-20): the twenty-fourth production rebuild (rebuild apply run 50566338369, VERIFIED) put main's
+// accepted bytes live for the ClaimTitan rows; read-only overlay inspects 50567916920 (claimtitan.mjs) and 50567940688
+// (app-services.mjs) read them ALREADY_ACCEPTED. The app-services.mjs REPLACE row now expects the applied bytes and names the
+// applied record; the claimtitan.mjs ADD row keeps its planning row (expected_live null), as the sixteenth record's ADD rows
+// did. Its own test is at the end. It is the newest layer: rebuild24RecordPre restates the REPLACE row as planned (its
+// previous manifest, expecting that manifest's live bytes) and the notes without the record sentence; ctPrepPre applies it
+// first, so every older read-back goes through it.
+// Login-only MFA (2026-12-20, planning only, owner 2026-12-20 "Only login"): auth-financial-totp.mjs REPLACE from the bytes
+// production runs (the wallet top-up robot bytes, which the twentieth production rebuild put live; the row still named that
+// planning manifest), no SQL; its own test is at the end. It is the newest layer: loginOnlyMain is a member's bytes before
+// that plan (its live_sha256, else main's), loginOnlyPre restates the plan as it stood before it (the row back on its
+// previous manifest, accepting the bytes this plan starts from and expecting that manifest's live bytes, and the notes
+// without its sentence), and loginOnlyMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the
+// ones this plan moved on from. rebuild24RecordPre, ctPrepMain and ctPrepMainStandsIn apply it first, so every older
+// read-back goes through it.
+// ClaimTitan check-update notes API (2026-12-20, planning only, owner "Yes" to starting the Phase B note sender and switch):
+// claimtitan.mjs REPLACEs the bytes the twenty-fourth production rebuild put live (its ADD row, which kept its planning row,
+// becomes a REPLACE on the new manifest), no hold (SQL 204 is applied in staging and production); index.mjs (never overlaid)
+// and the new claimtitan-sync.mjs are not overlay members. Its own test is at the end. It is the newest layer: ctNotesMain is
+// a member's bytes before that plan (its live_sha256, else main's), ctNotesPre restates the plan as it stood before it (the
+// ADD planning row the record kept, and the notes without its sentence), and ctNotesMainStandsIn lets a replay of an older
+// plan accept main's bytes where it accepted the ones this plan moved on from. loginOnlyMain, loginOnlyPre and
+// loginOnlyMainStandsIn apply it first, so every older read-back goes through it. (Only the SQL 204 validator plan is newer.)
+// DB validator SQL 204 trigger (2026-12-20, planning only, owner "Yes" to the validator PR after the staging notes rebuild's
+// smoke answered 503): db-readonly-validate.mjs REPLACEs the SQL 195 validator bytes the sixteenth production rebuild recorded
+// live (its row named that applied record) with the named 201-set, held on SQL 204 until the plan's sql_prerequisites record
+// it. Its own test is at the end. It is the newest layer: validatorSql204Main is a member's bytes before that plan (its
+// live_sha256, else main's), validatorSql204Pre restates the plan as it stood before it (the applied row, held on SQL 195, and
+// the notes without its sentence), and validatorSql204MainStandsIn lets a replay of an older plan accept main's bytes where it
+// accepted the ones this plan moved on from. ctNotesMain, ctNotesPre and ctNotesMainStandsIn apply it first.
+// SQL 204 prerequisite record (2026-12-20, owner "Yea" to the record PR): sql_prerequisites records SQL 204 verified_live from
+// its production record (#2657), which releases the validator. It moves no member, order or note; like the SQL 195 record, it is
+// not read back, so the restated older plans carry the entry too (the tests that read a plan before it say so).
+// Production record (2026-12-21): the twenty-sixth production rebuild (rebuild apply run 50710323132, VERIFIED) put main's
+// accepted bytes live for the ClaimTitan notes and DB validator rows; read-only overlay inspects 50712658734 (claimtitan.mjs) and
+// 50712670680 (db-readonly-validate.mjs) read them ALREADY_ACCEPTED. Both REPLACE rows now expect the applied bytes and name the
+// applied record. Its own test is at the end. It is the newest layer: rebuild26RecordPre restates each row as planned (its
+// previous manifest, expecting that manifest's live bytes) and the notes without the record sentence; validatorSql204Pre applies
+// it first, so every older read-back goes through it.
+// Check Alt scheduled job time budget (2026-12-21, planning only, owner "Draft the fix"): checkalt-status-reconcile.mjs REPLACEs
+// the tenant FI key bytes the applied record says production runs, no SQL. Its own test is at the end. It is the newest
+// layer: scheduledBudgetMain is a member's bytes before that plan (its live_sha256, else main's), scheduledBudgetPre restates
+// the plan as it stood before it (the row back on the applied record, and the notes without its sentence), and
+// scheduledBudgetMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this plan moved on
+// from. rebuild26RecordPre, validatorSql204Main and validatorSql204MainStandsIn apply it first, so every older read-back goes
+// through it.
+// Production record (2026-12-21): guarded overlay run 50815385778 (VERIFIED) put the Check Alt scheduled time-budget bytes live;
+// the checkalt-status-reconcile.mjs REPLACE row now expects them and names the applied record. Its own test is at the end. It is
+// the newest layer: scheduledBudgetRecordPre restates the row as planned (its previous manifest, expecting that manifest's live
+// bytes) and the notes without the record sentence; scheduledBudgetPre applies it first, so every older read-back goes through it.
+// ClaimTitan claim refresh API (2026-12-21, planning only, owner "Start the slice 1 API PR"): claimtitan.mjs REPLACEs the bytes
+// the twenty-sixth production rebuild put live (the row named that applied record) with main's, which only export pickCtClaim
+// for the claimtitan-sync job's claim refresh; no SQL hold (SQL 205 is applied in staging and production). claimtitan-sync.mjs
+// (its own job manifest) and index.mjs are not overlay members. Its own test is at the end. It is the newest layer:
+// ctRefreshMain is a member's bytes before that plan (its live_sha256, else main's), ctRefreshPre restates the plan as it stood
+// before it (the row back on the applied record, and the notes without its sentence), and ctRefreshMainStandsIn lets a replay of
+// an older plan accept main's bytes where it accepted the ones this plan moved on from. scheduledBudgetRecordPre,
+// scheduledBudgetMain and scheduledBudgetMainStandsIn apply it first, so every older read-back goes through it.
+// Production record (2026-12-22): the twenty-seventh production rebuild (rebuild apply run 50942136088, VERIFIED) put main's
+// accepted bytes live for the ClaimTitan claim refresh row; read-only overlay inspect 50947761450 read claimtitan.mjs
+// ALREADY_ACCEPTED. The REPLACE row now expects the applied bytes and names the applied record. Its own test is at the end. It
+// is the newest layer: rebuild27RecordPre restates the row as planned (its previous manifest, expecting that manifest's live
+// bytes) and the notes without the record sentence; ctRefreshPre applies it first, so every older read-back goes through it.
+// App Store review sign-in (2026-12-22, planning only, owner option "A"): app-review-login.mjs is a new ADD row just before
+// login-mfa.mjs, the first member that imports it, and login-mfa.mjs REPLACEs the bytes production runs (a2bdeea9, which login
+// MFA overlay run 42283495148 put live and every full-package rebuild since kept; its ADD row still named that planning
+// manifest) with main's, which skip the authenticator gate for the one review account (off unless APP_REVIEW_LOGIN_EMAIL and
+// APP_REVIEW_LOGIN_SUB are both set). auth-cognito.mjs (the routes) is not an overlay member. Its own test is in app-review-login.test.mjs. It
+// is the newest layer: appReviewMain is a member's bytes before that plan (its live_sha256, else main's), appReviewPre
+// restates the plan as it stood before it (the ADD row and its order entry gone, the login-mfa.mjs row back on its planning
+// manifest's ADD row, and the notes without its sentence), and appReviewMainStandsIn lets a replay of an older plan accept
+// main's bytes where it accepted the ones this plan moved on from. rebuild27RecordPre, ctRefreshMain and
+// ctRefreshMainStandsIn apply it first, so every older read-back goes through it.
+// Auto-deposit front image (2026-12-22, planning only, owner "yes, build the fix and open a draft PR"): checkalt-submit.mjs
+// REPLACEs the bytes the sixteenth rebuild record says production runs, no SQL. Its manifest also moves checkalt-images.mjs and
+// auto-deposit.mjs, which are not overlay members (a full-package rebuild only). Its own test is at the end. It is the newest
+// layer: frontImageMain is a member's bytes before that plan (its live_sha256, else main's), frontImagePre restates the plan as
+// it stood before it (the row back on the applied record, the notes without its sentence), and frontImageMainStandsIn lets a
+// replay of an older plan accept main's bytes where it accepted the ones this plan moved on from. appReviewMain, appReviewPre
+// and appReviewMainStandsIn apply it first, so every older read-back goes through it.
+// Production record (2026-12-22): the twenty-eighth production rebuild (rebuild apply run 51119110093, VERIFIED) put main's
+// accepted bytes live for the App Store review sign-in and auto-deposit front image rows. The two REPLACE rows now expect the
+// applied bytes and name the applied record; the ADD row keeps its planning row. Its own test is at the end. It is the newest
+// layer: rebuild28RecordPre restates the rows as planned (their previous manifests, expecting those manifests' live bytes) and
+// the notes without the record sentence; frontImagePre applies it first, so every older read-back goes through it.
+// Auto-deposit company switch (2026-12-22, planning only, owner "yes, build it and open a draft PR"): checkalt-authz.mjs and
+// checkalt-submit.mjs REPLACE the live bytes, no SQL; auto-deposit.mjs, in the same manifest, is not an overlay member. Its own
+// test is at the end. It is the newest layer: companySwitchMain is a member's bytes before that plan, companySwitchPre restates
+// the plan as it stood before it, and companySwitchMainStandsIn lets a replay of an older plan accept main's bytes.
+// rebuild28RecordPre, frontImageMain and frontImageMainStandsIn apply it first, so every older read-back goes through it.
+// Production record (2026-12-22): the twenty-ninth production rebuild (rebuild apply run 51163188489, VERIFIED) put main's
+// accepted bytes live for the auto-deposit company switch rows; both REPLACE rows now expect the applied bytes and name the
+// applied record. Its own test is at the end. It is the newest layer: rebuild29RecordPre restates the rows as planned (their
+// previous manifest, expecting that manifest's live bytes) and the notes without the record sentence; companySwitchPre applies
+// it first, so every older read-back goes through it.
+const REBUILD29_APPLIED_REL = 'aws/tests/fixtures/production-twenty-ninth-rebuild-applied-manifest-2026-12-22.json';
+const REBUILD29_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD29_APPLIED_REL), 'utf8'));
+const REBUILD29_RECORD_NOTE = ' Production record (2026-12-22): the twenty-ninth production rebuild';
+const rebuild29RecordPre = (plan) => {
+  for (const [name, entry] of Object.entries(REBUILD29_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== REBUILD29_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(REBUILD29_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_REBUILD29_RECORD = rebuild29RecordPre(structuredClone(PLAN));
+const COMPANY_SWITCH_REL = 'aws/tests/fixtures/production-auto-deposit-company-switch-manifest-2026-12-22.json';
+const COMPANY_SWITCH = JSON.parse(fs.readFileSync(path.join(ROOT, COMPANY_SWITCH_REL), 'utf8'));
+const COMPANY_SWITCH_NOTE = ' Auto-deposit company switch (2026-12-22, planning only)';
+const companySwitchMain = (member) => COMPANY_SWITCH.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const companySwitchPre = (plan) => {
+  // (The twenty-ninth production rebuild record, which came later, is read back first.)
+  rebuild29RecordPre(plan);
+  for (const [name, entry] of Object.entries(COMPANY_SWITCH.members)) {
+    if (plan.members[name]?.manifest !== COMPANY_SWITCH_REL) continue;
+    const record = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(record.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(COMPANY_SWITCH_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_COMPANY_SWITCH = companySwitchPre(structuredClone(PLAN));
+/** A replay of a plan before the auto-deposit company switch plan: main's bytes stand in for the ones it moved on from. */
+const companySwitchMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(COMPANY_SWITCH.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+const REBUILD28_APPLIED_REL = 'aws/tests/fixtures/production-twenty-eighth-rebuild-applied-manifest-2026-12-22.json';
+const REBUILD28_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD28_APPLIED_REL), 'utf8'));
+const REBUILD28_RECORD_NOTE = ' Production record (2026-12-22): the twenty-eighth production rebuild';
+const rebuild28RecordPre = (plan) => {
+  // (The auto-deposit company switch plan, which came later, is read back first.)
+  companySwitchPre(plan);
+  for (const [name, entry] of Object.entries(REBUILD28_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== REBUILD28_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(REBUILD28_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_REBUILD28_RECORD = rebuild28RecordPre(structuredClone(PLAN));
+const FRONT_IMAGE_REL = 'aws/tests/fixtures/production-auto-deposit-front-image-manifest-2026-12-22.json';
+const FRONT_IMAGE = JSON.parse(fs.readFileSync(path.join(ROOT, FRONT_IMAGE_REL), 'utf8'));
+const FRONT_IMAGE_NOTE = ' Auto-deposit front image (2026-12-22, planning only)';
+const frontImageMain = (member) => FRONT_IMAGE.members[member]?.live_sha256 ?? companySwitchMain(member);
+const frontImagePre = (plan) => {
+  // (The twenty-eighth production rebuild record, which came later, is read back first.)
+  rebuild28RecordPre(plan);
+  for (const [name, entry] of Object.entries(FRONT_IMAGE.members)) {
+    if (plan.members[name]?.manifest !== FRONT_IMAGE_REL) continue;
+    const record = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(record.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(FRONT_IMAGE_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_FRONT_IMAGE = frontImagePre(structuredClone(PLAN));
+/** A replay of a plan before the auto-deposit front image plan: main's bytes stand in for the ones it moved on from. */
+const frontImageMainStandsIn = (plan0) => {
+  // (The auto-deposit company switch plan, which came later, stands in last: it starts from this plan's bytes.)
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(FRONT_IMAGE.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return companySwitchMainStandsIn(plan);
+};
+const APP_REVIEW_REL = 'aws/tests/fixtures/production-app-review-login-manifest-2026-12-22.json';
+const APP_REVIEW = JSON.parse(fs.readFileSync(path.join(ROOT, APP_REVIEW_REL), 'utf8'));
+const APP_REVIEW_NOTE = ' App Store review sign-in (2026-12-22, planning only';
+const APP_REVIEW_ADD = Object.keys(APP_REVIEW.members).find((m) => APP_REVIEW.members[m].operation === 'add');
+// (Main's bytes, read before the auto-deposit front image plan, which came later.)
+const appReviewMain = (member) => APP_REVIEW.members[member]?.live_sha256 ?? frontImageMain(member);
+const appReviewPre = (plan) => {
+  // (The auto-deposit front image plan, which came later, is read back first.)
+  frontImagePre(plan);
+  for (const [name, entry] of Object.entries(APP_REVIEW.members)) {
+    if (plan.members[name]?.manifest !== APP_REVIEW_REL) continue;
+    if (entry.operation === 'add') {
+      delete plan.members[name];
+      if (Array.isArray(plan.order)) plan.order = plan.order.filter((m) => m !== name);
+      continue;
+    }
+    // The row as its previous manifest states it (login-mfa.mjs: the ADD planning row, whose applied record is still pending).
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = {
+      ...plan.members[name], operation: previous.live_sha256 === null ? 'add' : 'replace', accepted_sha256: previous.accepted_sha256,
+      expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest,
+    };
+  }
+  const at = plan.notes.indexOf(APP_REVIEW_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_APP_REVIEW = appReviewPre(structuredClone(PLAN));
+/** The overlay workflow's member options as they stood before the App Store review sign-in plan (its ADD option gone). */
+const WORKFLOW_PRE_APP_REVIEW = WORKFLOW.replace(`          - ${APP_REVIEW_ADD}\n`, '');
+/** A replay of a plan before the App Store review sign-in plan: main's bytes stand in for the ones it moved on from. */
+const appReviewMainStandsIn = (plan0) => {
+  // (The auto-deposit front image plan, which came later, stands in first.)
+  const plan = frontImageMainStandsIn(plan0);
+  for (const [name, entry] of Object.entries(APP_REVIEW.members)) {
+    if (entry.operation !== 'replace') continue;
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+const REBUILD27_APPLIED_REL = 'aws/tests/fixtures/production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json';
+const REBUILD27_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD27_APPLIED_REL), 'utf8'));
+const REBUILD27_RECORD_NOTE = ' Production record (2026-12-22): the twenty-seventh production rebuild';
+const rebuild27RecordPre = (plan) => {
+  // (The App Store review sign-in plan, which came later, is read back first.)
+  appReviewPre(plan);
+  for (const [name, entry] of Object.entries(REBUILD27_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== REBUILD27_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(REBUILD27_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_REBUILD27_RECORD = rebuild27RecordPre(structuredClone(PLAN));
+const CT_REFRESH_REL = 'aws/tests/fixtures/production-claimtitan-refresh-manifest-2026-12-21.json';
+const CT_REFRESH = JSON.parse(fs.readFileSync(path.join(ROOT, CT_REFRESH_REL), 'utf8'));
+const CT_REFRESH_NOTE = ' ClaimTitan claim refresh API (2026-12-21, planning only)';
+// (Main's bytes, read before the App Store review sign-in plan, which came later.)
+const ctRefreshMain = (member) => CT_REFRESH.members[member]?.live_sha256 ?? appReviewMain(member);
+const ctRefreshPre = (plan) => {
+  // (The twenty-seventh production rebuild record, which came later, is read back first.)
+  rebuild27RecordPre(plan);
+  for (const [name, entry] of Object.entries(CT_REFRESH.members)) {
+    if (plan.members[name]?.manifest !== CT_REFRESH_REL) continue;
+    const record = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(record.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(CT_REFRESH_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_CT_REFRESH = ctRefreshPre(structuredClone(PLAN));
+/** A replay of a plan before the ClaimTitan refresh API plan: main's bytes stand in for the ones it moved on from. */
+const ctRefreshMainStandsIn = (plan1) => {
+  // (The App Store review sign-in plan, which came later, stands in first.)
+  const plan = appReviewMainStandsIn(plan1);
+  for (const [name, entry] of Object.entries(CT_REFRESH.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+const SCHEDULED_BUDGET_APPLIED_REL = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json';
+const SCHEDULED_BUDGET_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, SCHEDULED_BUDGET_APPLIED_REL), 'utf8'));
+const SCHEDULED_BUDGET_RECORD_NOTE = ' Production record (2026-12-21): Check Alt scheduled job time budget applied';
+const scheduledBudgetRecordPre = (plan) => {
+  // (The ClaimTitan refresh API plan, which came later, is read back first.)
+  ctRefreshPre(plan);
+  for (const [name, entry] of Object.entries(SCHEDULED_BUDGET_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== SCHEDULED_BUDGET_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(SCHEDULED_BUDGET_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_SCHEDULED_BUDGET_RECORD = scheduledBudgetRecordPre(structuredClone(PLAN));
+const SCHEDULED_BUDGET_REL = 'aws/tests/fixtures/production-checkalt-scheduled-time-budget-manifest-2026-12-21.json';
+const SCHEDULED_BUDGET = JSON.parse(fs.readFileSync(path.join(ROOT, SCHEDULED_BUDGET_REL), 'utf8'));
+const SCHEDULED_BUDGET_NOTE = ' Check Alt scheduled job time budget (2026-12-21, planning only)';
+// (Main's bytes, read before the ClaimTitan refresh API plan, which came later.)
+const scheduledBudgetMain = (member) => SCHEDULED_BUDGET.members[member]?.live_sha256 ?? ctRefreshMain(member);
+const scheduledBudgetPre = (plan) => {
+  // (The production record, which came later, is read back first.)
+  scheduledBudgetRecordPre(plan);
+  for (const [name, entry] of Object.entries(SCHEDULED_BUDGET.members)) {
+    if (plan.members[name]?.manifest !== SCHEDULED_BUDGET_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = {
+      ...plan.members[name], accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest,
+    };
+  }
+  const at = plan.notes.indexOf(SCHEDULED_BUDGET_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_SCHEDULED_BUDGET = scheduledBudgetPre(structuredClone(PLAN));
+/** A replay of a plan before the scheduled time-budget plan: main's bytes stand in for the tenant FI key ones it accepted. */
+const scheduledBudgetMainStandsIn = (plan1) => {
+  // (The ClaimTitan refresh API plan, which came later, stands in first.)
+  const plan = ctRefreshMainStandsIn(plan1);
+  for (const [name, entry] of Object.entries(SCHEDULED_BUDGET.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+const REBUILD26_APPLIED_REL = 'aws/tests/fixtures/production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json';
+const REBUILD26_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD26_APPLIED_REL), 'utf8'));
+const REBUILD26_RECORD_NOTE = ' Production record (2026-12-21): the twenty-sixth production rebuild';
+const rebuild26RecordPre = (plan) => {
+  // (The Check Alt scheduled time-budget plan, which came later, is read back first.)
+  scheduledBudgetPre(plan);
+  for (const [name, entry] of Object.entries(REBUILD26_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== REBUILD26_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(REBUILD26_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_REBUILD26_RECORD = rebuild26RecordPre(structuredClone(PLAN));
+const VALIDATOR_SQL204_REL = 'aws/tests/fixtures/production-db-validator-sql204-trigger-manifest-2026-12-20.json';
+const VALIDATOR_SQL204 = JSON.parse(fs.readFileSync(path.join(ROOT, VALIDATOR_SQL204_REL), 'utf8'));
+const VALIDATOR_SQL204_NOTE = ' DB validator SQL 204 trigger (2026-12-20, planning only)';
+// (Main's bytes, read before the Check Alt scheduled time-budget plan, which came later.)
+const validatorSql204Main = (member) => VALIDATOR_SQL204.members[member]?.live_sha256 ?? scheduledBudgetMain(member);
+const validatorSql204Pre = (plan) => {
+  // (The twenty-sixth production rebuild record, which came later, is read back first.)
+  rebuild26RecordPre(plan);
+  for (const [name, entry] of Object.entries(VALIDATOR_SQL204.members)) {
+    if (plan.members[name]?.manifest !== VALIDATOR_SQL204_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = {
+      operation: 'replace', accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256,
+      sql_before: 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql', manifest: entry.previous_manifest,
+    };
+  }
+  const at = plan.notes.indexOf(VALIDATOR_SQL204_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_VALIDATOR_SQL204 = validatorSql204Pre(structuredClone(PLAN));
+/** A replay of a plan before the SQL 204 validator plan: main's bytes stand in for the SQL 195 validator ones it accepted. */
+const validatorSql204MainStandsIn = (plan0) => {
+  // (The Check Alt scheduled time-budget plan, which came later, stands in first.)
+  const plan = scheduledBudgetMainStandsIn(plan0);
+  for (const [name, entry] of Object.entries(VALIDATOR_SQL204.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+const CT_NOTES_REL = 'aws/tests/fixtures/production-claimtitan-notes-manifest-2026-12-20.json';
+const CT_NOTES = JSON.parse(fs.readFileSync(path.join(ROOT, CT_NOTES_REL), 'utf8'));
+const CT_NOTES_NOTE = ' ClaimTitan check-update notes API (owner 2026-12-20, planning only)';
+// (Main's bytes, read before the SQL 204 validator plan, which came later.)
+const ctNotesMain = (member) => CT_NOTES.members[member]?.live_sha256 ?? validatorSql204Main(member);
+const ctNotesPre = (plan) => {
+  // (The SQL 204 validator plan, which came later, is read back first.)
+  validatorSql204Pre(plan);
+  for (const [name, entry] of Object.entries(CT_NOTES.members)) {
+    if (plan.members[name]?.manifest !== CT_NOTES_REL) continue;
+    const record = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(record.accepted_sha256, entry.live_sha256, name);
+    assert.equal(record.operation, 'add', name);
+    plan.members[name] = { ...plan.members[name], operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, manifest: record.previous_manifest };
+  }
+  const at = plan.notes.indexOf(CT_NOTES_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_CT_NOTES = ctNotesPre(structuredClone(PLAN));
+/** A replay of a plan before the ClaimTitan notes API plan: main's bytes stand in for the ones it moved on from. */
+const ctNotesMainStandsIn = (plan1) => {
+  // (The SQL 204 validator plan, which came later, stands in first.)
+  const plan = validatorSql204MainStandsIn(plan1);
+  for (const [name, entry] of Object.entries(CT_NOTES.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+const LOGIN_ONLY_REL = 'aws/tests/fixtures/production-login-only-mfa-manifest-2026-12-20.json';
+const LOGIN_ONLY = JSON.parse(fs.readFileSync(path.join(ROOT, LOGIN_ONLY_REL), 'utf8'));
+const LOGIN_ONLY_NOTE = ' Login-only MFA (owner 2026-12-20, planning only)';
+// (Main's bytes, read before the ClaimTitan notes API plan, which came later.)
+const loginOnlyMain = (member) => LOGIN_ONLY.members[member]?.live_sha256 ?? ctNotesMain(member);
+const loginOnlyPre = (plan) => {
+  // (The ClaimTitan notes API plan, which came later, is read back first.)
+  ctNotesPre(plan);
+  for (const [name, entry] of Object.entries(LOGIN_ONLY.members)) {
+    if (plan.members[name]?.manifest !== LOGIN_ONLY_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(LOGIN_ONLY_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_LOGIN_ONLY = loginOnlyPre(structuredClone(PLAN));
+/** A replay of a plan before the login-only MFA plan: main's bytes stand in for the ones it moved on from. */
+const loginOnlyMainStandsIn = (plan1) => {
+  // (The ClaimTitan notes API plan, which came later, stands in first.)
+  const plan = ctNotesMainStandsIn(plan1);
+  for (const [name, entry] of Object.entries(LOGIN_ONLY.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+const REBUILD24_APPLIED_REL = 'aws/tests/fixtures/production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json';
+const REBUILD24_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD24_APPLIED_REL), 'utf8'));
+const REBUILD24_RECORD_NOTE = ' Production record (2026-12-20): the twenty-fourth production rebuild';
+const rebuild24RecordPre = (plan) => {
+  // (The login-only MFA plan, which came later, is read back first.)
+  loginOnlyPre(plan);
+  for (const [name, entry] of Object.entries(REBUILD24_APPLIED.members)) {
+    if (plan.members[name]?.manifest !== REBUILD24_APPLIED_REL) continue;
+    const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(REBUILD24_RECORD_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_REBUILD24_RECORD = rebuild24RecordPre(structuredClone(PLAN));
+// ClaimTitan production-prep fix (2026-12-20, planning only, owner "Yes" to opening the fix PR): the claimtitan.mjs ADD moves
+// on from the ClaimTitan connection API plan's accepted bytes to main's, which read CHECKSOPS_ENV production-prep (the
+// production API's) as production. The row stays an ADD on the new manifest. Its own test is at the end. It is the newest
+// layer: ctPrepMain is a member's bytes before that fix (the bytes the ClaimTitan plan accepted, else main's), ctPrepPre
+// restates the plan as it stood before it (the row back on the ClaimTitan manifest and its bytes, the notes without its
+// sentence), and ctPrepMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the earlier ones.
+// (The twenty-fourth production rebuild record, 2026-12-20, is the newest layer now: ctPrepPre applies rebuild24RecordPre first.)
+// claimTitanMain, claimTitanPre and claimTitanMainStandsIn apply it first, so every older read-back goes through it.
+const CT_PREP_REL = 'aws/tests/fixtures/production-claimtitan-production-prep-manifest-2026-12-20.json';
+const CT_PREP = JSON.parse(fs.readFileSync(path.join(ROOT, CT_PREP_REL), 'utf8'));
+const CT_PREP_NOTE = ' ClaimTitan production-prep fix (owner 2026-12-20, planning only)';
+// (Main's bytes, read before the login-only MFA plan, 2026-12-20, which moved auth-financial-totp.mjs on.)
+const ctPrepMain = (member) => CT_PREP.members[member]?.previous_accepted_sha256 ?? loginOnlyMain(member);
+const ctPrepPre = (plan) => {
+  // (The twenty-fourth production rebuild record, which came later, is read back first.)
+  rebuild24RecordPre(plan);
+  for (const [name, entry] of Object.entries(CT_PREP.members)) {
+    if (plan.members[name]?.manifest !== CT_PREP_REL) continue;
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name].accepted_sha256, entry.previous_accepted_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.previous_accepted_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(CT_PREP_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const ctPrepMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(CT_PREP.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.previous_accepted_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  // (And main's bytes for the ones the login-only MFA plan, 2026-12-20, moved on from.)
+  return loginOnlyMainStandsIn(plan);
+};
+const claimTitanMain = (member) => {
+  const entry = CLAIMTITAN.members[member];
+  if (entry?.operation === 'replace') return entry.live_sha256;
+  // (Main's bytes, read before the ClaimTitan production-prep fix, which came later.)
+  return ctPrepMain(member);
+};
+const claimTitanPre = (plan0) => {
+  // (The ClaimTitan production-prep fix, which came later, is read back first.)
+  const plan = ctPrepPre(plan0);
+  for (const [name, entry] of Object.entries(CLAIMTITAN.members)) {
+    if (plan.members[name]?.manifest !== CLAIMTITAN_REL) continue;
+    if (entry.operation === 'add') {
+      delete plan.members[name];
+      if (Array.isArray(plan.order)) plan.order = plan.order.filter((m) => m !== name);
+      continue;
+    }
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(CLAIMTITAN_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_CLAIMTITAN = claimTitanPre(structuredClone(PLAN));
+const CLAIMTITAN_ADD = Object.keys(CLAIMTITAN.members).find((m) => CLAIMTITAN.members[m].operation === 'add');
+/** The overlay workflow's member options as they stood before the ClaimTitan connection API plan (its ADD option gone). */
+// (Read before the App Store review sign-in plan, 2026-12-22, planning only, whose ADD sits before login-mfa.mjs.)
+const WORKFLOW_PRE_CLAIMTITAN = WORKFLOW_PRE_APP_REVIEW.replace(`          - ${CLAIMTITAN_ADD}\n`, '');
+/** A replay of a plan before the ClaimTitan connection API plan: main's bytes stand in for the ones it moved on from. */
+const claimTitanMainStandsIn = (plan1) => {
+  // (The ClaimTitan production-prep fix, which came later, stands in first.)
+  const plan = ctPrepMainStandsIn(plan1);
+  for (const [name, entry] of Object.entries(CLAIMTITAN.members)) {
+    if (entry.operation !== 'replace') continue;
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
+// Partner paid on its saved Moov account (2026-12-19, planning only, owner 2026-12-19 "Create the fix"):
+// providers/production/moov-send.mjs REPLACE from the bytes production runs (the wallet-aware payout speeds bytes, which the
+// nineteenth production rebuild put live; the row still named that planning manifest). SQL 203 is not a hold (without it the
+// partner stays unpayable as before); the SQL 165 hold is kept. Its own test is at the end. It was the newest layer:
+// partnerSavedMain is a member's bytes before that plan (its live_sha256, else main's), partnerSavedPre restates the plan as it
+// stood before it (the row back on its previous manifest, accepting the bytes this plan starts from and expecting that
+// manifest's live bytes, and the notes without its sentence), and partnerSavedMainStandsIn lets a replay of an older plan
+// accept main's bytes where it accepted the ones this plan moved on from. procorePanelMain, procorePanelPre and
+// procorePanelMainStandsIn apply it first, so every older read-back goes through it.
+// (It was the newest layer until the ClaimTitan connection API plan, which it reads back first, through it.)
+const PARTNER_SAVED_REL = 'aws/tests/fixtures/production-partner-saved-account-manifest-2026-12-19.json';
+const PARTNER_SAVED = JSON.parse(fs.readFileSync(path.join(ROOT, PARTNER_SAVED_REL), 'utf8'));
+// (Main's bytes, read before the ClaimTitan connection API plan, 2026-12-19, which moved app-services.mjs on.)
+const partnerSavedMain = (member) => PARTNER_SAVED.members[member]?.live_sha256 ?? claimTitanMain(member);
+const PARTNER_SAVED_NOTE = ' Partner paid on its saved Moov account (owner 2026-12-19, planning only)';
+const partnerSavedPre = (plan) => {
+  // (The ClaimTitan connection API plan, which came later, is read back first.)
+  claimTitanPre(plan);
+  for (const [name, entry] of Object.entries(PARTNER_SAVED.members)) {
+    if (plan.members[name]?.manifest !== PARTNER_SAVED_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(PARTNER_SAVED_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_PARTNER_SAVED = partnerSavedPre(structuredClone(PLAN));
+/** A replay of a plan before the partner saved account plan: main's bytes stand in for the ones it moved on from. */
+const partnerSavedMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(PARTNER_SAVED.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  // (And main's bytes for the ones the ClaimTitan connection API plan, 2026-12-19, moved on from.)
+  return claimTitanMainStandsIn(plan);
+};
+const PROCORE_PANEL_REL = 'aws/tests/fixtures/production-procore-panel-api-manifest-2026-12-17.json';
+const PROCORE_PANEL = JSON.parse(fs.readFileSync(path.join(ROOT, PROCORE_PANEL_REL), 'utf8'));
+const PROCORE_PANEL_NOTE = ' Procore side panel API (owner 2026-12-17, planning only)';
+const procorePanelMain = (member) => {
+  const entry = PROCORE_PANEL.members[member];
+  if (entry?.operation === 'replace') return entry.live_sha256;
+  // (Main's bytes, read before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on.)
+  return partnerSavedMain(member);
+};
+const procorePanelPre = (plan) => {
+  // (The partner saved account plan, which came later, is read back first.)
+  partnerSavedPre(plan);
+  for (const [name, entry] of Object.entries(PROCORE_PANEL.members)) {
+    if (plan.members[name]?.manifest !== PROCORE_PANEL_REL) continue;
+    // The row it replaced: the Procore connection API plan's ADD row, accepting those bytes and expecting none live.
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.operation, 'add', name);
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(PROCORE_PANEL_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_PROCORE_PANEL = procorePanelPre(structuredClone(PLAN));
+/** A replay of a plan before the Procore side panel API plan: main's bytes stand in for the ones it moved on from. */
+const procorePanelMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(PROCORE_PANEL.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  // (And main's bytes for the ones the partner saved account plan, 2026-12-19, moved on from.)
+  return partnerSavedMainStandsIn(plan);
+};
+// Negative Moov wallet balance (2026-12-18, planning only, owner 2026-12-18 "Yes build the fix"): providers/parity/moov-wallet.mjs
+// REPLACE from the bytes production runs (the first production rebuild put them live; the row still named the planning
+// manifest those bytes came from), no SQL; its own test is at the end. It is the newest layer: negWalletMain is a member's
+// bytes before that plan (its live_sha256, else main's), negWalletPre restates the plan as it stood before it (the row back on
+// its previous manifest, accepting the bytes this plan starts from and expecting that manifest's live bytes, and the notes
+// without its sentence), and negWalletMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the
+// ones this plan moved on from. It was the newest layer until the Procore side panel API plan (read back first, through it).
+// payToAlwaysMain, payToAlwaysPre and payToAlwaysMainStandsIn apply it first, so every older read-back goes through it.
+const NEG_WALLET_REL = 'aws/tests/fixtures/production-negative-wallet-balance-manifest-2026-12-18.json';
+const NEG_WALLET = JSON.parse(fs.readFileSync(path.join(ROOT, NEG_WALLET_REL), 'utf8'));
+// (Main's bytes, read before the Procore side panel API plan, 2026-12-17, which moved procore.mjs on.)
+const negWalletMain = (member) => NEG_WALLET.members[member]?.live_sha256 ?? procorePanelMain(member);
+const NEG_WALLET_NOTE = ' Negative Moov wallet balance (2026-12-18, planning only)';
+const negWalletPre = (plan) => {
+  // (The Procore side panel API plan, which came later, is read back first.)
+  procorePanelPre(plan);
+  for (const [name, entry] of Object.entries(NEG_WALLET.members)) {
+    if (plan.members[name]?.manifest !== NEG_WALLET_REL) continue;
+    const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(previous.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: previous.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(NEG_WALLET_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_NEG_WALLET = negWalletPre(structuredClone(PLAN));
+/** A replay of a plan before the negative wallet balance plan: main's bytes stand in for the ones it moved on from. */
+const negWalletMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(NEG_WALLET.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  // (And main's bytes for the one the Procore side panel API plan, 2026-12-17, moved on from.)
+  return procorePanelMainStandsIn(plan);
+};
+// Endorsement pay to the order always on (2026-12-18, planning only, owner 2026-12-18 "Pay to the order should be on every
+// automated check" and "Remove the button"): endorsement-composite.mjs REPLACEs the bytes the seventeenth production rebuild put
+// live (its applied record's). No SQL, no new import, no new member. Its own test is at the end. Its read-backs:
+// payToAlwaysMain is a member's bytes before that plan (its live_sha256, else main's), payToAlwaysPre restates the plan as it
+// stood before it (the REPLACE row back on its applied record, accepting and expecting those bytes, and the notes without its
+// sentence), and payToAlwaysMainStandsIn lets a replay of an older plan accept main's bytes where it accepted the ones this
+// plan moved on from. It was the newest layer until the Procore side panel API plan (read back first, through it).
+// firstEmailsMain, firstEmailsPre and firstEmailsMainStandsIn apply it first, so every older read-back
+// goes through it.
+const PAY_TO_ALWAYS_REL = 'aws/tests/fixtures/production-endorsement-pay-to-order-always-manifest-2026-12-18.json';
+const PAY_TO_ALWAYS = JSON.parse(fs.readFileSync(path.join(ROOT, PAY_TO_ALWAYS_REL), 'utf8'));
+const PAY_TO_ALWAYS_NOTE = ' Endorsement pay to the order always on (owner 2026-12-18, planning only)';
+// (Main's bytes, read before the negative wallet balance plan, 2026-12-18, which moved moov-wallet.mjs on.)
+const payToAlwaysMain = (member) => PAY_TO_ALWAYS.members[member]?.live_sha256 ?? negWalletMain(member);
+const payToAlwaysPre = (plan) => {
+  // (The negative wallet balance plan, which came later, is read back first.)
+  negWalletPre(plan);
+  for (const [name, entry] of Object.entries(PAY_TO_ALWAYS.members)) {
+    if (plan.members[name]?.manifest !== PAY_TO_ALWAYS_REL) continue;
+    // The row as its applied record states it: those bytes accepted and expected live.
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+    assert.equal(applied.live_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(PAY_TO_ALWAYS_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_PAY_TO_ALWAYS = payToAlwaysPre(structuredClone(PLAN));
+/** A replay of a plan before the pay to the order always plan: main's bytes stand in for the ones it moved on from. */
+const payToAlwaysMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(PAY_TO_ALWAYS.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  // (And main's bytes for the ones the negative wallet balance plan, 2026-12-18, moved on from.)
+  return negWalletMainStandsIn(plan);
+};
+// First endorsement emails API (2026-12-18, planning only, owner 2026-12-18 "server side"): first-endorsement-emails.mjs is a
+// new ADD row just before workflow.mjs, the first member that imports it; it imports only names the live check-endorsement.mjs
+// (by a destructured dynamic import() on the send path) and data.mjs already export (like login-mfa.mjs, whose imports sit
+// later in the order and are live members). workflow.mjs
+// and workflow-rpc.mjs REPLACE the bytes their applied records put live, holds kept. No SQL. Its own test is at the end. It is
+// the newest layer: firstEmailsMain is a member's bytes before that plan (its live_sha256, else main's), firstEmailsPre
+// restates the plan as it stood before it (the ADD row and its order entry gone, each REPLACE row back on its applied record,
+// accepting and expecting those bytes, and the notes without its sentence), and firstEmailsMainStandsIn lets a replay of an
+// older plan accept main's bytes where it accepted the ones this plan moved on from. It was the newest layer until the
+// Procore side panel API plan (read back first, through it). walletTopupPre applies firstEmailsPre first, so every older
+// read-back goes through it.
+const FIRST_EMAILS_REL = 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json';
+const FIRST_EMAILS = JSON.parse(fs.readFileSync(path.join(ROOT, FIRST_EMAILS_REL), 'utf8'));
+const FIRST_EMAILS_NOTE = ' First endorsement emails API (owner 2026-12-18, planning only)';
+const firstEmailsMain = (member) => {
+  const entry = FIRST_EMAILS.members[member];
+  if (entry?.operation === 'replace') return entry.live_sha256;
+  // (Main's bytes, read before the pay to the order always plan, 2026-12-18, which moved endorsement-composite.mjs on.)
+  return payToAlwaysMain(member);
+};
+const firstEmailsPre = (plan) => {
+  // (The pay to the order always plan, which came later, is read back first.)
+  payToAlwaysPre(plan);
+  for (const [name, entry] of Object.entries(FIRST_EMAILS.members)) {
+    if (plan.members[name]?.manifest !== FIRST_EMAILS_REL) continue;
+    if (entry.operation === 'add') {
+      delete plan.members[name];
+      if (Array.isArray(plan.order)) plan.order = plan.order.filter((m) => m !== name);
+      continue;
+    }
+    // The row as its applied record states it: those bytes accepted and expected live.
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(applied.accepted_sha256, entry.live_sha256, name);
+    assert.equal(applied.live_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(FIRST_EMAILS_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_FIRST_EMAILS = firstEmailsPre(structuredClone(PLAN));
+const FIRST_EMAILS_ADD = Object.keys(FIRST_EMAILS.members).find((m) => FIRST_EMAILS.members[m].operation === 'add');
+/** The overlay workflow's member options as they stood before the first endorsement emails API plan (its ADD option gone). */
+// (Read before the ClaimTitan connection API plan, 2026-12-19, planning only, whose ADD sits just before the router.)
+const WORKFLOW_PRE_FIRST_EMAILS = WORKFLOW_PRE_CLAIMTITAN.replace(`          - ${FIRST_EMAILS_ADD}\n`, '');
+/** A replay of a plan before the first endorsement emails API plan: main's bytes stand in for the ones it moved on from. */
+const firstEmailsMainStandsIn = (plan0) => {
+  // (The pay to the order always plan, which came later, stands in too.)
+  const plan = payToAlwaysMainStandsIn(plan0);
+  for (const [name, entry] of Object.entries(FIRST_EMAILS.members)) {
+    if (entry.operation !== 'replace') continue;
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  // (And main's bytes for the one the Procore side panel API plan, 2026-12-17, moved on from.)
+  return procorePanelMainStandsIn(plan);
+};
 // Wallet top-up robot (2026-12-17, planning only, owner 2026-12-17 "Build Part 2"): wallet-topup-settings.mjs is a new ADD
 // row; app-services.mjs REPLACEs the same live bytes the Procore connection API plan's row expected (the sixteenth
 // production rebuild's), superseding that plan's bytes, which were never applied; auth-financial-totp.mjs REPLACEs the
 // bytes its row accepted (the sixteenth production rebuild's applied record); providers/production/moov-wallet-fund.mjs
 // REPLACEs the bytes its 2026-10-13 ADD row accepted, so that row becomes a REPLACE. No hold: SQL 199 is applied nowhere
-// and no member needs it at load time. Its own test is at the end. It is the newest layer: walletTopupMain is a member's
+// and no member needs it at load time. Its own test is at the end. walletTopupMain is a member's
 // bytes before that plan (the superseded plan's accepted bytes, else its live_sha256, else main's), walletTopupPre restates
 // the plan as it stood before it (the ADD row and its order entry gone, each REPLACE row back on the row it replaced, and
 // the notes without its sentence), and walletTopupMainStandsIn lets a replay of an older plan accept main's bytes where it
-// accepted the ones this plan moved on from. procorePre applies walletTopupPre first, so every older read-back goes
-// through it.
+// accepted the ones this plan moved on from. It was the newest layer until the Procore side panel API plan (read back
+// first, through it). procorePre applies walletTopupPre first, so every older read-back goes through it.
 const WALLET_TOPUP_REL = 'aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json';
 const WALLET_TOPUP = JSON.parse(fs.readFileSync(path.join(ROOT, WALLET_TOPUP_REL), 'utf8'));
 const WALLET_TOPUP_NOTE = ' Wallet top-up robot (owner 2026-12-17, planning only)';
@@ -54,7 +801,8 @@ const walletTopupSuperseded = (member) => {
 const walletTopupMain = (member) => {
   const entry = WALLET_TOPUP.members[member];
   if (entry?.operation === 'replace') return walletTopupSuperseded(member)?.accepted_sha256 ?? entry.live_sha256;
-  return sha(`aws/functions/api/${member}`);
+  // (Main's bytes, read before the first endorsement emails API plan, 2026-12-18, which moved two members on.)
+  return firstEmailsMain(member);
 };
 /** The row a wallet top-up REPLACE row replaced: the superseded plan's row, else the row its previous manifest records. */
 const walletTopupRowBefore = (name, row) => {
@@ -75,6 +823,8 @@ const walletTopupRowBefore = (name, row) => {
   return { ...row, accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest };
 };
 const walletTopupPre = (plan) => {
+  // (The first endorsement emails API plan, which came later, is read back first.)
+  firstEmailsPre(plan);
   for (const [name, entry] of Object.entries(WALLET_TOPUP.members)) {
     if (plan.members[name]?.manifest !== WALLET_TOPUP_REL) continue;
     if (entry.operation === 'add') {
@@ -91,7 +841,8 @@ const walletTopupPre = (plan) => {
 const PLAN_PRE_WALLET_TOPUP = walletTopupPre(structuredClone(PLAN));
 const WALLET_TOPUP_ADD = Object.keys(WALLET_TOPUP.members).find((m) => WALLET_TOPUP.members[m].operation === 'add');
 /** The overlay workflow's member options as they stood before the wallet top-up robot plan (its ADD option gone). */
-const WORKFLOW_PRE_WALLET_TOPUP = WORKFLOW.replace(`          - ${WALLET_TOPUP_ADD}\n`, '');
+// (Read before the first endorsement emails API plan, 2026-12-18, planning only, whose ADD sits before workflow.mjs.)
+const WORKFLOW_PRE_WALLET_TOPUP = WORKFLOW_PRE_FIRST_EMAILS.replace(`          - ${WALLET_TOPUP_ADD}\n`, '');
 /** A replay of a plan before the wallet top-up robot plan: main's bytes stand in for the ones it moved on from. */
 const walletTopupMainStandsIn = (plan0) => {
   const plan = structuredClone(plan0);
@@ -100,7 +851,8 @@ const walletTopupMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === walletTopupMain(name)) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the first endorsement emails API plan, 2026-12-18, moved on from.)
+  return firstEmailsMainStandsIn(plan);
 };
 // Procore connection API (2026-12-17, planning only, owner 2026-12-17): procore.mjs is a new ADD row, and app-services.mjs
 // REPLACEs the bytes the sixteenth production rebuild put live (its applied record's) with main's, which dispatch the new
@@ -529,7 +1281,8 @@ const validatorSql195MainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the SQL 195 validator ones, which the SQL 204 validator plan, 2026-12-20, moved on from.)
+  return validatorSql204MainStandsIn(plan);
 };
 // Automatic check deposits opt-in API (2026-12-15, planning only, owner 2026-12-15): ADD auto-deposit-optin.mjs (no hold: it
 // answers 503 where SQL 195 is not applied), then app-services.mjs REPLACE from the bytes its 2026-12-09 applied record put
@@ -595,7 +1348,8 @@ const SECOND_LOSS_DRAFT_NOTE = ' Second loss draft API (SQL 186, owner 2026-12-0
 // ones. secondLossDraftRecordPre applies cashJobDeletePre first, so every older read-back goes through it.
 const CASH_JOB_DELETE_REL = 'aws/tests/fixtures/production-cash-job-delete-api-manifest-2026-12-08.json';
 const CASH_JOB_DELETE = JSON.parse(fs.readFileSync(path.join(ROOT, CASH_JOB_DELETE_REL), 'utf8'));
-const cashJobDeleteMain = (member) => CASH_JOB_DELETE.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, else read before the first endorsement emails API plan, 2026-12-18, which moved workflow.mjs on.)
+const cashJobDeleteMain = (member) => CASH_JOB_DELETE.members[member]?.live_sha256 ?? firstEmailsMain(member);
 const CASH_JOB_DELETE_NOTE = ' Cash job delete API (SQL 184, owner 2026-12-06';
 // Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow-rpc.mjs REPLACE from the second loss draft API
 // applied bytes (production run 47979777499); no hold moves; its own test is at the end. It is the newest layer:
@@ -605,7 +1359,8 @@ const CASH_JOB_DELETE_NOTE = ' Cash job delete API (SQL 184, owner 2026-12-06';
 // it accepted the applied ones. partnerApiPre applies lossDraftAddDocumentPre first, so every older read-back goes through it.
 const LOSS_DRAFT_ADD_DOCUMENT_REL = 'aws/tests/fixtures/production-loss-draft-add-document-api-manifest-2026-12-08.json';
 const LOSS_DRAFT_ADD_DOCUMENT = JSON.parse(fs.readFileSync(path.join(ROOT, LOSS_DRAFT_ADD_DOCUMENT_REL), 'utf8'));
-const lossDraftAddDocumentMain = (member) => LOSS_DRAFT_ADD_DOCUMENT.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, else read before the first endorsement emails API plan, 2026-12-18, which moved workflow-rpc.mjs on.)
+const lossDraftAddDocumentMain = (member) => LOSS_DRAFT_ADD_DOCUMENT.members[member]?.live_sha256 ?? firstEmailsMain(member);
 const LOSS_DRAFT_ADD_DOCUMENT_NOTE = ' Loss draft Add document API (SQL 188, owner 2026-12-08';
 // ChecksOps template generator insert fix (2026-12-09, planning only): documents.mjs REPLACE from the bytes the read-only
 // production inspect run 48200971707 read live (7cc8dd90, the 2026-10-17 release lock-pin row's accepted bytes, put live by the
@@ -1153,7 +1908,8 @@ const lossDraftAddDocumentMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the first endorsement emails API plan, 2026-12-18, moved workflow-rpc.mjs on from.)
+  return firstEmailsMainStandsIn(plan);
 };
 // Partner API routes (2026-12-08, SQL 187, planning only): ADD partner-api.mjs (held on SQL 187), then REPLACE app-services.mjs
 // from the app push registration applied bytes (production run 44748599628); its own test is at the end. It is the newest
@@ -1238,7 +1994,8 @@ const cashJobDeleteMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (And main's bytes for the ones the first endorsement emails API plan, 2026-12-18, moved workflow.mjs on from.)
+  return firstEmailsMainStandsIn(plan);
 };
 // Production record (2026-12-08): workflow-rpc.mjs applied by production run 47979777499 (VERIFIED, re-inspected
 // ALREADY_ACCEPTED); its row now expects the applied bytes and names its applied record; its own test is at the end. It is the
@@ -1940,7 +2697,8 @@ const DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL = 'aws/tests/fixtures/production-del
 const checkAltNotTakenAppliedBytes = () => {
   const applied = JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL), 'utf8')).members['workflow.mjs'].accepted_sha256;
   const planned = CASH_JOB_DELETE.members['workflow.mjs'];
-  assert.equal(planned.accepted_sha256, sha('aws/functions/api/workflow.mjs'), 'main\'s workflow.mjs is the cash job delete plan\'s accepted bytes');
+  // The cash job delete plan's accepted bytes were main's until the first endorsement emails API plan (2026-12-18) moved main on.
+  assert.equal(planned.accepted_sha256, firstEmailsMain('workflow.mjs'), 'main\'s workflow.mjs is the cash job delete plan\'s accepted bytes');
   assert.equal(planned.live_sha256, applied);
   assert.match(applied, /^[0-9a-f]{64}$/);
   return applied;
@@ -1949,9 +2707,10 @@ const checkAltNotTakenAppliedBytes = () => {
 // moved it on to CASH_JOB_DELETE_PLANNING_ROW.
 const CHECKALT_NOT_TAKEN_ROW = () => ({ operation: 'replace', accepted_sha256: checkAltNotTakenAppliedBytes(), expected_live_sha256: checkAltNotTakenAppliedBytes(), sql_before: SQL169_FILE, manifest: DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL });
 // Applied 2026-12-08 (production run 48071675816): the row expects main's bytes and names the applied record.
-const CASH_JOB_DELETE_ROW = () => ({ operation: 'replace', accepted_sha256: sha('aws/functions/api/workflow.mjs'), expected_live_sha256: sha('aws/functions/api/workflow.mjs'), sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_APPLIED_REL });
-const CASH_JOB_DELETE_PLANNING_ROW = () => ({ operation: 'replace', accepted_sha256: sha('aws/functions/api/workflow.mjs'), expected_live_sha256: checkAltNotTakenAppliedBytes(), sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_REL });
-const CHECKALT_NOT_TAKEN_PLANNING_ROW = () => ({ operation: 'replace', accepted_sha256: sha('aws/functions/api/workflow.mjs'), expected_live_sha256: assignedDepositAppliedBytes(), sql_before: SQL169_FILE, manifest: DELETE_CHECKALT_NOT_TAKEN_REL });
+// (firstEmailsMain: main's workflow.mjs bytes before the first endorsement emails API plan, 2026-12-18, which moved the row on.)
+const CASH_JOB_DELETE_ROW = () => ({ operation: 'replace', accepted_sha256: firstEmailsMain('workflow.mjs'), expected_live_sha256: firstEmailsMain('workflow.mjs'), sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_APPLIED_REL });
+const CASH_JOB_DELETE_PLANNING_ROW = () => ({ operation: 'replace', accepted_sha256: firstEmailsMain('workflow.mjs'), expected_live_sha256: checkAltNotTakenAppliedBytes(), sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_REL });
+const CHECKALT_NOT_TAKEN_PLANNING_ROW = () => ({ operation: 'replace', accepted_sha256: firstEmailsMain('workflow.mjs'), expected_live_sha256: assignedDepositAppliedBytes(), sql_before: SQL169_FILE, manifest: DELETE_CHECKALT_NOT_TAKEN_REL });
 const checkAltNotTakenRecordPre = (plan) => {
   plan.members['workflow.mjs'] = { ...plan.members['workflow.mjs'], expected_live_sha256: assignedDepositAppliedBytes(), manifest: DELETE_CHECKALT_NOT_TAKEN_REL };
   return plan;
@@ -2323,8 +3082,10 @@ function applyDeps(member, liveOpts = {}) {
   if (Object.hasOwn(RECORD_2026_11_11, member) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: recorded2026_11Pre(record1111Pre(structuredClone(PLAN))) };
   if (Object.hasOwn(RECORDED_2026_11_PRE, member) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: recorded2026_11Pre(structuredClone(PLAN)) };
   // (A member the 2026-12-07 production record applied: replayed as it stood before that record, so an apply still has work;
-  // main's workflow.mjs bytes stand in for the applied ones the cash job delete plan, 2026-12-08, moved on from.)
-  if (OVERLAY_RECORDS.some(([rel, record]) => record.members[member] && PLAN.members[member]?.manifest === rel) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: cashJobDeleteMainStandsIn(PLAN_PRE_OVERLAY_RECORD) };
+  // main's workflow.mjs bytes stand in for the applied ones the cash job delete plan, 2026-12-08, moved on from. The row is
+  // read as it stood before the Check Alt scheduled time-budget plan, 2026-12-21, which moved checkalt-status-reconcile.mjs on
+  // from its applied record.)
+  if (OVERLAY_RECORDS.some(([rel, record]) => record.members[member] && PLAN_PRE_SCHEDULED_BUDGET.members[member]?.manifest === rel) && liveOpts.plan === undefined) liveOpts = { ...liveOpts, plan: cashJobDeleteMainStandsIn(PLAN_PRE_OVERLAY_RECORD) };
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prod-overlay-'));
   fs.mkdirSync(path.join(root, 'ops/deployment-guard'), { recursive: true });
   fs.mkdirSync(path.join(root, 'aws/functions/api'), { recursive: true });
@@ -3009,7 +3770,8 @@ const applyEnv = (member, extra = {}) => ({
   ...ENV,
   CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'apply',
   CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member,
-  CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: (member === 'providers.mjs' ? PROVIDERS_PRE : member === 'workflow.mjs' ? WORKFLOW_PRE : member === 'auth-financial-totp.mjs' ? TOTP_PRE : member === 'providers/production/checkalt-register.mjs' ? REGISTER_PRE : member === 'admin-reset-totp.mjs' ? ADMIN_RESET_PRE : MORTGAGE_DESK_PRE[member] ?? MOOV_WEBHOOK_PRE[member] ?? RECORDED_2026_11_PRE[member]?.expected_live_sha256 ?? (RECORD_2026_11_11[member] ? PLAN_1111_PRE.members[member].expected_live_sha256 : undefined) ?? PLAN_PRE_OVERLAY_RECORD.members[member]?.expected_live_sha256 ?? PLAN.members[member].expected_live_sha256) || '',
+  // (A negative wallet balance plan member, 2026-12-18: its row expects the bytes production runs, which no older read-back states.)
+  CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: (PARTNER_SAVED.members[member] || NEG_WALLET.members[member] ? PLAN.members[member].expected_live_sha256 : member === 'providers.mjs' ? PROVIDERS_PRE : member === 'workflow.mjs' ? WORKFLOW_PRE : member === 'auth-financial-totp.mjs' ? TOTP_PRE : member === 'providers/production/checkalt-register.mjs' ? REGISTER_PRE : member === 'admin-reset-totp.mjs' ? ADMIN_RESET_PRE : MORTGAGE_DESK_PRE[member] ?? MOOV_WEBHOOK_PRE[member] ?? RECORDED_2026_11_PRE[member]?.expected_live_sha256 ?? (RECORD_2026_11_11[member] ? PLAN_1111_PRE.members[member].expected_live_sha256 : undefined) ?? PLAN_PRE_OVERLAY_RECORD.members[member]?.expected_live_sha256 ?? PLAN.members[member].expected_live_sha256) || '',
   CHECKSOPS_STAGING_ACCEPTANCE_REFERENCE: ACCEPTANCE,
   CHECKSOPS_PRODUCTION_APPROVAL: approvalPhrase(member),
   ...extra,
@@ -6098,7 +6860,8 @@ test('Delete Check: workflow.mjs replaced the release 2026-10-17 bytes; producti
   // The plan row has since moved on again, to the homeowner timeline link (its own test below), now applied, and then to
   // the Delete Check keep-charges REPLACE (its own test below), applied 2026-11-16 and recorded, and then to the Delete Check
   // deposit-queue REPLACE (its own test below), applied 2026-11-17 and recorded.
-  const row = PLAN.members[MEMBER];
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on; its own test is at the end.)
+  const row = PLAN_PRE_FIRST_EMAILS.members[MEMBER];
   assert.equal(row.operation, 'replace');
   // Since the Check Alt REPLACE was applied (2026-11-17) the row named that applied record; the cash job delete plan
   // (2026-12-08, planning only) moved it on to its own planning manifest.
@@ -6141,7 +6904,8 @@ test('Cash jobs: workflow.mjs replaced the applied Delete Check bytes with the c
   assert.deepEqual(appliedManifest.members, { [MEMBER]: { live_sha256: accepted, accepted_sha256: accepted, operation: 'replace', previous_manifest: MANIFEST_REL } });
   // The row moved on to the homeowner timeline link, whose REPLACE started from these applied bytes
   // and was applied 2026-10-29 (production run 40938518776).
-  const row = PLAN.members[MEMBER];
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on; its own test is at the end.)
+  const row = PLAN_PRE_FIRST_EMAILS.members[MEMBER];
   // Then on to the Delete Check keep-charges REPLACE, held on SQL 169, from those applied bytes (applied 2026-11-16), and on
   // to the deposit-queue REPLACE from the keep-charges applied bytes (applied 2026-11-17).
   // ... and on again to the refusal-message REPLACE (applied 2026-11-17), from the deposit-queue applied bytes, and to the
@@ -6808,7 +7572,7 @@ test('DB validator SQL 154 triggers and SQL 155 trigger (2026-11-11): db-readonl
   // name; with SQL 168's two, SQL 176's five, SQL 180's one, SQL 187's one and SQL 195's one they expect 200 public triggers
   // (the SQL 155 bytes expected 190).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 201;$/m);
   assert.match(bytes, /table: 'claims',\n\s+trigger: 'trg_aws_stamp_claim_org_id',\n\s+functionName: 'aws_stamp_claim_org_id'/);
   assert.match(bytes, /table: 'check_billing_events',\n\s+trigger: 'aws_check_billing_event_starter_package',\n\s+functionName: 'aws_apply_starter_package_to_event'/);
   assert.match(bytes, /table: 'tenants',\n\s+trigger: 'aws_tenant_starter_package_audit',\n\s+functionName: 'aws_tenant_starter_package_audit_row'/);
@@ -7178,7 +7942,8 @@ test('Homeowner timeline link: workflow.mjs REPLACE from the cash-jobs applied b
   // Applied 2026-10-29 (production run 40938518776): the row recorded the accepted bytes as live; it has since moved on to the
   // Delete Check keep-charges REPLACE, which started from those bytes (applied 2026-11-16; keepChargesRecordPre restates the
   // plan as it stood before that apply). The row then moved on to the deposit-queue REPLACE (applied 2026-11-17).
-  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_ROW());
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  assert.deepEqual(PLAN_PRE_FIRST_EMAILS.members[MEMBER], CASH_JOB_DELETE_ROW());
   assert.equal(keepChargesRecordPre(structuredClone(PLAN)).members[MEMBER].expected_live_sha256, accepted);
   assert.match(PLAN.notes, /Homeowner timeline link \(2026-10-29\)/);
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
@@ -7265,7 +8030,8 @@ test('Homeowner timeline and endorsement email record: workflow.mjs then endorse
     assert.equal(before.members[member].expected_live_sha256, accepted, member);
     assert.equal(before.members[member].manifest, member === 'workflow.mjs' ? DELETE_KEEP_CHARGES_REL : TIMELINE_ENDORSEMENT_APPLIED_REL, member);
     // Since the deposit-queue REPLACE was applied (2026-11-17) workflow.mjs's row names that applied record.
-    assert.equal(PLAN.members[member].manifest, member === 'workflow.mjs' ? CASH_JOB_DELETE_APPLIED_REL : TIMELINE_ENDORSEMENT_APPLIED_REL, member);
+    // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the workflow.mjs row on.)
+    assert.equal(PLAN_PRE_FIRST_EMAILS.members[member].manifest, member === 'workflow.mjs' ? CASH_JOB_DELETE_APPLIED_REL : TIMELINE_ENDORSEMENT_APPLIED_REL, member);
     // The planning manifest keeps the pre-apply state.
     assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, previous), 'utf8')).members[member].accepted_sha256, accepted, member);
   }
@@ -8134,7 +8900,8 @@ test('Loss Draft escrow records and file close (owner decisions 2026-10-30): wor
   assert.ok(PLAN.notes.includes(`Loss Draft escrow records and file close (2026-10-30, owner decisions): REPLACE ${MEMBER} ${LIVE.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
   // No local import changed: the accepted bytes import exactly the modules the live acb5fc06 bytes import.
-  const imports = localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER);
+  // (Main's bytes add one local import since, the first endorsement emails API plan's ADD, 2026-12-18, planning only.)
+  const imports = localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).filter((dep) => dep !== FIRST_EMAILS_ADD);
   assert.deepEqual([...imports].sort(), [
     'admin-override-check-status.mjs',
     'data.mjs',
@@ -8773,7 +9540,8 @@ test('Payee bank-add verified guard (finding 18, SQL 138 API half): REPLACE prov
 
 test('Money step-up window (finding 7): REPLACE moov-fund-authz.mjs then checkalt-authz.mjs from the third rebuild bytes, planning only', async () => {
   // The plan as this change left it (read before the sixteenth production rebuild record, 2026-12-16); the checks below run on it.
-  const PLAN_AS_PLANNED = PLAN_PRE_REBUILD16_RECORD;
+  // (Main's bytes stand in for the ones the auto-deposit company switch plan, 2026-12-22, moved checkalt-authz.mjs on from.)
+  const PLAN_AS_PLANNED = companySwitchMainStandsIn(PLAN_PRE_REBUILD16_RECORD);
   const REL = 'aws/tests/fixtures/production-money-stepup-window-manifest-2026-10-31.json';
   const FUND = 'providers/production/moov-fund-authz.mjs';
   const CHECKALT = 'providers/production/checkalt-authz.mjs';
@@ -8812,7 +9580,7 @@ test('Money step-up window (finding 7): REPLACE moov-fund-authz.mjs then checkal
     const movedOn = PLAN_AS_PLANNED.members[member].manifest === AUTO_DEPOSIT_JOB_REL;
     assert.equal(movedOn, member === CHECKALT, member);
     assert.equal(mainNow === accepted, !movedOn, member);
-    if (movedOn) assert.deepEqual(AUTO_DEPOSIT_JOB.members[member], { live_sha256: accepted, accepted_sha256: mainNow, operation: 'replace', previous_manifest: REL }, member);
+    if (movedOn) assert.deepEqual(AUTO_DEPOSIT_JOB.members[member], { live_sha256: accepted, accepted_sha256: companySwitchMain(member), operation: 'replace', previous_manifest: REL }, member);
     assert.notEqual(accepted, LIVE[member], member);
     assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, PREVIOUS[member]), 'utf8')).members[member].accepted_sha256, LIVE[member], member);
     assert.deepEqual(manifest.members[member], { live_sha256: LIVE[member], accepted_sha256: accepted, operation: 'replace', previous_manifest: PREVIOUS[member] }, member);
@@ -9409,8 +10177,10 @@ test('Partner send from a shared check (owner 2026-11-12): moov-send.mjs REPLACE
   assert.equal(PLAN_PRE_WALLET_SPEEDS.members[MEMBER].expected_live_sha256, rebuilt16);
   assert.equal(PLAN_PRE_WALLET_SPEEDS.members[MEMBER].manifest, REBUILD16_APPLIED_REL);
   if (rebuilt16 !== sha(`aws/functions/api/${MEMBER}`)) {
-    assert.equal(PLAN.members[MEMBER].manifest, WALLET_SPEEDS_REL);
-    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: rebuilt16 }) })).state, 'READY');
+    // (Read before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on again.)
+    assert.equal(PLAN_PRE_PARTNER_SAVED.members[MEMBER].manifest, WALLET_SPEEDS_REL);
+    const prePartner = partnerSavedMainStandsIn(PLAN_PRE_PARTNER_SAVED);
+    assert.equal((await run(inspect, { root: ROOT, plan: prePartner, inspectLive: liveFor(MEMBER, { sha256: rebuilt16, plan: prePartner }) })).state, 'READY');
   }
   assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`) }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [accepted, LIVE, vendorApplied, 'c'.repeat(64)]) {
@@ -9793,7 +10563,11 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
   const DATA = 'data.mjs';
   const TOTP = 'auth-financial-totp.mjs';
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, LOGIN_MFA_REL), 'utf8'));
-  const acceptedAdd = sha(`aws/functions/api/${ADD}`);
+  // (The ADD's bytes as this plan accepted them, before the App Store review sign-in plan, 2026-12-22, planning only, moved
+  // main and the row on (a REPLACE from these bytes, which overlay run 42283495148 put live); its own test is in app-review-login.test.mjs.
+  // SP_ADD is the plan before it with main's bytes standing in, for the runs.)
+  const acceptedAdd = appReviewMain(ADD);
+  const SP_ADD = appReviewMainStandsIn(PLAN_PRE_APP_REVIEW);
   // The data.mjs bytes this REPLACE accepted (overlay run 42284228921 put them live; the record is still pending in
   // this workstream). Main has since moved on (incoming transfers, SQL 144, its own test below).
   const acceptedData = LOGIN_MFA_DATA_BYTES;
@@ -9826,10 +10600,13 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
   assert.deepEqual(PLAN_PRE_SQL177.members[DATA], dataRowNow());
   assert.equal(RECORDED_2026_11_PRE[DATA].expected_live_sha256, acceptedData);
   assert.deepEqual(PLAN_PRE_SQL177.members[TOTP], { operation: 'replace', accepted_sha256: acceptedTotp, expected_live_sha256: FINDING8_BYTES, sql_before: SQL132_FILE, manifest: LOGIN_MFA_REL });
-  const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD).sort();
+  // (Main's bytes add one local import since, the App Store review sign-in plan's ADD, 2026-12-22, planning only.)
+  const addImports = localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD).filter((dep) => dep !== APP_REVIEW_ADD).sort();
   assert.deepEqual(addImports, ['ops-readiness.mjs', 'providers/production/moov-fund-authz.mjs']);
   assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: acceptedAdd, operation: 'add', required_imports: addImports });
-  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: null, manifest: LOGIN_MFA_REL });
+  // (Read before the App Store review sign-in plan, 2026-12-22, planning only, which made the row a REPLACE.)
+  assert.deepEqual(PLAN_PRE_APP_REVIEW.members[ADD], { operation: 'add', accepted_sha256: acceptedAdd, expected_live_sha256: null, sql_before: null, manifest: LOGIN_MFA_REL });
+  assert.equal(resolvePlannedMember(ADD, { root: ROOT, plan: SP_ADD }).ok, true);
   for (const member of [ADD, DATA, TOTP]) assert.equal(resolvePlannedMember(member, { root: ROOT, plan: PLAN }).ok, true, member);
   // The ADD comes before both members that import it; index.mjs (never overlaid) is untouched.
   for (const importer of [DATA, TOTP]) {
@@ -9838,13 +10615,16 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
   }
   assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
   assert.ok(!fs.readFileSync(path.join(API, 'index.mjs'), 'utf8').includes('login-mfa'));
-  assert.ok(WORKFLOW.includes(`          - providers/checkalt-account-mask.mjs\n          - ${ADD}\n          - ${DATA}\n`));
+  // (Read before the App Store review sign-in plan, 2026-12-22, planning only, whose ADD option sits just before this one.)
+  assert.ok(WORKFLOW_PRE_APP_REVIEW.includes(`          - providers/checkalt-account-mask.mjs\n          - ${ADD}\n          - ${DATA}\n`));
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
   // The ADD: READY while absent, ALREADY_ACCEPTED at the accepted bytes, a collision for anything else present.
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: acceptedAdd }) })).state, 'ALREADY_ACCEPTED');
+  // (Replayed on the plan before the App Store review sign-in plan, with main's bytes standing in: SP_ADD.)
+  const addMain = sha(`aws/functions/api/${ADD}`);
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: SP_ADD, inspectLive: liveFor(ADD, { plan: SP_ADD }) })).state, 'READY');
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: SP_ADD, inspectLive: liveFor(ADD, { sha256: addMain, plan: SP_ADD }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
-    run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64) }) }),
+    run(inspect(ADD), { root: ROOT, plan: SP_ADD, inspectLive: liveFor(ADD, { sha256: 'c'.repeat(64), plan: SP_ADD }) }),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION,
   );
   // Each REPLACE: READY from its recorded pre-state, ALREADY_ACCEPTED at main's bytes, a stop for anything else.
@@ -9884,13 +10664,15 @@ test('Login MFA (owner 2026-11-06): ADD login-mfa.mjs, then data.mjs REPLACE fro
     );
   }
   // Apply: data.mjs is refused while the ADD is not live (its import would not link) ...
+  // (Replayed on the plan before the twenty-eighth production rebuild record, 2026-12-22, which put main's login-mfa.mjs live.)
   await assert.rejects(
-    run(applyEnv(DATA), applyDeps(DATA, { pending: [ADD] }).deps),
-    (error) => error.code === CODES.DEPLOYMENT_COLLISION,
+    run(applyEnv(DATA), applyDeps(DATA, { pending: [ADD], plan: rebuild28RecordPre(structuredClone(applyDeps(DATA).deps.plan ?? PLAN)) }).deps),
+    (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.pending.includes(ADD),
   );
   // ... the ADD applies into the live package ...
-  const { deps: addDeps, calls } = applyDeps(ADD);
-  const added = await run(applyEnv(ADD), addDeps);
+  // (Replayed on the plan before the App Store review sign-in plan, 2026-12-22, which moved the row on to a REPLACE: SP_ADD.)
+  const { deps: addDeps, calls } = applyDeps(ADD, { plan: SP_ADD });
+  const added = await run(applyEnv(ADD, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: '' }), { ...addDeps, plan: SP_ADD });
   assert.equal(added.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [], add: [ADD] });
   // ... and data.mjs then links.
@@ -11198,7 +11980,8 @@ test('Second mortgagee (owner 2026-11-10): workflow-rpc.mjs REPLACE from the Los
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
   // No new module: the same local imports as the escrow close bytes.
-  assert.deepEqual(localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).sort(), [
+  // (Main's bytes add one local import since, the first endorsement emails API plan's ADD, 2026-12-18, planning only.)
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).filter((dep) => dep !== FIRST_EMAILS_ADD).sort(), [
     'admin-override-check-status.mjs', 'data.mjs', 'identity.mjs', 'mortgage-desk-return.mjs', 'mortgage-ops-usage.mjs',
     'providers/checkalt-account-mask.mjs', 'tenant-deposits-gate.mjs', 'workflow-flags.mjs', 'write-allowlist.mjs',
     'write-claim-settlement.mjs',
@@ -11309,7 +12092,8 @@ test('Deposit after payout (owner 2026-11-11): workflow-rpc.mjs REPLACE from the
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
   // No new module, order unchanged.
-  assert.deepEqual(localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).sort(), [
+  // (Main's bytes add one local import since, the first endorsement emails API plan's ADD, 2026-12-18, planning only.)
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, MEMBER), 'utf8'), MEMBER).filter((dep) => dep !== FIRST_EMAILS_ADD).sort(), [
     'admin-override-check-status.mjs', 'data.mjs', 'identity.mjs', 'mortgage-desk-return.mjs', 'mortgage-ops-usage.mjs',
     'providers/checkalt-account-mask.mjs', 'tenant-deposits-gate.mjs', 'workflow-flags.mjs', 'write-allowlist.mjs',
     'write-claim-settlement.mjs',
@@ -12394,7 +13178,14 @@ test('Claim Ledger relink API (owner 2026-11-14, SQL 167): workflow-rpc.mjs REPL
   assert.equal(rebuild.applied.state, 'VERIFIED');
   assert.deepEqual(Object.keys(rebuild.members).sort(), ['mortgage-ops-usage.mjs', 'tenant-billing-engine.mjs']);
   assert.equal(rebuild.members[RPC], undefined);
-  assert.equal(rebuildPlan.members[RPC], undefined);
+  // The twenty-first production section (inspect 50358459353, the first endorsement emails rebuild; history[20] since the
+  // twenty-second, inspect 50402561398) is the first production section to list workflow-rpc.mjs: from the bytes the first
+  // endorsement emails API plan expects live to its accepted bytes (lambda-rebuild.test.mjs checks that row).
+  const firstEmails = JSON.parse(fs.readFileSync(path.join(ROOT, 'aws/tests/fixtures/production-first-endorsement-emails-api-manifest-2026-12-18.json'), 'utf8')).members[RPC];
+  const twentyFirst = rebuildPlan.history[20];
+  assert.equal(twentyFirst.inspect.run_id, '50358459353');
+  assert.deepEqual(twentyFirst.members[RPC], { live_sha256: firstEmails.live_sha256, accepted_sha256: firstEmails.accepted_sha256 });
+  for (const section of [...rebuildPlan.history.slice(0, 20), ...rebuildPlan.history.slice(21), rebuildPlan]) assert.equal(section.members[RPC], undefined, section.inspect?.run_id);
   // SQL 167: applied in staging (recorded in its production pin's staging_acceptance and the staging SQL record) and in
   // production (its applied record, #1910), which sql_prerequisites cites.
   const pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/sql167-claim-ledger-relink-check-production-apply.json'), 'utf8'));
@@ -12572,7 +13363,8 @@ test('Delete Check keeps charges (2026-11-16): workflow.mjs REPLACEs the homeown
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_KEEP_CHARGES_APPLIED_REL}. The row expects the applied bytes and names the delete check keep-charges applied record; its hold, SQL 169, is recorded live.`));
   // The row has moved on to the deposit-queue REPLACE (applied 2026-11-17): before that apply it expected the bytes this
   // record applied, as that REPLACE's starting point (depositQueueRecordPre); its planning manifest chains back to this record.
-  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_ROW());
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  assert.deepEqual(PLAN_PRE_FIRST_EMAILS.members[MEMBER], CASH_JOB_DELETE_ROW());
   const depositPre = depositQueueRecordPre(structuredClone(PLAN));
   assert.equal(depositPre.members[MEMBER].expected_live_sha256, accepted);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_DEPOSIT_QUEUE_REL), 'utf8')).members[MEMBER].previous_manifest, DELETE_KEEP_CHARGES_APPLIED_REL);
@@ -12667,7 +13459,8 @@ test('Delete Check deposit queue (2026-11-17): workflow.mjs REPLACEs the keep-ch
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_DEPOSIT_QUEUE_APPLIED_REL}. The row expects the applied bytes and names the delete check deposit queue applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_ROW());
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  assert.deepEqual(PLAN_PRE_FIRST_EMAILS.members[MEMBER], CASH_JOB_DELETE_ROW());
   const preApply = depositQueueRecordPre(structuredClone(PLAN));
   assert.deepEqual(preApply.members[MEMBER], DEPOSIT_QUEUE_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check deposit queue (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
@@ -12748,7 +13541,8 @@ test('Delete Check refusal message (2026-11-17): workflow.mjs REPLACEs the depos
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_REACHED_MESSAGE_APPLIED_REL}. The row expects the applied bytes and names the delete check refusal message applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_ROW());
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  assert.deepEqual(PLAN_PRE_FIRST_EMAILS.members[MEMBER], CASH_JOB_DELETE_ROW());
   const preApply = reachedMessageRecordPre(structuredClone(PLAN));
   assert.deepEqual(preApply.members[MEMBER], REACHED_MESSAGE_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check refusal message (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
@@ -12825,7 +13619,8 @@ test('Delete Check assigned deposit record (2026-11-17): workflow.mjs REPLACEs t
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_ASSIGNED_DEPOSIT_APPLIED_REL}. The row expects the applied bytes and names the delete check assigned deposit applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_ROW());
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  assert.deepEqual(PLAN_PRE_FIRST_EMAILS.members[MEMBER], CASH_JOB_DELETE_ROW());
   const preApply = assignedDepositRecordPre(structuredClone(PLAN));
   assert.deepEqual(preApply.members[MEMBER], ASSIGNED_DEPOSIT_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check assigned deposit record (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
@@ -12907,8 +13702,10 @@ test('Delete Check Check Alt record not taken (2026-11-17): workflow.mjs REPLACE
     assert.ok(record.notes.includes(text), text);
   }
   assert.ok(PLAN.notes.includes(`Recorded in ${DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL}. The row expects the applied bytes and names the delete check Check Alt not taken applied record; its hold, SQL 169, is recorded live.`));
-  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_ROW());
-  const preApply = checkAltNotTakenRecordPre(structuredClone(PLAN));
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  assert.deepEqual(PLAN_PRE_FIRST_EMAILS.members[MEMBER], CASH_JOB_DELETE_ROW());
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  const preApply = checkAltNotTakenRecordPre(firstEmailsPre(structuredClone(PLAN)));
   assert.deepEqual(preApply.members[MEMBER], CHECKALT_NOT_TAKEN_PLANNING_ROW());
   assert.ok(PLAN.notes.includes(`Delete Check Check Alt record not taken (2026-11-17, planning only): workflow.mjs REPLACE ${live.slice(0, 8)} -> ${accepted.slice(0, 8)}`));
   assert.ok(PLAN.notes.includes(`Manifest ${DELETE_CHECKALT_NOT_TAKEN_REL}. Nothing deployed.`));
@@ -12930,12 +13727,15 @@ test('Delete Check Check Alt record not taken (2026-11-17): workflow.mjs REPLACE
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
   // Inspect: before the apply READY on the assigned-deposit applied bytes (production inspect run 44113710412, replayed on the
   // pre-apply plan); now ALREADY_ACCEPTED on main's (re-inspect run 44114386188), and the pre-apply bytes, or anything else, a stop.
-  const ready = await run(inspect, { root: ROOT, plan: preApply, inspectLive: liveFor(MEMBER, { sha256: live, plan: preApply }) });
+  // (Replayed with main's bytes standing in where the first endorsement emails API plan, 2026-12-18, moved the row on.)
+  const preApplyRun = firstEmailsMainStandsIn(preApply);
+  const ready = await run(inspect, { root: ROOT, plan: preApplyRun, inspectLive: liveFor(MEMBER, { sha256: live, plan: preApplyRun }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
   // The applied bytes were the cash job delete REPLACE's starting point (READY on the plan before its record, 2026-12-08) and
   // are a reconciliation stop since that apply (production run 48071675816); main's bytes ALREADY_ACCEPTED.
-  const cashJobDeleteRecordPlan = cashJobDeleteRecordPre(structuredClone(PLAN));
+  // (Read before the first endorsement emails API plan, 2026-12-18, and replayed with main's bytes standing in where it moved the row on.)
+  const cashJobDeleteRecordPlan = firstEmailsMainStandsIn(cashJobDeleteRecordPre(firstEmailsPre(structuredClone(PLAN))));
   assert.equal((await run(inspect, { root: ROOT, plan: cashJobDeleteRecordPlan, inspectLive: liveFor(MEMBER, { sha256: accepted, plan: cashJobDeleteRecordPlan }) })).state, 'READY');
   assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`) }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [accepted, live, reachedMessageAppliedBytes(), depositQueueAppliedBytes(), keepChargesAppliedBytes(), WORKFLOW_TIMELINE_APPLIED, 'b'.repeat(64)]) {
@@ -12945,7 +13745,7 @@ test('Delete Check Check Alt record not taken (2026-11-17): workflow.mjs REPLACE
     );
   }
   // The apply as it stood (the pre-apply plan) waited for SQL 169: with it recorded not live, the apply is refused.
-  const held = structuredClone(preApply);
+  const held = structuredClone(preApplyRun);
   held.sql_prerequisites[SQL169_FILE] = { ...PLAN.sql_prerequisites[SQL169_FILE], verified_live: false, evidence: null };
   await assert.rejects(
     run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: live }), applyDeps(MEMBER, { plan: held }).deps),
@@ -12968,7 +13768,7 @@ test('DB validator SQL 168 triggers (2026-11-16): db-readonly-validate.mjs REPLA
   // aws_mortgage_desk_route_same_agent_trigger); with SQL 176's five, SQL 180's one, SQL 187's one and SQL 195's one they
   // expect 200 (the SQL 168 bytes expected 192).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 201;$/m);
   assert.match(bytes, /table: 'loss_draft_tracking',\n\s+trigger: 'aws_loss_draft_route_same_agent',\n\s+functionName: 'aws_mortgage_desk_route_same_agent_trigger'/);
   assert.match(bytes, /table: 'check_intake_items',\n\s+trigger: 'aws_check_claim_route_same_agent',\n\s+functionName: 'aws_mortgage_desk_route_same_agent_trigger'/);
   const manifest = VALIDATOR_SQL168;
@@ -13988,7 +14788,7 @@ test('DB validator SQL 176 triggers (2026-12-03): db-readonly-validate.mjs REPLA
   // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still name SQL 176's five triggers; with SQL 180's one, SQL
   // 187's one and SQL 195's one they expect 200 (the SQL 176 bytes expected 197).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 201;$/m);
   for (const [table, name, fn] of [['check_endorsements', 'aws_push_endorsement_signed', 'aws_push_on_endorsement_signed'],
     ['signature_signers', 'aws_push_signer_signed', 'aws_push_on_signer_signed'], ['payment_transfers', 'aws_push_transfer_status', 'aws_push_on_transfer_status'],
     ['check_messages', 'aws_push_check_message', 'aws_push_on_check_message'], ['shared_check_messages', 'aws_push_shared_check_message', 'aws_push_on_shared_check_message']]) {
@@ -14511,7 +15311,7 @@ test('DB validator SQL 180 trigger (2026-12-06): db-readonly-validate.mjs REPLAC
   // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still name SQL 180's trigger; with SQL 187's one and SQL 195's
   // one they expect 200 (the SQL 180 bytes expected 198).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 201;$/m);
   assert.match(bytes, /table: 'moov_invoices',\n\s+trigger: 'aws_push_invoice_paid',\n\s+functionName: 'aws_push_on_invoice_paid'/);
   const manifest = VALIDATOR_SQL180;
   assert.equal(manifest.workstream_id, 'production-db-validator-sql180-trigger');
@@ -15023,7 +15823,7 @@ test('DB validator SQL 187 trigger (2026-12-08, owner "Fix it"): db-readonly-val
   // Main's bytes (the SQL 195 validator plan's, 2026-12-15) still name SQL 187's trigger; with SQL 195's one they expect 200
   // (the SQL 187 bytes expected 199).
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 201;$/m);
   assert.match(bytes, /table: 'check_intake_items',\n\s+trigger: 'aws_partner_api_check_change',\n\s+functionName: 'aws_partner_api_on_check_change'/);
   const manifest = VALIDATOR_SQL187;
   assert.equal(manifest.workstream_id, 'production-db-validator-sql187-trigger');
@@ -15119,8 +15919,9 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main db17f96
   // (Read before the loss draft Add document plan, 2026-12-08, planning only, which moved the row on from the applied bytes.)
   const appliedRow = PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT.members[MEMBER];
   assert.deepEqual(appliedRow, { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: MONITORED_CLAIMS_SQL185, manifest: SECOND_LOSS_DRAFT_APPLIED_REL });
-  // (Read before the loss draft Add document production record, 2026-12-08, which put the row on its own applied record.)
-  assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.members[MEMBER], { ...appliedRow, accepted_sha256: sha(`aws/functions/api/${MEMBER}`), manifest: LOSS_DRAFT_ADD_DOCUMENT_REL });
+  // (Read before the loss draft Add document production record, 2026-12-08, which put the row on its own applied record; its
+  // accepted bytes are main's as they stood before the first endorsement emails API plan, 2026-12-18.)
+  assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.members[MEMBER], { ...appliedRow, accepted_sha256: firstEmailsMain(MEMBER), manifest: LOSS_DRAFT_ADD_DOCUMENT_REL });
   assert.deepEqual(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD.members[MEMBER], { ...appliedRow, expected_live_sha256: planned.live_sha256, manifest: SECOND_LOSS_DRAFT_REL });
   const others = structuredClone(PLAN_PRE_SECOND_LOSS_DRAFT_RECORD);
   others.members[MEMBER] = appliedRow;
@@ -15133,7 +15934,8 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main db17f96
   // document REPLACE's starting point (READY) and main's bytes ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a
   // reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const committed = PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD;
+  // (Replayed with main's bytes standing in where the first endorsement emails API plan, 2026-12-18, moved the row on.)
+  const committed = firstEmailsMainStandsIn(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD);
   assert.equal((await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256, plan: committed }) })).state, 'READY');
   assert.equal((await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`), plan: committed }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [planned.live_sha256, 'd'.repeat(64)]) {
@@ -15158,7 +15960,8 @@ test('Cash job delete API (2026-12-08, SQL 184, planning only): workflow.mjs REP
   }
   assert.doesNotMatch(CASH_JOB_DELETE.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
   assert.deepEqual(Object.keys(CASH_JOB_DELETE.members), [MEMBER]);
-  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: sha(`aws/functions/api/${MEMBER}`), operation: 'replace', previous_manifest: DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL });
+  // (Main's bytes as they stood before the first endorsement emails API plan, 2026-12-18, planning only, moved the row on.)
+  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: firstEmailsMain(MEMBER), operation: 'replace', previous_manifest: DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL });
   // It starts from the bytes the Delete Check Check Alt apply put live (production run 44114061250), which its row expected live.
   const applied = JSON.parse(fs.readFileSync(path.join(ROOT, DELETE_CHECKALT_NOT_TAKEN_APPLIED_REL), 'utf8')).members[MEMBER];
   assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
@@ -15183,26 +15986,29 @@ test('Cash job delete API (2026-12-08, SQL 184, planning only): workflow.mjs REP
   assert.deepEqual(others.members, PRE.members);
   assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE.order, PLAN_PRE_PARTNER_API.order);
   assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PRE }).ok, true);
+  // (Resolved with main's bytes standing in where the first endorsement emails API plan, 2026-12-18, moved the row on.)
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: firstEmailsMainStandsIn(PRE) }).ok, true);
   assert.ok(PLAN.notes.includes(`workflow.mjs REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
   // (The production record's sentence follows it; read before that record, the notes end with this one.)
   assert.ok(PRE.notes.endsWith(`Manifest ${CASH_JOB_DELETE_REL}. Nothing deployed.`));
   assert.equal(PLAN_PRE_CASH_JOB_DELETE.notes + PRE.notes.slice(PLAN_PRE_CASH_JOB_DELETE.notes.length), PRE.notes);
   // Inspect (replayed before the record): the applied bytes are READY to be replaced, main's bytes are accepted, anything else
-  // is a reconciliation stop.
+  // is a reconciliation stop. (Replayed with main's bytes standing in where the first endorsement emails API plan, 2026-12-18,
+  // moved the row on: they stand in for the bytes this plan accepted.)
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const ready = await run(inspect, { root: ROOT, plan: PRE, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PRE }) });
+  const PRE_RUN = firstEmailsMainStandsIn(PRE);
+  const ready = await run(inspect, { root: ROOT, plan: PRE_RUN, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PRE_RUN }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
-  assert.equal((await run(inspect, { root: ROOT, plan: PRE, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256, plan: PRE }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect, { root: ROOT, plan: PRE_RUN, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`), plan: PRE_RUN }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [assignedDepositAppliedBytes(), 'e'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, plan: PRE, inspectLive: liveFor(MEMBER, { sha256: other, plan: PRE }) }),
+      run(inspect, { root: ROOT, plan: PRE_RUN, inspectLive: liveFor(MEMBER, { sha256: other, plan: PRE_RUN }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
   // The apply as it stood (the pre-record plan) waited for SQL 169 (its hold): with it recorded not live, the apply is refused.
-  const held = structuredClone(PRE);
+  const held = structuredClone(PRE_RUN);
   held.sql_prerequisites[SQL169_FILE] = { ...PLAN.sql_prerequisites[SQL169_FILE], verified_live: false, evidence: null };
   await assert.rejects(
     run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), applyDeps(MEMBER, { plan: held }).deps),
@@ -15224,8 +16030,10 @@ test('Production record (2026-12-08): workflow.mjs applied from main cdae4f30 by
   assert.deepEqual(Object.keys(record.members), [MEMBER]);
   const entry = record.members[MEMBER];
   const planned = CASH_JOB_DELETE.members[MEMBER];
-  // Main's bytes are what was applied, and what the planning manifest accepted.
-  assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${MEMBER}`));
+  // Main's bytes were what was applied, and what the planning manifest accepted, until the first endorsement emails API plan
+  // (2026-12-18, planning only) moved main on from them.
+  assert.equal(entry.accepted_sha256, firstEmailsMain(MEMBER));
+  assert.notEqual(entry.accepted_sha256, sha(`aws/functions/api/${MEMBER}`));
   assert.deepEqual(entry, { live_sha256: planned.accepted_sha256, accepted_sha256: planned.accepted_sha256, operation: 'replace', previous_manifest: CASH_JOB_DELETE_REL });
   for (const evidence of [`from main ${MAIN}`, 'owner "Yes run the staging overlay"', 'inspect run 48069201570', 'apply run 48069386027',
     're-inspect run 48069620613', 'owner "DEPLOY workflow.mjs TO PRODUCTION"', 'preflight inspect run 48071307601 READY', 'production apply run 48071675816',
@@ -15235,20 +16043,25 @@ test('Production record (2026-12-08): workflow.mjs applied from main cdae4f30 by
     assert.ok(record.notes.includes(evidence), evidence);
   }
   // The row: the applied bytes accepted and expected live, the SQL 169 hold unchanged; read before the record, the planning row.
-  assert.deepEqual(PLAN.members[MEMBER], CASH_JOB_DELETE_ROW());
-  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_APPLIED_REL });
-  assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE_RECORD.members[MEMBER], { ...PLAN.members[MEMBER], expected_live_sha256: planned.live_sha256, manifest: CASH_JOB_DELETE_REL });
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  assert.deepEqual(PLAN_PRE_FIRST_EMAILS.members[MEMBER], CASH_JOB_DELETE_ROW());
+  const appliedRow = PLAN_PRE_FIRST_EMAILS.members[MEMBER];
+  assert.deepEqual(appliedRow, { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: SQL169_FILE, manifest: CASH_JOB_DELETE_APPLIED_REL });
+  assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE_RECORD.members[MEMBER], { ...appliedRow, expected_live_sha256: planned.live_sha256, manifest: CASH_JOB_DELETE_REL });
   const others = structuredClone(PLAN_PRE_CASH_JOB_DELETE_RECORD);
-  others.members[MEMBER] = PLAN.members[MEMBER];
+  others.members[MEMBER] = appliedRow;
   // (Read before the partner API routes plan, 2026-12-08, which added partner-api.mjs and moved app-services.mjs's row on.)
   assert.deepEqual(others.members, PLAN_PRE_PARTNER_API.members);
   assert.deepEqual(PLAN_PRE_CASH_JOB_DELETE_RECORD.order, PLAN_PRE_PARTNER_API.order);
   // (Read before the partner API routes plan, 2026-12-08, whose sentence follows it.)
   assert.ok(PLAN_PRE_PARTNER_API.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-cash-job-delete-api-applied-manifest-2026-12-08.json).`));
   assert.ok(PLAN.notes.includes('Production record (2026-12-08): workflow.mjs applied by guarded overlay run 48071675816'));
-  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
+  // Inspect, committed: the applied bytes were ALREADY_ACCEPTED until the first endorsement emails API plan (2026-12-18,
+  // planning only); now they are its REPLACE's starting point (READY) and main's bytes ALREADY_ACCEPTED; the pre-apply bytes,
+  // or anything else, a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`) }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [planned.live_sha256, 'c'.repeat(64)]) {
     await assert.rejects(
       run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
@@ -15490,7 +16303,8 @@ test('Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow
   }
   assert.doesNotMatch(LOSS_DRAFT_ADD_DOCUMENT.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
   assert.deepEqual(Object.keys(LOSS_DRAFT_ADD_DOCUMENT.members), [MEMBER]);
-  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: sha(`aws/functions/api/${MEMBER}`), operation: 'replace', previous_manifest: SECOND_LOSS_DRAFT_APPLIED_REL });
+  // (Main's bytes as they stood before the first endorsement emails API plan, 2026-12-18, planning only, moved the row on.)
+  assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: firstEmailsMain(MEMBER), operation: 'replace', previous_manifest: SECOND_LOSS_DRAFT_APPLIED_REL });
   // It starts from the bytes the second loss draft API apply put live (production run 47979777499), which its row expected live.
   const applied = SECOND_LOSS_DRAFT_APPLIED.members[MEMBER];
   assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
@@ -15511,7 +16325,8 @@ test('Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow
   assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT.order, PLANNED.order);
   assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT.sql_prerequisites, PLANNED.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT.do_not_overlay, PLANNED.do_not_overlay);
-  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLANNED }).ok, true);
+  // (Resolved with main's bytes standing in where the first endorsement emails API plan, 2026-12-18, moved the row on.)
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: firstEmailsMainStandsIn(PLANNED) }).ok, true);
   assert.ok(PLANNED.notes.startsWith(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT.notes));
   assert.ok(PLANNED.notes.slice(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT.notes.length).startsWith(LOSS_DRAFT_ADD_DOCUMENT_NOTE));
   assert.ok(PLANNED.notes.includes(`workflow-rpc.mjs REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
@@ -15520,12 +16335,14 @@ test('Loss draft Add document API (2026-12-08, SQL 188, planning only): workflow
   // documents.mjs is not part of this plan: its row is unchanged.
   assert.deepEqual(PLANNED.members['documents.mjs'], PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT.members['documents.mjs']);
   // Inspect (replayed before the record): the applied bytes are READY to be replaced, main's bytes are accepted, anything else
-  // is a reconciliation stop.
+  // is a reconciliation stop. (Replayed with main's bytes standing in where the first endorsement emails API plan, 2026-12-18,
+  // moved the row on: they stand in for the bytes this plan accepted.)
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  assert.equal((await run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PLANNED }) })).state, 'READY');
-  assert.equal((await run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256, plan: PLANNED }) })).state, 'ALREADY_ACCEPTED');
+  const PLANNED_RUN = firstEmailsMainStandsIn(PLANNED);
+  assert.equal((await run(inspect, { root: ROOT, plan: PLANNED_RUN, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PLANNED_RUN }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, plan: PLANNED_RUN, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`), plan: PLANNED_RUN }) })).state, 'ALREADY_ACCEPTED');
   await assert.rejects(
-    run(inspect, { root: ROOT, plan: PLANNED, inspectLive: liveFor(MEMBER, { sha256: 'f'.repeat(64), plan: PLANNED }) }),
+    run(inspect, { root: ROOT, plan: PLANNED_RUN, inspectLive: liveFor(MEMBER, { sha256: 'f'.repeat(64), plan: PLANNED_RUN }) }),
     (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
   );
   // No new module: main's imports are the ones the applied bytes already had.
@@ -15544,8 +16361,10 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main 4cdbd6e
   assert.deepEqual(Object.keys(record.members), [MEMBER]);
   const entry = record.members[MEMBER];
   const planned = LOSS_DRAFT_ADD_DOCUMENT.members[MEMBER];
-  // Main's bytes are what was applied, and what the planning manifest accepted.
-  assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${MEMBER}`));
+  // Main's bytes were what was applied, and what the planning manifest accepted, until the first endorsement emails API plan
+  // (2026-12-18, planning only) moved main on from them.
+  assert.equal(entry.accepted_sha256, firstEmailsMain(MEMBER));
+  assert.notEqual(entry.accepted_sha256, sha(`aws/functions/api/${MEMBER}`));
   assert.deepEqual(entry, { live_sha256: planned.accepted_sha256, accepted_sha256: planned.accepted_sha256, operation: 'replace', previous_manifest: LOSS_DRAFT_ADD_DOCUMENT_REL });
   for (const evidence of [`from main ${MAIN}`, 'owner "DEPLOY workflow-rpc.mjs TO PRODUCTION"', 'inspect run 48181751336', 'apply run 48181954444',
     're-inspect run 48182102827', 'preflight inspect run 48188765746 READY', 'production apply run 48188914228',
@@ -15555,11 +16374,13 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main 4cdbd6e
     assert.ok(record.notes.includes(evidence), evidence);
   }
   // The row: the applied bytes accepted and expected live, the SQL 185 hold unchanged; read before the record, the planning row.
-  assert.deepEqual(PLAN.members[MEMBER], { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: MONITORED_CLAIMS_SQL185, manifest: LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL });
-  assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.members[MEMBER], { ...PLAN.members[MEMBER], expected_live_sha256: planned.live_sha256, manifest: LOSS_DRAFT_ADD_DOCUMENT_REL });
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which moved the row on.)
+  const appliedRow = PLAN_PRE_FIRST_EMAILS.members[MEMBER];
+  assert.deepEqual(appliedRow, { operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.accepted_sha256, sql_before: MONITORED_CLAIMS_SQL185, manifest: LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL });
+  assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.members[MEMBER], { ...appliedRow, expected_live_sha256: planned.live_sha256, manifest: LOSS_DRAFT_ADD_DOCUMENT_REL });
   // (Read before the template generator insert fix, 2026-12-09, planning only, which moved documents.mjs on.)
   const others = structuredClone(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD);
-  others.members[MEMBER] = PLAN.members[MEMBER];
+  others.members[MEMBER] = appliedRow;
   assert.deepEqual(others.members, PLAN_PRE_DOC_GENERATOR_FIX.members);
   // (Order as it stood before the automatic check deposits opt-in API plan, 2026-12-15, planning only, which adds one member.)
   assert.deepEqual(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.order, PLAN_PRE_AUTO_OPTIN.order);
@@ -15568,9 +16389,12 @@ test('Production record (2026-12-08): workflow-rpc.mjs applied from main 4cdbd6e
   assert.ok(PLAN_PRE_DOC_GENERATOR_FIX.notes.endsWith(`its REPLACE row now expects the applied bytes ${entry.accepted_sha256.slice(0, 8)} and names its applied record (production-loss-draft-add-document-api-applied-manifest-2026-12-08.json).`));
   assert.ok(PLAN.notes.startsWith(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.notes));
   assert.ok(PLAN.notes.slice(PLAN_PRE_LOSS_DRAFT_ADD_DOCUMENT_RECORD.notes.length).startsWith(LOSS_DRAFT_ADD_DOCUMENT_RECORD_NOTE));
-  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
+  // Inspect, committed: the applied bytes were ALREADY_ACCEPTED until the first endorsement emails API plan (2026-12-18,
+  // planning only); now they are its REPLACE's starting point (READY) and main's bytes ALREADY_ACCEPTED; the pre-apply bytes,
+  // or anything else, a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.accepted_sha256 }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`) }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [planned.live_sha256, 'd'.repeat(64)]) {
     await assert.rejects(
       run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
@@ -16371,11 +17195,13 @@ test('Production record (2026-12-11): checkalt-tenant-fi-key.mjs, checkalt-regis
       // (Since the automatic check deposit job plan, 2026-12-15, planning only, the checkalt-submit.mjs row REPLACEs the bytes
       // applied here: they are what it expects live, so the same inspect is READY; main's are ALREADY_ACCEPTED. Since the
       // sixteenth production rebuild record, 2026-12-16, which put main's bytes live, the committed row expects main's bytes:
-      // the READY replay reads the plan before that record, and on the committed row the bytes applied here are a stop.)
+      // the READY replay reads the plan before that record, and on the committed row the bytes applied here are a stop.
+      // The row is read before the auto-deposit front image plan, 2026-12-22, planning only, which moved it on again.)
       assert.equal(AUTO_DEPOSIT_JOB.members[name].live_sha256, entry.accepted_sha256, name);
       assert.equal(AUTO_DEPOSIT_JOB.members[name].previous_manifest, OWN_FI_KEY_APPLIED_REL, name);
-      assert.equal(PLAN.members[name].manifest, REBUILD16_APPLIED_REL, name);
-      assert.equal((await run(inspect(name), { root: ROOT, plan: PLAN_PRE_REBUILD16_RECORD, inspectLive: liveFor(name, { sha256: entry.accepted_sha256, plan: PLAN_PRE_REBUILD16_RECORD }) })).state, 'READY', name);
+      assert.equal(PLAN_PRE_FRONT_IMAGE.members[name].manifest, REBUILD16_APPLIED_REL, name);
+      const atJobPlan = frontImageMainStandsIn(PLAN_PRE_REBUILD16_RECORD);
+      assert.equal((await run(inspect(name), { root: ROOT, plan: atJobPlan, inspectLive: liveFor(name, { sha256: entry.accepted_sha256, plan: atJobPlan }) })).state, 'READY', name);
       await assert.rejects(
         run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) }),
         (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
@@ -16983,7 +17809,8 @@ test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-vali
   // The plan as this change left it (read before the sixteenth production rebuild record, 2026-12-16); the checks below run on it.
   const PLAN_AS_PLANNED = PLAN_PRE_REBUILD16_RECORD;
   const MEMBER = 'db-readonly-validate.mjs';
-  const accepted = sha(`aws/functions/api/${MEMBER}`);
+  // (Main's bytes before the SQL 204 validator plan, 2026-12-20, which moved the validator on from these.)
+  const accepted = validatorSql204Main(MEMBER);
   const LIVE = validatorSql195Main(MEMBER);
   assert.equal(LIVE, 'a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6');
   assert.notEqual(accepted, LIVE);
@@ -16998,7 +17825,7 @@ test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-vali
   assert.deepEqual(rebuilt.members[MEMBER], { live_sha256: previous.live_sha256, accepted_sha256: LIVE });
   // Main's bytes name SQL 195's trigger and expect 200.
   const bytes = fs.readFileSync(path.join(API, MEMBER), 'utf8');
-  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 200;$/m);
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 201;$/m);
   assert.match(bytes, /table: 'tenant_auto_deposit_optins',\n\s+trigger: 'aws_tenant_auto_deposit_optin_audit',\n\s+functionName: 'aws_tenant_auto_deposit_optin_audit_row'/);
   // SQL 195 creates that one trigger and no other; no migration between SQL 187 and SQL 195 creates or drops one.
   const sqlDir = path.join(ROOT, 'aws/workflows/sql');
@@ -17037,7 +17864,11 @@ test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-vali
   assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.order, PLAN_PRE_PAYOUT_API.order);
   assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.sql_prerequisites, PLAN_AS_PLANNED.sql_prerequisites);
   assert.deepEqual(PLAN_PRE_VALIDATOR_SQL195.do_not_overlay, PLAN_AS_PLANNED.do_not_overlay);
-  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_AS_PLANNED }).ok, true);
+  // The guard runs read main's file, which the SQL 204 validator plan (2026-12-20) moved on: they run on this plan with main's
+  // bytes standing in for the ones it accepted (the same row otherwise, held on SQL 195, expecting the same live bytes).
+  const SP = validatorSql195MainStandsIn(PLAN_AS_PLANNED);
+  assert.deepEqual({ ...SP.members[MEMBER], accepted_sha256: accepted }, PLAN_AS_PLANNED.members[MEMBER]);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: SP }).ok, true);
   assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
   // SQL 195 is recorded live in staging (apply run 49550379507) and in production (record #2464), recorded verified_live true in
   // sql_prerequisites by the SQL 195 prerequisite record change (2026-12-16), which releases the hold; only the validator waits on it.
@@ -17049,17 +17880,17 @@ test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-vali
   assert.deepEqual(Object.keys(PLAN_AS_PLANNED.members).filter((name) => PLAN_AS_PLANNED.members[name].sql_before === SQL195_FILE), [MEMBER]);
   // Inspect: READY on the SQL 187 validator bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: LIVE, plan: PLAN_AS_PLANNED }) })).state, 'READY');
-  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: accepted, plan: PLAN_AS_PLANNED }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect, { root: ROOT, plan: SP, inspectLive: liveFor(MEMBER, { sha256: LIVE, plan: SP }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, plan: SP, inspectLive: liveFor(MEMBER, { sha256: sha(`aws/functions/api/${MEMBER}`), plan: SP }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [previous.live_sha256, 'c'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: other, plan: PLAN_AS_PLANNED }) }),
+      run(inspect, { root: ROOT, plan: SP, inspectLive: liveFor(MEMBER, { sha256: other, plan: SP }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
     );
   }
   // Held: without SQL 195's production record (a copy without the entry, as before its record change), the production
   // apply is refused before any write or receipt.
-  const notLive195 = structuredClone(PLAN_AS_PLANNED);
+  const notLive195 = structuredClone(SP);
   delete notLive195.sql_prerequisites[SQL195_FILE];
   const held = applyDeps(MEMBER, { plan: notLive195 });
   await assert.rejects(
@@ -17069,7 +17900,7 @@ test('DB validator SQL 195 trigger (2026-12-15, planning only): db-readonly-vali
   );
   assert.equal(held.calls.receipt, undefined);
   // With the production record (as committed), the apply is ready: a receipt for this one member, no write.
-  const recorded = structuredClone(PLAN_AS_PLANNED);
+  const recorded = structuredClone(SP);
   const { deps, calls } = applyDeps(MEMBER, { plan: recorded });
   const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: LIVE }), deps);
   assert.equal(result.mutation, false);
@@ -17507,7 +18338,24 @@ test('Production record (2026-12-16): the sixteenth production rebuild (run 4969
     // (Or moved on by the wallet top-up robot plan, 2026-12-17, planning only, which moved auth-financial-totp.mjs on from the
     // bytes this rebuild put live, and app-services.mjs on from them again, superseding the Procore plan's bytes.)
     assert.equal(movedOn, PLAN_PRE_REBUILD17_RECORD.members[name].manifest === STAMP_GROW_REL || PLAN.members[name].manifest === WALLET_SPEEDS_REL
-      || PLAN.members[name].manifest === PROCORE_REL || PLAN.members[name].manifest === WALLET_TOPUP_REL, name);
+      || PLAN.members[name].manifest === PROCORE_REL
+      // (Read before the login-only MFA plan, 2026-12-20, which moved auth-financial-totp.mjs on again.)
+      || PLAN_PRE_LOGIN_ONLY.members[name].manifest === WALLET_TOPUP_REL
+      // (Or moved on by the partner saved account plan, 2026-12-19, which moved moov-send.mjs on again.)
+      || PLAN.members[name].manifest === PARTNER_SAVED_REL
+      // (Or moved on by the ClaimTitan connection API plan, 2026-12-19, which moved app-services.mjs on again.)
+      // (Read before the twenty-fourth production rebuild record, 2026-12-20, which names its applied record on that row.)
+      || PLAN_PRE_REBUILD24_RECORD.members[name].manifest === CLAIMTITAN_REL
+      // (Or moved on by the SQL 204 validator plan, 2026-12-20, planning only, which moved db-readonly-validate.mjs on from the
+      // bytes this rebuild put live; read before the twenty-sixth production rebuild record, 2026-12-21, which names its applied
+      // record on that row.)
+      || PLAN_PRE_REBUILD26_RECORD.members[name].manifest === VALIDATOR_SQL204_REL
+      // (Or moved on by the auto-deposit front image plan, 2026-12-22, planning only, which moved checkalt-submit.mjs on.)
+      // (Read before the twenty-eighth production rebuild record, 2026-12-22, which names its applied record on that row.)
+      || PLAN_PRE_REBUILD28_RECORD.members[name].manifest === FRONT_IMAGE_REL
+      // (Or moved on by the auto-deposit company switch plan, 2026-12-22, planning only, which moved checkalt-authz.mjs on.)
+      // (Read before the twenty-ninth production rebuild record, 2026-12-22, which names its applied record on that row.)
+      || PLAN_PRE_REBUILD29_RECORD.members[name].manifest === COMPANY_SWITCH_REL, name);
     const rebuilt = rebuild.members[name]?.accepted_sha256 ?? rebuild.added[name];
     const planned = PLAN_PRE_REBUILD16_RECORD.members[name];
     // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash.
@@ -17571,7 +18419,8 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   const MEMBER = ENDORSEMENT_MEMBER;
   const manifest = STAMP_GROW;
   const entry = manifest.members[MEMBER];
-  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  // (Main's bytes read before the pay to the order always plan, 2026-12-18, planning only, which moved the file on.)
+  const onMain = payToAlwaysMain(MEMBER);
   assert.equal(manifest.workstream_id, 'endorsement-stamp-grows-box');
   assert.equal(manifest.deploy_authorized, false);
   assert.match(manifest.authorization, /^Pending owner review \(2026-12-16\)\. Planning only/);
@@ -17597,8 +18446,12 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   // The row: main's bytes accepted, the applied bytes expected, no hold; read before this plan, the applied record's row.
   assert.deepEqual(PLAN_AS_PLANNED.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: STAMP_GROW_REL });
   assert.deepEqual(PLAN_PRE_STAMP_GROW.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: entry.previous_manifest });
-  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_AS_PLANNED }).ok, true);
-  assert.equal(stampGrowMainStandsIn(PLAN_PRE_STAMP_GROW).members[MEMBER].accepted_sha256, onMain);
+  // (Guard replays run main's bytes, which the pay to the order always plan, 2026-12-18, moved on: they stand in.)
+  const mainNow = sha(`aws/functions/api/${MEMBER}`);
+  const replay = payToAlwaysMainStandsIn(PLAN_AS_PLANNED);
+  assert.deepEqual(replay.members[MEMBER], { ...PLAN_AS_PLANNED.members[MEMBER], accepted_sha256: mainNow });
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: replay }).ok, true);
+  assert.equal(stampGrowMainStandsIn(PLAN_PRE_STAMP_GROW).members[MEMBER].accepted_sha256, mainNow);
   // Nothing else in the plan moves. (Read as the plan stood before the automatic payout sweep save plan, 2026-12-16, planning
   // only, which came later and moved providers.mjs and moov-onboard.mjs on.)
   const others = structuredClone(PLAN_PRE_STAMP_GROW);
@@ -17627,26 +18480,27 @@ test('Endorsement stamp grows the box (owner 2026-12-16, planning only): endorse
   assert.match(source, /export const growEndorsementBox = /);
   assert.match(source, /export const placeEndorsementInBox = /);
   assert.match(source, /stamp_placement: rendered\.stampPlacement/);
-  // Inspect: the applied bytes READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
+  // Inspect (replayed with main's bytes standing in): the applied bytes READY, main's ALREADY_ACCEPTED, anything else a
+  // reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const ready = await run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PLAN_AS_PLANNED }) });
+  const ready = await run(inspect, { root: ROOT, plan: replay, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: replay }) });
   assert.equal(ready.state, 'READY');
   assert.equal(ready.mutation, false);
-  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: onMain, plan: PLAN_AS_PLANNED }) })).state, 'ALREADY_ACCEPTED');
+  assert.equal((await run(inspect, { root: ROOT, plan: replay, inspectLive: liveFor(MEMBER, { sha256: mainNow, plan: replay }) })).state, 'ALREADY_ACCEPTED');
   for (const other of [STAMP_BOX.members[MEMBER].live_sha256, 'e'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, plan: PLAN_AS_PLANNED, inspectLive: liveFor(MEMBER, { sha256: other, plan: PLAN_AS_PLANNED }) }),
+      run(inspect, { root: ROOT, plan: replay, inspectLive: liveFor(MEMBER, { sha256: other, plan: replay }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       other,
     );
   }
   // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
   await assert.rejects(
-    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_AS_PLANNED }).deps, plan: PLAN_AS_PLANNED }),
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: replay }).deps, plan: replay }),
     (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
   );
-  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_AS_PLANNED });
-  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN_AS_PLANNED });
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: replay });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: replay });
   assert.equal(planned.mutation, false);
   assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
 });
@@ -17752,7 +18606,8 @@ test('Production record (2026-12-16): the seventeenth production rebuild (run 49
   assert.deepEqual(listed, [MEMBER]);
   assert.deepEqual(Object.keys(record.members), listed);
   assert.deepEqual(Object.keys(rebuild.added), []);
-  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  // (Main's bytes read before the pay to the order always plan, 2026-12-18, planning only, which moved the file on.)
+  const onMain = payToAlwaysMain(MEMBER);
   const planned = PLAN_PRE_REBUILD17_RECORD.members[MEMBER];
   // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from the bytes the row expected.
   assert.equal(rebuild.members[MEMBER].accepted_sha256, onMain);
@@ -17762,16 +18617,23 @@ test('Production record (2026-12-16): the seventeenth production rebuild (run 49
   assert.deepEqual(record.members[MEMBER], { live_sha256: onMain, accepted_sha256: onMain, operation: 'replace', previous_manifest: STAMP_GROW_REL });
   assert.ok(record.notes.includes(`${MEMBER} REPLACE ${planned.expected_live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
   // The row: the applied bytes accepted and expected live, no hold; read before the record, the planning row.
-  assert.deepEqual(PLAN.members[MEMBER], { ...planned, expected_live_sha256: onMain, manifest: REBUILD17_APPLIED_REL });
+  // (Read before the pay to the order always plan, 2026-12-18, planning only, which moved the row on.)
+  const RECORD_PLAN = PLAN_PRE_PAY_TO_ALWAYS;
+  assert.deepEqual(RECORD_PLAN.members[MEMBER], { ...planned, expected_live_sha256: onMain, manifest: REBUILD17_APPLIED_REL });
   assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN }).ok, true);
-  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as run 49859796699 read); the pre-rebuild bytes, or anything else, a reconciliation stop.
+  // Inspect: as run 49859796699 read, the applied bytes were ALREADY_ACCEPTED. Replayed with main's bytes standing in (the
+  // pay to the order always plan moved the file on), the applied bytes are that plan's starting point, READY, and main's
+  // ALREADY_ACCEPTED; the pre-rebuild bytes, or anything else, a reconciliation stop.
   const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
-  const done = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) });
+  const committed = payToAlwaysMainStandsIn(RECORD_PLAN);
+  const mainNow = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal((await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: onMain, plan: committed }) })).state, 'READY');
+  const done = await run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: mainNow, plan: committed }) });
   assert.equal(done.state, 'ALREADY_ACCEPTED');
   assert.equal(done.mutation, false);
   for (const other of [planned.expected_live_sha256, 'd'.repeat(64)]) {
     await assert.rejects(
-      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      run(inspect, { root: ROOT, plan: committed, inspectLive: liveFor(MEMBER, { sha256: other, plan: committed }) }),
       (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
       other,
     );
@@ -17878,7 +18740,8 @@ test('Wallet-aware payout speeds (2026-12-17, planning only): moov-send.mjs and 
   }
   for (const name of MEMBERS) {
     const entry = manifest.members[name];
-    const onMain = sha(`aws/functions/api/${name}`);
+    // (Main's bytes, read before the partner saved account plan, 2026-12-19, which moved moov-send.mjs on.)
+    const onMain = partnerSavedMain(name);
     const row = before.members[name];
     // Main's bytes accepted; the row's expected live bytes kept; its hold and its place in the order unchanged.
     assert.equal(entry.operation, 'replace', name);
@@ -17932,27 +18795,32 @@ test('Wallet-aware payout speeds (2026-12-17, planning only): moov-send.mjs and 
   assert.ok(PLANNED.notes.endsWith(`No new member, no order change; no sql_prerequisites entry. Manifest ${WALLET_SPEEDS_REL}. Nothing deployed.`));
   // Inspect: READY on the live bytes each REPLACE starts from, ALREADY_ACCEPTED on main's; anything else is a reconciliation
   // stop, including for the billing engine the bytes the eighth production rebuild records live (the superseded plan's).
+  // (The guard runs read main's files: for moov-send.mjs, which the partner saved account plan, 2026-12-19, moved on, they
+  // run on the plan as it stood before that plan, with main's bytes standing in for this plan's.)
   for (const name of MEMBERS) {
     const entry = manifest.members[name];
+    const moved = Boolean(PARTNER_SAVED.members[name]);
+    const P = moved ? partnerSavedMainStandsIn(PLAN_PRE_PARTNER_SAVED) : PLAN;
+    const acceptedNow = moved ? sha(`aws/functions/api/${name}`) : entry.accepted_sha256;
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
-    const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.live_sha256 }) });
+    const ready = await run(inspect, { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: entry.live_sha256, plan: P }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
-    assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED', name);
+    assert.equal((await run(inspect, { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: acceptedNow, plan: P }) })).state, 'ALREADY_ACCEPTED', name);
     const stops = ['e'.repeat(64)];
     if (name === ENGINE) stops.push(NO_ADDITIONAL.members[name].accepted_sha256);
     for (const other of stops) {
-      await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
+      await assert.rejects(run(inspect, { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: other, plan: P }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
     }
     // Apply (dry): the member needs this run's own approval; with it, a dry run plans one REPLACE and writes nothing.
     const env = (extra = {}) => applyEnv(name, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, ...extra });
     await assert.rejects(
-      run(env({ CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+      run(env({ CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, { sha256: entry.live_sha256, plan: P }).deps, plan: P }),
       (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
       name,
     );
-    const { deps, calls } = applyDeps(name, { sha256: entry.live_sha256, plan: PLAN });
-    const planned = await run(env(), { ...deps, plan: PLAN });
+    const { deps, calls } = applyDeps(name, { sha256: entry.live_sha256, plan: P });
+    const planned = await run(env(), { ...deps, plan: P });
     assert.equal(planned.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, { replace: [name], add: [] }, name);
   }
@@ -18070,7 +18938,16 @@ test('Wallet top-up robot (2026-12-17, planning only): ADD wallet-topup-settings
   const FUND_ADD_REL = 'aws/tests/fixtures/production-moov-wallet-fund-manifest-2026-10-13.json';
   const manifest = WALLET_TOPUP;
   const before = PLAN_PRE_WALLET_TOPUP;
-  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  // (Main's bytes before the ClaimTitan connection API plan, 2026-12-19, planning only, which came later and moved
+  // app-services.mjs on from the bytes this plan accepted: claimTitanMain. mainNow is main's bytes today.)
+  const onMain = (name) => claimTitanMain(name);
+  const mainNow = (name) => sha(`aws/functions/api/${name}`);
+  // (Read before the first endorsement emails API plan, 2026-12-18, planning only, which came later: it added
+  // first-endorsement-emails.mjs just before workflow.mjs and moved workflow.mjs and workflow-rpc.mjs on; no member of this plan
+  // moves. PLANNED is the plan as this change left it, and the guard runs, which read main's files, run on it with main's bytes
+  // standing in. Its own test is at the end.)
+  const PLANNED = PLAN_PRE_FIRST_EMAILS;
+  const PLAN_RUN = firstEmailsMainStandsIn(PLANNED);
   assert.equal(manifest.workstream_id, 'wallet-topup-robot');
   assert.equal(manifest.deploy_authorized, false);
   assert.match(manifest.authorization, /^Pending owner review \(2026-12-17\)\. Planning only/);
@@ -18088,7 +18965,7 @@ test('Wallet top-up robot (2026-12-17, planning only): ADD wallet-topup-settings
   const addImports = localImports(addSource, ADD);
   assert.deepEqual(addImports, ['data.mjs', 'providers/production/moov-fund-authz.mjs', 'tenant-email-domain.mjs']);
   assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: onMain(ADD), operation: 'add', required_imports: addImports });
-  for (const dep of addImports) assert.ok(PLAN.order.indexOf(dep) >= 0 && PLAN.order.indexOf(dep) < PLAN.order.indexOf(ADD), dep);
+  for (const dep of addImports) assert.ok(PLANNED.order.indexOf(dep) >= 0 && PLANNED.order.indexOf(dep) < PLANNED.order.indexOf(ADD), dep);
   assert.equal(before.members[ADD], undefined);
   // The router supersedes the Procore connection API plan's row, whose bytes were never applied to production: the same live
   // bytes (the sixteenth production rebuild's applied record), the same previous manifest.
@@ -18114,48 +18991,48 @@ test('Wallet top-up robot (2026-12-17, planning only): ADD wallet-topup-settings
   assert.deepEqual(manifest.members[FUND], { live_sha256: fundAdd.accepted_sha256, accepted_sha256: onMain(FUND), operation: 'replace', previous_manifest: FUND_ADD_REL });
   for (const name of [ROUTER, TOTP, FUND]) assert.notEqual(manifest.members[name].live_sha256, onMain(name), name);
   // The rows, the order, the workflow option and the notes.
-  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: WALLET_TOPUP_REL });
+  assert.deepEqual(PLANNED.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: WALLET_TOPUP_REL });
   for (const name of [ROUTER, TOTP]) {
-    assert.deepEqual(PLAN.members[name], { ...before.members[name], accepted_sha256: onMain(name), expected_live_sha256: manifest.members[name].live_sha256, manifest: WALLET_TOPUP_REL }, name);
+    assert.deepEqual(PLANNED.members[name], { ...before.members[name], accepted_sha256: onMain(name), expected_live_sha256: manifest.members[name].live_sha256, manifest: WALLET_TOPUP_REL }, name);
   }
-  assert.deepEqual(PLAN.members[FUND], { operation: 'replace', accepted_sha256: onMain(FUND), expected_live_sha256: manifest.members[FUND].live_sha256, sql_before: null, manifest: WALLET_TOPUP_REL });
+  assert.deepEqual(PLANNED.members[FUND], { operation: 'replace', accepted_sha256: onMain(FUND), expected_live_sha256: manifest.members[FUND].live_sha256, sql_before: null, manifest: WALLET_TOPUP_REL });
   // SQL 199 holds no row and is not a prerequisite: the route answers not ready without it, and only the job needs it.
-  assert.equal(Object.values(PLAN.members).some((row) => /\/199_/.test(row.sql_before ?? '')), false);
-  assert.equal(Object.keys(PLAN.sql_prerequisites).some((file) => /\/199_/.test(file)), false);
-  assert.equal(PLAN.order.indexOf(ADD) + 1, PLAN.order.indexOf(ROUTER));
-  assert.equal(PLAN.order.indexOf('procore.mjs') + 1, PLAN.order.indexOf(ADD));
-  assert.deepEqual(PLAN.order.filter((name) => name !== ADD), before.order);
-  assert.ok(WORKFLOW.includes(`          - procore.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
-  assert.equal(WORKFLOW_PRE_WALLET_TOPUP.length + `          - ${ADD}\n`.length, WORKFLOW.length);
+  assert.equal(Object.values(PLANNED.members).some((row) => /\/199_/.test(row.sql_before ?? '')), false);
+  assert.equal(Object.keys(PLANNED.sql_prerequisites).some((file) => /\/199_/.test(file)), false);
+  assert.equal(PLANNED.order.indexOf(ADD) + 1, PLANNED.order.indexOf(ROUTER));
+  assert.equal(PLANNED.order.indexOf('procore.mjs') + 1, PLANNED.order.indexOf(ADD));
+  assert.deepEqual(PLANNED.order.filter((name) => name !== ADD), before.order);
+  assert.ok(WORKFLOW_PRE_FIRST_EMAILS.includes(`          - procore.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
+  assert.equal(WORKFLOW_PRE_WALLET_TOPUP.length + `          - ${ADD}\n`.length, WORKFLOW_PRE_FIRST_EMAILS.length);
   for (const name of MEMBERS) {
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN_RUN }).ok, true, name);
     assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
   }
   // The jobs are not overlay members: index.mjs is never overlaid, and the job modules are in no row.
-  assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
+  assert.ok(PLANNED.do_not_overlay.includes('index.mjs'));
   for (const name of ['wallet-topup.mjs', 'wallet-topup-plan.mjs', 'wallet-topup-balance.mjs']) {
-    assert.equal(PLAN.members[name], undefined, name);
+    assert.equal(PLANNED.members[name], undefined, name);
     assert.ok(!localImports(fs.readFileSync(path.join(API, ROUTER), 'utf8'), ROUTER).includes(name), name);
     assert.ok(!localImports(addSource, ADD).includes(name), name);
   }
   // Nothing else in the plan moves.
   const others = structuredClone(before);
-  for (const name of MEMBERS) others.members[name] = PLAN.members[name];
-  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLAN.members).sort());
-  for (const name of Object.keys(PLAN.members)) assert.deepEqual(others.members[name], PLAN.members[name], name);
-  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
-  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
-  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
-  assert.ok(PLAN.notes.startsWith(before.notes));
-  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(WALLET_TOPUP_NOTE));
-  assert.ok(PLAN.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
+  for (const name of MEMBERS) others.members[name] = PLANNED.members[name];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLANNED.members).sort());
+  for (const name of Object.keys(PLANNED.members)) assert.deepEqual(others.members[name], PLANNED.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, PLANNED.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLANNED.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLANNED.live_identity_at_plan);
+  assert.ok(PLANNED.notes.startsWith(before.notes));
+  assert.ok(PLANNED.notes.slice(before.notes.length).startsWith(WALLET_TOPUP_NOTE));
+  assert.ok(PLANNED.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
   for (const name of [ROUTER, TOTP, FUND]) {
-    assert.ok(PLAN.notes.includes(`REPLACE ${name} ${manifest.members[name].live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
+    assert.ok(PLANNED.notes.includes(`REPLACE ${name} ${manifest.members[name].live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
     assert.ok(manifest.notes.includes(`REPLACE ${name} ${manifest.members[name].live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
   }
   assert.ok(manifest.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
-  assert.ok(PLAN.notes.includes(`superseding the Procore connection API plan's unapplied bytes ${superseded.accepted_sha256.slice(0, 8)}`));
-  assert.ok(PLAN.notes.endsWith(`Manifest ${WALLET_TOPUP_REL}. Nothing deployed.`));
+  assert.ok(PLANNED.notes.includes(`superseding the Procore connection API plan's unapplied bytes ${superseded.accepted_sha256.slice(0, 8)}`));
+  assert.ok(PLANNED.notes.endsWith(`Manifest ${WALLET_TOPUP_REL}. Nothing deployed.`));
   // What the members carry. The router imports the ADD statically and dispatches the route to it, keeping the Procore route.
   const routerSource = fs.readFileSync(path.join(API, ROUTER), 'utf8');
   assert.ok(localImports(routerSource, ROUTER).includes(ADD));
@@ -18174,43 +19051,1508 @@ test('Wallet top-up robot (2026-12-17, planning only): ADD wallet-topup-settings
   // (Every static import is a module the plan already orders before it; none is a wallet top-up file.)
   for (const dep of localImports(fundSource, FUND)) {
     assert.ok(!dep.startsWith('wallet-topup'), dep);
-    if (PLAN.members[dep]) assert.ok(PLAN.order.indexOf(dep) < PLAN.order.indexOf(FUND), dep);
+    if (PLANNED.members[dep]) assert.ok(PLANNED.order.indexOf(dep) < PLANNED.order.indexOf(FUND), dep);
   }
   // Inspect: the ADD READY while absent and ALREADY_ACCEPTED at main's bytes, anything else a collision; each REPLACE READY on
   // the live bytes it starts from, ALREADY_ACCEPTED on main's; anything else, and for the router the superseded Procore bytes,
   // which production never had, is a reconciliation stop.
   const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
-  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: onMain(ADD) }) })).state, 'ALREADY_ACCEPTED');
-  await assert.rejects(run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  // (Run on the plan as this change left it, with main's bytes standing in: the ClaimTitan connection API plan, 2026-12-19,
+  // moved the router on, so this plan's router bytes, never live under this row, are a reconciliation stop as well.)
+  const P = PLAN_RUN;
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: P, inspectLive: liveFor(ADD, { plan: P }) })).state, 'READY');
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: P, inspectLive: liveFor(ADD, { sha256: mainNow(ADD), plan: P }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect(ADD), { root: ROOT, plan: P, inspectLive: liveFor(ADD, { sha256: 'e'.repeat(64), plan: P }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
   for (const name of [ROUTER, TOTP, FUND]) {
     const live = manifest.members[name].live_sha256;
-    const ready = await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: live }) });
+    const ready = await run(inspect(name), { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: live, plan: P }) });
     assert.equal(ready.state, 'READY', name);
     assert.equal(ready.mutation, false, name);
-    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: onMain(name) }) })).state, 'ALREADY_ACCEPTED', name);
-    for (const other of [...(name === ROUTER ? [superseded.accepted_sha256] : []), 'e'.repeat(64)]) {
-      await assert.rejects(run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
+    assert.equal((await run(inspect(name), { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: mainNow(name), plan: P }) })).state, 'ALREADY_ACCEPTED', name);
+    for (const other of [...(name === ROUTER ? [superseded.accepted_sha256] : []), ...(onMain(name) === mainNow(name) ? [] : [onMain(name)]), 'e'.repeat(64)]) {
+      await assert.rejects(run(inspect(name), { root: ROOT, plan: P, inspectLive: liveFor(name, { sha256: other, plan: P }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
     }
   }
   // Apply (dry): the router is refused while the ADD is not live (its import would not link); each member needs this run's own
   // approval; with it, a dry run plans one operation for that member and writes nothing.
   const liveOf = (name) => manifest.members[name].live_sha256;
   const env = (name, extra = {}) => applyEnv(name, { ...(liveOf(name) ? { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: liveOf(name) } : {}), ...extra });
-  const opts = (name, extra = {}) => ({ ...(liveOf(name) ? { sha256: liveOf(name) } : {}), plan: PLAN, ...extra });
+  const opts = (name, extra = {}) => ({ ...(liveOf(name) ? { sha256: liveOf(name) } : {}), plan: PLAN_RUN, ...extra });
   await assert.rejects(
-    run(env(ROUTER), { ...applyDeps(ROUTER, opts(ROUTER, { pending: [ADD] })).deps, plan: PLAN }),
+    run(env(ROUTER), { ...applyDeps(ROUTER, opts(ROUTER, { pending: [ADD] })).deps, plan: PLAN_RUN }),
     (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(ADD),
   );
   for (const name of MEMBERS) {
     await assert.rejects(
-      run(env(name, { CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, opts(name)).deps, plan: PLAN }),
+      run(env(name, { CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, opts(name)).deps, plan: PLAN_RUN }),
       (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
       name,
     );
     const { deps, calls } = applyDeps(name, opts(name));
-    const planned = await run(env(name), { ...deps, plan: PLAN });
+    const planned = await run(env(name), { ...deps, plan: PLAN_RUN });
     assert.equal(planned.mutation, false, name);
     assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
   }
+});
+
+test('First endorsement emails API (2026-12-18, planning only): ADD first-endorsement-emails.mjs just before workflow.mjs, importing only names live members already export, then workflow.mjs and workflow-rpc.mjs REPLACE from the bytes their applied records put live; holds kept, no SQL', async () => {
+  const ADD = 'first-endorsement-emails.mjs';
+  const WORKFLOW_MEMBER = 'workflow.mjs';
+  const RPC = 'workflow-rpc.mjs';
+  const REPLACES = [WORKFLOW_MEMBER, RPC];
+  const MEMBERS = [ADD, ...REPLACES];
+  const manifest = FIRST_EMAILS;
+  const before = PLAN_PRE_FIRST_EMAILS;
+  // (Read before the Procore side panel API plan, 2026-12-17, planning only, which came later: it moved procore.mjs on; no
+  // member of this plan moves. PLANNED is the plan as this change left it, and the guard runs, which read main's files, run on
+  // it with main's bytes standing in. Its own test is at the end.)
+  const PLANNED = PLAN_PRE_PROCORE_PANEL;
+  const PLAN_RUN = procorePanelMainStandsIn(PLANNED);
+  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  assert.equal(FIRST_EMAILS_ADD, ADD);
+  assert.equal(manifest.workstream_id, 'first-endorsement-emails-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-18\)\. Planning only/);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['send_endorsement_request', 'runAuthenticatedEndorsement', 'after the move has committed', 'each email in its own transaction',
+    'counts only (data.first_endorsement_emails)', 'check-endorsement.mjs is unchanged', 'SQL 169 hold kept', 'SQL 185 hold kept',
+    'SOURCE_RECONCILIATION_REQUIRED', 'No SQL', 'No email provider, sink', 'release-lock change', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.deepEqual(Object.keys(manifest.members), MEMBERS);
+  // The ADD: main's bytes, two local imports, both live members (no ADD of any plan); the names it takes are ones the live
+  // bytes already export (the live workflow.mjs and workflow-rpc.mjs import withIdentity and withIdentityWrite from data.mjs,
+  // and check-endorsement.mjs is byte-identical to the bytes its applied record put live).
+  const addSource = fs.readFileSync(path.join(API, ADD), 'utf8');
+  const addImports = localImports(addSource, ADD);
+  assert.deepEqual(addImports, ['check-endorsement.mjs', 'data.mjs']);
+  assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: onMain(ADD), operation: 'add', required_imports: addImports });
+  // data.mjs statically; check-endorsement.mjs by a destructured dynamic import() on the send path only (so loading an
+  // importer never loads email.mjs and the SES client), which the guard's link check reads like a static one.
+  assert.deepEqual([...addSource.matchAll(/^import \{ ([^}]+) \} from '\.\/([^']+)';$/gm)].map((m) => [m[2], m[1]]), [['data.mjs', 'withIdentity, withIdentityWrite']]);
+  assert.deepEqual([...addSource.matchAll(/^import .* from '(\.[^']+)';$/gm)].map((m) => m[1]), ['./data.mjs']);
+  assert.match(addSource, /^\s+const \{ runAuthenticatedEndorsement \} = await import\('\.\/check-endorsement\.mjs'\);$/m);
+  assert.deepEqual(namedImports(addSource, ADD), [
+    { module: 'data.mjs', names: ['withIdentity', 'withIdentityWrite'] },
+    { module: 'check-endorsement.mjs', names: ['runAuthenticatedEndorsement'] },
+  ]);
+  const endorsementRow = PLANNED.members['check-endorsement.mjs'];
+  assert.equal(endorsementRow.operation, 'replace');
+  assert.equal(endorsementRow.accepted_sha256, endorsementRow.expected_live_sha256);
+  assert.equal(onMain('check-endorsement.mjs'), endorsementRow.expected_live_sha256);
+  assert.match(fs.readFileSync(path.join(API, 'check-endorsement.mjs'), 'utf8'), /^export (async )?(function|const) runAuthenticatedEndorsement\b/m);
+  const dataSource = fs.readFileSync(path.join(API, 'data.mjs'), 'utf8');
+  assert.match(dataSource, /^export (async )?(function|const) withIdentity\b/m);
+  assert.match(dataSource, /^export (async )?(function|const) withIdentityWrite\b/m);
+  for (const name of REPLACES) assert.equal(firstEmailsMain(name), manifest.members[name].live_sha256, name);
+  for (const dep of addImports) {
+    assert.equal(PLANNED.members[dep].operation, 'replace', dep);
+    assert.ok(!PLANNED.do_not_overlay.includes(dep), dep);
+    assert.equal(fs.existsSync(path.join(API, dep)), true, dep);
+  }
+  // As for login-mfa.mjs: the ADD's imports are live members that sit later in the order; what the ADD must precede is every
+  // member that imports it.
+  for (const name of REPLACES) {
+    const source = fs.readFileSync(path.join(API, name), 'utf8');
+    assert.ok(localImports(source, name).includes(ADD), name);
+    assert.match(source, /^import \{ sendFirstEndorsementEmailsAfterCommit \} from '\.\/first-endorsement-emails\.mjs';$/m, name);
+    assert.ok(PLANNED.order.indexOf(ADD) < PLANNED.order.indexOf(name), name);
+  }
+  for (const [name, row] of Object.entries(PLANNED.members)) {
+    if (name === ADD || !fs.existsSync(path.join(API, name))) continue;
+    if (localImports(fs.readFileSync(path.join(API, name), 'utf8'), name).includes(ADD)) assert.ok(REPLACES.includes(name), `${name} ${row.operation}`);
+  }
+  // The REPLACEs start from the bytes their applied records put live, which the rows expected live; main's bytes accepted.
+  for (const name of REPLACES) {
+    const entry = manifest.members[name];
+    const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256], name);
+    assert.deepEqual(entry, { live_sha256: entry.live_sha256, accepted_sha256: onMain(name), operation: 'replace', previous_manifest: entry.previous_manifest }, name);
+    assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
+    assert.deepEqual(before.members[name], { ...before.members[name], accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, manifest: entry.previous_manifest }, name);
+    assert.deepEqual(PLANNED.members[name], { ...before.members[name], accepted_sha256: onMain(name), expected_live_sha256: entry.live_sha256, manifest: FIRST_EMAILS_REL }, name);
+  }
+  assert.equal(manifest.members[WORKFLOW_MEMBER].previous_manifest, CASH_JOB_DELETE_APPLIED_REL);
+  assert.equal(manifest.members[RPC].previous_manifest, LOSS_DRAFT_ADD_DOCUMENT_APPLIED_REL);
+  // Holds kept: SQL 169 and SQL 185, both recorded live; no new SQL.
+  assert.equal(PLANNED.members[WORKFLOW_MEMBER].sql_before, SQL169_FILE);
+  assert.equal(PLANNED.members[RPC].sql_before, MONITORED_CLAIMS_SQL185);
+  assert.equal(PLANNED.sql_prerequisites[SQL169_FILE].verified_live, true);
+  assert.equal(PLANNED.sql_prerequisites[MONITORED_CLAIMS_SQL185].verified_live, true);
+  // The ADD row and its order entry, just before workflow.mjs; the workflow offers it there.
+  assert.deepEqual(PLANNED.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: FIRST_EMAILS_REL });
+  assert.equal(PLANNED.order.indexOf(ADD) + 1, PLANNED.order.indexOf(WORKFLOW_MEMBER));
+  assert.deepEqual(PLANNED.order.filter((name) => name !== ADD), before.order);
+  assert.ok(WORKFLOW.includes(`          - workflow-transitions.mjs\n          - ${ADD}\n          - ${WORKFLOW_MEMBER}\n`));
+  // (Read before the ClaimTitan connection API plan, 2026-12-19, which came later and added its own option.)
+  assert.equal(WORKFLOW_PRE_FIRST_EMAILS.length + `          - ${ADD}\n`.length, WORKFLOW_PRE_CLAIMTITAN.length);
+  for (const name of MEMBERS) assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+  // Nothing else in the plan moves. (Read as this change left the plan, before the pay to the order always plan, 2026-12-18,
+  // planning only, which came later, moved the endorsement-composite.mjs row on and appends its own note.)
+  const LEFT = PLAN_PRE_PAY_TO_ALWAYS;
+  const others = structuredClone(before);
+  for (const name of MEMBERS) others.members[name] = LEFT.members[name];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(LEFT.members).sort());
+  for (const name of Object.keys(LEFT.members)) assert.deepEqual(others.members[name], LEFT.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, LEFT.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, LEFT.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, LEFT.live_identity_at_plan);
+  assert.ok(LEFT.notes.startsWith(before.notes));
+  assert.ok(LEFT.notes.slice(before.notes.length).startsWith(FIRST_EMAILS_NOTE));
+  assert.ok(LEFT.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
+  for (const name of REPLACES) {
+    assert.ok(LEFT.notes.includes(`${name} ${manifest.members[name].live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
+  }
+  assert.ok(LEFT.notes.endsWith(`Manifest ${FIRST_EMAILS_REL}. Nothing deployed.`));
+  // Inspect: the ADD READY while absent and ALREADY_ACCEPTED at main's bytes, anything else a collision; each REPLACE READY on
+  // the live bytes it starts from, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD) })).state, 'READY');
+  assert.equal((await run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: onMain(ADD) }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect(ADD), { root: ROOT, inspectLive: liveFor(ADD, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  for (const name of REPLACES) {
+    const live = manifest.members[name].live_sha256;
+    const ready = await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: live }) });
+    assert.equal(ready.state, 'READY', name);
+    assert.equal(ready.mutation, false, name);
+    assert.equal((await run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: onMain(name) }) })).state, 'ALREADY_ACCEPTED', name);
+    await assert.rejects(run(inspect(name), { root: ROOT, inspectLive: liveFor(name, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
+  }
+  // Apply (dry): an importer is refused while the ADD is not live (its import would not link); each member needs this run's own
+  // approval; with it, a dry run plans one operation for that member and writes nothing.
+  const liveOf = (name) => manifest.members[name].live_sha256;
+  const env = (name, extra = {}) => applyEnv(name, { ...(liveOf(name) ? { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: liveOf(name) } : {}), ...extra });
+  const opts = (name, extra = {}) => ({ ...(liveOf(name) ? { sha256: liveOf(name) } : {}), plan: PLAN_RUN, ...extra });
+  for (const name of REPLACES) {
+    await assert.rejects(
+      run(env(name), { ...applyDeps(name, opts(name, { pending: [ADD] })).deps, plan: PLAN_RUN }),
+      (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(ADD),
+      name,
+    );
+  }
+  for (const name of MEMBERS) {
+    await assert.rejects(
+      run(env(name, { CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, opts(name)).deps, plan: PLAN_RUN }),
+      (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+      name,
+    );
+    const { deps, calls } = applyDeps(name, opts(name));
+    const planned = await run(env(name), { ...deps, plan: PLAN_RUN });
+    assert.equal(planned.mutation, false, name);
+    assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
+    assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
+  }
+});
+
+test('Endorsement pay to the order always on (2026-12-18, planning only): endorsement-composite.mjs REPLACE from the bytes the seventeenth production rebuild put live; no SQL, no new import, no new member; no rebuild section lists the new bytes', async () => {
+  const MEMBER = ENDORSEMENT_MEMBER;
+  const manifest = PAY_TO_ALWAYS;
+  const entry = manifest.members[MEMBER];
+  const before = PLAN_PRE_PAY_TO_ALWAYS;
+  // (Read before the negative wallet balance plan, 2026-12-18, and the Procore side panel API plan, 2026-12-17, both planning
+  // only, which came later: they moved moov-wallet.mjs and procore.mjs on; this plan's member does not move. PLANNED is the plan
+  // as this change left it, and the guard runs, which read main's files, run on it with main's bytes standing in.)
+  const PLANNED = PLAN_PRE_NEG_WALLET;
+  const PLAN_RUN = negWalletMainStandsIn(PLANNED);
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  assert.equal(manifest.workstream_id, 'endorsement-pay-to-order-always');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-18\)\. Planning only/);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['"Pay to the order should be on every automated check"', '"Remove the button"',
+    `REPLACE ${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`, 'a saved showPayToOrder false is ignored',
+    'A blank Company Name still leaves the pay-to lines out', 'rebuild apply run 49855695519', 'a read-only production inspect must confirm it before any apply',
+    'SOURCE_RECONCILIATION_REQUIRED', 'No new import', 'No SQL', 'No rebuild section lists the new bytes', 'Not accepted on staging yet', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // Main's bytes accepted; it starts from the bytes the seventeenth production rebuild put live (its applied record), never main's.
+  assert.deepEqual(manifest.members, { [MEMBER]: { live_sha256: entry.live_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: REBUILD17_APPLIED_REL } });
+  assert.notEqual(entry.live_sha256, onMain);
+  const applied = REBUILD17_APPLIED.members[MEMBER];
+  assert.deepEqual([applied.live_sha256, applied.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
+  assert.equal(payToAlwaysMain(MEMBER), entry.live_sha256);
+  // The row: main's bytes accepted, the applied bytes expected, no hold; read before this plan, the applied record's row.
+  assert.deepEqual(PLANNED.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: PAY_TO_ALWAYS_REL });
+  assert.deepEqual(before.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: REBUILD17_APPLIED_REL });
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_RUN }).ok, true);
+  assert.equal(payToAlwaysMainStandsIn(before).members[MEMBER].accepted_sha256, onMain);
+  // Nothing else in the plan moves.
+  const others = structuredClone(before);
+  // (Read as the plan stood before the negative wallet balance plan, 2026-12-18, which came later and moved moov-wallet.mjs on.)
+  const after = PLAN_PRE_NEG_WALLET;
+  others.members[MEMBER] = after.members[MEMBER];
+  assert.deepEqual(others.members, after.members);
+  assert.deepEqual(before.order, after.order);
+  assert.deepEqual(before.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, after.live_identity_at_plan);
+  assert.ok(after.notes.startsWith(before.notes));
+  assert.ok(after.notes.slice(before.notes.length).startsWith(PAY_TO_ALWAYS_NOTE));
+  assert.ok(after.notes.includes(`${MEMBER} ${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  assert.ok(after.notes.endsWith(`Manifest ${PAY_TO_ALWAYS_REL}. Nothing deployed.`));
+  // No new module: the same local imports as the applied bytes had, all in the package.
+  const source = fs.readFileSync(path.join(API, MEMBER), 'utf8');
+  assert.deepEqual(localImports(source, MEMBER).sort(), [
+    'providers/production/checkalt-eligibility.mjs',
+    'providers/production/checkalt-idempotency.mjs',
+    'providers/production/checkalt-image-compliance.mjs',
+    'providers/production/checkalt-images.mjs',
+    'storage-paths.mjs',
+  ]);
+  assert.match(source, /export const clampEndorsementOverride = /);
+  assert.doesNotMatch(source, /showPayToOrder: Boolean\(next\.showPayToOrder\)/);
+  // No rebuild section lists the new bytes, apart from the thirty-fifth staging section (inspect 50389911342) and the
+  // twenty-second production section (inspect 50402561398), which list them from the same live bytes as this plan.
+  const rebuildPlan = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const PAY_TO_INSPECTS = ['50389911342', '50402561398'];
+  const listing = Object.values(rebuildPlan.environments).flatMap((env) => [...(env.history || []), env]).filter((section) => PAY_TO_INSPECTS.includes(section.inspect?.run_id));
+  assert.equal(listing.length, 2);
+  for (const section of listing) assert.deepEqual(section.members[MEMBER], { live_sha256: entry.live_sha256, accepted_sha256: onMain });
+  for (const [environment, env] of Object.entries(rebuildPlan.environments)) {
+    for (const section of [...(env.history || []), env]) {
+      if (PAY_TO_INSPECTS.includes(section.inspect?.run_id)) continue;
+      assert.notEqual(section.members?.[MEMBER]?.accepted_sha256, onMain, `${environment} ${section.inspect?.run_id}`);
+    }
+  }
+  // Inspect: the applied bytes READY, main's ALREADY_ACCEPTED, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [STAMP_GROW.members[MEMBER].live_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(
+      run(inspect, { root: ROOT, inspectLive: liveFor(MEMBER, { sha256: other }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+      other,
+    );
+  }
+  // Apply needs this run's own approval; with it, a dry run plans one REPLACE of this member and writes nothing.
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_RUN }).deps, plan: PLAN_RUN }),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(MEMBER, { sha256: entry.live_sha256, plan: PLAN_RUN });
+  const planned = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), { ...deps, plan: PLAN_RUN });
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
+});
+test('Negative Moov wallet balance (2026-12-18, planning only): providers/parity/moov-wallet.mjs REPLACE from the bytes production runs; no SQL, nothing else moves', async () => {
+  // (Read before the Procore side panel API plan, 2026-12-17, planning only, which came later: it moved procore.mjs on; this
+  // plan's member does not move. PLANNED is the plan as this change left it, and the guard runs, which read main's files, run
+  // on it with main's bytes standing in. Its own test is at the end.)
+  const PLANNED = PLAN_PRE_PROCORE_PANEL;
+  const PLAN_RUN = procorePanelMainStandsIn(PLANNED);
+  const NAME = 'providers/parity/moov-wallet.mjs';
+  const manifest = NEG_WALLET;
+  assert.deepEqual(Object.keys(manifest.members), [NAME]);
+  assert.equal(manifest.deploy_authorized, false);
+  const entry = manifest.members[NAME];
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  // Main's bytes accepted; it starts from the bytes the 2026-10-13 plan accepted, which production runs.
+  assert.deepEqual(entry, {
+    live_sha256: '100d7214ecab2860158654b9e52b5f430c2cb53f2794b690a9cfd3247bff6882',
+    accepted_sha256: onMain,
+    operation: 'replace',
+    previous_manifest: 'aws/tests/fixtures/production-moov-wallet-sync-manifest-2026-10-13.json',
+  });
+  const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[NAME];
+  assert.equal(previous.accepted_sha256, entry.live_sha256);
+  assert.deepEqual(PLANNED.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: NEG_WALLET_REL });
+  // Read before this plan, the row is the 2026-10-13 one.
+  const before = PLAN_PRE_NEG_WALLET;
+  assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, sql_before: null, manifest: entry.previous_manifest });
+  // Nothing else in the plan moves; the notes gain one sentence.
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(PLANNED.members).sort());
+  for (const name of Object.keys(PLANNED.members)) if (name !== NAME) assert.deepEqual(before.members[name], PLANNED.members[name], name);
+  assert.deepEqual(before.order, PLANNED.order);
+  assert.deepEqual(before.sql_prerequisites, PLANNED.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLANNED.do_not_overlay);
+  assert.ok(PLANNED.notes.startsWith(before.notes));
+  assert.ok(PLANNED.notes.slice(before.notes.length).startsWith(NEG_WALLET_NOTE));
+  assert.ok(PLANNED.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(PLANNED.notes.endsWith(`Manifest ${NEG_WALLET_REL}. Nothing deployed.`));
+  // It imports nothing new: only moov-client.mjs, as before.
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, NAME), 'utf8'), NAME), ['providers/parity/moov-client.mjs']);
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Apply (dry): the run's own approval plans one REPLACE and writes nothing.
+  const { deps, calls } = applyDeps(NAME);
+  const planned = await run(applyEnv(NAME), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+});
+
+test('Procore side panel API (2026-12-17, planning only): procore.mjs REPLACE from the bytes the Procore connection API plan\'s ADD row accepted (live since the nineteenth production rebuild); that row becomes a REPLACE; SQL 200 holds no row', async () => {
+  const NAME = 'procore.mjs';
+  const manifest = PROCORE_PANEL;
+  const before = PLAN_PRE_PROCORE_PANEL;
+  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  assert.equal(manifest.workstream_id, 'procore-panel-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-17\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(manifest.members), [NAME]);
+  for (const text of ['"start the API step for the side panel"', 'never a routing or account number', '503 procore_panel_not_ready',
+    'so it is not held on SQL 200', 'production still answers 503 not_configured', 'nineteenth production rebuild put live (apply 50125628887)',
+    'its row changes from that ADD to this REPLACE', 'app-services.mjs is unchanged', 'No new dependency',
+    'No IAM, schedule, secret, configuration or release-lock change', 'No rebuild section lists the new bytes', 'Not accepted on staging yet',
+    'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // The REPLACE: main's bytes accepted, from the bytes the Procore connection API plan's ADD row accepted.
+  const entry = manifest.members[NAME];
+  assert.deepEqual(entry, { live_sha256: PROCORE.members[NAME].accepted_sha256, accepted_sha256: onMain(NAME), operation: 'replace', previous_manifest: PROCORE_REL });
+  assert.equal(PROCORE.members[NAME].operation, 'add');
+  assert.notEqual(entry.live_sha256, entry.accepted_sha256);
+  assert.deepEqual(before.members[NAME], { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: PROCORE_REL });
+  // The imports did not change: still only data.mjs and tenant-email-domain.mjs, both before it in the order.
+  const source = fs.readFileSync(path.join(API, NAME), 'utf8');
+  assert.deepEqual(localImports(source, NAME), PROCORE.members[NAME].required_imports);
+  // The row, no order, workflow, hold or SQL change, and the notes.
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain(NAME), expected_live_sha256: entry.live_sha256, sql_before: null, manifest: PROCORE_PANEL_REL });
+  assert.equal(Object.values(PLAN.members).some((row) => /\/200_/.test(row.sql_before ?? '')), false);
+  assert.equal(Object.keys(PLAN.sql_prerequisites).some((file) => /\/200_/.test(file)), false);
+  // (Read before the ClaimTitan connection API plan, 2026-12-19, which came later and added claimtitan.mjs to the order.)
+  assert.deepEqual(PLAN_PRE_CLAIMTITAN.order, before.order);
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN }).ok, true);
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+  // (Compared with the plan as it stood before the partner saved account plan, 2026-12-19, which came later and moved
+  // moov-send.mjs on.)
+  const after = PLAN_PRE_PARTNER_SAVED;
+  const others = structuredClone(before);
+  others.members[NAME] = after.members[NAME];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(after.members).sort());
+  for (const name of Object.keys(after.members)) assert.deepEqual(others.members[name], after.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, after.live_identity_at_plan);
+  assert.ok(after.notes.startsWith(before.notes));
+  assert.ok(after.notes.slice(before.notes.length).startsWith(PROCORE_PANEL_NOTE));
+  assert.ok(after.notes.includes(`REPLACE ${NAME} ${entry.live_sha256.slice(0, 8)} -> ${onMain(NAME).slice(0, 8)}`));
+  assert.ok(after.notes.endsWith(`Manifest ${PROCORE_PANEL_REL}. Nothing deployed.`));
+  // The router still dispatches the route to it; nothing new to import.
+  const routerSource = fs.readFileSync(path.join(API, 'app-services.mjs'), 'utf8');
+  assert.match(routerSource, /case 'procore-connection':\n\s+return handleProcoreConnection\(event\);/);
+  // Inspect: READY on the live bytes it starts from, ALREADY_ACCEPTED on main's, anything else (absent included) a stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, plan: PLAN, inspectLive: liveFor(NAME, { sha256: entry.live_sha256, plan: PLAN }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, plan: PLAN, inspectLive: liveFor(NAME, { sha256: onMain(NAME), plan: PLAN }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, plan: PLAN, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64), plan: PLAN }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Apply (dry): this run's own approval; with it, one REPLACE planned and nothing written.
+  const env = (extra = {}) => applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, ...extra });
+  await assert.rejects(
+    run(env({ CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN }).deps, plan: PLAN }),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN });
+  const planned = await run(env(), { ...deps, plan: PLAN });
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+});
+test('Partner paid on its saved Moov account (2026-12-19, planning only): providers/production/moov-send.mjs REPLACE from the bytes production runs; SQL 165 hold kept, SQL 203 no hold, nothing else moves', async () => {
+  const NAME = 'providers/production/moov-send.mjs';
+  const manifest = PARTNER_SAVED;
+  assert.deepEqual(Object.keys(manifest.members), [NAME]);
+  assert.equal(manifest.deploy_authorized, false);
+  for (const text of ['Planning only', 'Nothing deployed', 'Not accepted on staging yet', 'SQL 203', 'SOURCE_RECONCILIATION_REQUIRED']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  const entry = manifest.members[NAME];
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  // Main's bytes accepted; it starts from the wallet-aware payout speeds bytes, which production runs.
+  assert.deepEqual(entry, {
+    live_sha256: WALLET_SPEEDS.members[NAME].accepted_sha256,
+    accepted_sha256: onMain,
+    operation: 'replace',
+    previous_manifest: WALLET_SPEEDS_REL,
+  });
+  assert.notEqual(entry.live_sha256, onMain);
+  const hold = 'aws/workflows/sql/165_vendor_payee_lookup_and_payroll_vendor.sql';
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: hold, manifest: PARTNER_SAVED_REL });
+  // Read before this plan, the row is the wallet-aware payout speeds one.
+  const before = PLAN_PRE_PARTNER_SAVED;
+  assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: WALLET_SPEEDS.members[NAME].live_sha256, sql_before: hold, manifest: WALLET_SPEEDS_REL });
+  // SQL 203 is no hold and no prerequisite; nothing else in the plan moves; the notes gain one sentence.
+  assert.equal(Object.values(PLAN.members).some((row) => /\/203_/.test(row.sql_before ?? '')), false);
+  assert.equal(Object.keys(PLAN.sql_prerequisites).some((file) => /\/203_/.test(file)), false);
+  // (Compared with the plan as it stood before the ClaimTitan connection API plan, 2026-12-19, which came later and added
+  // claimtitan.mjs and moved app-services.mjs on.)
+  const after = PLAN_PRE_CLAIMTITAN;
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(after.members).sort());
+  for (const name of Object.keys(after.members)) if (name !== NAME) assert.deepEqual(before.members[name], after.members[name], name);
+  assert.deepEqual(before.order, after.order);
+  assert.deepEqual(before.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, after.live_identity_at_plan);
+  assert.ok(after.notes.startsWith(before.notes));
+  assert.ok(after.notes.slice(before.notes.length).startsWith(PARTNER_SAVED_NOTE));
+  assert.ok(after.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(after.notes.endsWith(`Manifest ${PARTNER_SAVED_REL}. Nothing deployed.`));
+  // No new module: the same local imports as the bytes production runs.
+  const source = fs.readFileSync(path.join(API, NAME), 'utf8');
+  assert.match(source, /export const PARTNER_PAYMENT_ACCOUNT_SQL = 'SELECT public\.aws_partner_payment_account\(\$1::uuid, \$2::uuid, \$3::uuid, \$4\) AS result';/);
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: PLAN }).ok, true);
+  // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [WALLET_SPEEDS.members[NAME].live_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
+  }
+  // Apply (dry): the run's own approval plans one REPLACE and writes nothing.
+  const { deps, calls } = applyDeps(NAME);
+  const planned = await run(applyEnv(NAME), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+});
+test('ClaimTitan connection API (2026-12-19, planning only): ADD claimtitan.mjs with no hold, then app-services.mjs REPLACE from the bytes production runs; SQL 202 holds no row, nothing else moves', async () => {
+  const ADD = 'claimtitan.mjs';
+  const ROUTER = 'app-services.mjs';
+  const manifest = CLAIMTITAN;
+  const before = PLAN_PRE_CLAIMTITAN;
+  // The plan and main's bytes as they stood before the ClaimTitan production-prep fix (its own test is at the end).
+  const onMain = (name) => ctPrepMain(name);
+  const PLAN_AT = ctPrepPre(structuredClone(PLAN));
+  assert.equal(manifest.workstream_id, 'claimtitan-connection-api');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-19\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  assert.deepEqual(Object.keys(manifest.members), [ADD, ROUTER]);
+  for (const text of ['"start the ClaimTitan API routes PR"', 'never stored, logged or returned', 'checksops/<env>/claimtitan-tenant/<tenant_id>',
+    '503 claimtitan_not_ready', 'so it is not held on SQL 202', 'no claim is created', 'twentieth production rebuild (apply 50322408537)',
+    'the ADD comes first', 'No new dependency', 'No IAM, schedule, secret, configuration, SQL or release-lock change',
+    'No rebuild section lists the new bytes', 'Not accepted on staging yet', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  // The ADD: main's bytes, importing only modules the plan orders before it.
+  const addSource = fs.readFileSync(path.join(API, ADD), 'utf8');
+  const addImports = localImports(addSource, ADD);
+  assert.deepEqual(addImports, ['data.mjs', 'tenant-email-domain.mjs']);
+  assert.deepEqual(manifest.members[ADD], { live_sha256: null, accepted_sha256: onMain(ADD), operation: 'add', required_imports: addImports });
+  for (const dep of addImports) assert.ok(PLAN_AT.order.indexOf(dep) >= 0 && PLAN_AT.order.indexOf(dep) < PLAN_AT.order.indexOf(ADD), dep);
+  assert.equal(before.members[ADD], undefined);
+  // The REPLACE: main's bytes accepted, from the bytes production runs (the wallet top-up robot plan's accepted bytes, which the
+  // twentieth production rebuild put live; the row still named that planning manifest).
+  const entry = manifest.members[ROUTER];
+  assert.deepEqual(entry, { live_sha256: WALLET_TOPUP.members[ROUTER].accepted_sha256, accepted_sha256: onMain(ROUTER), operation: 'replace', previous_manifest: WALLET_TOPUP_REL });
+  assert.notEqual(entry.live_sha256, entry.accepted_sha256);
+  assert.deepEqual(before.members[ROUTER], { ...PLAN_AT.members[ROUTER], accepted_sha256: entry.live_sha256, expected_live_sha256: WALLET_TOPUP.members[ROUTER].live_sha256, manifest: WALLET_TOPUP_REL });
+  // The rows, the order, the workflow option and the notes.
+  assert.deepEqual(PLAN_AT.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: CLAIMTITAN_REL });
+  assert.deepEqual(PLAN_AT.members[ROUTER], { ...before.members[ROUTER], accepted_sha256: onMain(ROUTER), expected_live_sha256: entry.live_sha256, manifest: CLAIMTITAN_REL });
+  assert.equal(PLAN_AT.members[ROUTER].sql_before, null);
+  assert.equal(PLAN_AT.order.indexOf(ADD) + 1, PLAN_AT.order.indexOf(ROUTER));
+  assert.deepEqual(PLAN_AT.order.filter((name) => name !== ADD), before.order);
+  assert.ok(WORKFLOW.includes(`          - wallet-topup-settings.mjs\n          - ${ADD}\n          - ${ROUTER}\n`));
+  // (Measured before the App Store review sign-in plan, 2026-12-22, planning only, which adds its own option.)
+  assert.equal(WORKFLOW_PRE_CLAIMTITAN.length + `          - ${ADD}\n`.length, WORKFLOW_PRE_APP_REVIEW.length);
+  for (const name of [ADD, ROUTER]) {
+    // (Main's bytes stand in for the ones the ClaimTitan notes API plan, 2026-12-20, and the refresh API plan, 2026-12-21, moved
+    // claimtitan.mjs on from.)
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: ctRefreshMainStandsIn(ctNotesMainStandsIn(PLAN_PRE_REBUILD24_RECORD)) }).ok, true, name);
+    assert.equal(approvalPhrase(name), `DEPLOY ${name} TO PRODUCTION`);
+  }
+  // SQL 202 is no hold and no prerequisite; nothing else in the plan moves; the notes gain one sentence.
+  assert.equal(Object.values(PLAN_AT.members).some((row) => /\/202_/.test(row.sql_before ?? '')), false);
+  assert.equal(Object.keys(PLAN_AT.sql_prerequisites).some((file) => /\/202_/.test(file)), false);
+  const others = structuredClone(before);
+  for (const name of [ADD, ROUTER]) others.members[name] = PLAN_AT.members[name];
+  assert.deepEqual(Object.keys(others.members).sort(), Object.keys(PLAN_AT.members).sort());
+  for (const name of Object.keys(PLAN_AT.members)) assert.deepEqual(others.members[name], PLAN_AT.members[name], name);
+  assert.deepEqual(before.sql_prerequisites, PLAN_AT.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN_AT.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN_AT.live_identity_at_plan);
+  assert.ok(PLAN_AT.notes.startsWith(before.notes));
+  assert.ok(PLAN_AT.notes.slice(before.notes.length).startsWith(CLAIMTITAN_NOTE));
+  assert.ok(PLAN_AT.notes.includes(`ADD ${ADD} ${onMain(ADD).slice(0, 8)}`));
+  assert.ok(PLAN_AT.notes.includes(`REPLACE ${ROUTER} ${entry.live_sha256.slice(0, 8)} -> ${onMain(ROUTER).slice(0, 8)}`));
+  assert.ok(PLAN_AT.notes.endsWith(`Manifest ${CLAIMTITAN_REL}. Nothing deployed.`));
+  // The router imports the ADD statically and dispatches the route to it.
+  const routerSource = fs.readFileSync(path.join(API, ROUTER), 'utf8');
+  assert.ok(localImports(routerSource, ROUTER).includes(ADD));
+  assert.match(routerSource, /^import \{ handleClaimTitanConnection \} from '\.\/claimtitan\.mjs';$/m);
+  assert.match(routerSource, /case 'claimtitan-connection':\n\s+return handleClaimTitanConnection\(event\);/);
+  // (Main's bytes stand in for the ones the ClaimTitan notes API plan, 2026-12-20, moved claimtitan.mjs on from: SP24.)
+  // (Main's bytes stand in for the ones the ClaimTitan refresh API plan, 2026-12-21, moved claimtitan.mjs on from: ctRefreshMainStandsIn, outermost.)
+  const SP24 = ctRefreshMainStandsIn(ctNotesMainStandsIn(PLAN_PRE_REBUILD24_RECORD));
+  // (Inspect and apply replay on the plan before the twenty-fourth production rebuild record, 2026-12-20, which put these
+  // bytes live and moved the router row on to expect them: PLAN_PRE_REBUILD24_RECORD.)
+  // Inspect: the ADD READY while absent and ALREADY_ACCEPTED at main's bytes, anything else a collision; the REPLACE READY on
+  // the bytes production runs, ALREADY_ACCEPTED on main's, anything else (the bytes before the wallet top-up robot included) a
+  // reconciliation stop.
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: SP24, inspectLive: liveFor(ADD, { plan: SP24 }) })).state, 'READY');
+  assert.equal((await run(inspect(ADD), { root: ROOT, plan: SP24, inspectLive: liveFor(ADD, { sha256: sha(`aws/functions/api/${ADD}`), plan: SP24 }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect(ADD), { root: ROOT, plan: SP24, inspectLive: liveFor(ADD, { sha256: 'e'.repeat(64), plan: SP24 }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  const ready = await run(inspect(ROUTER), { root: ROOT, plan: SP24, inspectLive: liveFor(ROUTER, { sha256: entry.live_sha256, plan: SP24 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect(ROUTER), { root: ROOT, plan: SP24, inspectLive: liveFor(ROUTER, { sha256: onMain(ROUTER), plan: SP24 }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [WALLET_TOPUP.members[ROUTER].live_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(run(inspect(ROUTER), { root: ROOT, plan: SP24, inspectLive: liveFor(ROUTER, { sha256: other, plan: SP24 }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
+  }
+  // Apply (dry): the router is refused while the ADD is not live (its import would not link); each member needs this run's own
+  // approval; with it, a dry run plans one operation for that member and writes nothing.
+  const liveOf = (name) => manifest.members[name].live_sha256;
+  const env = (name, extra = {}) => applyEnv(name, { ...(liveOf(name) ? { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: liveOf(name) } : {}), ...extra });
+  const opts = (name, extra = {}) => ({ ...(liveOf(name) ? { sha256: liveOf(name) } : {}), plan: SP24, ...extra });
+  await assert.rejects(
+    run(env(ROUTER), { ...applyDeps(ROUTER, opts(ROUTER, { pending: [ADD] })).deps, plan: SP24 }),
+    (error) => error.code === CODES.DEPLOYMENT_COLLISION && error.details.missing.includes(ADD),
+  );
+  for (const name of [ADD, ROUTER]) {
+    await assert.rejects(
+      run(env(name, { CHECKSOPS_PRODUCTION_APPROVAL: '' }), { ...applyDeps(name, opts(name)).deps, plan: SP24 }),
+      (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+      name,
+    );
+    const { deps, calls } = applyDeps(name, opts(name));
+    const planned = await run(env(name), { ...deps, plan: SP24 });
+    assert.equal(planned.mutation, false, name);
+    assert.deepEqual(calls.receipt.owned_member_ops, name === ADD ? { replace: [], add: [ADD] } : { replace: [name], add: [] }, name);
+  }
+});
+
+test('ClaimTitan production-prep fix (2026-12-20, planning only): the claimtitan.mjs ADD accepts main\'s bytes, which read production-prep as production; nothing else moves', async () => {
+  const ADD = 'claimtitan.mjs';
+  const manifest = CT_PREP;
+  // (Main's bytes and the plan as they stood before the ClaimTitan notes API plan, 2026-12-20, which made the row a REPLACE;
+  // SP is that plan with main's bytes standing in, for the runs.)
+  const onMain = ctNotesMain(ADD);
+  const main = sha(`aws/functions/api/${ADD}`);
+  const PLAN_AT = PLAN_PRE_CT_NOTES;
+  // (Main's bytes stand in for the ones the ClaimTitan refresh API plan, 2026-12-21, moved claimtitan.mjs on from: ctRefreshMainStandsIn, outermost.)
+  const SP = ctRefreshMainStandsIn(ctNotesMainStandsIn(PLAN_AT));
+  assert.equal(manifest.workstream_id, 'claimtitan-production-prep');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-20\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  for (const text of ['inspect 50557117764', 'CHECKSOPS_ENV is production-prep', '503 not_configured', 'The row stays an ADD',
+    'Staging runs the earlier bytes', 'No rebuild section lists the new bytes', 'Nothing deployed', 'Planning only']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.deepEqual(Object.keys(manifest.members), [ADD]);
+  const entry = manifest.members[ADD];
+  // Main's bytes, moved on from the bytes the ClaimTitan plan accepted; the imports are the same.
+  assert.equal(entry.accepted_sha256, onMain);
+  assert.equal(entry.previous_manifest, CLAIMTITAN_REL);
+  assert.equal(entry.previous_accepted_sha256, CLAIMTITAN.members[ADD].accepted_sha256);
+  assert.notEqual(entry.previous_accepted_sha256, onMain);
+  assert.deepEqual({ ...entry, previous_manifest: undefined, previous_accepted_sha256: undefined, accepted_sha256: undefined },
+    { ...CLAIMTITAN.members[ADD], previous_manifest: undefined, previous_accepted_sha256: undefined, accepted_sha256: undefined });
+  assert.deepEqual(localImports(fs.readFileSync(path.join(API, ADD), 'utf8'), ADD), entry.required_imports);
+  // The code reads production-prep as production and nothing else new.
+  const source = fs.readFileSync(path.join(API, ADD), 'utf8');
+  assert.match(source, /key === 'production-prep' \? 'production' : key/);
+  // The row: the same ADD on the new manifest; the plan before it is the ClaimTitan plan; the notes gain one sentence.
+  const before = ctPrepPre(structuredClone(PLAN));
+  assert.deepEqual(PLAN_AT.members[ADD], { operation: 'add', accepted_sha256: onMain, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_REL });
+  assert.deepEqual(before.members[ADD], { ...PLAN_AT.members[ADD], accepted_sha256: entry.previous_accepted_sha256, manifest: CLAIMTITAN_REL });
+  // (The other rows and the notes as this fix left them: read before the twenty-fourth production rebuild record, 2026-12-20,
+  // which moved the router row on to expect the bytes the rebuild put live and added one notes sentence.)
+  const AT = PLAN_PRE_REBUILD24_RECORD;
+  for (const name of Object.keys(PLAN.members)) if (name !== ADD) assert.deepEqual(before.members[name], AT.members[name], name);
+  // (The order as this fix left it: read before the App Store review sign-in plan, 2026-12-22, planning only, which adds its ADD.)
+  assert.deepEqual(before.order, AT.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, PLAN.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, PLAN.live_identity_at_plan);
+  assert.ok(AT.notes.startsWith(before.notes));
+  assert.ok(AT.notes.slice(before.notes.length).startsWith(CT_PREP_NOTE));
+  assert.ok(AT.notes.endsWith(`(${CT_PREP_REL}). Nothing else moves.`));
+  assert.equal(resolvePlannedMember(ADD, { root: ROOT, plan: SP }).ok, true);
+  // Inspect: READY while absent, ALREADY_ACCEPTED at main's bytes, the earlier bytes (never live in production) a collision.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: ADD };
+  assert.equal((await run(inspect, { root: ROOT, plan: SP, inspectLive: liveFor(ADD, { plan: SP }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, plan: SP, inspectLive: liveFor(ADD, { sha256: main, plan: SP }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [entry.previous_accepted_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, plan: SP, inspectLive: liveFor(ADD, { sha256: other, plan: SP }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION, other);
+  }
+});
+
+test('Production record (2026-12-20): the twenty-fourth production rebuild (run 50566338369, VERIFIED) put main\'s accepted bytes live for the ClaimTitan rows; the app-services.mjs REPLACE row expects the applied bytes and names the applied record, the claimtitan.mjs ADD keeps its planning row', async () => {
+  const record = REBUILD24_APPLIED;
+  // (history[23] since the twenty-fifth production section, inspect 50636331779.)
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[23];
+  const ADD = 'claimtitan.mjs';
+  const ROUTER = 'app-services.mjs';
+  // (Main's bytes and the plan as they stood before the ClaimTitan notes API plan, 2026-12-20, which moved claimtitan.mjs on and
+  // made its row a REPLACE; SP is that plan with main's bytes standing in, for the runs.)
+  const onMain = (name) => ctNotesMain(name);
+  const PLAN_AT = PLAN_PRE_CT_NOTES;
+  // (Main's bytes stand in for the ones the ClaimTitan refresh API plan, 2026-12-21, moved claimtitan.mjs on from: ctRefreshMainStandsIn, outermost.)
+  const SP = ctRefreshMainStandsIn(ctNotesMainStandsIn(PLAN_AT));
+  assert.equal(record.workstream_id, 'production-twenty-fourth-rebuild-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-20\)/);
+  assert.doesNotMatch(record.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  // The rebuild it records: the twenty-fourth production section, applied and VERIFIED.
+  assert.equal(rebuild.inspect.run_id, '50564950840');
+  assert.equal(rebuild.status, 'applied');
+  assert.equal(rebuild.applied.run_id, '50566338369');
+  assert.equal(rebuild.applied.state, 'VERIFIED');
+  for (const evidence of [`apply run ${rebuild.applied.run_id}`, `from main ${rebuild.applied.main_commit}`, `"${rebuild.applied.approval_phrase}"`,
+    rebuild.applied.staging_acceptance, rebuild.applied.code_sha256_before, rebuild.applied.revision_id_before, rebuild.applied.code_sha256_after,
+    rebuild.applied.revision_id_after, rebuild.applied.candidate_zip_sha256, '#2644', 'main 5326b70c7fea72fa7e285b22fc12464227faefa2',
+    'inspect run 50567916920', 'inspect run 50567940688', 'ALREADY_ACCEPTED', 'mutation false', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // Every overlay row the rebuild changed or added, in plan order; nothing else.
+  const listed = PLAN_AT.order.filter((name) => rebuild.members[name] || rebuild.added[name]);
+  assert.deepEqual(listed, [ADD, ROUTER]);
+  assert.deepEqual(Object.keys(record.members), listed);
+  assert.deepEqual(Object.keys(rebuild.members), [ROUTER]);
+  assert.deepEqual(Object.keys(rebuild.added), [ADD]);
+  const planned = PLAN_PRE_REBUILD24_RECORD.members;
+  // The REPLACE: main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from
+  // the bytes the row expected.
+  assert.equal(rebuild.members[ROUTER].accepted_sha256, onMain(ROUTER));
+  assert.equal(rebuild.members[ROUTER].live_sha256, planned[ROUTER].expected_live_sha256);
+  assert.equal(planned[ROUTER].manifest, CLAIMTITAN_REL);
+  assert.equal(planned[ROUTER].accepted_sha256, onMain(ROUTER));
+  assert.deepEqual(record.members[ROUTER], { live_sha256: onMain(ROUTER), accepted_sha256: onMain(ROUTER), operation: 'replace', previous_manifest: CLAIMTITAN_REL });
+  assert.ok(record.notes.includes(`${ROUTER} REPLACE ${planned[ROUTER].expected_live_sha256.slice(0, 8)} -> ${onMain(ROUTER).slice(0, 8)}`));
+  // The ADD: main's bytes, the rebuild's added bytes and the row's accepted bytes are one hash.
+  assert.equal(rebuild.added[ADD], onMain(ADD));
+  assert.deepEqual(record.members[ADD], { live_sha256: onMain(ADD), accepted_sha256: onMain(ADD), operation: 'add', previous_manifest: CT_PREP_REL });
+  assert.ok(record.notes.includes(`${ADD} ADD ${onMain(ADD).slice(0, 8)}`));
+  // The rows: the REPLACE expects the applied bytes and names the record; the ADD keeps its planning row (expected_live null).
+  assert.deepEqual(PLAN_AT.members[ROUTER], { ...planned[ROUTER], expected_live_sha256: onMain(ROUTER), manifest: REBUILD24_APPLIED_REL });
+  assert.deepEqual(PLAN_AT.members[ADD], planned[ADD]);
+  assert.deepEqual(PLAN_AT.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: CT_PREP_REL });
+  for (const name of listed) assert.equal(resolvePlannedMember(name, { root: ROOT, plan: SP }).ok, true, name);
+  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as runs 50567916920 and 50567940688 read); for the REPLACE the
+  // pre-rebuild bytes, or anything else, a reconciliation stop; for the ADD anything else a collision.
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  for (const name of listed) {
+    const done = await run(inspect(name), { root: ROOT, plan: SP, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: SP }) });
+    assert.equal(done.state, 'ALREADY_ACCEPTED', name);
+    assert.equal(done.mutation, false, name);
+  }
+  for (const other of [planned[ROUTER].expected_live_sha256, 'd'.repeat(64)]) {
+    await assert.rejects(
+      run(inspect(ROUTER), { root: ROOT, plan: SP, inspectLive: liveFor(ROUTER, { sha256: other, plan: SP }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+      other,
+    );
+  }
+  await assert.rejects(run(inspect(ADD), { root: ROOT, plan: SP, inspectLive: liveFor(ADD, { sha256: 'd'.repeat(64), plan: SP }) }), (error) => error.code === CODES.DEPLOYMENT_COLLISION);
+  // Nothing else in the plan moves. (Read as the plan stood before the login-only MFA plan, 2026-12-20, which came later and
+  // moved auth-financial-totp.mjs on.)
+  const after = PLAN_PRE_LOGIN_ONLY;
+  const others = structuredClone(PLAN_PRE_REBUILD24_RECORD);
+  others.members[ROUTER] = after.members[ROUTER];
+  assert.deepEqual(others.members, after.members);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.order, after.order);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(PLAN_PRE_REBUILD24_RECORD.live_identity_at_plan, after.live_identity_at_plan);
+  assert.ok(PLAN_PRE_REBUILD24_RECORD.notes.endsWith(`(${CT_PREP_REL}). Nothing else moves.`));
+  assert.ok(after.notes.startsWith(PLAN_PRE_REBUILD24_RECORD.notes));
+  assert.ok(after.notes.slice(PLAN_PRE_REBUILD24_RECORD.notes.length).startsWith(REBUILD24_RECORD_NOTE));
+  assert.ok(after.notes.endsWith('the REPLACE row names its applied record (production-twenty-fourth-rebuild-applied-manifest-2026-12-20.json).'));
+});
+
+test('Login-only MFA (2026-12-20, planning only): auth-financial-totp.mjs REPLACE from the bytes production runs; SQL 132 hold kept, nothing else moves', async () => {
+  const NAME = 'auth-financial-totp.mjs';
+  assert.deepEqual(Object.keys(LOGIN_ONLY.members), [NAME]);
+  assert.equal(LOGIN_ONLY.deploy_authorized, false);
+  const entry = LOGIN_ONLY.members[NAME];
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  // Main's bytes accepted; it starts from the bytes the wallet top-up robot plan accepted, which production runs.
+  assert.deepEqual(entry, {
+    live_sha256: 'd9aa4f9aeb57bf2b20d2327b1d83a8bd6a051aaa6fb4b08a6fe8d5a3d842ddb0',
+    accepted_sha256: onMain,
+    operation: 'replace',
+    previous_manifest: WALLET_TOPUP_REL,
+  });
+  assert.notEqual(entry.live_sha256, onMain);
+  const previous = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[NAME];
+  assert.equal(previous.accepted_sha256, entry.live_sha256);
+  assert.deepEqual(PLAN.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: SQL132_FILE, manifest: LOGIN_ONLY_REL });
+  // Read before this plan, the row is the wallet top-up robot one.
+  const before = PLAN_PRE_LOGIN_ONLY;
+  assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: previous.accepted_sha256, expected_live_sha256: previous.live_sha256, sql_before: SQL132_FILE, manifest: entry.previous_manifest });
+  // (As this plan left it: read before the ClaimTitan notes API plan, 2026-12-20, which came later and moved claimtitan.mjs on.)
+  const AT = PLAN_PRE_CT_NOTES;
+  // Nothing else in the plan moves; the notes gain one sentence.
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(AT.members).sort());
+  for (const name of Object.keys(AT.members)) if (name !== NAME) assert.deepEqual(before.members[name], AT.members[name], name);
+  assert.deepEqual(before.order, AT.order);
+  assert.deepEqual(before.sql_prerequisites, AT.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, AT.do_not_overlay);
+  assert.ok(AT.notes.startsWith(before.notes));
+  assert.ok(AT.notes.slice(before.notes.length).startsWith(LOGIN_ONLY_NOTE));
+  assert.ok(AT.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(AT.notes.endsWith(`Manifest ${LOGIN_ONLY_REL}. Nothing deployed.`));
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: onMain }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Apply (dry) on the committed plan: the run's own approval plans one REPLACE and writes nothing.
+  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: PLAN });
+  const planned = await run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+});
+
+test('ClaimTitan check-update notes API (2026-12-20, planning only): claimtitan.mjs REPLACE from the bytes the twenty-fourth production rebuild put live; no hold, nothing else moves', async () => {
+  const NAME = 'claimtitan.mjs';
+  assert.deepEqual(Object.keys(CT_NOTES.members), [NAME]);
+  assert.equal(CT_NOTES.workstream_id, 'claimtitan-notes-api');
+  assert.equal(CT_NOTES.deploy_authorized, false);
+  assert.equal(CT_NOTES.live_lambda, FUNCTION_NAME);
+  assert.match(CT_NOTES.authorization, /^Pending owner review \(2026-12-20\)\. Planning only/);
+  assert.doesNotMatch(CT_NOTES.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  const entry = CT_NOTES.members[NAME];
+  // (Main's bytes as this plan accepted them, before the ClaimTitan refresh API plan, 2026-12-21, moved claimtitan.mjs on;
+  // main is the file today, and SP26 the plan the runs replay with main's bytes standing in.)
+  const onMain = ctRefreshMain(NAME);
+  const main = sha(`aws/functions/api/${NAME}`);
+  const SP26 = ctRefreshMainStandsIn(PLAN_PRE_REBUILD26_RECORD);
+  // Main's bytes accepted; it starts from the bytes the twenty-fourth production rebuild put live (its applied record).
+  assert.deepEqual(entry, {
+    live_sha256: REBUILD24_APPLIED.members[NAME].accepted_sha256,
+    accepted_sha256: onMain,
+    operation: 'replace',
+    previous_manifest: REBUILD24_APPLIED_REL,
+    required_imports: localImports(fs.readFileSync(path.join(API, NAME), 'utf8'), NAME),
+  });
+  assert.deepEqual(entry.required_imports, ['data.mjs', 'tenant-email-domain.mjs']);
+  assert.equal(REBUILD24_APPLIED.members[NAME].live_sha256, entry.live_sha256);
+  assert.notEqual(entry.live_sha256, onMain);
+  for (const text of ['set_notes', 'SQL 204 is applied in staging and production', 'do_not_overlay', 'No rebuild section lists the new bytes', 'Nothing deployed', 'Planning only']) {
+    assert.ok(CT_NOTES.notes.includes(text), text);
+  }
+  // The row: a REPLACE on this plan's manifest, no hold; read before this plan it is the ADD planning row the record kept.
+  // (Read before the twenty-sixth production rebuild record, 2026-12-21, which put these bytes live and names its applied record
+  // on the row: PLAN_PRE_REBUILD26_RECORD.)
+  assert.deepEqual(PLAN_PRE_REBUILD26_RECORD.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_NOTES_REL });
+  const before = PLAN_PRE_CT_NOTES;
+  assert.deepEqual(before.members[NAME], { operation: 'add', accepted_sha256: entry.live_sha256, expected_live_sha256: null, sql_before: null, manifest: CT_PREP_REL });
+  // SQL 204 is no hold and no prerequisite; index.mjs and claimtitan-sync.mjs are not overlay members; nothing else moves; the
+  // notes gain one sentence.
+  // (Read as this plan left it, before the SQL 204 validator plan, 2026-12-20, which holds db-readonly-validate.mjs on SQL 204
+  // and adds its own sentence.)
+  const AT = PLAN_PRE_VALIDATOR_SQL204;
+  assert.equal(Object.values(AT.members).some((row) => /\/204_/.test(row.sql_before ?? '')), false);
+  // The only SQL 204 prerequisite is the one the later SQL 204 prerequisite record (2026-12-20) added, which is not read back.
+  assert.deepEqual(Object.keys(AT.sql_prerequisites).filter((file) => /\/204_/.test(file)), ['aws/workflows/sql/204_claimtitan_note_outbox.sql']);
+  assert.match(AT.sql_prerequisites['aws/workflows/sql/204_claimtitan_note_outbox.sql'].evidence, /record #2657/);
+  assert.ok(AT.do_not_overlay.includes('index.mjs'));
+  assert.equal(AT.members['claimtitan-sync.mjs'], undefined);
+  assert.equal(AT.order.includes('claimtitan-sync.mjs'), false);
+  assert.deepEqual(Object.keys(before.members).sort(), Object.keys(AT.members).sort());
+  for (const name of Object.keys(AT.members)) if (name !== NAME) assert.deepEqual(before.members[name], AT.members[name], name);
+  assert.deepEqual(before.order, AT.order);
+  assert.deepEqual(before.sql_prerequisites, AT.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, AT.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, AT.live_identity_at_plan);
+  assert.ok(AT.notes.startsWith(before.notes));
+  assert.ok(AT.notes.slice(before.notes.length).startsWith(CT_NOTES_NOTE));
+  assert.ok(AT.notes.includes(`${NAME} REPLACEs the bytes production runs (${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)})`));
+  assert.ok(AT.notes.endsWith(`Manifest ${CT_NOTES_REL}. Nothing deployed.`));
+  assert.ok(WORKFLOW.includes(`          - ${NAME}\n`));
+  assert.equal(WORKFLOW.includes('claimtitan-sync.mjs'), false);
+  for (const dep of entry.required_imports) assert.ok(PLAN.order.indexOf(dep) >= 0 && PLAN.order.indexOf(dep) < PLAN.order.indexOf(NAME), dep);
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: SP26 }).ok, true);
+  // Inspect: READY on the bytes production runs, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  // (Inspect and apply replay on the plan before the twenty-sixth production rebuild record, 2026-12-21, which put these
+  // bytes live and moved the row on to expect them: PLAN_PRE_REBUILD26_RECORD.)
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, plan: SP26, inspectLive: liveFor(NAME, { sha256: entry.live_sha256, plan: SP26 }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, plan: SP26, inspectLive: liveFor(NAME, { sha256: main, plan: SP26 }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, plan: SP26, inspectLive: liveFor(NAME, { sha256: 'e'.repeat(64), plan: SP26 }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Apply (dry) on the committed plan: the run's own approval plans one REPLACE and writes nothing.
+  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: SP26 });
+  const planned = await run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+});
+
+test('DB validator SQL 204 trigger (2026-12-20, planning only): db-readonly-validate.mjs REPLACE from the SQL 195 validator bytes the sixteenth production rebuild recorded live; held on SQL 204 until the plan records it', async () => {
+  const MEMBER = 'db-readonly-validate.mjs';
+  const SQL204_FILE = 'aws/workflows/sql/204_claimtitan_note_outbox.sql';
+  const REBUILD16_APPLIED_REL = 'aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json';
+  const entry = VALIDATOR_SQL204.members[MEMBER];
+  const onMain = sha(`aws/functions/api/${MEMBER}`);
+  // The manifest: one REPLACE from the bytes the sixteenth production rebuild recorded live (the SQL 195 validator bytes) to
+  // main's; planning only.
+  assert.equal(VALIDATOR_SQL204.workstream_id, 'production-db-validator-sql204-trigger');
+  assert.equal(VALIDATOR_SQL204.deploy_authorized, false);
+  assert.match(VALIDATOR_SQL204.authorization, /^Pending owner review \(2026-12-20\)\. Planning only/);
+  assert.deepEqual(Object.keys(VALIDATOR_SQL204.members), [MEMBER]);
+  assert.deepEqual(entry, { live_sha256: VALIDATOR_SQL195.members[MEMBER].accepted_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: REBUILD16_APPLIED_REL });
+  const recorded = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD16_APPLIED_REL), 'utf8')).members[MEMBER];
+  assert.deepEqual([recorded.live_sha256, recorded.accepted_sha256], [entry.live_sha256, entry.live_sha256]);
+  for (const text of ['aws_claimtitan_note_check_change', 'run 50632985471', 'run 50658634192', 'inferred, not observed', 'SQL 196 to 203 add none', 'held until that record']) {
+    assert.ok(VALIDATOR_SQL204.notes.includes(text), text);
+  }
+  // Main's bytes: the named 201-set with SQL 204's trigger.
+  const bytes = fs.readFileSync(path.join(ROOT, 'aws/functions/api', MEMBER), 'utf8');
+  assert.match(bytes, /^export const EXPECTED_PUBLIC_TRIGGERS = 201;$/m);
+  assert.match(bytes, /table: 'check_intake_items',\n\s+trigger: 'aws_claimtitan_note_check_change',\n\s+functionName: 'aws_claimtitan_on_check_change'/);
+  // The row: a REPLACE held on SQL 204; read back it is the sixteenth rebuild's applied row, held on SQL 195. Nothing else
+  // moves; the notes gain one sentence.
+  // (Read before the twenty-sixth production rebuild record, 2026-12-21, which put these bytes live and names its applied record
+  // on the row: PLAN_PRE_REBUILD26_RECORD.)
+  const planned = PLAN_PRE_REBUILD26_RECORD;
+  assert.deepEqual(planned.members[MEMBER], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: SQL204_FILE, manifest: VALIDATOR_SQL204_REL });
+  const before = PLAN_PRE_VALIDATOR_SQL204;
+  assert.deepEqual(before.members[MEMBER], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: SQL195_FILE, manifest: REBUILD16_APPLIED_REL });
+  for (const name of Object.keys(PLAN.members)) if (name !== MEMBER) assert.deepEqual(before.members[name], planned.members[name], name);
+  // (The order as this plan left it: read before the App Store review sign-in plan, 2026-12-22, planning only, which adds its ADD.)
+  assert.deepEqual(before.order, planned.order);
+  assert.deepEqual(before.sql_prerequisites, PLAN.sql_prerequisites);
+  // (The notes as this plan left them: read before the twenty-sixth production rebuild record, 2026-12-21, which added one
+  // notes sentence.)
+  assert.ok(planned.notes.startsWith(before.notes));
+  assert.ok(planned.notes.slice(before.notes.length).startsWith(VALIDATOR_SQL204_NOTE));
+  assert.ok(planned.notes.endsWith(`Manifest ${VALIDATOR_SQL204_REL}. Nothing deployed.`));
+  assert.deepEqual(Object.keys(PLAN.members).filter((name) => PLAN.members[name].sql_before === SQL204_FILE), [MEMBER]);
+  // SQL 204 is recorded live in staging (apply run 50633411233) and in production (record #2657), recorded verified_live true in
+  // sql_prerequisites by the SQL 204 prerequisite record change (2026-12-20), which releases the hold.
+  const staging204 = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/staging-sql-live.json'), 'utf8')).sql[SQL204_FILE];
+  assert.equal(staging204.verified_live, true);
+  assert.match(staging204.evidence, /run 50633411233/);
+  assert.equal(PLAN.sql_prerequisites[SQL204_FILE].verified_live, true);
+  assert.match(PLAN.sql_prerequisites[SQL204_FILE].evidence, /SSM 844d1678-f54b-43c0-b341-4f1bce15b29d/);
+  assert.match(PLAN.sql_prerequisites[SQL204_FILE].evidence, /record #2657/);
+  assert.equal(resolvePlannedMember(MEMBER, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD }).ok, true);
+  // Inspect: READY on the SQL 195 validator bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  // (Inspect and apply replay on the plan before the twenty-sixth production rebuild record, 2026-12-21, which put these
+  // bytes live and moved the row on to expect them: PLAN_PRE_REBUILD26_RECORD.)
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: MEMBER };
+  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(MEMBER, { sha256: entry.live_sha256, plan: PLAN_PRE_REBUILD26_RECORD }) })).state, 'READY');
+  assert.equal((await run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(MEMBER, { sha256: onMain, plan: PLAN_PRE_REBUILD26_RECORD }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [VALIDATOR_SQL195.members[MEMBER].live_sha256, 'c'.repeat(64)]) {
+    await assert.rejects(
+      run(inspect, { root: ROOT, plan: PLAN_PRE_REBUILD26_RECORD, inspectLive: liveFor(MEMBER, { sha256: other, plan: PLAN_PRE_REBUILD26_RECORD }) }),
+      (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+    );
+  }
+  // Held: without SQL 204's production prerequisite record (a copy without the entry, as before its record change), the apply
+  // is refused before any write or receipt.
+  const notLive204 = structuredClone(PLAN_PRE_REBUILD26_RECORD);
+  delete notLive204.sql_prerequisites[SQL204_FILE];
+  const held = applyDeps(MEMBER, { plan: notLive204 });
+  await assert.rejects(
+    run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), held.deps),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED && /required production SQL is not recorded as verified live/.test(error.message)
+      && error.details?.sql_before === SQL204_FILE,
+  );
+  assert.equal(held.calls.receipt, undefined);
+  // With the production record (as committed), the apply is ready: a receipt for this one member, no write.
+  const { deps, calls } = applyDeps(MEMBER, { plan: structuredClone(PLAN_PRE_REBUILD26_RECORD) });
+  const result = await run(applyEnv(MEMBER, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
+  assert.equal(result.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [MEMBER], add: [] });
+  assert.equal(approvalPhrase(MEMBER), `DEPLOY ${MEMBER} TO PRODUCTION`);
+});
+
+test('Production record (2026-12-21): the twenty-sixth production rebuild (run 50710323132, VERIFIED) put main\'s accepted bytes live for the ClaimTitan notes and DB validator rows; both REPLACE rows expect the applied bytes and name the applied record', async () => {
+  const record = REBUILD26_APPLIED;
+  // The twenty-sixth production section, history[25] since the twenty-seventh (inspect 50936856346) moved it there.
+  const rebuildPlanP = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  assert.equal(rebuildPlanP.history[26].inspect.run_id, '50936856346');
+  const rebuild = rebuildPlanP.history[25];
+  const CT = 'claimtitan.mjs';
+  const VALIDATOR = 'db-readonly-validate.mjs';
+  const SQL204_FILE = 'aws/workflows/sql/204_claimtitan_note_outbox.sql';
+  // (Main's bytes and the plan as they stood before the ClaimTitan refresh API plan, 2026-12-21, which moved claimtitan.mjs on;
+  // SP is that plan with main's bytes standing in, for the runs.)
+  const onMain = (name) => ctRefreshMain(name);
+  const main = (name) => sha(`aws/functions/api/${name}`);
+  const NOW = PLAN_PRE_CT_REFRESH;
+  const SP = ctRefreshMainStandsIn(NOW);
+  assert.equal(record.workstream_id, 'production-twenty-sixth-rebuild-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-21\)/);
+  assert.doesNotMatch(record.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  // The rebuild it records: the twenty-sixth production section, applied and VERIFIED.
+  assert.equal(rebuild.inspect.run_id, '50703045307');
+  assert.equal(rebuild.status, 'applied');
+  assert.equal(rebuild.applied.run_id, '50710323132');
+  assert.equal(rebuild.applied.state, 'VERIFIED');
+  for (const evidence of [`apply run ${rebuild.applied.run_id}`, `from main ${rebuild.applied.main_commit}`, `"${rebuild.applied.approval_phrase}"`,
+    rebuild.applied.staging_acceptance, rebuild.applied.code_sha256_before, rebuild.applied.revision_id_before, rebuild.applied.code_sha256_after,
+    rebuild.applied.revision_id_after, rebuild.applied.candidate_zip_sha256, '#2667', 'main 2a8dac160a4cb27f50ada844f8448030078438ff',
+    'inspect run 50712658734', 'inspect run 50712670680', 'ALREADY_ACCEPTED', 'mutation false', 'index.mjs, is do_not_overlay',
+    'claimtitan-sync.mjs, is not an overlay member', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // Every overlay row the rebuild changed or added, in plan order; nothing else. index.mjs is do_not_overlay and the job file
+  // is in no overlay plan.
+  const listed = PLAN.order.filter((name) => rebuild.members[name] || rebuild.added[name]);
+  assert.deepEqual(listed, [CT, VALIDATOR]);
+  assert.deepEqual(Object.keys(record.members), listed);
+  assert.deepEqual(Object.keys(rebuild.members).sort(), [CT, VALIDATOR, 'index.mjs'].sort());
+  assert.deepEqual(Object.keys(rebuild.added), ['claimtitan-sync.mjs']);
+  assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
+  assert.equal(PLAN.members['claimtitan-sync.mjs'], undefined);
+  const planned = PLAN_PRE_REBUILD26_RECORD.members;
+  for (const [name, manifest] of [[CT, CT_NOTES_REL], [VALIDATOR, VALIDATOR_SQL204_REL]]) {
+    // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from the bytes
+    // the row expected.
+    assert.equal(rebuild.members[name].accepted_sha256, onMain(name), name);
+    assert.equal(rebuild.members[name].live_sha256, planned[name].expected_live_sha256, name);
+    assert.equal(planned[name].manifest, manifest, name);
+    assert.equal(planned[name].accepted_sha256, onMain(name), name);
+    assert.deepEqual(record.members[name], { live_sha256: onMain(name), accepted_sha256: onMain(name), operation: 'replace', previous_manifest: manifest }, name);
+    assert.ok(record.notes.includes(`${name} REPLACE ${planned[name].expected_live_sha256.slice(0, 8)} -> ${onMain(name).slice(0, 8)}`), name);
+    // The row expects the applied bytes and names the record; its operation, accepted bytes and hold do not move.
+    assert.deepEqual(NOW.members[name], { ...planned[name], expected_live_sha256: onMain(name), manifest: REBUILD26_APPLIED_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: SP }).ok, true, name);
+  }
+  // The validator keeps its hold on SQL 204, which the plan records verified_live; claimtitan.mjs has none.
+  assert.equal(PLAN.members[VALIDATOR].sql_before, SQL204_FILE);
+  assert.equal(PLAN.sql_prerequisites[SQL204_FILE].verified_live, true);
+  assert.equal(PLAN.members[CT].sql_before, null);
+  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as runs 50712658734 and 50712670680 read); the pre-rebuild
+  // bytes, or anything else, a reconciliation stop.
+  const inspect = (member) => ({ ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: member });
+  for (const name of listed) {
+    const done = await run(inspect(name), { root: ROOT, plan: SP, inspectLive: liveFor(name, { sha256: main(name), plan: SP }) });
+    assert.equal(done.state, 'ALREADY_ACCEPTED', name);
+    assert.equal(done.mutation, false, name);
+    for (const other of [planned[name].expected_live_sha256, 'd'.repeat(64)]) {
+      await assert.rejects(
+        run(inspect(name), { root: ROOT, plan: SP, inspectLive: liveFor(name, { sha256: other, plan: SP }) }),
+        (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED,
+        `${name} ${other}`,
+      );
+    }
+  }
+  // Nothing else in the plan moves; the notes gain one sentence. (Read before the Check Alt scheduled time-budget plan, which
+  // came later and moves checkalt-status-reconcile.mjs and the notes after this record: its own test is next.)
+  const before = PLAN_PRE_REBUILD26_RECORD;
+  const after = PLAN_PRE_SCHEDULED_BUDGET;
+  for (const name of Object.keys(after.members)) if (!listed.includes(name)) assert.deepEqual(before.members[name], after.members[name], name);
+  assert.deepEqual(Object.keys(before.members), Object.keys(after.members));
+  assert.deepEqual(before.order, after.order);
+  assert.deepEqual(before.sql_prerequisites, after.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, after.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, after.live_identity_at_plan);
+  assert.ok(before.notes.endsWith(`Manifest ${VALIDATOR_SQL204_REL}. Nothing deployed.`));
+  assert.ok(after.notes.startsWith(before.notes));
+  assert.ok(after.notes.slice(before.notes.length).startsWith(REBUILD26_RECORD_NOTE));
+  assert.ok(after.notes.endsWith('each names the applied record (production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json).'));
+});
+
+test('Check Alt scheduled job time budget (2026-12-21, planning only): status-reconcile REPLACEs the tenant FI key bytes the applied record says are live; no SQL hold', async () => {
+  const RECONCILE = 'providers/production/checkalt-status-reconcile.mjs';
+  const POLL = 'providers/production/checkalt-poll.mjs';
+  const manifest = SCHEDULED_BUDGET;
+  // (Read before the production record, which came later and moved the row on to the applied record: its own test is next.)
+  const NOW = PLAN_PRE_SCHEDULED_BUDGET_RECORD;
+  assert.equal(manifest.workstream_id, 'production-checkalt-scheduled-time-budget');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-21\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.deepEqual(Object.keys(manifest.members), [RECONCILE]);
+  for (const text of ['"Draft the fix"', '106b2916-c65a-4080-a47a-b1a9de92da45', 'Status: timeout', 'No SQL, no hold', 'Not verified']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION|DEPLOY FULL API PACKAGE/);
+  const entry = manifest.members[RECONCILE];
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[RECONCILE];
+  // Starts from the bytes the tenant FI key applied record says production runs; accepts main's bytes.
+  assert.equal(entry.live_sha256, applied.accepted_sha256);
+  assert.equal(entry.live_sha256, applied.live_sha256);
+  assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${RECONCILE}`));
+  assert.notEqual(entry.accepted_sha256, entry.live_sha256);
+  assert.deepEqual(NOW.members[RECONCILE], {
+    operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: SCHEDULED_BUDGET_REL,
+  });
+  // The read-back restores the applied row exactly.
+  assert.deepEqual(PLAN_PRE_SCHEDULED_BUDGET.members[RECONCILE], {
+    operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: entry.previous_manifest,
+  });
+  const evidence = `${RECONCILE} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`;
+  assert.ok(manifest.notes.includes(evidence), evidence);
+  assert.ok(NOW.notes.includes(evidence), evidence);
+  assert.ok(NOW.notes.endsWith(`Manifest ${SCHEDULED_BUDGET_REL}. No owner approval exists for any overlay or rebuild run of this member. Nothing deployed.`));
+  // No SQL and no order change.
+  assert.deepEqual(NOW.order, PLAN_PRE_SCHEDULED_BUDGET.order);
+  assert.deepEqual(NOW.sql_prerequisites, PLAN_PRE_SCHEDULED_BUDGET.sql_prerequisites);
+  assert.equal(resolvePlannedMember(RECONCILE, { root: ROOT, plan: NOW }).ok, true);
+  assert.equal(approvalPhrase(RECONCILE), `DEPLOY ${RECONCILE} TO PRODUCTION`);
+  // The new imports are exports live poll and sandbox-credentials already have: nothing else must go first.
+  const pollSource = fs.readFileSync(path.join(API, POLL), 'utf8');
+  for (const name of ['CHECKALT_BATCH_BUDGET_MS', 'CHECKALT_REQUEST_DEADLINE_MS']) assert.match(pollSource, new RegExp(`export const ${name}\\b`), name);
+  assert.match(fs.readFileSync(path.join(API, 'sandbox-credentials.mjs'), 'utf8'), /export const isProviderNetworkError\b/);
+  // Inspect: READY on the recorded live bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: RECONCILE };
+  const ready = await run(inspect, { root: ROOT, plan: NOW, inspectLive: liveFor(RECONCILE, { sha256: entry.live_sha256, plan: NOW }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, plan: NOW, inspectLive: liveFor(RECONCILE, { sha256: entry.accepted_sha256, plan: NOW }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, plan: NOW, inspectLive: liveFor(RECONCILE, { sha256: 'c'.repeat(64), plan: NOW }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+});
+
+test('Production record (2026-12-21): guarded overlay run 50815385778 (VERIFIED) put the Check Alt scheduled time-budget bytes live; the REPLACE row expects them and names the applied record', async () => {
+  const RECONCILE = 'providers/production/checkalt-status-reconcile.mjs';
+  const record = SCHEDULED_BUDGET_APPLIED;
+  const onMain = sha(`aws/functions/api/${RECONCILE}`);
+  assert.equal(record.workstream_id, 'production-checkalt-scheduled-time-budget-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-21\)/);
+  assert.deepEqual(Object.keys(record.members), [RECONCILE]);
+  for (const evidence of ['run 50815385778', 'VERIFIED', '"DEPLOY providers/production/checkalt-status-reconcile.mjs TO PRODUCTION"',
+    'https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50813388662', 'inspect run 50813691755', 'a43568775868d2d35eb149842c8be83d99616a65',
+    `${RECONCILE} REPLACE 15167f3d -> ${onMain.slice(0, 8)}`, 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // The applied bytes are main's and the planning manifest's accepted bytes; the record names that manifest.
+  const planned = PLAN_PRE_SCHEDULED_BUDGET_RECORD.members[RECONCILE];
+  assert.deepEqual(record.members[RECONCILE], { live_sha256: onMain, accepted_sha256: onMain, operation: 'replace', previous_manifest: SCHEDULED_BUDGET_REL });
+  assert.equal(SCHEDULED_BUDGET.members[RECONCILE].accepted_sha256, onMain);
+  assert.equal(planned.manifest, SCHEDULED_BUDGET_REL);
+  assert.equal(planned.expected_live_sha256, SCHEDULED_BUDGET.members[RECONCILE].live_sha256);
+  // The row expects the applied bytes and names the record; operation, accepted bytes and hold do not move.
+  assert.deepEqual(PLAN.members[RECONCILE], { ...planned, expected_live_sha256: onMain, manifest: SCHEDULED_BUDGET_APPLIED_REL });
+  assert.equal(resolvePlannedMember(RECONCILE, { root: ROOT, plan: PLAN }).ok, true);
+  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED; the pre-apply bytes, or anything else, a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: RECONCILE };
+  const done = await run(inspect, { root: ROOT, inspectLive: liveFor(RECONCILE, { sha256: onMain }) });
+  assert.equal(done.state, 'ALREADY_ACCEPTED');
+  assert.equal(done.mutation, false);
+  for (const other of [planned.expected_live_sha256, 'd'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(RECONCILE, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
+  }
+  // Nothing else in the plan moves; the notes gain one sentence. (Read before the ClaimTitan refresh API plan, which came later
+  // and moves claimtitan.mjs and the notes after this record: its own test is next.)
+  const before = PLAN_PRE_SCHEDULED_BUDGET_RECORD;
+  const NOW = PLAN_PRE_CT_REFRESH;
+  for (const name of Object.keys(NOW.members)) if (name !== RECONCILE) assert.deepEqual(before.members[name], NOW.members[name], name);
+  assert.deepEqual(Object.keys(before.members), Object.keys(NOW.members));
+  assert.deepEqual(before.order, NOW.order);
+  assert.deepEqual(before.sql_prerequisites, NOW.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, NOW.do_not_overlay);
+  assert.ok(NOW.notes.startsWith(before.notes));
+  assert.ok(NOW.notes.slice(before.notes.length).startsWith(SCHEDULED_BUDGET_RECORD_NOTE));
+  assert.ok(NOW.notes.endsWith('names the applied record (production-checkalt-scheduled-time-budget-applied-manifest-2026-12-21.json).'));
+});
+
+test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs REPLACE from the bytes the twenty-sixth production rebuild put live; claimtitan-sync.mjs has its own job manifest; no hold, nothing else moves', async () => {
+  const NAME = 'claimtitan.mjs';
+  const JOB = 'claimtitan-sync.mjs';
+  const JOB_REL = 'aws/tests/fixtures/claimtitan-refresh-job-manifest-2026-12-21.json';
+  const JOB_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, JOB_REL), 'utf8'));
+  // The twenty-sixth production section, history[25] since the twenty-seventh (inspect 50936856346) moved it there.
+  const rebuildPlanP = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  assert.equal(rebuildPlanP.history[26].inspect.run_id, '50936856346');
+  const rebuild = rebuildPlanP.history[25];
+  for (const manifest of [CT_REFRESH, JOB_MANIFEST]) {
+    assert.equal(manifest.deploy_authorized, false);
+    assert.match(manifest.authorization, /^Pending owner review \(2026-12-21\)\. Planning only/);
+    assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+    for (const text of ['"Start the slice 1 API PR"', "AWS_CLAIMTITAN_REFRESH_ENABLED is exactly 'true'", 'Not verified by this manifest', 'Planning only']) {
+      assert.ok(manifest.notes.includes(text), text);
+    }
+  }
+  assert.equal(CT_REFRESH.workstream_id, 'claimtitan-refresh-api');
+  assert.equal(CT_REFRESH.live_lambda, FUNCTION_NAME);
+  assert.deepEqual(Object.keys(CT_REFRESH.members), [NAME]);
+  const entry = CT_REFRESH.members[NAME];
+  const onMain = sha(`aws/functions/api/${NAME}`);
+  // Main's bytes accepted; it starts from the bytes the twenty-sixth production rebuild put live (its applied record).
+  assert.deepEqual(entry, {
+    live_sha256: REBUILD26_APPLIED.members[NAME].accepted_sha256, accepted_sha256: onMain, operation: 'replace', previous_manifest: REBUILD26_APPLIED_REL,
+  });
+  assert.equal(REBUILD26_APPLIED.members[NAME].live_sha256, entry.live_sha256);
+  assert.notEqual(entry.live_sha256, onMain);
+  assert.ok(CT_REFRESH.notes.includes(`${entry.live_sha256.slice(0, 8)} -> ${onMain.slice(0, 8)}`));
+  // The only change claimtitan.mjs needs: pickCtClaim is exported for the job; it imports nothing new.
+  const source = fs.readFileSync(path.join(API, NAME), 'utf8');
+  assert.match(source, /^export const pickCtClaim = \(claim\) => \{$/m);
+  assert.deepEqual(localImports(source, NAME), ['data.mjs', 'tenant-email-domain.mjs']);
+  // The job file is in no overlay plan: its own manifest moves it from the bytes the twenty-sixth production section added.
+  // (Read before the ClaimTitan field updates plan, 2026-12-22, which moved the job file on again in its own job manifest:
+  // main's bytes, its accepted, read back to its live, the bytes this plan accepted.)
+  const FIELDS_JOB = JSON.parse(fs.readFileSync(path.join(ROOT, 'aws/tests/fixtures/claimtitan-field-updates-job-manifest-2026-12-22.json'), 'utf8'));
+  assert.equal(FIELDS_JOB.members[JOB].accepted_sha256, sha(`aws/functions/api/${JOB}`));
+  const jobOnMain = FIELDS_JOB.members[JOB].live_sha256;
+  assert.equal(JOB_MANIFEST.workstream_id, 'claimtitan-refresh-job');
+  assert.deepEqual(JOB_MANIFEST.members, { [JOB]: { live_sha256: rebuild.added[JOB], accepted_sha256: jobOnMain, operation: 'replace' } });
+  assert.ok(JOB_MANIFEST.notes.includes(`${rebuild.added[JOB].slice(0, 8)} -> ${jobOnMain.slice(0, 8)}`));
+  assert.equal(PLAN.members[JOB], undefined);
+  assert.equal(PLAN.order.includes(JOB), false);
+  assert.ok(PLAN.do_not_overlay.includes('index.mjs'));
+  assert.equal(WORKFLOW.includes(JOB), false);
+  // The row: a REPLACE on this plan's manifest, no hold; read before this plan it is the twenty-sixth record's row. (Read
+  // before the twenty-seventh production rebuild record, 2026-12-22, which put these bytes live and names its applied record
+  // on the row: AT, PLAN_PRE_REBUILD27_RECORD. Its own test is next.)
+  const AT = PLAN_PRE_REBUILD27_RECORD;
+  assert.deepEqual(AT.members[NAME], { operation: 'replace', accepted_sha256: onMain, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: CT_REFRESH_REL });
+  const before = PLAN_PRE_CT_REFRESH;
+  assert.deepEqual(before.members[NAME], { operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: REBUILD26_APPLIED_REL });
+  // SQL 205 is no hold and no prerequisite; nothing else moves; the notes gain one sentence.
+  assert.equal(Object.values(PLAN.members).some((row) => /\/205_/.test(row.sql_before ?? '')), false);
+  assert.deepEqual(Object.keys(PLAN.sql_prerequisites).filter((file) => /\/205_/.test(file)), []);
+  assert.deepEqual(Object.keys(before.members), Object.keys(AT.members));
+  for (const name of Object.keys(AT.members)) if (name !== NAME) assert.deepEqual(before.members[name], AT.members[name], name);
+  assert.deepEqual(before.order, AT.order);
+  assert.deepEqual(before.sql_prerequisites, AT.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, AT.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, AT.live_identity_at_plan);
+  assert.ok(AT.notes.startsWith(before.notes));
+  assert.ok(AT.notes.slice(before.notes.length).startsWith(CT_REFRESH_NOTE));
+  assert.ok(AT.notes.endsWith(`Manifest ${CT_REFRESH_REL}. Nothing deployed.`));
+  assert.equal(resolvePlannedMember(NAME, { root: ROOT, plan: AT }).ok, true);
+  // Inspect: READY on the bytes production ran, ALREADY_ACCEPTED on main's, anything else a reconciliation stop. (Replayed on
+  // the plan before the twenty-seventh production rebuild record, which moved the row on to expect main's bytes: AT.)
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: NAME };
+  const ready = await run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(NAME, { sha256: entry.live_sha256, plan: AT }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(NAME, { sha256: onMain, plan: AT }) })).state, 'ALREADY_ACCEPTED');
+  for (const other of [CT_NOTES.members[NAME].live_sha256, 'e'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(NAME, { sha256: other, plan: AT }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
+  }
+  // Apply (dry): without this run's own approval it is refused; with it, one REPLACE is planned and nothing is written.
+  await assert.rejects(
+    run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256, CHECKSOPS_PRODUCTION_APPROVAL: '' }), applyDeps(NAME, { sha256: entry.live_sha256, plan: AT }).deps),
+    (error) => error.code === CODES.PRODUCTION_APPROVAL_REQUIRED,
+  );
+  const { deps, calls } = applyDeps(NAME, { sha256: entry.live_sha256, plan: AT });
+  const planned = await run(applyEnv(NAME, { CHECKSOPS_EXPECTED_LIVE_MEMBER_SHA256: entry.live_sha256 }), deps);
+  assert.equal(planned.mutation, false);
+  assert.deepEqual(calls.receipt.owned_member_ops, { replace: [NAME], add: [] });
+  assert.equal(approvalPhrase(NAME), `DEPLOY ${NAME} TO PRODUCTION`);
+});
+
+test('Production record (2026-12-22): the twenty-seventh production rebuild (run 50942136088, VERIFIED) put main\'s accepted bytes live for the ClaimTitan claim refresh row; the REPLACE row expects the applied bytes and names the applied record; nothing else moves', async () => {
+  const record = REBUILD27_APPLIED;
+  const rebuild = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production.history[26];
+  const CT = 'claimtitan.mjs';
+  const JOB = 'claimtitan-sync.mjs';
+  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  assert.equal(record.workstream_id, 'production-twenty-seventh-rebuild-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-22\)/);
+  assert.doesNotMatch(record.notes, /DEPLOY [^ ]+ TO PRODUCTION/);
+  // The rebuild it records: the twenty-seventh production section, applied and VERIFIED (history[26] since the twenty-eighth,
+  // inspect 51115969431).
+  assert.equal(rebuild.inspect.run_id, '50936856346');
+  assert.equal(rebuild.status, 'applied');
+  assert.equal(rebuild.applied.run_id, '50942136088');
+  assert.equal(rebuild.applied.state, 'VERIFIED');
+  for (const evidence of [`apply run ${rebuild.applied.run_id}`, `from main ${rebuild.applied.main_commit}`, `"${rebuild.applied.approval_phrase}"`,
+    rebuild.applied.staging_acceptance, rebuild.applied.code_sha256_before, rebuild.applied.revision_id_before, rebuild.applied.code_sha256_after,
+    rebuild.applied.revision_id_after, rebuild.applied.candidate_zip_sha256, '#2701', 'main f4c01432071c4989117be8aa9ec8d06f59175cd5',
+    'inspect run 50947761450', 'ALREADY_ACCEPTED', 'mutation false', 'claimtitan-sync.mjs (1ccb2914 -> a17afd28), is not an overlay member',
+    'AWS_CLAIMTITAN_REFRESH_ENABLED is not set there', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // Every overlay row the rebuild changed or added, in plan order; nothing else. The job file is in no overlay plan.
+  const listed = PLAN.order.filter((name) => rebuild.members[name] || rebuild.added[name]);
+  assert.deepEqual(listed, [CT]);
+  assert.deepEqual(Object.keys(record.members), listed);
+  assert.deepEqual(Object.keys(rebuild.members).sort(), [CT, JOB].sort());
+  assert.deepEqual(rebuild.added, {});
+  assert.deepEqual(rebuild.removed, {});
+  assert.equal(PLAN.members[JOB], undefined);
+  const planned = PLAN_PRE_REBUILD27_RECORD.members;
+  // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from the bytes the
+  // row expected.
+  assert.equal(rebuild.members[CT].accepted_sha256, onMain(CT));
+  assert.equal(rebuild.members[CT].live_sha256, planned[CT].expected_live_sha256);
+  assert.equal(planned[CT].manifest, CT_REFRESH_REL);
+  assert.equal(planned[CT].accepted_sha256, onMain(CT));
+  assert.deepEqual(record.members[CT], { live_sha256: onMain(CT), accepted_sha256: onMain(CT), operation: 'replace', previous_manifest: CT_REFRESH_REL });
+  assert.ok(record.notes.includes(`${CT} REPLACE ${planned[CT].expected_live_sha256.slice(0, 8)} -> ${onMain(CT).slice(0, 8)}`));
+  // The row expects the applied bytes and names the record; its operation, accepted bytes and hold do not move.
+  assert.deepEqual(PLAN.members[CT], { ...planned[CT], expected_live_sha256: onMain(CT), manifest: REBUILD27_APPLIED_REL });
+  assert.equal(PLAN.members[CT].sql_before, null);
+  assert.equal(resolvePlannedMember(CT, { root: ROOT, plan: PLAN }).ok, true);
+  // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as run 50947761450 read); the pre-rebuild bytes, or anything
+  // else, a reconciliation stop.
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: CT };
+  const done = await run(inspect, { root: ROOT, inspectLive: liveFor(CT, { sha256: onMain(CT) }) });
+  assert.equal(done.state, 'ALREADY_ACCEPTED');
+  assert.equal(done.mutation, false);
+  for (const other of [planned[CT].expected_live_sha256, 'd'.repeat(64)]) {
+    await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(CT, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, other);
+  }
+  // Nothing else in the plan moves; the notes gain one sentence. (Read before the App Store review sign-in plan, 2026-12-22,
+  // planning only, which came later and moves login-mfa.mjs, the order and the notes after this record: its own test is in app-review-login.test.mjs.)
+  const before = PLAN_PRE_REBUILD27_RECORD;
+  const NOW = PLAN_PRE_APP_REVIEW;
+  for (const name of Object.keys(NOW.members)) if (name !== CT) assert.deepEqual(before.members[name], NOW.members[name], name);
+  assert.deepEqual(Object.keys(before.members), Object.keys(NOW.members));
+  assert.deepEqual(before.order, NOW.order);
+  assert.deepEqual(before.sql_prerequisites, NOW.sql_prerequisites);
+  assert.deepEqual(before.do_not_overlay, NOW.do_not_overlay);
+  assert.deepEqual(before.live_identity_at_plan, NOW.live_identity_at_plan);
+  assert.ok(before.notes.endsWith(`Manifest ${CT_REFRESH_REL}. Nothing deployed.`));
+  assert.ok(NOW.notes.startsWith(before.notes));
+  assert.ok(NOW.notes.slice(before.notes.length).startsWith(REBUILD27_RECORD_NOTE));
+  assert.ok(NOW.notes.endsWith('names the applied record (production-twenty-seventh-rebuild-applied-manifest-2026-12-22.json).'));
+});
+
+test('Auto-deposit front image (2026-12-22, planning only): checkalt-submit.mjs REPLACEs the bytes the sixteenth rebuild put live; the image and job files wait for a full-package rebuild; no SQL hold', async () => {
+  const SUBMIT = 'providers/production/checkalt-submit.mjs';
+  const IMAGES = 'providers/production/checkalt-images.mjs';
+  const JOB = 'auto-deposit.mjs';
+  const manifest = FRONT_IMAGE;
+  // (Read before the twenty-eighth production rebuild record, 2026-12-22, which put these bytes live. Its own test is next.)
+  const AT = PLAN_PRE_REBUILD28_RECORD;
+  assert.equal(manifest.workstream_id, 'production-auto-deposit-front-image');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-22\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.deepEqual(Object.keys(manifest.members), [SUBMIT, IMAGES, JOB]);
+  for (const text of ['"yes, build the fix and open a draft PR"', 'No SQL, no hold', 'No rebuild section lists the new bytes', 'Not verified by this manifest']) {
+    assert.ok(manifest.notes.includes(text), text);
+  }
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION|DEPLOY FULL API PACKAGE/);
+  // Every member accepts main's bytes and says so in the notes.
+  for (const [name, entry] of Object.entries(manifest.members)) {
+    // (Read before the auto-deposit company switch plan, 2026-12-22, which came later.)
+    assert.equal(entry.accepted_sha256, companySwitchMain(name), name);
+    assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
+    assert.ok(manifest.notes.includes(`${name} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
+  }
+  // The submit starts from the bytes the applied record says production runs; the read-back restores that row exactly.
+  const entry = manifest.members[SUBMIT];
+  const applied = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[SUBMIT];
+  assert.equal(entry.live_sha256, applied.accepted_sha256);
+  assert.equal(entry.live_sha256, applied.live_sha256);
+  assert.deepEqual(AT.members[SUBMIT], {
+    operation: 'replace', accepted_sha256: entry.accepted_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: FRONT_IMAGE_REL,
+  });
+  const before = PLAN_PRE_FRONT_IMAGE;
+  assert.deepEqual(before.members[SUBMIT], {
+    operation: 'replace', accepted_sha256: entry.live_sha256, expected_live_sha256: entry.live_sha256, sql_before: null, manifest: entry.previous_manifest,
+  });
+  // The other two are not overlay members, and nothing else in the plan moves.
+  for (const name of [IMAGES, JOB]) {
+    assert.equal(AT.members[name], undefined, name);
+    assert.equal(AT.order.includes(name), false, name);
+  }
+  for (const name of Object.keys(AT.members)) if (name !== SUBMIT) assert.deepEqual(before.members[name], AT.members[name], name);
+  for (const key of ['order', 'sql_prerequisites', 'do_not_overlay', 'live_identity_at_plan']) assert.deepEqual(before[key], AT[key], key);
+  assert.ok(AT.notes.startsWith(before.notes));
+  assert.ok(AT.notes.slice(before.notes.length).startsWith(FRONT_IMAGE_NOTE));
+  assert.ok(AT.notes.endsWith(`Manifest ${FRONT_IMAGE_REL}. Nothing deployed.`));
+  // The new import is an export the live authz already has: nothing else must go first.
+  assert.match(fs.readFileSync(path.join(API, 'providers/production/checkalt-authz.mjs'), 'utf8'), /export const AUTO_DEPOSIT_CHECK_TOTP_ACTION\b/);
+  assert.equal(AT.members['providers/production/checkalt-authz.mjs'].accepted_sha256, AT.members['providers/production/checkalt-authz.mjs'].expected_live_sha256);
+  // Inspect: READY on the recorded live bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop. (Main's bytes
+  // stand in for the ones the auto-deposit company switch plan, 2026-12-22, moved on from.)
+  const REPLAY = companySwitchMainStandsIn(AT);
+  assert.equal(resolvePlannedMember(SUBMIT, { root: ROOT, plan: REPLAY }).ok, true);
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: SUBMIT };
+  const ready = await run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(SUBMIT, { sha256: entry.live_sha256, plan: REPLAY }) });
+  assert.equal(ready.state, 'READY');
+  assert.equal(ready.mutation, false);
+  assert.equal((await run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(SUBMIT, { sha256: sha(`aws/functions/api/${SUBMIT}`), plan: REPLAY }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(SUBMIT, { sha256: 'c'.repeat(64), plan: REPLAY }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+});
+
+test('Production record (2026-12-22): the twenty-eighth production rebuild (run 51119110093, VERIFIED) put main\'s accepted bytes live for the App Store review sign-in and auto-deposit front image rows; the REPLACE rows expect the applied bytes; nothing else moves', async () => {
+  const record = REBUILD28_APPLIED;
+  const production = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  const rebuild = [production, ...production.history].find((section) => section.applied?.run_id === '51119110093');
+  const ADD = 'app-review-login.mjs';
+  const REPLACED = ['login-mfa.mjs', 'providers/production/checkalt-submit.mjs'];
+  // (Main's bytes and the plan are read before the auto-deposit company switch plan, 2026-12-22, which came later.)
+  const onMain = companySwitchMain;
+  const PLAN = PLAN_PRE_COMPANY_SWITCH;
+  // (The same plan for the inspect replays, with main's bytes standing in for the ones that plan moved on from.)
+  const REPLAY = companySwitchMainStandsIn(PLAN);
+  assert.equal(record.workstream_id, 'production-twenty-eighth-rebuild-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-22\)/);
+  assert.equal(rebuild.inspect.run_id, '51115969431');
+  assert.equal(rebuild.status, 'applied');
+  assert.equal(rebuild.applied.state, 'VERIFIED');
+  for (const evidence of [`apply run ${rebuild.applied.run_id}`, `from main ${rebuild.applied.main_commit}`, rebuild.applied.approval_phrase,
+    rebuild.applied.staging_acceptance, rebuild.applied.code_sha256_before, rebuild.applied.revision_id_before, rebuild.applied.code_sha256_after,
+    rebuild.applied.revision_id_after, rebuild.applied.candidate_zip_sha256, '#2724', 'main 72e412a690ea16b81d6d49322cf1ecde320061a4',
+    'inspect run 51125772863', 'inspect run 51125969464', 'inspect run 51126256352', 'ALREADY_ACCEPTED', 'mutation false', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // Every overlay row the rebuild changed or added, in plan order; its other files are in no overlay plan.
+  const files = [...Object.keys(rebuild.members), ...Object.keys(rebuild.added)];
+  const listed = PLAN.order.filter((name) => files.includes(name));
+  assert.deepEqual(listed, [ADD, ...REPLACED]);
+  assert.deepEqual(Object.keys(record.members), listed);
+  for (const name of files.filter((file) => !listed.includes(file))) {
+    assert.equal(PLAN.members[name], undefined, name);
+    assert.ok(record.notes.includes(`${name} (${rebuild.members[name].live_sha256.slice(0, 8)} -> ${rebuild.members[name].accepted_sha256.slice(0, 8)})`), name);
+  }
+  const before = PLAN_PRE_REBUILD28_RECORD;
+  for (const name of listed) {
+    // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from the bytes
+    // the row expected.
+    const planned = before.members[name];
+    assert.equal(rebuild.members[name]?.accepted_sha256 ?? rebuild.added[name], onMain(name), name);
+    assert.equal(rebuild.members[name]?.live_sha256 ?? null, planned.expected_live_sha256, name);
+    assert.equal(planned.accepted_sha256, onMain(name), name);
+    assert.deepEqual(record.members[name], { live_sha256: onMain(name), accepted_sha256: onMain(name), operation: planned.operation, previous_manifest: planned.manifest }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: REPLAY }).ok, true, name);
+    // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as the three runs read); anything else is a stop (a
+    // collision for the ADD row, which requires the member absent).
+    const stop = planned.operation === 'add' ? CODES.DEPLOYMENT_COLLISION : CODES.SOURCE_RECONCILIATION_REQUIRED;
+    const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
+    const done = await run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: REPLAY }) });
+    assert.equal(done.state, 'ALREADY_ACCEPTED', name);
+    assert.equal(done.mutation, false, name);
+    for (const other of [planned.expected_live_sha256, 'd'.repeat(64)].filter(Boolean)) {
+      await assert.rejects(run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(name, { sha256: other, plan: REPLAY }) }), (error) => error.code === stop, `${name} ${other}`);
+    }
+  }
+  // The REPLACE rows expect the applied bytes and name the record; the ADD row keeps its planning row; nothing else moves.
+  assert.equal(before.members['login-mfa.mjs'].manifest, APP_REVIEW_REL);
+  assert.equal(before.members['providers/production/checkalt-submit.mjs'].manifest, FRONT_IMAGE_REL);
+  for (const name of REPLACED) {
+    assert.deepEqual(PLAN.members[name], { ...before.members[name], expected_live_sha256: onMain(name), manifest: REBUILD28_APPLIED_REL }, name);
+  }
+  assert.deepEqual(PLAN.members[ADD], { operation: 'add', accepted_sha256: onMain(ADD), expected_live_sha256: null, sql_before: null, manifest: APP_REVIEW_REL });
+  assert.deepEqual(Object.keys(before.members), Object.keys(PLAN.members));
+  for (const name of Object.keys(PLAN.members)) if (!REPLACED.includes(name)) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  for (const key of ['order', 'sql_prerequisites', 'do_not_overlay', 'live_identity_at_plan']) assert.deepEqual(before[key], PLAN[key], key);
+  assert.ok(before.notes.endsWith(`Manifest ${FRONT_IMAGE_REL}. Nothing deployed.`));
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(REBUILD28_RECORD_NOTE));
+});
+
+test('Auto-deposit company switch (2026-12-22, planning only): checkalt-authz.mjs and checkalt-submit.mjs REPLACE the live bytes; the job file waits for a full-package rebuild; no SQL hold', async () => {
+  const AUTHZ = 'providers/production/checkalt-authz.mjs';
+  const SUBMIT = 'providers/production/checkalt-submit.mjs';
+  const JOB = 'auto-deposit.mjs';
+  // (Read before the twenty-ninth production rebuild record, 2026-12-22, which put these bytes live. Its own test is next.)
+  const AT = PLAN_PRE_REBUILD29_RECORD;
+  const manifest = COMPANY_SWITCH;
+  assert.equal(manifest.workstream_id, 'production-auto-deposit-company-switch');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-22\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.deepEqual(Object.keys(manifest.members), [AUTHZ, SUBMIT, JOB]);
+  for (const text of ['"yes, build it and open a draft PR"', 'No SQL, no hold', 'No rebuild section lists the new bytes', 'Not verified by this manifest']) assert.ok(manifest.notes.includes(text), text);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION|DEPLOY FULL API PACKAGE/);
+  for (const [name, entry] of Object.entries(manifest.members)) {
+    assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${name}`), name);
+    assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
+    assert.ok(manifest.notes.includes(`${name} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
+  }
+  assert.equal(manifest.members[JOB].live_sha256, FRONT_IMAGE.members[JOB].accepted_sha256);
+  assert.equal(AT.members[JOB], undefined);
+  const before = PLAN_PRE_COMPANY_SWITCH;
+  for (const name of [AUTHZ, SUBMIT]) {
+    const entry = manifest.members[name];
+    const row = { operation: 'replace', expected_live_sha256: entry.live_sha256, sql_before: null };
+    assert.deepEqual(AT.members[name], { ...row, accepted_sha256: entry.accepted_sha256, manifest: COMPANY_SWITCH_REL }, name);
+    assert.deepEqual(before.members[name], { ...row, accepted_sha256: entry.live_sha256, manifest: entry.previous_manifest }, name);
+    // Inspect: READY on the recorded live bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: AT }).ok, true, name);
+    const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
+    const ready = await run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(name, { sha256: entry.live_sha256, plan: AT }) });
+    assert.deepEqual([ready.state, ready.mutation], ['READY', false], name);
+    assert.equal((await run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256, plan: AT }) })).state, 'ALREADY_ACCEPTED', name);
+    await assert.rejects(run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(name, { sha256: 'c'.repeat(64), plan: AT }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
+  }
+  // Nothing else in the plan moves.
+  for (const name of Object.keys(AT.members)) if (![AUTHZ, SUBMIT].includes(name)) assert.deepEqual(before.members[name], AT.members[name], name);
+  for (const key of ['order', 'sql_prerequisites', 'do_not_overlay', 'live_identity_at_plan']) assert.deepEqual(before[key], PLAN[key], key);
+  assert.ok(AT.notes.startsWith(before.notes));
+  assert.ok(AT.notes.slice(before.notes.length).startsWith(COMPANY_SWITCH_NOTE));
+  assert.ok(AT.notes.endsWith(`Manifest ${COMPANY_SWITCH_REL}. Nothing deployed.`));
+  // The job bytes live today import the former per-check names from checkalt-authz.mjs: they stay exported, so it keeps linking.
+  const authz = fs.readFileSync(path.join(API, AUTHZ), 'utf8');
+  for (const name of ['ERROR_CHECK_AUTHORIZATION_AMOUNT_CHANGED', 'ERROR_CHECK_NOT_AUTHORIZED', 'autoDepositAuthorizedCents', 'loadAutoDepositCheckAuthorization', 'AUTO_DEPOSIT_CHECK_TOTP_ACTION']) {
+    assert.match(authz, new RegExp(`export (const|async function|function) ${name}\\b`), name);
+  }
+});
+
+test('Production record (2026-12-22): the twenty-ninth production rebuild (run 51163188489, VERIFIED) put main\'s accepted bytes live for the auto-deposit company switch rows; both REPLACE rows expect the applied bytes; nothing else moves', async () => {
+  const record = REBUILD29_APPLIED;
+  const production = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
+  const rebuild = [production, ...production.history].find((section) => section.applied?.run_id === '51163188489');
+  const REPLACED = ['providers/production/checkalt-submit.mjs', 'providers/production/checkalt-authz.mjs'];
+  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  assert.equal(record.workstream_id, 'production-twenty-ninth-rebuild-applied');
+  assert.equal(record.deploy_authorized, false);
+  assert.equal(record.live_lambda, FUNCTION_NAME);
+  assert.match(record.authorization, /^Record only \(2026-12-22\)/);
+  assert.equal(rebuild.inspect.run_id, '51159000360');
+  assert.equal(rebuild.status, 'applied');
+  assert.equal(rebuild.applied.state, 'VERIFIED');
+  for (const evidence of [`apply run ${rebuild.applied.run_id}`, `from main ${rebuild.applied.main_commit}`, rebuild.applied.approval_phrase,
+    rebuild.applied.staging_acceptance, rebuild.applied.code_sha256_before, rebuild.applied.revision_id_before, rebuild.applied.code_sha256_after,
+    rebuild.applied.revision_id_after, rebuild.applied.candidate_zip_sha256, '#2733', 'main f94c5955cd9ba20d331fda9f34ab8ed81d6a9cef',
+    'inspect run 51169154890', 'inspect run 51169197816', 'ALREADY_ACCEPTED', 'mutation false', 'Not verified by this record']) {
+    assert.ok(record.notes.includes(evidence), evidence);
+  }
+  // Every overlay row the rebuild changed, in plan order; its other file is in no overlay plan, and it added none.
+  assert.deepEqual(rebuild.added, {});
+  const files = Object.keys(rebuild.members);
+  const listed = PLAN.order.filter((name) => files.includes(name));
+  assert.deepEqual(listed, REPLACED);
+  assert.deepEqual(Object.keys(record.members), listed);
+  for (const name of files.filter((file) => !listed.includes(file))) {
+    assert.equal(PLAN.members[name], undefined, name);
+    assert.ok(record.notes.includes(`${name} (${rebuild.members[name].live_sha256.slice(0, 8)} -> ${rebuild.members[name].accepted_sha256.slice(0, 8)})`), name);
+  }
+  const before = PLAN_PRE_REBUILD29_RECORD;
+  for (const name of listed) {
+    // Main's bytes, the rebuild's accepted bytes and the row's accepted bytes are one hash; the rebuild started from the bytes
+    // the row expected.
+    const planned = before.members[name];
+    assert.equal(planned.manifest, COMPANY_SWITCH_REL, name);
+    assert.deepEqual(rebuild.members[name], { live_sha256: planned.expected_live_sha256, accepted_sha256: onMain(name) }, name);
+    assert.equal(planned.accepted_sha256, onMain(name), name);
+    assert.deepEqual(record.members[name], { live_sha256: onMain(name), accepted_sha256: onMain(name), operation: 'replace', previous_manifest: COMPANY_SWITCH_REL }, name);
+    assert.deepEqual(PLAN.members[name], { ...planned, expected_live_sha256: onMain(name), manifest: REBUILD29_APPLIED_REL }, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as the two runs read); anything else is a stop.
+    const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
+    const done = await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: onMain(name) }) });
+    assert.deepEqual([done.state, done.mutation], ['ALREADY_ACCEPTED', false], name);
+    for (const other of [planned.expected_live_sha256, 'd'.repeat(64)]) {
+      await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
+    }
+  }
+  assert.deepEqual(Object.keys(before.members), Object.keys(PLAN.members));
+  for (const name of Object.keys(PLAN.members)) if (!REPLACED.includes(name)) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  for (const key of ['order', 'sql_prerequisites', 'do_not_overlay', 'live_identity_at_plan']) assert.deepEqual(before[key], PLAN[key], key);
+  assert.ok(before.notes.endsWith(`Manifest ${COMPANY_SWITCH_REL}. Nothing deployed.`));
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(REBUILD29_RECORD_NOTE));
 });

@@ -191,7 +191,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
       qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
       setPickerOpen(false);
     },
-    onError: (e: any) => toast({ title: "Couldn't add stakeholder", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't add the payee. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const removeMut = useMutation({
@@ -204,7 +204,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
       qc.invalidateQueries({ queryKey: ["disbursement-accounts", checkIntakeItemId] });
       qc.invalidateQueries({ queryKey: checkAutoPayoutQueryKey(checkIntakeItemId) });
     },
-    onError: (e: any) => toast({ title: "Couldn't remove", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "We couldn't remove the payee. Try again.", description: e.message, variant: "destructive" }),
   });
 
   const confirmRemoval = () => {
@@ -228,7 +228,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
     <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-          <Users className="h-3 w-3" /> Stakeholders on this check
+          <Users className="h-3 w-3" /> Payees on this check
         </p>
         <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
           <SendCheckTrackingLinkButton
@@ -263,7 +263,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
               <div className="relative">
                 <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
-                  placeholder="Search stakeholders..."
+                  placeholder="Search payees..."
                   className="h-8 pl-8 text-xs"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -305,7 +305,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
               {availableToAdd.length > 0 && (
                 <div className="space-y-1">
                   {visiblePartners.length > 0 && (
-                    <p className="text-[10px] tracking-wide text-muted-foreground px-1">Saved stakeholders</p>
+                    <p className="text-[10px] tracking-wide text-muted-foreground px-1">Saved payees</p>
                   )}
                   <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
                     {availableToAdd.map((a: any) => {
@@ -378,7 +378,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
 
       {activeRows.length === 0 ? (
         <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground text-center">
-          No stakeholders yet. Add one to start disbursing.
+          No payees yet. Add one to start sending payments.
         </div>
       ) : (
         <div className="space-y-2">
@@ -415,7 +415,7 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
                       className="h-7 w-7 shrink-0 rounded-full"
                       onClick={() => setPendingRemoval(row)}
                       disabled={removing}
-                      title="Remove from this check's stakeholders"
+                      title="Remove from this check's payees"
                       aria-label={`Remove ${row.name}`}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -467,9 +467,9 @@ export function CheckStakeholdersManager({ checkIntakeItemId, onPay, payableKeys
       <AlertDialog open={!!pendingRemoval} onOpenChange={(open) => { if (!open) setPendingRemoval(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {pendingRemoval?.name ?? "this stakeholder"}?</AlertDialogTitle>
+            <AlertDialogTitle>Remove {pendingRemoval?.name ?? "this payee"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              They are taken off this check's stakeholders and payment list. Payments already sent are not affected.
+              They are taken off this check's payees and payment list. Payments already sent are not affected.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

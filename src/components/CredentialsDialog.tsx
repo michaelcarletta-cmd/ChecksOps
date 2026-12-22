@@ -79,7 +79,7 @@ export const CredentialsDialog = ({
       toast.success("Invitation email sent successfully");
     } catch (error: any) {
       console.error("Error sending invite:", error);
-      toast.error(error.message || "Failed to send invitation email");
+      toast.error(error.message || "We couldn't send the invitation email. Try again.");
     } finally {
       setSendingEmail(false);
     }

@@ -262,7 +262,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-11-05
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql143-mortgage-companies-member-delete-unused-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql143-production-apply"\]/);
-  assert.match(rows, /sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199\)/);
+  assert.match(rows, /sql139, sql140, sql141, sql142, sql143, sql144, sql145, sql146, sql147, sql148, sql150, sql152, sql153, sql154, sql155, sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = read('.github/workflows/deployment-guard.yml');
   for (const name of ['aws/tests/release-sql143-executor.test.mjs', 'aws/tests/release-sql143-production-apply.test.mjs', 'aws/tests/sql143-mortgage-companies-member-delete-tool-pg.test.mjs']) {
@@ -285,17 +285,17 @@ test('order: predecessor SQL 142, which it supersedes; the two functions, the th
     assert.ok(spec[none] === undefined || spec[none].length === 0, none);
   }
   // The DB validator followed the staging apply (run 42023495275), as 4a3f4658e did for SQL 123, and justifies the
-  // trigger by name (185; 187 since SQL 152's two followed; 189 since SQL 154's two; 190 since SQL 155's; 192 since SQL 168's two; 197 since SQL 176's five; 198 since SQL 180's one; 199 since SQL 187's one; 200 since SQL 195's one). Its production overlay row waited
+  // trigger by name (185; 187 since SQL 152's two followed; 189 since SQL 154's two; 190 since SQL 155's; 192 since SQL 168's two; 197 since SQL 176's five; 198 since SQL 180's one; 199 since SQL 187's one; 200 since SQL 195's one; 201 since SQL 204's one). Its production overlay row waited
   // for SQL 143 in production (sql_before; applied by run 42058917794), moved on to the SQL 152 validator REPLACE
   // (sql_before SQL 152; applied by run 43034879124), then to the SQL 154/155 validator REPLACE (sql_before SQL 154;
   // applied by run 43101262577) and now to the SQL 168 validator REPLACE (sql_before SQL 168, planning only, 2026-11-16);
   // staging records SQL 143 live (read-live run 42023847018).
   const validator = read('aws/functions/api/db-readonly-validate.mjs');
   assert.match(validator, /trigger: 'aws_mortgage_company_in_use_guard',\n\s+functionName: 'aws_mortgage_company_in_use_guard'/);
-  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 200;/);
+  assert.match(validator, /export const EXPECTED_PUBLIC_TRIGGERS = 201;/);
   const plan = readJson('ops/deployment-guard/production-api-overlay-plan.json');
   assert.deepEqual(Object.keys(plan.members).filter((m) => plan.members[m].sql_before === SQL143_FILE), []);
-  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/195_tenant_auto_deposit_optin.sql');
+  assert.equal(plan.members['db-readonly-validate.mjs'].sql_before, 'aws/workflows/sql/204_claimtitan_note_outbox.sql');
   // This record states SQL 143 verified live in production, which lifts the validator's hold.
   const prerequisite = plan.sql_prerequisites[SQL143_FILE];
   assert.equal(prerequisite.verified_live, true);
@@ -328,7 +328,7 @@ test('order: predecessor SQL 142, which it supersedes; the two functions, the th
   assert.match(runbook, /APPLY_MORTGAGE_COMPANIES_MEMBER_DELETE_UNUSED/);
   const oneShot = read('ops/production-sql-one-shot.md');
   assert.match(oneShot, /\| `sql143` \|/);
-  assert.match(oneShot, /`sql140`, `sql141`, `sql142`, `sql143`, `sql144`, `sql145`, `sql146`, `sql147`, `sql148`, `sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`\) \|/);
+  assert.match(oneShot, /`sql140`, `sql141`, `sql142`, `sql143`, `sql144`, `sql145`, `sql146`, `sql147`, `sql148`, `sql150`, `sql152`, `sql153`, `sql154`, `sql155`, `sql156`, `sql158`, `sql159`, `sql160`, `sql161`, `sql162`, `sql163`, `sql164`, `sql165`, `sql166`, `sql167`, `sql168`, `sql169`, `sql170`, `sql171`, `sql172`, `sql173`, `sql174`, `sql175`, `sql176`, `sql177`, `sql178`, `sql179`, `sql180`, `sql181`, `sql182`, `sql183`, `sql184`, `sql185`, `sql186`, `sql187`, `sql188`, `sql189`, `sql190`, `sql191`, `sql192`, `sql193`, `sql194`, `sql195`, `sql196`, `sql197`, `sql198`, `sql199`, `sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`\) \|/);
   assert.match(read('ops/deployment-guard/README.md'), /sql143-mortgage-companies-member-delete-unused-production-apply\.mjs --inspect/);
 });
 

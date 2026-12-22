@@ -38,7 +38,8 @@ export const DEFAULT_OVERRIDE = Object.freeze({
   yPct: 0.5,
   scale: 1,
   rotationDeg: 0,
-  showPayToOrder: false,
+  // Always on (owner 2026-12-18: "Pay to the order should be on every automated check").
+  showPayToOrder: true,
 });
 
 const PRESETS = [
@@ -344,7 +345,9 @@ export const clampEndorsementOverride = (next = {}) => {
     yPct: Math.min(0.95, Math.max(0.03, Number(next.yPct ?? DEFAULT_OVERRIDE.yPct))),
     scale: Math.min(4, Math.max(0.4, Number(next.scale ?? DEFAULT_OVERRIDE.scale) || 1)),
     rotationDeg: ((Number(next.rotationDeg || 0) % 360) + 360) % 360,
-    showPayToOrder: Boolean(next.showPayToOrder),
+    // Always on (owner 2026-12-18): a saved showPayToOrder: false is ignored. A blank owning-tenant
+    // Company Name still leaves the pay-to lines out (drawEndorsementBlock).
+    showPayToOrder: true,
     // Only present when a box was saved: a check without one is stamped exactly as before.
     ...(box ? { box } : {}),
   };

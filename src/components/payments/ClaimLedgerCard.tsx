@@ -207,7 +207,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
           .single();
         if (updateErr) throw updateErr;
         if (!updated?.id || String(updated.id) !== String(plan.claimId)) {
-          throw new Error("Claim number save did not keep the existing claim.");
+          throw new Error("The claim number didn't save the way we expected. Refresh the page and check it.");
         }
 
         return {
@@ -267,7 +267,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
       });
     },
     onError: (e: any) => {
-      toast({ title: "Could not save claim", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't save the claim number. Try again.", description: e.message, variant: "destructive" });
     },
     onSettled: () => setSaving(false),
   });
@@ -276,7 +276,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
     const existingClaimId = resolveExistingClaimId();
     if (!existingClaimId) {
       toast({
-        title: "Could not save claim",
+        title: "We couldn't save the claim number. Try again.",
         description: CLAIM_LEDGER_NOT_LINKED,
         variant: "destructive",
       });
@@ -286,7 +286,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
     try {
       savePlan = planLinkedClaimNumberSave({ awsBackend, existingClaimId, claimNumber: input });
     } catch (e) {
-      toast({ title: "Could not save claim", description: errorMessage(e), variant: "destructive" });
+      toast({ title: "We couldn't save the claim number. Try again.", description: errorMessage(e), variant: "destructive" });
       return;
     }
     setRelinkPrompt(null);
@@ -355,7 +355,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
         .maybeSingle();
       if (proofErr) throw proofErr;
       if (String(proof?.claim_id || "") !== String(result.claim_id || "")) {
-        throw new Error("Authoritative claim_id did not match the moved claim.");
+        throw new Error("We couldn't confirm the claim number changed. Refresh the page and check it.");
       }
       return { action: "relink" as const, result };
     },
@@ -365,7 +365,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
         try {
           next = claimLedgerRelinkNext(res.result);
         } catch (e) {
-          toast({ title: "Could not change claim number", description: errorMessage(e), variant: "destructive" });
+          toast({ title: "We couldn't change the claim number. Try again.", description: errorMessage(e), variant: "destructive" });
           return;
         }
         if (next.kind === "confirm_move") {
@@ -402,7 +402,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
     },
     onError: (e: Error & { code?: string }) => {
       toast({
-        title: e.code === "locked" ? "Check is deposited" : "Could not change claim number",
+        title: e.code === "locked" ? "This check is already deposited" : "We couldn't change the claim number. Try again.",
         description: e.message || claimLedgerRelinkUserMessage(e.code),
         variant: "destructive",
       });
@@ -443,7 +443,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
         .maybeSingle();
       if (proofErr) throw proofErr;
       if (String(proof?.claim_id || "") !== String(result.claim_id || "")) {
-        throw new Error("Authoritative claim_id did not match the returned claim.");
+        throw new Error("We couldn't confirm the claim was linked. Refresh the page and check it.");
       }
       return { ...result, check_claim_id: proof?.claim_id };
     },
@@ -497,7 +497,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
     },
     onError: (e: any) => {
       toast({
-        title: "Could not update Claim Ledger",
+        title: "We couldn't update the Claim Ledger. Try again.",
         description: e.message || claimLedgerUserMessage(e.code),
         variant: "destructive",
       });
@@ -837,7 +837,7 @@ export function ClaimLedgerCard({ checkIntakeItemId, claimId, detectedClaimNumbe
         )}
 
         {/* Totals */}
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid grid-cols-3 gap-2 text-center grid-cells-fit">
           <div className="rounded-md bg-muted/40 p-2">
             <p className="text-[10px] text-muted-foreground tracking-wide">Total RCV</p>
             <p className="text-sm font-bold">{fmt(totalRcv)}</p>

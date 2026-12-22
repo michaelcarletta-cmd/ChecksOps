@@ -50,7 +50,7 @@ export type AwsPasskeyOptions = {
 const requireHttpsPasskeys = () => {
   if (!isAwsStagingHttpsPasskeysEnabled()) {
     throw new Error(
-      `Passkeys are only available at ${AWS_STAGING_HTTPS_ORIGIN}. This origin is not allowed.`,
+      `Passkeys only work at ${AWS_STAGING_HTTPS_ORIGIN}. Use the email code to sign in here.`,
     );
   }
   if (typeof window === "undefined" || !browserSupportsWebAuthn()) {
@@ -90,7 +90,7 @@ const post = async (
   }
   if (!response.ok || payload?.ok === false) {
     throw new Error(
-      String(payload?.message || payload?.error || `AWS passkey request failed (${response.status})`),
+      String(payload?.message || payload?.error || "We couldn't reach the passkey service. Check your connection and try again."),
     );
   }
   return payload;
@@ -123,13 +123,13 @@ const persistAwsSession = async (
   if (typeof establish === "function") {
     const { data, error } = await establish(tokens, emailHint || null);
     if (error || !data.user?.id) {
-      throw new Error(error?.message || "Could not establish the AWS staging session.");
+      throw new Error(error?.message || "We couldn't sign you in. Try again.");
     }
     return { id: String(data.user.id), email: String(data.user.email || emailHint || "") };
   }
 
   // Fallback for non-AWS builds (should not run when VITE_AUTH_PROVIDER=cognito).
-  throw new Error("AWS Cognito session handoff is unavailable in this build.");
+  throw new Error("Passkey sign-in isn't available here. Use the email code to sign in.");
 };
 
 /** Register a Cognito passkey after EMAIL_OTP (or other) sign-in. */
@@ -143,7 +143,7 @@ export async function registerAwsPasskey(options: AwsPasskeyOptions = {}): Promi
 
   const start = await post("/auth/passkey/register/options", {}, accessToken);
   const optionsJSON = start.options;
-  if (!optionsJSON) throw new Error("Cognito did not return passkey registration options.");
+  if (!optionsJSON) throw new Error("We couldn't start passkey setup. Try again.");
 
   let attestation;
   try {
@@ -210,7 +210,7 @@ export async function signInWithAwsPasskey(
     credential: assertion,
   });
   if (!verified.authentication?.idToken) {
-    throw new Error("AWS did not return an authenticated session.");
+    throw new Error("We couldn't sign you in. Try again.");
   }
   return persistAwsSession(verified.authentication, normalized, options);
 }

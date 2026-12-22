@@ -17,7 +17,7 @@ export default function PaymentDirectionPage() {
   useEffect(() => {
     async function load() {
       try {
-        if (!token) throw new Error("Missing token.");
+        if (!token) throw new Error("This link is incomplete. Open the full link from your email.");
         const data = await getPaymentDirectionByToken(token);
         if (data.request_status !== "pending") {
           setState("submitted");
@@ -26,7 +26,7 @@ export default function PaymentDirectionPage() {
         setRecord(data);
         setState("ready");
       } catch (error: any) {
-        setErrorMessage(error.message || "Unable to load request.");
+        setErrorMessage(error.message || "We couldn't open this request. Try the link again.");
         setState("error");
       }
     }
@@ -35,7 +35,7 @@ export default function PaymentDirectionPage() {
 
   async function handleDecision(decision: "pay_contractor" | "pay_insured") {
     try {
-      if (!token) throw new Error("Missing token.");
+      if (!token) throw new Error("This link is incomplete. Open the full link from your email.");
       setSubmitting(true);
       await submitPaymentDirection({
         token,
@@ -44,7 +44,7 @@ export default function PaymentDirectionPage() {
       });
       setState("submitted");
     } catch (error: any) {
-      setErrorMessage(error.message || "Unable to submit decision.");
+      setErrorMessage(error.message || "We couldn't save your choice. Try again.");
       setState("error");
     } finally {
       setSubmitting(false);

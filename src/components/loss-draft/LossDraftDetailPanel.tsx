@@ -134,7 +134,7 @@ export function LossDraftDetailPanel({
       setLenderName("");
       handleChanged();
     } catch (e: any) {
-      toast({ title: "Servicer update failed", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't change the mortgage company. Try again.", description: e.message, variant: "destructive" });
     } finally {
       setSavingLender(false);
     }
@@ -466,14 +466,14 @@ export function LossDraftDetailPanel({
                 });
                 if (result.error) {
                   toast({
-                    title: "Could not acknowledge the return",
+                    title: "We couldn't mark the return as seen. Try again.",
                     description: result.error.message || "Please try again.",
                     variant: "destructive",
                   });
                 }
               } catch (e) {
                 toast({
-                  title: "Could not acknowledge the return",
+                  title: "We couldn't mark the return as seen. Try again.",
                   description: e instanceof Error ? e.message : "Please try again.",
                   variant: "destructive",
                 });
@@ -501,7 +501,7 @@ export function LossDraftDetailPanel({
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col">
-        <TabsList className="w-full rounded-none shrink-0 overflow-hidden">
+        <TabsList className="w-full rounded-none shrink-0">
           <TabsTrigger value="actions" className="flex-1 text-xs">
             Actions
           </TabsTrigger>

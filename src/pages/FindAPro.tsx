@@ -84,8 +84,8 @@ function Gate({ onSubmit }: { onSubmit: (g: { email: string; zip: string }) => v
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const em = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast.error("Enter a valid email."); return; }
-    if (!/^\d{5}(-\d{4})?$/.test(zip.trim())) { toast.error("Enter a valid 5-digit ZIP."); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast.error("Enter a working email address, like name@example.com."); return; }
+    if (!/^\d{5}(-\d{4})?$/.test(zip.trim())) { toast.error("Enter a 5-digit ZIP code."); return; }
     setLoading(true);
     onSubmit({ email: em, zip: zip.trim() });
     setLoading(false);
@@ -130,7 +130,7 @@ function Gate({ onSubmit }: { onSubmit: (g: { email: string; zip: string }) => v
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-3 gap-4 mt-8 text-center">
+          <div className="grid grid-cols-3 gap-4 mt-8 text-center grid-cells-fit">
             <TrustStat n="Sponsor" label="Verified" />
             <TrustStat n="Real" label="Paid-claim ratings" />
             <TrustStat n="Pro tier" label="Only" />
@@ -179,7 +179,7 @@ function Directory({ gate, onSignOut }: { gate: { email: string; zip: string }; 
         limit: 48,
       },
     });
-    if (error) { toast.error("Couldn't load directory"); setLoading(false); return; }
+    if (error) { toast.error("We couldn't load the list of pros. Refresh the page to try again."); setLoading(false); return; }
     setResults((data as any)?.results ?? []);
     setTotal((data as any)?.total ?? 0);
     setLoading(false);
@@ -426,7 +426,7 @@ function TrustStrip() {
     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-8">
       {[
         { icon: Crosshair, title: "Sponsor-verified", body: "Each pro is vouched for by another verified network member before joining." },
-        { icon: Star, title: "Real reviews only", body: "Ratings come from tenants who actually paid the contractor on a settled claim." },
+        { icon: Star, title: "Real reviews only", body: "Ratings come from companies that actually paid the contractor on a settled claim." },
         { icon: Lock, title: "Payments on-platform", body: "Pros get paid through ChecksOps, so we can track disputes and revoke bad actors." },
       ].map((f, i) => (
         <div key={i} className="border border-border rounded-lg p-4 bg-card/40">

@@ -144,6 +144,14 @@ on:
           - sql197-auto-payout-deposit-age-fallback
           - sql198-standard-send-fee
           - sql199-wallet-topup
+          - sql200-procore-project-links
+          - sql201-checkalt-reset-error-attempt
+          - sql202-claimtitan-connections
+          - sql203-partner-payment-account
+          - sql204-claimtitan-note-outbox
+          - sql205-claimtitan-refresh-reads
+          - sql206-endorsement-fewer-reminders
+          - sql207-claimtitan-refresh-fields
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -344,6 +352,14 @@ jobs:
           node --test aws/tests/release-sql197-executor.test.mjs
           node --test aws/tests/release-sql198-executor.test.mjs
           node --test aws/tests/release-sql199-executor.test.mjs
+          node --test aws/tests/release-sql200-executor.test.mjs
+          node --test aws/tests/release-sql201-executor.test.mjs
+          node --test aws/tests/release-sql202-executor.test.mjs
+          node --test aws/tests/release-sql203-executor.test.mjs
+          node --test aws/tests/release-sql204-executor.test.mjs
+          node --test aws/tests/release-sql205-executor.test.mjs
+          node --test aws/tests/release-sql206-executor.test.mjs
+          node --test aws/tests/release-sql207-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs

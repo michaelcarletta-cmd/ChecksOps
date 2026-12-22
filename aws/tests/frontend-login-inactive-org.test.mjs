@@ -40,9 +40,9 @@ test('no membership rows means no account access', () => {
 });
 
 test('messages distinguish inactive organization from no membership', () => {
-  assert.match(INACTIVE_ORG_LOGIN_MESSAGE.description, /organization isn't active yet/);
-  assert.match(INACTIVE_ORG_LOGIN_MESSAGE.description, /administrator to activate it/);
-  assert.match(NO_MEMBERSHIP_LOGIN_MESSAGE.description, /isn't a member of any active organization/);
+  assert.match(INACTIVE_ORG_LOGIN_MESSAGE.title, /Your company isn't active yet/);
+  assert.match(INACTIVE_ORG_LOGIN_MESSAGE.description, /administrator to turn on your company's account/);
+  assert.match(NO_MEMBERSHIP_LOGIN_MESSAGE.description, /isn't part of an active company/);
 });
 
 test('CheckOpsLogin membership query keeps inactive-tenant rows (no !inner) and uses the classifier', () => {

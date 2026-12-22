@@ -1214,3 +1214,65 @@ test('login MFA: a login.mfa step-up does not satisfy the money step-ups (they k
   assert.notEqual(LOGIN_MFA_ACTION, WALLET_FUND_TOTP_ACTION);
   assert.notEqual(LOGIN_MFA_ACTION, CHECKALT_TOTP_ACTION);
 });
+
+// Owner, 2026-12-20: the authenticator code is asked only at sign-in. A login that passed login MFA has
+// every other step-up recorded with no new code (via: 'login_mfa'), with the same server-side binding.
+test('login-only MFA: after login MFA, a money step-up is recorded with no code, bound to the server check and amount', async () => {
+  resetLoginMfaCache();
+  const store = createStore();
+  const { code } = await enrollTester(store);
+  const on = { loginMfaDeps: { required: () => true } };
+  await handleMfaStepUp(eventOf({ code, action_key: LOGIN_MFA_ACTION }), depsOf(store, on));
+  const loginRowId = store.stepups[0].id;
+  const stepped = await handleMfaStepUp(eventOf({
+    via: 'login_mfa',
+    action_key: CHECKALT_TOTP_ACTION,
+    tenant_id: OTHER_TENANT,
+    check_intake_item_id: CHECK,
+  }), depsOf(store, on));
+  assert.equal(stepped.ok, true, JSON.stringify(stepped));
+  assert.equal(stepped.recorded, true);
+  assert.equal(stepped.satisfied_by, 'login_mfa');
+  assert.equal(stepped.tenant_id, TENANT);
+  assert.equal(stepped.amount_cents, 1234);
+  const row = store.stepups[1];
+  assert.equal(row.action_key, CHECKALT_TOTP_ACTION);
+  assert.equal(row.tenant_id, TENANT);
+  assert.equal(row.metadata.source, 'app_financial_totp');
+  assert.equal(row.metadata.login_session, LOGIN_SESSION);
+  assert.equal(row.metadata.satisfied_by, 'login_mfa');
+  assert.equal(row.metadata.login_mfa_stepup_id, loginRowId);
+  // Wallet funding (tenant + login binding) works the same way.
+  const fund = await handleMfaStepUp(eventOf({ via: 'login_mfa', action_key: 'wallet.fund', tenant_id: TENANT }), depsOf(store, on));
+  assert.equal(fund.ok, true, JSON.stringify(fund));
+  assert.equal(store.stepups[2].tenant_id, TENANT);
+  assert.equal(store.stepups[2].metadata.satisfied_by, 'login_mfa');
+});
+
+test('login-only MFA: refused with no row when login MFA is off, not passed, from another login, cross-tenant, or for login.mfa itself', async () => {
+  resetLoginMfaCache();
+  const store = createStore();
+  const { code } = await enrollTester(store);
+  const on = { loginMfaDeps: { required: () => true } };
+  const body = { via: 'login_mfa', action_key: CHECKALT_TOTP_ACTION, check_intake_item_id: CHECK };
+  const notPassed = await handleMfaStepUp(eventOf(body), depsOf(store, on));
+  assert.equal(notPassed.ok, false);
+  assert.equal(notPassed.error, 'totp_required');
+  await handleMfaStepUp(eventOf({ code, action_key: LOGIN_MFA_ACTION }), depsOf(store, on));
+  assert.equal(store.stepups.length, 1);
+  const off = await handleMfaStepUp(eventOf(body), depsOf(store, { loginMfaDeps: { required: () => false } }));
+  assert.equal(off.ok, false);
+  assert.equal(off.error, 'totp_required');
+  const otherLogin = await handleMfaStepUp(eventOf(body), depsOf(store, {
+    ...on,
+    claims: { sub: TESTER_SUB, email: TESTER_EMAIL, origin_jti: 'origin-jti-login-2' },
+  }));
+  assert.equal(otherLogin.ok, false);
+  const crossTenant = await handleMfaStepUp(eventOf({ via: 'login_mfa', action_key: 'wallet.fund', tenant_id: OTHER_TENANT }), depsOf(store, on));
+  assert.equal(crossTenant.ok, false);
+  assert.equal(crossTenant.error, 'cross_tenant_denied');
+  const self = await handleMfaStepUp(eventOf({ via: 'login_mfa', action_key: LOGIN_MFA_ACTION }), depsOf(store, on));
+  assert.equal(self.ok, false);
+  assert.equal(self.error, 'code_required');
+  assert.equal(store.stepups.length, 1);
+});

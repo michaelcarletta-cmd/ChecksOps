@@ -402,8 +402,8 @@ test('Revenue & Profit: Total Paid shows Disbursements, Payroll and Usage fees, 
   const revenue = read('src/components/ledger/RevenueSummary.tsx');
   assert.match(revenue, /const outgoing = useMemo\(\(\) => outgoingSections\(expenseRows\), \[expenseRows\]\);/);
   assert.match(revenue, /\{view === "paid" && \(/);
-  assert.match(revenue, /data-outgoing-section="disbursements"[\s\S]{0,400}Disbursements[\s\S]{0,300}formatCents\(outgoing\.disbursements\.totalCents\)/);
-  assert.match(revenue, /<ExpenseTable rows=\{outgoing\.disbursements\.rows\} emptyText="No settled disbursements or sent payments found\." \/>/);
+  assert.match(revenue, /data-outgoing-section="disbursements"[\s\S]{0,400}Payments[\s\S]{0,300}formatCents\(outgoing\.disbursements\.totalCents\)/);
+  assert.match(revenue, /<ExpenseTable rows=\{outgoing\.disbursements\.rows\} emptyText="No settled check payments or sent payments found\." \/>/);
   assert.match(revenue, /data-outgoing-section="payroll"[\s\S]{0,400}Payroll[\s\S]{0,300}formatCents\(outgoing\.payroll\.totalCents\)/);
   assert.match(revenue, /<ExpenseTable rows=\{outgoing\.payroll\.rows\} emptyText="No paid payroll found\." \/>/);
   assert.match(revenue, /\{view === "profit" && \(/);
@@ -416,7 +416,7 @@ test('Revenue & Profit: Total Paid shows Disbursements, Payroll and Usage fees, 
   assert.match(revenue, /formatCents\(profitByFile\.netProfitCents\)/);
   assert.match(revenue, /data-outgoing-section="usage-fees"[\s\S]{0,400}Usage fees[\s\S]{0,300}formatCents\(outgoing\.usageFees\.totalCents\)/);
   assert.match(revenue, /<ExpenseTable rows=\{outgoing\.usageFees\.rows\} emptyText="No usage fees found\." \/>/);
-  assert.match(revenue, /Disbursements \+ Payroll \+ Usage fees = Total Paid/);
+  assert.match(revenue, /Payments \+ Payroll \+ Usage fees = Total Paid/);
   assert.match(revenue, /payrollCents: parts\.payrollCents,\n\s+usageFeeCents: parts\.usageFeesCents,\n\s+paidInvoiceCents: parts\.paidInvoicesCents,/);
   // The tiles are the totals of the parts of the period shown.
   assert.match(revenue, /const parts = useMemo\(\(\) => revenueParts\(shown\), \[shown\]\);/);

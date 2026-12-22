@@ -76,14 +76,14 @@ export function MoovTreasuryPanel() {
 
   async function handleSave() {
     if (!rail) {
-      toast({ title: "Choose a payout speed first.", variant: "destructive" });
+      toast({ title: "Choose a transfer speed first.", variant: "destructive" });
       return;
     }
     let cents: number;
     try {
       cents = dollarsToCents(minimum);
     } catch (e) {
-      toast({ title: "Check the minimum balance", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "That minimum balance won't work", description: (e as Error).message, variant: "destructive" });
       return;
     }
     try {
@@ -95,11 +95,11 @@ export function MoovTreasuryPanel() {
         enablePull: true,
       });
       toast({
-        title: "Daily payouts are on",
-        description: `Anything above ${money(cents)} is paid out automatically each day.`,
+        title: "Daily move to bank is on",
+        description: `Anything above ${money(cents)} is moved to your bank automatically each day.`,
       });
     } catch (e) {
-      toast({ title: "Could not save", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "We couldn't turn on daily move to bank. Try again.", description: (e as Error).message, variant: "destructive" });
     }
   }
 
@@ -107,9 +107,9 @@ export function MoovTreasuryPanel() {
     try {
       await disable.mutateAsync();
       try { await refresh.mutateAsync(); } catch { /* invalidate already queued */ }
-      toast({ title: "Daily payouts turned off" });
+      toast({ title: "Daily move to bank turned off" });
     } catch (e) {
-      toast({ title: "Could not turn off", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "We couldn't turn off daily move to bank. Try again.", description: (e as Error).message, variant: "destructive" });
     }
   }
 
@@ -119,11 +119,11 @@ export function MoovTreasuryPanel() {
         await enable.mutateAsync();
         try { await refresh.mutateAsync(); } catch { /* invalidate already queued */ }
         toast({
-          title: "Automatic payouts turned on",
-          description: "Leftover wallet money will be sent to your bank on the next daily sweep.",
+          title: "Automatic move to bank turned on",
+          description: "Leftover money in your ChecksOps Wallet will be sent to your bank on the next daily move to bank.",
         });
       } catch (e) {
-        toast({ title: "Could not turn on automatic payouts", description: (e as Error).message, variant: "destructive" });
+        toast({ title: "We couldn't turn on automatic move to bank. Try again.", description: (e as Error).message, variant: "destructive" });
       }
       return;
     }
@@ -136,10 +136,10 @@ export function MoovTreasuryPanel() {
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
             <Landmark className="h-4 w-4" />
-            Treasury &amp; daily payouts
+            Treasury &amp; daily move to bank
           </CardTitle>
           <CardDescription>
-            Your provider automatically pays out available balance to your settlement bank once a
+            Your payment service automatically moves your available balance to your settlement bank once a
             day, keeping the minimum balance you set in the account.
           </CardDescription>
         </div>
@@ -163,7 +163,7 @@ export function MoovTreasuryPanel() {
         {error && <p className="text-sm text-destructive">{error.message}</p>}
         {stale && (
           <p className="text-sm text-muted-foreground">
-            Showing the last known settings — the provider could not be reached just now.
+            Showing the last known settings — the payment service could not be reached just now.
           </p>
         )}
 
@@ -192,17 +192,17 @@ export function MoovTreasuryPanel() {
                     : "border-muted-foreground/30 text-muted-foreground"
                 }
               >
-                {isOn ? "Daily payouts on" : "Daily payouts off"}
+                {isOn ? "Daily move to bank on" : "Daily move to bank off"}
               </Badge>
             </div>
 
             <Alert>
               <Info className="h-4 w-4" />
               <AlertDescription className="text-sm">
-                Payouts run automatically once a day. Everything above the minimum balance you keep
+                Moves to bank run automatically once a day. Everything above the minimum balance you keep
                 in the account is sent to your settlement bank.
                 {pullAvailable
-                  ? " If the balance ever goes negative, funds are pulled back from that same bank account by ACH debit to bring it to zero."
+                  ? " If the balance ever goes negative, funds are pulled back from that same bank account by bank debit to bring it to zero."
                   : " Connect a bank funding method to also let negative balances be corrected automatically."}
               </AlertDescription>
             </Alert>
@@ -213,8 +213,8 @@ export function MoovTreasuryPanel() {
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
                   {settlementMethod
-                    ? `${displayCaseOrNull(settlementMethod.bank_name) ?? "Bank"} ••${settlementMethod.last_four ?? "----"} is connected. Refresh treasury settings to load the payout speeds your bank supports.`
-                    : "Connect and verify a settlement bank account to turn on daily payouts."}
+                    ? `${displayCaseOrNull(settlementMethod.bank_name) ?? "Bank"} ••${settlementMethod.last_four ?? "----"} is connected. Refresh treasury settings to load the transfer speeds your bank supports.`
+                    : "Connect and verify a settlement bank account to turn on daily move to bank."}
                 </p>
                 {settlementMethod && (
                   <Button
@@ -228,14 +228,14 @@ export function MoovTreasuryPanel() {
                     ) : (
                       <RefreshCw className="mr-2 h-3.5 w-3.5" />
                     )}
-                    Load payout speeds
+                    Load transfer speeds
                   </Button>
                 )}
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="sweep-rail">Payout speed</Label>
+                  <Label htmlFor="sweep-rail">Transfer speed</Label>
                   <Select
                     value={rail}
                     onValueChange={(v) => setRail(v as SweepPushRail)}
@@ -267,7 +267,7 @@ export function MoovTreasuryPanel() {
                     disabled={!isAdmin}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Held back in the account on every payout — not a payout trigger.
+                    Held back in the account each time money moves to your bank — it does not start a move.
                   </p>
                 </div>
 
@@ -293,12 +293,12 @@ export function MoovTreasuryPanel() {
                   disabled={save.isPending || enable.isPending}
                 >
                   {(save.isPending || enable.isPending) && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-                  {isOn ? "Save changes" : "Turn on daily payouts"}
+                  {isOn ? "Save changes" : "Turn on daily move to bank"}
                 </Button>
                 {isOn && (
                   <Button variant="outline" onClick={handleDisable} disabled={disable.isPending}>
                     {disable.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-                    Turn off automatic payouts
+                    Turn off automatic move to bank
                   </Button>
                 )}
               </div>
@@ -310,10 +310,10 @@ export function MoovTreasuryPanel() {
             )}
 
             <div className="space-y-1">
-              <p className="text-xs tracking-wide text-muted-foreground">Recent payouts</p>
+              <p className="text-xs tracking-wide text-muted-foreground">Recent moves to bank</p>
               {history.filter((s) => sweepAmountCents(s) > 0).length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No automatic payouts yet. They appear here after the first daily run.
+                  No moves to bank yet. They appear here after the first daily run.
                 </p>
               ) : (
                 <div className="divide-y rounded-md border">

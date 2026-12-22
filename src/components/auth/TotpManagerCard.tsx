@@ -107,7 +107,7 @@ export function TotpManagerCard() {
       } catch (error) {
         setAwsSecret(null);
         setAwsQr(null);
-        toast({ title: "Could not start TOTP", description: String((error as Error).message || error), variant: "destructive" });
+        toast({ title: "We couldn't start authenticator setup. Try again.", description: String((error as Error).message || error), variant: "destructive" });
       } finally {
         setBusy(false);
       }
@@ -121,7 +121,7 @@ export function TotpManagerCard() {
         if (associated.emailCodeRequired || !associated.secret) throw new Error("Request a new setup code and try again.");
         await showAws(associated);
       } catch (error) {
-        toast({ title: "Could not confirm the email code", description: String((error as Error).message || error), variant: "destructive" });
+        toast({ title: "We couldn't confirm the email code. Try again.", description: String((error as Error).message || error), variant: "destructive" });
       } finally {
         setBusy(false);
       }
@@ -130,7 +130,7 @@ export function TotpManagerCard() {
       setBusy(true);
       try {
         const ok = await verifyAwsTotp(awsCode.trim(), { enrollmentTicket });
-        if (!ok) throw new Error("verify_failed");
+        if (!ok) throw new Error("That code didn't work. Enter the current 6-digit code from your authenticator app.");
         setAwsSecret(null);
         setAwsQr(null);
         setAwsCode("");
@@ -140,11 +140,11 @@ export function TotpManagerCard() {
         setStatusError(null);
         setEnrolled(nowEnrolled);
         if (!nowEnrolled) {
-          throw new Error("Authenticator code was accepted but Cognito did not retain SOFTWARE_TOKEN_MFA. Preferred MFA was not set.");
+          throw new Error("Your code was accepted, but the authenticator app wasn't saved to your account. Start setup again.");
         }
         toast({ title: "Authenticator enrolled", description: "Login still uses email OTP, password, or passkey. This code is for privileged and future financial step-up." });
       } catch (error) {
-        toast({ title: "Could not verify code", description: String((error as Error).message || error), variant: "destructive" });
+        toast({ title: "We couldn't confirm the code. Try again.", description: String((error as Error).message || error), variant: "destructive" });
       } finally {
         setBusy(false);
       }
@@ -271,7 +271,7 @@ export function TotpManagerCard() {
     if (!ok) return;
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     if (error) {
-      toast({ title: "Could not remove", description: error.message, variant: "destructive" });
+      toast({ title: "We couldn't remove the authenticator app. Try again.", description: error.message, variant: "destructive" });
       return;
     }
     toast({
@@ -298,8 +298,8 @@ export function TotpManagerCard() {
           </Badge>
         </CardTitle>
         <CardDescription>
-          An authenticator app code is required before approving deposits, sending disbursements,
-          funding a wallet or changing bank details — no matter how you signed in.
+          An authenticator app code is required before approving deposits, sending payments,
+          adding money to your ChecksOps Wallet or changing bank details — no matter how you signed in.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

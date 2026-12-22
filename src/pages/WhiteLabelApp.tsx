@@ -1,4 +1,4 @@
-import { useParams, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useParams, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { TenantProvider } from "@/contexts/TenantContext";
 import { TenantThemeProvider } from "@/components/white-label/TenantThemeProvider";
@@ -35,19 +35,6 @@ function useTenantBasePath(slug?: string) {
   if (location.pathname.startsWith(`/wl/${slug}`)) return `/wl/${slug}`;
   if (location.pathname.startsWith(`/${slug}`)) return `/${slug}`;
   return hostScoped ? `/${slug}` : `/wl/${slug}`;
-}
-
-function SubPageHeader({ basePath }: { basePath: string }) {
-  const navigate = useNavigate();
-  return (
-    <WorkspaceHeader
-      basePath={basePath}
-      onSignOut={async () => {
-        await supabase.auth.signOut();
-        navigate(`${basePath}/login`, { replace: true });
-      }}
-    />
-  );
 }
 
 function WhiteLabelRoutes() {
@@ -185,8 +172,8 @@ function WhiteLabelRoutes() {
               ? loginRedirect
               : isMember
                 ? (
-                  <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
-                    <SubPageHeader basePath={basePath} />
+                  <div className="min-h-screen bg-background max-w-full overflow-x-clip">
+                    <WorkspaceHeader basePath={basePath} />
                     <div className="p-2 sm:p-3 md:p-6">
                     <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
                       <Payments />
@@ -204,8 +191,8 @@ function WhiteLabelRoutes() {
               ? loginRedirect
               : isMember
                 ? (
-                  <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
-                    <SubPageHeader basePath={basePath} />
+                  <div className="min-h-screen bg-background max-w-full overflow-x-clip">
+                    <WorkspaceHeader basePath={basePath} />
                     <div className="p-2 sm:p-3 md:p-6">
                     <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
                       <CashJobs />
@@ -223,8 +210,8 @@ function WhiteLabelRoutes() {
               ? loginRedirect
               : isMember
                 ? (
-                  <div className="min-h-screen bg-background max-w-full overflow-x-hidden">
-                    <SubPageHeader basePath={basePath} />
+                  <div className="min-h-screen bg-background max-w-full overflow-x-clip">
+                    <WorkspaceHeader basePath={basePath} />
                     <div className="p-2 sm:p-3 md:p-6">
                     <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
                       <WalletOps />

@@ -74,7 +74,7 @@ export function useWalletTopup(tenantId: string | null | undefined) {
             actionKey: WALLET_TOPUP_TOTP_ACTION,
             checkId: null,
             tenantId,
-            title: kind === "early" ? "Turn on pull early" : "Keep the extra in your wallet",
+            title: kind === "early" ? "Turn on pull early" : "Keep the extra in your ChecksOps Wallet",
             description: "Enter the 6-digit code from your authenticator app.",
           },
           { force: true },

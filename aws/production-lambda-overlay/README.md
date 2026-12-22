@@ -55,6 +55,14 @@ they are the separate inline policy `policies/partner-webhook-send-schedule-poli
 role and schedule, PassRole only to `scheduler.amazonaws.com`, no delete. The owner attaches it
 once as `PartnerWebhookSendScheduleDeploy` (`ops/partner-webhook-send-schedule.md`).
 
+It also runs `guarded-production-claimtitan-sync-schedule.yml` (the ClaimTitan note sender stack
+`checksops-production-claimtitan-sync-schedule`). Its statements are not in `permissions-policy.json`:
+they are the separate policy `policies/claimtitan-sync-schedule-policy.json` (Sids
+`*ClaimTitanSyncSchedule*`), the same shape as the partner webhook schedule's, scoped to that one stack,
+IAM role and schedule, PassRole only to `scheduler.amazonaws.com`, no delete. The role's inline
+policies are at their size limit, so the owner creates it once as the managed policy
+`ChecksOpsProductionClaimTitanSyncScheduleDeploy` and attaches it (`ops/claimtitan-sync-schedule.md`).
+
 It also runs `guarded-production-endorsement-reminders-schedule.yml` (the daily endorsement
 reminder stack `checksops-production-endorsement-reminders-schedule`). Its statements are not in
 `permissions-policy.json`: they are the separate inline policy

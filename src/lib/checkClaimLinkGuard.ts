@@ -57,13 +57,13 @@ export function isCheckClaimLinkDenied(error: { message?: string; code?: string 
 export function claimLinkUserMessage(reason: CheckClaimLinkReason | string) {
   switch (reason) {
     case "cross_org":
-      return "This claim belongs to another tenant. The check was not linked.";
+      return "This claim belongs to another company. The check was not linked.";
     case "unassigned_claim":
-      return "This legacy claim has no tenant assigned. Ask an owner to set the claim organization before linking.";
+      return "This older claim has no company assigned. Ask an owner to set the claim organization before linking.";
     case "missing_claim":
       return "That claim does not exist. The check was not linked.";
     case "missing_check_tenant":
-      return "This check has no tenant, so it cannot be linked to a claim.";
+      return "This check has no company, so it cannot be linked to a claim.";
     default:
       return "The claim link was rejected. The check was not changed.";
   }
@@ -137,11 +137,11 @@ export function claimLedgerUserMessage(code: string | null | undefined) {
     case "existing_found":
       return "An existing claim already uses that number. Link it instead of creating a new ledger.";
     case "no_match":
-      return "No existing claim with that number was found for this tenant.";
+      return "No existing claim with that number was found for this company.";
     case "ambiguous":
       return "More than one claim matches that number. The check was not linked.";
     case "cross_tenant":
-      return "That claim number belongs to another tenant. The check was not linked.";
+      return "That claim number belongs to another company. The check was not linked.";
     case "claim_number_conflict":
       return "Another claim already uses that number. A new ledger was not created.";
     case "already_linked":
@@ -196,7 +196,7 @@ export function claimLedgerDiscoverySummary(
   if (detected <= 0 && unlinked <= 0) {
     return {
       kind: "not_found",
-      headline: "No existing claim with that number in this tenant.",
+      headline: "No existing claim with that number in this company.",
       lines: [],
     };
   }

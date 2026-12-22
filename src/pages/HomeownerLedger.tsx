@@ -188,7 +188,7 @@ export default function HomeownerLedger({ preClaim = false }: { preClaim?: boole
       if ((res as any)?.error) throw new Error((res as any).error);
       setData(res as Summary);
     } catch (e: any) {
-      if (!quiet) setError(e.message || "Could not load ledger");
+      if (!quiet) setError(e.message || "We couldn't load your claim details. Refresh the page to try again.");
     } finally {
       if (!quiet) setLoading(false);
     }
@@ -447,10 +447,10 @@ function PendingEndorsementsPanel({
       const failure = signLinkErrorMessage(res, error);
       if (failure) throw new Error(failure);
       const url = String(res?.sign_url || "");
-      if (!isSafeEndorseUrl(url)) throw new Error("No sign link returned");
+      if (!isSafeEndorseUrl(url)) throw new Error("We couldn't open the signing page. Try again.");
       window.location.assign(url);
     } catch (e) {
-      toast.error((e as Error).message || "Could not open check signing");
+      toast.error((e as Error).message || "We couldn't open the signing page. Try again.");
       setBusyId(null);
       if (onRefresh) onRefresh();
     }
@@ -607,10 +607,10 @@ function SharedDocumentsPanel({ token, documents }: { token: string; documents: 
         body: { token, shared_document_id: doc.id },
       });
       const url = (res as { url?: string } | null)?.url;
-      if (error || !url) throw new Error("This document is no longer available.");
+      if (error || !url) throw new Error("This document isn't available anymore. Ask your claim team to share it again.");
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not open the document");
+      toast.error(e instanceof Error ? e.message : "We couldn't open the document. Try again.");
     } finally {
       setOpening(null);
     }
@@ -701,7 +701,7 @@ function UploadPanel({ token, onDone, preClaim, hideHeader }: { token: string; o
   };
 
   const submit = async () => {
-    if (!front) { toast.error("Add the front image"); return; }
+    if (!front) { toast.error("Add a picture of the front of the check first."); return; }
     setBusy(true);
     try {
       // Each image goes straight to storage (no size-limited JSON body), then
@@ -727,7 +727,7 @@ function UploadPanel({ token, onDone, preClaim, hideHeader }: { token: string; o
       if (bInput.current) bInput.current.value = "";
       onDone();
     } catch (e: any) {
-      toast.error(e.message || "Upload failed");
+      toast.error(e.message || "We couldn't upload it. Try again.");
     } finally {
       setBusy(false);
     }
@@ -883,7 +883,7 @@ async function putHomeownerFile(token: string, file: File, side: "front" | "back
     headers: target.headers ?? { "Content-Type": contentType },
     body: file,
   });
-  if (!put.ok) throw new Error(`Upload failed (${put.status}). Check your connection and try again.`);
+  if (!put.ok) throw new Error("We couldn't upload your file. Check your connection and try again.");
   return target.path;
 }
 
@@ -988,7 +988,7 @@ function MoneySummaryPanel({
       setOpen(false);
       onPaid();
     } catch (e: any) {
-      toast.error(e.message || "Payment could not be started");
+      toast.error(e.message || "We couldn't start your payment. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -1083,7 +1083,7 @@ function MoneySummaryPanel({
               <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={submitting}>Cancel</Button>
             </div>
             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3" /> Your bank numbers go straight to our payment provider and are never stored here.
+              <ShieldCheck className="h-3 w-3" /> Your bank numbers go straight to our payment service and are never stored here.
             </p>
           </div>
         )}

@@ -139,7 +139,7 @@ export function LossPreventionPanel() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2 grid-cells-fit">
         <StatCard
           label="Total Checks"
           value={all.length}

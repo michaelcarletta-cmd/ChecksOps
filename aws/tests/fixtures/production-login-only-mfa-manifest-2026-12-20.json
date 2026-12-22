@@ -1,0 +1,15 @@
+{
+  "workstream_id": "login-only-mfa",
+  "authorization": "Pending owner review (2026-12-20). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Login-only MFA (owner 2026-12-20, planning only: \"Lower the security only requiring the authentication app to fire when signing on. We should not need it when sending the check for endorsement, not for adding payees, not for anything else. Only login\"). auth-financial-totp.mjs REPLACEs the bytes production runs (the wallet top-up robot bytes, which the twentieth production rebuild put live): /auth/mfa/step-up with via 'login_mfa' and no code records a money step-up for a login that has passed login MFA (same user, same login session), with the same tenant, check and server-amount binding as a code-checked one and metadata satisfied_by 'login_mfa'. Refused when login MFA is off or not passed. No SQL, no new member, no new import.",
+  "members": {
+    "auth-financial-totp.mjs": {
+      "live_sha256": "d9aa4f9aeb57bf2b20d2327b1d83a8bd6a051aaa6fb4b08a6fe8d5a3d842ddb0",
+      "accepted_sha256": "a5e4489c9cbab1208731065c917ff35584fa5f306182bcf6d61090b2e445d79c",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-wallet-topup-manifest-2026-12-17.json"
+    }
+  }
+}

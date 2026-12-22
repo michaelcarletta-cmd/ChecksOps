@@ -120,7 +120,7 @@ export function StepUpDialog({ request, onResolved, onFactorsChanged }: Props) {
           await showEnrollment(associated);
         } catch (err: unknown) {
           if (cancelled) return;
-          setError(`Could not check your two-factor setup: ${err instanceof Error ? err.message : String(err)}`);
+          setError(`We couldn't check your two-factor setup. Close this and try again. (${err instanceof Error ? err.message : String(err)})`);
           setMode("setup-error");
         }
         return;
@@ -129,7 +129,7 @@ export function StepUpDialog({ request, onResolved, onFactorsChanged }: Props) {
       const { data, error: listError } = await supabase.auth.mfa.listFactors();
       if (cancelled) return;
       if (listError) {
-        setError(`Could not check your two-factor setup: ${listError.message}`);
+        setError(`We couldn't check your two-factor setup. Close this and try again. (${listError.message})`);
         setMode("setup-error");
         return;
       }
@@ -157,7 +157,7 @@ export function StepUpDialog({ request, onResolved, onFactorsChanged }: Props) {
       });
       if (cancelled) return;
       if (enrollError || !enrolled) {
-        setError(enrollError?.message ?? "Could not start two-factor setup.");
+        setError(enrollError?.message ?? "We couldn't start two-factor setup. Close this and try again.");
         setMode("setup-error");
         return;
       }

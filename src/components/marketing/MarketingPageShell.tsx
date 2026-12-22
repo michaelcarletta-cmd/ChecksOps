@@ -29,7 +29,7 @@ export function MarketingPageShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const navItems = useNavItemsWithBlog(NAV_ITEMS);
   return (
-    <div className="min-h-screen max-w-full overflow-x-hidden bg-background text-foreground">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-background text-foreground">
       <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 md:px-6 h-14 flex items-center justify-between">
           <Link to="/" className="flex items-center min-h-[44px]">

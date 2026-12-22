@@ -70,8 +70,8 @@ test('copy: short and plain', () => {
     'Try again',
     'Automatic check deposits are on',
     'Automatic check deposits are off',
-    'Could not turn this on',
-    'Could not turn this off',
+    "We couldn't turn this on. Try again.",
+    "We couldn't turn this off. Try again.",
   ];
   for (const text of shown) assert.ok(card.includes(text), text);
   assert.doesNotMatch([AUTO_DEPOSIT_OPTIN_TITLE, AUTO_DEPOSIT_OPTIN_DESCRIPTION, ...shown].join(' '), /opt-?in|step-?up|TOTP|tenant|SQL|two-factor|2FA/i);

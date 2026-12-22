@@ -112,7 +112,8 @@ test('the picked status tile is marked for screen readers and styling', () => {
 
 test('every lazy section is preloaded in the background once the page is idle', () => {
   const lazies = [...PAGE.matchAll(/^const (\w+) = lazy\((load\w+)\);$/gm)];
-  assert.equal(lazies.length, 18);
+  // 11 since 2026-12-22: Manager's sections moved to Settings → Manager (ManagerPanel.tsx).
+  assert.equal(lazies.length, 11);
   for (const [, name, loader] of lazies) assert.equal(loader, `load${name}`);
   const list = PAGE.slice(PAGE.indexOf('const SECTION_LOADERS'), PAGE.indexOf('];', PAGE.indexOf('const SECTION_LOADERS')));
   for (const [, , loader] of lazies) assert.ok(list.includes(loader), loader);

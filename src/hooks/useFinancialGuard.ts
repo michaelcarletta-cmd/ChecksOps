@@ -44,11 +44,11 @@ export function useFinancialGuard(tenantId?: string | null) {
         amount_cents: extra?.amount_cents,
       });
       if (!built.ok) {
-        throw new Error((built as { message?: string }).message ?? "Financial authorization failed");
+        throw new Error((built as { message?: string }).message ?? "We couldn't confirm it's you. Try again.");
       }
       const ok = await requireStepUp(built.request, extra?.force ? { force: true } : undefined);
       if (!ok) {
-        throw new Error("Two-factor verification is required before money can move.");
+        throw new Error("No money was moved. Enter the 6-digit code from your authenticator app to continue.");
       }
     },
     [requireStepUp, tenantId],

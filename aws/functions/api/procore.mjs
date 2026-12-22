@@ -32,7 +32,27 @@
  *   disconnect                asks Procore to revoke the token (best effort) and clears the company's secret
  *   projects                  the Procore companies this connection can see and each one's projects (read-only)
  *
- * No database row is written: withIdentity runs read-only and only reads membership and the company's slug.
+ * The side panel (owner 2026-12-17: ChecksOps "inside Procore", "side panel next to projects", a Procore project
+ * matches "a job/claim", "start the API step for the side panel"): the panel shows, next to one Procore project, the
+ * ChecksOps job that project goes with and that job's checks. A link is a row of public.procore_project_links (SQL
+ * 200, aws/workflows/sql/200_procore_project_links.sql), written only by SQL 200's functions, run as the signed-in
+ * member. Body { tenant_id, action, procore_company_id, procore_project_id, ... }:
+ *   panel                     { link, job, checks }: the company's link for this Procore project (or null), the
+ *                             linked claim or cash job (a few display fields) and its checks (newest first, at most
+ *                             PROCORE_PANEL_MAX_CHECKS; never routing or account numbers, images or OCR text)
+ *   jobs { query }            the company's claims and cash jobs to pick from (at most PROCORE_PANEL_MAX_JOBS)
+ *   link { claim_id | cash_job_id }
+ *                             public.aws_procore_project_link_set(...): first asks Procore, with the company's own
+ *                             connection, whether that Procore company and project exist for it (a member cannot link
+ *                             a project the connection cannot see), then links it (a second link moves it); answers
+ *                             as panel
+ *   unlink                    public.aws_procore_project_link_clear(...); answers as panel
+ * Reads and writes are the member's own: the table's SELECT policy and the functions' caller check (p_user_id is
+ * auth.uid() and a member) are the authority; this route also checks membership first. Where SQL 200 is not applied
+ * (42883 / 42P01) these four answer 503 procore_panel_not_ready and write nothing.
+ *
+ * Only link and unlink write, and only through SQL 200's functions (withIdentity runs read-write and commits for those
+ * two); every other action runs read-only and writes no row.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
@@ -41,12 +61,15 @@ import {
   PutSecretValueCommand,
   SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager';
-import { withIdentity } from './data.mjs';
+import { parseBody, withIdentity } from './data.mjs';
 import { resolveTenantAccess } from './tenant-email-domain.mjs';
 
 /** The app-services function name of this route. */
 export const PROCORE_FUNCTION = 'procore-connection';
-export const PROCORE_ACTIONS = Object.freeze(['status', 'start', 'complete', 'disconnect', 'projects']);
+export const PROCORE_PANEL_ACTIONS = Object.freeze(['panel', 'jobs', 'link', 'unlink']);
+/** The actions that write (through SQL 200's functions only). */
+export const PROCORE_WRITE_ACTIONS = Object.freeze(['link', 'unlink']);
+export const PROCORE_ACTIONS = Object.freeze(['status', 'start', 'complete', 'disconnect', 'projects', ...PROCORE_PANEL_ACTIONS]);
 export const PROCORE_STATE_TTL_SECONDS = 600;
 export const PROCORE_APP_CACHE_MS = 300_000;
 /** A token this close to expiring is refreshed before use. */
@@ -55,6 +78,9 @@ export const PROCORE_HTTP_TIMEOUT_MS = 10_000;
 /** At most this many Procore companies, and projects per company, are listed. */
 export const PROCORE_MAX_COMPANIES = 10;
 export const PROCORE_MAX_PROJECTS = 300;
+/** The side panel lists at most this many checks of the linked job, and this many jobs to pick from. */
+export const PROCORE_PANEL_MAX_CHECKS = 100;
+export const PROCORE_PANEL_MAX_JOBS = 25;
 
 /**
  * Per environment. CHECKSOPS_ENV staging -> staging. production / production-prep -> null (not configured yet).
@@ -91,6 +117,11 @@ export const PROCORE_MESSAGES = Object.freeze({
   reconnect_required: 'The Procore connection has expired. Connect Procore again.',
   secret_unreadable: 'We could not read this company\'s Procore connection. Nothing was changed.',
   secret_write_failed: 'We could not save the Procore connection. Nothing was saved.',
+  invalid_procore_ids: 'A Procore company and project are required.',
+  invalid_job: 'Pick exactly one claim or cash job.',
+  job_not_found: 'That job is not one of this company\'s jobs.',
+  project_not_found: 'Procore does not show that project to this company\'s Procore connection.',
+  procore_panel_not_ready: 'The Procore side panel is not ready yet. Nothing was changed.',
 });
 
 export const procoreConfig = (env = process.env.CHECKSOPS_ENV) => {
@@ -356,6 +387,201 @@ const listProjects = async (config, token, deps) => {
   return out;
 };
 
+// ---------------------------------------------------------------- side panel (SQL 200)
+
+// Procore's ids are positive integers; bigint on our side. Text of digits only, so no float ever stands in for one.
+// At most 15 digits: every such id is also an exact JavaScript number, as the reply carries it.
+const PROCORE_ID_RE = /^[1-9][0-9]{0,14}$/;
+const procoreId = (value) => {
+  const text = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : String(value ?? '').trim();
+  return PROCORE_ID_RE.test(text) ? text : null;
+};
+
+export const PROCORE_LINK_SQL = `SELECT l.claim_id::text AS claim_id, l.cash_job_id::text AS cash_job_id,
+       l.linked_by::text AS linked_by, l.updated_at
+  FROM public.procore_project_links l
+ WHERE l.tenant_id = $1::uuid AND l.procore_company_id = $2::bigint AND l.procore_project_id = $3::bigint`;
+// The claim by the API's claimBelongsToTenant rule (tenant-library.mjs), as SQL 200's setter checks it.
+export const PROCORE_CLAIM_SQL = `SELECT to_jsonb(c) AS row FROM public.claims c
+ WHERE c.id = $1::uuid
+   AND (c.org_id = $2::uuid
+        OR (c.org_id IS NULL AND EXISTS (
+              SELECT 1 FROM public.check_intake_items i WHERE i.claim_id = c.id AND i.tenant_id = $2::uuid)))`;
+export const PROCORE_CASH_JOB_SQL = 'SELECT to_jsonb(j) AS row FROM public.cash_jobs j WHERE j.id = $1::uuid AND j.tenant_id = $2::uuid';
+export const PROCORE_CHECKS_SQL = (column) => `SELECT to_jsonb(i) AS row FROM public.check_intake_items i
+ WHERE i.tenant_id = $1::uuid AND i.${column} = $2::uuid
+ ORDER BY to_jsonb(i)->>'created_at' DESC NULLS LAST, i.id
+ LIMIT $3`;
+export const PROCORE_JOBS_CLAIMS_SQL = `SELECT to_jsonb(c) AS row FROM public.claims c
+ WHERE (c.org_id = $1::uuid
+        OR (c.org_id IS NULL AND EXISTS (
+              SELECT 1 FROM public.check_intake_items i WHERE i.claim_id = c.id AND i.tenant_id = $1::uuid)))
+   AND ($2::text IS NULL
+        OR coalesce(to_jsonb(c)->>'claim_number', '') ILIKE $2 OR coalesce(to_jsonb(c)->>'policyholder_name', '') ILIKE $2
+        OR coalesce(to_jsonb(c)->>'policyholder_address', '') ILIKE $2)
+ ORDER BY to_jsonb(c)->>'updated_at' DESC NULLS LAST, c.id
+ LIMIT $3`;
+export const PROCORE_JOBS_CASH_SQL = `SELECT to_jsonb(j) AS row FROM public.cash_jobs j
+ WHERE j.tenant_id = $1::uuid
+   AND ($2::text IS NULL
+        OR coalesce(to_jsonb(j)->>'job_name', '') ILIKE $2 OR coalesce(to_jsonb(j)->>'customer_name', '') ILIKE $2
+        OR coalesce(to_jsonb(j)->>'property_address', '') ILIKE $2)
+ ORDER BY to_jsonb(j)->>'updated_at' DESC NULLS LAST, j.id
+ LIMIT $3`;
+export const PROCORE_LINK_SET_SQL = 'SELECT public.aws_procore_project_link_set($1::uuid, $2::bigint, $3::bigint, $4::uuid, $5::uuid, $6::uuid) AS result';
+export const PROCORE_LINK_CLEAR_SQL = 'SELECT public.aws_procore_project_link_clear($1::uuid, $2::bigint, $3::bigint, $4::uuid) AS removed';
+
+const isPanelNotReady = (error) => error?.code === '42883' || error?.code === '42P01';
+// SQL 200's own refusals, by the text it raises.
+const PANEL_SQL_REFUSALS = Object.freeze([
+  ['procore_project_link_forbidden', 403, 'not_member'],
+  ['procore_project_link_job_not_found', 404, 'job_not_found'],
+  ['procore_project_link_invalid: job', 400, 'invalid_job'],
+  ['procore_project_link_invalid: procore_company_id', 400, 'invalid_procore_ids'],
+  ['procore_project_link_invalid: procore_project_id', 400, 'invalid_procore_ids'],
+]);
+/** The API answer for an error SQL 200 raised, or null when it is not one of its own. */
+export const mapProcorePanelSqlError = (error) => {
+  const message = String(error?.message || '');
+  for (const [raised, statusCode, code] of PANEL_SQL_REFUSALS) {
+    // SQL 200 raises exactly these texts (RAISE EXCEPTION '<text>'), so only an exact match is one of its own.
+    if (message === raised) return { statusCode, error: code };
+  }
+  if (isPanelNotReady(error)) return { statusCode: 503, error: 'procore_panel_not_ready' };
+  return null;
+};
+
+async function inSavepoint(client, name, fn) {
+  await client.query(`SAVEPOINT ${name}`);
+  try {
+    const result = await fn();
+    await client.query(`RELEASE SAVEPOINT ${name}`);
+    return result;
+  } catch (error) {
+    await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+    throw error;
+  }
+}
+
+const textOrNull = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+const isoOrNull = (value) => {
+  if (value === null || value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+const amountOrNull = (value) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+
+/** A claim or cash job as the panel shows it: a few display fields only. */
+export const panelJob = (type, row) => {
+  if (!row) return null;
+  if (type === 'claim') {
+    return {
+      type: 'claim',
+      id: row.id,
+      title: textOrNull(row.policyholder_name) || textOrNull(row.claim_number) || 'Claim',
+      claim_number: textOrNull(row.claim_number),
+      address: textOrNull(row.policyholder_address),
+      status: textOrNull(row.status),
+    };
+  }
+  return {
+    type: 'cash_job',
+    id: row.id,
+    title: textOrNull(row.job_name) || textOrNull(row.customer_name) || 'Cash job',
+    customer_name: textOrNull(row.customer_name),
+    address: textOrNull(row.property_address),
+    status: textOrNull(row.status),
+  };
+};
+
+/** A check as the panel shows it: never routing or account numbers, images, OCR text or notes. */
+export const panelCheck = (row) => ({
+  id: row.id,
+  check_number: textOrNull(row.check_number),
+  amount: amountOrNull(row.amount),
+  carrier_name: textOrNull(row.carrier_name),
+  status: textOrNull(row.status),
+  check_stage: textOrNull(row.check_stage),
+  issue_date: textOrNull(row.issue_date),
+  deposited_at: isoOrNull(row.deposited_at),
+  created_at: isoOrNull(row.created_at),
+});
+
+const readJob = async (client, tenantId, type, id) => {
+  const sql = type === 'claim' ? PROCORE_CLAIM_SQL : PROCORE_CASH_JOB_SQL;
+  return panelJob(type, (await client.query(sql, [id, tenantId])).rows[0]?.row || null);
+};
+
+/** { link, job, checks } for one Procore project of the company. */
+export const readProcorePanel = async (client, mapping, tenantId, companyId, projectId) => {
+  const row = (await client.query(PROCORE_LINK_SQL, [tenantId, companyId, projectId])).rows[0] || null;
+  if (!row) return { link: null, job: null, checks: [] };
+  const type = row.claim_id ? 'claim' : 'cash_job';
+  const jobId = row.claim_id || row.cash_job_id;
+  const link = {
+    procore_company_id: Number(companyId),
+    procore_project_id: Number(projectId),
+    job_type: type,
+    job_id: jobId,
+    linked_at: isoOrNull(row.updated_at),
+    linked_by_you: Boolean(row.linked_by && row.linked_by === String(mapping.application_user_id || '').toLowerCase()),
+  };
+  const job = await readJob(client, tenantId, type, jobId);
+  const checks = (await client.query(PROCORE_CHECKS_SQL(type === 'claim' ? 'claim_id' : 'cash_job_id'), [tenantId, jobId, PROCORE_PANEL_MAX_CHECKS]))
+    .rows.map((r) => panelCheck(r.row || {}));
+  return { link, job, checks };
+};
+
+/** The company's claims and cash jobs to pick from, optionally filtered by a short text. */
+export const readProcorePanelJobs = async (client, tenantId, query) => {
+  const text = typeof query === 'string' ? query.trim().slice(0, 80) : '';
+  const pattern = text ? `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  const claims = (await client.query(PROCORE_JOBS_CLAIMS_SQL, [tenantId, pattern, PROCORE_PANEL_MAX_JOBS])).rows.map((r) => panelJob('claim', r.row));
+  const cash = (await client.query(PROCORE_JOBS_CASH_SQL, [tenantId, pattern, PROCORE_PANEL_MAX_JOBS])).rows.map((r) => panelJob('cash_job', r.row));
+  return [...claims, ...cash].filter(Boolean);
+};
+
+/** Whether the company's Procore connection can see this Procore project in this Procore company. */
+const procoreProjectVisible = async (config, token, companyId, projectId, deps) => {
+  const res = await apiGet(config, token, `/rest/v1.0/projects/${projectId}?company_id=${companyId}`, deps, companyId);
+  if (res.status === 401) throw new ProcoreError('reconnect_required', 409);
+  if (res.ok) return String(res.body?.id ?? '') === projectId;
+  if (res.status === 403 || res.status === 404) return false;
+  throw new ProcoreError('procore_unreachable', 502, { status: res.status });
+};
+
+const runProcorePanel = async ({ client, mapping, body, spoof }, { action, tenantId, config, app, deps }) => {
+  const userId = String(mapping.application_user_id || '').toLowerCase();
+  if (action === 'jobs') {
+    const jobs = await inSavepoint(client, 'procore_panel_jobs', () => readProcorePanelJobs(client, tenantId, body.query));
+    return { ok: true, statusCode: 200, jobs, spoofFieldsIgnored: spoof };
+  }
+  const companyId = procoreId(body.procore_company_id ?? body.procoreCompanyId);
+  const projectId = procoreId(body.procore_project_id ?? body.procoreProjectId);
+  if (!companyId || !projectId) return refuse(spoof, 400, 'invalid_procore_ids');
+  const panel = () => inSavepoint(client, 'procore_panel_read', () => readProcorePanel(client, mapping, tenantId, companyId, projectId));
+
+  if (action === 'panel') return { ok: true, statusCode: 200, ...(await panel()), spoofFieldsIgnored: spoof };
+
+  if (action === 'unlink') {
+    await inSavepoint(client, 'procore_panel_unlink', () => client.query(PROCORE_LINK_CLEAR_SQL, [tenantId, companyId, projectId, userId]));
+    return { ok: true, statusCode: 200, ...(await panel()), spoofFieldsIgnored: spoof };
+  }
+
+  // link
+  const claimId = body.claim_id ? String(body.claim_id).trim().toLowerCase() : null;
+  const cashJobId = body.cash_job_id ? String(body.cash_job_id).trim().toLowerCase() : null;
+  if ((claimId ? 1 : 0) + (cashJobId ? 1 : 0) !== 1 || (claimId && !isUuid(claimId)) || (cashJobId && !isUuid(cashJobId))) {
+    return refuse(spoof, 400, 'invalid_job');
+  }
+  const connection = await readTenantConnection(config, tenantId, deps);
+  if (!connection) return refuse(spoof, 409, 'not_connected');
+  const token = await freshAccessToken(config, app, tenantId, connection, deps);
+  if (!(await procoreProjectVisible(config, token, companyId, projectId, deps))) return refuse(spoof, 404, 'project_not_found');
+  await inSavepoint(client, 'procore_panel_link', () => client.query(PROCORE_LINK_SET_SQL, [tenantId, companyId, projectId, claimId, cashJobId, userId]));
+  return { ok: true, statusCode: 200, ...(await panel()), spoofFieldsIgnored: spoof };
+};
+
 export const runProcoreConnection = async ({ client, mapping, body, spoof }, deps = {}) => {
   const tenantId = String(body.tenantId || body.tenant_id || '').trim().toLowerCase();
   if (!isUuid(tenantId)) return refuse(spoof, 400, 'missing_tenant');
@@ -392,6 +618,17 @@ export const runProcoreConnection = async ({ client, mapping, body, spoof }, dep
         ok: true, statusCode: 200, available: true, procore_environment: config.procore,
         ...publicConnection(connection), spoofFieldsIgnored: spoof,
       };
+    }
+
+    if (PROCORE_PANEL_ACTIONS.includes(action)) {
+      if (!isUuid(userId)) return refuse(spoof, 401, 'not_authorized');
+      try {
+        return await runProcorePanel({ client, mapping, body, spoof }, { action, tenantId, config, app, deps });
+      } catch (error) {
+        const mapped = mapProcorePanelSqlError(error);
+        if (!mapped) throw error;
+        return refuse(spoof, mapped.statusCode, mapped.error);
+      }
     }
 
     if (action === 'start') {
@@ -466,6 +703,15 @@ export const runProcoreConnection = async ({ client, mapping, body, spoof }, dep
   }
 };
 
+/** Whether a request's action writes (link, unlink): those run read-write and commit; every other action read-only. */
+export const procoreActionWrites = (event) => {
+  let body;
+  try { body = parseBody(event) || {}; } catch { body = {}; }
+  return PROCORE_WRITE_ACTIONS.includes(String(body.action || '').toLowerCase());
+};
+
 export const handleProcoreConnection = (event, deps = {}) => withIdentity(
-  event, (ctx) => runProcoreConnection(ctx, deps), deps,
+  event,
+  (ctx) => runProcoreConnection(ctx, deps),
+  procoreActionWrites(event) ? { ...deps, write: true, commit: true } : deps,
 );

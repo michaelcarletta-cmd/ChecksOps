@@ -114,7 +114,7 @@ export function ClaimCashFlowCard({ claimId = null, checkIntakeItemId = null, es
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2 grid-cells-fit">
             <div>
               <p className="text-[10px] text-muted-foreground">Total Escrowed</p>
               <p className="text-sm font-bold text-amber-400">{money(totals.escrowed)}</p>

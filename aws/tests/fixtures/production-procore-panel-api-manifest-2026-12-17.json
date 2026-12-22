@@ -1,0 +1,15 @@
+{
+  "workstream_id": "procore-panel-api",
+  "authorization": "Pending owner review (2026-12-17). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Procore side panel API (owner 2026-12-17, planning only; owner \"side panel next to projects\", a Procore project goes with \"a job/claim\", then \"start the API step for the side panel\"). REPLACE procore.mjs 334ac722 -> eaa3b6b8 (the Class A route procore-connection gains the side panel's actions: panel reads the ChecksOps claim or cash job a Procore project is linked to and that job's checks, never a routing or account number, an image or OCR text; jobs lists the company's claims and cash jobs to pick from; link and unlink call SQL 200's public.aws_procore_project_link_set and public.aws_procore_project_link_clear as the signed-in member, and link first asks Procore, with the company's own connection, to show the project; withIdentity commits only for link and unlink, and the route writes no table itself; where SQL 200 is not applied (42883 or 42P01) the panel actions answer 503 procore_panel_not_ready and write nothing, so it is not held on SQL 200; only CHECKSOPS_ENV staging is configured, and production still answers 503 not_configured, calling neither Secrets Manager nor Procore). It starts from the bytes the Procore connection API manifest accepted for its ADD row (aws/tests/fixtures/production-procore-connection-api-manifest-2026-12-17.json), which the nineteenth production rebuild put live (apply 50125628887); its row changes from that ADD to this REPLACE. app-services.mjs is unchanged: it already dispatches procore-connection. SQL 200 (aws/workflows/sql/200_procore_project_links.sql) is not on this main and is applied in neither staging nor production. procore.mjs imports only data.mjs and tenant-email-domain.mjs, as before. No new dependency. No IAM, schedule, secret, configuration or release-lock change. This manifest changes no SQL and records none in sql_prerequisites: no member is held on SQL 200. No rebuild section lists the new bytes. Not accepted on staging yet. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "procore.mjs": {
+      "live_sha256": "334ac722b9fda207d008c0ec73c79e860a23272c27a863c488e84918db35fb40",
+      "accepted_sha256": "eaa3b6b83f685990cdbb14222c4b4c465bf60fdd69a6f15af430e57ce2fce848",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-procore-connection-api-manifest-2026-12-17.json"
+    }
+  }
+}

@@ -191,7 +191,7 @@ export function InvoicesTab() {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryTile icon={Clock} title="Outstanding" value={currency(totals.outstanding)} hint={`${totals.overdue} past due`} />
-        <SummaryTile icon={CheckCircle2} title="Paid" value={currency(totals.paid)} hint="Settled to your wallet" />
+        <SummaryTile icon={CheckCircle2} title="Paid" value={currency(totals.paid)} hint="Settled to your ChecksOps Wallet" />
         <SummaryTile icon={FileText} title="Drafts" value={String(totals.drafts)} hint="Not sent yet" />
         <SummaryTile icon={Send} title="Invoices" value={String(rows.length)} hint="Last 200" />
       </div>
@@ -202,7 +202,7 @@ export function InvoicesTab() {
             <CardTitle className="text-base">Invoices</CardTitle>
             <CardDescription className="break-words">
               Send an invoice with a secure payment link. Customers pay by bank transfer or card and funds
-              land directly in your wallet.
+              land directly in your ChecksOps Wallet.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -224,11 +224,11 @@ export function InvoicesTab() {
                   <span className="ml-2">New invoice</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="w-[95vw] max-w-2xl max-h-[85vh] overflow-y-auto">
+              <DialogContent className="w-[95vw] max-w-2xl max-h-[85dvh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>New invoice</DialogTitle>
                   <DialogDescription>
-                    The customer gets an emailed payment link. Payments settle into your wallet.
+                    The customer gets an emailed payment link. Payments settle into your ChecksOps Wallet.
                   </DialogDescription>
                 </DialogHeader>
 
@@ -348,7 +348,7 @@ export function InvoicesTab() {
         <CardContent>
           {account && account.status !== "active" && (
             <p className="mb-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-              Finish your payment account setup to start collecting invoice payments into your wallet.
+              Finish your payment account setup to start collecting invoice payments into your ChecksOps Wallet.
             </p>
           )}
 
@@ -358,7 +358,7 @@ export function InvoicesTab() {
             </div>
           ) : rows.length === 0 ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
-              No invoices yet. Create one to get paid directly into your wallet.
+              No invoices yet. Create one to get paid directly into your ChecksOps Wallet.
             </div>
           ) : isMobile ? (
             <div className="space-y-3">

@@ -132,7 +132,7 @@ export default function OutstandingClaimsPanel({
       if (kind === "pdf") await downloadReportFile(reportTablePdf(table), name, PDF_MIME);
       else await downloadReportFile(await reportTableXlsx(table), name, XLSX_MIME);
     } catch (e) {
-      toast({ title: "Export failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: "We couldn't create the export file. Try again.", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setExporting(null);
     }
@@ -174,7 +174,7 @@ export default function OutstandingClaimsPanel({
         <p className="text-xs text-muted-foreground">
           Claims with a balance above $0: expected (full RCV, less non-recoverable depreciation, plus any expected supplement
           {showDeductible ? "" : ", less the deductible"}) minus the checks received.
-          A claim stays here until its balance is $0, even after its check is disbursed.
+          A claim stays here until its balance is $0, even after its check is paid out.
         </p>
       </CardHeader>
       <CardContent className="p-0">
@@ -188,6 +188,12 @@ export default function OutstandingClaimsPanel({
           <div className="mx-4 mb-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs" role="status">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
             <span>Partner sharing could not be fully loaded, so some claims may not show their partners.</span>
+          </div>
+        )}
+        {data && !data.sharedLoaded && (
+          <div className="mx-4 mb-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs" role="status">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>Checks partners share with you could not all be loaded, so some of their claims may be missing.</span>
           </div>
         )}
         {isLoading ? (

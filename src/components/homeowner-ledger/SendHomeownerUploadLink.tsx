@@ -105,7 +105,7 @@ export function SendHomeownerUploadLink({ tenantId }: { tenantId?: string }) {
       toast.error(
         reply?.message
           || (code === "delete_unavailable" ? "Deleting links is not switched on yet. Revoke it for now." : null)
-          || (action === "delete" ? "Couldn't delete the link" : "Couldn't revoke the link"),
+          || (action === "delete" ? "We couldn't delete the link. Try again." : "We couldn't turn off the link. Try again."),
       );
       return;
     }

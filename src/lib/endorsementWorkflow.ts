@@ -17,7 +17,7 @@ export async function onEndorsementCompleted({
     .single();
 
   if (error) throw error;
-  if (!check) throw new Error("Check not found.");
+  if (!check) throw new Error("We can't find this check. Refresh the page and try again.");
 
   await supabase
     .from("claim_checks")

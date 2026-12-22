@@ -4889,6 +4889,237 @@ export const AUTHORIZED_SQL199_WALLET_TOPUP = Object.freeze({
   ]),
 });
 
+// Procore project links staging pin: SQL 200 (owner 2026-12-17: ChecksOps "inside Procore", "side panel next to
+// projects", a Procore project matches "a job/claim", "yes start the database PR"). One new table,
+// procore_project_links (which ChecksOps claim or cash job a Procore project goes with; RLS on, one SELECT policy, SELECT
+// only for checksops and authenticated), and two new functions, aws_procore_project_link_set(uuid, bigint, bigint, uuid,
+// uuid, uuid) and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) (checksops only; the caller is the member
+// and can write the tenant). No predecessor; supersedes nothing (release-sql-specs.mjs). Staging apply authorized
+// (wave 92) from staging read-live run 50170581991: everything of SQL 200 absent, equal to the derived pre-state
+// (ops/production-sql-200-apply.md).
+export const AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS = Object.freeze({
+  key: 'sql200',
+  filename: 'aws/workflows/sql/200_procore_project_links.sql',
+  migration_id: '200_procore_project_links',
+  // The commit that last authored the file bytes.
+  commit: '5a9be1373b4b140ec8b7c76a3678018ee06e068f',
+  source_sha256: 'aeeff444447fc282322be95093cdb76a66713ed22f273b2eac40ef991cfd8f19',
+  authorization: 'Owner approved 2026-12-17: staging apply (wave 92) from staging read-live run 50170581991',
+  execute: true,
+  // Staging read-live run 50170581991 (main 4600d82f, executor deploy run 50169799650 after inspect run 50168702706):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors {}, successors_applied [].
+  // Equal to the derived pre-state (the table, its policy and both functions absent).
+  expected_live_definition_sha256: '59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7',
+  // Code-derived: releaseIntendedHash('sql200', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857',
+  // The two functions the file creates.
+  function_identities: Object.freeze([
+    'public.aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)',
+    'public.aws_procore_project_link_clear(uuid, bigint, bigint, uuid)',
+  ]),
+});
+
+// Check Alt error attempt staging pin: SQL 201 (owner 2026-12-18: "I spoke with Chec Alt and they advise that the
+// account wasn't registered and asked that we re-register it and try the deposit again", then "I re-registered it,
+// start SQL 201"). One new owner-only SECURITY DEFINER function, aws_checkalt_reset_error_attempt, which the file calls
+// once for the minute 2026-12-18 14:25 UTC to put the one deposit attempt Check Alt answered not-ok (status error,
+// failure_class provider_error) back to queued. No predecessor (release-sql-specs.mjs); staging must hold no such
+// attempt in the window (checkalt_error_attempt_in_window), production exactly one. Staging apply authorized (wave 93)
+// from staging read-live run 50361807566: the function absent, no error attempt in the window, equal to the derived
+// pre-state (ops/production-sql-201-apply.md).
+export const AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT = Object.freeze({
+  key: 'sql201',
+  filename: 'aws/workflows/sql/201_checkalt_reset_error_attempt.sql',
+  migration_id: '201_checkalt_reset_error_attempt',
+  // The commit that last authored the file bytes.
+  commit: 'bea02400d40c638c9920e952a4785cae98de5a77',
+  source_sha256: '9cdeb2069d11443a406b43bffa349e1fff414234310f6fb2970ea66fb5aa48a1',
+  authorization: 'Owner approved 2026-12-18: staging apply (wave 93) from staging read-live run 50361807566',
+  execute: true,
+  // Staging read-live run 50361807566 (main 6be82dfd, executor deploy run 50360911034 after inspect run 50359894910):
+  // already_applied false, precondition_failures [], prerequisites_missing [], predecessors {},
+  // checkalt_error_attempts_in_window 0. Equal to the derived pre-state (the function absent).
+  expected_live_definition_sha256: '4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f',
+  // Code-derived: releaseIntendedHash('sql201', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '3cab858b27c5098d3990cde3799062819acada543d16427f027cc59059ef3aa9',
+  // The file creates and sets the ACL of this function.
+  function_identities: Object.freeze([
+    'public.aws_checkalt_reset_error_attempt(timestamp with time zone, timestamp with time zone)',
+  ]),
+});
+
+// ClaimTitan connections staging pin: SQL 202 (owner 2026-12-18/19: "Can we start looking at claim titan integration
+// and ChecksOps with what we have", the design docs/CLAIMTITAN_INTEGRATION_DESIGN.md, "Start the migration PR", and
+// "Yes if that makes the most sense" to keeping the ClaimTitan token in AWS Secrets Manager like Procore's). Two new
+// tables, claimtitan_connections and claimtitan_claim_links (RLS on, one tenant SELECT policy each, SELECT for checksops
+// and authenticated, no token column), and five checksops-only SECURITY DEFINER functions. No predecessor
+// (release-sql-specs.mjs). Staging apply authorized (wave 94) from staging read-live run 50429472575: the tables and
+// functions absent, claims_claim_number_unique 1, equal to the derived pre-state (ops/production-sql-202-apply.md).
+export const AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS = Object.freeze({
+  key: 'sql202',
+  filename: 'aws/workflows/sql/202_claimtitan_connections.sql',
+  migration_id: '202_claimtitan_connections',
+  // The commit that last authored the file bytes.
+  commit: 'e0d515ca7e6f6f26b9dff196fbb80b7c0fc8adfe',
+  source_sha256: 'b0e363325e51c05bcc498a07a3e91478527b66dd885aa77920830fa4a71e6e0a',
+  authorization: 'Owner approved 2026-12-19: staging apply (wave 94) from staging read-live run 50429472575',
+  execute: true,
+  // Staging read-live run 50429472575 (main 198ab1d1, executor deploy run 50428962729 after inspect run 50428520464):
+  // already_applied false, precondition_failures [], claims_claim_number_unique 1. Equal to the derived pre-state (the
+  // tables and functions absent).
+  expected_live_definition_sha256: '79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e',
+  // Code-derived: releaseIntendedHash('sql202', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'ddcd9d598594e8525329f8bdecbc6fd21649b8dcc5b7f1144e9c4a281683bed5',
+  // The file creates and sets the ACL of these functions.
+  function_identities: Object.freeze([
+    'public.aws_claimtitan_connection_save(uuid, bigint, text, bigint, text, uuid)',
+    'public.aws_claimtitan_connection_disconnect(uuid, uuid, uuid)',
+    'public.aws_claimtitan_connection_refresh_result(uuid, text, timestamp with time zone, text)',
+    'public.aws_claimtitan_claim_link_record(uuid, bigint, uuid, text, timestamp with time zone, uuid)',
+    'public.aws_claimtitan_claim_link_mark_stale(uuid, bigint)',
+  ]),
+});
+
+// Partner payment account staging pin: SQL 203 (owner report 2026-12-19: Condition One could not pay its partner
+// Freedom Adjustment LLC, "This partner hasn't finished payment setup"; the partner's Moov account was connected outside
+// ChecksOps and carries no foreignID or checksops_tenant_id metadata). One new read-only checksops-only SECURITY DEFINER
+// function: a member of the paying organization reads only the Moov account id the partner saved, while moov-send.mjs's
+// partner rule holds. No predecessor (release-sql-specs.mjs). Staging apply authorized (wave 95) from staging read-live
+// run 50485937945: the function absent, already_applied false, precondition_failures [], the derived absent pre-state
+// (ops/production-sql-203-apply.md).
+export const AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT = Object.freeze({
+  key: 'sql203',
+  filename: 'aws/workflows/sql/203_partner_payment_account.sql',
+  migration_id: '203_partner_payment_account',
+  // The commit that last authored the file bytes.
+  commit: '6af4848cc2c4c6bfad701c6d5fa78de49b08146d',
+  source_sha256: 'a63985f7608555600022c41906cb5d93e434e43ab408da19abaf63562d098c1f',
+  authorization: 'Owner approved 2026-12-19: staging apply (wave 95) from staging read-live run 50485937945',
+  execute: true,
+  expected_live_definition_sha256: 'ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b',
+  // Code-derived: releaseIntendedHash('sql203', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '19edc1ddfad4ae4157e06c0f797387bd025933b6dc7bc02059e817843d089d10',
+  // The file creates and sets the ACL of this function.
+  function_identities: Object.freeze([
+    'public.aws_partner_payment_account(uuid, uuid, uuid, text)',
+  ]),
+});
+
+// ClaimTitan note outbox staging pin: SQL 204 (owner 2026-12-20: "Start phase B", the design
+// docs/CLAIMTITAN_PHASE_B_NOTES_DESIGN.md with B1-B6 accepted, then "Start the migration PR"). One new table
+// claimtitan_note_outbox, one trigger on check_intake_items that queues a note when a check on a linked claim reaches a
+// milestone (never failing the change), and three checksops-only SECURITY DEFINER functions (the member switch, the
+// sender's claim and finish). No predecessor (release-sql-specs.mjs). Staging apply authorized (wave 96) from staging
+// read-live run 50624404474: the table, trigger and functions absent, equal to the derived pre-state
+// (ops/production-sql-204-apply.md).
+export const AUTHORIZED_SQL204_CLAIMTITAN_NOTE_OUTBOX = Object.freeze({
+  key: 'sql204',
+  filename: 'aws/workflows/sql/204_claimtitan_note_outbox.sql',
+  migration_id: '204_claimtitan_note_outbox',
+  // The commit that last authored the file bytes.
+  commit: '37919ca5d98acc0b2f6d35b935b6570090326e74',
+  source_sha256: '54c8a0eb1002af29d85396f8cf3542a7425af5bcc4f6b4f1389c64588f5cbada',
+  authorization: 'Owner approved 2026-12-20: staging apply (wave 96) from staging read-live run 50624404474',
+  execute: true,
+  // Staging read-live run 50624404474 (main eac6aff5, executor deploy run 50598746135 after inspect run 50597947202):
+  // already_applied false, precondition_failures []. Equal to the derived pre-state (the table, trigger and functions
+  // absent).
+  expected_live_definition_sha256: '7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba',
+  // Code-derived: releaseIntendedHash('sql204', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '18eeae91127e0d568a8ccf4c010e92eede3c80f3a5b2da59db8b707dbbc66e71',
+  // The file creates and sets the ACL of these functions.
+  function_identities: Object.freeze([
+    'public.aws_claimtitan_connection_set_notes(uuid, uuid, boolean, uuid)',
+    'public.aws_claimtitan_on_check_change()',
+    'public.aws_claimtitan_notes_claim(integer)',
+    'public.aws_claimtitan_note_finish(uuid, boolean, integer, text, bigint, integer)',
+  ]),
+});
+
+// ClaimTitan claim refresh staging pin: SQL 205 (owner 2026-12-21: "Start claim refresh", the design
+// docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md with R1-R6 accepted ("Accept R1-R6 and merge"), then "Add SQL 205 first"). Two
+// read-only checksops-only SECURITY DEFINER functions the scheduled claimtitan-sync job calls, since RLS hides claims and
+// SQL 202's tables from it: the connections due for refresh, and one connection's links and candidate claims by claim
+// number. No predecessor (release-sql-specs.mjs). Staging apply authorized (wave 97) from staging read-live run
+// 50877575769: the two functions absent, equal to the derived pre-state (ops/production-sql-205-apply.md).
+export const AUTHORIZED_SQL205_CLAIMTITAN_REFRESH_READS = Object.freeze({
+  key: 'sql205',
+  filename: 'aws/workflows/sql/205_claimtitan_refresh_reads.sql',
+  migration_id: '205_claimtitan_refresh_reads',
+  // The commit that last authored the file bytes.
+  commit: 'db1ab058c5a82f64225b5c94f3317f2dddba4327',
+  source_sha256: '6ba018edecbe0779141ad3bae945e24788c5c07783ed80295a1f6e27024d99b9',
+  authorization: 'Owner approved 2026-12-21: staging apply (wave 97) from staging read-live run 50877575769',
+  execute: true,
+  // Staging read-live run 50877575769 (main fb7b336f, executor deploy run 50876686573 after inspect run 50874023808):
+  // already_applied false, precondition_failures []. Equal to the derived pre-state (the two functions absent).
+  expected_live_definition_sha256: '3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f',
+  // Code-derived: releaseIntendedHash('sql205', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5',
+  // The file creates and sets the ACL of these functions.
+  function_identities: Object.freeze([
+    'public.aws_claimtitan_refresh_connections(integer)',
+    'public.aws_claimtitan_refresh_candidates(uuid, text[])',
+  ]),
+});
+
+// Fewer endorsement reminders staging pin: SQL 206 (owner 2026-12-21: "send fewer reminders", to an offer of days 1, 3, 7
+// and 14). SQL 194's aws_endorsement_reminders_claim(timestamptz, integer) and SQL 193's
+// aws_endorsement_reminder_finish(uuid, boolean, text) replaced in place (same signature, result, attributes and grant):
+// waits of 1, 2, 4 and 7 days between emails, no automatic reminder after 5 emails, escalation_needed after the 5th.
+// Predecessors and supersedes SQL 194 and SQL 193 (release-sql-specs.mjs). Pending until a reviewed pin change records a
+// staging read-live (ops/production-sql-206-apply.md).
+export const AUTHORIZED_SQL206_ENDORSEMENT_FEWER_REMINDERS = Object.freeze({
+  key: 'sql206',
+  filename: 'aws/workflows/sql/206_endorsement_fewer_reminders.sql',
+  migration_id: '206_endorsement_fewer_reminders',
+  // The commit that last authored the file bytes.
+  commit: '3ea8dc8035042db6325bf7afe53ba9e79350cca3',
+  source_sha256: '962e2c66b829d6da2a1dec965216548782d525fab981526c96681d4fdd030892',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql206', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: 'c51739581e5b5af804adda1a94b6fedaca626257bc0d67499457cfc5d32271b4',
+  // Code-derived: releaseSupersededIntendedHash(<key>, its bytes, 'sql206', these bytes): SQL 194's and SQL 193's intended
+  // states with the functions these bytes replace as these bytes render them; re-derived by the tests.
+  superseded_intended_sha256: Object.freeze({
+    sql194: 'a374a519935283b91548854c054806caeeefcf06436ac495803eaa60b51d4e96',
+    sql193: '31036854e4346998fcf5f90ca574b77232a0ef7977adb4a882728755660d8924',
+  }),
+  // The two functions the file replaces.
+  function_identities: Object.freeze([
+    'public.aws_endorsement_reminders_claim(timestamp with time zone, integer)',
+    'public.aws_endorsement_reminder_finish(uuid, boolean, text)',
+  ]),
+});
+
+// ClaimTitan claim refresh field updates staging pin: SQL 207 (owner 2026-12-22: "Start SQL 206 PR"; 206 was taken on
+// main, so this is the next free number; docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §5, R4 and R5). One new audit table
+// claimtitan_claim_field_changes and one checksops-only SECURITY DEFINER function that sets the listed claims fields of a
+// linked claim from ClaimTitan's newer values, never clearing one and never touching status. No predecessor
+// (release-sql-specs.mjs). Staging apply authorized (wave 98) from staging read-live run 51053452986: the table, policy
+// and function absent, equal to the derived pre-state (ops/production-sql-207-apply.md).
+export const AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS = Object.freeze({
+  key: 'sql207',
+  filename: 'aws/workflows/sql/207_claimtitan_claim_refresh_fields.sql',
+  migration_id: '207_claimtitan_claim_refresh_fields',
+  // The commit that last authored the file bytes.
+  commit: 'e1fb50f8555eeb9b52b63396cdac870ed5ae8a26',
+  source_sha256: '08c0b4f77a41a248179ea601361aaf4dee2390fed6f49e4a891f9b7be5a0a3e3',
+  authorization: 'Owner approved 2026-12-22: staging apply (wave 98) from staging read-live run 51053452986',
+  execute: true,
+  // Staging read-live run 51053452986 (main 2069f6ff, executor deploy run 51023200981 at main 2965fc8c after inspect run
+  // 51018991426): already_applied false, precondition_failures []. Equal to the derived pre-state (table, policy, function absent).
+  expected_live_definition_sha256: 'e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59',
+  // Code-derived: releaseIntendedHash('sql207', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2',
+  // The file creates and sets the ACL of this function.
+  function_identities: Object.freeze([
+    'public.aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamp with time zone, jsonb)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -4996,6 +5227,14 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql197: AUTHORIZED_SQL197_AUTO_PAYOUT_DEPOSIT_AGE_FALLBACK,
   sql198: AUTHORIZED_SQL198_STANDARD_SEND_FEE,
   sql199: AUTHORIZED_SQL199_WALLET_TOPUP,
+  sql200: AUTHORIZED_SQL200_PROCORE_PROJECT_LINKS,
+  sql201: AUTHORIZED_SQL201_CHECKALT_RESET_ERROR_ATTEMPT,
+  sql202: AUTHORIZED_SQL202_CLAIMTITAN_CONNECTIONS,
+  sql203: AUTHORIZED_SQL203_PARTNER_PAYMENT_ACCOUNT,
+  sql204: AUTHORIZED_SQL204_CLAIMTITAN_NOTE_OUTBOX,
+  sql205: AUTHORIZED_SQL205_CLAIMTITAN_REFRESH_READS,
+  sql206: AUTHORIZED_SQL206_ENDORSEMENT_FEWER_REMINDERS,
+  sql207: AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5012,7 +5251,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

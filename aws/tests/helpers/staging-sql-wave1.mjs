@@ -524,7 +524,61 @@ export const STAGING_WAVE1 = Object.freeze({
   // executor inspect run 50130056442 and deploy run 50130933876: already_applied false, precondition_failures [],
   // prerequisites_missing [], predecessors { sql97: true, sql106: true, sql197: true }. Equal to the derived pre-state
   // (SQL 197's claim in place, everything else of SQL 199 absent).
-  sql199: Object.freeze({ wave: 91, approved: '2026-12-17', run: '50132009682', live: '0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094' }),
+  // Applied by run 50149355942 (pin commit 6b4b57ee, executor deploy run 50148667202 at main 4d8f28a6 after inspect run 50147809661;
+  // receipt before 0b2d6b74..., after 79cbcb01... = intended; read-live run 50150158324 already_applied true).
+  sql199: Object.freeze({ wave: 91, approved: '2026-12-17', run: '50132009682', live: '0b2d6b74cce0c400f7c361aa8b0496ce8d5c0839c242618b3f65bae6f3e45094', apply_run: '50149355942' }),
+  // Wave 92 (owner approved 2026-12-17: "start SQL 200 staging", "Yes" to merging PR 2550, "Yes approved" to the executor
+  // deploy, then the staging pin PR): SQL 200, the Procore project links. Read at main 4600d82f after executor inspect run
+  // 50168702706 and deploy run 50169799650: already_applied false, precondition_failures [], prerequisites_missing [],
+  // predecessors {}. Equal to the derived absent pre-state (releaseStateHash('sql200', {})).
+  // Applied by run 50197889133 (pin commit 380a5621, executor deploy run 50182605087 at main 0923fc2b after inspect run 50174793750;
+  // receipt before 59c91b7a..., after 8b13d4e4... = intended; read-live run 50198404135 already_applied true).
+  sql200: Object.freeze({ wave: 92, approved: '2026-12-17', run: '50170581991', live: '59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7', apply_run: '50197889133' }),
+  // Wave 93 (owner approved 2026-12-18: "I re-registered it, start SQL 201", "Yes" to merging PR 2582, "yes, run the
+  // staging deploy then the read-live", then "yes, open the staging pin PR"): SQL 201, the Check Alt error-attempt reset.
+  // Read at main 6be82dfd after executor inspect run 50359894910 and deploy run 50360911034: already_applied false,
+  // precondition_failures [], prerequisites_missing [], predecessors {}, checkalt_error_attempts_in_window 0. Equal to
+  // the derived absent pre-state (releaseStateHash('sql201', {})).
+  // Applied by run 50369228292 (pin commit c0f4f44f, executor deploy run 50367968427 at main 04e67758 after inspect run 50367394045;
+  // read-live run 50368586310 live 4ca28f9f...; result applied, after 3cab858b... = intended, zero-row path; read-live run 50369852464 already_applied true).
+  sql201: Object.freeze({ wave: 93, approved: '2026-12-18', run: '50361807566', live: '4ca28f9f7efb87a8f501907fa3dee9f58a07446efd25b745e0ef79fbd0b1018f', apply_run: '50369228292' }),
+  // Wave 94 (owner approved 2026-12-19: "Start the migration PR", "Merge 2600", "Yes" to the two staging runs, then
+  // "Yes" to opening the staging pin PR): SQL 202, the ClaimTitan connections and claim links. Read at main 198ab1d1
+  // after executor inspect run 50428520464 and deploy run 50428962729: already_applied false, precondition_failures [],
+  // claims_claim_number_unique 1. Equal to the derived absent pre-state (releaseStateHash('sql202', {})).
+  // Applied by run 50435533670 (pin commit 07cf2039, executor deploy run 50434682800 at main 1c07993d after inspect run 50434244624;
+  // read-live run 50435087861 live 79bf0dd1...; result applied, after ddcd9d59... = intended; read-live run 50506516377 already_applied true).
+  sql202: Object.freeze({ wave: 94, approved: '2026-12-19', run: '50429472575', live: '79bf0dd13ff307cd724cfb7addae348901d0ad9517fb5cbcc4ab17d82d548a7e', apply_run: '50435533670' }),
+  // Wave 95 (owner approved 2026-12-19: "Create the fix", "Yes" to starting the SQL 203 steps, the merge of #2605, "Yes" to
+  // the executor deploy, then "Yes" to the staging pin PR): SQL 203, the partner payment account read. Read at main
+  // 0d30fe23 after executor inspect run 50482307521 and deploy run 50482773714: already_applied false,
+  // precondition_failures []. Equal to the derived absent pre-state (releaseStateHash('sql203', {})).
+  // Applied by run 50494297771 (pin commit 6af4848c, executor deploy run 50493965730 at main 10ea376c; before ba4e5591...,
+  // result applied, after 19edc1dd... = intended; read-live run 50494781744 already_applied true).
+  sql203: Object.freeze({ wave: 95, approved: '2026-12-19', run: '50485937945', live: 'ba4e559195883592a54acc21354fc1c36bc94a8d1fc38d752b5f96ebc25a093b', apply_run: '50494297771' }),
+  // Wave 96 (owner approved 2026-12-20: "Start the migration PR", the merge of #2647, "Yes" to the executor deploy and
+  // read-live, "Yes" to the read-live once staging was back on, then "Yes" to the staging pin PR): SQL 204, the ClaimTitan
+  // note outbox. Read at main eac6aff5 after executor inspect run 50597947202 and deploy run 50598746135: already_applied
+  // false, precondition_failures []. Equal to the derived absent pre-state (releaseStateHash('sql204', {})). (Read-live
+  // run 50601457426 was refused before reading: the staging database was stopped for the night.)
+  // Applied by run 50633411233 (pin commit 6894f659, executor deploy run 50632524220 at main bbe6a74e after inspect run 50632146978;
+  // read-live run 50632998857 live 7e9937bd...; result applied, after 18eeae91... = intended; read-live run 50633751437 already_applied true).
+  sql204: Object.freeze({ wave: 96, approved: '2026-12-20', run: '50624404474', live: '7e9937bd39570660f83d8d3178256f9a3f0f88e861d13188c417197baecb4cba', apply_run: '50633411233' }),
+  // Wave 97 (owner approved 2026-12-21: "Add SQL 205 first", "Merge 2684 when green", "Deploy and read live", then
+  // "Open staging pin PR"): SQL 205, the ClaimTitan claim refresh reads. Read at main fb7b336f after executor inspect run
+  // 50874023808 and deploy run 50876686573: already_applied false, precondition_failures []. Equal to the derived absent
+  // pre-state (releaseStateHash('sql205', {})).
+  // Applied by run 50885773000 (pin commit 0f71eb6f, executor deploy run 50884478430 at main 1d72606b;
+  // read-live run 50885122139 live 3580d0c4...; result applied, after a2a394d0... = intended; read-live run 50887475280 already_applied true).
+  sql205: Object.freeze({ wave: 97, approved: '2026-12-21', run: '50877575769', live: '3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f', apply_run: '50885773000' }),
+  // Wave 98 (owner approved 2026-12-22: "Start SQL 206 PR", "Yes merge" (PR 2707), "Yes" to the staging read, "Yes, rerun
+  // the staging read", then "Yes" to the staging pin PR): SQL 207, the ClaimTitan claim refresh field updates. Read at main
+  // 2069f6ff after executor inspect run 51018991426 and deploy run 51023200981 (read-live run 51024110706 earlier failed to
+  // connect: the staging database was stopped 06:07-12:03 UTC): already_applied false, precondition_failures []. Equal to
+  // the derived absent pre-state (releaseStateHash('sql207', {})).
+  // Applied by run 51062406408 (pin commit 01e85aff, executor deploy run 51060408387 at main dd8d2e02;
+  // read-live run 51061507806 live e64f69a6...; result applied, after 59fdb293... = intended; read-live run 51063143970 already_applied true).
+  sql207: Object.freeze({ wave: 98, approved: '2026-12-22', run: '51053452986', live: 'e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59', apply_run: '51062406408' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -536,7 +590,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-91 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-98 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */

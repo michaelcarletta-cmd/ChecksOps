@@ -158,6 +158,14 @@ node scripts/deployment-guard/sql196-check-auto-payouts-production-apply.mjs --i
 node scripts/deployment-guard/sql197-auto-payout-deposit-age-fallback-production-apply.mjs --inspect   # automatic payout after 4 business days when the deposit never shows as cleared (2026-12-17): SQL 196's aws_auto_payouts_claim(timestamptz, integer, uuid[]) replaced in place (checksops only), also taking an armed check whose deposit Check Alt accepted at least 4 business days before the run and that did not come back returned or rejected; predecessor and supersedes SQL 196; ops/production-sql-197-apply.md
 node scripts/deployment-guard/sql198-standard-send-fee-production-apply.mjs --inspect   # a Standard send has its own $0.50 fee (owner 2026-12-17: "$1.00 / $0.75 / $0.50"): SQL 120's aws_send_speed_fee_type(text) and aws_send_speed_fee_cents(uuid, text) replaced in place ('standard' -> moov_standard at 50 cents; next-day and same-day unchanged) and tenant_maintenance_payments standard_count / standard_usage_cents; predecessor and supersedes SQL 120; apply only after the API that writes 'next_day' for Next Day is live (ops/production-sql-198-apply.md)
 node scripts/deployment-guard/sql199-wallet-topup-production-apply.mjs --inspect   # the wallet top-up robots, the database side (owner 2026-12-17: "add pull early to part 2", "Build Part 2"): tenant_wallet_topup and wallet_topup_pulls, aws_set_wallet_topup(uuid, text, boolean, uuid) (any member of the company; turning a robot on needs a wallet.topup_authorize TOTP step-up from the last 900 seconds; the platform owner can only turn off), the job's aws_wallet_topup_claim / aws_wallet_topup_finish / aws_wallet_topup_open_pulls (checksops only), and SQL 197's aws_auto_payouts_claim replaced in place so that a check whose early pull has not landed waits; predecessors SQL 97, SQL 106 and SQL 197; supersedes SQL 197 and SQL 196; ops/production-sql-199-apply.md
+node scripts/deployment-guard/sql200-procore-project-links-production-apply.mjs --inspect   # which ChecksOps job a Procore project goes with, for the Procore side panel (owner 2026-12-17: "side panel next to projects", a Procore project matches "a job/claim"): procore_project_links (one claim or cash job per Procore project per company), aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid) and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) (checksops only; the caller is a member who can write the company); no predecessor; ops/production-sql-200-apply.md
+node scripts/deployment-guard/sql201-checkalt-reset-error-attempt-production-apply.mjs --inspect   # the one Check Alt deposit attempt answered not-ok because the depositor account was not registered goes back to queued (owner 2026-12-18: "I re-registered it, start SQL 201"): aws_checkalt_reset_error_attempt(timestamptz, timestamptz) (owner only), called once for the minute 2026-12-18 14:25 UTC; production must hold exactly one such attempt, staging none; no predecessor; ops/production-sql-201-apply.md
+node scripts/deployment-guard/sql202-claimtitan-connections-production-apply.mjs --inspect   # a company's ClaimTitan connection and which ClaimTitan claim goes with which ChecksOps claim, for the ClaimTitan claim import (owner 2026-12-18/19: "Start the migration PR"; the token stays in AWS Secrets Manager): claimtitan_connections and claimtitan_claim_links (RLS on, one tenant SELECT policy each, no token column), five checksops-only DEFINER functions; no predecessor; reports claims_claim_number_unique; pending
+node scripts/deployment-guard/sql203-partner-payment-account-production-apply.mjs --inspect   # a partner's saved Moov account id, for paying a partner whose Moov account was connected outside ChecksOps (owner report 2026-12-19): aws_partner_payment_account(uuid, uuid, uuid, text), read only, checksops-only DEFINER, only while the check is shared with the partner or the partnership is live; no predecessor; pending
+node scripts/deployment-guard/sql204-claimtitan-note-outbox-production-apply.mjs --inspect   # ClaimTitan Phase B, check updates as notes on the linked ClaimTitan claim (owner 2026-12-20: "Start phase B", B1-B6 accepted, "Start the migration PR"): claimtitan_note_outbox (RLS on, one tenant SELECT policy, no token or note text), the trigger aws_claimtitan_note_check_change on check_intake_items (never fails the change), aws_claimtitan_connection_set_notes, aws_claimtitan_notes_claim and aws_claimtitan_note_finish (checksops-only DEFINER); no predecessor; nothing sends until the claimtitan-sync job, a later step
+node scripts/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.mjs --inspect   # ClaimTitan claim refresh, the two read-only functions the scheduled claimtitan-sync job calls because RLS hides claims and SQL 202's tables from it (owner 2026-12-21: "Start claim refresh", "Accept R1-R6 and merge", "Add SQL 205 first"): aws_claimtitan_refresh_connections(integer) and aws_claimtitan_refresh_candidates(uuid, text[]), SECURITY DEFINER, STABLE, EXECUTE checksops only; no table, policy or trigger
+node scripts/deployment-guard/sql206-endorsement-fewer-reminders-production-apply.mjs --inspect   # fewer automatic endorsement reminders (owner 2026-12-21: "send fewer reminders"): SQL 194's aws_endorsement_reminders_claim(timestamptz, integer) and SQL 193's aws_endorsement_reminder_finish(uuid, boolean, text) replaced in place (checksops only), reminders on days 1, 3, 7 and 14 instead of daily up to 30 emails, then escalation_needed; predecessors and supersedes SQL 194 and SQL 193; ops/production-sql-206-apply.md
+node scripts/deployment-guard/sql207-claimtitan-refresh-fields-production-apply.mjs --inspect   # ClaimTitan claim refresh field updates on linked claims (owner 2026-12-22: "Start SQL 206 PR", 207 the next free number; design §5, R4 and R5): table claimtitan_claim_field_changes (one audit row per changed field, members read their company's rows) and aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamptz, jsonb), SECURITY DEFINER, EXECUTE checksops only: when ClaimTitan's updated_at is newer, sets only policyholder name and address, state code, insurance company, loss date, type and description, and is_closed (true only); never clears a value, never touches claim_number, claim_amount, contact details or status
 # Production SQL 71, 77-89 and 90-102 on the runner, one invocation (ops/production-sql-one-shot.md)
 node scripts/deployment-guard/production-sql-one-shot.mjs --migration sql80 --phase inspect ...
 node scripts/deployment-guard/verify-live.mjs --input path/to/live.json
@@ -225,6 +233,17 @@ state. Its deploy-role statements are a separate inline policy,
 `ops/partner-webhook-send-schedule/staging-deploy-policy.json`, attached once by the owner.
 Runbook: `ops/partner-webhook-send-schedule.md`.
 
+The staging stack `checksops-staging-claimtitan-sync-schedule` (the every-5-minutes ClaimTitan note
+sender, job `claimtitan-sync`; template `aws/staging/claimtitan-sync-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/staging-claimtitan-sync-schedule.mjs`) is created, paused and resumed through
+`guarded-staging-claimtitan-sync-schedule.yml` the same way, without the production gate: `create` needs
+the stack, role and schedule absent and `CREATE CLAIMTITAN SYNC SCHEDULE IN STAGING`; `set-state` needs
+`PAUSE ...` or `RESUME CLAIMTITAN SYNC SCHEDULE IN STAGING`. The `staging-claimtitan-sync-schedule` lease
+and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template or target
+state. Its deploy-role statements are a separate inline policy,
+`ops/claimtitan-sync-schedule/staging-deploy-policy.json`, attached once by the owner.
+Runbook: `ops/claimtitan-sync-schedule.md`.
+
 The production stack `checksops-production-partner-webhook-send-schedule` (the once-a-minute partner
 webhook sender, job `partner-webhook-send`; template `aws/production/partner-webhook-send-schedule.yaml`, sha256
 pinned in `scripts/deployment-guard/production-partner-webhook-send-schedule.mjs`) is created, paused and
@@ -235,6 +254,18 @@ and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned
 state. Its deploy-role statements are a separate inline policy,
 `aws/production-lambda-overlay/policies/partner-webhook-send-schedule-policy.json`, attached once by the owner.
 Runbook: `ops/partner-webhook-send-schedule.md`.
+
+The production stack `checksops-production-claimtitan-sync-schedule` (the every-5-minutes ClaimTitan
+note sender, job `claimtitan-sync`; template `aws/production/claimtitan-sync-schedule.yaml`, sha256
+pinned in `scripts/deployment-guard/production-claimtitan-sync-schedule.mjs`) is created, paused and
+resumed through `guarded-production-claimtitan-sync-schedule.yml` the same way: `create` needs the stack,
+role and schedule absent, `CREATE CLAIMTITAN SYNC SCHEDULE IN PRODUCTION` and a staging acceptance
+reference; `set-state` needs `PAUSE ...` or `RESUME CLAIMTITAN SYNC SCHEDULE IN PRODUCTION`. The
+`production-claimtitan-sync-schedule` lease and a KMS-signed `cloudformation` receipt bind the whole
+snapshot and the pinned template or target state. Its deploy-role statements are a separate policy,
+`aws/production-lambda-overlay/policies/claimtitan-sync-schedule-policy.json`, created once by the owner
+as the managed policy `ChecksOpsProductionClaimTitanSyncScheduleDeploy` and attached to the deploy role.
+Runbook: `ops/claimtitan-sync-schedule.md`.
 
 The staging stack `checksops-staging-endorsement-reminders-schedule` (the daily endorsement
 reminder emails, job `endorsement-reminders`, every morning New York time; template
@@ -279,6 +310,22 @@ with the actor id and tenant ids, or the target state. Its deploy-role statement
 inline policy, `ops/auto-payout-dry-run-schedule/staging-deploy-policy.json`, attached once by
 the owner. The production stack is below. Runbook:
 `ops/auto-payout-dry-run-schedule.md`.
+
+The staging stack `checksops-staging-wallet-topup-dry-run-schedule` (the read-only wallet top-up
+dry run, job `wallet-topup-dry-run`, every 30 minutes; template
+`aws/staging/wallet-topup-dry-run-schedule.yaml`, sha256 pinned in
+`scripts/deployment-guard/staging-wallet-topup-dry-run-schedule.mjs`) is created, paused and
+resumed through `guarded-staging-wallet-topup-dry-run-schedule.yml` the same way as the
+auto-payout dry run schedule above: `create` needs the stack, role and schedule absent, the
+platform-owner `actor_application_user_id`, 1 to 25 `tenant_ids` (lower-case UUIDs, no
+duplicates; neither has a default or is committed) and
+`CREATE WALLET TOPUP DRY RUN SCHEDULE IN STAGING`; `set-state` needs `PAUSE ...` or
+`RESUME WALLET TOPUP DRY RUN SCHEDULE IN STAGING`. The `staging-wallet-topup-dry-run-schedule`
+lease and a KMS-signed `cloudformation` receipt bind the whole snapshot and the pinned template
+with the actor id and tenant ids, or the target state. Its deploy-role statements are a separate
+policy, `ops/wallet-topup-dry-run-schedule/staging-deploy-policy.json`, attached once by the
+owner. There is no production stack for this job. Runbook:
+`ops/wallet-topup-dry-run-schedule.md`.
 
 The staging stack `checksops-staging-auto-deposit-schedule` (the live auto-deposit job, job
 `auto-deposit`, every 10 minutes: it submits check deposits, to the provider sandbox on staging;

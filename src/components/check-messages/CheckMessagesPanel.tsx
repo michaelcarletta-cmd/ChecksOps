@@ -249,7 +249,7 @@ export function CheckMessagesPanel({ onOpenCheck }: CheckMessagesPanelProps = {}
   return (
     <div>
       {/* Conversations list: each conversation is its own card, like the claim check files. */}
-      <Card className="flex h-[70vh] flex-col rounded-2xl border-border/60 bg-card/60 shadow-sm">
+      <Card className="flex h-[70dvh] flex-col rounded-2xl border-border/60 bg-card/60 shadow-sm">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">

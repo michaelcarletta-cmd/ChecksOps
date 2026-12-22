@@ -61,7 +61,7 @@ export function TenantUserManager({ tenantId }: Props) {
       toast({ title: "User invited", description: "They can now sign in to access the Check Center." });
     },
     onError: (e: any) => {
-      toast({ title: "Failed to invite", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't invite this person. Try again.", description: e.message, variant: "destructive" });
     },
   });
 
@@ -81,7 +81,7 @@ export function TenantUserManager({ tenantId }: Props) {
       toast({ title: "Invite resent", description: "A fresh sign-in link is on its way. It expires in 24 hours." });
     },
     onError: (e: any) => {
-      toast({ title: "Failed to resend invite", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't resend the invite. Try again.", description: e.message, variant: "destructive" });
     },
   });
 
@@ -99,7 +99,7 @@ export function TenantUserManager({ tenantId }: Props) {
       toast({ title: "User removed" });
     },
     onError: (e: any) => {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't remove this person. Try again.", description: e.message, variant: "destructive" });
     },
   });
 
@@ -113,7 +113,7 @@ export function TenantUserManager({ tenantId }: Props) {
       });
     },
     onError: (e: any) => {
-      toast({ title: "Could not reset two-factor", description: e.message, variant: "destructive" });
+      toast({ title: "We couldn't reset two-factor. Try again.", description: e.message, variant: "destructive" });
     },
   });
 

@@ -1,0 +1,128 @@
+name: Inspect staging CheckAlt deposit report (read-only)
+
+# Runs CheckAlt's saved query FreedomAdj_Deposits on the CheckAlt TEST system
+# (https://uatapi.checkalt.com, merchant lockbox5) for one New York day, to learn the
+# report's real columns and rows before the app uses it to track deposits and payouts.
+# Calls: sign-in, getQueryMetadata, runQuery. Nothing is created, approved or changed
+# at CheckAlt or in AWS. The staging CheckAlt test login is read from the staging
+# provider secret and piped straight into the script; only the CHECKALT_UAT_* fields
+# are kept and none of them is printed. Runbook: aws/staging-checkalt-report-inspect/README.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_date:
+        description: "Transaction commit date to look up, YYYY-MM-DD (whole day, America/New_York)"
+        required: true
+        default: "2026-11-25"
+        type: string
+      sign_in:
+        description: "Sign-in door: jwtauth (CheckAlt's documented API sign-in) or fincapture"
+        required: true
+        default: jwtauth
+        type: choice
+        options:
+          - jwtauth
+          - fincapture
+      bus_unit_id:
+        description: "Business unit id for the report (CheckAlt's example: 207841)"
+        required: true
+        default: "207841"
+        type: string
+      authorization:
+        description: Must equal OWNER_AUTHORIZED_STAGING_CHECKALT_REPORT_INSPECT. Any other value refuses before AWS access.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: inspect-staging-checkalt-deposit-report
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out exact main commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Refuse unexpected ref, role, date or authorization
+        shell: bash
+        env:
+          ROLE_ARN: ${{ vars.CHECKSOPS_STAGING_CHECKALT_REPORT_INSPECT_ROLE_ARN }}
+          AUTHORIZATION: ${{ inputs.authorization }}
+          COMMIT_DATE: ${{ inputs.commit_date }}
+          SIGN_IN: ${{ inputs.sign_in }}
+          BUS_UNIT_ID: ${{ inputs.bus_unit_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "Inspection is only permitted from main"; exit 2; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "Checkout SHA mismatch"; exit 2; }
+          EXPECTED_ROLE_ARN="arn:aws:iam::806168576068:role/ChecksOpsGitHubStagingCheckAltReportInspect"
+          test "$ROLE_ARN" = "$EXPECTED_ROLE_ARN" || { echo "Unexpected or missing staging CheckAlt report inspect role"; exit 2; }
+          test "$AUTHORIZATION" = "OWNER_AUTHORIZED_STAGING_CHECKALT_REPORT_INSPECT" || { echo "CheckAlt report inspect is not authorized"; exit 2; }
+          [[ "$COMMIT_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "commit_date must be YYYY-MM-DD"; exit 2; }
+          [[ "$SIGN_IN" == "jwtauth" || "$SIGN_IN" == "fincapture" ]] || { echo "sign_in must be jwtauth or fincapture"; exit 2; }
+          [[ "$BUS_UNIT_ID" =~ ^[1-9][0-9]{0,11}$ ]] || { echo "bus_unit_id must be a positive whole number"; exit 2; }
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Test the inspect offline (no network)
+        run: node --test aws/tests/checkalt-uat-deposit-report-inspect.test.mjs
+
+      - name: Configure staging AWS session (read one secret only)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.CHECKSOPS_STAGING_CHECKALT_REPORT_INSPECT_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: checksops-staging-checkalt-report-${{ github.run_id }}
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["sts:GetCallerIdentity"],"Resource":"*"},{"Effect":"Allow","Action":["secretsmanager:GetSecretValue"],"Resource":"arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/providers-W1DqaY"}]}
+
+      - name: Verify assumed staging AWS identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+          ARN="$(aws sts get-caller-identity --query Arn --output text)"
+          test "$ACCOUNT" = "806168576068" || { echo "Unexpected AWS account"; exit 2; }
+          EXPECTED_ARN="arn:aws:sts::806168576068:assumed-role/ChecksOpsGitHubStagingCheckAltReportInspect/checksops-staging-checkalt-report-$GITHUB_RUN_ID"
+          test "$ARN" = "$EXPECTED_ARN" || { echo "Unexpected AWS role identity"; exit 2; }
+
+      - name: Run the read-only CheckAlt UAT deposit report
+        shell: bash
+        env:
+          COMMIT_DATE: ${{ inputs.commit_date }}
+          SIGN_IN: ${{ inputs.sign_in }}
+          BUS_UNIT_ID: ${{ inputs.bus_unit_id }}
+        run: |
+          set -euo pipefail
+          set +e
+          aws secretsmanager get-secret-value \
+            --secret-id 'arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/providers-W1DqaY' \
+            --query SecretString --output text \
+            | node scripts/checkalt-uat-deposit-report-inspect.mjs --date "$COMMIT_DATE" --sign-in "$SIGN_IN" --bus-unit-id "$BUS_UNIT_ID" --secret-stdin \
+            > "$RUNNER_TEMP/checkalt-report.json"
+          STATUS=$?
+          set -e
+          {
+            echo '# Staging CheckAlt deposit report (read-only, CheckAlt test system)'
+            echo
+            echo "Commit date: \`$COMMIT_DATE\` (whole day, America/New_York). Sign-in: \`$SIGN_IN\`. Business unit: \`$BUS_UNIT_ID\`. Tokens removed; long numbers cut to their last 4 digits."
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/checkalt-report.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/checkalt-report.json"
+          exit "$STATUS"

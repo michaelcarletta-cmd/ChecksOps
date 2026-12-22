@@ -34,11 +34,11 @@ export function ChangePasswordCard() {
 
   const handleChangePassword = async () => {
     if (!newPassword || newPassword.length < 8) {
-      toast.error("New password must be at least 8 characters");
+      toast.error("Your new password needs at least 8 characters.");
       return;
     }
     if (newPassword !== confirmPassword) {
-      toast.error("New password and confirmation do not match");
+      toast.error("The new passwords don't match. Type the same password in both boxes.");
       return;
     }
 
@@ -46,14 +46,14 @@ export function ChangePasswordCard() {
     try {
       const { data: userData } = await supabase.auth.getUser();
       const email = userData.user?.email;
-      if (!email) throw new Error("No authenticated user");
+      if (!email) throw new Error("You're signed out. Sign in again to continue.");
 
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password: currentPassword,
       });
       if (signInError) {
-        toast.error("Current password is incorrect");
+        toast.error("Your current password isn't right. Check it and try again.");
         setSaving(false);
         return;
       }
@@ -67,7 +67,7 @@ export function ChangePasswordCard() {
       setConfirmPassword("");
     } catch (error: any) {
       console.error("Error changing password:", error);
-      toast.error(error.message || "Failed to update password");
+      toast.error(error.message || "We couldn't change your password. Try again.");
     } finally {
       setSaving(false);
     }

@@ -107,7 +107,7 @@ test('bank changes ask for the two-factor code on totp_required and retry once',
   assert.deepEqual(asked.options, { force: true });
   await assert.rejects(
     invokeWithBankStepUp(async () => ({ data: null, error: awsError }), async () => false, 'tenant-1'),
-    /Two-factor confirmation is required/,
+    /Bank details not changed\. Enter the 6-digit code from your authenticator app/,
   );
   let other = 0;
   await invokeWithBankStepUp(async () => { other += 1; return { data: null, error: { context: { body: { error: 'moov_rejected' } } } }; }, async () => { throw new Error('not asked'); }, 't');

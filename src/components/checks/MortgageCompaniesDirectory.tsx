@@ -67,7 +67,7 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
       .order("name");
 
     if (error) {
-      toast.error("Failed to load mortgage companies");
+      toast.error("We couldn't load the mortgage companies. Refresh the page to try again.");
     } else {
       setCompanies((data || []) as MortgageCompanyRecord[]);
     }
@@ -102,7 +102,7 @@ export function MortgageCompaniesDirectory({ searchQuery: externalSearch }: Prop
     setRemoveTarget(null);
     if (error) {
       const inUse = (error as { code?: string }).code === "mortgage_company_in_use";
-      toast.error(inUse ? error.message : "Failed to remove company");
+      toast.error(inUse ? error.message : "We couldn't remove the mortgage company. Try again.");
       return;
     }
     toast.success(`${target.name} removed from directory`);

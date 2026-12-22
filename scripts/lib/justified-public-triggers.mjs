@@ -266,9 +266,17 @@ export const POST_RESTORE_PUBLIC_TRIGGERS = Object.freeze([
     trigger: 'aws_tenant_auto_deposit_optin_audit',
     functionName: 'aws_tenant_auto_deposit_optin_audit_row',
   }),
+  // SQL 204 (204_claimtitan_note_outbox.sql), applied to staging 2026-12-20 (apply run 50633411233, wave 96) and to production
+  // (its production pin's applied record, PR #2657), so the production overlay of this validator follows SQL 204 (sql_before):
+  // a check's status, stage or claim change queues one ClaimTitan note when the company has notes switched on.
+  Object.freeze({
+    table: 'check_intake_items',
+    trigger: 'aws_claimtitan_note_check_change',
+    functionName: 'aws_claimtitan_on_check_change',
+  }),
 ]);
 
-export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 200;
+export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 201;
 
 const unqualified = (value) => {
   const text = String(value || '');

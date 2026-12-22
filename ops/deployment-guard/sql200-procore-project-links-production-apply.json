@@ -1,0 +1,402 @@
+{
+  "id": "sql200-procore-project-links-production-apply",
+  "migration": "sql200",
+  "authorization": "Applied to production on 2026-12-18; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 200 production pin change in the words recorded before (\"yes start the database PR\", \"Yes\" to approving the SQL 200 apply on the staging database, \"Yes\" to running the read-only production check for SQL 200 and \"Yes\" to opening the SQL 200 production pin PR) on the staging apply run 50197889133 (59c91b7a -> 8b13d4e4); the change merged as #2562 (main 977dcc66) on the owner's \"Yes\" to merging it, and the one apply run recorded in applied (workstream prod-sql200-procore-project-links-20261218, from main 977dcc66, the merge of #2562) ran on the owner's message \"Yes\" answering \"Do you approve the SQL 200 change on the production database?\", which was passed to it verbatim as the approval statement. That approval covered that run only. The record-and-retire change was opened after the apply as step 4 of the runbook on the owner's \"Yes\" to opening it.",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/200_procore_project_links.sql",
+  "migration_id": "200_procore_project_links",
+  "staging_pin_commit": "5a9be1373b4b140ec8b7c76a3678018ee06e068f",
+  "source_sha256": "aeeff444447fc282322be95093cdb76a66713ed22f273b2eac40ef991cfd8f19",
+  "function_identities": [
+    "public.aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+    "public.aws_procore_project_link_clear(uuid, bigint, bigint, uuid)"
+  ],
+  "expected_live_definition_sha256": "59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7",
+  "intended_replacement_sha256": "8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857",
+  "authorization_phrase": "LINK_PROCORE_PROJECTS",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 200 creates one table and two functions and replaces nothing (owner 2026-12-17: ChecksOps \"inside Procore\", \"side panel next to projects\", a Procore project matches \"a job/claim\", \"yes start the database PR\"; step 1 of the Procore side panel: which ChecksOps job a Procore project goes with, so the panel next to a Procore project can show that job's checks). public.procore_project_links (tenant_id; procore_company_id and procore_project_id, bigint, both > 0; exactly one of claim_id, a foreign key to public.claims(id), and cash_job_id, a foreign key to public.cash_jobs(id), both ON DELETE CASCADE; linked_by, created_at, updated_at; one row per tenant, Procore company and Procore project (unique index procore_project_links_tenant_project); two partial indexes for a job's links), RLS on (not forced), one SELECT policy aws_select_procore_project_links TO authenticated in the form of aws/rls/sql/12_final_select_policies.sql (aws_is_cross_tenant_reader() OR aws_can_access_tenant(tenant_id)), no write policy, every non-owner grant revoked (default privileges included, as SQL 173) and SELECT granted to checksops and authenticated only. No Procore token, secret or name is stored: only the numeric Procore ids. Two SECURITY DEFINER functions, plpgsql, VOLATILE, search_path public, row_security off, EXECUTE checksops and the owner (revoked from PUBLIC, anon, authenticated and service_role): aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid) returning jsonb {link, replaced} (p_user_id must be auth.uid() and a member of the tenant by SQL 90's aws_can_write_tenant, as SQL 173, else 42501 procore_project_link_forbidden; inputs 22023 procore_project_link_invalid; the claim must be the tenant's by the API's claimBelongsToTenant rule, org_id the tenant, or org_id NULL and one of the tenant's checks carries the claim, and the cash job by its tenant_id, else P0002 procore_project_link_job_not_found; a second call for the same Procore project moves the link to the new job) and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) returning boolean (removes the tenant's link for one Procore project, members only). The file refuses (55000) sql200_prerequisite_missing (claims, cash_jobs, check_intake_items, tenant_users, the columns the functions read, aws_can_write_tenant(uuid), aws_can_access_tenant(uuid), aws_is_cross_tenant_reader(), auth.uid(), gen_random_uuid(), roles checksops and authenticated), sql200_definer_cannot_read (the applying login must own claims, cash_jobs and check_intake_items without FORCE ROW LEVEL SECURITY, or be a superuser or BYPASSRLS; the engine's definer_can_write_relations) and sql200_unexpected_table (a procore_project_links table with other columns); a table with these columns but another shape is refused by the engine (created_tables_absent_or_intended). The applying login owns the new table and functions (created_tables_owned_by_login, functions_owned_by_login). No existing table, column, constraint, trigger, policy, grant or row changes (the two foreign keys add only PostgreSQL's internal referential triggers on claims and cash_jobs). Expected pre-state in both environments: the table, its policy and both functions absent (release sql200 v1: 59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7, releaseStateHash('sql200', {})). The API routes that call the functions, the side panel page and the frame-ancestors change for it are later, separate changes. No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql200-procore-project-links-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql200-procore-project-links",
+    "one_shot_migration": "sql200",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-200-apply.md",
+    "tests": [
+      "aws/tests/release-sql200-executor.test.mjs",
+      "aws/tests/release-sql200-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql200-procore-project-links-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 200: sql200-procore-project-links-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql200-procore-project-links); production-sql-one-shot.mjs --migration sql200. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the table (columns, constraints, indexes, RLS, policy and grants), the policy, and the two functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "recorded",
+    "date": "2026-12-18",
+    "ssm_command_id": "1e0be375-2262-4aab-a267-f878b674b114",
+    "source_commit": "0923fc2b471f882417b10ce71ca928f67cbd07ed",
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": "59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-18 (SSM command 1e0be375-2262-4aab-a267-f878b674b114, AWS-RunShellScript, node scripts/deployment-guard/sql200-procore-project-links-production-apply.mjs --inspect, under the owner's \"Yes\" to running the read-only production check for SQL 200, on the SQL53 runner i-0c35557c4e5385406 (started from stopped for this command, SSM Online at about 01:30:09Z; the command ran 01:30:24Z-01:30:29Z; the runner was stopped again afterwards and read as stopped at 01:31:02Z) from main 0923fc2b (tarball source-0923fc2b471f882417b10ce71ca928f67cbd07ed.tar.gz sha256 da23eb1dae617b2a1f5440ff57422ab6e490ee8d21c8b73ffb43072210ec862c, checked by sha256sum -c on the runner against the expected value, SOURCE_COMMIT matched, staged by the transfer workflow sql53-temporary-transfer.yml run 50201298903); exit 0, output sha256 c5d0a61be2e2caaa3cf467efa49e126cb017a1c04abf00e80b466c84bcfcf641): ok true, read_only true, source_ok true, connected as checksops_admin, pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors {}, predecessors_applied true, successors_applied [], precondition_failures []; the table procore_project_links (rls false, column_count 0, policy_count 0), its policy aws_select_procore_project_links and both functions aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid) and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) absent (acl [] each), definer_writes ok for claims, cash_jobs and check_intake_items. live_definition_sha256 59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7 (not the intended 8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857: already_applied false), the derived absent pre-state the earlier note below names, and the same pre-state staging read before its apply (read-live runs 50170581991 and 50183180197 and the staging apply's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). The one-shot's --phase inspect reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 193 to SQL 198. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 200 yet. Expected: prerequisites_missing [], predecessors {} (none), claims, cash_jobs and check_intake_items owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the table procore_project_links, its policy and both functions absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql200: 59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (the table, the policy or a function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857",
+    "note": "public.procore_project_links as the file creates it (columns, the two CHECKs, the two foreign keys, the unique index on tenant, Procore company and Procore project, and the two partial job indexes), RLS on and not forced, one SELECT policy, SELECT only for checksops and authenticated, owned by the applying login; aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid) RETURNS jsonb and aws_procore_project_link_clear(uuid, bigint, bigint, uuid) RETURNS boolean, plpgsql, VOLATILE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any other table, column, constraint, policy, RLS setting, grant on an existing table, trigger or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql200', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857."
+  },
+  "staging_acceptance": {
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50197889133",
+    "basis": "Guarded staging SQL executor apply of sql200-procore-project-links, run 50197889133 (2026-12-18, main 0923fc2b, wave 92, staging pin PR #2560 merged to main as 0923fc2b; pin commit 380a5621), under the owner's \"Yes\" to approving the SQL 200 apply on the staging database, on the executor deployed by run 50182605087 (CodeSha256 IKRU7rKRI83n3NesXFk7IOTU/4tKka5V9R6EFUA2E2s= after) after executor inspect run 50174793750, from the staging pre-state read by read-live run 50170581991 and again by read-live run 50183180197 at main 0923fc2b (59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7, already_applied false, precondition_failures [], prerequisites_missing [], predecessors {}): receipt result applied, before 59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7, after 8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857 == intended. Read-live run 50198404135 (2026-12-18, main 0923fc2b) then reported already_applied true, precondition_failures [], live 8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857. Staging's pre-state is production's (the table, its policy and both functions absent; 59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7 in both), so production's transition is the one staging made. The behavior is covered on PostgreSQL 16 by aws/tests/release-sql200-executor.test.mjs (through the executor) and aws/tests/sql200-procore-project-links-pg.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-18",
+    "result": "applied",
+    "source_commit": "977dcc6647f6cb313973120b149588e71f0beb40",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-977dcc6647f6cb313973120b149588e71f0beb40.tar.gz",
+      "sha256": "c3267211f1cbef95f840ea5624983aa88aaa1ed42d276cb677cccaf585f96203"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql200-procore-project-links-20261218",
+    "one_use_id": "sql200-prod-54a5ecc8-9d54-41f5-bc62-58532a73a76c",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Yes",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql200; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_procore_project_link_clear(uuid, bigint, bigint, uuid)",
+            "state": "absent"
+          }
+        ],
+        "policies": [
+          {
+            "name": "procore_project_links aws_select_procore_project_links",
+            "state": "absent"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "procore_project_links",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_procore_project_link_clear(uuid, bigint, bigint, uuid)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "claims",
+            "ok": true
+          },
+          {
+            "name": "cash_jobs",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 977dcc6647f6cb313973120b149588e71f0beb40 (production-sql-one-shot 27f7667f-4965-4ca3-bfe0-e17f88eb3879, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 977dcc6647f6cb313973120b149588e71f0beb40 (production-sql-one-shot 27f7667f-4965-4ca3-bfe0-e17f88eb3879, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 977dcc6647f6cb313973120b149588e71f0beb40 (production-sql-one-shot 27f7667f-4965-4ca3-bfe0-e17f88eb3879, node --test)"
+      }
+    },
+    "one_shot_run_id": "27f7667f-4965-4ca3-bfe0-e17f88eb3879",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql200_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql200",
+      "workstream": "prod-sql200-procore-project-links-20261218",
+      "commit": "977dcc6647f6cb313973120b149588e71f0beb40",
+      "sql_file": "aws/workflows/sql/200_procore_project_links.sql",
+      "before_hash": "59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7",
+      "after_hash": "8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857",
+      "release_sql_inspect": {
+        "live_definition_sha256": "8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_procore_project_link_clear(uuid, bigint, bigint, uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "procore_project_links aws_select_procore_project_links",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "procore_project_links",
+            "state": "intended",
+            "rls": true,
+            "column_count": 9,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_procore_project_link_clear(uuid, bigint, bigint, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "claims",
+            "ok": true
+          },
+          {
+            "name": "cash_jobs",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "53478ae9fb673520dec8e77e459ac9513ad3c5e371f704c04e93e23482795323",
+      "unrelated_catalog_counts": {
+        "relations": 944,
+        "columns": 3721,
+        "constraints": 2421,
+        "policies": 486,
+        "functions": 1453,
+        "indexes": 692,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 200,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50197889133",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "8b13d4e43ed8ec0b180cfbc0e9d01daa2ea68416db86fe3c30760eb926b4b857",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_procore_project_link_clear(uuid, bigint, bigint, uuid)",
+            "state": "intended"
+          }
+        ],
+        "policies": [
+          {
+            "name": "procore_project_links aws_select_procore_project_links",
+            "state": "intended"
+          }
+        ],
+        "views": [],
+        "tables": [
+          {
+            "name": "procore_project_links",
+            "state": "intended",
+            "rls": true,
+            "column_count": 9,
+            "policy_count": 1
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_procore_project_link_set(uuid, bigint, bigint, uuid, uuid, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_procore_project_link_clear(uuid, bigint, bigint, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "claims",
+            "ok": true
+          },
+          {
+            "name": "cash_jobs",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 50289348296 (staged main 977dcc6647f6cb313973120b149588e71f0beb40; TARBALL_SHA256 c3267211f1cbef95f840ea5624983aa88aaa1ed42d276cb677cccaf585f96203, checked by sha256sum -c on the runner before the command (the apply's stdout shows OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "aeeff444447fc282322be95093cdb76a66713ed22f273b2eac40ef991cfd8f19",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "07d73405-b866-4824-9f95-9a5d9bef1b4b",
+    "apply_ssm_command_id": "5ce8bf15-dc38-4506-811e-b9f35b9b5a63",
+    "manifest_sha256": "86b4ae241d406e8970d86f35f4c8e358ea82009223e796d45e39a8fa0a375a0a",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 a3088d742b4d207b5ffc09562646b1f1c2761e8eceb615d7db866ce91e06f349 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Inspect: SSM 07d73405-b866-4824-9f95-9a5d9bef1b4b (AWS-RunShellScript, Success, 2026-12-18T11:53:10.566Z to 11:53:25.566Z, EXIT=0), one-shot --phase inspect run 0fb8ebc3-7058-4b20-8b34-110638d00af4: live 59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7 (live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures []), contracts ok; its whole output, sha256 6337bd1d8def249129cb75cd8a091a199ebc7dc920614d5507dad01649469160, was returned gzip+base64 in the command's stdout. Apply: SSM 5ce8bf15-dc38-4506-811e-b9f35b9b5a63 (AWS-RunShellScript, Success, 2026-12-18T11:54:10.688Z to 11:54:24.688Z, EXIT=0, one-shot top-level ok true, errors [], manifest_deleted true) printed sha256sum -c \"OK\", SOURCE_COMMIT_OK and EXIT=0, then the one-shot's stdout gzip-compressed and base64-encoded, so that the SSM output's 24,000-character limit could not cut it; decoded, it is 24090 bytes of JSON, sha256 85a8b9782e6aa1ae05b8710947ac809230952135bb9c1dc2d6ce787042ec9370, and details.applied is taken from it (stderr was empty). The apply's own inspect step read live 59c91b7a7e29a350f62064fc3269ae7fab23f69248bedb88fe1488ec50a9fea7 (live_matches_expected true, precondition_failures []) immediately before it. Both commands ran from transfer run 50289348296 (main 977dcc66, the merge of the pin PR #2562) on the runner, which was started from stopped for them (running and SSM Online at 11:52:57Z) and stopped afterwards (read as stopped at 11:54:53Z). The approval statement \"Yes\" is the owner's message of 2026-12-18 answering \"Do you approve the SQL 200 change on the production database?\", passed verbatim (--approval-scope sql200). The apply created public.procore_project_links (RLS on, one SELECT policy, 9 columns) and the two SECURITY DEFINER functions aws_procore_project_link_set and aws_procore_project_link_clear; the file writes no row. Nothing calls the functions yet: the API (PR #2552) and the side panel page (PR #2553) are separate changes. Production acceptance: not reported by the owner when this was recorded. Not verified by this record: any link written since the apply."
+  },
+  "production_evidence": {
+    "2026-12-18 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql200-procore-project-links-20261218, main 977dcc66 (tarball c3267211…, transfer run 50289348296, migration source aeeff444… == pin), owner-approved run (approval statement \"Yes\"). Inspect SSM 07d73405-b866-4824-9f95-9a5d9bef1b4b (run 0fb8ebc3-7058-4b20-8b34-110638d00af4): live 59c91b7a…, precondition_failures []. Apply SSM 5ce8bf15-dc38-4506-811e-b9f35b9b5a63 (Success, 11:54:10Z to 11:54:24Z), run_id 27f7667f-4965-4ca3-bfe0-e17f88eb3879, one_use_id sql200-prod-54a5ecc8-9d54-41f5-bc62-58532a73a76c: all 11 steps ok, its inspect step read live 59c91b7a… (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 59c91b7a… -> 8b13d4e4…, result applied; post-apply inspect already_applied true, precondition_failures [], procore_project_links, its policy and both functions intended, unrelated catalog 53478ae9…. The whole output (24090 bytes, sha256 85a8b978…) was returned gzip+base64 in the command's stdout. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
+  }
+}

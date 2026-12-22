@@ -41,7 +41,7 @@ export async function invokeWithBankStepUp<R extends InvokeResult>(
   const first = await invoke();
   if ((await invokeErrorCode(first)) !== "totp_required") return first;
   if (!(await requireStepUp({ ...BANK_STEP_UP, tenantId }, { force: true }))) {
-    throw new Error("Cancelled. Two-factor confirmation is required to change bank details.");
+    throw new Error("Bank details not changed. Enter the 6-digit code from your authenticator app to change them.");
   }
   return invoke();
 }

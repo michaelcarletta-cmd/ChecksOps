@@ -1,0 +1,375 @@
+{
+  "id": "sql205-claimtitan-refresh-reads-production-apply",
+  "migration": "sql205",
+  "authorization": "Applied to production on 2026-12-21; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 205 production pin change in the words recorded before (\"Run production inspect\" (then \"Signed in run inspect\" and \"Retry inspect\" once the AWS connector worked) and \"Open production pin PR\") on the staging apply run 50885773000 (3580d0c4 -> a2a394d0); the change merged as #2691 (main 7e42d595), and the one apply run recorded in applied (workstream prod-sql205-claimtitan-refresh-reads-20261221, from main 7e42d595, the merge of #2691) ran on the owner's message \"Apply SQL 205 now\" (the reply to \"Do you approve the SQL 205 production apply (workstream prod-sql205-claimtitan-refresh-reads-20261221, main 7e42d595)?\"), which was passed to it verbatim as the approval statement; the read-only one-shot inspect before it ran on the owner's \"Start SQL 205 apply\". That approval covered that run only. The record-and-retire change was opened after the apply as step 5 of the guarded path.",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/205_claimtitan_refresh_reads.sql",
+  "migration_id": "205_claimtitan_refresh_reads",
+  "staging_pin_commit": "db1ab058c5a82f64225b5c94f3317f2dddba4327",
+  "source_sha256": "6ba018edecbe0779141ad3bae945e24788c5c07783ed80295a1f6e27024d99b9",
+  "function_identities": [
+    "public.aws_claimtitan_refresh_connections(integer)",
+    "public.aws_claimtitan_refresh_candidates(uuid, text[])"
+  ],
+  "expected_live_definition_sha256": "3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f",
+  "intended_replacement_sha256": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+  "authorization_phrase": "READ_CLAIMTITAN_REFRESH",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 205 creates two functions and replaces nothing (owner 2026-12-21: \"Start claim refresh\", the design docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md (PR 2683, \"Accept R1-R6 and merge\"), then \"Add SQL 205 first\"): the claimtitan-sync job runs as checksops with no app identity, and checksops is neither BYPASSRLS nor the owner of public.claims, public.claimtitan_connections or public.claimtitan_claim_links, so their RLS policies (TO authenticated) hide every row from it. Two SECURITY DEFINER functions, STABLE, search_path public, row_security off, read only, EXECUTE checksops and the owner (revoked from PUBLIC, anon, authenticated and service_role): aws_claimtitan_refresh_connections(integer) RETURNS TABLE(connection_id uuid, tenant_id uuid, team_id bigint, refresh_cursor timestamptz, last_refresh_at timestamptz, catch_up boolean), LANGUAGE sql: up to p_limit (clamped to 1-50, NULL 10) connections with status active, least recently refreshed first (never refreshed first, then id); catch_up is true when the connection was never refreshed or when its company (SQL 173's rule: claims.org_id is the tenant, or org_id is NULL and one of the tenant's check_intake_items carries the claim) has a claim with a non-empty normalized claim number (lower-cased, spaces and dashes removed), created at or after last_refresh_at minus 10 minutes, that no link of the connection holds (design §3 step 2, decision R3); aws_claimtitan_refresh_candidates(uuid, text[]) RETURNS jsonb, plpgsql: for an active connection {links: every link of the connection (ct_claim_id, claim_id, match_method, stale), candidates: the company's claims (SQL 173's rule) whose normalized claim number is one of p_numbers (id, claim_number, normalized)}, NULL for a connection that does not exist or is not active; p_numbers of more than 500 entries, or with an entry NULL or outside 1-100 characters, is 22023 claimtitan_invalid. The file refuses (55000) sql205_prerequisite_missing (claims, check_intake_items, SQL 202's claimtitan_connections and claimtitan_claim_links, the columns the functions read, role checksops) and sql205_definer_cannot_read (the applying login must own claims, check_intake_items, claimtitan_connections and claimtitan_claim_links without FORCE ROW LEVEL SECURITY, or be a superuser or BYPASSRLS; the engine's definer_can_write_relations). The applying login owns the new functions. No existing table, column, constraint, index, policy, grant, trigger, function or row changes. Expected pre-state in both environments: the two functions absent (release sql205 v1: 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, releaseStateHash('sql205', {})). Linking (SQL 202's aws_claimtitan_claim_link_record) and the refresh outcome (SQL 202's aws_claimtitan_connection_refresh_result) are unchanged; the job code that calls these functions, its switch AWS_CLAIMTITAN_REFRESH_ENABLED and the field updates of slice 2 are later, separate changes. No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql205-claimtitan-refresh-reads",
+    "one_shot_migration": "sql205",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-205-apply.md",
+    "tests": [
+      "aws/tests/release-sql205-executor.test.mjs",
+      "aws/tests/release-sql205-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql205-claimtitan-refresh-reads-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 205: sql205-claimtitan-refresh-reads-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql205-claimtitan-refresh-reads); production-sql-one-shot.mjs --migration sql205. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the two functions' attributes, results, bodies and ACLs. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "recorded",
+    "date": "2026-12-21",
+    "ssm_command_id": "85e03acb-d1b1-45e2-88c9-b0377a6752a9",
+    "source_commit": "0105d9ebf64bfab8115539e20fcd13681a3899f5",
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": "3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f",
+    "apply_preconditions_met": false,
+    "precondition_failures": [],
+    "note": "Recorded from the read-only production inspect of 2026-12-21 (SSM command 85e03acb-d1b1-45e2-88c9-b0377a6752a9, AWS-RunShellScript, node scripts/deployment-guard/sql205-claimtitan-refresh-reads-production-apply.mjs --inspect, under the owner's \"Run production inspect\" (then \"Signed in run inspect\" and \"Retry inspect\" once the AWS connector worked), on the SQL53 runner i-0c35557c4e5385406 (read as stopped before the command; started from stopped for it, SSM Online by 20:17:04Z; the command ran 20:17:29.535Z-20:17:34.535Z, Success; the runner was stopped again afterwards and read as stopped at 20:18:07Z) from main 0105d9eb (tarball sha256 43c43daeeca62be211b7ea5d173695d1c7bd936f55ea624d4c0f5c1dc82d6093, checked by sha256sum -c on the runner, SOURCE_COMMIT matched, staged by transfer run 50888410690); exit 0, output sha256 aa27cee2db80a55cdda47b51344b35ddce4f1543e6da02650f5fde706f1e610d): ok true, read_only true, source_ok true, connected as checksops_admin (current_user, session_user and admin_login), pin_execute false, already_applied false, missing_dependencies [], prerequisites_missing [], predecessors {}, predecessors_applied true, successors_applied [], precondition_failures []; the two functions absent (acl []), definer_writes ok for claims, check_intake_items, claimtitan_connections and claimtitan_claim_links; counts null (SQL 205 declares none). live_definition_sha256 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f (not the intended a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5: already_applied false, live_matches_expected false), the derived absent pre-state the earlier note below names (releaseStateHash('sql205', {})), and the same catalog pre-state staging read before its apply (read-live runs 50877575769 and 50885122139 and the apply run's before_hash); see staging_acceptance. apply_preconditions_met false at inspect time only because no pre-state was recorded yet (execute false, expected_live_definition_sha256 null). The one-shot's --phase inspect reads only an execute-authorized pin, so the pre-pin read is the tool's own --inspect, as for SQL 193 to SQL 204. This reviewed change copies live_definition_sha256 into expected_live_definition_sha256 and, in the same change, sets authorization, execute true and staging_acceptance. A fresh --inspect immediately before apply (the one-shot's inspect step) must still report this live_definition_sha256 and precondition_failures []; if not, stop. If already_applied is true, prerequisites_missing is not [] or precondition_failures is not [], stop: that needs its own reviewed change. Earlier: Pending: no release-engine production inspect has been run for SQL 205 yet. Expected: prerequisites_missing [], predecessors {} (none), claims, check_intake_items, claimtitan_connections and claimtitan_claim_links owned by checksops_admin without FORCE ROW LEVEL SECURITY (definer_can_write_relations), the two functions absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql205: 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f. Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (a function present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+    "note": "aws_claimtitan_refresh_connections(integer) RETURNS TABLE(connection_id uuid, tenant_id uuid, team_id bigint, refresh_cursor timestamp with time zone, last_refresh_at timestamp with time zone, catch_up boolean), LANGUAGE sql, and aws_claimtitan_refresh_candidates(uuid, text[]) RETURNS jsonb, plpgsql; both STABLE, SECURITY DEFINER, search_path public, row_security off, EXECUTE checksops and the owner, owned by the applying login. No change to any table, column, constraint, policy, RLS setting, trigger, grant on an existing object or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql205', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5."
+  },
+  "staging_acceptance": {
+    "ok": true,
+    "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50885773000",
+    "basis": "Guarded staging SQL executor apply of sql205-claimtitan-refresh-reads, run 50885773000 (2026-12-21, main 1d72606b, wave 97, staging pin PR #2687 merged to main as 1d72606b998c94eb63102aca5d65d39f76d5fcdd; pin commit 0f71eb6f), with expected_live_definition_sha256 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, on the executor deployed by run 50884478430 at main 1d72606b (CodeSha256 olQYUsg6uILcPym7S32IJT4K1O+iTIN5CsfhntyyC6s= before, 2v8+1xKHgv8UfCg3cMhwPvUlz9uLyp0RAS4VYXpyW7A= after), from the staging pre-state read by read-live run 50877575769 (2026-12-21, main fb7b336f) and again by read-live run 50885122139 (main 1d72606b): 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, already_applied false, precondition_failures []: result applied, before 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, after a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5 == intended (the two functions intended). Read-live run 50887475280 (2026-12-21, main 0105d9eb; read-live run 50886575477 at main 1d72606b was refused before reading because main had moved) then reported already_applied true, precondition_failures [], LIVE_DEFINITION_SHA256 a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5. Staging's catalog pre-state is production's (the two functions absent; 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f in both), so production's catalog transition is the one staging made; the apply writes no row. The behavior (the connections due with catch_up, a connection's links and candidates by normalized claim number, the refusals) is covered on PostgreSQL 16 by aws/tests/sql205-claimtitan-refresh-reads-pg.test.mjs."
+  },
+  "applied": {
+    "date": "2026-12-21",
+    "result": "applied",
+    "source_commit": "7e42d595ee99c262bbc8fad8a757cf4bae314cb7",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-7e42d595ee99c262bbc8fad8a757cf4bae314cb7.tar.gz",
+      "sha256": "2a23800011fe49b4e5bbf07ca8a665f3d61cce537b91cf8fbc44676e5950be47"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql205-claimtitan-refresh-reads-20261221",
+    "one_use_id": "sql205-prod-6a730334-a90c-4fab-b956-a5c53520020f",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Apply SQL 205 now",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql205; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_claimtitan_refresh_connections(integer)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_claimtitan_refresh_candidates(uuid, text[])",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_claimtitan_refresh_connections(integer)",
+            "acl": []
+          },
+          {
+            "name": "aws_claimtitan_refresh_candidates(uuid, text[])",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "claims",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_connections",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_claim_links",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 7e42d595ee99c262bbc8fad8a757cf4bae314cb7 (production-sql-one-shot 9b147aa9-572e-4115-94be-9c25463edbc4, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 7e42d595ee99c262bbc8fad8a757cf4bae314cb7 (production-sql-one-shot 9b147aa9-572e-4115-94be-9c25463edbc4, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 7e42d595ee99c262bbc8fad8a757cf4bae314cb7 (production-sql-one-shot 9b147aa9-572e-4115-94be-9c25463edbc4, node --test)"
+      }
+    },
+    "one_shot_run_id": "9b147aa9-572e-4115-94be-9c25463edbc4",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql205_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql205",
+      "workstream": "prod-sql205-claimtitan-refresh-reads-20261221",
+      "commit": "7e42d595ee99c262bbc8fad8a757cf4bae314cb7",
+      "sql_file": "aws/workflows/sql/205_claimtitan_refresh_reads.sql",
+      "before_hash": "3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f",
+      "after_hash": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+      "release_sql_inspect": {
+        "live_definition_sha256": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_claimtitan_refresh_connections(integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_refresh_candidates(uuid, text[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_claimtitan_refresh_connections(integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_refresh_candidates(uuid, text[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "claims",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_connections",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_claim_links",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "eb611383db9088c9410c7bc645036c038ec2b7defa9176cfd0f8d8ca03685425",
+      "unrelated_catalog_counts": {
+        "relations": 970,
+        "columns": 3805,
+        "constraints": 2520,
+        "policies": 492,
+        "functions": 1470,
+        "indexes": 712,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 201,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50885773000",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "a2a394d06012a265db9d86cea078eebd03662c3ad32b9e3c7e217e4b1642a6d5",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_claimtitan_refresh_connections(integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_claimtitan_refresh_candidates(uuid, text[])",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_claimtitan_refresh_connections(integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_claimtitan_refresh_candidates(uuid, text[])",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "claims",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_connections",
+            "ok": true
+          },
+          {
+            "name": "claimtitan_claim_links",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 50895449911 (staged main 7e42d595ee99c262bbc8fad8a757cf4bae314cb7; TARBALL_SHA256 2a23800011fe49b4e5bbf07ca8a665f3d61cce537b91cf8fbc44676e5950be47, checked by sha256sum -c on the runner before each command (both commands' stdout show OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "6ba018edecbe0779141ad3bae945e24788c5c07783ed80295a1f6e27024d99b9",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "fb150592-96ac-485e-940f-f153cde3d87f",
+    "apply_ssm_command_id": "fc17e061-d5bc-4078-92c9-11d838dd917b",
+    "manifest_sha256": "0c103defb4690b98248a032b0db354ed77924fabfa44a9f2c075b70924532889",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator; details.applied above is copied unchanged from the one-shot's output (sha256 6f5a9cacfa57a388e1a1c37c1b3a2f1a17631fbc9b4b83fa109ab8f809ea3d64 of its compact JSON, key order as printed, computed on the run's output and again on this record without the keys from source_staged_by on), and source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions, as details.not_observed_by_this_run asks. Inspect: SSM fb150592-96ac-485e-940f-f153cde3d87f (2026-12-21T20:50:37Z to 20:50:52Z, Success, EXIT=0), the read-only one-shot --phase inspect before the apply, on the owner's \"Start SQL 205 apply\" (steps pin, source, inspect, contracts all ok; live 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f, live_matches_expected true, already_applied false, precondition_failures []); its whole output, 5163 bytes, sha256 0ce6e94f4c440052930137a2cdb0407ddba9c292480636dd26047b885ddab5f3, was returned gzip+base64 in the command's stdout (its run id is not recorded here). Apply: SSM fc17e061-d5bc-4078-92c9-11d838dd917b (Success, 2026-12-21T20:53:56Z to 20:54:17Z, EXIT=0, one-shot top-level ok true, errors [], manifest_deleted true) printed sha256sum -c \"OK\", then the one-shot's stdout gzip-compressed and base64-encoded, so that the SSM output's 24,000-character limit could not cut it; decoded, it is 22264 bytes of JSON, sha256 08b85a49094452d9cfe8850d297a060c883a74c7964ea06246355d3e97ed5216, and details.applied is taken from it. The apply's own inspect step read live 3580d0c47ae9a21f68ff655791d166968c93538dda08a17bf32159bb86eb470f (live_matches_expected true, precondition_failures []) immediately before it. Both commands ran from transfer run 50895449911 (main 7e42d595, the merge of the pin PR #2691) on the runner, which was started from stopped for each (SSM Online 20:50:11Z and 20:53:29Z) and stopped after each (read as stopped at 20:51:44Z and 20:55:29Z). The approval statement \"Apply SQL 205 now\" is the owner's message of 2026-12-21 for this run, the reply to \"Do you approve the SQL 205 production apply (workstream prod-sql205-claimtitan-refresh-reads-20261221, main 7e42d595)?\", passed verbatim (--approval-scope sql205). The apply created public.aws_claimtitan_refresh_connections(integer) and public.aws_claimtitan_refresh_candidates(uuid, text[]) (SECURITY DEFINER, STABLE, read only, EXECUTE checksops and the owner); no existing object changed and the file writes no row. Nothing calls the functions yet: the claimtitan-sync job code that uses them (behind AWS_CLAIMTITAN_REFRESH_ENABLED) is a later, separate change. Production acceptance: not reported by the owner when this was recorded. Not verified by this record: any call of the functions since the apply."
+  },
+  "production_evidence": {
+    "2026-12-21 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql205-claimtitan-refresh-reads-20261221, main 7e42d595 (tarball 2a238000..., transfer run 50895449911, migration source 6ba018ed... == pin), owner-approved run (approval statement \"Apply SQL 205 now\"). Inspect SSM fb150592-96ac-485e-940f-f153cde3d87f (20:50:37Z to 20:50:52Z, output sha256 0ce6e94f...). Apply SSM fc17e061-d5bc-4078-92c9-11d838dd917b (Success, 20:53:56Z to 20:54:17Z), run_id 9b147aa9-572e-4115-94be-9c25463edbc4, one_use_id sql205-prod-6a730334-a90c-4fab-b956-a5c53520020f: all 11 steps ok, its inspect step read live 3580d0c4... (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 3580d0c4... -> a2a394d0..., result applied; post-apply inspect already_applied true, precondition_failures []. The whole output (22264 bytes, sha256 08b85a49...) was returned gzip+base64 in the command's stdout. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
+  }
+}

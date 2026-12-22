@@ -1,5 +1,5 @@
 /**
- * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178, SQL 179, SQL 180, SQL 181, SQL 182, SQL 183, SQL 184, SQL 185, SQL 186, SQL 187, SQL 188, SQL 189, SQL 190, SQL 191, SQL 192, SQL 193, SQL 194, SQL 195, SQL 196, SQL 197 198, SQL 199), shared by the staging
+ * One engine for the release 2026-10-17 SQL (SQL 90 to SQL 106, SQL 108 to SQL 148, SQL 150, SQL 152 to SQL 156, SQL 158, SQL 159, SQL 160, SQL 162, SQL 163, SQL 164, SQL 165, SQL 166, SQL 167, SQL 168, SQL 169, SQL 170, SQL 171, SQL 172, SQL 173, SQL 174, SQL 175, SQL 176, SQL 177, SQL 178, SQL 179, SQL 180, SQL 181, SQL 182, SQL 183, SQL 184, SQL 185, SQL 186, SQL 187, SQL 188, SQL 189, SQL 190, SQL 191, SQL 192, SQL 193, SQL 194, SQL 195, SQL 196, SQL 197 198, SQL 199, SQL 200, SQL 201, SQL 202, SQL 203, SQL 204, SQL 205, SQL 206, SQL 207), shared by the staging
  * guarded executor (aws/write-path/guarded-sql-executor/index.mjs) and the production tools
  * (release-sql-production-apply.mjs): the catalog state reader, the code-derived
  * fingerprints, the pre- and post-conditions, the predecessor rules and the unrelated-catalog
@@ -1044,6 +1044,14 @@ export function releaseSharedPreconditionFailures(key, state, text, { environmen
     if (extra === 'checkalt_stranded_attempt_in_window') {
       const n = s.counts?.checkalt_stranded_attempts_in_window;
       checks.push(['checkalt_stranded_attempt_in_window', environment === 'staging' ? n === 0 : n === 1]);
+    }
+    // SQL 201: the same per-environment rule for the one Check Alt attempt Check Alt answered not-ok (status error,
+    // failure_class provider_error) at 2026-12-18 14:25 UTC: production must hold exactly the one row the read-only
+    // inspect found (the file then resets it), staging none (the row exists only in production; the file's function then
+    // returns 0). Any other count, or an unreadable one (null), refuses before the file runs. An aggregate count only.
+    if (extra === 'checkalt_error_attempt_in_window') {
+      const n = s.counts?.checkalt_error_attempts_in_window;
+      checks.push(['checkalt_error_attempt_in_window', environment === 'staging' ? n === 0 : n === 1]);
     }
     // SQL 178: public.shared_check_messages an RLS-enabled ordinary table whose check_id, sender_user_id and
     // sender_tenant_id are uuid (the policy compares them with auth.uid() and the tenant helpers). Read-only catalog
