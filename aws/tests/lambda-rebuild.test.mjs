@@ -226,6 +226,11 @@ const CHANGED_SINCE_TENTH_SECTION = new Set([
   // to push-sender.mjs (off unless AWS_PUSH_SENDER_ENABLED is 'true'). Not deployed by that change: staging has it from its
   // overlay (run 47198779715); the twelfth production section (inspect 47207508363, applied by run 47216240312) lists it.
   'index.mjs',
+  // App Store review sign-in (2026-12-22, owner option "A", planning only): /auth/passwordless/start answers the one
+  // configured review email without sending a code and /auth/app-review/verify signs that account in (app-review-login.mjs,
+  // off unless APP_REVIEW_LOGIN_EMAIL and APP_REVIEW_LOGIN_SUB are set). Reached only through index.mjs, so only a later
+  // reviewed full-package rebuild deploys it; no section lists the new bytes yet.
+  'auth-cognito.mjs',
 ]);
 const assertTenthSectionAccepted = (apiRoot, name, accepted) => {
   const onMain = sha256(fs.readFileSync(path.join(apiRoot, name)));
