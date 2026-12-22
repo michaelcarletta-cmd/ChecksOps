@@ -1,8 +1,7 @@
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/hooks/useAuth";
-import { Navigate, useNavigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { lazy, Suspense, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { WorkspaceHeader } from "@/components/white-label/WorkspaceHeader";
 import { isCheckOpsHost } from "@/lib/checkopsHost";
 import { loginPathWithNext } from "@/lib/loginReturnPath";
@@ -24,7 +23,6 @@ const PageLoader = () => (
 export function WhiteLabelCheckCenter({ basePath }: { basePath?: string } = {}) {
   const { tenant } = useTenant();
   const { user, loading } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
 
   const resolveTenantBase = useCallback((): string | null => {
@@ -35,13 +33,6 @@ export function WhiteLabelCheckCenter({ basePath }: { basePath?: string } = {}) 
     return null;
   }, [tenant, basePath]);
 
-  const handleSignOut = useCallback(async () => {
-    await supabase.auth.signOut();
-    const tenantBase = resolveTenantBase();
-    const loginPath = tenantBase ? `${tenantBase}/login` : "/login";
-    navigate(loginPath, { replace: true });
-  }, [resolveTenantBase, navigate]);
-
   if (loading) return <PageLoader />;
   if (!user) {
     const tenantBase = resolveTenantBase();
@@ -50,7 +41,7 @@ export function WhiteLabelCheckCenter({ basePath }: { basePath?: string } = {}) 
 
   return (
     <div className="min-h-screen bg-background">
-      <WorkspaceHeader basePath={resolveTenantBase() ?? `/wl/${tenant?.slug ?? ""}`} onSignOut={handleSignOut} />
+      <WorkspaceHeader basePath={resolveTenantBase() ?? `/wl/${tenant?.slug ?? ""}`} />
       <main className="p-2 sm:p-3 md:p-6 max-w-full overflow-x-clip">
         <Suspense fallback={<PageLoader />}>
           <CheckCommandCenter />
