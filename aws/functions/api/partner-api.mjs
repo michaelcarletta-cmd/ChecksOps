@@ -10,6 +10,7 @@
  *   GET  /partner/v1/checks/{id}         one check this connection filed
  *   GET  /partner/v1/checks              the connection's checks (?external_claim_id=, ?limit=1..100)
  *   GET  /partner/v1/events              the connection's events in order (?after=<sequence>, ?limit=1..200)
+ *   GET  /partner/v1/me                  the company this key works for (a connection test, e.g. for Zapier)
  *
  * Key: `Authorization: Bearer cops_<key id>_<secret>`. Only the key id and the SHA-256 of the secret reach the
  * database (aws_partner_api_authenticate, which also counts the request against the per-minute limit). Every call then
@@ -489,6 +490,23 @@ const listEvents = async (event, client, connection) => {
   return { ok: true, statusCode: 200, events, last_sequence: last };
 };
 
+/** The company the key works for, read as the acting user. A partner calls it to test a key and label the connection. */
+const getMe = async (client, connection) => {
+  await begin(client);
+  await bindActingUser(client, connection.acting_user_id);
+  const company = (await client.query(
+    'SELECT id, name FROM public.tenants WHERE id = $1::uuid LIMIT 1',
+    [connection.tenant_id],
+  )).rows[0];
+  await rollback(client);
+  return {
+    ok: true,
+    statusCode: 200,
+    connection: { id: connection.connection_id, partner: connection.partner },
+    company: { id: connection.tenant_id, name: company?.name ?? null },
+  };
+};
+
 /** The route a method and path name, before any key is read: an unknown path is 404 whoever asks. */
 export const matchPartnerApiRoute = (path, method) => {
   const upper = String(method || '').toUpperCase();
@@ -500,6 +518,9 @@ export const matchPartnerApiRoute = (path, method) => {
   }
   if (value === `${PARTNER_API_PREFIX}/events`) {
     return upper === 'GET' ? { name: 'list_events' } : { name: 'method_not_allowed' };
+  }
+  if (value === `${PARTNER_API_PREFIX}/me`) {
+    return upper === 'GET' ? { name: 'get_me' } : { name: 'method_not_allowed' };
   }
   const check = value.match(CHECK_ROUTE_RE);
   if (check) {
@@ -530,6 +551,7 @@ export const handlePartnerApiRequest = async (event, path, method, deps = {}) =>
     if (route.name === 'create') return await createCheck(event, client, connection, deps);
     if (route.name === 'submit') return await submitCheck(client, connection, route.checkId, deps);
     if (route.name === 'get_check') return await getCheck(client, connection, route.checkId);
+    if (route.name === 'get_me') return await getMe(client, connection);
     if (route.name === 'list_checks') return await listChecks(event, client, connection);
     return await listEvents(event, client, connection);
   } catch (error) {
