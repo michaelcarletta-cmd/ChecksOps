@@ -1,0 +1,119 @@
+# Production SQL 207 (ClaimTitan claim refresh field updates)
+
+| key | file | what it does |
+|---|---|---|
+| `sql207` | `aws/workflows/sql/207_claimtitan_claim_refresh_fields.sql` (sha256 `08c0b4f77a41a248179ea601361aaf4dee2390fed6f49e4a891f9b7be5a0a3e3`) | Refuses without a table, column, function or role it uses (`55000 sql207_prerequisite_missing`), with `claims.loss_date` not `date` or `claims.is_closed` not `boolean` (`sql207_unexpected_column_type`), when the applying login could not write the four tables past row security (`sql207_definer_cannot_write`), or when a `claimtitan_claim_field_changes` with other columns exists (`sql207_unexpected_table`). Then creates the table `claimtitan_claim_field_changes` and the function `aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamptz, jsonb)`. |
+
+**Why.** Owner 2026-12-22: "Start SQL 206 PR". 206 was already taken on main (`206_endorsement_fewer_reminders.sql`), so
+this is SQL 207, the next free number. It is slice 2 of `docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md` (§5, decisions R4 and
+R5): when ClaimTitan changes a linked claim, ChecksOps takes the new values. The claimtitan-sync job runs as `checksops`
+with no app identity, and row security keeps it from updating `claims`; and the design's audit table, `claim_events`,
+does not exist in the AWS database (it is not among the 166 tables copied from Supabase), so this file adds its own.
+
+**What it changes.**
+
+- Table `public.claimtitan_claim_field_changes`: one row per field a refresh changed (claim, connection, ClaimTitan claim
+  id, field, old and new value, ClaimTitan's `updated_at`, time). RLS on; members of the company (and cross-tenant
+  readers) can read their rows; `SELECT` only for `checksops` and `authenticated`; no one but the owner writes it.
+- Function `aws_claimtitan_claim_refresh_apply(connection, ClaimTitan claim id, ClaimTitan updated_at, fields)`,
+  SECURITY DEFINER, EXECUTE `checksops` and the owner only. For an active connection's link that is not stale and is
+  older than ClaimTitan's `updated_at`, on a claim of that company, it sets only these columns:
+
+  | field | rule |
+  |---|---|
+  | `policyholder_name` | trimmed, 1-200 characters |
+  | `policyholder_address` | trimmed, 1-500 characters |
+  | `state_code` | two capital letters |
+  | `insurance_company` | trimmed, 1-200 characters |
+  | `loss_date` | `YYYY-MM-DD`, a real date |
+  | `loss_type` | trimmed, 1-100 characters |
+  | `loss_description` | trimmed, 1-4000 characters |
+  | `is_closed` | `true` only; ClaimTitan never reopens a claim |
+
+  An empty or missing value never clears one. `claim_number`, `claim_amount`, contact details and `status` are never
+  written, so the claims status triggers do not act. Answer: `updated`, `unchanged`, `not_newer`, `stale`,
+  `not_found` or `not_owned`, with the fields changed. A malformed value is `22023 claimtitan_invalid`.
+
+Not changed: any existing table, column, constraint, policy, RLS setting, grant, trigger, function or row. Nothing calls
+the function until the slice 2 API change (its own PR, behind its own switch).
+
+**Predecessors.** None. SQL 202's tables are prerequisites.
+
+**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql207` in
+`release-sql-specs.mjs`). Intended `59fdb29379b84acbc0536e781edf8c89c3ebb78cd602543e9aff5b75dbd7d7c2`:
+
+```
+release sql207 v1
+function public.aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamp with time zone, jsonb): lang=plpgsql vol=v parallel=u secdef=true result=jsonb config=row_security=off;search_path=public prosrc=020b821b6f4475b350f2b291005356d32e40f267ef0594d7aa70c4a3af58516a acl=checksops EXECUTE;owner EXECUTE
+policy public.claimtitan_claim_field_changes aws_select_claimtitan_claim_field_changes: cmd=SELECT permissive=true roles=authenticated qual=c59d102e8d4c01d657b473808a93f48932923975af10092a79d92ee85e88565c with_check=-
+table public.claimtitan_claim_field_changes: kind=r rls=true forced=false
+table public.claimtitan_claim_field_changes column id: uuid notnull=true default=eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33 acl=
+table public.claimtitan_claim_field_changes column tenant_id: uuid notnull=true default=- acl=
+table public.claimtitan_claim_field_changes column claim_id: uuid notnull=true default=- acl=
+table public.claimtitan_claim_field_changes column connection_id: uuid notnull=true default=- acl=
+table public.claimtitan_claim_field_changes column ct_claim_id: bigint notnull=true default=- acl=
+table public.claimtitan_claim_field_changes column field: text notnull=true default=- acl=
+table public.claimtitan_claim_field_changes column old_value: text notnull=false default=- acl=
+table public.claimtitan_claim_field_changes column new_value: text notnull=false default=- acl=
+table public.claimtitan_claim_field_changes column ct_updated_at: timestamp with time zone notnull=true default=- acl=
+table public.claimtitan_claim_field_changes column changed_at: timestamp with time zone notnull=true default=28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f acl=
+table public.claimtitan_claim_field_changes constraint claimtitan_claim_field_changes_claim_id_fkey: 8e6ceb3c09550af4b0df82a10bb271830654a3a3680515ae478a7d2f774e7102 validated=true
+table public.claimtitan_claim_field_changes constraint claimtitan_claim_field_changes_connection_id_fkey: c54714b64f9931106cd48d71f3abb86ad4fb4a38c45ec0bcde4dc8041f757b9e validated=true
+table public.claimtitan_claim_field_changes constraint claimtitan_claim_field_changes_ct_claim: ed5c432fef145bc385dcd65a63faf081aae7937d4235176f92b953fc83e00cd3 validated=true
+table public.claimtitan_claim_field_changes constraint claimtitan_claim_field_changes_field: 88c20a56bac085c82dbfe64adfac483e84925b94d1eeff4cab4112836dbc3f8d validated=true
+table public.claimtitan_claim_field_changes constraint claimtitan_claim_field_changes_pkey: 8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5 validated=true
+table public.claimtitan_claim_field_changes index claimtitan_claim_field_changes_claim_idx: 98fbaecc67be9abfa1ba907b96a368b2a6bcc1e54a38b1b69e3ba360e837d3e6
+table public.claimtitan_claim_field_changes index claimtitan_claim_field_changes_pkey: 071a2020e746857609ebebdd05fdf9480b5536f1ceac998fae2cb04e34ab857b
+table public.claimtitan_claim_field_changes index claimtitan_claim_field_changes_tenant_idx: c161efc32ff494cbe160df55aa8157e188e12884f1816f9b8591083116420070
+table public.claimtitan_claim_field_changes policies: aws_select_claimtitan_claim_field_changes
+table public.claimtitan_claim_field_changes triggers: 
+table public.claimtitan_claim_field_changes acl: authenticated SELECT;checksops SELECT
+```
+
+**Expected pre-state (both environments), to be confirmed by each environment's own read.** The table and the function
+absent:
+
+```
+release sql207 v1
+function public.aws_claimtitan_claim_refresh_apply(uuid, bigint, timestamp with time zone, jsonb): absent
+policy public.claimtitan_claim_field_changes aws_select_claimtitan_claim_field_changes: absent
+table public.claimtitan_claim_field_changes: absent
+```
+
+That is `e64f69a68c79871479e8c98798ed7950be6758a00a3eae951bfcfa8ee1a98c59` (`releaseStateHash('sql207', {})`). Each pin
+records its own environment's read; neither value is written into a pin before a run reads it. A pre-state other than
+this one is a stop.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present`; `definer_can_write_relations` on `claims`, `check_intake_items`, `claimtitan_connections` and
+`claimtitan_claim_links`.
+
+Post-conditions: the intended fingerprint; the table and function owned by the login; everything else in schema
+`public` unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 207 (executor package refresh through the guarded staging executor
+   `deploy` mode, its own reviewed run). Then `read-live` for `sql207-claimtitan-refresh-fields`. Expected
+   `already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, live `e64f69a6…`. Otherwise
+   stop. Record `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`, owner-approved
+   `authorization`, `execute: true`) in a reviewed change, `apply`, then `read-live` again.
+2. Production: the read-only inspect on the runner (`node
+   scripts/deployment-guard/sql207-claimtitan-refresh-fields-production-apply.mjs --inspect`). Expected
+   `precondition_failures` `[]`, live `e64f69a6…`; otherwise stop. Record `production_inspect`, copy
+   `live_definition_sha256` into `expected_live_definition_sha256`, record the staging runs in `staging_acceptance`,
+   set an owner-approved `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql207
+   --approval-scope sql207 … --phase apply` with the owner's words (authorization phrase
+   `APPLY_CLAIMTITAN_REFRESH_FIELDS`).
+4. Record the apply and retire the pin (`execute: false`).
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): a new numbered migration that drops the
+function (the job then reports the refresh as unavailable) and, if wanted, the table.
