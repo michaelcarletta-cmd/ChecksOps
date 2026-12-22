@@ -286,11 +286,12 @@ test('order: no predecessor; two new tables with one tenant SELECT policy each a
   assert.deepEqual(spec.counts.claims_claim_number_unique.requires, ['public.claims']);
   assert.match(spec.counts.claims_claim_number_unique.sql, /^SELECT count\(\*\)::int AS n FROM pg_catalog\.pg_index i\b/);
   assert.match(spec.counts.claims_claim_number_unique.sql, /i\.indisunique AND i\.indnkeyatts = 1 AND i\.indpred IS NULL AND i\.indexprs IS NULL\nAND a\.attname = 'claim_number'$/);
-  // No other release migration names the tables or the functions, except SQL 204 (ClaimTitan Phase B) and SQL 205 (the
-  // claim refresh reads), which read the two tables (prerequisites, definer_writes) and name none of SQL 202's functions.
+  // No other release migration names the tables or the functions, except SQL 204 (ClaimTitan Phase B), SQL 205 (the
+  // claim refresh reads) and SQL 207 (the claim refresh field updates), which read or write the two tables
+  // (prerequisites, definer_writes, a foreign key) and name none of SQL 202's functions.
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
     const other = JSON.stringify(RELEASE_SQL_SPECS[key]);
-    if (key === 'sql204' || key === 'sql205') {
+    if (key === 'sql204' || key === 'sql205' || key === 'sql207') {
       for (const fn of FUNCTIONS) assert.ok(!other.includes(fn.slice(0, fn.indexOf('('))), `${key} ${fn}`);
       assert.ok(!(RELEASE_SQL_SPECS[key].tables || []).some((t) => [CONNECTIONS, LINKS].includes(t.name)), key);
       continue;

@@ -182,9 +182,9 @@ test('pin: SQL 193 staging-authorized from its read-live, code-derived, selectab
   // 2026-12-21) supersede and follow SQL 193; nothing refuses after it.
   assert.deepEqual(RELEASE_SQL_KEYS.filter((key) => (RELEASE_SQL_SPECS[key].supersedes || []).includes(KEY)
     || (RELEASE_SQL_SPECS[key].refuse_after || []).some((m) => m.key === KEY)
-    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql194', 'sql206', 'sql207']);
+    || (RELEASE_SQL_SPECS[key].predecessors || []).includes(KEY)), ['sql194', 'sql206']);
   // No other release migration creates, replaces, drops or re-grants either function, but SQL 194, which replaces the
-  // claim in place (same result, same ACL), and SQL 206, which replaces both the same way, and SQL 207, which replaces both the same way.
+  // claim in place (same result, same ACL), and SQL 206, which replaces both the same way.
   for (const key of RELEASE_SQL_KEYS.filter((k) => k !== KEY)) {
     const other = RELEASE_SQL_SPECS[key];
     const touched = [...(other.functions || []).map((fn) => fn.identity), ...(other.dropped_functions || []), ...(other.acl_functions || []).map((fn) => fn.identity)];
@@ -199,7 +199,7 @@ test('pin: SQL 193 staging-authorized from its read-live, code-derived, selectab
     assert.ok(!touched.some((identity) => IDENTITIES.includes(identity)), key);
   }
   // Under aws/ and supabase/migrations only this file defines them, SQL 194 after it (the claim, in place, and its own
-  // aws_endorsement_reminder_messages) and SQL 206 (both, in place) and SQL 207 (both, in place).
+  // aws_endorsement_reminder_messages) and SQL 206 (both, in place).
   const sqlFiles = execFileSync('git', ['-C', ROOT, 'ls-files', 'aws/**/*.sql', 'supabase/migrations/*.sql'], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const definers = sqlFiles.filter((file) => /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.aws_endorsement_remind/i.test(fs.readFileSync(path.join(ROOT, file), 'utf8')));
   assert.deepEqual(definers, [pin.filename, 'aws/workflows/sql/194_review_fees_link_days_email_message.sql',

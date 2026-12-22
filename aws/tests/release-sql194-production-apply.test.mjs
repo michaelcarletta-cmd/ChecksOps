@@ -276,7 +276,7 @@ test('order: predecessor and superseded SQL 193 (its claim replaced in place, sa
   assert.deepEqual(spec.prerequisites.filter((p) => p.startsWith('column ')).map((p) => p.replace(/^column public\./, '')), named);
   assert.deepEqual(spec.prerequisites.filter((p) => /^public\.[a-z_]+$/.test(p)).sort(), [...new Set(named.map((n) => `public.${n.split('.')[0]}`))].sort());
   assert.ok(text.includes("to_regprocedure('public.aws_endorsement_reminders_claim(timestamptz, integer)') IS NULL"));
-  // No other release migration but SQL 193 and SQL 206 (fewer reminders) and SQL 207 (fewer reminders) defines the claim.
+  // No other release migration but SQL 193 and SQL 206 (fewer reminders) defines the claim.
   for (const key of Object.keys(RELEASE_SQL_SPECS).filter((k) => k !== KEY)) {
     assert.ok(!(RELEASE_SQL_SPECS[key].functions || []).some((f) => f.identity === CLAIM) || ['sql193', 'sql206'].includes(key), key);
   }
