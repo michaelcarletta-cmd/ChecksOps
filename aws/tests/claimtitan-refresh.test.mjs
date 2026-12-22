@@ -10,6 +10,13 @@
  * SQL 205 asks for it (or a never-refreshed connection or a backlog); the cursor moves only with a finished run; 401
  * needs_reconnect, 403 and other errors recorded, 429 stops the connection with nothing recorded; at most 20 requests
  * per connection, less its notes; nothing after the deadline; the token only in ClaimTitan's Authorization header.
+ *
+ * Slice 2 (design §5, SQL 207), at the end: field updates are off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly
+ * 'true' (and the refresh is on); ClaimTitan's claim is mapped to SQL 207's fields only (R4, R5), a missing or unusable
+ * value left out; a linked claim the change scan reads goes through aws_claimtitan_claim_refresh_apply with its
+ * updated_at, a stale link and a claim linked in the same run do not, nor do the catch-up's reads; SQL 207's answers are
+ * counted, a refused value (22023) is skipped, any other database error is refresh_failed; at most 100 per connection;
+ * no extra ClaimTitan request; no field value in a result.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -21,8 +28,12 @@ import {
   CLAIMTITAN_REFRESH_CANDIDATES_SQL,
   CLAIMTITAN_REFRESH_CONNECTIONS_SQL,
   CLAIMTITAN_REFRESH_REQUEST_BUDGET,
+  CLAIMTITAN_FIELD_UPDATES_PER_CONNECTION,
+  CLAIMTITAN_REFRESH_APPLY_SQL,
   CLAIMTITAN_SYNC_JOB,
+  claimTitanFieldUpdatesEnabled,
   claimTitanRefreshEnabled,
+  claimTitanRefreshFields,
   handleClaimTitanSyncJob,
   runClaimTitanRefresh,
 } from '../functions/api/claimtitan-sync.mjs';
@@ -64,9 +75,9 @@ const ctClaim = (id, number, updatedAt, extra = {}) => ({
  * SQL 205's two reads and SQL 202's link_record and refresh_result over in-memory state:
  * connections (rows SQL 205 returns), links and company claims per connection id.
  */
-const fakeDb = ({ connections = [connection()], links = {}, companyClaims = {}, linkError = null, notes = [] } = {}) => {
+const fakeDb = ({ connections = [connection()], links = {}, companyClaims = {}, linkError = null, notes = [], apply = null } = {}) => {
   const db = {
-    linked: [], results: [], candidateReads: [], connectionReads: [], claimed: [], finished: [],
+    linked: [], results: [], candidateReads: [], connectionReads: [], claimed: [], finished: [], applied: [],
     links: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, v.map((l) => ({ ...l }))])),
     active: new Set(connections.map((c) => String(c.connection_id))),
     notes: notes.map((n) => ({ ...n })),
@@ -99,6 +110,12 @@ const fakeDb = ({ connections = [connection()], links = {}, companyClaims = {}, 
       db.results.push(params);
       if (params[1] === 'unauthorized') db.active.delete(params[0]);
       return { rows: [{ status: params[1] === 'unauthorized' ? 'needs_reconnect' : 'active' }] };
+    }
+    if (sql === CLAIMTITAN_REFRESH_APPLY_SQL) {
+      db.applied.push(params);
+      const answer = apply ? apply(params) : { status: 'updated', changed: Object.keys(JSON.parse(params[3])) };
+      if (answer instanceof Error) throw answer;
+      return { rows: [{ result: answer }] };
     }
     if (sql === CLAIMTITAN_NOTES_CLAIM_SQL) {
       db.claimed.push(params[0]);
@@ -458,4 +475,124 @@ test('the refresh calls SQL 205\'s reads and SQL 202\'s link_record and refresh_
   const sql202 = read('aws/workflows/sql/202_claimtitan_connections.sql');
   assert.match(sql202, /FUNCTION public\.aws_claimtitan_connection_refresh_result\(\n  p_connection_id uuid,\n  p_outcome text,\n  p_cursor timestamptz,\n  p_error_code text\n\)/);
   assert.equal(CLAIMTITAN_LINK_RECORD_SQL, 'SELECT public.aws_claimtitan_claim_link_record($1::uuid, $2::bigint, $3::uuid, $4::text, $5::timestamptz, $6::uuid) AS result');
+});
+
+// ---------------------------------------------------------------- slice 2: field updates (design §5, SQL 207)
+
+const LINKS = (...ids) => ({ [CONN]: ids.map((id, i) => ({ ct_claim_id: String(id), claim_id: claimId(100 + i), match_method: 'matched_claim_number', stale: false })) });
+const full = (id, updatedAt, extra = {}) => ctClaim(id, `F-${id}`, updatedAt, {
+  address: { street: '1 Main St', city: 'Tampa', state: 'fl', zip: '33601' }, insurance_company: 'Citizens',
+  loss_date: '2026-03-04', loss_type: 'Wind', loss_description: 'Roof leak', estimated_loss: 25000,
+  policyholder: { first_name: 'Pat', last_name: 'Lee', email: 'pat@example.com', phone: '555-0100' }, ...extra,
+});
+
+test('field updates are off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly true, and only with the refresh on', async () => {
+  for (const flag of [undefined, '', 'TRUE', '1', 'yes']) {
+    assert.equal(claimTitanFieldUpdatesEnabled({ AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: flag }), false, String(flag));
+  }
+  assert.equal(claimTitanFieldUpdatesEnabled({ AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'true' }), true);
+  const teams = { 9: [full(701, '2026-12-21T09:00:00Z')] };
+  const run = async (env) => {
+    const db = fakeDb({ links: LINKS(701) });
+    const out = await handleClaimTitanSyncJob(EVENT, { env: { CHECKSOPS_ENV: 'staging', ...env }, createClient: () => db, fetch: fakeClaimTitan(teams), secretsManager: fakeSm(secrets()) });
+    return { out, db };
+  };
+  // The field switch alone does nothing: the job is off.
+  const alone = await run({ AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'true' });
+  assert.deepEqual([alone.out.statusCode, alone.out.error, alone.db.applied.length], [403, 'claimtitan_sync_disabled', 0]);
+  // Refresh on, field updates off: slice 1 exactly, no claim field written.
+  const off = await run({ AWS_CLAIMTITAN_REFRESH_ENABLED: 'true' });
+  assert.deepEqual([off.out.refresh.fieldUpdates, off.out.refresh.field_updates, off.db.applied], [false, {}, []]);
+  // Both on.
+  const on = await run({ AWS_CLAIMTITAN_REFRESH_ENABLED: 'true', AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'true' });
+  assert.deepEqual([on.out.refresh.fieldUpdates, on.out.refresh.field_updates, on.db.applied.length], [true, { updated: 1 }, 1]);
+  assert.deepEqual(on.db.results, [[CONN, 'ok', '2026-12-21T09:00:00.000Z', null]]);
+});
+
+test('ClaimTitan\'s claim maps to SQL 207\'s fields only; a missing, empty or unusable value is left out, never cut', () => {
+  assert.deepEqual(claimTitanRefreshFields(full(1, '2026-12-21T09:00:00Z', { status: 'closed', loss_date: '2026-03-04T00:00:00Z' })), {
+    policyholder_name: 'Pat Lee', policyholder_address: '1 Main St, Tampa, FL 33601', state_code: 'FL',
+    insurance_company: 'Citizens', loss_date: '2026-03-04', loss_type: 'Wind', loss_description: 'Roof leak', is_closed: true,
+  });
+  // Never the claim number, estimated loss (R5), email or phone (R4), mortgage company or status itself.
+  const keys = Object.keys(claimTitanRefreshFields(full(1, '2026-12-21T09:00:00Z', { mortgage_company_id: 4 })));
+  assert.deepEqual(keys, ['policyholder_name', 'policyholder_address', 'state_code', 'insurance_company', 'loss_date', 'loss_type', 'loss_description']);
+  for (const status of ['canceled', 'Cancelled', 'CLOSED']) assert.equal(claimTitanRefreshFields({ status }).is_closed, true, status);
+  for (const status of ['active', 'open', '', null]) assert.equal(claimTitanRefreshFields({ status }).is_closed, undefined, String(status));
+  // Objects with a name, as ClaimTitan may send them.
+  assert.deepEqual(claimTitanRefreshFields({ insurance_company: { name: ' Citizens ' }, loss_type: { name: 'Hail' } }), { insurance_company: 'Citizens', loss_type: 'Hail' });
+  // Unusable values are left out, not cut or guessed: a long name, a state that is not two letters, a date that is
+  // not a calendar date, empty strings, numbers where text is meant are kept as text only when short.
+  assert.deepEqual(claimTitanRefreshFields({
+    policyholder: { first_name: 'x'.repeat(150), last_name: 'y'.repeat(150) }, address: { state: 'Florida', zip: '33601' },
+    insurance_company: '', loss_date: '2026-02-30', loss_type: '   ', loss_description: 'z'.repeat(4001),
+  }), {});
+  assert.deepEqual(claimTitanRefreshFields({ address: { city: 'Tampa', state: 'Florida' } }), { policyholder_address: 'Tampa, Florida' });
+  assert.deepEqual(claimTitanRefreshFields(null), {});
+  assert.deepEqual(claimTitanRefreshFields({ policyholder: 'Pat', address: 'Tampa' }), {});
+});
+
+test('a linked claim the change scan reads goes through SQL 207 with its updated_at; stale, just linked and catch-up claims do not', async () => {
+  const teams = {
+    9: [
+      full(801, '2026-12-21T09:00:00Z'), // linked: applied
+      full(802, '2026-12-21T08:00:00Z'), // linked, stale: not applied
+      ctClaim(803, 'NEW-1', '2026-12-21T07:00:00Z'), // linked in this run: not applied (its link has this updated_at)
+      full(804, '2026-12-21T06:00:00Z', { status: 'closed' }), // linked by a member (manual): applied
+      full(805, '2026-12-19T00:00:00Z'), // linked, before the cursor: read only by the catch-up, not applied
+    ],
+  };
+  const links = { [CONN]: [
+    { ct_claim_id: '801', claim_id: claimId(1), match_method: 'matched_claim_number', stale: false },
+    { ct_claim_id: '802', claim_id: claimId(2), match_method: 'matched_claim_number', stale: true },
+    { ct_claim_id: '804', claim_id: claimId(4), match_method: 'manual', stale: false },
+    { ct_claim_id: '805', claim_id: claimId(5), match_method: 'matched_claim_number', stale: false },
+  ] };
+  const companyClaims = { [CONN]: [{ id: claimId(3), claim_number: 'NEW-1' }] };
+  const { db, summary, fetch } = await refreshWith({ links, companyClaims, connections: [connection({ catch_up: true })] }, teams, { fieldUpdates: true });
+  assert.deepEqual(db.applied.map((p) => p.slice(0, 3)), [[CONN, 801, '2026-12-21T09:00:00.000Z'], [CONN, 804, '2026-12-21T06:00:00.000Z']]);
+  assert.deepEqual(JSON.parse(db.applied[0][3]), claimTitanRefreshFields(teams[9][0]));
+  assert.equal(JSON.parse(db.applied[1][3]).is_closed, true);
+  // The link is never rewritten for an update; the new match is linked as in slice 1.
+  assert.deepEqual(db.linked.map((l) => l[1]), [803]);
+  // No extra ClaimTitan request: the change page and the catch-up page only.
+  assert.equal(fetch.requests.length, 2);
+  assert.deepEqual(summary.field_updates, { updated: 2 });
+  assert.deepEqual(db.results, [[CONN, 'ok', '2026-12-21T09:00:00.000Z', null]]);
+  // Counts and codes only: no field value in the summary.
+  for (const value of ['Pat', 'Tampa', 'Citizens', 'Roof', TOKEN]) assert.ok(!JSON.stringify(summary).includes(value), value);
+});
+
+test('SQL 207\'s answers are counted; a refused value is skipped and the run goes on; another database error is refresh_failed', async () => {
+  const teams = { 9: [901, 902, 903, 904, 905, 906, 907].map((id, i) => full(id, `2026-12-21T09:0${i}:00Z`)) };
+  const answers = { 901: { status: 'unchanged', changed: [] }, 902: { status: 'not_newer', changed: [] }, 903: { status: 'stale', changed: [] },
+    904: { status: 'not_found', changed: [] }, 905: { status: 'not_owned', changed: [] },
+    906: Object.assign(new Error('claimtitan_invalid: field state_code'), { code: '22023' }), 907: { status: 'updated', changed: ['loss_type'] } };
+  const { summary, db } = await refreshWith({ links: LINKS(901, 902, 903, 904, 905, 906, 907), apply: (p) => answers[p[1]] }, teams, { fieldUpdates: true });
+  assert.deepEqual(summary.field_updates, { updated: 1, refused: 1, not_owned: 1, not_found: 1, stale: 1, not_newer: 1, unchanged: 1 });
+  assert.deepEqual(db.results, [[CONN, 'ok', '2026-12-21T09:06:00.000Z', null]]);
+
+  const failed = await refreshWith({ connections: [connection(), connectionB()], links: LINKS(901),
+    apply: () => Object.assign(new Error('deadlock detected'), { code: '40P01' }) }, { 9: [full(901, '2026-12-21T09:00:00Z')], 12: [] }, { fieldUpdates: true });
+  assert.deepEqual(failed.db.results, [[CONN, 'error', null, 'refresh_failed'], [CONN_B, 'ok', null, null]]);
+});
+
+test('at most 100 field updates per connection per run; a claim without updated_at is not sent', async () => {
+  const ids = Array.from({ length: CLAIMTITAN_FIELD_UPDATES_PER_CONNECTION + 3 }, (_, i) => 2000 + i);
+  const base = Date.parse('2026-12-21T09:00:00Z');
+  const teams = { 9: [...ids.map((id, i) => full(id, new Date(base - i * 1000).toISOString())), full(3000, null)] };
+  const { summary, db } = await refreshWith({ links: LINKS(...ids, 3000) }, teams, { fieldUpdates: true });
+  assert.equal(CLAIMTITAN_FIELD_UPDATES_PER_CONNECTION, 100);
+  assert.equal(db.applied.length, 100);
+  assert.deepEqual(summary.field_updates, { updated: 100, limit: 3, no_updated_at: 1 });
+});
+
+test('the job calls SQL 207\'s aws_claimtitan_claim_refresh_apply with its exact signature', () => {
+  const sql207 = read('aws/workflows/sql/207_claimtitan_claim_refresh_fields.sql');
+  assert.match(sql207, /FUNCTION public\.aws_claimtitan_claim_refresh_apply\(\n  p_connection_id uuid,\n  p_ct_claim_id bigint,\n  p_ct_updated_at timestamptz,\n  p_fields jsonb\n\)\nRETURNS jsonb/);
+  assert.equal(CLAIMTITAN_REFRESH_APPLY_SQL, 'SELECT public.aws_claimtitan_claim_refresh_apply($1::uuid, $2::bigint, $3::timestamptz, $4::jsonb) AS result');
+  // Every key the job can send is one SQL 207 accepts.
+  for (const key of Object.keys(claimTitanRefreshFields(full(1, '2026-12-21T09:00:00Z', { status: 'closed' })))) {
+    assert.match(sql207, new RegExp(`\\n--      ${key} `), key);
+  }
 });
