@@ -102,8 +102,8 @@ test('packExecutor retains live-only members and adds SQL 53 and the ledger migr
     members['sql/76_tenant_partnership_invitee_consent.sql'],
     AUTHORIZED_SQL76_PARTNERSHIP_CONSENT.source_sha256,
   );
-  // 24 reviewed pins plus the one hundred and thirteen release 2026-10-17 pins (SQL 90-106, 108-148, 150, 152, 153, 154, 155, 156, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206).
-  assert.equal(AUTHORIZED_STAGING_SQL.length, 137);
+  // 24 reviewed pins plus the one hundred and fourteen release 2026-10-17 pins (SQL 90-106, 108-148, 150, 152, 153, 154, 155, 156, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207).
+  assert.equal(AUTHORIZED_STAGING_SQL.length, 138);
 });
 
 test('unmatched authorization never falls through to SQL 44', () => {
