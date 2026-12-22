@@ -528,7 +528,23 @@ const companySwitchBefore = (name, onMain) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the auto-deposit company switch plan's accepted bytes`);
   return entry.live_sha256;
 };
-const companySwitchRowPre = (row) => {
+// Production record (2026-12-22): the twenty-ninth production section (apply run 51163188489, VERIFIED) put main's accepted
+// bytes live for the auto-deposit company switch rows; they now expect the applied bytes and name the applied record.
+// rebuild29RecordRowPre reads such a row as planned. It is the newest layer, so it is read back first: companySwitchRowPre applies it.
+const REBUILD29_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-ninth-rebuild-applied-manifest-2026-12-22.json';
+const REBUILD29_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD29_APPLIED_MANIFEST), 'utf8'));
+const rebuild29RecordRowPre = (row) => {
+  if (!row || row.manifest !== REBUILD29_APPLIED_MANIFEST) return row;
+  const found = Object.entries(REBUILD29_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a twenty-ninth rebuild applied row names its applied record entry');
+  const [name, entry] = found;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
+const companySwitchRowPre = (row0) => {
+  // (The twenty-ninth production rebuild record, which came later, is read back first.)
+  const row = rebuild29RecordRowPre(row0);
   if (!row || row.manifest !== COMPANY_SWITCH_MANIFEST) return row;
   const found = Object.entries(COMPANY_SWITCH.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'an auto-deposit company switch row names its manifest entry');
