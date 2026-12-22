@@ -25,6 +25,7 @@ test('every documented route is served, with the documented method', () => {
     ['GET', '/partner/v1/checks/{id}', 'get_check'],
     ['GET', '/partner/v1/checks', 'list_checks'],
     ['GET', '/partner/v1/events', 'list_events'],
+    ['GET', '/partner/v1/me', 'get_me'],
   ]) {
     assert.ok(doc.includes(`\`${method} ${path}\``), `${method} ${path}`);
     assert.equal(matchPartnerApiRoute(path.replace('{id}', id), method).name, name);

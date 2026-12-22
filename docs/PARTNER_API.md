@@ -78,6 +78,20 @@ Every route that returns a check returns this shape.
 
 ## Routes
 
+### Test the key: `GET /partner/v1/me`
+
+Says which company the key works for. Use it to check a key when a customer connects, and show `company.name`
+so they can see that they connected the right one. It counts against the rate limit like any other request.
+
+Answer, `200`:
+
+```json
+{ "ok": true, "statusCode": 200, "connection": { "id": "…", "partner": "zapier" }, "company": { "id": "…", "name": "Example Adjusting" } }
+```
+
+`company.name` is `null` when the name could not be read; the key still works. A bad key is answered
+`401 invalid_key`.
+
 ### File a check: `POST /partner/v1/checks`
 
 Headers: `Authorization`, `Content-Type: application/json`, and `Idempotency-Key` (1 to 200 characters, one
