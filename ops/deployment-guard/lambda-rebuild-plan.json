@@ -6,22 +6,20 @@
       "function_name": "checksops-staging-api",
       "status": "applied",
       "members": {
-        "auth-cognito.mjs": {
-          "live_sha256": "0223b4b1672c9ceeb2c50c4fb2c1a5952567e45da03f7ded95dcfdcb6c61e1ea",
-          "accepted_sha256": "b7fca75740ba810018e40030a4c6114e39055d3667feb29308138b5aa9a63eba"
+        "auto-deposit.mjs": {
+          "live_sha256": "af66a2369c991915e6f19546bae3d3d5ce1bc32adceb42de58b458cbb4572220",
+          "accepted_sha256": "1bf5a666b9715a98e50bcbfd2e2be3101ce2d767a9522224c91e8a5ca5aeb455"
         },
-        "claimtitan-sync.mjs": {
-          "live_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83",
-          "accepted_sha256": "b861d8b3d927c7e977b9493866234ecd8d6f34069e85f89195b6de922ed77c3d"
+        "providers/production/checkalt-images.mjs": {
+          "live_sha256": "ccfd2577337100a90737826061e2e70e919b6aee5166180855840f431c69b4b9",
+          "accepted_sha256": "355adbab8413b260c4aa8cdaebb4e9cac7a298b002e41f0b91b8b08971aba98e"
         },
-        "login-mfa.mjs": {
-          "live_sha256": "a2bdeea9ba70d382f7e3a386aa35731d9a1dafd7badba0ccc1c2a65e11bce316",
-          "accepted_sha256": "6df249b54c337d45c2ad3c603d0be2dbf6b2ca9ce8480617c4c89bd74628df88"
+        "providers/production/checkalt-submit.mjs": {
+          "live_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b",
+          "accepted_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c"
         }
       },
-      "added": {
-        "app-review-login.mjs": "70ed6e4acba98eb186985b3b0598982e101f5902ab5643ee4c60d3611dedd1b5"
-      },
+      "added": {},
       "removed": {},
       "dependencies": {
         "added": {},
@@ -29,42 +27,42 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "51094787085",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51094787085",
-        "main_commit": "9fd4df4ab7650fe36a05053c2390009056c66753",
-        "live_code_sha256": "4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc=",
-        "live_revision_id": "a776cd01-9b2b-4170-8763-283394a29cd2",
-        "live_member_count": 6815,
-        "candidate_zip_sha256": "185cd3732aea6f679e2f6a27f7c112b88297ce8b8280ce7805c96e74a6329ebb",
+        "run_id": "51105806739",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51105806739",
+        "main_commit": "1c1a80503e2083b482cd8ae26844f021e9628ab7",
+        "live_code_sha256": "GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs=",
+        "live_revision_id": "9cd620e1-8314-4cd4-8e31-4fd7f1568ed9",
+        "live_member_count": 6816,
+        "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
         "candidate_member_count": 6816,
-        "same": 236,
+        "same": 237,
         "changed": 3,
-        "added": 1,
+        "added": 0,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "notes": "Forty-sixth staging rebuild, for the App Store review sign-in (#2708 \"App Store review sign-in: one demo account, off until configured (planning only)\", merge 2069f6ffa, 8 of 8 checks green on 9a913474): auth-cognito.mjs answers the one configured review email on /auth/passwordless/start without sending a code and adds /auth/app-review/verify; app-review-login.mjs (new) holds the review account; login-mfa.mjs skips the login authenticator gate for that one Cognito sub; all of it is off unless APP_REVIEW_LOGIN_EMAIL and APP_REVIEW_LOGIN_SUB are both set, which are set nowhere; and for ClaimTitan claim refresh slice 2 (#2715 \"ClaimTitan refresh slice 2: field updates on linked claims\", merge 9fd4df4ab, 8 of 8 checks green on 72e2abb42), which merged to main while this plan was being written, and a rebuild ships all of main: claimtitan-sync.mjs sends the newer ClaimTitan details of linked claims through SQL 207's aws_claimtitan_claim_refresh_apply (applied in staging and production), off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true', which is set nowhere. Owner, 2026-12-22: option \"A\" for App Review, \"Yes\" to merging #2708, \"Yes\" to starting the staging deploy, then \"No you go first\" (go ahead without waiting for another workstream), and \"Yes\" to one staging deploy carrying both changes. Inspect 51094787085 on main 9fd4df4ab: BLOCKED with 4 problems, SOURCE_RECONCILIATION_REQUIRED unlisted_change auth-cognito.mjs 0223b4b1... -> b7fca757..., unlisted_change claimtitan-sync.mjs a17afd28... -> b861d8b3..., unlisted_change login-mfa.mjs a2bdeea9... -> 6df249b5..., unlisted_add app-review-login.mjs 70ed6e4a...; no DEPLOYMENT_COLLISION; every other source file among the 236 same, nothing removed, no dependency change (54 live, 54 candidate). Its smoke answered 200 on /health, /db-health and /db-readonly-validate. An earlier inspect, 51090902847 on main 8e8a6d012 (before #2715), read the same live package and the same three review sign-in differences only. The live bytes: auth-cognito.mjs 0223b4b1... are the ones the tenth staging section (history[9], inspect 45623998343, pen test PT-47865) accepted, which no later section changed; claimtitan-sync.mjs a17afd28... are the ones the forty-fourth section (history[43], apply 50914577098) put live; login-mfa.mjs a2bdeea9... are the bytes main carried from #1657 until #2708, which the login MFA overlay ADD row accepted (aws/tests/fixtures/production-login-mfa-manifest-2026-11-06.json) and the staging login MFA overlay (run 42280564417, recorded in the staging configuration section applied by run 42283026717) put live; no rebuild section lists login-mfa.mjs, so every staging rebuild since read it as same. The live package is the forty-fifth apply's after-state: live_code_sha256 4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc= and RevisionId a776cd01-9b2b-4170-8763-283394a29cd2 are that apply's code_sha256_after and revision_id_after (run 51027987417), so not drift. The forty-fifth section moves to history[44] unchanged. Manifests aws/tests/fixtures/production-app-review-login-manifest-2026-12-22.json and aws/tests/fixtures/claimtitan-field-updates-job-manifest-2026-12-22.json; no SQL, IAM, secret, configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner gave in exactly those words for this rebuild on 2026-12-22, before this plan merged, with \"Merge the plan PR when green\". The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
+        "notes": "Forty-seventh staging rebuild, for the auto-deposit front image fix (#2718 \"Auto-deposit job: build the missing bank-ready front image, log why a deposit failed\", merge 1c1a80503, 8 of 8 checks green on 3770212e): checkalt-images.mjs builds a missing or non-compliant bank-ready front copy from the check's own front photo, for the scheduled job only; checkalt-submit.mjs asks for that only when a deposit.auto_authorize row authorized the submit, so the Deposit button's path is unchanged; auto-deposit.mjs logs a reason code when a submit fails. Owner, 2026-12-22: \"merge the PR once checks pass\", then \"once merged, start the staging rebuild\". Inspect 51105806739 on main 1c1a80503: BLOCKED with 3 problems, SOURCE_RECONCILIATION_REQUIRED unlisted_change auto-deposit.mjs af66a236... -> 1bf5a666..., unlisted_change providers/production/checkalt-images.mjs ccfd2577... -> 355adbab..., unlisted_change providers/production/checkalt-submit.mjs 4d6b6234... -> 6e394c54...; no DEPLOYMENT_COLLISION; every other source file among the 237 same, nothing added or removed, no dependency change (54 live, 54 candidate). Its smoke answered 200 on /health, /db-health and /db-readonly-validate. The live bytes: auto-deposit.mjs and checkalt-submit.mjs are the ones the twenty-sixth section (history[25], apply 49634774076) put live; checkalt-images.mjs the ones the first section (history[0], apply 39587414391) put live; no later section changed them. The live package is the forty-sixth apply's after-state: live_code_sha256 GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs= and RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9 are that apply's code_sha256_after and revision_id_after (run 51098858947), so not drift. The forty-sixth section moves to history[45] unchanged. Manifest aws/tests/fixtures/production-auto-deposit-front-image-manifest-2026-12-22.json; no SQL, IAM, secret, configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs= and the owner's phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which has not been given for this rebuild. The apply has not run yet. Planning only until applied. Not verified by this record: that a real check photo fits the bank's size limit after conversion. Also not verified, and not by a staging apply either: the front copy being built for a real scheduled deposit, because staging deposits go to the provider sandbox handler, not providers/production/checkalt-submit.mjs. Production does not have these bytes."
       },
       "applied": {
-        "run_id": "51098858947",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51098858947",
-        "main_commit": "2bc398276dc9a73d1ebfe4ad079fa0ee7ee81164",
+        "run_id": "51108866737",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737",
+        "main_commit": "8de1636f1c9ea5678f513f7c577f99fa247c37d2",
         "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
-        "code_sha256_before": "4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc=",
-        "revision_id_before": "a776cd01-9b2b-4170-8763-283394a29cd2",
-        "code_sha256_after": "GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs=",
-        "revision_id_after": "9cd620e1-8314-4cd4-8e31-4fd7f1568ed9",
-        "candidate_zip_sha256": "185cd3732aea6f679e2f6a27f7c112b88297ce8b8280ce7805c96e74a6329ebb",
-        "applied_at": "2026-12-22T15:41:27.870Z",
+        "code_sha256_before": "GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs=",
+        "revision_id_before": "9cd620e1-8314-4cd4-8e31-4fd7f1568ed9",
+        "code_sha256_after": "JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=",
+        "revision_id_after": "01f02bbf-61a4-43d7-af97-4e73a0ae3dbe",
+        "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
+        "applied_at": "2026-12-22T16:25:13.281Z",
         "state": "VERIFIED",
         "smoke": [
           "/health",
           "/db-health",
           "/db-readonly-validate"
         ],
-        "notes": "Forty-sixth staging rebuild (App Store review sign-in: auth-cognito.mjs changed 0223b4b1... -> b7fca757..., login-mfa.mjs changed a2bdeea9... -> 6df249b5..., app-review-login.mjs added 70ed6e4a... (#2708); ClaimTitan field updates: claimtitan-sync.mjs changed a17afd28... -> b861d8b3... (#2715); nothing removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-22; the owner gave it in exactly those words for this rebuild before the plan merged, then \"Merge the plan PR when green\" and \"Yes\" to one deploy carrying both changes) from main 2bc398276 (the merged plan #2716, 8 of 8 checks green on 3927d00f), with expected_live_code_sha256 4j1eDOEP... (inspect 51094787085). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 51098858947 (job 157788304816): every step success (24 of 24). The job's own inspect step read READY (3 changed, 1 added, 0 removed, 236 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 4j1eDOEP..., RevisionId a776cd01-9b2b-4170-8763-283394a29cd2, 6815 live members, candidate 185cd373..., 6816 candidate members) and took the lease of workstream github-staging-rebuild-51098858947 (acquired 2026-12-22T15:41:26.181Z). The receipt-gated writer consumed the receipt (MAC a266b64d5fe4829715ddd0a0bbd1b5a301abaa69ac41dfbd997a0423a206d795); its immediately_before fingerprint equals its before fingerprint; its update returned CodeSha256 GFzTcyrq... with RevisionId ce5e786b-84cd-44e8-8553-3fc009f60045 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read GFzTcyrq... with RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 21d03c58b100e409d896f5713b89dd988aceb1b853fbbda00acf8e8e9692bd8e before and after, with the same 57 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. APP_REVIEW_LOGIN_EMAIL, APP_REVIEW_LOGIN_SUB and AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED are not among them, so both features stay off; AWS_CLAIMTITAN_REFRESH_ENABLED is. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 GFzTcyrq... (the base64 of the candidate ZIP's sha256 185cd373...), RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9, 6816 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate (readOnly true). After the run, one request from a session (not a workflow run) to POST /auth/app-review/verify with an example address answered 404 not_found, the switched-off answer. Every value from the run is copied from the run log by script. Not verified by this record: a review-account sign-in (the account and its two variables do not exist yet), an ordinary email-code or authenticator sign-in on these bytes, any ClaimTitan field update, and the staging SPA, which was not updated by this run. Production does not have these bytes."
+        "notes": "Forty-seventh staging rebuild (auto-deposit front image fix, #2718: auto-deposit.mjs changed af66a236... -> 1bf5a666...; providers/production/checkalt-images.mjs changed ccfd2577... -> 355adbab...; providers/production/checkalt-submit.mjs changed 4d6b6234... -> 6e394c54...; nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-22; the owner's words: \"Merge 2720 when green, DEPLOY FULL API PACKAGE TO STAGING\") from main 8de1636f1 (the merged plan #2720, 8 of 8 checks green on 275ee7ca), with expected_live_code_sha256 GFzTcyrq... (inspect 51105806739). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 51108866737 (job 157823542002): every step success (24 of 24). The job's own inspect step read READY (3 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; live CodeSha256 GFzTcyrq..., RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9, 6816 live members, candidate 24a44f7f..., 6816 candidate members) and took the lease of workstream github-staging-rebuild-51108866737 (acquired 2026-12-22T16:25:10.833Z). The receipt-gated writer consumed the receipt (MAC 46a8eea42d4ae1381c5bf83c6657bbd53c9340a3a11e0ee649f412320a341519); its immediately_before fingerprint equals its before fingerprint; its update returned CodeSha256 JKRPf8Ml... with RevisionId c35b9a63-8ab5-476c-acc8-b89fe977d428 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read JKRPf8Ml... with RevisionId 01f02bbf-61a4-43d7-af97-4e73a0ae3dbe, the one this record keeps. Role, runtime, handler, memory, timeout and VpcConfig are the same on both sides; variables_sha256 21d03c58b100e409d896f5713b89dd988aceb1b853fbbda00acf8e8e9692bd8e before and after, with the same 57 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 JKRPf8Ml... (the base64 of the candidate ZIP's sha256 24a44f7f...), RevisionId 01f02bbf-61a4-43d7-af97-4e73a0ae3dbe, 6816 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Every value from the run is copied from the run log by script. Not verified by this record: any scheduled deposit on these bytes, that the front copy is built for a real check (staging deposits go to the provider sandbox handler, not providers/production/checkalt-submit.mjs), and that a real check photo fits the bank's size limit after conversion. Production does not have these bytes."
       },
       "history": [
         {
@@ -3377,6 +3375,70 @@
             ],
             "notes": "Forty-fifth staging rebuild (granular Moov ACH capability IDs: providers/parity/moov-capabilities.mjs changed 35467356... -> 6b04fec5... (#2688); nothing added or removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-22; the owner gave it in exactly those words for this rebuild after the plan merged) from main 583824102 (the merged plan #2706, 8 of 8 checks green on 50b82f22), with expected_live_code_sha256 aKaAj162... (inspect 50960417648). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 51027987417 (job 157544465040): 24 steps, 21 success, 2 skipped (post steps), 1 failure: the public staging smoke. The job's own inspect step read READY (1 changed, 0 added, 0 removed, 238 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 aKaAj162..., RevisionId c00dfd19-e526-4c5b-82da-1e575efde9d6, 6815 live members, candidate e23d5e0c..., 6815 candidate members) and took the lease of workstream github-staging-rebuild-51027987417 (acquired 2026-12-22T09:57:44.935Z). The receipt-gated writer consumed the receipt (MAC ee2e2a5000454ca551a034e02381f90df1ced0f6060f19c30037e748d34b7443); its immediately_before fingerprint read aKaAj162... (RevisionId c00dfd19-e526-4c5b-82da-1e575efde9d6), the same as its before fingerprint; its update returned CodeSha256 4j1eDOEP... with RevisionId d9827215-cf51-404e-8f98-d95460b09ca7 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read 4j1eDOEP... with RevisionId a776cd01-9b2b-4170-8763-283394a29cd2, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 21d03c58b100e409d896f5713b89dd988aceb1b853fbbda00acf8e8e9692bd8e before and after, with the same 57 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 4j1eDOEP... (the base64 of the candidate ZIP's sha256 e23d5e0c...), RevisionId a776cd01-9b2b-4170-8763-283394a29cd2, 6815 members. The run's public staging smoke answered 200 ok for /health and 503 unhealthy for /db-health, so it stopped there (/db-readonly-validate was not called) and the run concluded failure after the package was live and verified: smoke lists the one that passed and smoke_failed the one that did not. Cause, read afterwards (read-only): the staging database instance checksops-staging was stopped. CloudTrail shows StopDBInstance at 2026-12-22T06:00:45Z by the role ChecksOpsStagingDbNightSchedule through EventBridge Scheduler (schedule checksops-staging-db-stop-nightly, cron(0 1 * * ? *) America/New_York); RDS logged \"DB instance stopped\" at 06:07:07Z; the schedule checksops-staging-db-start-morning (cron(0 7 * * ? *) America/New_York) starts it again. The staging API's own scheduled jobs answered 200 until 06:00Z and 503 from 06:05Z, before this apply (09:57Z), so the 503 is the database's nightly stop, not these bytes (the /db-health probe does not load moov-capabilities.mjs). After the morning start, at 2026-12-22T12:15Z: RDS checksops-staging available, the live function still CodeSha256 4j1eDOEP... with RevisionId a776cd01-9b2b-4170-8763-283394a29cd2, and the public staging URL answered 200 ok for /health, /db-health and /db-readonly-validate (readOnly true). That re-check was a read-only request from a session, not a workflow run. Every value from the run is copied from the run log and checked by script. Not verified by this record: any Moov capability read against these bytes in staging (no staging Moov account was queried), and the staging SPA, which was not updated by this run. Production does not have these bytes."
           }
+        },
+        {
+          "status": "applied",
+          "members": {
+            "auth-cognito.mjs": {
+              "live_sha256": "0223b4b1672c9ceeb2c50c4fb2c1a5952567e45da03f7ded95dcfdcb6c61e1ea",
+              "accepted_sha256": "b7fca75740ba810018e40030a4c6114e39055d3667feb29308138b5aa9a63eba"
+            },
+            "claimtitan-sync.mjs": {
+              "live_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83",
+              "accepted_sha256": "b861d8b3d927c7e977b9493866234ecd8d6f34069e85f89195b6de922ed77c3d"
+            },
+            "login-mfa.mjs": {
+              "live_sha256": "a2bdeea9ba70d382f7e3a386aa35731d9a1dafd7badba0ccc1c2a65e11bce316",
+              "accepted_sha256": "6df249b54c337d45c2ad3c603d0be2dbf6b2ca9ce8480617c4c89bd74628df88"
+            }
+          },
+          "added": {
+            "app-review-login.mjs": "70ed6e4acba98eb186985b3b0598982e101f5902ab5643ee4c60d3611dedd1b5"
+          },
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "51094787085",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51094787085",
+            "main_commit": "9fd4df4ab7650fe36a05053c2390009056c66753",
+            "live_code_sha256": "4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc=",
+            "live_revision_id": "a776cd01-9b2b-4170-8763-283394a29cd2",
+            "live_member_count": 6815,
+            "candidate_zip_sha256": "185cd3732aea6f679e2f6a27f7c112b88297ce8b8280ce7805c96e74a6329ebb",
+            "candidate_member_count": 6816,
+            "same": 236,
+            "changed": 3,
+            "added": 1,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "notes": "Forty-sixth staging rebuild, for the App Store review sign-in (#2708 \"App Store review sign-in: one demo account, off until configured (planning only)\", merge 2069f6ffa, 8 of 8 checks green on 9a913474): auth-cognito.mjs answers the one configured review email on /auth/passwordless/start without sending a code and adds /auth/app-review/verify; app-review-login.mjs (new) holds the review account; login-mfa.mjs skips the login authenticator gate for that one Cognito sub; all of it is off unless APP_REVIEW_LOGIN_EMAIL and APP_REVIEW_LOGIN_SUB are both set, which are set nowhere; and for ClaimTitan claim refresh slice 2 (#2715 \"ClaimTitan refresh slice 2: field updates on linked claims\", merge 9fd4df4ab, 8 of 8 checks green on 72e2abb42), which merged to main while this plan was being written, and a rebuild ships all of main: claimtitan-sync.mjs sends the newer ClaimTitan details of linked claims through SQL 207's aws_claimtitan_claim_refresh_apply (applied in staging and production), off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true', which is set nowhere. Owner, 2026-12-22: option \"A\" for App Review, \"Yes\" to merging #2708, \"Yes\" to starting the staging deploy, then \"No you go first\" (go ahead without waiting for another workstream), and \"Yes\" to one staging deploy carrying both changes. Inspect 51094787085 on main 9fd4df4ab: BLOCKED with 4 problems, SOURCE_RECONCILIATION_REQUIRED unlisted_change auth-cognito.mjs 0223b4b1... -> b7fca757..., unlisted_change claimtitan-sync.mjs a17afd28... -> b861d8b3..., unlisted_change login-mfa.mjs a2bdeea9... -> 6df249b5..., unlisted_add app-review-login.mjs 70ed6e4a...; no DEPLOYMENT_COLLISION; every other source file among the 236 same, nothing removed, no dependency change (54 live, 54 candidate). Its smoke answered 200 on /health, /db-health and /db-readonly-validate. An earlier inspect, 51090902847 on main 8e8a6d012 (before #2715), read the same live package and the same three review sign-in differences only. The live bytes: auth-cognito.mjs 0223b4b1... are the ones the tenth staging section (history[9], inspect 45623998343, pen test PT-47865) accepted, which no later section changed; claimtitan-sync.mjs a17afd28... are the ones the forty-fourth section (history[43], apply 50914577098) put live; login-mfa.mjs a2bdeea9... are the bytes main carried from #1657 until #2708, which the login MFA overlay ADD row accepted (aws/tests/fixtures/production-login-mfa-manifest-2026-11-06.json) and the staging login MFA overlay (run 42280564417, recorded in the staging configuration section applied by run 42283026717) put live; no rebuild section lists login-mfa.mjs, so every staging rebuild since read it as same. The live package is the forty-fifth apply's after-state: live_code_sha256 4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc= and RevisionId a776cd01-9b2b-4170-8763-283394a29cd2 are that apply's code_sha256_after and revision_id_after (run 51027987417), so not drift. The forty-fifth section moves to history[44] unchanged. Manifests aws/tests/fixtures/production-app-review-login-manifest-2026-12-22.json and aws/tests/fixtures/claimtitan-field-updates-job-manifest-2026-12-22.json; no SQL, IAM, secret, configuration, schedule or flag change. The apply needs approved_commit = the merged main of this plan, expected_live_code_sha256 4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc= and the phrase \"DEPLOY FULL API PACKAGE TO STAGING\", which the owner gave in exactly those words for this rebuild on 2026-12-22, before this plan merged, with \"Merge the plan PR when green\". The apply has not run yet. Planning only until applied. Not verified by this record. Production does not have these bytes."
+          },
+          "applied": {
+            "run_id": "51098858947",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51098858947",
+            "main_commit": "2bc398276dc9a73d1ebfe4ad079fa0ee7ee81164",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO STAGING",
+            "code_sha256_before": "4j1eDOEPsqgFam0BFYTRhKF4Qq7fzzE7HOZF/g7YBXc=",
+            "revision_id_before": "a776cd01-9b2b-4170-8763-283394a29cd2",
+            "code_sha256_after": "GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs=",
+            "revision_id_after": "9cd620e1-8314-4cd4-8e31-4fd7f1568ed9",
+            "candidate_zip_sha256": "185cd3732aea6f679e2f6a27f7c112b88297ce8b8280ce7805c96e74a6329ebb",
+            "applied_at": "2026-12-22T15:41:27.870Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "notes": "Forty-sixth staging rebuild (App Store review sign-in: auth-cognito.mjs changed 0223b4b1... -> b7fca757..., login-mfa.mjs changed a2bdeea9... -> 6df249b5..., app-review-login.mjs added 70ed6e4a... (#2708); ClaimTitan field updates: claimtitan-sync.mjs changed a17afd28... -> b861d8b3... (#2715); nothing removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO STAGING\" (2026-12-22; the owner gave it in exactly those words for this rebuild before the plan merged, then \"Merge the plan PR when green\" and \"Yes\" to one deploy carrying both changes) from main 2bc398276 (the merged plan #2716, 8 of 8 checks green on 3927d00f), with expected_live_code_sha256 4j1eDOEP... (inspect 51094787085). No separate inspect ran between the plan merge and the apply; the apply job's own inspect step is the re-inspect. Apply run 51098858947 (job 157788304816): every step success (24 of 24). The job's own inspect step read READY (3 changed, 1 added, 0 removed, 236 same; dependencies 54 live, 54 candidate, none added, removed or re-versioned; 0 unlisted problems; live CodeSha256 4j1eDOEP..., RevisionId a776cd01-9b2b-4170-8763-283394a29cd2, 6815 live members, candidate 185cd373..., 6816 candidate members) and took the lease of workstream github-staging-rebuild-51098858947 (acquired 2026-12-22T15:41:26.181Z). The receipt-gated writer consumed the receipt (MAC a266b64d5fe4829715ddd0a0bbd1b5a301abaa69ac41dfbd997a0423a206d795); its immediately_before fingerprint equals its before fingerprint; its update returned CodeSha256 GFzTcyrq... with RevisionId ce5e786b-84cd-44e8-8553-3fc009f60045 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read GFzTcyrq... with RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9, the one this record keeps. Role checksops-staging-ApiFunctionRole-7E7XRyLe3nyi, nodejs22.x, index.handler, 1024 MB and 29 s on both sides, with the same VpcConfig; variables_sha256 21d03c58b100e409d896f5713b89dd988aceb1b853fbbda00acf8e8e9692bd8e before and after, with the same 57 variable names (names and a hash only; no value was printed), so the configuration did not change in this apply. APP_REVIEW_LOGIN_EMAIL, APP_REVIEW_LOGIN_SUB and AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED are not among them, so both features stay off; AWS_CLAIMTITAN_REFRESH_ENABLED is. The writer reported ok true, errors [], reclaim_forbidden and restore_forbidden true; applied_at is its only timestamp. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 GFzTcyrq... (the base64 of the candidate ZIP's sha256 185cd373...), RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9, 6816 members. The run's public staging smoke answered 200 ok for /health, /db-health and /db-readonly-validate (readOnly true). After the run, one request from a session (not a workflow run) to POST /auth/app-review/verify with an example address answered 404 not_found, the switched-off answer. Every value from the run is copied from the run log by script. Not verified by this record: a review-account sign-in (the account and its two variables do not exist yet), an ordinary email-code or authenticator sign-in on these bytes, any ClaimTitan field update, and the staging SPA, which was not updated by this run. Production does not have these bytes."
+          }
         }
       ]
     },
@@ -3384,16 +3446,38 @@
       "function_name": "checksops-production-prep-api",
       "status": "applied",
       "members": {
-        "claimtitan-sync.mjs": {
-          "live_sha256": "1ccb29149d4182e7b10e099db125bbb0d9f39d002f3f5570ff2620364ed7df22",
-          "accepted_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83"
+        "auth-cognito.mjs": {
+          "live_sha256": "0223b4b1672c9ceeb2c50c4fb2c1a5952567e45da03f7ded95dcfdcb6c61e1ea",
+          "accepted_sha256": "b7fca75740ba810018e40030a4c6114e39055d3667feb29308138b5aa9a63eba"
         },
-        "claimtitan.mjs": {
-          "live_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17",
-          "accepted_sha256": "1ed88c91e2e0e50f5e6ce3c0edbd5bbcf2d161aea12b866c58f1ae1de1053450"
+        "auto-deposit.mjs": {
+          "live_sha256": "af66a2369c991915e6f19546bae3d3d5ce1bc32adceb42de58b458cbb4572220",
+          "accepted_sha256": "1bf5a666b9715a98e50bcbfd2e2be3101ce2d767a9522224c91e8a5ca5aeb455"
+        },
+        "claimtitan-sync.mjs": {
+          "live_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83",
+          "accepted_sha256": "b861d8b3d927c7e977b9493866234ecd8d6f34069e85f89195b6de922ed77c3d"
+        },
+        "login-mfa.mjs": {
+          "live_sha256": "a2bdeea9ba70d382f7e3a386aa35731d9a1dafd7badba0ccc1c2a65e11bce316",
+          "accepted_sha256": "6df249b54c337d45c2ad3c603d0be2dbf6b2ca9ce8480617c4c89bd74628df88"
+        },
+        "providers/parity/moov-capabilities.mjs": {
+          "live_sha256": "35467356e9e7c0109da6fabcb27219a2cf61fc58601d5db0ae5439fc2b072665",
+          "accepted_sha256": "6b04fec58cc5a612a66650474a6dcef18141094086d9ff96164a4485df411753"
+        },
+        "providers/production/checkalt-images.mjs": {
+          "live_sha256": "ccfd2577337100a90737826061e2e70e919b6aee5166180855840f431c69b4b9",
+          "accepted_sha256": "355adbab8413b260c4aa8cdaebb4e9cac7a298b002e41f0b91b8b08971aba98e"
+        },
+        "providers/production/checkalt-submit.mjs": {
+          "live_sha256": "4d6b6234b96564e91f5895d3c0bd6019a9f200795db8509d48496f174eecf37b",
+          "accepted_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c"
         }
       },
-      "added": {},
+      "added": {
+        "app-review-login.mjs": "70ed6e4acba98eb186985b3b0598982e101f5902ab5643ee4c60d3611dedd1b5"
+      },
       "removed": {},
       "dependencies": {
         "added": {},
@@ -3401,43 +3485,43 @@
         "changed": {}
       },
       "inspect": {
-        "run_id": "50936856346",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50936856346",
-        "main_commit": "69b4d84eb41616c7a90fa255ba824de07d76a3ca",
-        "live_code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
-        "live_revision_id": "0b0c3023-a48c-476e-98d4-a61031428298",
+        "run_id": "51115969431",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51115969431",
+        "main_commit": "b9d4e0f39117d68406e2d4fee4dac6038dc2d90b",
+        "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+        "live_revision_id": "7448ba3a-6929-43c1-803e-7e36600fc7db",
         "live_member_count": 6815,
-        "candidate_zip_sha256": "68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9",
-        "candidate_member_count": 6815,
-        "same": 237,
-        "changed": 2,
-        "added": 0,
+        "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
+        "candidate_member_count": 6816,
+        "same": 232,
+        "changed": 7,
+        "added": 1,
         "removed": 0,
         "dependency_counts": {
           "live": 54,
           "candidate": 54
         },
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098",
-        "notes": "Twenty-seventh production rebuild, for ClaimTitan claim refresh slice 1 (#2695: claimtitan-sync.mjs gains the claim refresh step behind AWS_CLAIMTITAN_REFRESH_ENABLED, default off; claimtitan.mjs only exports pickCtClaim), the forty-fourth staging rebuild since the twenty-sixth production section. SQL 205 (the refresh read functions) is applied in production (record #2693). Owner, 2026-12-22: \"Card looks right, start the production rebuild inspect\" after the staging refresh flag apply 50922214195 (record #2699), then \"Yes\" to opening this plan PR. Inspect run 50936856346 (job 157242830631, main 69b4d84eb, read-only, mutation false) read BLOCKED only with claimtitan-sync.mjs SOURCE_RECONCILIATION_REQUIRED (unlisted, 1ccb2914 -> a17afd28) and claimtitan.mjs DEPLOYMENT_COLLISION live_mismatch (the twenty-sixth section, history[25], expected live e2be6e80 and accepted 55b465fe, which is what is live); 237 same, 2 changed, 0 added, 0 removed, dependencies 54/54; /health and /db-health answered 200. The candidate ZIP 68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9 is the one the forty-fourth staging apply 50914577098 uploaded and verified (the staging acceptance); main moved after it in plan, record and test files only. Live code VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI= with RevisionId 0b0c3023-a48c-476e-98d4-a61031428298 is not drift: the twenty-sixth apply 50710323132 left D9B/0eAp.../287631b9; the Check Alt overlay apply 50815385778 moved it to VLnpu9jg.../9fd28689; the production sync flag config apply 50856770238 moved the RevisionId to 0b0c3023 with the code unchanged (recorded in lambda-config-plan.json). The refresh step stays off in production after the apply: AWS_CLAIMTITAN_REFRESH_ENABLED is not set there and needs its own config plan and apply. Planning only: the apply needs the owner's words DEPLOY FULL API PACKAGE TO PRODUCTION for that run, with the inspect's live CodeSha256 and this staging acceptance. No configuration, SQL, IAM or schedule change."
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737",
+        "notes": "Twenty-eighth production rebuild, started for the auto-deposit front image fix (#2718). A rebuild ships all of main, so it also carries what staging already runs and production does not. Four changes: (1) #2718, staging section forty-seven: auto-deposit.mjs af66a236... -> 1bf5a666..., providers/production/checkalt-images.mjs ccfd2577... -> 355adbab..., providers/production/checkalt-submit.mjs 4d6b6234... -> 6e394c54...: the scheduled deposit job builds a missing bank-ready front copy from the check's own front photo and logs a reason code when a submit fails; the Deposit button's path is unchanged; the job is already on in production, so this takes effect with the apply. (2) #2688, staging section forty-five: providers/parity/moov-capabilities.mjs 35467356... -> 6b04fec5...: only collect-funds.ach and send-funds.ach count; it has no switch, so it takes effect with the apply (its PR read all 20 Moov accounts on 2026-12-21: none relies on a legacy family ID). (3) #2708, staging section forty-six: auth-cognito.mjs 0223b4b1... -> b7fca757..., login-mfa.mjs a2bdeea9... -> 6df249b5..., app-review-login.mjs added 70ed6e4a...: off unless APP_REVIEW_LOGIN_EMAIL and APP_REVIEW_LOGIN_SUB are both set; the production configuration plan sets neither. (4) #2715, staging section forty-six: claimtitan-sync.mjs a17afd28... -> b861d8b3...: field updates, off unless AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED is exactly 'true'; the production configuration plan does not set it. Owner, 2026-12-22: \"yes, merge 2721 when green and start the production comparison\". Inspect run 51115969431 (job 157848552483, main b9d4e0f39, read-only, mutation false) read BLOCKED with 8 problems: SOURCE_RECONCILIATION_REQUIRED for six unlisted changes and one unlisted add, and DEPLOYMENT_COLLISION live_mismatch for claimtitan-sync.mjs (the twenty-seventh section, history[26], expected live 1ccb2914 and accepted a17afd28, which is what is live); 232 same, 7 changed, 1 added, 0 removed, dependencies 54/54; /health and /db-health answered 200. The candidate ZIP 24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba is the one the forty-seventh staging apply 51108866737 uploaded and verified (the staging acceptance). Live code aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= is the twenty-seventh apply's (run 50942136088); RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db is the one the production refresh flag config apply 50954254859 left with the code unchanged, so not drift. Planning only: the apply needs the owner's words DEPLOY FULL API PACKAGE TO PRODUCTION for that run, with the inspect's live CodeSha256 and this staging acceptance. No configuration, SQL, IAM or schedule change. Not verified: a real scheduled deposit building its front copy (staging deposits go to the provider sandbox handler, so that path is covered by unit tests only), and that a real check photo fits the bank's size limit after conversion."
       },
       "applied": {
-        "run_id": "50942136088",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50942136088",
-        "main_commit": "92b02c4a06e59d5f4489cb45842ee2bd7568cd35",
+        "run_id": "51119110093",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51119110093",
+        "main_commit": "bf0f87508c9bd146eef95638b0b24898c77f2c88",
         "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
-        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098",
-        "code_sha256_before": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
-        "revision_id_before": "0b0c3023-a48c-476e-98d4-a61031428298",
-        "code_sha256_after": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
-        "revision_id_after": "655e08c6-2168-450b-87b8-80ecfdf30097",
-        "candidate_zip_sha256": "68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9",
-        "applied_at": "2026-12-22T01:11:49.551Z",
+        "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51108866737",
+        "code_sha256_before": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+        "revision_id_before": "7448ba3a-6929-43c1-803e-7e36600fc7db",
+        "code_sha256_after": "JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=",
+        "revision_id_after": "791778be-06b7-4248-8bae-8a4ea443b9cf",
+        "candidate_zip_sha256": "24a44f7fc325d1f6973399bf6ec8c45e5d2c191c0bcd2f0bf78729d3c07ea0ba",
+        "applied_at": "2026-12-22T17:10:38.722Z",
         "state": "VERIFIED",
         "smoke": [
           "/health",
           "/db-health"
         ],
-        "notes": "Twenty-seventh production rebuild (ClaimTitan claim refresh slice 1: claimtitan-sync.mjs 1ccb2914... -> a17afd28..., claimtitan.mjs 55b465fe... -> 1ed88c91...; nothing added or removed, no dependency change; #2695), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO PRODUCTION\" as the run's input (the owner typed the phrase in exactly those words for this rebuild on 2026-12-22, after \"Yes\" to merging #2700 when green) from main 92b02c4a0 (the merged plan #2700, 8 of 8 checks green on 23ce43054), with expected_live_code_sha256 VLnpu9jg... (inspect 50936856346) and staging acceptance run 50914577098. Before dispatching, a separate read-only GetFunctionConfiguration read CodeSha256 VLnpu9jg..., RevisionId 0b0c3023-a48c-476e-98d4-a61031428298, LastUpdateStatus Successful: the values the inspect recorded. Apply run 50942136088 (job 157260617486): every step success (24 of 24). The job's own inspect step read READY (2 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate; 6815 live and 6815 candidate members, candidate 68a6808f...) and took the lease of workstream github-production-rebuild-50942136088 (acquired 2026-12-22T01:11:47.421Z). The receipt-gated writer consumed the receipt (MAC b14dd356c45a5b27530ff04edacb6c23d3e416dd1c7ed8c7df122fa594aefae1); its immediately_before fingerprint read VLnpu9jg... (RevisionId 0b0c3023-a48c-476e-98d4-a61031428298); its update returned RevisionId 5dcf4e62-a767-4eac-9c7f-c085b97f2d97 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read aKaAj162... with RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097, the one this record keeps. Role checksops-production-api-execution, 1024 MB and 45 s; variables_sha256 b9453cfaaf998cd087864d6d0a36a4ae62aa7e41cc2a7956813ca615cbff8cf4 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply: AWS_CLAIMTITAN_REFRESH_ENABLED is not among the names, so the refresh step stays off in production. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 aKaAj162... (the base64 of the candidate ZIP's sha256 68a6808f...). Production now runs the package the staging acceptance apply 50914577098 uploaded and verified. The run's public production smoke answered 200 ok for /health and /db-health. A separate read-only GetFunctionConfiguration at 01:12 UTC read the same CodeSha256 and RevisionId 655e08c6, LastUpdateStatus Successful, 62 variables, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent; the function's Errors metric read 0 from 01:11 to 01:12 UTC. No SQL, IAM, schedule, secret or configuration change went with this rebuild; SQL 205 was already applied in production (record #2693). The overlay member claimtitan.mjs (REPLACE) is now live with its accepted bytes, so its overlay row's live value is stale (ops/production-lambda-rebuild.md step 5) and needs a plan reconcile PR, which this record does not make. Not verified by this record: /db-readonly-validate was not called in production by this run (staging answered 200 for it on the same ZIP in run 50914577098); no claim refresh has run in production, because the flag is off."
+        "notes": "Twenty-eighth production rebuild (auto-deposit front image #2718, granular Moov capability IDs #2688, App Store review sign-in #2708, ClaimTitan field updates #2715: 7 changed, app-review-login.mjs added, nothing removed, no dependency change), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO PRODUCTION\" as the run's input. Owner, 2026-12-22: \"Merge 2722 when green, DEPLOY FULL API PACKAGE TO PRODUCTION\". Main bf0f87508 is the merged plan #2722, 8 of 8 checks green on 06547ee37; expected_live_code_sha256 aKaAj162... (inspect 51115969431), staging acceptance run 51108866737. Apply run 51119110093 (job 157859704864): every step success (24 of 24). The job's own inspect step read READY (7 changed, 1 added, 0 removed, 232 same; 6815 live and 6816 candidate members; candidate 24a44f7f...) and took the lease of workstream github-production-rebuild-51119110093 (acquired 2026-12-22T17:10:36.992Z). The receipt-gated writer consumed the receipt (MAC dabe72ef35c2056d7503498210d04453791784b9d5e10ae6e676bdc679e46b3a); its immediately_before fingerprint read aKaAj162... with RevisionId 7448ba3a-6929-43c1-803e-7e36600fc7db; its update returned RevisionId 2ea352cc-d032-49ea-8390-310c4da4075a while LastUpdateStatus was InProgress, and its after fingerprint read JKRPf8Ml... with RevisionId 791778be-06b7-4248-8bae-8a4ea443b9cf, the one this record keeps. Role checksops-production-api-execution, 1024 MB and 45 s, 63 variables, variables_sha256 2425c42c4fa06f8384a05fafe1d45c784258ca825c7ad7e39e2477a11201d55f before and after (names and a hash only; no value was printed): the configuration did not change. APP_REVIEW_LOGIN_EMAIL, APP_REVIEW_LOGIN_SUB and AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED are not among the names, so the review sign-in and the field updates stay off in production; AWS_AUTO_DEPOSIT_ENABLED is among them. The verify step re-read the live package as the candidate: VERIFIED. Production now runs the package the staging acceptance apply 51108866737 uploaded and verified. The run's public production smoke answered 200 ok for /health and /db-health. A separate read-only GetFunctionConfiguration at 17:12 UTC read the same CodeSha256 and RevisionId, LastUpdateStatus Successful. No SQL, IAM, schedule, secret or configuration change went with this rebuild. Overlay rows of members this rebuild changed now have a stale live value (ops/production-lambda-rebuild.md step 5) and need a plan reconcile PR, which this record does not make. Not verified by this record: a real scheduled deposit building its front copy, and that a real check photo fits the bank's size limit after conversion (no scheduled run had happened after the apply when this was written); a Moov capability read on the new code."
       },
       "history": [
         {
@@ -5287,6 +5371,65 @@
               "/db-health"
             ],
             "notes": "Twenty-sixth production rebuild (ClaimTitan check-update notes and the DB validator's SQL 204 trigger: claimtitan.mjs e2be6e80... -> 55b465fe..., db-readonly-validate.mjs 3d85465f... -> 0ee4d194..., index.mjs cae01f95... -> 842b8f85..., claimtitan-sync.mjs 1ccb2914... added; nothing removed, no dependency change; #2658, #2659, #2661), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO PRODUCTION\" as the run's input (workflow_dispatch by michaelcarletta-cmd; the owner typed the phrase in exactly those words for this rebuild on 2026-12-21, after \"Merge when green\" for #2666) from main 3cc8d67dd (the merged plan #2666, merged 2026-12-21T01:51:34Z, 8 of 8 checks green on d90ec9f3), with expected_live_code_sha256 R1blRjOe... (inspect 50703045307) and staging acceptance run 50686024143. No separate inspect ran between the plan merge and the apply (the apply run was created 2026-12-21T01:52:21Z); the apply job's own inspect step is the re-inspect. Apply run 50710323132 (job 156479140972): every step success (24 of 24). The job's own inspect step read READY (3 changed, 1 added, 0 removed, 235 same; dependencies 54 live, 54 candidate; live CodeSha256 R1blRjOe..., RevisionId 7d172b1f-f307-4a58-a231-b27c193d7d76, 6814 live members, candidate 0fd07fd1..., 6815 candidate members) and took the lease of workstream github-production-rebuild-50710323132 (acquired 2026-12-21T01:53:00.104Z). The receipt-gated writer consumed the receipt (MAC 658d1c0863782130d97a1a5911ca19d38ab83f6d0cd131cdb8d6fe43c792aec7); its immediately_before fingerprint read R1blRjOe... (RevisionId 7d172b1f-f307-4a58-a231-b27c193d7d76), the same as its before fingerprint; its update returned CodeSha256 D9B/0eAp... with RevisionId d7f31d34-a069-4b05-a642-a93cf5abc241 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read D9B/0eAp... with RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e, the one this record keeps. Role checksops-production-api-execution, 1024 MB and 45 s on both sides; variables_sha256 445963274732373c75908d23ebca49ffc3be7ecd15cd0d47646309d8443f49ae before and after, with the same 61 variable names (names and a hash only; no value was printed; the same 61 and the same hash as the twenty-fifth apply), so the configuration did not change in this apply: AWS_CLAIMTITAN_SYNC_ENABLED is not among them, so the claimtitan-sync job sends nothing. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 D9B/0eAp... (the base64 of the candidate ZIP's sha256 0fd07fd1...), RevisionId 287631b9-5f0f-46b5-bd66-7fe580bb825e, 6815 members. Production now runs the package the staging acceptance apply 50686024143 uploaded and verified (its code_sha256_after D9B/0eAp..., the forty-third staging section). The run's public production smoke answered 200 ok for /health and /db-health. Every value from the run is copied from the run log and checked by script. No SQL, IAM, schedule, secret or configuration change went with this rebuild; SQL 204 was already applied in production (record #2657). The overlay members claimtitan.mjs and db-readonly-validate.mjs (REPLACE) are now live with their accepted bytes, so their overlay rows' live values are stale (ops/production-lambda-rebuild.md step 5) and need a plan reconcile PR, which this record does not make. Not verified by this record: /db-readonly-validate was not called in production by this run (staging answered 200 for it on the same ZIP in run 50686024143); no ClaimTitan note or settings-card action on production has been observed since this apply; the function configuration was not read back separately after the apply (the verify step's read is the evidence)."
+          }
+        },
+        {
+          "status": "applied",
+          "members": {
+            "claimtitan-sync.mjs": {
+              "live_sha256": "1ccb29149d4182e7b10e099db125bbb0d9f39d002f3f5570ff2620364ed7df22",
+              "accepted_sha256": "a17afd28a067a67c367d929f34e64b3abe16e268c6e6fae9dc2b5bf093f5cd83"
+            },
+            "claimtitan.mjs": {
+              "live_sha256": "55b465fec1e52b1d30c6954b18c78fbc15ad8c2bc726b94ec5d711daccaaee17",
+              "accepted_sha256": "1ed88c91e2e0e50f5e6ce3c0edbd5bbcf2d161aea12b866c58f1ae1de1053450"
+            }
+          },
+          "added": {},
+          "removed": {},
+          "dependencies": {
+            "added": {},
+            "removed": {},
+            "changed": {}
+          },
+          "inspect": {
+            "run_id": "50936856346",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50936856346",
+            "main_commit": "69b4d84eb41616c7a90fa255ba824de07d76a3ca",
+            "live_code_sha256": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+            "live_revision_id": "0b0c3023-a48c-476e-98d4-a61031428298",
+            "live_member_count": 6815,
+            "candidate_zip_sha256": "68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9",
+            "candidate_member_count": 6815,
+            "same": 237,
+            "changed": 2,
+            "added": 0,
+            "removed": 0,
+            "dependency_counts": {
+              "live": 54,
+              "candidate": 54
+            },
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098",
+            "notes": "Twenty-seventh production rebuild, for ClaimTitan claim refresh slice 1 (#2695: claimtitan-sync.mjs gains the claim refresh step behind AWS_CLAIMTITAN_REFRESH_ENABLED, default off; claimtitan.mjs only exports pickCtClaim), the forty-fourth staging rebuild since the twenty-sixth production section. SQL 205 (the refresh read functions) is applied in production (record #2693). Owner, 2026-12-22: \"Card looks right, start the production rebuild inspect\" after the staging refresh flag apply 50922214195 (record #2699), then \"Yes\" to opening this plan PR. Inspect run 50936856346 (job 157242830631, main 69b4d84eb, read-only, mutation false) read BLOCKED only with claimtitan-sync.mjs SOURCE_RECONCILIATION_REQUIRED (unlisted, 1ccb2914 -> a17afd28) and claimtitan.mjs DEPLOYMENT_COLLISION live_mismatch (the twenty-sixth section, history[25], expected live e2be6e80 and accepted 55b465fe, which is what is live); 237 same, 2 changed, 0 added, 0 removed, dependencies 54/54; /health and /db-health answered 200. The candidate ZIP 68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9 is the one the forty-fourth staging apply 50914577098 uploaded and verified (the staging acceptance); main moved after it in plan, record and test files only. Live code VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI= with RevisionId 0b0c3023-a48c-476e-98d4-a61031428298 is not drift: the twenty-sixth apply 50710323132 left D9B/0eAp.../287631b9; the Check Alt overlay apply 50815385778 moved it to VLnpu9jg.../9fd28689; the production sync flag config apply 50856770238 moved the RevisionId to 0b0c3023 with the code unchanged (recorded in lambda-config-plan.json). The refresh step stays off in production after the apply: AWS_CLAIMTITAN_REFRESH_ENABLED is not set there and needs its own config plan and apply. Planning only: the apply needs the owner's words DEPLOY FULL API PACKAGE TO PRODUCTION for that run, with the inspect's live CodeSha256 and this staging acceptance. No configuration, SQL, IAM or schedule change."
+          },
+          "applied": {
+            "run_id": "50942136088",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50942136088",
+            "main_commit": "92b02c4a06e59d5f4489cb45842ee2bd7568cd35",
+            "approval_phrase": "DEPLOY FULL API PACKAGE TO PRODUCTION",
+            "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50914577098",
+            "code_sha256_before": "VLnpu9jgeSIiM0ZO9xHN05muwF0FTgHpnhVRpPuzdSI=",
+            "revision_id_before": "0b0c3023-a48c-476e-98d4-a61031428298",
+            "code_sha256_after": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+            "revision_id_after": "655e08c6-2168-450b-87b8-80ecfdf30097",
+            "candidate_zip_sha256": "68a6808f5eb6caf656856bc080914b6bfe487ef07b5c3df851b4f6f593ddcff9",
+            "applied_at": "2026-12-22T01:11:49.551Z",
+            "state": "VERIFIED",
+            "smoke": [
+              "/health",
+              "/db-health"
+            ],
+            "notes": "Twenty-seventh production rebuild (ClaimTitan claim refresh slice 1: claimtitan-sync.mjs 1ccb2914... -> a17afd28..., claimtitan.mjs 55b465fe... -> 1ed88c91...; nothing added or removed, no dependency change; #2695), applied with the approval phrase \"DEPLOY FULL API PACKAGE TO PRODUCTION\" as the run's input (the owner typed the phrase in exactly those words for this rebuild on 2026-12-22, after \"Yes\" to merging #2700 when green) from main 92b02c4a0 (the merged plan #2700, 8 of 8 checks green on 23ce43054), with expected_live_code_sha256 VLnpu9jg... (inspect 50936856346) and staging acceptance run 50914577098. Before dispatching, a separate read-only GetFunctionConfiguration read CodeSha256 VLnpu9jg..., RevisionId 0b0c3023-a48c-476e-98d4-a61031428298, LastUpdateStatus Successful: the values the inspect recorded. Apply run 50942136088 (job 157260617486): every step success (24 of 24). The job's own inspect step read READY (2 changed, 0 added, 0 removed, 237 same; dependencies 54 live, 54 candidate; 6815 live and 6815 candidate members, candidate 68a6808f...) and took the lease of workstream github-production-rebuild-50942136088 (acquired 2026-12-22T01:11:47.421Z). The receipt-gated writer consumed the receipt (MAC b14dd356c45a5b27530ff04edacb6c23d3e416dd1c7ed8c7df122fa594aefae1); its immediately_before fingerprint read VLnpu9jg... (RevisionId 0b0c3023-a48c-476e-98d4-a61031428298); its update returned RevisionId 5dcf4e62-a767-4eac-9c7f-c085b97f2d97 while LastUpdateStatus was InProgress (the in-progress revision), and its after fingerprint read aKaAj162... with RevisionId 655e08c6-2168-450b-87b8-80ecfdf30097, the one this record keeps. Role checksops-production-api-execution, 1024 MB and 45 s; variables_sha256 b9453cfaaf998cd087864d6d0a36a4ae62aa7e41cc2a7956813ca615cbff8cf4 before and after (names and a hash only; no value was printed), so the configuration did not change in this apply: AWS_CLAIMTITAN_REFRESH_ENABLED is not among the names, so the refresh step stays off in production. The verify step re-read the live package as the candidate: VERIFIED, CodeSha256 aKaAj162... (the base64 of the candidate ZIP's sha256 68a6808f...). Production now runs the package the staging acceptance apply 50914577098 uploaded and verified. The run's public production smoke answered 200 ok for /health and /db-health. A separate read-only GetFunctionConfiguration at 01:12 UTC read the same CodeSha256 and RevisionId 655e08c6, LastUpdateStatus Successful, 62 variables, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent; the function's Errors metric read 0 from 01:11 to 01:12 UTC. No SQL, IAM, schedule, secret or configuration change went with this rebuild; SQL 205 was already applied in production (record #2693). The overlay member claimtitan.mjs (REPLACE) is now live with its accepted bytes, so its overlay row's live value is stale (ops/production-lambda-rebuild.md step 5) and needs a plan reconcile PR, which this record does not make. Not verified by this record: /db-readonly-validate was not called in production by this run (staging answered 200 for it on the same ZIP in run 50914577098); no claim refresh has run in production, because the flag is off."
           }
         }
       ]

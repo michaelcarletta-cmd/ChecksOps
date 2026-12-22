@@ -8,14 +8,14 @@
       "set": {},
       "unset": {},
       "inspect": {
-        "run_id": "50917977478",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50917977478",
-        "main_commit": "e8bbe40b140271bb5b153e39de33e1f559a35255",
-        "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
-        "live_revision_id": "0cc1a316-9954-4161-a274-0a4944a67fe1",
-        "live_configuration_sha256": "a5bbb9f90e541e7badd6a6f7fa78265f12760034bbde4989245455f77694da08",
-        "live_variable_count": 56,
-        "notes": "Owner, 2026-12-21: \"Yes\" when asked whether to start the plan that turns ClaimTitan claim refresh on in staging. This plan is step 3 of the claim refresh design (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9): the flag. Why: runClaimTitanRefresh (aws/functions/api/claimtitan-sync.mjs) does nothing unless claimTitanRefreshEnabled() reads AWS_CLAIMTITAN_REFRESH_ENABLED as exactly true, and the key is absent on staging (read-only inspect 50917977478 on main e8bbe40b1 read PENDING_PLAN, 56 variables, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent; mutation false). What is already in place on staging: SQL 205 (the refresh read functions; staging pin #2687 and its apply); the live package aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= with RevisionId 0cc1a316-9954-4161-a274-0a4944a67fe1 from the forty-fourth staging rebuild (apply 50914577098, #2695, #2696, #2697) carries the refresh step; the sync flag AWS_CLAIMTITAN_SYNC_ENABLED is on (apply 50798361169, now history[13]) and the stack checksops-staging-claimtitan-sync-schedule (run 50721329799, rate(5 minutes)) invokes the job. What the flag does: on each scheduled run, after the notes step, for up to 10 active ClaimTitan connections, the job reads that connection's ClaimTitan token from Secrets Manager, lists ClaimTitan claims changed since the stored cursor (and, when asked or behind, the active claims), and links a ClaimTitan claim to the one ChecksOps claim in the same company with the same claim number through aws_claimtitan_link_record. It never creates a ChecksOps claim, never rewrites an existing link, and makes at most 20 ClaimTitan requests per connection per run, shared with notes. It writes no token anywhere. It is a Lambda-wide flag: it applies to every company on staging with an active ClaimTitan connection. It moves no money and changes no check. The inspect's public smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId. Production is not touched. Not verified by this plan: no claim refresh has run against ClaimTitan; the staging acceptance is the owner's check of the ClaimTitan card and the linked claims after the apply. The previous staging section (ClaimTitan sync flag, apply 50798361169) moved to history[13] verbatim."
+        "run_id": "51102363709",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51102363709",
+        "main_commit": "23cdd137119540af47961aa9c7d60bc93bf4b2f8",
+        "live_code_sha256": "GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs=",
+        "live_revision_id": "9cd620e1-8314-4cd4-8e31-4fd7f1568ed9",
+        "live_configuration_sha256": "8aeb442911ab71fc52718abf86c71ef9402749f34d164055c90ec97015b5d828",
+        "live_variable_count": 57,
+        "notes": "Owner, 2026-12-22: \"Start the staging config plan\", then, after the combined forty-sixth staging rebuild was recorded, \"Record PR merged, start the staging config plan\". This plan is the switch step for ClaimTitan claim refresh slice 2 (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9 step 6, field updates). Why: the field-update step of runClaimTitanRefresh (aws/functions/api/claimtitan-sync.mjs) does nothing unless claimTitanFieldUpdatesEnabled() reads AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED as exactly true, and the key is absent on staging (read-only inspect 51102363709 on main 23cdd1371 read PENDING_PLAN, 57 variables, AWS_CLAIMTITAN_SYNC_ENABLED and AWS_CLAIMTITAN_REFRESH_ENABLED present and AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED absent; mutation false). What is already in place on staging: SQL 207 (aws_claimtitan_claim_refresh_apply; staging apply, wave 98); the live package GFzTcyrqb2eeL2on98ESuIKXzouCgM54BcludKYynrs= with RevisionId 9cd620e1-8314-4cd4-8e31-4fd7f1568ed9 from the forty-sixth staging rebuild (apply 51098858947, #2716, #2717) carries claimtitan-sync.mjs b861d8b3 with the field-update step; that rebuild changed only the code (its variables hash read the same before and after), which is why the configuration hash moved on from the previous apply's configuration_sha256_after; the refresh flag AWS_CLAIMTITAN_REFRESH_ENABLED is on (apply 50922214195, now history[14]) and the stack checksops-staging-claimtitan-sync-schedule (run 50721329799, rate(5 minutes)) invokes the job. What the flag does: in each scheduled refresh, for each linked claim the change scan reads (not a stale link, not one linked in the same run; the catch-up only links), the job sends ClaimTitan's mapped fields to aws_claimtitan_claim_refresh_apply, which writes only when ClaimTitan's updated_at is later than the link's and keeps one claimtitan_claim_field_changes row per changed field. Fields: policyholder name and address, state code, insurer, loss date, loss type, loss description, and closed (true only). It never changes the claim number, claim amount, email, phone, mortgage company or status, and never clears a value: a value ClaimTitan leaves out or sends in a shape SQL 207 would refuse is left out. At most 100 claims per connection per run and no extra ClaimTitan request; it writes no token anywhere. It is a Lambda-wide flag: it applies to every company on staging with an active ClaimTitan connection. It moves no money and changes no check. The inspect's public smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId. Production is not touched. Not verified by this plan: no field update has run against ClaimTitan, and whether ClaimTitan's claim list rows carry the address, insurer and loss fields is not known (design Q2); the staging acceptance is the owner's check of a ClaimTitan claim changed after the apply and its ChecksOps claim. The previous staging section (ClaimTitan claim refresh flag, apply 50922214195) moved to history[14] verbatim."
       },
       "history": [
         {
@@ -610,30 +610,71 @@
               "unset": {}
             }
           }
+        },
+        {
+          "inspect": {
+            "run_id": "50917977478",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50917977478",
+            "main_commit": "e8bbe40b140271bb5b153e39de33e1f559a35255",
+            "live_code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+            "live_revision_id": "0cc1a316-9954-4161-a274-0a4944a67fe1",
+            "live_configuration_sha256": "a5bbb9f90e541e7badd6a6f7fa78265f12760034bbde4989245455f77694da08",
+            "live_variable_count": 56,
+            "notes": "Owner, 2026-12-21: \"Yes\" when asked whether to start the plan that turns ClaimTitan claim refresh on in staging. This plan is step 3 of the claim refresh design (docs/CLAIMTITAN_CLAIM_REFRESH_DESIGN.md §9): the flag. Why: runClaimTitanRefresh (aws/functions/api/claimtitan-sync.mjs) does nothing unless claimTitanRefreshEnabled() reads AWS_CLAIMTITAN_REFRESH_ENABLED as exactly true, and the key is absent on staging (read-only inspect 50917977478 on main e8bbe40b1 read PENDING_PLAN, 56 variables, AWS_CLAIMTITAN_SYNC_ENABLED present and AWS_CLAIMTITAN_REFRESH_ENABLED absent; mutation false). What is already in place on staging: SQL 205 (the refresh read functions; staging pin #2687 and its apply); the live package aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k= with RevisionId 0cc1a316-9954-4161-a274-0a4944a67fe1 from the forty-fourth staging rebuild (apply 50914577098, #2695, #2696, #2697) carries the refresh step; the sync flag AWS_CLAIMTITAN_SYNC_ENABLED is on (apply 50798361169, now history[13]) and the stack checksops-staging-claimtitan-sync-schedule (run 50721329799, rate(5 minutes)) invokes the job. What the flag does: on each scheduled run, after the notes step, for up to 10 active ClaimTitan connections, the job reads that connection's ClaimTitan token from Secrets Manager, lists ClaimTitan claims changed since the stored cursor (and, when asked or behind, the active claims), and links a ClaimTitan claim to the one ChecksOps claim in the same company with the same claim number through aws_claimtitan_link_record. It never creates a ChecksOps claim, never rewrites an existing link, and makes at most 20 ClaimTitan requests per connection per run, shared with notes. It writes no token anywhere. It is a Lambda-wide flag: it applies to every company on staging with an active ClaimTitan connection. It moves no money and changes no check. The inspect's public smoke answered 200 ok for /health, /db-health and /db-readonly-validate. Planning only until applied: apply needs the owner's words APPLY API CONFIGURATION TO STAGING for that run and a fresh inspect on the same RevisionId. Production is not touched. Not verified by this plan: no claim refresh has run against ClaimTitan; the staging acceptance is the owner's check of the ClaimTitan card and the linked claims after the apply. The previous staging section (ClaimTitan sync flag, apply 50798361169) moved to history[13] verbatim."
+          },
+          "applied": {
+            "run_id": "50922214195",
+            "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195",
+            "main_commit": "4558ea61da21ba3d9106a6663d69d7c1475ead98",
+            "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
+            "change_sha256": "00fe93b53d41ce2a2a6e19a04464e58612a033616d595cacee77a0781a32f655",
+            "revision_id_before": "0cc1a316-9954-4161-a274-0a4944a67fe1",
+            "revision_id_after": "c00dfd19-e526-4c5b-82da-1e575efde9d6",
+            "configuration_sha256_before": "a5bbb9f90e541e7badd6a6f7fa78265f12760034bbde4989245455f77694da08",
+            "configuration_sha256_after": "a9ff43bd723e6cf5d03027441be2fe8dc7f03a2811e35fdf4fef936a1e792e25",
+            "applied_at": "2026-12-21T23:11:15.540Z",
+            "smoke": [
+              "/health",
+              "/db-health",
+              "/db-readonly-validate"
+            ],
+            "code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+            "state": "VERIFIED",
+            "notes": "Owner, 2026-12-21: \"APPLY API CONFIGURATION TO STAGING\", after \"Yes\" to merging #2698 (#2698 merged as 4558ea6 with 8 of 8 checks green on 0a12873). A fresh read-only inspect on main 4558ea6 (run 50921950687, job 157192632743, mutation false) read READY with one change on RevisionId 0cc1a316-9954-4161-a274-0a4944a67fe1, configuration a5bbb9f9..., 56 variables, change sha256 00fe93b5...: the values the plan's inspect 50917977478 recorded; its smoke answered 200 on all three paths. Apply run 50922214195 (job 157193506391, all 23 steps success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-50922214195, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId 1ff103bb-e041-41e9-b22b-a1acc6367cd2, LastUpdateStatus InProgress, then settled); receipt mac 3e71d8fa61e885cd37c70ed24e5a4385caea2db1415ff743dd56331a90bd63ce consumed. Verify read VERIFIED: 57 variables, code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards (23:12 UTC) read the same RevisionId c00dfd19, LastUpdateStatus Successful, 57 variables, AWS_CLAIMTITAN_REFRESH_ENABLED \"true\", AWS_CLAIMTITAN_SYNC_ENABLED \"true\" and CHECKSOPS_ENV staging. The function's Errors metric read 0 from the apply to 23:12 UTC. It is a Lambda-wide flag: on each scheduled run the job links ClaimTitan claims to the one ChecksOps claim with the same claim number in the same company, for every company on staging with an active ClaimTitan connection; it never creates a ChecksOps claim and never rewrites a link. It moves no money. Not verified by this record: what each scheduled run answered (the job does not log its result) and whether any claim was linked by refresh; that is the staging acceptance, the owner's check of the ClaimTitan card's last-refresh line and the linked claims. Production is not touched. Rollback: a new plan section that unsets AWS_CLAIMTITAN_REFRESH_ENABLED (from \"true\"), through the same guarded path.",
+            "applied_change": {
+              "set": {
+                "AWS_CLAIMTITAN_REFRESH_ENABLED": {
+                  "from": null,
+                  "to": "true"
+                }
+              },
+              "unset": {}
+            }
+          }
         }
       ],
       "applied": {
-        "run_id": "50922214195",
-        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/50922214195",
-        "main_commit": "4558ea61da21ba3d9106a6663d69d7c1475ead98",
+        "run_id": "51113500210",
+        "run_url": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51113500210",
+        "main_commit": "6b74af48ab6f06c5ea8e4d86836e01f9f659cfcd",
         "approval_phrase": "APPLY API CONFIGURATION TO STAGING",
-        "change_sha256": "00fe93b53d41ce2a2a6e19a04464e58612a033616d595cacee77a0781a32f655",
-        "revision_id_before": "0cc1a316-9954-4161-a274-0a4944a67fe1",
-        "revision_id_after": "c00dfd19-e526-4c5b-82da-1e575efde9d6",
-        "configuration_sha256_before": "a5bbb9f90e541e7badd6a6f7fa78265f12760034bbde4989245455f77694da08",
-        "configuration_sha256_after": "a9ff43bd723e6cf5d03027441be2fe8dc7f03a2811e35fdf4fef936a1e792e25",
-        "applied_at": "2026-12-21T23:11:15.540Z",
+        "change_sha256": "05dc6ed4b661428ac7a0ecce5e5080fead4c789a57cd14c14948803a04dee431",
+        "revision_id_before": "01f02bbf-61a4-43d7-af97-4e73a0ae3dbe",
+        "revision_id_after": "1a867f14-e956-4da4-aabb-5aad19b28aa7",
+        "configuration_sha256_before": "082b3ec7a17034a577c83b595cd0dacdaec46cfafa6f9b9e160f397165a34155",
+        "configuration_sha256_after": "60763a5d9c1267e846b85a8d3e67a38f364d54b9aaa1ff5262066ef2c7f7d1d1",
+        "applied_at": "2026-12-22T16:45:39.551Z",
         "smoke": [
           "/health",
           "/db-health",
           "/db-readonly-validate"
         ],
-        "code_sha256": "aKaAj162yvZWhWvAgJFLa/5IfvB7XD34UbT29ZPdz/k=",
+        "code_sha256": "JKRPf8Ml0faXM5m/bsjEXl0sGRwLzS8L94cp08B+oLo=",
         "state": "VERIFIED",
-        "notes": "Owner, 2026-12-21: \"APPLY API CONFIGURATION TO STAGING\", after \"Yes\" to merging #2698 (#2698 merged as 4558ea6 with 8 of 8 checks green on 0a12873). A fresh read-only inspect on main 4558ea6 (run 50921950687, job 157192632743, mutation false) read READY with one change on RevisionId 0cc1a316-9954-4161-a274-0a4944a67fe1, configuration a5bbb9f9..., 56 variables, change sha256 00fe93b5...: the values the plan's inspect 50917977478 recorded; its smoke answered 200 on all three paths. Apply run 50922214195 (job 157193506391, all 23 steps success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-50922214195, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId 1ff103bb-e041-41e9-b22b-a1acc6367cd2, LastUpdateStatus InProgress, then settled); receipt mac 3e71d8fa61e885cd37c70ed24e5a4385caea2db1415ff743dd56331a90bd63ce consumed. Verify read VERIFIED: 57 variables, code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards (23:12 UTC) read the same RevisionId c00dfd19, LastUpdateStatus Successful, 57 variables, AWS_CLAIMTITAN_REFRESH_ENABLED \"true\", AWS_CLAIMTITAN_SYNC_ENABLED \"true\" and CHECKSOPS_ENV staging. The function's Errors metric read 0 from the apply to 23:12 UTC. It is a Lambda-wide flag: on each scheduled run the job links ClaimTitan claims to the one ChecksOps claim with the same claim number in the same company, for every company on staging with an active ClaimTitan connection; it never creates a ChecksOps claim and never rewrites a link. It moves no money. Not verified by this record: what each scheduled run answered (the job does not log its result) and whether any claim was linked by refresh; that is the staging acceptance, the owner's check of the ClaimTitan card's last-refresh line and the linked claims. Production is not touched. Rollback: a new plan section that unsets AWS_CLAIMTITAN_REFRESH_ENABLED (from \"true\"), through the same guarded path.",
+        "notes": "Owner, 2026-12-22: \"APPLY API CONFIGURATION TO STAGING\", after \"Merge 2719 when green\" (#2719 merged as 6b74af48 with 8 of 8 checks green on ffd38cca, after main was merged in twice for #2718 and #2720). Between the plan's inspect 51102363709 and the apply, another workstream's forty-seventh staging rebuild (auto-deposit front image, plan #2720, apply run 51108866737 at 16:24 UTC; it changed only auto-deposit.mjs, providers/production/checkalt-images.mjs and providers/production/checkalt-submit.mjs, so claimtitan-sync.mjs b861d8b3 stayed live) moved the code to JKRPf8Ml... on RevisionId 01f02bbf-61a4-43d7-af97-4e73a0ae3dbe; the variables were not touched (57 variables, the field updates key absent). A fresh read-only inspect on main 6b74af48 (run 51112578364, job 157836566043, mutation false) read READY with one change on RevisionId 01f02bbf-61a4-43d7-af97-4e73a0ae3dbe, configuration 082b3ec7..., 57 variables, change sha256 05dc6ed4...; its smoke answered 200 on all three paths. The apply's expected_live_revision_id was that inspect's RevisionId, not the plan's (9cd620e1), which is why revision_id_before and configuration_sha256_before are not the plan inspect's. Apply run 51113500210 (job 157839897077, all 23 steps success) preflight read READY on the same RevisionId and configuration, the same change sha256, took the lease of workstream github-staging-config-51113500210, and the receipt-gated writer sent one UpdateFunctionConfiguration (intermediate RevisionId cb496de6-3774-443d-8cf5-a3848615a61a, then settled); receipt mac cc547c94b40ccb25b2881a6c7663865d988fd1f14a51020000d5238278d35097 consumed. Verify read VERIFIED: 58 variables, code unchanged; /health, /db-health and /db-readonly-validate answered 200 ok. A separate read-only GetFunctionConfiguration afterwards (16:50 UTC) read the same RevisionId 1a867f14, LastUpdateStatus Successful, 58 variables, AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED \"true\", AWS_CLAIMTITAN_REFRESH_ENABLED \"true\", AWS_CLAIMTITAN_SYNC_ENABLED \"true\" and CHECKSOPS_ENV staging. The function's Errors metric read 0 from 16:45 to 16:50 UTC (10 invocations). It is a Lambda-wide flag: on each scheduled refresh, each linked claim the change scan reads gets ClaimTitan's mapped fields through aws_claimtitan_claim_refresh_apply (SQL 207), written only when ClaimTitan's updated_at is newer, for every company on staging with an active ClaimTitan connection; it never changes the claim number, claim amount, email, phone, mortgage company or status, and never clears a value. It moves no money. Not verified by this record: what each scheduled run answered (the job does not log its result; the staging log group held no ClaimTitan run summary from 16:30 to 16:50 UTC), whether any claim field was updated, and whether ClaimTitan's claim list rows carry the address, insurer and loss fields (design Q2); that is the staging acceptance, the owner's check of a ClaimTitan claim changed after the apply and its ChecksOps claim. Production is not touched. Rollback: a new plan section that unsets AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED (from \"true\"), through the same guarded path.",
         "applied_change": {
           "set": {
-            "AWS_CLAIMTITAN_REFRESH_ENABLED": {
+            "AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED": {
               "from": null,
               "to": "true"
             }
