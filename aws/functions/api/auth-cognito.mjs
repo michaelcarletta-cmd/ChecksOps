@@ -1,5 +1,11 @@
 import { WEBAUTHN_AUTH_ROUTES, WEBAUTHN_STAGING } from './auth-webauthn.mjs';
 import { MFA_AUTH_ROUTES } from './auth-mfa.mjs';
+import {
+  APP_REVIEW_VERIFY_ROUTE,
+  appReviewStartResult,
+  handleAppReviewVerify,
+  isAppReviewEmail,
+} from './app-review-login.mjs';
 
 const POOL_ID = () => process.env.COGNITO_USER_POOL_ID;
 const CLIENT_ID = () => process.env.COGNITO_CLIENT_ID;
@@ -64,6 +70,8 @@ export const handleAuthPasswordlessStart = async (event) => {
   const body = parseBody(event);
   const email = emailOf(body.email || body.username);
   if (!email) return { ok: false, statusCode: 400, error: 'missing_email' };
+  // App Store review account (app-review-login.mjs): off unless configured; sends no email.
+  if (isAppReviewEmail(email)) return appReviewStartResult(email);
   try {
     const result = await cognitoJson('InitiateAuth', {
       AuthFlow: 'USER_AUTH',
@@ -285,6 +293,13 @@ export const handleAuthLogout = async (event) => {
   return { ok: true, statusCode: 200, signedOut: true };
 };
 
+/** App Store review sign-in for one configured account only (app-review-login.mjs). */
+export const handleAuthAppReviewVerify = async (event) => handleAppReviewVerify(parseBody(event), {
+  cognitoJson,
+  clientId: CLIENT_ID(),
+  authenticationOf,
+});
+
 export const AUTH_ROUTES = {
   '/auth/passwordless/start': handleAuthPasswordlessStart,
   '/auth/passwordless/verify': handleAuthPasswordlessVerify,
@@ -296,6 +311,7 @@ export const AUTH_ROUTES = {
   '/auth/forgot': handleAuthForgot,
   '/auth/confirm-forgot': handleAuthConfirmForgot,
   '/auth/logout': handleAuthLogout,
+  [APP_REVIEW_VERIFY_ROUTE]: handleAuthAppReviewVerify,
   ...WEBAUTHN_AUTH_ROUTES,
   ...MFA_AUTH_ROUTES,
 };

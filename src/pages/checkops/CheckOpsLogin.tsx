@@ -33,6 +33,8 @@ export default function CheckOpsLogin() {
   const [loading, setLoading] = useState(false);
   const [linkSent, setLinkSent] = useState(Boolean(pendingAws));
   const [awsSession, setAwsSession] = useState(pendingAws?.session || "");
+  // App Store review demo account: no email is sent and its demo code may contain letters.
+  const [appReview, setAppReview] = useState(pendingAws?.appReview === true);
   const [code, setCode] = useState("");
   // Production: Supabase SimpleWebAuthn. AWS staging: Cognito WebAuthn only on https://staging.checksops.com.
   const supportsPasskeys = awsStaging
@@ -116,6 +118,7 @@ export default function CheckOpsLogin() {
         const pending = await startAwsEmailOtp(email);
         setEmail(pending.email);
         setAwsSession(pending.session);
+        setAppReview(pending.appReview === true);
         setLinkSent(true);
       } else {
         await sendMagicLink(email, `${window.location.origin}/login`);
@@ -132,6 +135,7 @@ export default function CheckOpsLogin() {
     try {
       await verifyAwsEmailOtp(email, awsSession, code, {
         authClient: supabase as any,
+        appReview,
       });
       window.location.assign("/login");
     } catch (err: any) {
@@ -153,17 +157,17 @@ export default function CheckOpsLogin() {
               <Alert>
                 <CheckCircle2 className="h-4 w-4" />
                 <AlertDescription className="text-sm">
-                  {awsStaging ? <>Check <span className="font-medium">{email}</span> for your one-time verification code.</> : <>Check <span className="font-medium">{email}</span> for your one-time sign-in link. It expires shortly.</>}
+                  {awsStaging ? (appReview ? <>Enter the sign-in code for <span className="font-medium">{email}</span>.</> : <>Check <span className="font-medium">{email}</span> for your one-time verification code.</>) : <>Check <span className="font-medium">{email}</span> for your one-time sign-in link. It expires shortly.</>}
                 </AlertDescription>
               </Alert>
               {awsStaging && (
                 <form onSubmit={handleAwsVerify} className="space-y-3">
                   <div className="space-y-2">
-                    <Label htmlFor="email-code">Email verification code</Label>
-                    <Input id="email-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+                    <Label htmlFor="email-code">{appReview ? "Sign-in code" : "Email verification code"}</Label>
+                    <Input id="email-code" inputMode={appReview ? "text" : "numeric"} autoComplete={appReview ? "off" : "one-time-code"} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
                   </div>
                   <Button type="submit" className="w-full" disabled={loading || !code.trim()}>{loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Verify and sign in</Button>
-                  <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={() => { setLinkSent(false); setAwsSession(""); setCode(""); }}>Request a new code</Button>
+                  <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={() => { setLinkSent(false); setAwsSession(""); setAppReview(false); setCode(""); }}>Request a new code</Button>
                 </form>
               )}
             </>

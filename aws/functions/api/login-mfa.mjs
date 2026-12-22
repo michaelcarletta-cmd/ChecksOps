@@ -16,6 +16,7 @@
  * Version 1 also asks passkey sign-ins for the code.
  */
 import { flagTrue } from './ops-readiness.mjs';
+import { isAppReviewIdentity } from './app-review-login.mjs';
 
 export const LOGIN_MFA_ACTION = 'login.mfa';
 export const LOGIN_MFA_FLAG = 'AWS_LOGIN_MFA_REQUIRED';
@@ -97,7 +98,9 @@ const resolveLoginSession = async (claims) => {
  * required is false when the flag is off.
  */
 export const loginMfaState = async ({ client, mapping, claims }, deps = {}) => {
-  const required = (deps.required ?? loginMfaRequired)();
+  // The App Store review account (app-review-login.mjs) is not asked for the authenticator code.
+  const reviewAccount = (deps.isAppReviewIdentity || isAppReviewIdentity)(claims);
+  const required = reviewAccount ? false : (deps.required ?? loginMfaRequired)();
   const loginSession = await (deps.resolveLoginSession || resolveLoginSession)(claims);
   const userId = mapping?.application_user_id || null;
   if (!userId || !loginSession) return { required, satisfied: false, loginSession: null };
@@ -117,6 +120,7 @@ export const enforceLoginMfa = async ({ event, client, mapping, claims, spoof },
   if (!(deps.required ?? loginMfaRequired)()) return null;
   const path = loginMfaRequestPath(event);
   if (LOGIN_MFA_EXEMPT_PATHS.has(path)) return null;
+  if ((deps.isAppReviewIdentity || isAppReviewIdentity)(claims)) return null;
   const state = await loginMfaState({ client, mapping, claims }, { ...deps, required: () => true });
   if (state.satisfied) return null;
   return {
