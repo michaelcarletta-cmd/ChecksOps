@@ -1,6 +1,7 @@
 /**
  * Partner webhook sender: delivers the events SQL 187 queues in public.partner_api_events to each
- * connection's webhook address.
+ * connection's webhook address, and the alerts SQL 209 queues in public.partner_api_hook_deliveries to
+ * the addresses partners turned on themselves (POST /partner/v1/hooks).
  *
  * Runs as the scheduled job 'partner-webhook-send' (EventBridge Scheduler invoking the API Lambda
  * directly, isPartnerWebhookSendInvocation below, routed by index.mjs), once a minute:
@@ -9,7 +10,13 @@
  *   2. one signed HTTPS POST per event;
  *   3. aws_partner_api_event_finish(id, delivered, status, error) per event. An undelivered event is
  *      retried by SQL 187's schedule (1, 5, 30 minutes, 2, 6, 12, 24 hours: 8 attempts, then failed).
- * Both functions are SECURITY DEFINER with EXECUTE for checksops only, so the job needs no actor.
+ * Then the same for alerts, a batch of one queue after a batch of the other so neither holds up the other:
+ * aws_partner_api_hook_deliveries_claim(limit) and aws_partner_api_hook_delivery_finish(id, ...), on the
+ * same retry schedule. An address that answers 410 is removed there (Zapier: the automation was turned
+ * off). Where SQL 209 is not applied there is no alert queue and the run is as it was. An error in the
+ * alert queue ends only that queue's turn: events are still sent, and the run answers
+ * partner_hook_send_failed.
+ * All these functions are SECURITY DEFINER with EXECUTE for checksops only, so the job needs no actor.
  * Each call commits on its own: an event claimed and then not finished (a crash) is claimed again
  * after 5 minutes. The run claims a small batch at a time and stops claiming at its deadline, so no
  * event is claimed (and an attempt spent) without being sent.
@@ -56,6 +63,11 @@ export const PARTNER_WEBHOOK_SECRET_IDS = Object.freeze({
 export const PARTNER_WEBHOOK_CLAIM_SQL =
   'SELECT event_id, sequence, connection_id, event_type, payload, created_at, webhook_url, webhook_secret_version, attempt FROM public.aws_partner_api_events_claim($1)';
 export const PARTNER_WEBHOOK_FINISH_SQL = 'SELECT public.aws_partner_api_event_finish($1::uuid, $2::boolean, $3::integer, $4::text) AS status';
+export const PARTNER_HOOKS_INSTALLED_SQL =
+  "SELECT to_regprocedure('public.aws_partner_api_hook_deliveries_claim(integer)') IS NOT NULL AS installed";
+export const PARTNER_HOOK_CLAIM_SQL =
+  'SELECT delivery_id, event_id, sequence, connection_id, event_type, payload, created_at, webhook_url, webhook_secret_version, attempt FROM public.aws_partner_api_hook_deliveries_claim($1)';
+export const PARTNER_HOOK_FINISH_SQL = 'SELECT public.aws_partner_api_hook_delivery_finish($1::uuid, $2::boolean, $3::integer, $4::text) AS status';
 
 /**
  * EventBridge Scheduler invoking the Lambda directly for this job (IAM-authorized
@@ -245,7 +257,7 @@ export async function deliverPartnerWebhook(row, { signingKey, deps = {}, nowMs 
   return { delivered: false, statusCode: status, error: `http_${status ?? 'unknown'}` };
 }
 
-const UNTOUCHED = Object.freeze({ claimed: 0, delivered: 0, retry: 0, failed: 0, queueTouched: false });
+const UNTOUCHED = Object.freeze({ claimed: 0, delivered: 0, retry: 0, failed: 0, hooksClaimed: 0, queueTouched: false });
 
 const clamp = (value, fallback, max) => {
   const n = Number.parseInt(value, 10);
@@ -263,17 +275,19 @@ export async function runPartnerWebhookSend({
   const size = clamp(batch, PARTNER_WEBHOOK_BATCH, 25);
   const summary = {
     ok: true, statusCode: 200, job: PARTNER_WEBHOOK_SEND_JOB,
-    claimed: 0, delivered: 0, retry: 0, failed: 0, outcomes: {}, stopped: null, queueTouched: false,
+    claimed: 0, delivered: 0, retry: 0, failed: 0, hooksClaimed: 0, outcomes: {}, stopped: null, queueTouched: false,
   };
   const count = (code) => {
     const key = String(code || 'unknown').slice(0, 60);
     summary.outcomes[key] = (summary.outcomes[key] || 0) + 1;
   };
-  while (summary.claimed < max) {
-    if (now() - started > deadlineMs) { summary.stopped = 'deadline'; break; }
-    const rows = (await client.query(PARTNER_WEBHOOK_CLAIM_SQL, [Math.min(size, max - summary.claimed)])).rows;
-    if (!rows.length) break;
+  /** Claims, sends and finishes one batch of one queue. Resolves whether the queue may hold more. */
+  const sendBatch = async ({ claimSql, finishSql, id, hooks }) => {
+    const asked = Math.min(size, max - summary.claimed);
+    const rows = (await client.query(claimSql, [asked])).rows;
+    if (!rows.length) return false;
     summary.claimed += rows.length;
+    if (hooks) summary.hooksClaimed += rows.length;
     summary.queueTouched = true;
     const outcomes = await Promise.all(rows.map(async (row) => {
       try {
@@ -284,13 +298,35 @@ export async function runPartnerWebhookSend({
     }));
     for (let i = 0; i < rows.length; i += 1) {
       const outcome = outcomes[i];
-      const status = (await client.query(PARTNER_WEBHOOK_FINISH_SQL, [rows[i].event_id, outcome.delivered, outcome.statusCode, outcome.error])).rows[0]?.status;
+      const status = (await client.query(finishSql, [rows[i][id], outcome.delivered, outcome.statusCode, outcome.error])).rows[0]?.status;
       if (outcome.delivered) summary.delivered += 1;
       else if (status === 'failed') summary.failed += 1;
       else summary.retry += 1;
       count(outcome.delivered ? 'delivered' : outcome.error);
     }
-    if (rows.length < size) break;
+    return rows.length >= asked;
+  };
+  const mayClaim = () => {
+    if (summary.claimed >= max || summary.stopped) return false;
+    if (now() - started > deadlineMs) { summary.stopped = 'deadline'; return false; }
+    return true;
+  };
+
+  let events = true;
+  let hooks = true;
+  let hooksInstalled = null;
+  while ((events || hooks) && mayClaim()) {
+    if (events) events = await sendBatch({ claimSql: PARTNER_WEBHOOK_CLAIM_SQL, finishSql: PARTNER_WEBHOOK_FINISH_SQL, id: 'event_id' });
+    if (!hooks) continue;
+    try {
+      hooksInstalled ??= (await client.query(PARTNER_HOOKS_INSTALLED_SQL)).rows[0]?.installed === true;
+      if (!hooksInstalled) hooks = false;
+      else if (mayClaim()) hooks = await sendBatch({ claimSql: PARTNER_HOOK_CLAIM_SQL, finishSql: PARTNER_HOOK_FINISH_SQL, id: 'delivery_id', hooks: true });
+    } catch (error) {
+      // Not the events' problem: they are still sent. An alert claimed and not finished is claimed again after 5 minutes.
+      hooks = false;
+      Object.assign(summary, { ok: false, statusCode: 503, error: 'partner_hook_send_failed', message: sanitizePublicError(error) });
+    }
   }
   return summary;
 }

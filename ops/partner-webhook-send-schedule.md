@@ -8,6 +8,11 @@ to its connection's webhook address; an event whose connection has no address is
 An undelivered event is retried on SQL 187's schedule (8 attempts, then `failed`), and an
 event claimed and not finished (a crash) is claimed again after 5 minutes.
 
+Since 2026-12-23 (code only, not deployed) the same job also sends the alerts partners turned on themselves
+(`POST /partner/v1/hooks`, SQL 209): the due rows of `public.partner_api_hook_deliveries`, a batch
+after each batch of events, on the same retry schedule. An address that answers 410 is removed.
+Where SQL 209 is not applied it finds no alert queue and runs as before. The schedule does not change.
+
 Definition: `aws/staging/partner-webhook-send-schedule.yaml` (stack
 `checksops-staging-partner-webhook-send-schedule`: one IAM role,
 `checksops-staging-partner-webhook-send-schedule`, that may only call `lambda:InvokeFunction`

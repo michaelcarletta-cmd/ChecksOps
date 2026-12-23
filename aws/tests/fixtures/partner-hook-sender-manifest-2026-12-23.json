@@ -1,0 +1,15 @@
+{
+  "workstream_id": "partner-hook-sender",
+  "authorization": "Pending owner review (2026-12-23). Planning only: nothing is live or verified. Each rebuild needs its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "Alert sender for the partner API (owner 2026-12-22: \"Yes\" to building the alert sender and opening a draft pull request). partner-webhook-sender.mjs (bdd4f3a9 -> 9c517540) also sends the alerts SQL 209 queues for the addresses partners turned on themselves (POST /partner/v1/hooks): aws_partner_api_hook_deliveries_claim and aws_partner_api_hook_delivery_finish, a batch after each batch of events, in the same run, under the same limit, deadline, signature and public-address rule. No hold on SQL 209, which production does not have: the sender looks for its function first and without it runs as before. An error in the alert queue does not stop the events. The live bytes are those the sixteenth staging and fifteenth production rebuilds added. The module's imports are unchanged. Not a production overlay member: a full-package rebuild carries it, and its plan section must list these bytes. No IAM, secret, schedule, Lambda configuration, migration or release-lock change. Not accepted on staging yet. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "partner-webhook-sender.mjs": {
+      "live_sha256": "bdd4f3a9bcd84c590ecd37789a51d6a1015deef7944b9529938806badf585770",
+      "accepted_sha256": "9c5175400b77c919ccb3fc17e7f55528472b0f94df5978c0506529d163b605a4",
+      "operation": "replace",
+      "previous_manifest": null
+    }
+  }
+}
