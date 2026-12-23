@@ -15,6 +15,7 @@ import { MAX_UPLOAD_BYTES } from '../functions/api/storage-paths.mjs';
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const doc = read('docs/PARTNER_API.md');
 const source = read('aws/functions/api/partner-api.mjs');
+const sql209 = read('aws/workflows/sql/209_partner_company_hooks.sql');
 const sql = read('aws/workflows/sql/187_partner_api_connections.sql');
 
 test('every documented route is served, with the documented method', () => {
@@ -26,6 +27,8 @@ test('every documented route is served, with the documented method', () => {
     ['GET', '/partner/v1/checks', 'list_checks'],
     ['GET', '/partner/v1/events', 'list_events'],
     ['GET', '/partner/v1/me', 'get_me'],
+    ['POST', '/partner/v1/hooks', 'add_hook'],
+    ['DELETE', '/partner/v1/hooks/{id}', 'remove_hook'],
   ]) {
     assert.ok(doc.includes(`\`${method} ${path}\``), `${method} ${path}`);
     assert.equal(matchPartnerApiRoute(path.replace('{id}', id), method).name, name);
@@ -44,6 +47,8 @@ test('the documented limits are the code\'s', () => {
   assert.ok(doc.includes('120 requests per minute per key') && /rate_limit_per_minute[^,]*DEFAULT 120/i.test(sql));
   assert.ok(doc.includes('at most 10 active keys') && sql.includes('too_many_connections'));
   assert.ok(doc.includes('`limit` (1 to 100, default 50)') && sql.includes('LEAST(GREATEST(COALESCE(_limit, 50), 1), 100)'));
+  assert.ok(doc.includes('can have 50\nactive addresses') && sql209.includes("h.status = 'active') >= 50 THEN"));
+  assert.ok(doc.includes('Not switched on yet: alert addresses you set yourself'));
   assert.ok(doc.includes('`limit` (1 to 200, default 50)') && sql.includes('LEAST(GREATEST(COALESCE(_limit, 50), 1), 200)'));
 });
 

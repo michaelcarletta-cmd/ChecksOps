@@ -1,0 +1,16 @@
+{
+  "workstream_id": "production-partner-api-company-hooks",
+  "authorization": "Pending owner review (2026-12-23). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Partner API company access and alert addresses (owner 2026-12-22: \"The company should always see everything\", then \"Yes\" to building the API routes and opening a draft pull request). partner-api.mjs REPLACEs the bytes its 2026-12-09 applied record put live (689f3f13 -> 37cc3b1f) and supersedes the key test plan's bytes (15ff401d), which were never applied and which these include. New: POST /partner/v1/hooks and DELETE /partner/v1/hooks/{id} turn an alert on and off (SQL 209 aws_partner_api_add_hook and aws_partner_api_remove_hook, one committed call each as the acting user); GET /partner/v1/checks and /checks/{id} answer every check of the company for a connection the platform owner gave company access, with claim_number as a filter; GET /partner/v1/me says which of the two a key reads. Filing, submitting and the events route are unchanged, and a check a connection filed itself is answered as before. No hold on SQL 209, which production does not have: the routes look for its function first, so without it every connection reads what it filed and the hook routes answer 503 hooks_unavailable (run on PostgreSQL 16 both ways). The webhook sender does not send to these addresses yet, a separate change: until it does, an alert that is turned on waits in the queue. The module's imports are unchanged. No IAM, secret, schedule, Lambda configuration or release-lock change. Not accepted on staging yet. The read-only production overlay inspect must confirm the live bytes before any apply. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "partner-api.mjs": {
+      "live_sha256": "689f3f13af9a386fd75d821619aca8b0b1f59338b38da2f4b37cfb79b7193919",
+      "accepted_sha256": "37cc3b1f9261f1c0d34f53d3ba6595e265816490f80a752ded27047e0702e168",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-partner-api-routes-applied-manifest-2026-12-09.json",
+      "supersedes_unapplied_manifest": "aws/tests/fixtures/production-partner-api-me-manifest-2026-12-22.json"
+    }
+  }
+}
