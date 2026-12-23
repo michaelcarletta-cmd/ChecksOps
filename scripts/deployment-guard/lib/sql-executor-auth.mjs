@@ -5122,8 +5122,9 @@ export const AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS = Object.freeze({
 
 // Partner company keys and alert addresses staging pin: SQL 209 (the database side of the Zapier connection; owner
 // 2026-12-22: "The company should always see everything"). Three new tables, twelve functions and three triggers beside
-// SQL 187's partner API; nothing of SQL 187 is replaced. No predecessor (release-sql-specs.mjs). Pending until a reviewed
-// pin change records a staging read-live (ops/production-sql-209-apply.md).
+// SQL 187's partner API; nothing of SQL 187 is replaced. No predecessor (release-sql-specs.mjs). Staging apply
+// authorized (wave 99) from staging read-live run 51220428220: everything SQL 209 creates absent, equal to the derived
+// pre-state (ops/production-sql-209-apply.md).
 export const AUTHORIZED_SQL209_PARTNER_COMPANY_HOOKS = Object.freeze({
   key: 'sql209',
   filename: 'aws/workflows/sql/209_partner_company_hooks.sql',
@@ -5131,9 +5132,11 @@ export const AUTHORIZED_SQL209_PARTNER_COMPANY_HOOKS = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '59901bf7cce0aac976b9fe1e728edc10680ef70e',
   source_sha256: '6e695182bb597dc001b8514f230e13213d6539a731d1ad0b1318339e5d2296cc',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-22: staging apply (wave 99) from staging read-live run 51220428220',
+  execute: true,
+  // Staging read-live run 51220428220 (main e54d56b3, executor deploy run 51219778426 after inspect run 51219106828, both at
+  // the same main): already_applied false, precondition_failures []. Equal to the derived pre-state (all absent).
+  expected_live_definition_sha256: '52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d',
   // Code-derived: releaseIntendedHash('sql209', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442',
   // The functions the file creates and sets the ACL of.
