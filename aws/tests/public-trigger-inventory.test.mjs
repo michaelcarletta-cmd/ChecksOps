@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   CORE_TABLES,
   EXPECTED_PUBLIC_TRIGGERS,
   EXPECTED_ROW_COUNTS,
+  PENDING_PUBLIC_TRIGGERS,
   POST_RESTORE_PUBLIC_TRIGGERS,
+  PUBLIC_TRIGGER_COUNT_SQL,
   PUBLIC_TRIGGER_INVENTORY_LIMIT,
   PUBLIC_TRIGGER_INVENTORY_SQL,
   REQUIRED_PUBLIC_TRIGGERS,
   SUPERSEDED_PUBLIC_TRIGGERS,
+  evaluatePublicTriggerCount,
   evaluatePublicTriggerMembership,
   projectPublicTriggerInventory,
   sanitizePublicTriggerRow,
@@ -17,6 +21,7 @@ import {
 import { IDENTITY_PROBE } from '../functions/api/db-health.mjs';
 import {
   JUSTIFIED_PUBLIC_TRIGGER_COUNT,
+  PENDING_PUBLIC_TRIGGERS as SCRIPT_PENDING_PUBLIC_TRIGGERS,
   POST_RESTORE_PUBLIC_TRIGGERS as SCRIPT_POST_RESTORE_PUBLIC_TRIGGERS,
   RESTORE_PUBLIC_TRIGGER_COUNT,
   SUPERSEDED_PUBLIC_TRIGGERS as SCRIPT_SUPERSEDED_PUBLIC_TRIGGERS,
@@ -27,6 +32,8 @@ import {
   STEPUP_TRIGGER,
 } from '../../scripts/lib/justified-public-triggers.mjs';
 import { summarizeValidation } from '../../scripts/staging-db-readonly-diagnostic.mjs';
+import { pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
+import { SQL209_SCHEMA } from './helpers/sql209-partner-company-hooks-schema.mjs';
 
 const SENSITIVE = 'sensitive-trigger-inventory-must-not-appear';
 const validRow = (overrides = {}) => ({
@@ -362,4 +369,80 @@ test('validator accepts the exact 201-name justified inventory and no other 201-
   assert.equal(drifted.actualCount, 201);
   assert.equal(drifted.added.length, 1);
   assert.equal(drifted.missing.length, 1);
+});
+
+// SQL 209 (staging 2026-12-23, production not yet): its three triggers are right all together or not at all.
+const PENDING_ROWS = PENDING_PUBLIC_TRIGGERS.map((row) => ({ ...row, enabled: 'O' }));
+
+test('SQL 209 triggers: the validator and the script name the same three, none of them in the 201-set', () => {
+  assert.deepEqual(PENDING_PUBLIC_TRIGGERS, SCRIPT_PENDING_PUBLIC_TRIGGERS);
+  assert.equal(PENDING_PUBLIC_TRIGGERS.length, 3);
+  const justified = new Set(loadJustifiedPublicTriggers().map(triggerKey));
+  for (const row of PENDING_PUBLIC_TRIGGERS) assert.equal(justified.has(triggerKey(row)), false, row.trigger);
+});
+
+test('the trigger count is right at 201 without SQL 209 and at 204 with all three of its triggers, and nothing else', () => {
+  const messages = (publicTriggers, pendingTriggers) => evaluatePublicTriggerCount({ publicTriggers, pendingTriggers }).map((item) => item.message);
+  assert.deepEqual(messages(201, 0), []);
+  assert.deepEqual(messages(201, undefined), []);
+  assert.deepEqual(messages(204, 3), []);
+  // Three extra triggers that are not SQL 209's.
+  assert.deepEqual(messages(204, 0), ['public trigger count 204 != expected 201']);
+  // SQL 209's three and another one, or one missing from the 201.
+  assert.deepEqual(messages(205, 3), ['public trigger count 205 != expected 204']);
+  assert.deepEqual(messages(203, 3), ['public trigger count 203 != expected 204']);
+  // Part of SQL 209, also where a missing trigger hides it in the count.
+  assert.deepEqual(messages(203, 2), ['public trigger count 203 != expected 201', 'SQL 209 public triggers 2 of 3 present']);
+  assert.deepEqual(messages(201, 1), ['SQL 209 public triggers 1 of 3 present']);
+  for (const item of evaluatePublicTriggerCount({ publicTriggers: 203, pendingTriggers: 2 })) assert.deepEqual([item.kind, item.severity], ['trigger', 'error']);
+});
+
+test('the inventory comparison expects SQL 209 triggers only when all three are there, and still names a wrong function', () => {
+  const justified = loadJustifiedPublicTriggers();
+  const all = comparePublicTriggerInventory([...justified, ...PENDING_ROWS], justified);
+  assert.deepEqual([all.expectedCount, all.actualCount, all.added, all.missing, all.changed], [204, 204, [], [], []]);
+  const part = comparePublicTriggerInventory([...justified, ...PENDING_ROWS.slice(0, 2)], justified);
+  assert.deepEqual([part.expectedCount, part.actualCount, part.added.length, part.missing.length], [201, 203, 2, 0]);
+  const wrong = comparePublicTriggerInventory([...justified, ...PENDING_ROWS.slice(0, 2), { ...PENDING_ROWS[2], functionName: 'other' }], justified);
+  assert.deepEqual(wrong.changed.map((row) => row.trigger), [PENDING_ROWS[2].trigger]);
+  assert.equal(PUBLIC_TRIGGER_COUNT_SQL.trimStart().startsWith('SELECT '), true);
+  assert.doesNotMatch(PUBLIC_TRIGGER_COUNT_SQL, /\b(INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|GRANT|REVOKE)\b/i);
+});
+
+test('PostgreSQL 16: the count query, as the API login, finds SQL 209 triggers by table, name and function: none before the file, three after it, two when one is dropped or runs another function', { timeout: 600000 }, async (t) => {
+  const reason = pgSkipReason();
+  if (reason) {
+    t.skip(reason);
+    return;
+  }
+  let pg;
+  try {
+    pg = (await import('pg')).default;
+  } catch {
+    t.skip('pg module is not installed');
+    return;
+  }
+  const fx = await releaseFixture(pg, 'pg-trigger-count-209-', 47130, { extra: [...SQL209_SCHEMA] });
+  try {
+    const api = await fx.connectAs('checksops');
+    const owner = await fx.connectAs('checksops_admin');
+    try {
+      const count = async () => (await api.query(PUBLIC_TRIGGER_COUNT_SQL)).rows[0];
+      const before = await count();
+      assert.equal(before.pending_count, 0);
+      await owner.query('BEGIN');
+      await owner.query(readFileSync(new URL('../workflows/sql/209_partner_company_hooks.sql', import.meta.url), 'utf8'));
+      await owner.query('COMMIT');
+      assert.deepEqual(await count(), { trigger_count: before.trigger_count + 3, pending_count: 3 });
+      await owner.query('DROP TRIGGER aws_partner_api_event_hooks ON public.partner_api_events');
+      assert.deepEqual(await count(), { trigger_count: before.trigger_count + 2, pending_count: 2 });
+      await owner.query('CREATE TRIGGER aws_partner_api_event_hooks AFTER INSERT ON public.partner_api_events FOR EACH ROW EXECUTE FUNCTION public.aws_partner_api_on_company_check()');
+      assert.deepEqual(await count(), { trigger_count: before.trigger_count + 3, pending_count: 2 });
+    } finally {
+      await api.end();
+      await owner.end();
+    }
+  } finally {
+    await fx.close();
+  }
 });

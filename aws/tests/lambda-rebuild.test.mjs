@@ -519,9 +519,32 @@ const autoDepositJobSuperseded = (name) => {
 // live. The forty-eighth staging (inspect 51149952322) and twenty-ninth production (inspect 51159000360) sections list the new
 // bytes. It is the newest layer, so it is read back first: frontImageBefore applies
 // companySwitchBefore, and rebuild28RecordRowPre applies companySwitchRowPre.
+// DB validator SQL 209 triggers (2026-12-23, planning only): db-readonly-validate.mjs moves on from the bytes the forty-third
+// staging and twenty-sixth production sections put live; no rebuild section lists the new bytes. It is the newest layer, so it is
+// read back first: companySwitchBefore applies validatorSql209Before, and rebuild29RecordRowPre applies validatorSql209RowPre.
+const VALIDATOR_SQL209_MANIFEST = 'aws/tests/fixtures/production-db-validator-sql209-triggers-manifest-2026-12-23.json';
+const VALIDATOR_SQL209 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDATOR_SQL209_MANIFEST), 'utf8'));
+const validatorSql209Before = (name, onMain) => {
+  const entry = VALIDATOR_SQL209.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 209 validator plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const validatorSql209RowPre = (row) => {
+  if (!row || row.manifest !== VALIDATOR_SQL209_MANIFEST) return row;
+  const found = Object.entries(VALIDATOR_SQL209.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
+  assert.ok(found, 'a SQL 209 validator row names its manifest entry');
+  const [name, entry] = found;
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(record.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+};
 const COMPANY_SWITCH_MANIFEST = 'aws/tests/fixtures/production-auto-deposit-company-switch-manifest-2026-12-22.json';
 const COMPANY_SWITCH = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_SWITCH_MANIFEST), 'utf8'));
-const companySwitchBefore = (name, onMain) => {
+const companySwitchBefore = (name, onMain0) => {
+  // (The SQL 209 validator plan, which came later, is read back first.)
+  const onMain = validatorSql209Before(name, onMain0);
   const entry = COMPANY_SWITCH.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -533,7 +556,9 @@ const companySwitchBefore = (name, onMain) => {
 // rebuild29RecordRowPre reads such a row as planned. It is the newest layer, so it is read back first: companySwitchRowPre applies it.
 const REBUILD29_APPLIED_MANIFEST = 'aws/tests/fixtures/production-twenty-ninth-rebuild-applied-manifest-2026-12-22.json';
 const REBUILD29_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REBUILD29_APPLIED_MANIFEST), 'utf8'));
-const rebuild29RecordRowPre = (row) => {
+const rebuild29RecordRowPre = (row0) => {
+  // (The SQL 209 validator plan, which came later, is read back first.)
+  const row = validatorSql209RowPre(row0);
   if (!row || row.manifest !== REBUILD29_APPLIED_MANIFEST) return row;
   const found = Object.entries(REBUILD29_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a twenty-ninth rebuild applied row names its applied record entry');
@@ -4105,7 +4130,9 @@ test('the staging history keeps the fifteenth section (inspect 47650663042, appl
   for (const name of [...CHANGED, ADD]) {
     if (name === 'db-readonly-validate.mjs') {
       assert.equal(raw.environments.production.history[25].inspect.run_id, '50703045307');
-      assert.equal(validatorSql204Before(name, raw.environments.production.history[25].members[name].accepted_sha256), raw.environments.production.history[25].members[name].live_sha256);
+      // (Main's bytes read before the SQL 209 validator plan, 2026-12-23, planning only, which moved it on again.)
+      assert.equal(raw.environments.production.history[25].members[name].accepted_sha256, validatorSql209Before(name, mainBytes(name)));
+      assert.equal(validatorSql204Before(name, mainBytes(name)), raw.environments.production.history[25].members[name].live_sha256);
       continue;
     }
     // (history[25] since the twenty-seventh, inspect 50936856346, which lists none of the nine. The twenty-eighth, inspect
@@ -4799,8 +4826,9 @@ test('the staging history keeps the forty-third section (inspect 50664106030, ap
   assert.equal(VALIDATOR_SQL204.deploy_authorized, false);
   // Accepted is main's bytes, the planning manifest's; live is the bytes the manifest starts from, the SQL 195 validator bytes
   // the twenty-third staging section put live and no later section changed.
-  assert.deepEqual(section.members[NAME], { live_sha256: VALIDATOR_SQL204.members[NAME].live_sha256, accepted_sha256: mainBytes(NAME) });
-  assert.equal(VALIDATOR_SQL204.members[NAME].accepted_sha256, mainBytes(NAME));
+  // (Main's bytes read before the SQL 209 validator plan, 2026-12-23, planning only, which moved the validator on.)
+  assert.deepEqual(section.members[NAME], { live_sha256: VALIDATOR_SQL204.members[NAME].live_sha256, accepted_sha256: validatorSql209Before(NAME, mainBytes(NAME)) });
+  assert.equal(VALIDATOR_SQL204.members[NAME].accepted_sha256, validatorSql209Before(NAME, mainBytes(NAME)));
   assert.equal(validatorSql204Before(NAME, mainBytes(NAME)), section.members[NAME].live_sha256);
   assert.equal(top.history[22].inspect.run_id, '49570309367');
   assert.equal(top.history[22].members[NAME].accepted_sha256, section.members[NAME].live_sha256);
@@ -10680,9 +10708,10 @@ test('the production history keeps the twenty-sixth section (inspect 50703045307
   // The overlay plan was not changed by this section: the claimtitan.mjs and validator rows were planning-only REPLACEs on their
   // manifests, index.mjs is do_not_overlay, and the job file is not an overlay member. (The twenty-sixth production rebuild
   // record, 2026-12-21, then moved both rows on to expect the applied bytes and name its applied record: rebuild26RecordRowPre.
-  // The ClaimTitan refresh API plan, 2026-12-21, then moved the claimtitan.mjs row on; it is read back here: ctRefreshRowPre.)
+  // The ClaimTitan refresh API plan, 2026-12-21, then moved the claimtitan.mjs row on, and the SQL 209 validator plan,
+  // 2026-12-23, the validator's; both are read back here: ctRefreshRowPre, validatorSql209RowPre.)
   const overlayPlan0 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
-  const overlayPlan = { ...overlayPlan0, members: { ...overlayPlan0.members, [CT]: ctRefreshRowPre(overlayPlan0.members[CT]) } };
+  const overlayPlan = { ...overlayPlan0, members: { ...overlayPlan0.members, [CT]: ctRefreshRowPre(overlayPlan0.members[CT]), [VALIDATOR]: validatorSql209RowPre(overlayPlan0.members[VALIDATOR]) } };
   for (const name of [CT, VALIDATOR]) {
     assert.equal(overlayPlan.members[name].manifest, REBUILD26_APPLIED_MANIFEST, name);
     assert.equal(overlayPlan.members[name].expected_live_sha256, production.members[name].accepted_sha256, name);

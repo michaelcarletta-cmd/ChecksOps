@@ -276,6 +276,30 @@ export const POST_RESTORE_PUBLIC_TRIGGERS = Object.freeze([
   }),
 ]);
 
+/**
+ * SQL 209 (209_partner_company_hooks.sql), applied to staging 2026-12-23 (apply run 51227498027, wave 99); production not yet
+ * applied. Until it is, a database has all three of its triggers or none, and both are right: they are counted on top of
+ * JUSTIFIED_PUBLIC_TRIGGER_COUNT only when all three are there under these names. One or two of them is an error, and so is any other
+ * extra trigger. Once production has them they move to POST_RESTORE_PUBLIC_TRIGGERS.
+ */
+export const PENDING_PUBLIC_TRIGGERS = Object.freeze([
+  Object.freeze({
+    table: 'check_intake_items',
+    trigger: 'aws_partner_api_company_check_added',
+    functionName: 'aws_partner_api_on_company_check',
+  }),
+  Object.freeze({
+    table: 'check_intake_items',
+    trigger: 'aws_partner_api_company_check_change',
+    functionName: 'aws_partner_api_on_company_check',
+  }),
+  Object.freeze({
+    table: 'partner_api_events',
+    trigger: 'aws_partner_api_event_hooks',
+    functionName: 'aws_partner_api_on_event',
+  }),
+]);
+
 export const JUSTIFIED_PUBLIC_TRIGGER_COUNT = 201;
 
 const unqualified = (value) => {
@@ -321,6 +345,10 @@ export const comparePublicTriggerInventory = (inventory, justified = loadJustifi
     if (!row?.table || !row?.trigger) continue;
     actual.set(triggerKey(row), row);
   }
+  // SQL 209's triggers are expected once all of them are there; one or two of them are reported as added.
+  if (PENDING_PUBLIC_TRIGGERS.every((row) => actual.has(triggerKey(row)))) {
+    for (const row of PENDING_PUBLIC_TRIGGERS) expected.set(triggerKey(row), row);
+  }
   const added = [];
   const missing = [];
   const changed = [];
@@ -348,7 +376,7 @@ export const comparePublicTriggerInventory = (inventory, justified = loadJustifi
   missing.sort((a, b) => triggerKey(a).localeCompare(triggerKey(b)));
   changed.sort((a, b) => triggerKey(a).localeCompare(triggerKey(b)));
   return {
-    expectedCount: justified.length,
+    expectedCount: expected.size,
     actualCount: actual.size,
     added,
     missing,
