@@ -209,6 +209,13 @@ Slice 2, field updates:
    value. A claim linked in the same run keeps its fields until ClaimTitan changes it again (its link already carries
    that `updated_at`). Whether ClaimTitan's list rows carry the address, insurer and loss fields is checked in the
    staging step (question Q2).
+   Staging, 2026-12-23: with the field updates switch on (configuration apply 51113500210), the owner changed a linked
+   claim's address in ClaimTitan and the ChecksOps claim did not change. Nothing showed why: EventBridge Scheduler
+   discards what the job returns. So each run now writes one log line, `claimTitanSyncLogLine`, an allow-list of counts
+   and outcome codes: the claims the change scan read (`scanned`), SQL 207's answers (`field_updates`) and, per mapped
+   field name, how many linked claims' list rows carried it (`field_keys`); never a value, claim number, id or token.
+   Reading it after the next test answers Q2: `field_keys` without `policyholder_address` means the list rows do not
+   carry the address; no SQL 207 answer for the claim means its `updated_at` did not move when the address changed.
 
 ## 10. Not in this design
 

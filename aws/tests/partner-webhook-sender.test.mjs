@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   PARTNER_WEBHOOK_BATCH,
-  PARTNER_WEBHOOK_CLAIM_SQL,
+  PARTNER_HOOKS_INSTALLED_SQL, PARTNER_HOOK_CLAIM_SQL, PARTNER_HOOK_FINISH_SQL, PARTNER_WEBHOOK_CLAIM_SQL,
   PARTNER_WEBHOOK_DEADLINE_MS,
   PARTNER_WEBHOOK_FINISH_SQL,
   PARTNER_WEBHOOK_REQUEST_TIMEOUT_MS,
@@ -88,22 +88,36 @@ const lookupOf = (table) => async (host) => {
 };
 const PUBLIC_LOOKUP = lookupOf({ 'hooks.partner.example': [PUBLIC_IP], 'other.partner.example': ['2606:4700::1111', PUBLIC_IP] });
 
-/** Fake pg client: hands out `queue` in claim-sized pieces, records every finish. */
-function fakeClient(queue, { attemptsLeft = () => true } = {}) {
+/** Fake pg client: hands out `queue` in claim-sized pieces, records every finish. `alerts` is SQL 209's queue (null: not applied). */
+function fakeClient(queue, { attemptsLeft = () => true, alerts = null, alertError = null } = {}) {
   const pending = [...queue];
-  const calls = { claims: [], finish: [], queries: [] };
+  const alertsPending = [...(alerts || [])];
+  const calls = { claims: [], finish: [], alertClaims: [], alertFinish: [], order: [], queries: [] };
   return {
     calls,
     async query(sql, params) {
       calls.queries.push(sql);
       if (sql === PARTNER_WEBHOOK_CLAIM_SQL) {
         calls.claims.push(params[0]);
+        calls.order.push('events');
         return { rows: pending.splice(0, params[0]) };
       }
       if (sql === PARTNER_WEBHOOK_FINISH_SQL) {
         const [id, delivered, statusCode, error] = params;
         calls.finish.push({ id, delivered, statusCode, error });
         return { rows: [{ status: delivered ? 'delivered' : (attemptsLeft(id) ? 'pending' : 'failed') }] };
+      }
+      if (sql === PARTNER_HOOKS_INSTALLED_SQL) return { rows: [{ installed: alerts !== null }] };
+      if (alerts && sql === PARTNER_HOOK_CLAIM_SQL) {
+        if (alertError) throw alertError;
+        calls.alertClaims.push(params[0]);
+        calls.order.push('alerts');
+        return { rows: alertsPending.splice(0, params[0]) };
+      }
+      if (alerts && sql === PARTNER_HOOK_FINISH_SQL) {
+        const [id, delivered, statusCode, error] = params;
+        calls.alertFinish.push({ id, delivered, statusCode, error });
+        return { rows: [{ status: delivered ? 'delivered' : (statusCode === 410 || !attemptsLeft(id) ? 'failed' : 'pending') }] };
       }
       throw new Error(`unexpected query ${sql}`);
     },
@@ -268,7 +282,7 @@ test('one run: every claimed event is sent and finished; outcomes are counted; n
   const result = await runPartnerWebhookSend({ client, signingKey: KEY, deps: { lookup: PUBLIC_LOOKUP, request } });
   assert.deepEqual(result, {
     ok: true, statusCode: 200, job: 'partner-webhook-send',
-    claimed: 5, delivered: 2, retry: 2, failed: 1,
+    claimed: 5, delivered: 2, retry: 2, failed: 1, hooksClaimed: 0,
     outcomes: { delivered: 2, http_503: 1, http_500: 1, address_not_allowed: 1 },
     stopped: null, queueTouched: true,
   });
@@ -316,6 +330,64 @@ test('one run: claims a batch at a time, stops claiming at the deadline, and nev
   assert.ok(PARTNER_WEBHOOK_DEADLINE_MS + PARTNER_WEBHOOK_REQUEST_TIMEOUT_MS < 29000, 'a run ends inside the API Lambda\'s 29 seconds');
 });
 
+const alert = (n, extra = {}) => event(n, { delivery_id: `d2090000-0000-4000-8000-${String(n).padStart(12, '0')}`, webhook_url: 'https://other.partner.example/zap', ...extra });
+
+test('alerts (SQL 209): sent like events, finished by delivery id, a 410 counted as failed; without SQL 209 the queue is never asked', async () => {
+  const alerts = [alert(1), alert(1, { delivery_id: alert(2).delivery_id, webhook_url: 'https://hooks.partner.example/gone' }), alert(3, { webhook_url: 'https://10.0.0.9/inner' })];
+  const client = fakeClient([event(1)], { alerts });
+  const log = [];
+  const request = fakeRequest((options) => ({ status: options.path === '/gone' ? 410 : 200 }), log);
+  const result = await runPartnerWebhookSend({ client, signingKey: KEY, deps: { lookup: PUBLIC_LOOKUP, request } });
+  assert.deepEqual(result, {
+    ok: true, statusCode: 200, job: 'partner-webhook-send',
+    claimed: 4, delivered: 2, retry: 1, failed: 1, hooksClaimed: 3,
+    outcomes: { delivered: 2, http_410: 1, address_not_allowed: 1 },
+    stopped: null, queueTouched: true,
+  });
+  assert.deepEqual(client.calls.alertFinish, [
+    { id: alerts[0].delivery_id, delivered: true, statusCode: 200, error: null },
+    { id: alerts[1].delivery_id, delivered: false, statusCode: 410, error: 'http_410' },
+    { id: alerts[2].delivery_id, delivered: false, statusCode: null, error: 'address_not_allowed' },
+  ]);
+  // The alert carries the event's own id and the key's signature; its delivery id stays inside.
+  const sent = log.find((entry) => entry.options.path === '/zap');
+  assert.equal(sent.options.headers['ChecksOps-Event-Id'], alerts[0].event_id);
+  const stamp = sent.options.headers['ChecksOps-Signature'].match(/^t=(\d+),/)[1];
+  assert.equal(sent.options.headers['ChecksOps-Signature'], signPartnerWebhook(connectionSigningSecret(KEY, CONN_A, alerts[0].webhook_secret_version), stamp, sent.body));
+  assert.equal(sent.body, buildPartnerWebhookBody(alerts[0]));
+  assert.equal(JSON.stringify(result).includes('partner.example'), false);
+
+  const before = fakeClient([event(1)]);
+  assert.equal((await runPartnerWebhookSend({ client: before, signingKey: KEY, deps: { lookup: PUBLIC_LOOKUP, request } })).ok, true);
+  assert.equal(before.calls.queries.includes(PARTNER_HOOK_CLAIM_SQL), false);
+});
+
+test('alerts and events take turns, share the limit and the deadline, and an alert queue error does not stop the events', async () => {
+  const events = Array.from({ length: 23 }, (_, i) => event(i + 1));
+  const alerts = Array.from({ length: 23 }, (_, i) => alert(i + 1));
+  const request = fakeRequest(() => ({ status: 200 }));
+  const both = fakeClient(events, { alerts });
+  const full = await runPartnerWebhookSend({ client: both, signingKey: KEY, deps: { lookup: PUBLIC_LOOKUP, request } });
+  assert.deepEqual([full.claimed, full.hooksClaimed, full.delivered], [46, 23, 46]);
+  assert.deepEqual(both.calls.order, ['events', 'alerts', 'events', 'alerts', 'events', 'alerts']);
+
+  const capped = fakeClient(events, { alerts });
+  const few = await runPartnerWebhookSend({ client: capped, signingKey: KEY, limit: 12, deps: { lookup: PUBLIC_LOOKUP, request } });
+  assert.deepEqual([few.claimed, capped.calls.claims, capped.calls.alertClaims], [12, [10], [2]]);
+
+  let clock = 0;
+  const late = fakeClient(events, { alerts });
+  const stopped = await runPartnerWebhookSend({ client: late, signingKey: KEY, deps: { lookup: PUBLIC_LOOKUP, request, now: () => { clock += PARTNER_WEBHOOK_DEADLINE_MS / 20; return clock; } } });
+  assert.equal(stopped.stopped, 'deadline');
+  assert.equal(stopped.claimed, late.calls.finish.length + late.calls.alertFinish.length);
+  assert.ok(stopped.hooksClaimed >= 10 && stopped.claimed < 46, JSON.stringify(stopped));
+
+  const broken = fakeClient(events, { alerts, alertError: new Error('permission denied password=hunter2') });
+  const partial = await runPartnerWebhookSend({ client: broken, signingKey: KEY, deps: { lookup: PUBLIC_LOOKUP, request } });
+  assert.deepEqual([partial.ok, partial.statusCode, partial.error, partial.claimed, partial.delivered, partial.hooksClaimed], [false, 503, 'partner_hook_send_failed', 23, 23, 0]);
+  assert.equal(JSON.stringify(partial).includes('hunter2'), false);
+});
+
 test('the job is off unless enabled and configured: it then claims nothing', async () => {
   const client = fakeClient([event(1)]);
   const deps = { createClient: () => client, getSecretString: async () => SECRET, lookup: PUBLIC_LOOKUP, request: fakeRequest(() => ({ status: 200 })) };
@@ -347,6 +419,10 @@ test('the sender matches SQL 187, and only index.mjs routes the job, to the sche
   for (const column of ['event_id', 'sequence', 'connection_id', 'event_type', 'payload', 'created_at', 'webhook_url', 'webhook_secret_version', 'attempt']) {
     assert.ok(PARTNER_WEBHOOK_CLAIM_SQL.includes(column), column);
   }
+  const sql209 = read('aws/workflows/sql/209_partner_company_hooks.sql');
+  assert.ok(sql209.includes('delivery_id uuid, event_id uuid, sequence bigint, connection_id uuid, event_type text, payload jsonb,\n  created_at timestamptz, webhook_url text, webhook_secret_version integer, attempt integer'));
+  assert.ok(sql209.includes('aws_partner_api_hook_delivery_finish(_id uuid, _delivered boolean, _status_code integer, _error text)'));
+  assert.equal(PARTNER_HOOK_CLAIM_SQL, PARTNER_WEBHOOK_CLAIM_SQL.replace('SELECT ', 'SELECT delivery_id, ').replace('events_claim', 'hook_deliveries_claim'));
   const source = read('aws/functions/api/partner-webhook-sender.mjs');
   assert.equal(/console\.(log|error|warn)/.test(source), false);
   assert.equal(/rejectUnauthorized|NODE_TLS_REJECT_UNAUTHORIZED/.test(source), false);

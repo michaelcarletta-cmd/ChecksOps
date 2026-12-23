@@ -10,6 +10,13 @@
  *   GET  /partner/v1/checks/{id}         one check this connection filed
  *   GET  /partner/v1/checks              the connection's checks (?external_claim_id=, ?limit=1..100)
  *   GET  /partner/v1/events              the connection's events in order (?after=<sequence>, ?limit=1..200)
+ *   GET  /partner/v1/me                  the company this key works for (a connection test, e.g. for Zapier)
+ *   POST /partner/v1/hooks               turn an alert on: one https address for one event type
+ *   DELETE /partner/v1/hooks/{id}        turn it off
+ *
+ * Company access (SQL 209, aws/workflows/sql/209_partner_company_hooks.sql): the platform owner can let a connection read
+ * every check of its own company, not only the ones it filed. Every other connection reads as before. Where SQL 209 is not
+ * applied no connection has it, and the hook routes answer 503 hooks_unavailable; nothing else depends on it.
  *
  * Key: `Authorization: Bearer cops_<key id>_<secret>`. Only the key id and the SHA-256 of the secret reach the
  * database (aws_partner_api_authenticate, which also counts the request against the per-minute limit). Every call then
@@ -51,6 +58,9 @@ const TYPE_BY_EXTENSION = Object.freeze({
 });
 const BUCKET = 'claim-files';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** The events a hook can be for (SQL 209 aws_partner_api_add_hook). */
+export const PARTNER_API_HOOK_EVENTS = Object.freeze(['check.created', 'check.read', 'check.read_failed', 'check.status_changed']);
+const HOOK_ROUTE_RE = /^\/partner\/v1\/hooks\/([^/]+)$/;
 const CHECK_ROUTE_RE = /^\/partner\/v1\/checks\/([^/]+)(\/submit)?$/;
 
 export const isPartnerApiPath = (path) => {
@@ -380,12 +390,31 @@ const snapshotOf = async (client, connection, checkId) => (await client.query(
   [connection.connection_id, checkId],
 )).rows[0]?.result || null;
 
+/** Whether this connection reads every check of its company. False for all where SQL 209 is not applied. */
+const hasCompanyAccess = async (client, connection) => {
+  const installed = (await client.query(
+    "SELECT to_regprocedure('public.aws_partner_api_has_company_scope(uuid)') IS NOT NULL AS installed",
+  )).rows[0]?.installed === true;
+  if (!installed) return false;
+  return (await client.query(
+    'SELECT public.aws_partner_api_has_company_scope($1::uuid) AS result',
+    [connection.connection_id],
+  )).rows[0]?.result === true;
+};
+
 const getCheck = async (client, connection, checkId) => {
   await begin(client);
   await bindActingUser(client, connection.acting_user_id);
-  const check = await snapshotOf(client, connection, checkId);
+  let check = await snapshotOf(client, connection, checkId);
+  // Not one this connection filed: a connection with company access may still read it.
+  if (!check && await hasCompanyAccess(client, connection)) {
+    check = (await client.query(
+      'SELECT public.aws_partner_api_company_get_check($1::uuid, $2::uuid) AS result',
+      [connection.connection_id, checkId],
+    )).rows[0]?.result || null;
+  }
   await rollback(client);
-  if (!check) return fail(404, 'check_not_found', 'This connection filed no check with that id');
+  if (!check) return fail(404, 'check_not_found', 'This key can read no check with that id');
   return { ok: true, statusCode: 200, check };
 };
 
@@ -462,11 +491,22 @@ const listChecks = async (event, client, connection) => {
   if (limit.invalid) return fail(400, 'invalid_field', 'limit must be a whole number', { field: 'limit' });
   const claim = typeof query.external_claim_id === 'string' ? query.external_claim_id.trim() : '';
   if (claim.length > 200) return fail(400, 'invalid_field', 'external_claim_id is at most 200 characters', { field: 'external_claim_id' });
+  const claimNumber = typeof query.claim_number === 'string' ? query.claim_number.trim() : '';
+  if (claimNumber.length > 200) return fail(400, 'invalid_field', 'claim_number is at most 200 characters', { field: 'claim_number' });
+  if (claim && claimNumber) return fail(400, 'invalid_field', 'Send external_claim_id or claim_number, not both', { field: 'claim_number' });
   await begin(client);
   await bindActingUser(client, connection.acting_user_id);
+  // external_claim_id is the partner's own id, so it only ever finds checks this connection filed.
+  const wholeCompany = !claim && await hasCompanyAccess(client, connection);
+  if (claimNumber && !wholeCompany) {
+    await rollback(client);
+    return fail(403, 'company_access_required', 'claim_number needs a key that reads the whole company; use external_claim_id');
+  }
   const checks = (await client.query(
-    'SELECT public.aws_partner_api_list_checks($1::uuid, $2::text, $3::integer) AS result',
-    [connection.connection_id, claim || null, limit.value],
+    wholeCompany
+      ? 'SELECT public.aws_partner_api_company_list_checks($1::uuid, $2::text, $3::integer) AS result'
+      : 'SELECT public.aws_partner_api_list_checks($1::uuid, $2::text, $3::integer) AS result',
+    [connection.connection_id, (wholeCompany ? claimNumber : claim) || null, limit.value],
   )).rows[0]?.result || [];
   await rollback(client);
   return { ok: true, statusCode: 200, checks };
@@ -489,6 +529,87 @@ const listEvents = async (event, client, connection) => {
   return { ok: true, statusCode: 200, events, last_sequence: last };
 };
 
+/** The company the key works for, read as the acting user. A partner calls it to test a key and label the connection. */
+const getMe = async (client, connection) => {
+  await begin(client);
+  await bindActingUser(client, connection.acting_user_id);
+  const company = (await client.query(
+    'SELECT id, name FROM public.tenants WHERE id = $1::uuid LIMIT 1',
+    [connection.tenant_id],
+  )).rows[0];
+  const wholeCompany = await hasCompanyAccess(client, connection);
+  await rollback(client);
+  return {
+    ok: true,
+    statusCode: 200,
+    connection: { id: connection.connection_id, partner: connection.partner, reads: wholeCompany ? 'company' : 'filed' },
+    company: { id: connection.tenant_id, name: company?.name ?? null },
+  };
+};
+
+/** The address and event type of a new hook. The sender resolves the host and refuses a private address before each send. */
+export const parseHookRequest = (event) => {
+  const body = parseJsonBody(event);
+  if (!body) return { error: fail(400, 'invalid_json', 'The request body must be a JSON object') };
+  const url = typeof body.url === 'string' ? body.url.trim() : '';
+  let parsed = null;
+  try { parsed = new URL(url); } catch { /* refused below */ }
+  if (!parsed || !/^https:\/\/\S+$/.test(url) || url.length > 2000 || parsed.username || parsed.password) {
+    return { error: fail(400, 'invalid_field', 'url must be an https:// address of at most 2000 characters, without a username or password', { field: 'url' }) };
+  }
+  if (!PARTNER_API_HOOK_EVENTS.includes(body.event_type)) {
+    return { error: fail(400, 'invalid_field', `event_type must be one of ${PARTNER_API_HOOK_EVENTS.join(', ')}`, { field: 'event_type' }) };
+  }
+  return { url, eventType: body.event_type };
+};
+
+/** One SQL 209 call as the acting user, committed. A missing function is answered as switched off, not as a fault. */
+const changeHook = async (client, connection, sql, params) => {
+  await begin(client);
+  await bindActingUser(client, connection.acting_user_id);
+  try {
+    const answer = (await client.query(sql, params)).rows[0]?.result;
+    if (!answer?.ok) {
+      await rollback(client);
+      return { error: fail(503, 'unavailable', 'The request could not be completed; it is safe to retry') };
+    }
+    await client.query('COMMIT');
+    return { answer };
+  } catch (error) {
+    await rollback(client);
+    if (error?.code === '42883') return { error: fail(503, 'hooks_unavailable', 'Alert addresses are switched off in this environment') };
+    if (error?.code === '22023' && error.message === 'too_many_hooks') {
+      return { error: fail(409, 'too_many_hooks', 'This key has 50 active alert addresses, the most it can have; turn one off first') };
+    }
+    if (error?.code === 'P0002' && error.message === 'hook_not_found') {
+      return { error: fail(404, 'hook_not_found', 'This key has no alert address with that id') };
+    }
+    throw error;
+  }
+};
+
+const addHook = async (event, client, connection) => {
+  const parsed = parseHookRequest(event);
+  if (parsed.error) return parsed.error;
+  const { answer, error } = await changeHook(
+    client, connection,
+    'SELECT public.aws_partner_api_add_hook($1::uuid, $2::text, $3::text) AS result',
+    [connection.connection_id, parsed.url, parsed.eventType],
+  );
+  if (error) return error;
+  return { ok: true, statusCode: 201, hook: { id: answer.hook_id, event_type: answer.event_type } };
+};
+
+const removeHook = async (client, connection, hookId) => {
+  const { answer, error } = await changeHook(
+    client, connection,
+    'SELECT public.aws_partner_api_remove_hook($1::uuid, $2::uuid) AS result',
+    [connection.connection_id, hookId],
+  );
+  if (error) return error;
+  return { ok: true, statusCode: 200, hook: { id: answer.hook_id, removed: true } };
+};
+
 /** The route a method and path name, before any key is read: an unknown path is 404 whoever asks. */
 export const matchPartnerApiRoute = (path, method) => {
   const upper = String(method || '').toUpperCase();
@@ -500,6 +621,17 @@ export const matchPartnerApiRoute = (path, method) => {
   }
   if (value === `${PARTNER_API_PREFIX}/events`) {
     return upper === 'GET' ? { name: 'list_events' } : { name: 'method_not_allowed' };
+  }
+  if (value === `${PARTNER_API_PREFIX}/me`) {
+    return upper === 'GET' ? { name: 'get_me' } : { name: 'method_not_allowed' };
+  }
+  if (value === `${PARTNER_API_PREFIX}/hooks`) {
+    return upper === 'POST' ? { name: 'add_hook' } : { name: 'method_not_allowed' };
+  }
+  const hook = value.match(HOOK_ROUTE_RE);
+  if (hook) {
+    if (!UUID_RE.test(hook[1])) return { name: 'not_found' };
+    return upper === 'DELETE' ? { name: 'remove_hook', hookId: hook[1].toLowerCase() } : { name: 'method_not_allowed' };
   }
   const check = value.match(CHECK_ROUTE_RE);
   if (check) {
@@ -530,6 +662,9 @@ export const handlePartnerApiRequest = async (event, path, method, deps = {}) =>
     if (route.name === 'create') return await createCheck(event, client, connection, deps);
     if (route.name === 'submit') return await submitCheck(client, connection, route.checkId, deps);
     if (route.name === 'get_check') return await getCheck(client, connection, route.checkId);
+    if (route.name === 'get_me') return await getMe(client, connection);
+    if (route.name === 'add_hook') return await addHook(event, client, connection);
+    if (route.name === 'remove_hook') return await removeHook(client, connection, route.hookId);
     if (route.name === 'list_checks') return await listChecks(event, client, connection);
     return await listEvents(event, client, connection);
   } catch (error) {

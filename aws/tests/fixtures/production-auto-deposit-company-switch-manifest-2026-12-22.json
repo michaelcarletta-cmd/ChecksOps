@@ -1,0 +1,26 @@
+{
+  "workstream_id": "production-auto-deposit-company-switch",
+  "authorization": "Pending owner review (2026-12-22). Planning only: nothing is live or verified. Every staging and production step still needs its own owner approval, a staging acceptance reference and a read-only inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Owner 2026-12-22: \"yes, build it and open a draft PR\" (the company's automatic deposit switch is the only permission the scheduled auto-deposit job needs; it replaces 2026-12-15's \"Code per check\"). Observed (read-only, 2026-12-22): every run since 17:30Z skipped a ready check with check_not_authorized. Only the review screen writes the per-check row, so a check that reached ready another way never has one. providers/production/checkalt-authz.mjs REPLACE ebad536f -> 00e3eae8: the job's authority is the company's switch (SQL 195, live) and the member who turned it on; the Deposit button's step-up is unchanged. providers/production/checkalt-submit.mjs REPLACE 6e394c54 -> a34396d9: the submit builds a missing bank-ready front when that row authorized it. auto-deposit.mjs REPLACE 1bf5a666 -> dc3bab47: no per-check row is read; the job acts as the member who turned the switch on, and leaves a check to a person when it is a branch deposit, is not both approved_for_deposit and ready_for_deposit, or is already in deposit_items. live_sha256 is the bytes production rebuild run 51119110093 put live (checkalt-submit.mjs, auto-deposit.mjs) and the sixteenth production rebuild put live (checkalt-authz.mjs). The three files go together, in a full-package rebuild: auto-deposit.mjs is not an overlay member. No rebuild section lists the new bytes. No SQL, no hold, no IAM, schedule or configuration change. Not verified by this manifest: the live switch rows, and a real automatic deposit.",
+  "members": {
+    "providers/production/checkalt-authz.mjs": {
+      "live_sha256": "ebad536f48fe533453bd6360dcb293b429e29230e234b131c674ca9c99f1acfa",
+      "accepted_sha256": "00e3eae8b8f9ede77301dc0df5803b722dc81470ba48921fb1ceaad9cff51a9e",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-sixteenth-rebuild-applied-manifest-2026-12-16.json"
+    },
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "6e394c54e2516695445eb492e45f79e71623120e4d88e1dc057d21e863e2d85c",
+      "accepted_sha256": "a34396d9114921899f1915d1455935606caafad4f1e9785a24fcda77ae8c5d45",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-twenty-eighth-rebuild-applied-manifest-2026-12-22.json"
+    },
+    "auto-deposit.mjs": {
+      "live_sha256": "1bf5a666b9715a98e50bcbfd2e2be3101ce2d767a9522224c91e8a5ca5aeb455",
+      "accepted_sha256": "dc3bab4788c41db8cc9d54220eb0ca09670e44db676e5e7387a8b7cd8b52ff2d",
+      "operation": "replace"
+    }
+  }
+}

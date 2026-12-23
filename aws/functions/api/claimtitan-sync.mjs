@@ -419,7 +419,7 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
   const cursorMs = cursorIso ? Date.parse(cursorIso) : null;
   const result = {
     stop: null, outcome: null, error: null, cursor: null, requests: 0, backlog: false,
-    linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0, field_updates: {},
+    linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0, field_updates: {}, scanned: 0, field_keys: {},
   };
   const seen = new Set();
   let applied = 0;
@@ -431,10 +431,13 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
     if (applied >= CLAIMTITAN_FIELD_UPDATES_PER_CONNECTION) { code('limit'); return; }
     if (pastDeadline()) { code('deadline'); return; }
     applied += 1;
+    const fields = claimTitanRefreshFields(raw);
+    // Which mapped fields ClaimTitan's list row carried: the names only, never a value.
+    for (const key of Object.keys(fields)) result.field_keys[key] = (result.field_keys[key] || 0) + 1;
     let answer;
     try {
       answer = (await client.query(CLAIMTITAN_REFRESH_APPLY_SQL,
-        [connectionId, item.ct_claim_id, item.updated_at, JSON.stringify(claimTitanRefreshFields(raw))])).rows[0]?.result ?? null;
+        [connectionId, item.ct_claim_id, item.updated_at, JSON.stringify(fields)])).rows[0]?.result ?? null;
     } catch (error) {
       if (error?.code === '22023') { code('refused'); return; }
       throw error;
@@ -514,6 +517,7 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
       if (updatedMs !== null && (newest === null || updatedMs > newest)) newest = updatedMs;
       claims.push(claim);
     }
+    result.scanned += claims.length;
     if (!(await match(claims, raws))) return result;
     if (reachedCursor || read.rows.length === 0 || page >= (read.lastPage || page) || cursorMs === null) {
       scanComplete = true;
@@ -555,7 +559,9 @@ const refreshConnection = async ({ client, config, deps, connection, auth, budge
  * comes first again and SQL 205 still asks for the catch-up. Results carry counts and outcome codes only.
  * fieldUpdates (AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED) turns on slice 2's field updates; summary.field_updates counts
  * SQL 207's answers (updated, unchanged, not_newer, stale, not_found, not_owned) and the claims left as they were
- * (refused, limit, deadline, no_updated_at). Never a field's value.
+ * (refused, limit, deadline, no_updated_at). Never a field's value. scanned counts the claims the change scans read;
+ * field_keys counts, per mapped field name, the linked claims whose ClaimTitan list row carried a usable value for it
+ * (the names only, never a value).
  */
 export async function runClaimTitanRefresh({
   client, config, deps = {}, deadlineMs = CLAIMTITAN_SYNC_DEADLINE_MS, usage = null,
@@ -566,7 +572,7 @@ export async function runClaimTitanRefresh({
   const pastDeadline = () => now() - started > deadlineMs;
   const summary = {
     connections: 0, refreshed: 0, requests: 0, linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0,
-    outcomes: {}, stopped: null, fieldUpdates: fieldUpdates === true, field_updates: {},
+    outcomes: {}, stopped: null, fieldUpdates: fieldUpdates === true, field_updates: {}, scanned: 0, field_keys: {},
   };
   const count = (code) => {
     const key = String(code || 'unknown').slice(0, 60);
@@ -594,11 +600,12 @@ export async function runClaimTitanRefresh({
     } catch {
       // A database answer the job does not expect: recorded on the connection, and the next one is tried.
       result = { stop: 'refresh_failed', outcome: 'error', error: 'refresh_failed', cursor: null, requests: 0,
-        linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0, field_updates: {} };
+        linked: 0, needs_review: 0, in_claimtitan_only: 0, skipped: 0, field_updates: {}, scanned: 0, field_keys: {} };
     }
     if (usage) usage.set(connectionId, (usage.get(connectionId) || 0) + result.requests);
-    for (const key of ['requests', 'linked', 'needs_review', 'in_claimtitan_only', 'skipped']) summary[key] += result[key];
+    for (const key of ['requests', 'linked', 'needs_review', 'in_claimtitan_only', 'skipped', 'scanned']) summary[key] += result[key] || 0;
     for (const [key, n] of Object.entries(result.field_updates || {})) summary.field_updates[key] = (summary.field_updates[key] || 0) + n;
+    for (const [key, n] of Object.entries(result.field_keys || {})) summary.field_keys[key] = (summary.field_keys[key] || 0) + n;
     if (result.backlog) count('backlog');
     if (result.outcome) {
       await client.query(CLAIMTITAN_REFRESH_RESULT_SQL, [connectionId, result.outcome, result.outcome === 'ok' ? result.cursor : null,
@@ -613,7 +620,63 @@ export async function runClaimTitanRefresh({
 
 const UNTOUCHED = Object.freeze({ claimed: 0, sent: 0, retry: 0, closed: 0, queueTouched: false });
 
+const LOG_CODE = /^[a-z][a-z0-9_]{0,59}$/;
+const logCount = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0);
+/** A map of outcome codes to counts, keeping only keys shaped like a code (a-z, 0-9, _), at most 40. */
+const logCodes = (map) => {
+  const out = {};
+  if (!map || typeof map !== 'object') return out;
+  for (const [key, n] of Object.entries(map).slice(0, 40)) if (LOG_CODE.test(key)) out[key] = logCount(n);
+  return out;
+};
+
+/**
+ * The one line each run writes to the Lambda's log: counts and outcome codes from an allow-list, nothing else. No
+ * claim number, claim id, field value, name, address, note text, token or error message: the job's summary is read
+ * key by key, so a later field added to it is not logged until it is named here.
+ */
+export const claimTitanSyncLogLine = (result) => {
+  const r = result && typeof result === 'object' ? result : {};
+  const line = {
+    log: 'claimtitan_sync_run',
+    job: CLAIMTITAN_SYNC_JOB,
+    environment: typeof r.environment === 'string' && LOG_CODE.test(r.environment) ? r.environment : null,
+    ok: r.ok === true,
+    statusCode: logCount(r.statusCode),
+    error: typeof r.error === 'string' && LOG_CODE.test(r.error) ? r.error : null,
+    notes: r.notes === 'off' ? 'off' : 'on',
+    claimed: logCount(r.claimed), sent: logCount(r.sent), retry: logCount(r.retry), closed: logCount(r.closed),
+    outcomes: logCodes(r.outcomes),
+    stopped: typeof r.stopped === 'string' && LOG_CODE.test(r.stopped) ? r.stopped : null,
+  };
+  const f = r.refresh;
+  if (f && typeof f === 'object') {
+    line.refresh = {
+      connections: logCount(f.connections), refreshed: logCount(f.refreshed), requests: logCount(f.requests),
+      scanned: logCount(f.scanned), linked: logCount(f.linked), needs_review: logCount(f.needs_review),
+      in_claimtitan_only: logCount(f.in_claimtitan_only), skipped: logCount(f.skipped),
+      outcomes: logCodes(f.outcomes),
+      stopped: typeof f.stopped === 'string' && LOG_CODE.test(f.stopped) ? f.stopped : null,
+      fieldUpdates: f.fieldUpdates === true,
+      field_updates: logCodes(f.field_updates),
+      field_keys: logCodes(f.field_keys),
+    };
+  }
+  return JSON.stringify(line);
+};
+
+/**
+ * The scheduled job: runs the notes and the refresh (runClaimTitanSyncJob) and writes claimTitanSyncLogLine of the
+ * result to the log (deps.log, else the Lambda's standard log), since EventBridge Scheduler discards what the function returns.
+ */
 export async function handleClaimTitanSyncJob(event, deps = {}) {
+  const result = await runClaimTitanSyncJob(event, deps);
+  const log = typeof deps.log === 'function' ? deps.log : console.log;
+  try { log(claimTitanSyncLogLine(result)); } catch { /* the log line never changes the job's answer */ }
+  return result;
+}
+
+async function runClaimTitanSyncJob(event, deps = {}) {
   const body = parseBody(event);
   const spoof = ignoredSpoof(event, body);
   const base = { job: CLAIMTITAN_SYNC_JOB, spoofFieldsIgnored: spoof };

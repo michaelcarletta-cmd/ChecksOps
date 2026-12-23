@@ -1,0 +1,88 @@
+name: Inspect staging Modern Treasury sandbox (read-only)
+
+# Checks that the Modern Treasury Sandbox keys in the staging provider secret work and are test keys, and lists the ids
+# of what already exists there. GET requests only: nothing is created, changed or paid, and Moov is not involved.
+# It uses the existing staging role that may read that one secret (aws/staging-checkalt-report-inspect/README.md).
+# This repository's logs are public: the script prints ids, types and statuses, never keys, names or bank numbers.
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorization:
+        description: Must equal OWNER_AUTHORIZED_STAGING_MODERN_TREASURY_INSPECT. Any other value refuses before AWS access.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: inspect-staging-modern-treasury
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out exact main commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Refuse unexpected ref, role or authorization
+        shell: bash
+        env:
+          ROLE_ARN: ${{ vars.CHECKSOPS_STAGING_CHECKALT_REPORT_INSPECT_ROLE_ARN }}
+          AUTHORIZATION: ${{ inputs.authorization }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "Inspection is only permitted from main"; exit 2; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "Checkout SHA mismatch"; exit 2; }
+          test "$ROLE_ARN" = "arn:aws:iam::806168576068:role/ChecksOpsGitHubStagingCheckAltReportInspect" || { echo "Unexpected or missing staging role"; exit 2; }
+          test "$AUTHORIZATION" = "OWNER_AUTHORIZED_STAGING_MODERN_TREASURY_INSPECT" || { echo "Modern Treasury inspect is not authorized"; exit 2; }
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Test the inspect offline (no network)
+        run: node --test aws/tests/modern-treasury-sandbox-inspect.test.mjs
+
+      - name: Configure staging AWS session (read one secret only)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.CHECKSOPS_STAGING_CHECKALT_REPORT_INSPECT_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: checksops-staging-modern-treasury-${{ github.run_id }}
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["sts:GetCallerIdentity"],"Resource":"*"},{"Effect":"Allow","Action":["secretsmanager:GetSecretValue"],"Resource":"arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/providers-W1DqaY"}]}
+
+      - name: Verify assumed staging AWS identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(aws sts get-caller-identity --query Account --output text)" = "806168576068" || { echo "Unexpected AWS account"; exit 2; }
+          EXPECTED_ARN="arn:aws:sts::806168576068:assumed-role/ChecksOpsGitHubStagingCheckAltReportInspect/checksops-staging-modern-treasury-$GITHUB_RUN_ID"
+          test "$(aws sts get-caller-identity --query Arn --output text)" = "$EXPECTED_ARN" || { echo "Unexpected AWS role identity"; exit 2; }
+
+      # AWS's own action (v4.0.1). It masks the value in the log. Kept as one JSON value; the script keeps two fields.
+      - name: Load the staging provider secret
+        uses: aws-actions/aws-secretsmanager-get-secrets@bead814eeb03652a37ff9666716466c9148f14c5
+        with:
+          secret-ids: |
+            STAGING_PROVIDER_SECRET, arn:aws:secretsmanager:us-east-1:806168576068:secret:checksops/staging/providers-W1DqaY
+          parse-json-secrets: false
+
+      - name: Check the Modern Treasury sandbox keys
+        shell: bash
+        run: |
+          set -uo pipefail
+          printf '%s' "$STAGING_PROVIDER_SECRET" | env -u STAGING_PROVIDER_SECRET node scripts/modern-treasury-sandbox-inspect.mjs --secret-stdin > "$RUNNER_TEMP/report.json"
+          STATUS=$?
+          { echo '# Modern Treasury sandbox (read-only)'; echo; echo '```json'; cat "$RUNNER_TEMP/report.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/report.json"
+          exit "$STATUS"

@@ -86,6 +86,12 @@ const MESSAGES: Record<string, string> = {
   secret_unreadable: "We could not read this company's Procore connection. Try again.",
   secret_write_failed: "We could not save the Procore connection. Try again.",
   missing_tenant: "Your company isn't loaded yet. Try again in a moment.",
+  // The side panel (Procore → ChecksOps panel next to a project).
+  invalid_procore_ids: "Procore did not say which project this is. Open the panel from a Procore project.",
+  invalid_job: "Pick one claim or cash job to link.",
+  job_not_found: "That claim or cash job is not in this company.",
+  project_not_found: "This company's Procore connection cannot see this project. Check the Procore company, or connect Procore again from Settings → Partners.",
+  procore_panel_not_ready: "The Procore panel is not set up yet. Nothing was changed.",
 };
 
 /** A short, plain message for a refusal; the fallback when the code is not one of ours. */

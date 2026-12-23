@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { toast as sonner, type ExternalToast } from "sonner";
+import { ERROR_TOAST_DURATION_MS, TOAST_DURATION_MS } from "../lib/toastTiming.ts";
 
 /**
  * One toast system: every toast is shown by Sonner (`<Sonner />` in App.tsx).
@@ -18,9 +19,6 @@ export interface ToastOptions {
   className?: string;
 }
 
-/** The Radix toaster's default time on screen, kept so messages stay readable as long as before. */
-export const TOAST_DURATION_MS = 5000;
-
 let count = 0;
 function genId() {
   count = (count + 1) % Number.MAX_SAFE_INTEGER;
@@ -31,7 +29,7 @@ function show(id: string, { title, description, variant, duration, action, class
   const options: ExternalToast = {
     id,
     description,
-    duration: duration ?? TOAST_DURATION_MS,
+    duration: duration ?? (variant === "destructive" ? ERROR_TOAST_DURATION_MS : TOAST_DURATION_MS),
     action,
     className,
   };
@@ -65,4 +63,4 @@ function useToast() {
   };
 }
 
-export { useToast, toast };
+export { useToast, toast, TOAST_DURATION_MS };
