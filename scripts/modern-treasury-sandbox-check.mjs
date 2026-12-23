@@ -9,6 +9,9 @@
  *   with CHECKSOPS_ENV=staging and AWS_MODERN_TREASURY_SANDBOX_ENABLED=true
  * Workflow: .github/workflows/staging-modern-treasury-practice-payment.yml
  *
+ * If the account's numbers are not clear, it says what kinds it found (never the numbers), still tries the payment, and
+ * ends as not passed. A wait that runs out says what was last seen.
+ *
  * Each run opens one new test account, makes up one payee and sends one test payment. It never tries a payment twice.
  * It does not use Moov or the ChecksOps database. The Actions log is public: no key, name or bank number is printed.
  */
@@ -32,18 +35,26 @@ const PRACTICE_BANK = Object.freeze({ routing_number: '121141822', account_numbe
 const DEPOSIT_CENTS = 10_000;
 const PAYOUT_CENTS = 2_500;
 const FAILED = new Set(['failed', 'canceled', 'returned']);
+const word = (value) => (typeof value === 'string' && /^[a-z0-9_.[\]-]{1,60}$/i.test(value) ? value : null);
+
+/** What kinds of numbers an account has. Never a digit of them. */
+export const numbersFound = (account) => JSON.stringify({
+  routing: (account?.routing_details ?? []).map((d) => ({ type: word(d.routing_number_type), for: word(d.payment_type), has_number: Boolean(d.routing_number), removed: Boolean(d.discarded_at) })),
+  account: (account?.account_details ?? []).map((d) => ({ type: word(d.account_number_type), has_full_number: Boolean(d.account_number), has_last_four: Boolean(d.account_number_safe), removed: Boolean(d.discarded_at) })),
+});
 
 export async function runSandboxCheck({
   client, legalEntityId, connectionId = null, log = console.log,
   tries = 60, waitMs = 10_000, sleep = (ms) => new Promise((done) => { setTimeout(done, ms); }),
 }) {
-  const until = async (label, read, done) => {
+  const until = async (label, read, done, show = () => null) => {
+    let last;
     for (let i = 0; i < tries; i += 1) {
-      const value = await read();
-      if (done(value)) return value;
+      last = await read();
+      if (done(last)) return last;
       await sleep(waitMs);
     }
-    throw new ModernTreasuryError(`Timed out waiting: ${label}.`, { code: 'timed_out' });
+    throw new ModernTreasuryError(`Timed out waiting: ${label}. Last seen: ${show(last)}`, { code: 'timed_out' });
   };
   const tenantId = randomUUID();
 
@@ -51,21 +62,31 @@ export async function runSandboxCheck({
     tenantId, legalEntityId, connectionId, name: 'ChecksOps sandbox check',
   }), randomUUID());
   const accountPath = `/api/internal_accounts/${opened.id}`;
-  const account = await until('the account to open', () => client.get(accountPath), (a) => a.status === 'active');
-  const details = depositDetails(account);
+  await until('the account to open', () => client.get(accountPath), (a) => a.status === 'active', (a) => word(a?.status));
   log('1. Test account open.');
   const tagged = await client.list('/api/internal_accounts', { 'metadata[checksops_tenant_id]': tenantId });
   if (tagged.length !== 1 || tagged[0].id !== opened.id) {
     throw new ModernTreasuryError('The account was not found by its tag.', { code: 'tag_lookup_failed' });
   }
-  log(`2. Found by its tag. It has one routing number (${details.routingNumber.length} digits) and one account number.`);
+  // The numbers may arrive a little after the account opens.
+  let account = null;
+  let numbersClear = false;
+  for (let i = 0; i < Math.min(tries, 12) && !numbersClear; i += 1) {
+    if (i) await sleep(waitMs);
+    account = await client.get(accountPath);
+    try { depositDetails(account); numbersClear = true; } catch (error) { if (!(error instanceof ModernTreasuryError)) throw error; }
+  }
+  log(numbersClear
+    ? '2. Found by its tag. It has one routing number and one account number for CheckAlt.'
+    : `2. Found by its tag, but its numbers for CheckAlt are not clear. Found: ${numbersFound(account)}`);
 
   await client.post('/api/simulations/incoming_payment_details/create_async', {
     type: 'ach', direction: 'credit', amount: DEPOSIT_CENTS, currency: 'USD', internal_account_id: opened.id,
   }, randomUUID(), { returnsObject: false });
   await until('the deposit to be spendable',
-    async () => availableCents(await client.get(`${accountPath}/balance_reports/latest`)),
-    (cents) => cents !== null && cents >= DEPOSIT_CENTS);
+    () => client.get(`${accountPath}/balance_reports/latest`),
+    (report) => (availableCents(report) ?? 0) >= DEPOSIT_CENTS,
+    (report) => JSON.stringify((report?.balances ?? []).map((b) => ({ type: word(b.balance_type), cents: b.amount }))));
   log(`3. Test deposit of $${(DEPOSIT_CENTS / 100).toFixed(2)} is spendable.`);
 
   const payee = await client.post('/api/counterparties', {
@@ -86,13 +107,11 @@ export async function runSandboxCheck({
   log('4. Test payment sent.');
   const finished = await until('the payment to finish',
     async () => normalizePaymentStatus((await client.get(`/api/payment_orders/${order.id}`)).status),
-    (status) => status === 'completed' || FAILED.has(status));
+    (status) => status === 'completed' || FAILED.has(status), word);
   if (finished !== 'completed') throw new ModernTreasuryError(`The test payment ended as ${finished}.`, { code: 'payment_not_completed' });
   log('5. Test payment completed.');
-  return { accountId: opened.id, paymentOrderId: order.id };
+  return { accountId: opened.id, paymentOrderId: order.id, numbersClear };
 }
-
-const word = (value) => (typeof value === 'string' && /^[a-z0-9_.[\]-]{1,60}$/i.test(value) ? value : null);
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (process.argv.length !== 3 || process.argv[2] !== '--secret-stdin') {
@@ -105,6 +124,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const client = createModernTreasuryClient({ ...keysFrom(input), testAccountId: SANDBOX.testAccountId });
       const made = await runSandboxCheck({ client, legalEntityId: SANDBOX.legalEntityId, connectionId: SANDBOX.connectionId });
       console.log(`Finished. Test account ${made.accountId}, test payment ${made.paymentOrderId}.`);
+      if (!made.numbersClear) {
+        console.log('Not passed: the payment worked, but the numbers for CheckAlt need a look (step 2).');
+        process.exitCode = 1;
+      }
     } catch (error) {
       const ours = error instanceof ModernTreasuryError;
       console.log(`Stopped: ${ours ? error.message : 'unexpected error'} ${JSON.stringify({
