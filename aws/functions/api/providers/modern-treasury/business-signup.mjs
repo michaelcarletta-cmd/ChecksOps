@@ -1,10 +1,13 @@
 /**
- * Company sign-up at Modern Treasury, in Moov's format. Pure: no network, no database.
+ * Company sign-up and payee identity checks at Modern Treasury, in Moov's format. Pure: no network, no database.
  *
  * A company is a "legal entity" there. It stays a draft while ChecksOps saves the business, its people, answers,
  * documents and terms one at a time, as it does with Moov, and is sent for review only once nothing is missing.
  * After that Modern Treasury holds the details and later edits answer 409 "profile locked", which ChecksOps'
  * onboarding code already knows from Moov.
+ *
+ * Payees: Modern Treasury asks for identity checks and terms only from account holders, not from people who are only
+ * paid (docs/embed-terms-of-use). ChecksOps checks every payee through Moov today, so payees get the same check here.
  *
  * The caller must never log a request built here: it can hold an EIN, SSN or date of birth.
  */
@@ -68,6 +71,25 @@ export function businessFields(b) {
   });
 }
 
+/** A person's own details, as Moov sends them for a payee or a representative. */
+export function personFields(p) {
+  const born = p.birthDate;
+  const ssn = p.governmentID?.ssn?.full;
+  return present({
+    first_name: p.name?.firstName,
+    last_name: p.name?.lastName,
+    email: p.email,
+    phone_numbers: phoneOf(p.phone),
+    addresses: addressOf(p.address, 'residential'),
+    date_of_birth: born ? `${born.year}-${String(born.month).padStart(2, '0')}-${String(born.day).padStart(2, '0')}` : undefined,
+    identifications: ssn ? [{ id_type: 'us_ssn', id_number: String(ssn).replace(/\D/g, '') }] : undefined,
+  });
+}
+
+/** Whether these are the details already sent. The SSN cannot be compared: Modern Treasury does not give it back. */
+export const samePerson = (entity, fields) => ['first_name', 'last_name', 'date_of_birth'].every((k) => entity[k] === fields[k])
+  && ['line1', 'postal_code'].every((k) => entity.addresses?.[0]?.[k] === fields.addresses?.[0]?.[k]);
+
 /** Moov's representative body as { person, link }: the person's own fields, and how they relate to the company. */
 export function representativeFields(rep) {
   const roles = [
@@ -75,18 +97,8 @@ export function representativeFields(rep) {
     ...(rep.responsibilities?.isController ? ['control_person'] : []),
   ];
   if (!roles.length) invalid('person_needs_a_role');
-  const born = rep.birthDate;
-  const ssn = rep.governmentID?.ssn?.full;
   return {
-    person: present({
-      first_name: rep.name?.firstName,
-      last_name: rep.name?.lastName,
-      email: rep.email,
-      phone_numbers: phoneOf(rep.phone),
-      addresses: addressOf(rep.address, 'residential'),
-      date_of_birth: born ? `${born.year}-${String(born.month).padStart(2, '0')}-${String(born.day).padStart(2, '0')}` : undefined,
-      identifications: ssn ? [{ id_type: 'us_ssn', id_number: String(ssn).replace(/\D/g, '') }] : undefined,
-    }),
+    person: personFields(rep),
     link: present({
       relationship_types: roles,
       ownership_percentage: rep.responsibilities?.isOwner ? rep.responsibilities.ownershipPercentage : undefined,
@@ -132,13 +144,28 @@ export function documentFields(form) {
 /** What Modern Treasury still needs before a draft may be sent for review. Names only, never values. */
 export function missingForReview(entity, documents) {
   const has = (list) => Array.isArray(list) && list.length > 0;
+  const holds = (type) => (entity.identifications ?? []).some((i) => i.id_type === type && !i.discarded_at);
+  const names = (checks) => checks.filter(([, ok]) => !ok).map(([name]) => name);
+  // Moov's own names: the pay-setup page and its log already read them.
+  if (entity.legal_entity_type === 'individual') {
+    return names([
+      ['individual.firstname', entity.first_name],
+      ['individual.lastname', entity.last_name],
+      ['individual.email', entity.email],
+      ['individual.mobile', has(entity.phone_numbers)],
+      ['individual.address', has(entity.addresses)],
+      ['individual.birthdate', entity.date_of_birth],
+      ['individual.ssn', holds('us_ssn')],
+      ['account.tos', entity.terms_of_use?.accepted_at],
+    ]);
+  }
   const people = (entity.legal_entity_associations ?? []).filter((l) => !l.discarded_at);
-  return [
+  return names([
     ['business.legal_name', entity.business_name],
     ['business.type', entity.legal_structure],
     ['business.description', entity.business_description],
     ['business.address', has(entity.addresses)],
-    ['business.ein', (entity.identifications ?? []).some((i) => i.id_type === 'us_ein' && !i.discarded_at)],
+    ['business.ein', holds('us_ein')],
     ['business.industry', has(entity.industry_classifications)],
     ['business.date_formed', entity.date_formed],
     ['business.intended_use', entity.intended_use],
@@ -146,13 +173,13 @@ export function missingForReview(entity, documents) {
     ['representatives', people.length > 0],
     ['document.proof_of_address', documents.some((d) => d.document_type === 'proof_of_address' && !d.discarded_at)],
     ['terms_of_service', entity.terms_of_use?.accepted_at],
-  ].filter(([, ok]) => !ok).map(([name]) => name);
+  ]);
 }
 
-/** Moov's capability list from the one status a company has here. */
-export function moovCapabilities(entity, missing = []) {
+/** Moov's capability list from the one status a company or payee has here. */
+export function moovCapabilities(entity, missing = [], names = MERCHANT_CAPABILITIES) {
   const status = { active: 'enabled', pending: 'pending' }[entity.status] ?? 'disabled';
-  return MERCHANT_CAPABILITIES.map((capability) => ({
+  return names.map((capability) => ({
     capability, status, ...(missing.length ? { requirements: { currentlyDue: missing } } : {}),
   }));
 }
@@ -160,7 +187,7 @@ export function moovCapabilities(entity, missing = []) {
 const VERIFICATION = Object.freeze({ active: 'verified', pending: 'pending', denied: 'failed' });
 /** The parts of a Moov account that say how far sign-up has got. */
 export const moovSignupState = (entity) => ({
-  accountType: 'business',
+  accountType: entity.legal_entity_type,
   verification: { verificationStatus: VERIFICATION[entity.status] ?? 'unverified' },
   ...(entity.status === 'suspended' ? { disabledOn: entity.updated_at } : {}),
   ...(entity.terms_of_use?.accepted_at ? { termsOfService: { acceptedDate: entity.terms_of_use.accepted_at } } : {}),

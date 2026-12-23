@@ -20,7 +20,7 @@ It is test mode only and not connected to anything: no route, job or screen impo
 | Create a payee; add, read and remove a bank; verify it with two deposit amounts | Built |
 | Open the company's wallet | Built; needs an approved business first |
 | Company sign-up: business, people, documents, monthly volume, terms, review result | Built. ChecksOps' own sign-up code runs on it in tests. Cannot finish until the questions below are on the screen |
-| Payee terms and identity checks | Not built |
+| Payee terms, identity checks, review result, disconnect | Built. ChecksOps' own payee code runs on it in tests. A person can finish; a business payee waits for the same missing answers as a company |
 | Linking a bank by login | Not built |
 | Invoices, monthly fees and fee plans, automatic sweeps, platform finance screens | Not built |
 
@@ -53,11 +53,28 @@ ChecksOps does not ask for these today. Until a screen does, a company stays a d
 
 The missing-answer list is ours, from their guide. Their program for ChecksOps may ask for more or less.
 
+## Payees: a choice to make
+
+Through Moov, every payee accepts terms and gives an SSN or EIN. The adapter does the same, so nothing is less checked
+than today. Modern Treasury does not appear to require it: its terms page says people who are only paid do not accept
+its terms, and its onboarding page requires checks for account holders (read 2026-12-23).
+
+- **Keep the check:** same safety as today. Payees must be shown Modern Treasury's terms, and business payees need the
+  extra answers above.
+- **Drop it:** payees give only their bank, and ChecksOps stops collecting their SSNs. Nobody then checks who the payee
+  is. This needs a change to the pay-setup page and its database rules, and a yes from Modern Treasury and the lawyer.
+
+Two things to know while the check stays:
+
+- The pay-setup page asks for Moov's 4-digit code. Modern Treasury needs two deposit amounts, so the page needs a second box.
+- Once a payee is sent for review the details are locked. Sending the same name, birth date and address again is accepted,
+  but a corrected SSN cannot be noticed or applied: Modern Treasury does not give the SSN back to compare.
+
 ## Not proven yet
 
 All of this is tested against a pretend Modern Treasury. Still to check in the real Sandbox: wallet-to-wallet (`book`)
-payments, finding accounts by tag, bank verification, that a repeated request is not paid twice, the whole company
-sign-up, and whether saving a draft again replaces its EIN and address or adds a second copy.
+payments, finding accounts by tag, bank verification, that a repeated request is not paid twice, company sign-up and
+payee checks, and whether saving a draft again replaces its EIN and address or adds a second copy.
 `scripts/modern-treasury-sandbox-check.mjs` covers only opening an account, a deposit and one payout.
 
 ## Must be answered before real money
