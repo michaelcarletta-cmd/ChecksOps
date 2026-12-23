@@ -165,7 +165,8 @@ test('webhooks need a good signature, test mode and a known resource', () => {
   assert.equal(readModernTreasuryWebhook(event({ ...good, object: 'constructor' }), 'hook').ignored, true);
 });
 
-function fakeProvider({ finalStatus = 'completed' } = {}) {
+function fakeProvider({ finalStatus = 'completed', tagWorks = true } = {}) {
+  const payeeAccountId = randomUUID();
   const accountId = randomUUID();
   const orderId = randomUUID();
   let balance = 0;
@@ -176,6 +177,8 @@ function fakeProvider({ finalStatus = 'completed' } = {}) {
       accountReads += 1;
       return reply(200, { ...activeAccount(accountReads < 2 ? { status: 'pending_activation' } : {}), id: accountId, live_mode: false });
     }
+    if (call.path === '/api/internal_accounts') return reply(200, tagWorks ? [{ id: accountId, live_mode: false }] : []);
+    if (call.path === '/api/counterparties') return reply(201, { id: randomUUID(), live_mode: false, accounts: [{ id: payeeAccountId }] });
     if (call.path.startsWith('/api/simulations/')) { balance += call.json.amount; return reply(202, { id: randomUUID(), object: 'async' }); }
     if (call.path.endsWith('/balance_reports/latest')) return reply(200, { live_mode: false, balances: [{ balance_type: 'current_available', currency: 'USD', amount: balance }] });
     if (call.method === 'POST' && call.path === '/api/payment_orders') return reply(200, { id: orderId, live_mode: false, status: 'approved' });
@@ -184,7 +187,7 @@ function fakeProvider({ finalStatus = 'completed' } = {}) {
   });
 }
 const checkArgs = (client, lines = []) => ({
-  client, legalEntityId: randomUUID(), payeeAccountId: randomUUID(), log: (l) => lines.push(l), sleep: async () => {}, tries: 4,
+  client, legalEntityId: randomUUID(), log: (l) => lines.push(l), sleep: async () => {}, tries: 4,
 });
 
 test('the sandbox check walks deposit to payout and never prints the full account number', async () => {
@@ -192,15 +195,21 @@ test('the sandbox check walks deposit to payout and never prints the full accoun
   const { client, posts } = fakeProvider();
   await runSandboxCheck(checkArgs(client, lines));
   assert.deepEqual(posts().map((c) => c.path),
-    ['/api/internal_accounts', '/api/simulations/incoming_payment_details/create_async', '/api/payment_orders']);
-  assert.equal(new Set(posts().map((c) => c.headers['Idempotency-Key'])).size, 3);
+    ['/api/internal_accounts', '/api/simulations/incoming_payment_details/create_async', '/api/counterparties', '/api/payment_orders']);
+  assert.equal(new Set(posts().map((c) => c.headers['Idempotency-Key'])).size, 4);
   assert.match(lines.at(-1), /completed/);
-  assert.doesNotMatch(lines.join(), /1234567898/);
+  assert.doesNotMatch(lines.join(), /\d{4}/);
 });
 
 test('the sandbox check fails when the payment is returned', async () => {
   const { client } = fakeProvider({ finalStatus: 'returned' });
   await assert.rejects(runSandboxCheck(checkArgs(client)), code('payment_not_completed'));
+});
+
+test('the sandbox check pays nobody when the account cannot be found by its tag', async () => {
+  const { client, posts } = fakeProvider({ tagWorks: false });
+  await assert.rejects(runSandboxCheck(checkArgs(client)), code('tag_lookup_failed'));
+  assert.equal(posts().some((c) => c.path === '/api/payment_orders'), false);
 });
 
 test('nothing that runs in ChecksOps imports it yet', () => {

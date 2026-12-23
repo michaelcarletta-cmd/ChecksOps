@@ -114,7 +114,8 @@ All of this is tested against a pretend Modern Treasury. Still to check in the r
 payments, finding accounts by tag, bank verification, that a repeated request is not paid twice, company sign-up and
 payee checks, invoices (their emails, pay page and tag search), sweeps, the order of wallet history lines, and whether
 saving a draft again replaces its EIN and address or adds a second copy.
-`scripts/modern-treasury-sandbox-check.mjs` covers only opening an account, a deposit and one payout.
+The run-by-hand workflow `staging-modern-treasury-practice-payment.yml` covers only opening an account, finding it by
+tag, a deposit and one payout. It uses test money and deploys nothing.
 
 ## Must be answered before real money
 
