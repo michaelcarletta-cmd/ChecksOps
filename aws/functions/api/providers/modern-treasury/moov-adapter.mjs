@@ -12,6 +12,9 @@
  *   bank account                 external account of that counterparty
  *   payment method               a name built from the account it stands for (see METHOD_RE)
  *   transfer                     payment order
+ *   invoice                      invoice (invoices.mjs)
+ *   ChecksOps' monthly fee       payment order: the company's bank -> ChecksOps' own account
+ *   fee plan                     none: Modern Treasury bills ChecksOps, never its companies
  *   business or payee identity    legal entity and its associations (business-signup.mjs)
  *
  * Not connected: nothing imports this file, and client.mjs refuses to run outside staging.
@@ -32,12 +35,16 @@ import {
   personFields, representativeFields, samePerson,
 } from './business-signup.mjs';
 import { ModernTreasuryError, isId } from './client.mjs';
+import { buildInvoice, moovInvoice } from './invoices.mjs';
 import {
   availableCents, balanceCents, buildBankPull, buildBookTransfer, buildCustomerAccount, buildPayout, normalizePaymentStatus,
 } from './requests.mjs';
 
 export const ADAPTER_HOST = 'https://api.moov.io';
 const TERMS_TOKEN = 'modern-treasury-terms';
+/** The kinds tenant-billing-engine.mjs and tenant-collection-v2.mjs send. */
+const FEE_KINDS = new Set(['monthly_subscription', 'billing_verification']);
+const FEE_TAGS = ['checksops_kind', 'checksops_leg', 'checksops_payment_id', 'checksops_period', 'checksops_verification_id', 'collection_contract'];
 const ANSWERS_KEY = 'checksops_underwriting';
 
 /** ChecksOps status -> the Moov word normalizeTransferStatus maps back to that same status. */
@@ -120,10 +127,11 @@ function moovTransfer(order) {
  * @param client     createModernTreasuryClient(...)
  * @param bankPulls  offer the linked bank as a source. True for adding funds; false for sends and payroll.
  * @param connectionId, verificationAccountId  used only when a wallet is opened or a bank is verified
+ * @param platformWalletId  ChecksOps' own account, the only place a company's monthly fee may go. Without it no fee is pulled.
  * @param termsShown  true only once the ChecksOps screen shows Modern Treasury's own terms. Until then no
  *                    acceptance is recorded: agreeing to Moov's terms is not agreeing to theirs.
  */
-export function createMoovAdapter({ client, bankPulls, connectionId = null, verificationAccountId = null, termsShown = false }) {
+export function createMoovAdapter({ client, bankPulls, connectionId = null, verificationAccountId = null, platformWalletId = null, termsShown = false }) {
   if (typeof bankPulls !== 'boolean') throw new ModernTreasuryError('bankPulls must be chosen.', { code: 'bank_pulls_required' });
 
   async function party(id, options) {
@@ -284,16 +292,34 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
       order = buildBookTransfer({ transferId: key, tenantId, fromAccountId: from.id, toAccountId: to.id, amountCents });
     } else if (from.kind === 'pull' && to.kind === 'wallet') {
       if (!bankPulls) refuse(422, 'bank_pull_not_allowed');
-      const [, bank] = await Promise.all([ownWallet(to.id), verifiedBank(from.id)]);
+      const fee = isId(platformWalletId) && to.id === platformWalletId;
+      if (fee && !FEE_KINDS.has(body.metadata?.checksops_kind)) refuse(422, 'not_a_fee');
+      const [, bank] = await Promise.all([fee ? null : ownWallet(to.id), verifiedBank(from.id)]);
       const owner = await openParty(bank.counterparty_id, options);
       if (!isTenant(owner) || owner.external_id !== tenantId) refuse(422, 'bank_not_owned');
       order = buildBankPull({
         transferId: key, tenantId, toAccountId: to.id, fromExternalAccountId: bank.id, amountCents, holderType: bank.party_type,
       });
+      if (fee) {
+        for (const name of FEE_TAGS) if (body.metadata[name] !== undefined) order.metadata[name] = String(body.metadata[name]);
+      }
     } else {
       refuse(422, 'bank_to_recipient_not_supported');
     }
     return [201, moovTransfer(await client.post('/api/payment_orders', order, key, options))];
+  }
+
+  // --- invoices ---
+  async function invoiceOwner(accountId, options) {
+    const owner = await openParty(accountId, options);
+    return isTenant(owner) ? owner : refuse(422, 'not_an_organization');
+  }
+  /** One company never sees another's invoice, even with its id. */
+  async function invoiceOf(accountId, invoiceId, options) {
+    if (!isId(invoiceId)) notFound();
+    const owner = await invoiceOwner(accountId, options);
+    const invoice = await client.get(`/api/invoices/${invoiceId}`, options);
+    return invoice.metadata?.checksops_tenant_id === owner.external_id ? invoice : notFound();
   }
 
   const ROUTES = [
@@ -305,6 +331,14 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
     }],
     ['POST', /^\/accounts$/, async ({ body, key, options }) => {
       const foreign = body?.foreignID;
+      // Someone who is only sent an invoice: no wallet, no checks, no terms. ChecksOps gives no foreignID for them.
+      if (foreign === undefined && isId(key)) {
+        const { business, individual } = body?.profile ?? {};
+        const name = business?.legalBusinessName ?? [individual?.name?.firstName, individual?.name?.lastName].filter(Boolean).join(' ');
+        const email = business?.email ?? individual?.email;
+        if (!name || !email) refuse(422, 'name_and_email_required');
+        return [201, moovAccount(await client.post('/api/counterparties', { name, email, metadata: { checksops_invoice_customer: 'true' } }, key, options))];
+      }
       if (!isId(foreign)) refuse(422, 'foreign_id_required');
       const holder = { external_id: foreign, metadata: body.metadata };
       const same = await client.list('/api/counterparties', { external_id: foreign }, options);
@@ -496,6 +530,45 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
       return [200, { status: bank.verification_status === 'verified' ? 'successful' : 'sent-credit' }];
     }],
 
+    ['GET', /^\/accounts\/([^/]+)\/invoices$/, async ({ ids: [id], options }) => {
+      const owner = await invoiceOwner(id, options);
+      const rows = await client.list('/api/invoices', { 'metadata[checksops_tenant_id]': owner.external_id }, options);
+      return [200, rows.filter((i) => i.metadata?.checksops_tenant_id === owner.external_id).map((i) => moovInvoice(i))];
+    }],
+    ['POST', /^\/accounts\/([^/]+)\/invoices$/, async ({ ids: [id], body, key, options }) => {
+      if (!isId(key)) refuse(422, 'idempotency_key_required');
+      const owner = await invoiceOwner(id, options);
+      const [wallets, customer] = await Promise.all([walletsOf(owner, options), openParty(body?.customerAccountID, options)]);
+      if (customer.metadata?.checksops_invoice_customer !== 'true') refuse(422, 'not_an_invoice_customer');
+      const main = wallets.filter((w) => walletType(w) === 'default');
+      if (main.length !== 1) refuse(422, 'wallet_required');
+      const request = buildInvoice({ body, tenantId: owner.external_id, companyName: owner.name, walletId: main[0].id, customer });
+      return [201, moovInvoice(await client.post('/api/invoices', request, key, options))];
+    }],
+    ['GET', /^\/accounts\/([^/]+)\/invoices\/([^/]+)$/, async ({ ids: [id, invoiceId], options }) => {
+      const invoice = await invoiceOf(id, invoiceId, options);
+      return [200, moovInvoice(invoice, await client.list(`/api/invoices/${invoiceId}/invoice_line_items`, {}, options))];
+    }],
+    ['PATCH', /^\/accounts\/([^/]+)\/invoices\/([^/]+)$/, async ({ ids: [id, invoiceId], body, key, options }) => {
+      if (Object.keys(body ?? {}).join() !== 'status' || body.status !== 'unpaid') refuse(422, 'not_supported_by_modern_treasury');
+      const invoice = await invoiceOf(id, invoiceId, options);
+      // The same send again (it carries a key) is already done. Any other send of a sent invoice is refused, as at Moov.
+      if (invoice.status === 'unpaid' && isId(key)) return [200, moovInvoice(invoice)];
+      if (invoice.status !== 'draft') refuse(422, 'An invoice can only be sent while it is a draft');
+      return [200, moovInvoice(await client.patch(`/api/invoices/${invoiceId}`, { status: 'unpaid' }, key ?? randomUUID(), options))];
+    }],
+    ['DELETE', /^\/accounts\/([^/]+)\/invoices\/([^/]+)$/, async ({ ids: [id, invoiceId], options }) => {
+      const invoice = await invoiceOf(id, invoiceId, options);
+      // Modern Treasury would void a paid invoice. That would hide money that came in.
+      if (invoice.amount_paid > 0 || !['draft', 'unpaid', 'voided'].includes(invoice.status)) refuse(422, 'This invoice has a payment and cannot be canceled');
+      if (invoice.status !== 'voided') await client.patch(`/api/invoices/${invoiceId}`, { status: 'voided' }, randomUUID(), options);
+      return [204, null];
+    }],
+
+    // Moov's fee plans are how Moov bills each company. There are none here, and that is the true answer.
+    ['GET', /^\/accounts\/[^/]+\/fee-plans$/, async () => [200, []]],
+    ['GET', /^\/accounts\/[^/]+\/fee-plan-agreements$/, async () => [200, []]],
+
     ['POST', /^\/accounts\/[^/]+\/transfers$/, createTransfer],
     ['GET', /^\/accounts\/[^/]+\/transfers\/([^/]+)$/, async ({ ids: [id], options }) => {
       if (!isId(id)) notFound();
@@ -542,7 +615,10 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
       // was created must read as refused.
       const refused = error.status >= 400 && error.status < 500 && ![408, 409, 429].includes(error.status);
       if (moneyMove && !error.uncertain) return answer(refused ? error.status : 422, { error: error.code ?? 'refused' });
-      if (error.status && !(error.status < 400)) return answer(error.status, { error: error.code ?? 'provider_error' });
+      if (error.status && !(error.status < 400)) {
+        // Fee collection looks for the word "unknown" to hold a payment for a person to check.
+        return answer(error.status, { error: moneyMove ? 'unknown_result' : (error.code ?? 'provider_error') });
+      }
       throw error;
     }
   };

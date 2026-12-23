@@ -14,7 +14,8 @@
 import { MERCHANT_CAPABILITIES } from '../parity/moov-capabilities.mjs';
 import { ModernTreasuryError } from './client.mjs';
 
-const invalid = (code) => { throw new ModernTreasuryError(code, { code }); };
+/** Refused here, before anything is sent: a 422, as Moov answers details it cannot take. */
+const invalid = (code) => { throw new ModernTreasuryError(code, { status: 422, code }); };
 const present = (object) => Object.fromEntries(Object.entries(object).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 
 /** NAICS codes offered in place of Moov's industry list. The saved value is `naics-<code>`. */

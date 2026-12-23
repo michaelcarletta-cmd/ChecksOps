@@ -35,6 +35,8 @@ export class ModernTreasuryError extends Error {
     this.code = code;
     this.parameter = parameter;
     this.uncertain = uncertain;
+    // The name ChecksOps' fee collection (tenant-collection-v2.mjs isTimeoutOrUnknown) looks for.
+    this.unknown = this.uncertain;
   }
 }
 

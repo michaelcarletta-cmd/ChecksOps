@@ -22,7 +22,10 @@ It is test mode only and not connected to anything: no route, job or screen impo
 | Company sign-up: business, people, documents, monthly volume, terms, review result | Built. ChecksOps' own sign-up code runs on it in tests. Cannot finish until the questions below are on the screen |
 | Payee terms, identity checks, review result, disconnect | Built. ChecksOps' own payee code runs on it in tests. A person can finish; a business payee waits for the same missing answers as a company |
 | Linking a bank by login | Not built |
-| Invoices, monthly fees and fee plans, automatic sweeps, platform finance screens | Not built |
+| Invoices: create, send, resend, sync, cancel, delete, recover | Built. ChecksOps' own invoice code runs on it in tests. An invoice needs a due date |
+| ChecksOps' monthly fee and the $1 bank check | Built. ChecksOps' own fee code runs on it in tests |
+| Fee plans | None there. Modern Treasury bills ChecksOps, not its companies, so the list is empty |
+| Automatic sweeps, platform finance screens | Not built |
 
 A job that is not built answers `not_supported_by_modern_treasury`. It is never skipped quietly.
 
@@ -70,11 +73,26 @@ Two things to know while the check stays:
 - Once a payee is sent for review the details are locked. Sending the same name, birth date and address again is accepted,
   but a corrected SSN cannot be noticed or applied: Modern Treasury does not give the SSN back to compare.
 
+## Invoices and monthly fees
+
+- **Due date.** Optional on ChecksOps' invoice form, required at Modern Treasury. Without one the invoice is refused with
+  "Add a due date"; none is made up. The form should require it before a switch.
+- **Paying online** pulls the money from the customer's bank. Their guide says the company's account must have ACH debits
+  turned on for that, so ask Modern Treasury.
+- **Emails.** Modern Treasury is asked to email the customer when an invoice is sent, as Moov does. Its page, sender name
+  and wording are theirs; not seen yet.
+- **Canceling.** An invoice with money paid or on its way cannot be canceled. ChecksOps' cancel button still marks its own
+  copy canceled when the provider says no, and later syncs skip canceled invoices. It does the same with Moov today.
+- **Monthly fee.** Pulled from the company's own bank into one ChecksOps account (`platformWalletId`) and nowhere else.
+  Before real use, the fee destination pinned in `tenant-collection-v2.mjs` (a Moov account) must be replaced.
+- An unclear answer to a fee pull is held as "reconciliation required", and the same month always uses the same key.
+
 ## Not proven yet
 
 All of this is tested against a pretend Modern Treasury. Still to check in the real Sandbox: wallet-to-wallet (`book`)
 payments, finding accounts by tag, bank verification, that a repeated request is not paid twice, company sign-up and
-payee checks, and whether saving a draft again replaces its EIN and address or adds a second copy.
+payee checks, invoices (their emails, pay page and tag search), and whether saving a draft again replaces its EIN and
+address or adds a second copy.
 `scripts/modern-treasury-sandbox-check.mjs` covers only opening an account, a deposit and one payout.
 
 ## Must be answered before real money

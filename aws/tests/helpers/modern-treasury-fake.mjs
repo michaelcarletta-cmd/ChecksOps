@@ -31,7 +31,7 @@ export async function borrowMoovTestSetup(file, ids, names) {
 export function pretendModernTreasury() {
   const now = '2026-12-23T15:00:00Z';
   const base = (object) => ({ id: randomUUID(), object, live_mode: false, created_at: now, updated_at: now, discarded_at: null });
-  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [], legal_entities: [], legal_entity_associations: [], documents: [] };
+  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [], legal_entities: [], legal_entity_associations: [], documents: [], invoices: [] };
   const balances = new Map();
   const calls = [];
   const state = { failNextPost: null };
@@ -81,6 +81,15 @@ export function pretendModernTreasury() {
         balances: balances.has(id) ? [{ balance_type: 'current_available', currency: 'USD', amount: balances.get(id) }] : [],
       });
     }
+    if (kind === 'invoices' && action === 'invoice_line_items') return reply(200, rows.find((r) => r.id === id).lines.map((l) => ({ ...base('invoice_line_item'), ...l })));
+    if (init.method === 'PATCH' && kind === 'invoices') {
+      const row = rows.find((r) => r.id === id);
+      // Their rule: only draft -> unpaid, and draft, unpaid or paid -> voided.
+      const allowed = { unpaid: ['draft'], voided: ['draft', 'unpaid', 'paid'] }[body.status] ?? [];
+      if (!allowed.includes(row.status)) return reply(422, { errors: { code: 'parameter_invalid' } });
+      Object.assign(row, { status: body.status, ...(body.status === 'unpaid' ? { issued_at: now } : { voided_at: now }) });
+      return reply(200, row);
+    }
     if (init.method === 'GET' && id) {
       const row = rows.find((r) => r.id === id);
       return row ? reply(200, kind === 'legal_entities' ? showEntity(row) : row) : reply(404, { errors: { code: 'resource_not_found' } });
@@ -114,6 +123,13 @@ export function pretendModernTreasury() {
     if (kind === 'documents') {
       return reply(201, add(kind, { ...base('document'), document_type: form.get('document_type'), documentable_type: form.get('documentable_type'), documentable_id: form.get('documentable_id'), size: form.get('file').size }));
     }
+    if (kind === 'invoices') {
+      const { invoice_line_items: lines, ...rest } = body;
+      return reply(201, add(kind, {
+        ...base('invoice'), ...rest, lines, status: 'draft', number: `2026-${rows.length + 1}`, amount_paid: 0, issued_at: null, paid_at: null,
+        total_amount: lines.reduce((sum, l) => sum + l.unit_amount * l.quantity, 0), hosted_url: 'https://pay.example/invoice',
+      }));
+    }
     if (kind === 'payment_orders') {
       const repeat = rows.find((r) => r.key === init.headers['Idempotency-Key']);
       if (repeat) return reply(200, repeat);
@@ -140,7 +156,7 @@ export function pretendModernTreasury() {
         routing_details: [{ ...body.routing_details[0], bank_name: 'Test Bank', discarded_at: null }],
       }));
     }
-    if (kind === 'counterparties') return reply(201, party(body.name, body.external_id, body.metadata, body.legal_entity_id ?? null));
+    if (kind === 'counterparties') return reply(201, Object.assign(party(body.name, body.external_id ?? null, body.metadata, body.legal_entity_id ?? null), { email: body.email ?? null }));
     if (kind === 'internal_accounts') return reply(201, wallet(body.metadata.checksops_tenant_id, 0, { ...body, status: 'active' }));
     return reply(500, { errors: { code: 'unexpected' } });
   };

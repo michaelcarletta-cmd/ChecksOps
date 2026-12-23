@@ -149,6 +149,10 @@ test('it goes for review once, only when the last missing answer arrives, and is
     assert.deepEqual(await missing(), [
       'business.industry', 'business.date_formed', 'business.intended_use', 'underwriting.monthly_volume', 'document.proof_of_address', 'terms_of_service',
     ]);
+    const tooBig = await s.run('moov-underwriting', {
+      action: 'save', answers: { ...x.UNDERWRITING, sendFunds: { ach: { estimatedActivity: { monthlyVolumeRange: 'over-5m' } } } },
+    });
+    assert.deepEqual([tooBig.ok, tooBig.statusCode], [false, 422], JSON.stringify(tooBig));
     const answers = await s.run('moov-underwriting', { action: 'save', answers: x.UNDERWRITING });
     assert.equal(answers.ok, true, JSON.stringify(answers));
     assert.equal(s.company().expected_activity_volume, 50_000);
