@@ -248,7 +248,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-20
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql204-claimtitan-note-outbox-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql204-production-apply"\]/);
-  assert.match(rows, /sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207\)/);
+  assert.match(rows, /sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207, sql209\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql204-executor.test.mjs', 'aws/tests/release-sql204-production-apply.test.mjs', 'aws/tests/sql204-claimtitan-note-outbox-pg.test.mjs']) {
@@ -350,7 +350,7 @@ test('order: no predecessor; one new table with one tenant SELECT policy, one ne
   assert.match(runbook, /\*\*Production inspect \(2026-12-20\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql204` \|/);
-  assert.match(oneShot, /`sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`\) \|/);
+  assert.match(oneShot, /`sql200`, `sql201`, `sql202`, `sql203`, `sql204`, `sql205`, `sql206`, `sql207`, `sql209`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql204-claimtitan-note-outbox-production-apply\.mjs --inspect/);
 });
 

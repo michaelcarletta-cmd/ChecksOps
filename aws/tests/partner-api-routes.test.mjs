@@ -10,7 +10,9 @@
  *     asked, the link is made, and only then COMMIT; presigned PUTs carry the declared type and size;
  *   - idempotency: the same key and body replay the first check; the same key with another body is refused;
  *   - submit: refuses until the images are in S3, then runs OCR as the acting user; a second submit does not read again;
- *   - reads: one check, the list, the events; a database refusal never leaks SQL.
+ *   - reads: one check, the list, the events; a database refusal never leaks SQL;
+ *   - company access and alert addresses (SQL 209): asked for only where SQL 209 is applied; without it every connection reads
+ *     as before. The same calls run on PostgreSQL 16 in aws/tests/partner-api-company-hooks-pg.test.mjs.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -19,12 +21,14 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  PARTNER_API_HOOK_EVENTS,
   PARTNER_API_IMAGE_TYPES,
   PARTNER_API_KEY_RE,
   handlePartnerApiRequest,
   isPartnerApiPath,
   matchPartnerApiRoute,
   parseCreateRequest,
+  parseHookRequest,
   partnerKeyFromEvent,
 } from '../functions/api/partner-api.mjs';
 import { handleAppServiceRequest } from '../functions/api/app-services.mjs';
@@ -427,6 +431,39 @@ test('reads: one check, the list and the events run as the acting user and commi
   assert.equal((await run('/partner/v1/events', event({ query: { after: '-1' } }), {})).out.error, 'invalid_field');
 });
 
+test('me: names the company of the key as the acting user, commits nothing but authenticate, and gives nothing to a bad key', async () => {
+  assert.deepEqual(matchPartnerApiRoute('/partner/v1/me', 'GET'), { name: 'get_me' });
+  assert.equal(matchPartnerApiRoute('/partner/v1/me', 'POST').name, 'method_not_allowed');
+  assert.equal(matchPartnerApiRoute('/partner/v1/me/x', 'GET').name, 'not_found');
+
+  const db = recordingDb({
+    aws_partner_api_authenticate: result(AUTH_OK),
+    'FROM public.tenants': { rows: [{ id: TENANT, name: 'Example Adjusting' }], rowCount: 1 },
+  });
+  assert.deepEqual(await handlePartnerApiRequest(event(), '/partner/v1/me', 'GET', { connect: async () => db }), {
+    ok: true,
+    statusCode: 200,
+    connection: { id: CONNECTION, partner: 'ClaimTitan', reads: 'filed' },
+    company: { id: TENANT, name: 'Example Adjusting' },
+  });
+  const read = db.calls.findIndex((c) => c.text.includes('FROM public.tenants'));
+  assert.deepEqual(db.calls[read].params, [TENANT]);
+  const bound = db.calls.findIndex((c) => c.text.includes('set_config') && c.params?.[1] === USER);
+  assert.ok(bound > -1 && bound < read, 'the acting user is bound before the read');
+  assert.equal(db.texts().filter((t) => t === 'COMMIT').length, 1);
+  assert.equal(db.texts().at(-1), 'ROLLBACK');
+  assert.equal(db.ended, 1);
+
+  const hidden = recordingDb({ aws_partner_api_authenticate: result(AUTH_OK) });
+  const unnamed = await handlePartnerApiRequest(event(), '/partner/v1/me', 'GET', { connect: async () => hidden });
+  assert.deepEqual([unnamed.statusCode, unnamed.company], [200, { id: TENANT, name: null }]);
+
+  const refused = recordingDb({ aws_partner_api_authenticate: result({ ok: false, error: 'invalid_key' }) });
+  const bad = await handlePartnerApiRequest(event(), '/partner/v1/me', 'GET', { connect: async () => refused });
+  assert.deepEqual([bad.statusCode, bad.error, bad.company], [401, 'invalid_key', undefined]);
+  assert.equal(refused.texts().some((t) => t.includes('public.tenants')), false);
+});
+
 test('a database refusal is answered in the API\'s own words; an unexpected error says only that a retry is safe', async () => {
   const withError = async (error) => {
     const db = recordingDb({ aws_partner_api_authenticate: result(AUTH_OK), aws_partner_api_list_events: () => { throw error; } });
@@ -455,4 +492,111 @@ test('a database refusal is answered in the API\'s own words; an unexpected erro
   }
   const unreachable = await handlePartnerApiRequest(event(), '/partner/v1/events', 'GET', { connect: async () => { throw new Error('ECONNREFUSED 10.0.0.1'); } }).catch((e) => e);
   assert.deepEqual([unreachable.statusCode, unreachable.error], [503, 'unavailable']);
+});
+
+const INSTALLED = { rows: [{ installed: true }], rowCount: 1 };
+const COMPANY = { to_regprocedure: INSTALLED, aws_partner_api_has_company_scope: result(true) };
+const call = async (method, route, ev, handlers = {}) => {
+  // The longer needle first: to_regprocedure names aws_partner_api_has_company_scope too.
+  const db = recordingDb({ aws_partner_api_authenticate: result(AUTH_OK), ...handlers });
+  const out = await handlePartnerApiRequest(ev, route, method, { connect: async () => db });
+  assert.equal(db.ended, 1);
+  return { db, out, asked: (name) => db.calls.filter((c) => c.text.includes(name)) };
+};
+
+test('company access: read only where SQL 209 is applied and the connection has it; otherwise exactly the checks it filed', async () => {
+  const OTHER = { ...SNAPSHOT, external_claim_id: null };
+  // Not applied (production today): the function is looked for and never called, and the reads are SQL 187's.
+  const without = await call('GET', '/partner/v1/checks', event(), { aws_partner_api_list_checks: result([SNAPSHOT]) });
+  assert.deepEqual(without.out.checks, [SNAPSHOT]);
+  assert.equal(without.asked('SELECT public.aws_partner_api_has_company_scope').length, 0);
+  assert.equal(without.asked('company_list_checks').length, 0);
+  // Applied, but this connection has no company access.
+  const filed = await call('GET', '/partner/v1/checks', event(), { to_regprocedure: INSTALLED, aws_partner_api_has_company_scope: result(false), aws_partner_api_list_checks: result([SNAPSHOT]) });
+  assert.deepEqual(filed.out.checks, [SNAPSHOT]);
+  assert.equal(filed.asked('company_list_checks').length, 0);
+  // With it: the company's checks, by claim number when asked.
+  const all = await call('GET', '/partner/v1/checks', event({ query: { claim_number: ' CLM-9 ', limit: '5' } }), { ...COMPANY, aws_partner_api_company_list_checks: result([OTHER]) });
+  assert.deepEqual([all.out.statusCode, all.out.checks], [200, [OTHER]]);
+  assert.deepEqual(all.asked('company_list_checks')[0].params, [CONNECTION, 'CLM-9', 5]);
+  // external_claim_id is the partner's own id: always SQL 187's list, and access is not even asked.
+  const own = await call('GET', '/partner/v1/checks', event({ query: { external_claim_id: 'CT-1001' } }), { ...COMPANY, 'public.aws_partner_api_list_checks': result([SNAPSHOT]) });
+  assert.deepEqual(own.out.checks, [SNAPSHOT]);
+  assert.equal(own.asked('company').length, 0);
+  // claim_number without access is refused, and never both filters.
+  const refused = await call('GET', '/partner/v1/checks', event({ query: { claim_number: 'CLM-9' } }));
+  assert.deepEqual([refused.out.statusCode, refused.out.error], [403, 'company_access_required']);
+  const both = await call('GET', '/partner/v1/checks', event({ query: { claim_number: 'a', external_claim_id: 'b' } }), COMPANY);
+  assert.deepEqual([both.out.statusCode, both.out.field], [400, 'claim_number']);
+
+  // One check: its own is answered by SQL 187 alone; another of the company's only with access.
+  const mine = await call('GET', `/partner/v1/checks/${CHECK}`, event(), { ...COMPANY, 'public.aws_partner_api_get_check': result(SNAPSHOT) });
+  assert.deepEqual(mine.out.check, SNAPSHOT);
+  assert.equal(mine.asked('company').length, 0);
+  const theirs = await call('GET', `/partner/v1/checks/${CHECK}`, event(), { ...COMPANY, 'public.aws_partner_api_get_check': result(null), aws_partner_api_company_get_check: result(OTHER) });
+  assert.deepEqual([theirs.out.statusCode, theirs.out.check], [200, OTHER]);
+  const none = await call('GET', `/partner/v1/checks/${CHECK}`, event(), { to_regprocedure: INSTALLED, aws_partner_api_has_company_scope: result(false) });
+  assert.deepEqual([none.out.statusCode, none.out.error, none.asked('company_get_check').length], [404, 'check_not_found', 0]);
+  // The key test says which it is; every read rolls back.
+  const me = await call('GET', '/partner/v1/me', event(), COMPANY);
+  assert.equal(me.out.connection.reads, 'company');
+  for (const { db } of [without, all, theirs, me]) assert.equal(db.texts().at(-1), 'ROLLBACK');
+});
+
+test('hooks: routes, the address and event type checked before the database, one committed call as the acting user', async () => {
+  const HOOK = '55555555-5555-4555-8555-555555555555';
+  assert.deepEqual(matchPartnerApiRoute('/partner/v1/hooks', 'POST'), { name: 'add_hook' });
+  assert.deepEqual(matchPartnerApiRoute(`/partner/v1/hooks/${HOOK}`, 'DELETE'), { name: 'remove_hook', hookId: HOOK });
+  assert.equal(matchPartnerApiRoute('/partner/v1/hooks', 'GET').name, 'method_not_allowed');
+  assert.equal(matchPartnerApiRoute(`/partner/v1/hooks/${HOOK}`, 'POST').name, 'method_not_allowed');
+  assert.equal(matchPartnerApiRoute('/partner/v1/hooks/x', 'DELETE').name, 'not_found');
+  // The event types are SQL 209's.
+  const sql = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql/209_partner_company_hooks.sql'), 'utf8');
+  assert.ok(sql.includes(`_event_type NOT IN (${PARTNER_API_HOOK_EVENTS.map((t) => `'${t}'`).join(', ')})`));
+
+  const url = 'https://hooks.zapier.example/abc?x=1';
+  assert.deepEqual(parseHookRequest(event({ body: { url: ` ${url} `, event_type: 'check.read' } })), { url, eventType: 'check.read' });
+  for (const [body, field] of [
+    [{}, 'url'], [{ url: 'http://a.example/', event_type: 'check.read' }, 'url'], [{ url: 'https://u:p@a.example/', event_type: 'check.read' }, 'url'],
+    [{ url: 'https://a.example/a b', event_type: 'check.read' }, 'url'], [{ url: `https://a.example/${'x'.repeat(2000)}`, event_type: 'check.read' }, 'url'],
+    [{ url: 'not an address', event_type: 'check.read' }, 'url'], [{ url: 7, event_type: 'check.read' }, 'url'],
+    [{ url, event_type: 'payment.sent' }, 'event_type'], [{ url }, 'event_type'],
+  ]) {
+    const { db, out } = await call('POST', '/partner/v1/hooks', event({ body }));
+    assert.deepEqual([out.statusCode, out.error, out.field], [400, 'invalid_field', field], JSON.stringify(body).slice(0, 80));
+    assert.equal(db.texts().some((t) => t.includes('add_hook')), false);
+  }
+
+  const added = await call('POST', '/partner/v1/hooks', event({ body: { url, event_type: 'check.read' } }), { aws_partner_api_add_hook: result({ ok: true, hook_id: HOOK, event_type: 'check.read' }) });
+  assert.deepEqual(added.out, { ok: true, statusCode: 201, hook: { id: HOOK, event_type: 'check.read' } });
+  assert.deepEqual(added.asked('add_hook')[0].params, [CONNECTION, url, 'check.read']);
+  const removed = await call('DELETE', `/partner/v1/hooks/${HOOK}`, event(), { aws_partner_api_remove_hook: result({ ok: true, hook_id: HOOK }) });
+  assert.deepEqual(removed.out, { ok: true, statusCode: 200, hook: { id: HOOK, removed: true } });
+  assert.deepEqual(removed.asked('remove_hook')[0].params, [CONNECTION, HOOK]);
+  for (const { db } of [added, removed]) {
+    const texts = db.texts();
+    assert.equal(texts.filter((t) => t === 'COMMIT').length, 2);
+    assert.equal(texts.at(-1), 'COMMIT');
+    const bound = db.calls.findIndex((c) => c.text.includes('set_config') && c.params?.[1] === USER);
+    assert.ok(bound > -1 && bound < db.calls.findIndex((c) => c.text.includes('_hook(')));
+  }
+});
+
+test('hooks: a refusal is answered in the API\'s own words and rolled back; where SQL 209 is not applied they are switched off', async () => {
+  const HOOK = '55555555-5555-4555-8555-555555555555';
+  const thrown = (message, code) => () => { throw Object.assign(new Error(message), { code }); };
+  const body = { url: 'https://a.example/', event_type: 'check.read' };
+  for (const [method, route, needle, error, expected] of [
+    ['POST', '/partner/v1/hooks', 'add_hook', thrown('too_many_hooks', '22023'), [409, 'too_many_hooks']],
+    ['POST', '/partner/v1/hooks', 'add_hook', thrown('function public.aws_partner_api_add_hook(uuid, text, text) does not exist', '42883'), [503, 'hooks_unavailable']],
+    ['DELETE', `/partner/v1/hooks/${HOOK}`, 'remove_hook', thrown('hook_not_found', 'P0002'), [404, 'hook_not_found']],
+    ['DELETE', `/partner/v1/hooks/${HOOK}`, 'remove_hook', thrown('not_authorized', '42501'), [403, 'not_authorized']],
+    ['POST', '/partner/v1/hooks', 'add_hook', result(null), [503, 'unavailable']],
+  ]) {
+    const { db, out } = await call(method, route, event({ body }), { [needle]: error });
+    assert.deepEqual([out.statusCode, out.error], expected);
+    assert.equal(db.texts().at(-1), 'ROLLBACK');
+    assert.equal(db.texts().filter((t) => t === 'COMMIT').length, 1);
+    assert.doesNotMatch(JSON.stringify(out), /aws_partner_api/);
+  }
 });

@@ -8,6 +8,8 @@ Status: available on **staging** and **production**. Webhook delivery is switche
 first: each environment has its own keys, checks and signing secrets, and a staging key does not work in
 production.
 
+Not switched on yet: alert addresses you set yourself (`/partner/v1/hooks`) and keys that read a whole company.
+
 ## What it does
 
 1. Your system files a check for a claim and receives upload addresses for the check images.
@@ -17,7 +19,8 @@ production.
 4. Your system reads the check or the event list to follow its progress.
 
 A key works for one company. Checks are recorded as filed by the ChecksOps user that the key acts as. A key
-sees only the checks it filed.
+sees only the checks it filed, unless ChecksOps has given it company access: then it reads every check of its
+own company, and gets events for them. A key never sees another company's checks.
 
 ## Base address
 
@@ -65,7 +68,7 @@ Every route that returns a check returns this shape.
 | Field | Meaning |
 |---|---|
 | `id` | The ChecksOps id of the check. Use it in the routes below. |
-| `external_claim_id` | Your claim id, as you sent it. |
+| `external_claim_id` | Your claim id, as you sent it. `null` on a check your key did not file. |
 | `external_reference` | Your optional reference, as you sent it, or `null`. |
 | `status` | Where the check is in ChecksOps. Starts as `uploaded`. Treat values you do not know as "in progress"; more may be added. |
 | `stage` | The ChecksOps workflow stage. Starts as `review`. |
@@ -77,6 +80,21 @@ Every route that returns a check returns this shape.
 | `created_at`, `updated_at` | Timestamps (ISO 8601, UTC). |
 
 ## Routes
+
+### Test the key: `GET /partner/v1/me`
+
+Says which company the key works for. Use it to check a key when a customer connects, and show `company.name`
+so they can see that they connected the right one. It counts against the rate limit like any other request.
+
+Answer, `200`:
+
+```json
+{ "ok": true, "statusCode": 200, "connection": { "id": "…", "partner": "zapier", "reads": "company" }, "company": { "id": "…", "name": "Example Adjusting" } }
+```
+
+`connection.reads` is `company` when the key reads every check of the company, and `filed` when it reads only the
+checks it filed. `company.name` is `null` when the name could not be read; the key still works. A bad key is answered
+`401 invalid_key`.
 
 ### File a check: `POST /partner/v1/checks`
 
@@ -160,12 +178,17 @@ If an image has not arrived, the answer is `409 images_missing` with `missing` l
 
 ### Read one check: `GET /partner/v1/checks/{id}`
 
-Answers `{ "ok": true, "check": { … } }`, or `404 check_not_found` when this key filed no check with that id.
+Answers `{ "ok": true, "check": { … } }`, or `404 check_not_found` when this key can read no
+check with that id.
 
 ### List checks: `GET /partner/v1/checks`
 
 Query: `external_claim_id` (optional, only that claim's checks) and `limit` (1 to 100, default 50). Newest
 first. Answers `{ "ok": true, "checks": [ … ] }`.
+
+A key with company access gets the company's newest checks. It can also send `claim_number` (the number printed
+on the check) instead of `external_claim_id`; any other key is answered `403 company_access_required` for it.
+`external_claim_id` only ever finds checks your key filed.
 
 ### List events: `GET /partner/v1/events`
 
@@ -197,6 +220,31 @@ Event types:
 an answer has fewer events than `limit`, you are up to date; poll again later (once a minute is plenty). Each
 event has a unique `id`; an event is never changed after it is written. `delivery_status` concerns webhook
 delivery and can be ignored if you have not given us a webhook address.
+
+### Turn an alert on: `POST /partner/v1/hooks`
+
+Asks for one event type to be sent to one address of yours, for example one Zapier automation. A key can have 50
+active addresses.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `url` | yes | An `https://` address, at most 2000 characters, without a username or password. |
+| `event_type` | yes | `check.created`, `check.read`, `check.read_failed` or `check.status_changed`. |
+
+Answer, `201`:
+
+```json
+{ "ok": true, "statusCode": 201, "hook": { "id": "5d0c…", "event_type": "check.read" } }
+```
+
+Asking again with the same address and event type answers the same `id`. Each alert is the request described
+under Webhooks below, signed the same way. Only events after the address was added are sent. If your address
+answers `410`, the alert is turned off.
+
+### Turn an alert off: `DELETE /partner/v1/hooks/{id}`
+
+Answers `{ "ok": true, "hook": { "id": "5d0c…", "removed": true } }`. Alerts still waiting for that address are
+dropped. Turning it off again is fine. `404 hook_not_found` when this key has no such alert.
 
 ## Webhooks (on in staging and production)
 
@@ -254,18 +302,22 @@ link-local address is refused, and the address must not carry a username or pass
 | 400 | `invalid_field` | A field was refused; see `field`. | Fix the request. |
 | 401 | `invalid_key` | The key is missing, malformed, unknown or revoked. | Check the header; ask ChecksOps for a new key. |
 | 403 | `connection_suspended` | The ChecksOps user the key acts as is no longer a member of the company. | Contact ChecksOps. |
+| 403 | `company_access_required` | `claim_number` needs a key with company access. | Use `external_claim_id`, or ask ChecksOps. |
 | 403 | `not_authorized` | The key may not do this for the company. | Contact ChecksOps. |
 | 404 | `not_found` | No such route. | Check the address. |
-| 404 | `check_not_found` | This key filed no check with that id. | Check the id. |
+| 404 | `check_not_found` | This key can read no check with that id. | Check the id. |
+| 404 | `hook_not_found` | This key has no alert with that id. | Nothing to turn off. |
 | 405 | `method_not_allowed` | The route does not take that method. | Check the method. |
 | 409 | `idempotency_key_reused` | The `Idempotency-Key` was used for a different request. | Use a new key for a new check. |
 | 409 | `images_missing` | Submit was called before the uploads finished; see `missing`. | Upload, then submit again. |
+| 409 | `too_many_hooks` | The key has 50 active alert addresses. | Turn one off first. |
 | 409 | `conflict` | The request conflicts with one already made. | Read the check; do not retry unchanged. |
 | 413 | `file_too_large` | An image is over 25 MB; see `max_bytes`. | Send a smaller file. |
 | 415 | `unsupported_type` | The `content_type` is not accepted. | Send one of the accepted types. |
 | 429 | `rate_limited` | Over 120 requests in the minute. | Wait `retry_after_seconds`. |
 | 503 | `uploads_unavailable` | Check uploads are switched off in this environment. | Retry later; contact ChecksOps if it lasts. |
 | 503 | `not_filed` | The check could not be filed. Nothing was saved. | Retry with the same `Idempotency-Key`. |
+| 503 | `hooks_unavailable` | Alert addresses are switched off in this environment. | Contact ChecksOps. |
 | 503 | `unavailable` | A temporary failure. | Safe to retry; for filing, use the same `Idempotency-Key`. |
 
 ## A complete example
@@ -292,4 +344,4 @@ curl "$BASE/partner/v1/events?after=0" -H "Authorization: Bearer $CHECKSOPS_KEY"
 ## Not in version 1
 
 - Changing or deleting a check, or attaching other documents to it.
-- Reading checks that were not filed with the key.
+- Reading checks that were not filed with the key, without company access.

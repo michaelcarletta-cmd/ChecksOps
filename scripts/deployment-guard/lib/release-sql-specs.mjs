@@ -55,6 +55,8 @@
  *   unique_covers      a unique index covering columns (contains, none outside within) that the
  *                      file adds only when none exists; duplicates_count names the count that
  *                      must be 0 otherwise (SQL 98)
+ *   added_constraints  constraint names the unrelated snapshot skips (SQL 209: the pg_constraint row
+ *                      PostgreSQL keeps for a CONSTRAINT TRIGGER, fingerprinted under triggers)
  *   added_indexes      index names the unrelated snapshot skips (created only conditionally)
  *   definer_writes     tables a DEFINER function of the file writes under RLS (SQL 99)
  *   render             { grantors, policy_comments }: ACL grantors and policy comment hashes
@@ -15532,6 +15534,222 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.check_intake_items",
       "public.claimtitan_connections",
       "public.claimtitan_claim_links"
+    ]
+  },
+  // SQL 209: partner API keys that see every check of their company, and alert addresses a partner turns on and off (the
+  // database side of the Zapier connection; owner 2026-12-22: "The company should always see everything"). SQL 187's
+  // shape: three new tables (partner_api_company_scopes, partner_api_hooks, partner_api_hook_deliveries: RLS on, no
+  // policy, no grant to anyone but the owner, default privileges included); twelve functions, PUBLIC, anon,
+  // authenticated and service_role revoked on every one: the invoker helper aws_partner_api_company_snapshot, the
+  // SECURITY DEFINER aws_partner_api_company_enqueue and the two trigger functions, EXECUTE for the owner only, and
+  // eight SECURITY DEFINER functions with EXECUTE for checksops and the owner; and three triggers, two on
+  // check_intake_items and one on SQL 187's partner_api_events, as pg_get_triggerdef prints them.
+  // aws_partner_api_hook_deliveries_claim returns TABLE(...), stated as pg_get_function_result renders it (SQL 117).
+  // added_constraints: aws_partner_api_company_check_added is a CONSTRAINT TRIGGER (it runs at commit), and PostgreSQL
+  // records one as a pg_constraint row (contype 't') of the same name on check_intake_items. The entry leaves that one
+  // row out of the unrelated snapshot; its definition is fingerprinted as the trigger.
+  // No predecessor: SQL 187's tables and functions are prerequisites, and none is replaced. The file also refuses without
+  // SQL 187's trigger aws_partner_api_check_change, which the engine has no prerequisite kind for. After SQL 209 is
+  // applied, an inspect of the applied and retired sql187 reports its partner_api_events as different: SQL 187's
+  // fingerprint lists that table's triggers, and SQL 209 adds one.
+  // definer_writes: the existing relations the DEFINER functions reach past RLS as their owner (partner_api_events is
+  // written, the other three read). altered_relations: the two tables that get a trigger. No row change at the apply.
+  sql209: {
+    "key": "sql209",
+    "label": "SQL 209",
+    "choice": "sql209-partner-company-hooks",
+    "production_pin_rel": "ops/deployment-guard/sql209-partner-company-hooks-production-apply.json",
+    "script": "sql209-partner-company-hooks-production-apply",
+    "prerequisites": [
+      "public.check_intake_items",
+      "public.partner_api_connections",
+      "public.partner_api_check_links",
+      "public.partner_api_events",
+      "auth.uid()",
+      "public.aws_is_platform_owner_user(uuid)",
+      "public.aws_partner_api_caller_connection(uuid)",
+      "public.aws_partner_api_check_snapshot(uuid, uuid)",
+      "role checksops"
+    ],
+    "predecessors": [],
+    "functions": [
+      {
+        "identity": "public.aws_partner_api_company_snapshot(uuid, uuid)",
+        "acl": ["owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+        "acl": ["owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_enable_company_scope(uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_has_company_scope(uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_company_get_check(uuid, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_company_list_checks(uuid, text, integer)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_add_hook(uuid, text, text)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_remove_hook(uuid, uuid)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_on_company_check()",
+        "acl": ["owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_on_event()",
+        "acl": ["owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      },
+      {
+        "identity": "public.aws_partner_api_hook_deliveries_claim(integer)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"],
+        "result": "TABLE(delivery_id uuid, event_id uuid, sequence bigint, connection_id uuid, event_type text, payload jsonb, created_at timestamp with time zone, webhook_url text, webhook_secret_version integer, attempt integer)"
+      },
+      {
+        "identity": "public.aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)",
+        "acl": ["checksops EXECUTE", "owner EXECUTE"],
+        "revokes": ["PUBLIC EXECUTE", "anon EXECUTE", "authenticated EXECUTE", "service_role EXECUTE"]
+      }
+    ],
+    "tables": [
+      {
+        "name": "public.partner_api_company_scopes",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["connection_id", "uuid", true, null],
+          ["tenant_id", "uuid", true, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["created_by", "uuid", true, null]
+        ],
+        "constraints": [
+          ["partner_api_company_scopes_connection_id_fkey", "FOREIGN KEY (connection_id) REFERENCES public.partner_api_connections(id)"],
+          ["partner_api_company_scopes_pkey", "PRIMARY KEY (connection_id)"]
+        ],
+        "indexes": [
+          ["partner_api_company_scopes_pkey", "CREATE UNIQUE INDEX partner_api_company_scopes_pkey ON public.partner_api_company_scopes USING btree (connection_id)"],
+          ["partner_api_company_scopes_tenant_idx", "CREATE INDEX partner_api_company_scopes_tenant_idx ON public.partner_api_company_scopes USING btree (tenant_id)"]
+        ],
+        "acl": []
+      },
+      {
+        "name": "public.partner_api_hooks",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["connection_id", "uuid", true, null],
+          ["tenant_id", "uuid", true, null],
+          ["url", "text", true, null],
+          ["event_type", "text", true, null],
+          ["status", "text", true, "'active'::text"],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["removed_at", "timestamp with time zone", false, null],
+          ["removed_reason", "text", false, null]
+        ],
+        "constraints": [
+          ["partner_api_hooks_connection_id_fkey", "FOREIGN KEY (connection_id) REFERENCES public.partner_api_connections(id)"],
+          ["partner_api_hooks_event_type", "CHECK ((event_type = ANY (ARRAY['check.created'::text, 'check.read'::text, 'check.read_failed'::text, 'check.status_changed'::text])))"],
+          ["partner_api_hooks_pkey", "PRIMARY KEY (id)"],
+          ["partner_api_hooks_removed_reason", "CHECK (((removed_reason IS NULL) OR (removed_reason = ANY (ARRAY['partner'::text, 'gone'::text]))))"],
+          ["partner_api_hooks_status", "CHECK ((status = ANY (ARRAY['active'::text, 'removed'::text])))"],
+          ["partner_api_hooks_url", "CHECK (((url ~ '^https://[^[:space:]]+$'::text) AND (length(url) <= 2000)))"]
+        ],
+        "indexes": [
+          ["partner_api_hooks_active_idx", "CREATE INDEX partner_api_hooks_active_idx ON public.partner_api_hooks USING btree (connection_id, event_type) WHERE (status = 'active'::text)"],
+          ["partner_api_hooks_pkey", "CREATE UNIQUE INDEX partner_api_hooks_pkey ON public.partner_api_hooks USING btree (id)"]
+        ],
+        "acl": []
+      },
+      {
+        "name": "public.partner_api_hook_deliveries",
+        "rls": true,
+        "forced": false,
+        "columns": [
+          ["id", "uuid", true, "gen_random_uuid()"],
+          ["hook_id", "uuid", true, null],
+          ["event_id", "uuid", true, null],
+          ["status", "text", true, "'pending'::text"],
+          ["attempts", "integer", true, "0"],
+          ["next_attempt_at", "timestamp with time zone", true, "now()"],
+          ["claimed_at", "timestamp with time zone", false, null],
+          ["last_status_code", "integer", false, null],
+          ["last_error", "text", false, null],
+          ["created_at", "timestamp with time zone", true, "now()"],
+          ["finished_at", "timestamp with time zone", false, null]
+        ],
+        "constraints": [
+          ["partner_api_hook_deliveries_event_id_fkey", "FOREIGN KEY (event_id) REFERENCES public.partner_api_events(id) ON DELETE CASCADE"],
+          ["partner_api_hook_deliveries_hook_id_fkey", "FOREIGN KEY (hook_id) REFERENCES public.partner_api_hooks(id)"],
+          ["partner_api_hook_deliveries_once", "UNIQUE (hook_id, event_id)"],
+          ["partner_api_hook_deliveries_pkey", "PRIMARY KEY (id)"],
+          ["partner_api_hook_deliveries_status", "CHECK ((status = ANY (ARRAY['pending'::text, 'sending'::text, 'delivered'::text, 'failed'::text, 'cancelled'::text])))"]
+        ],
+        "indexes": [
+          ["partner_api_hook_deliveries_due_idx", "CREATE INDEX partner_api_hook_deliveries_due_idx ON public.partner_api_hook_deliveries USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['pending'::text, 'sending'::text]))"],
+          ["partner_api_hook_deliveries_event_idx", "CREATE INDEX partner_api_hook_deliveries_event_idx ON public.partner_api_hook_deliveries USING btree (event_id)"],
+          ["partner_api_hook_deliveries_once", "CREATE UNIQUE INDEX partner_api_hook_deliveries_once ON public.partner_api_hook_deliveries USING btree (hook_id, event_id)"],
+          ["partner_api_hook_deliveries_pkey", "CREATE UNIQUE INDEX partner_api_hook_deliveries_pkey ON public.partner_api_hook_deliveries USING btree (id)"]
+        ],
+        "acl": []
+      }
+    ],
+    "triggers": [
+      {
+        "table": "public.check_intake_items",
+        "name": "aws_partner_api_company_check_added",
+        "def": "CREATE CONSTRAINT TRIGGER aws_partner_api_company_check_added AFTER INSERT ON public.check_intake_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.aws_partner_api_on_company_check()"
+      },
+      {
+        "table": "public.check_intake_items",
+        "name": "aws_partner_api_company_check_change",
+        "def": "CREATE TRIGGER aws_partner_api_company_check_change AFTER UPDATE ON public.check_intake_items FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.ocr_status IS DISTINCT FROM new.ocr_status))) EXECUTE FUNCTION public.aws_partner_api_on_company_check()"
+      },
+      {
+        "table": "public.partner_api_events",
+        "name": "aws_partner_api_event_hooks",
+        "def": "CREATE TRIGGER aws_partner_api_event_hooks AFTER INSERT ON public.partner_api_events FOR EACH ROW EXECUTE FUNCTION public.aws_partner_api_on_event()"
+      }
+    ],
+    "added_constraints": [
+      {
+        "table": "public.check_intake_items",
+        "name": "aws_partner_api_company_check_added"
+      }
+    ],
+    "definer_writes": [
+      "public.check_intake_items",
+      "public.partner_api_connections",
+      "public.partner_api_check_links",
+      "public.partner_api_events"
+    ],
+    "altered_relations": [
+      "public.check_intake_items",
+      "public.partner_api_events"
     ]
   },
   sql76: {

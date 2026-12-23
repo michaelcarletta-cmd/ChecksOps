@@ -1,0 +1,75 @@
+{
+  "id": "sql209-partner-company-hooks-production-apply",
+  "migration": "sql209",
+  "authorization": "pending",
+  "execute": false,
+  "target_environment": "production",
+  "target_component": "production-sql",
+  "deployment_type": "sql-apply",
+  "filename": "aws/workflows/sql/209_partner_company_hooks.sql",
+  "migration_id": "209_partner_company_hooks",
+  "staging_pin_commit": "59901bf7cce0aac976b9fe1e728edc10680ef70e",
+  "source_sha256": "6e695182bb597dc001b8514f230e13213d6539a731d1ad0b1318339e5d2296cc",
+  "function_identities": [
+    "public.aws_partner_api_company_snapshot(uuid, uuid)",
+    "public.aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+    "public.aws_partner_api_enable_company_scope(uuid)",
+    "public.aws_partner_api_has_company_scope(uuid)",
+    "public.aws_partner_api_company_get_check(uuid, uuid)",
+    "public.aws_partner_api_company_list_checks(uuid, text, integer)",
+    "public.aws_partner_api_add_hook(uuid, text, text)",
+    "public.aws_partner_api_remove_hook(uuid, uuid)",
+    "public.aws_partner_api_on_company_check()",
+    "public.aws_partner_api_on_event()",
+    "public.aws_partner_api_hook_deliveries_claim(integer)",
+    "public.aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)"
+  ],
+  "expected_live_definition_sha256": null,
+  "intended_replacement_sha256": "26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442",
+  "authorization_phrase": "ADD_PARTNER_COMPANY_HOOKS",
+  "predecessors": [],
+  "order_note": "No predecessor. SQL 209 creates three tables, twelve functions and three triggers and replaces nothing (owner 2026-12-22, asked whether a customer's key may see all of their company's checks: \"The company should always see everything\"; 208 is taken by the open PR #2728). It is the database side of the Zapier connection. With SQL 187 alone a partner key sees only the checks it filed, and a connection has one webhook address that only the platform owner sets. Tables, each RLS on, no policy and no grant to anyone but the owner, whatever the default privileges give (SQL 187's revoke block): public.partner_api_company_scopes (a row means that connection sees every check of its own company), public.partner_api_hooks (an alert address of a connection for one event type, active or removed) and public.partner_api_hook_deliveries (one row per address and event, with its delivery state). Functions, PUBLIC, anon, authenticated and service_role revoked on every one. EXECUTE for the owner only: aws_partner_api_company_snapshot (invoker helper), aws_partner_api_company_enqueue and the trigger functions aws_partner_api_on_company_check and aws_partner_api_on_event. EXECUTE for checksops and the owner, SECURITY DEFINER, search_path public, row_security off: aws_partner_api_enable_company_scope (platform owner only; undone by revoking the key), aws_partner_api_has_company_scope, aws_partner_api_company_get_check and aws_partner_api_company_list_checks (42501 company_scope_required without a scope row; never another company's check), aws_partner_api_add_hook (at most 50 active per connection), aws_partner_api_remove_hook, aws_partner_api_hook_deliveries_claim and aws_partner_api_hook_delivery_finish (8 attempts; a 410 answer removes the address). Triggers, each turning any error into a WARNING so it cannot fail the change it watches: aws_partner_api_company_check_added (a CONSTRAINT TRIGGER, after INSERT, at commit) and aws_partner_api_company_check_change (after UPDATE of status or ocr_status) on check_intake_items, and aws_partner_api_event_hooks (after INSERT) on SQL 187's partner_api_events. Until a scope row or an address exists they queue nothing. The file refuses (55000) sql209_prerequisite_missing (the four tables, auth.uid(), aws_is_platform_owner_user(uuid), SQL 187's aws_partner_api_caller_connection(uuid) and aws_partner_api_check_snapshot(uuid, uuid), its trigger aws_partner_api_check_change, role checksops) and sql209_unexpected_table (one of its tables with other columns). No existing column, policy, grant, function or row changes, and SQL 187's functions and trigger are not replaced. The constraint trigger adds one pg_constraint row of its own name (contype 't'), named in the spec's added_constraints. After this apply an inspect of the applied and retired sql187 reports partner_api_events as different, because SQL 187's fingerprint lists that table's triggers: expected, and no reason to re-apply SQL 187. Expected pre-state in both environments: the three tables, the twelve functions and the three triggers absent (release sql209 v1: 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d, releaseStateHash('sql209', {})). The API routes, the sender change and the platform owner's switch that call these functions are later, separate changes. No API, Lambda or SPA change is part of this pin.",
+  "admin_login": "checksops_admin",
+  "rds_identifier": "checksops-production",
+  "rds_host": "checksops-production.cyr0q4kcop3c.us-east-1.rds.amazonaws.com",
+  "admin_secret_arn": "arn:aws:secretsmanager:us-east-1:806168576068:secret:rds-db-credentials/checksops-production/checksops_admin/1790081257144",
+  "tooling": {
+    "status": "built",
+    "production_tool": "scripts/deployment-guard/sql209-partner-company-hooks-production-apply.mjs",
+    "production_lib": "scripts/deployment-guard/lib/release-sql-production-apply.mjs",
+    "staging_executor_handler": "aws/write-path/guarded-sql-executor/index.mjs handleReleaseSqlMigration",
+    "staging_workflow_choice": "sql209-partner-company-hooks",
+    "one_shot_migration": "sql209",
+    "fingerprint_engine": "scripts/deployment-guard/lib/release-sql-state.mjs",
+    "runbook": "ops/production-sql-209-apply.md",
+    "tests": [
+      "aws/tests/release-sql209-executor.test.mjs",
+      "aws/tests/release-sql209-production-apply.test.mjs",
+      "aws/tests/release-sql90-97-executor.test.mjs",
+      "aws/tests/release-sql90-97-production-apply.test.mjs",
+      "aws/tests/sql209-partner-company-hooks-pg.test.mjs"
+    ],
+    "note": "Guarded tooling for SQL 209: sql209-partner-company-hooks-production-apply.mjs --inspect (read-only) and the receipt-gated --apply on the engine shared with the staging guarded executor (choice sql209-partner-company-hooks); production-sql-one-shot.mjs --migration sql209. intended_replacement_sha256 is the code-derived fingerprint (releaseIntendedHash in release-sql-state.mjs, equal to the staging pin's): the three tables' columns, constraints, indexes, RLS and grants, the functions' attributes, bodies and ACLs, and the three triggers. The tooling does not authorize anything: this pin stays execute false until a reviewed change records the staging acceptance, the production inspect and an owner approval."
+  },
+  "production_inspect": {
+    "status": "pending",
+    "date": null,
+    "ssm_command_id": null,
+    "source_commit": null,
+    "read_only": true,
+    "connected_as": "checksops_admin",
+    "live_definition_sha256": null,
+    "apply_preconditions_met": null,
+    "precondition_failures": null,
+    "note": "Pending: no release-engine production inspect has been run for SQL 209 yet. Expected: prerequisites_missing [], predecessors {} (none), check_intake_items and partner_api_events owned by checksops_admin (altered_relations_owned_by_login), check_intake_items, partner_api_connections, partner_api_check_links and partner_api_events reachable by the definer (definer_can_write_relations), the three tables, the twelve functions and the three triggers absent, already_applied false. Expected release-engine fingerprint of that pre-state under sql209: 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d (releaseStateHash('sql209', {})). Record the one-shot --phase inspect's date, SSM command id, source commit, live_definition_sha256, prerequisites_missing, predecessors, release_sql_inspect, precondition_failures and apply_preconditions_met here and copy live_definition_sha256 into expected_live_definition_sha256 in the reviewed change that sets execute true. Stop if the pre-state differs (any of the objects present), prerequisites_missing is not [] or precondition_failures is not []: that needs its own reviewed change."
+  },
+  "intended_post_state": {
+    "fingerprint": "26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442",
+    "note": "Tables public.partner_api_company_scopes (four columns), public.partner_api_hooks (nine) and public.partner_api_hook_deliveries (eleven), RLS on, no policy, no grant; the twelve functions as the file defines them, EXECUTE checksops and the owner on eight and the owner only on four; triggers aws_partner_api_company_check_added and aws_partner_api_company_check_change on check_intake_items and aws_partner_api_event_hooks on partner_api_events, enabled; all owned by the applying login. No change to any other table, column, policy, grant or function; no row written at the apply. The fingerprint is releaseIntendedHash('sql209', file bytes) (scripts/deployment-guard/lib/release-sql-state.mjs): 26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442."
+  },
+  "staging_acceptance": {
+    "ok": false,
+    "reference": null,
+    "basis": "Pending: record the guarded staging SQL executor read-live and the staging apply of SQL 209 (choice sql209-partner-company-hooks) here in the reviewed change that sets execute true. The behavior is covered on PostgreSQL 16 by aws/tests/sql209-partner-company-hooks-pg.test.mjs. Until then the tool refuses this pin with SQL_COLLISION (expected_live_definition_sha256 is null) and PRODUCTION_APPROVAL_REQUIRED (no owner approval or staging acceptance)."
+  }
+}

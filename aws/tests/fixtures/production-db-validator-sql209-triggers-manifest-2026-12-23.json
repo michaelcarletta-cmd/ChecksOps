@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-db-validator-sql209-triggers",
+  "authorization": "Pending owner review (2026-12-23). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "SQL 209 (209_partner_company_hooks.sql) adds three public triggers: check_intake_items.aws_partner_api_company_check_added and aws_partner_api_company_check_change (function aws_partner_api_on_company_check) and partner_api_events.aws_partner_api_event_hooks (function aws_partner_api_on_event). Applied to staging 2026-12-23 (apply run 51227498027, wave 99; result applied, after 26286cba… = the pin's intended; read-live run 51228249631 already_applied true). Not applied to production. The live validator bytes (0ee4d194, the named 201-set) compare the public trigger count with 201 and report an error on any other count, so on staging, where the migrations now make 204, /db-readonly-validate is expected to answer 503 until these bytes are there; that is inferred from the bytes and not observed. The public smoke at the end of a staging or production rebuild fails on that 503 (as staging rebuild run 50658634192 did for SQL 204). These bytes accept SQL 209's three triggers all or none: the count query also counts them by table, name and function, 204 is expected only when all three are there, 201 when none is, and one or two of them, or any other extra trigger, is an error. So the same bytes are right on production before and after SQL 209, and the row takes no hold on SQL 209: it keeps its hold on SQL 204, which is applied. REPLACE db-readonly-validate.mjs 0ee4d194 -> 85035741: live_sha256 is the bytes the twenty-sixth production rebuild recorded live (previous_manifest). No rebuild section lists these bytes yet (a separate plan). Whether they bring staging's /db-readonly-validate to 200 is not verified: it must be observed after the staging apply. A read-only inspect must confirm the live member before any apply. Nothing deployed. Planning only.",
+  "members": {
+    "db-readonly-validate.mjs": {
+      "live_sha256": "0ee4d194ba4ac8d0bdbf62a47a9849d3aa018d788f98c28249b6c3d33ad9190d",
+      "accepted_sha256": "85035741a45aaffba5c15cb3551f61c8c8e0a276ea3bdf1943a7c47283515b2f",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-twenty-sixth-rebuild-applied-manifest-2026-12-21.json"
+    }
+  }
+}

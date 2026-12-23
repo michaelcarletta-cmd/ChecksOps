@@ -152,6 +152,7 @@ on:
           - sql205-claimtitan-refresh-reads
           - sql206-endorsement-fewer-reminders
           - sql207-claimtitan-refresh-fields
+          - sql209-partner-company-hooks
       approved_commit:
         description: "Required for deploy/apply/read-live: exact main commit approved for this run"
         required: false
@@ -360,6 +361,7 @@ jobs:
           node --test aws/tests/release-sql205-executor.test.mjs
           node --test aws/tests/release-sql206-executor.test.mjs
           node --test aws/tests/release-sql207-executor.test.mjs
+          node --test aws/tests/release-sql209-executor.test.mjs
           node --test aws/tests/mortgage-executor-commit-outcome.test.mjs
           node --test aws/tests/deployment-guard-kms-receipt.test.mjs
           node --test aws/tests/deployment-guard-signed-receipt.test.mjs

@@ -298,6 +298,29 @@ export const REQUIRED_PUBLIC_TRIGGERS = Object.freeze([
     functionName: 'set_updated_at_generic',
   }),
 ]);
+/**
+ * SQL 209 (209_partner_company_hooks.sql), applied to staging 2026-12-23 (apply run 51227498027, wave 99); production not yet
+ * applied. Until it is, a database has all three of its triggers or none, and both are right: they are counted on top of
+ * EXPECTED_PUBLIC_TRIGGERS only when all three are there under these names. One or two of them is an error, and so is any other
+ * extra trigger. Once production has them they move to POST_RESTORE_PUBLIC_TRIGGERS.
+ */
+export const PENDING_PUBLIC_TRIGGERS = Object.freeze([
+  Object.freeze({
+    table: 'check_intake_items',
+    trigger: 'aws_partner_api_company_check_added',
+    functionName: 'aws_partner_api_on_company_check',
+  }),
+  Object.freeze({
+    table: 'check_intake_items',
+    trigger: 'aws_partner_api_company_check_change',
+    functionName: 'aws_partner_api_on_company_check',
+  }),
+  Object.freeze({
+    table: 'partner_api_events',
+    trigger: 'aws_partner_api_event_hooks',
+    functionName: 'aws_partner_api_on_event',
+  }),
+]);
 export const PUBLIC_TRIGGER_INVENTORY_LIMIT = 256;
 export const PUBLIC_TRIGGER_DEFINITION_MAX = 2048;
 export const PUBLIC_TRIGGER_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -568,6 +591,31 @@ export const projectPublicTriggerInventory = (rows = []) => {
 };
 
 const triggerKey = (row) => `${row.table}\0${row.trigger}`;
+
+/** Public triggers, and how many of them are PENDING_PUBLIC_TRIGGERS by table, name and function, in one read. */
+export const PUBLIC_TRIGGER_COUNT_SQL = `SELECT count(*)::int AS trigger_count,
+                     count(*) FILTER (WHERE (c.relname::text, t.tgname::text, p.proname::text) IN (
+                       ${PENDING_PUBLIC_TRIGGERS.map((row) => `('${row.table}', '${row.trigger}', '${row.functionName}')`).join(',\n                       ')}
+                     ))::int AS pending_count
+              FROM pg_trigger t
+              JOIN pg_class c ON c.oid = t.tgrelid
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+              JOIN pg_proc p ON p.oid = t.tgfoid
+              WHERE n.nspname = 'public' AND NOT t.tgisinternal`;
+
+/** The trigger count a database should have: SQL 209's three are expected once all three are there. */
+export const evaluatePublicTriggerCount = ({ publicTriggers, pendingTriggers = 0 } = {}) => {
+  const issues = [];
+  const all = PENDING_PUBLIC_TRIGGERS.length;
+  const expected = EXPECTED_PUBLIC_TRIGGERS + (pendingTriggers === all ? all : 0);
+  if (publicTriggers !== expected) {
+    issues.push(issue('trigger', 'error', `public trigger count ${publicTriggers} != expected ${expected}`));
+  }
+  if (pendingTriggers !== 0 && pendingTriggers !== all) {
+    issues.push(issue('trigger', 'error', `SQL 209 public triggers ${pendingTriggers} of ${all} present`));
+  }
+  return issues;
+};
 
 export const evaluatePublicTriggerMembership = ({
   publicTriggers,
@@ -957,20 +1005,13 @@ export const validateReadonlyCoreTables = async ({
       },
       {
         key: 'triggers',
-        sql: `SELECT count(*)::int AS trigger_count
-              FROM pg_trigger t
-              JOIN pg_class c ON c.oid = t.tgrelid
-              JOIN pg_namespace n ON n.oid = c.relnamespace
-              WHERE n.nspname = 'public' AND NOT t.tgisinternal`,
+        sql: PUBLIC_TRIGGER_COUNT_SQL,
         apply: (row) => {
           catalog.publicTriggers = Number(row.trigger_count || 0);
-          if (catalog.publicTriggers !== EXPECTED_PUBLIC_TRIGGERS) {
-            result.issues.push(issue(
-              'trigger',
-              'error',
-              `public trigger count ${catalog.publicTriggers} != expected ${EXPECTED_PUBLIC_TRIGGERS}`,
-            ));
-          }
+          result.issues.push(...evaluatePublicTriggerCount({
+            publicTriggers: catalog.publicTriggers,
+            pendingTriggers: Number(row.pending_count || 0),
+          }));
         },
       },
       {
