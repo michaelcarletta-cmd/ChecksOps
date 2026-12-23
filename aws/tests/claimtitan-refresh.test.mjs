@@ -17,6 +17,10 @@
  * updated_at, a stale link and a claim linked in the same run do not, nor do the catch-up's reads; SQL 207's answers are
  * counted, a refused value (22023) is skipped, any other database error is refresh_failed; at most 100 per connection;
  * no extra ClaimTitan request; no field value in a result.
+ *
+ * The run's log line (2026-12-23, after the owner's staging address test did not update and nothing showed why): each
+ * run writes one line of counts and outcome codes, from an allow-list (claimTitanSyncLogLine), including how many claims
+ * the change scan read and, per mapped field name, how many linked claims' list rows carried it. Never a value.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -34,6 +38,7 @@ import {
   claimTitanFieldUpdatesEnabled,
   claimTitanRefreshEnabled,
   claimTitanRefreshFields,
+  claimTitanSyncLogLine,
   handleClaimTitanSyncJob,
   runClaimTitanRefresh,
 } from '../functions/api/claimtitan-sync.mjs';
@@ -595,4 +600,63 @@ test('the job calls SQL 207\'s aws_claimtitan_claim_refresh_apply with its exact
   for (const key of Object.keys(claimTitanRefreshFields(full(1, '2026-12-21T09:00:00Z', { status: 'closed' })))) {
     assert.match(sql207, new RegExp(`\\n--      ${key} `), key);
   }
+});
+
+// ---------------------------------------------------------------- the run's log line (2026-12-23)
+
+test('each run writes one log line of counts and codes: claims scanned, SQL 207 answers and which field names the list rows carried', async () => {
+  const teams = { 9: [
+    full(1101, '2026-12-23T09:00:00Z'),
+    ctClaim(1102, 'F-1102', '2026-12-23T08:00:00Z', { policyholder: { first_name: 'Sam', last_name: 'Ray' }, address: null }), // no address in the row
+    ctClaim(1103, 'NOT-LINKED', '2026-12-23T07:00:00Z'),
+  ] };
+  const db = fakeDb({ links: LINKS(1101, 1102) });
+  const lines = [];
+  const out = await handleClaimTitanSyncJob(EVENT, {
+    env: { AWS_CLAIMTITAN_REFRESH_ENABLED: 'true', AWS_CLAIMTITAN_FIELD_UPDATES_ENABLED: 'true', CHECKSOPS_ENV: 'staging' },
+    createClient: () => db, fetch: fakeClaimTitan(teams), secretsManager: fakeSm(secrets()), log: (line) => lines.push(line),
+  });
+  assert.equal(lines.length, 1);
+  const line = JSON.parse(lines[0]);
+  assert.deepEqual(line, {
+    log: 'claimtitan_sync_run', job: CLAIMTITAN_SYNC_JOB, environment: 'staging', ok: true, statusCode: 200, error: null,
+    notes: 'off', claimed: 0, sent: 0, retry: 0, closed: 0, outcomes: {}, stopped: null,
+    refresh: {
+      connections: 1, refreshed: 1, requests: 1, scanned: 3, linked: 0, needs_review: 0, in_claimtitan_only: 1, skipped: 0,
+      outcomes: { ok: 1 }, stopped: null, fieldUpdates: true, field_updates: { updated: 2 },
+      field_keys: { policyholder_name: 2, policyholder_address: 1, state_code: 1, insurance_company: 1, loss_date: 1, loss_type: 1, loss_description: 1 },
+    },
+  });
+  // The summary the job returns carries the same counts.
+  assert.equal(out.refresh.scanned, 3);
+  assert.deepEqual(out.refresh.field_keys, line.refresh.field_keys);
+  // Never a value: no name, address, insurer, loss text, claim number, claim id, connection id or token.
+  for (const value of ['Pat', 'Sam', 'Main St', 'Tampa', 'Citizens', 'Roof', 'Wind', 'F-1101', 'NOT-LINKED', '1101', claimId(100), CONN, TENANT, TOKEN]) {
+    assert.ok(!lines[0].includes(value), value);
+  }
+});
+
+test('the log line is an allow-list: unknown keys, odd codes, messages and non-counts are dropped; failures and off are logged too', async () => {
+  const line = JSON.parse(claimTitanSyncLogLine({
+    ok: false, statusCode: 503, error: 'claimtitan_sync_failed', message: 'password authentication failed for user x',
+    environment: 'Staging Env', claimed: -1, sent: 1.5, retry: '3', closed: 2, token: TOKEN, claim_number: 'F-1',
+    outcomes: { sent: 2, 'Pat Lee': 1, 'http_500': 1, ['x'.repeat(61)]: 1 }, stopped: 'deadline',
+    refresh: { scanned: 4, field_keys: { policyholder_address: 2, 'Main St': 1 }, field_updates: { updated: 'x' }, values: ['Pat'] },
+  }));
+  assert.equal(line.environment, null);
+  assert.deepEqual([line.ok, line.statusCode, line.error, line.claimed, line.sent, line.retry, line.closed], [false, 503, 'claimtitan_sync_failed', 0, 0, 0, 2]);
+  assert.deepEqual(line.outcomes, { sent: 2, http_500: 1 });
+  assert.deepEqual(line.refresh.field_keys, { policyholder_address: 2 });
+  assert.deepEqual(line.refresh.field_updates, { updated: 0 });
+  for (const value of ['password', TOKEN, 'F-1', 'Pat', 'Main St']) assert.ok(!JSON.stringify(line).includes(value), value);
+  assert.equal(line.message, undefined);
+  assert.equal(line.refresh.values, undefined);
+  assert.deepEqual(JSON.parse(claimTitanSyncLogLine(null)).refresh, undefined);
+
+  // The job off is logged (and still answers 403); a log function that throws does not change the answer.
+  const lines = [];
+  const off = await handleClaimTitanSyncJob(EVENT, { env: { CHECKSOPS_ENV: 'staging' }, createClient: () => fakeDb(), log: (l) => lines.push(l) });
+  assert.deepEqual([off.statusCode, off.error, JSON.parse(lines[0]).error], [403, 'claimtitan_sync_disabled', 'claimtitan_sync_disabled']);
+  const thrown = await handleClaimTitanSyncJob(EVENT, { env: { CHECKSOPS_ENV: 'staging' }, createClient: () => fakeDb(), log: () => { throw new Error('no'); } });
+  assert.equal(thrown.statusCode, 403);
 });

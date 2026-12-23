@@ -20329,8 +20329,12 @@ test('ClaimTitan claim refresh API (2026-12-21, planning only): claimtitan.mjs R
   // The job file is in no overlay plan: its own manifest moves it from the bytes the twenty-sixth production section added.
   // (Read before the ClaimTitan field updates plan, 2026-12-22, which moved the job file on again in its own job manifest:
   // main's bytes, its accepted, read back to its live, the bytes this plan accepted.)
+  // (And before the ClaimTitan sync run log plan, 2026-12-23, which moved it on once more in its own job manifest: main's
+  // bytes, its accepted, read back to its live, the field updates plan's accepted.)
   const FIELDS_JOB = JSON.parse(fs.readFileSync(path.join(ROOT, 'aws/tests/fixtures/claimtitan-field-updates-job-manifest-2026-12-22.json'), 'utf8'));
-  assert.equal(FIELDS_JOB.members[JOB].accepted_sha256, sha(`aws/functions/api/${JOB}`));
+  const SYNC_LOG_JOB = JSON.parse(fs.readFileSync(path.join(ROOT, 'aws/tests/fixtures/claimtitan-sync-run-log-job-manifest-2026-12-23.json'), 'utf8'));
+  assert.equal(SYNC_LOG_JOB.members[JOB].accepted_sha256, sha(`aws/functions/api/${JOB}`));
+  assert.equal(FIELDS_JOB.members[JOB].accepted_sha256, SYNC_LOG_JOB.members[JOB].live_sha256);
   const jobOnMain = FIELDS_JOB.members[JOB].live_sha256;
   assert.equal(JOB_MANIFEST.workstream_id, 'claimtitan-refresh-job');
   assert.deepEqual(JOB_MANIFEST.members, { [JOB]: { live_sha256: rebuild.added[JOB], accepted_sha256: jobOnMain, operation: 'replace' } });
