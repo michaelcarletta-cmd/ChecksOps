@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+/**
+ * Proves the CheckAlt -> Modern Treasury -> payee path with test money, in the Modern Treasury Sandbox.
+ *
+ *   1. open a customer account     2. find it by its ChecksOps tag, and read the numbers CheckAlt would get
+ *   3. simulate CheckAlt's deposit 4. make up a payee and pay it once      5. wait for the payment to finish
+ *
+ * Usage: <staging provider secret JSON> | node scripts/modern-treasury-sandbox-check.mjs --secret-stdin
+ *   with CHECKSOPS_ENV=staging and AWS_MODERN_TREASURY_SANDBOX_ENABLED=true
+ * Workflow: .github/workflows/staging-modern-treasury-practice-payment.yml
+ *
+ * Each run opens one new test account, makes up one payee and sends one test payment. It never tries a payment twice.
+ * It does not use Moov or the ChecksOps database. The Actions log is public: no key, name or bank number is printed.
+ */
+import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { ModernTreasuryError, createModernTreasuryClient } from '../aws/functions/api/providers/modern-treasury/client.mjs';
+import {
+  availableCents, buildCustomerAccount, buildPayout, depositDetails, normalizePaymentStatus,
+} from '../aws/functions/api/providers/modern-treasury/requests.mjs';
+import { keysFrom } from './modern-treasury-sandbox-inspect.mjs';
+
+/** Ids of what the Sandbox came with, from the read-only check of 2026-12-22 (run 51165291865). Not secrets. */
+export const SANDBOX = Object.freeze({
+  testAccountId: '01a29ebb-18d0-724f-855c-c1d19f30486d',
+  legalEntityId: '01a29ebb-17c5-7b78-95ac-d1881d10f870',
+  connectionId: '01a29ebb-1443-7342-b2bc-ade9d76eaae7',
+});
+/** The made-up bank in Modern Treasury's own quickstart guide. */
+const PRACTICE_BANK = Object.freeze({ routing_number: '121141822', account_number: '123456789' });
+
+const DEPOSIT_CENTS = 10_000;
+const PAYOUT_CENTS = 2_500;
+const FAILED = new Set(['failed', 'canceled', 'returned']);
+
+export async function runSandboxCheck({
+  client, legalEntityId, connectionId = null, log = console.log,
+  tries = 60, waitMs = 10_000, sleep = (ms) => new Promise((done) => { setTimeout(done, ms); }),
+}) {
+  const until = async (label, read, done) => {
+    for (let i = 0; i < tries; i += 1) {
+      const value = await read();
+      if (done(value)) return value;
+      await sleep(waitMs);
+    }
+    throw new ModernTreasuryError(`Timed out waiting: ${label}.`, { code: 'timed_out' });
+  };
+  const tenantId = randomUUID();
+
+  const opened = await client.post('/api/internal_accounts', buildCustomerAccount({
+    tenantId, legalEntityId, connectionId, name: 'ChecksOps sandbox check',
+  }), randomUUID());
+  const accountPath = `/api/internal_accounts/${opened.id}`;
+  const account = await until('the account to open', () => client.get(accountPath), (a) => a.status === 'active');
+  const details = depositDetails(account);
+  log('1. Test account open.');
+  const tagged = await client.list('/api/internal_accounts', { 'metadata[checksops_tenant_id]': tenantId });
+  if (tagged.length !== 1 || tagged[0].id !== opened.id) {
+    throw new ModernTreasuryError('The account was not found by its tag.', { code: 'tag_lookup_failed' });
+  }
+  log(`2. Found by its tag. It has one routing number (${details.routingNumber.length} digits) and one account number.`);
+
+  await client.post('/api/simulations/incoming_payment_details/create_async', {
+    type: 'ach', direction: 'credit', amount: DEPOSIT_CENTS, currency: 'USD', internal_account_id: opened.id,
+  }, randomUUID(), { returnsObject: false });
+  await until('the deposit to be spendable',
+    async () => availableCents(await client.get(`${accountPath}/balance_reports/latest`)),
+    (cents) => cents !== null && cents >= DEPOSIT_CENTS);
+  log(`3. Test deposit of $${(DEPOSIT_CENTS / 100).toFixed(2)} is spendable.`);
+
+  const payee = await client.post('/api/counterparties', {
+    name: 'ChecksOps practice payee',
+    accounts: [{
+      account_type: 'checking', party_type: 'business',
+      routing_details: [{ routing_number: PRACTICE_BANK.routing_number, routing_number_type: 'aba' }],
+      account_details: [{ account_number: PRACTICE_BANK.account_number }],
+    }],
+  }, randomUUID());
+  const payeeAccountId = payee.accounts?.[0]?.id;
+
+  const transferId = randomUUID();
+  const order = await client.post('/api/payment_orders', buildPayout({
+    transferId, tenantId, fromAccountId: opened.id, toExternalAccountId: payeeAccountId,
+    amountCents: PAYOUT_CENTS, recipientType: 'business',
+  }), transferId);
+  log('4. Test payment sent.');
+  const finished = await until('the payment to finish',
+    async () => normalizePaymentStatus((await client.get(`/api/payment_orders/${order.id}`)).status),
+    (status) => status === 'completed' || FAILED.has(status));
+  if (finished !== 'completed') throw new ModernTreasuryError(`The test payment ended as ${finished}.`, { code: 'payment_not_completed' });
+  log('5. Test payment completed.');
+  return { accountId: opened.id, paymentOrderId: order.id };
+}
+
+const word = (value) => (typeof value === 'string' && /^[a-z0-9_.[\]-]{1,60}$/i.test(value) ? value : null);
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  if (process.argv.length !== 3 || process.argv[2] !== '--secret-stdin') {
+    console.error('Usage: <secret JSON> | node scripts/modern-treasury-sandbox-check.mjs --secret-stdin');
+    process.exitCode = 2;
+  } else {
+    let input = '';
+    for await (const chunk of process.stdin) input += chunk;
+    try {
+      const client = createModernTreasuryClient({ ...keysFrom(input), testAccountId: SANDBOX.testAccountId });
+      const made = await runSandboxCheck({ client, legalEntityId: SANDBOX.legalEntityId, connectionId: SANDBOX.connectionId });
+      console.log(`Finished. Test account ${made.accountId}, test payment ${made.paymentOrderId}.`);
+    } catch (error) {
+      const ours = error instanceof ModernTreasuryError;
+      console.log(`Stopped: ${ours ? error.message : 'unexpected error'} ${JSON.stringify({
+        code: ours ? word(error.code) : null, field: ours ? word(error.parameter) : null, status: error?.status ?? null, unclear: error?.uncertain === true,
+      })}`);
+      process.exitCode = 1;
+    }
+  }
+}
