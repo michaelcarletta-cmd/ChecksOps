@@ -1,0 +1,14 @@
+{
+  "workstream_id": "claimtitan-sync-run-log-job",
+  "authorization": "Pending owner review (2026-12-23). Planning only: nothing is live or verified. claimtitan-sync.mjs is not an overlay member; it reaches a function only through a full-package rebuild, staging first, each step with its own owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-staging-api",
+  "notes": "ClaimTitan sync run log (owner 2026-12-23: the staging address test did not update, then \"Yes\" to a PR that makes the sync log its per-run counts). claimtitan-sync.mjs b861d8b3 -> 2c23cbc7: each scheduled run writes one line to the Lambda's log, claimTitanSyncLogLine, built key by key from an allow-list of counts and outcome codes (notes claimed, sent, retry, closed and their outcome codes; refresh connections, refreshed, requests, scanned, linked, needs_review, in_claimtitan_only, skipped, outcome codes, SQL 207's field_updates answers, and field_keys: per mapped field name, how many linked claims' ClaimTitan list rows carried a usable value). Never a claim number, claim id, connection id, field value, name, address, note text, token or error message. The refresh's summary gains scanned and field_keys; the job's behaviour (what it reads from ClaimTitan, what it links, what SQL 207 writes) does not change. EventBridge Scheduler discards what the function returns, which is why nothing showed why the address did not update. live_sha256 is the slice 2 bytes the forty-sixth staging and twenty-eighth production sections put live (both applied). claimtitan.mjs and index.mjs do not change. No rebuild section lists the new bytes. No IAM, schedule, secret, configuration or SQL change. Not verified by this manifest. Planning only.",
+  "members": {
+    "claimtitan-sync.mjs": {
+      "live_sha256": "b861d8b3d927c7e977b9493866234ecd8d6f34069e85f89195b6de922ed77c3d",
+      "accepted_sha256": "2c23cbc781f3b6ca5dcd202f9257af4bc0d9126b382e44fd34546ddad9deba57",
+      "operation": "replace"
+    }
+  }
+}

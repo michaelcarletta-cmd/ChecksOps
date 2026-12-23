@@ -304,7 +304,13 @@ test('only status and preview run read-only; every other action writes and commi
 
 test('the module never logs: no console call anywhere in it', () => {
   assert.doesNotMatch(read('aws/functions/api/claimtitan.mjs'), /console\./);
-  assert.doesNotMatch(read('aws/functions/api/claimtitan-sync.mjs'), /console\./);
+  // claimtitan-sync.mjs (2026-12-23): exactly one console reference, the scheduled job's run line, and what it prints is
+  // only claimTitanSyncLogLine (an allow-list of counts and codes, checked in claimtitan-refresh.test.mjs). Nothing else in
+  // the job logs.
+  const job = read('aws/functions/api/claimtitan-sync.mjs');
+  assert.deepEqual(job.match(/console\.[a-z]+/g), ['console.log']);
+  assert.ok(job.includes("  const log = typeof deps.log === 'function' ? deps.log : console.log;\n  try { log(claimTitanSyncLogLine(result)); }"));
+  assert.equal(job.match(/\blog\(/g).length, 1);
 });
 
 // ---------------------------------------------------------------- membership
