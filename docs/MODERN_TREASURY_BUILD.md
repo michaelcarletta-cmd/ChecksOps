@@ -110,12 +110,22 @@ screen are Moov's and need Modern Treasury's prices before a switch. An outside 
 
 ## Not proven yet
 
-All of this is tested against a pretend Modern Treasury. Still to check in the real Sandbox: wallet-to-wallet (`book`)
-payments, finding accounts by tag, bank verification, that a repeated request is not paid twice, company sign-up and
-payee checks, invoices (their emails, pay page and tag search), sweeps, the order of wallet history lines, and whether
+Proven in the real Sandbox on 2026-12-23 (run 51436218697): opening an account, finding it by tag, a deposit, and a
+payout. Everything else is tested against a pretend Modern Treasury only. Built but not run: check `plug`, for
+wallet-to-wallet (`book`) payments, bank verification, and that a repeated request is not paid twice. Still without a
+Sandbox check: company sign-up and payee checks, invoices (their emails, pay page and tag search), sweeps, the order of wallet history lines, and whether
 saving a draft again replaces its EIN and address or adds a second copy.
-The run-by-hand workflow `staging-modern-treasury-practice-payment.yml` covers only opening an account, finding it by
-tag, a deposit and one payout. It uses test money and deploys nothing.
+Both checks run by hand from `staging-modern-treasury-practice-payment.yml`. It uses test money and deploys nothing.
+
+Full account numbers are hidden from ChecksOps by a privacy setting at Modern Treasury (only the last four come back), so
+the number for CheckAlt must be copied from their dashboard by hand unless that setting is changed.
+
+## Repeated payments
+
+Modern Treasury remembers a request's key for 24 hours only (their "Idempotent requests" page, read 2026-12-23). Later,
+the same request could pay again. So before every payment the adapter looks for one already made with the same ChecksOps
+row id (`external_id`), and returns that one. If it finds a different payment, or more than one, it pays nothing and
+reports the result as unknown. Two copies sent at the same moment are still stopped by the key.
 
 ## Must be answered before real money
 

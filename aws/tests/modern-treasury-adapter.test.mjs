@@ -70,6 +70,8 @@ test('real send code: same day, partners, vendors and payroll', async () => {
   const x = await sendSetup(s);
   await x.withEnv(x.FLAGS, async () => {
     const paid = async (body) => {
+      // Each pretend database numbers its rows from 1 again. Real row ids never repeat.
+      s.mt.store.payment_orders.length = 0;
       const result = await x.run(x.fakeDb(), { impl: s.impl }, body);
       assert.equal(result.ok, true, JSON.stringify(result));
       return s.mt.payments().at(-1).body;
@@ -165,6 +167,27 @@ test('money rules the adapter checks itself', async () => {
   const sends = setup({ bankPulls: false });
   await assert.rejects(post(sends, transferBody(sends, `mt-pull-${sends.ownBank.id}`, `mt-wallet-${sends.wallet.id}`)), refusedWith('bank_pull_not_allowed'));
   assert.equal(s.mt.payments().length + sends.mt.payments().length, 0);
+});
+
+test('the same payment again is found, even after Modern Treasury has forgotten its key', async () => {
+  const s = setup();
+  const key = randomUUID();
+  const send = (value = 2500) => s.call(`/accounts/${s.owner.id}/transfers`, {
+    method: 'POST', idempotencyKey: key,
+    body: {
+      source: { paymentMethodID: `mt-wallet-${s.wallet.id}` }, destination: { paymentMethodID: `mt-std-${s.payeeBank.id}` },
+      amount: { currency: 'USD', value }, metadata: { checksops_tenant_id: TENANT },
+    },
+  });
+  const first = await send();
+  s.mt.store.payment_orders[0].key = 'forgotten';
+  s.mt.store.payment_orders[0].status = 'completed';
+  const again = await send();
+  assert.deepEqual([again.transferID, again.status], [first.transferID, 'completed']);
+  assert.equal(s.mt.payments().length, 1);
+  // The same id with another amount is never paid, and reads as unknown.
+  await assert.rejects(send(2600), (e) => e instanceof MoovError && e.status === 409);
+  assert.equal(s.mt.payments().length, 1);
 });
 
 test('a read that fails before the payment is created counts as refused, not unknown', async () => {
