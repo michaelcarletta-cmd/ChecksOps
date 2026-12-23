@@ -4,7 +4,7 @@
  * 2026-12-22: "The company should always see everything". release-sql90-97-executor.test.mjs runs what every release key
  * shares (SQL 209 included); this file covers what is new:
  *
- *   - the pin: pending, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
+ *   - the pin: staging-authorized (wave 99) from staging read-live run 51220428220, code-derived, selectable, packed, in step with the pending production pin; the pinned commit
  *     authored the bytes; no predecessor, supersedes nothing;
  *   - the file and spec: three tables (RLS on, no policy, no grant), twelve functions with their attributes and ACLs
  *     (EXECUTE checksops on eight), three triggers; no other release migration touches them; the absent and intended
@@ -12,7 +12,7 @@
  *   - added_constraints: the pg_constraint row PostgreSQL keeps for the file's CONSTRAINT TRIGGER, and nothing else, is
  *     left out of the unrelated snapshot (first use of the field);
  *   - on PostgreSQL 16 through the executor, with default privileges that grant new objects to the API roles: the absent
- *     state read back as derived; the pending pin, drift, a missing prerequisite and a table owned by another role cannot
+ *     state read back as derived; a pending pin, drift, a missing prerequisite and a table owned by another role cannot
  *     apply; one apply reaches the intended fingerprint, writes no row and leaves no grant, then is refused as already in
  *     place; a drifted grant or a disabled trigger is not intended; a re-run of the bytes keeps the fingerprint; SQL 187's
  *     functions and trigger stay as they were.
@@ -133,7 +133,7 @@ function handlerFor(connect, { pins = {} } = {}) {
   return createHandler({ connect, now: () => Date.parse(NOW), releaseSqlFiles: FILES, releaseSqlPins: { ...PINS, ...pins } });
 }
 
-test('pin: SQL 209 pending, code-derived, selectable, packed, in step with the pending production pin; no predecessor; the derived pre-state', () => {
+test('pin: SQL 209 staging-authorized from its read-live, code-derived, selectable, packed, in step with the pending production pin; no predecessor; the derived pre-state', () => {
   const pin = PINS[KEY];
   const spec = RELEASE_SQL_SPECS[KEY];
   const packed = Object.fromEntries(EXECUTOR_PACK_MEMBERS);
@@ -144,10 +144,12 @@ test('pin: SQL 209 pending, code-derived, selectable, packed, in step with the p
   assert.equal(spec.choice, 'sql209-partner-company-hooks');
   assert.doesNotMatch(spec.choice, /production/);
   assert.equal(sha(TEXT), pin.source_sha256);
+  // Staging apply authorized (owner approved 2026-12-22) from staging read-live run 51220428220: already_applied false,
+  // precondition_failures []. It read the derived absent pre-state.
   assertStagingPinState(assert, KEY, pin);
-  assert.equal(pin.execute, false);
-  assert.equal(pin.authorization, 'pending');
-  assert.equal(pin.expected_live_definition_sha256, null);
+  assert.equal(pin.execute, true);
+  assert.equal(pin.authorization, 'Owner approved 2026-12-22: staging apply (wave 99) from staging read-live run 51220428220');
+  assert.equal(pin.expected_live_definition_sha256, ABSENT);
   assert.equal(ABSENT, '52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d');
   assert.equal(releaseIntendedHash(KEY, TEXT), pin.intended_replacement_sha256);
   assert.notEqual(ABSENT, pin.intended_replacement_sha256);
@@ -157,7 +159,7 @@ test('pin: SQL 209 pending, code-derived, selectable, packed, in step with the p
   for (const value of [ABSENT, pin.intended_replacement_sha256, pin.source_sha256]) assert.ok(runbook.includes(value), value);
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, {})}\n\`\`\``));
-  assert.ok(runbook.includes('**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).'));
+  assert.ok(runbook.includes('**Status:** staging pin execute-authorized (wave 99); not applied anywhere. The production pin is pending.'));
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);
@@ -307,7 +309,7 @@ test('reviewed file and spec: three tables with no grant, twelve functions with 
   assert.deepEqual(releaseSharedPostconditionFailures(KEY, {}, post({ live_definition_sha256: ABSENT }), PINS[KEY]), ['intended_state']);
 });
 
-test('PostgreSQL 16, default privileges on: SQL 209 through the executor: the absent state as derived; the pending pin, drift, a missing prerequisite and an unowned table cannot apply; one apply writes no row and leaves no grant, then already in place; SQL 187 as it was', { timeout: 600000 }, async (t) => {
+test('PostgreSQL 16, default privileges on: SQL 209 through the executor: the absent state as derived; a pending pin, drift, a missing prerequisite and an unowned table cannot apply; one apply writes no row and leaves no grant, then already in place; SQL 187 as it was', { timeout: 600000 }, async (t) => {
   const reason = pgSkipReason();
   if (reason) {
     t.skip(reason);
@@ -362,8 +364,10 @@ test('PostgreSQL 16, default privileges on: SQL 209 through the executor: the ab
     assert.deepEqual(r.release_sql_inspect.prerequisites_missing, []);
     assert.equal(r.already_applied, false);
     assert.equal(r.live_definition_sha256, ABSENT, 'the live pre-state equals the one derived from the file');
-    // The committed staging pin is pending: it cannot apply, even on exactly this pre-state.
-    assert.equal(r.pin_executable, false);
+    // The committed staging pin is staging-authorized on this state: executable, preconditions met.
+    assert.equal(r.pin_executable, true);
+    assert.equal(r.apply_preconditions_met, true);
+    // A pending pin cannot apply, even on exactly this pre-state (pend a copy of the committed pin).
     const pendingCopy = Object.freeze({ ...pendingPin(PINS[KEY]), expected_live_definition_sha256: ABSENT });
     assert.equal((await handlerFor(connect, { pins: { [KEY]: pendingCopy } })(releaseEvent({ pin: pendingCopy }))).code, CODES.GUARD_APPLY_FORBIDDEN);
     assert.equal((await apply('f'.repeat(64))).code, CODES.DEPLOYMENT_COLLISION);

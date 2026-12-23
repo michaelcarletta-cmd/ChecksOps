@@ -55,7 +55,18 @@ three, so from the staging apply on it reports the difference. Its own change (t
 `scripts/lib/justified-public-triggers.mjs`, the count 204, the overlay row held on SQL 209) follows the staging apply, as
 SQL 187's, SQL 195's and SQL 204's did. It reads only and blocks nothing in this runbook.
 
-**Status:** not applied anywhere. Staging pin and production pin pending (`execute: false`).
+**Status:** staging pin execute-authorized (wave 99); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-23 01:43 UTC).** Run 51220428220, after executor inspect run 51219106828, which read the live
+executor `eJaoYd6uGpLjz3LD3GeMKm6R0B+su9WIfD5WIroT4Vc=` without main's package (it adds only
+`sql/209_partner_company_hooks.sql` and supersedes the three release-engine modules), and executor deploy run
+51219778426, which left it at `/Ig03Gi7mGxsPZpAk8wn1MUduQdPaIdYhkNYON04J+g=`; all three at main `e54d56b3`:
+`already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, the three
+tables, twelve functions and three triggers absent, and the definer can reach all four existing tables. Live
+`52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d`, equal to the derived absent pre-state (below). Recorded in the
+staging pin (`expected_live_definition_sha256`, `execute: true`, wave 99, with the owner's words in
+`aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run, after this pin is merged and the executor
+is redeployed carrying it. The production pin stays pending; production has not been read for SQL 209.
 
 ## Fingerprint
 
