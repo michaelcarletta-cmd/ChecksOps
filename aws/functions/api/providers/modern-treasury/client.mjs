@@ -2,7 +2,8 @@
  * Modern Treasury API client. Test mode only.
  *
  * Built beside Moov (owner 2026-12-22: "I do not want to replace Moov yet"). No route, job or
- * screen imports this directory, so nothing a customer does can reach it.
+ * screen imports this directory, so nothing a customer does can reach it. moov-adapter.mjs is the
+ * plug that lets the existing Moov code run on this client.
  *
  * Why it cannot move real money:
  * - It runs only while AWS_MODERN_TREASURY_SANDBOX_ENABLED is exactly "true" and CHECKSOPS_ENV is
@@ -16,6 +17,7 @@
  */
 export const MODERN_TREASURY_HOST = 'https://app.moderntreasury.com';
 export const REQUEST_TIMEOUT_MS = 20_000;
+const LIST_PAGE = 100;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isId = (value) => typeof value === 'string' && UUID_RE.test(value);
@@ -55,7 +57,7 @@ export function createModernTreasuryClient({
   const authorization = `Basic ${Buffer.from(`${organizationId}:${apiKey}`).toString('base64')}`;
   let testKeysProven = null;
 
-  async function call(method, path, { body, idempotencyKey } = {}) {
+  async function call(method, path, { body, idempotencyKey, signal } = {}) {
     const write = method !== 'GET';
     const headers = { Authorization: authorization, Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -69,12 +71,13 @@ export function createModernTreasuryClient({
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
       });
       text = await response.text();
     } catch {
       throw new ModernTreasuryError('Modern Treasury did not answer.', { code: 'no_answer', uncertain: write });
     }
+    if (method === 'DELETE' && response.ok) return null;
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* handled below */ }
 
@@ -105,8 +108,18 @@ export function createModernTreasuryClient({
     return object;
   }
 
-  async function get(path) {
-    return requireTestMode(await call('GET', path), false);
+  async function get(path, options = {}) {
+    return requireTestMode(await call('GET', path, options), false);
+  }
+
+  /** One page of a list. A full page is refused: an answer that may be cut off is never treated as complete. */
+  async function list(path, query = {}, options = {}) {
+    const search = new URLSearchParams({ ...query, per_page: String(LIST_PAGE) });
+    const items = await call('GET', `${path}?${search}`, options);
+    if (!Array.isArray(items)) throw new ModernTreasuryError('Modern Treasury sent a list that could not be read.', { code: 'unreadable_answer' });
+    if (items.length >= LIST_PAGE) throw new ModernTreasuryError('Modern Treasury has more records than one page.', { code: 'list_too_long' });
+    items.forEach((item) => requireTestMode(item, false));
+    return items;
   }
 
   function proveTestKeys() {
@@ -120,12 +133,18 @@ export function createModernTreasuryClient({
   }
 
   /** One attempt. The caller owns the key: the id of the row it saved before calling. */
-  async function post(path, body, idempotencyKey, { returnsObject = true } = {}) {
+  async function post(path, body, idempotencyKey, { returnsObject = true, signal } = {}) {
     if (!isId(idempotencyKey)) refuse('idempotency_key_required', 'Every write needs the id of its saved row.');
     await proveTestKeys();
-    const result = await call('POST', path, { body, idempotencyKey });
+    const result = await call('POST', path, { body, idempotencyKey, signal });
     return returnsObject ? requireTestMode(result, true) : result;
   }
 
-  return Object.freeze({ get, post, proveTestKeys });
+  async function remove(path, idempotencyKey, { signal } = {}) {
+    if (!isId(idempotencyKey)) refuse('idempotency_key_required', 'Every write needs an id.');
+    await proveTestKeys();
+    await call('DELETE', path, { idempotencyKey, signal });
+  }
+
+  return Object.freeze({ get, list, post, remove, proveTestKeys });
 }

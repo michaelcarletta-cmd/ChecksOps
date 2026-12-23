@@ -67,6 +67,31 @@ export function buildPayout({
   };
 }
 
+/** The customer's own linked bank -> the customer's own account (adding funds). Never bank -> someone else. */
+export function buildBankPull({ transferId, tenantId, toAccountId, fromExternalAccountId, amountCents, holderType }) {
+  return {
+    ...buildPayout({
+      transferId, tenantId, fromAccountId: toAccountId, toExternalAccountId: fromExternalAccountId, amountCents, recipientType: holderType,
+    }),
+    direction: 'debit',
+  };
+}
+
+/** Customer account -> a partner's or vendor's account at the same provider. */
+export function buildBookTransfer({ transferId, tenantId, fromAccountId, toAccountId, amountCents }) {
+  if (fromAccountId === toAccountId) invalid('same_account', 'The two accounts must be different.');
+  return {
+    type: 'book',
+    direction: 'credit',
+    amount: requireCents(amountCents),
+    currency: 'USD',
+    originating_account_id: requireId(fromAccountId, 'from_account_id'),
+    receiving_account_id: requireId(toAccountId, 'to_account_id'),
+    external_id: requireId(transferId, 'transfer_id'),
+    metadata: { checksops_transfer_id: transferId, checksops_tenant_id: requireId(tenantId, 'tenant_id') },
+  };
+}
+
 /**
  * Provider status -> payment_transfers status. A payout is finished only at `completed`, and ACH can
  * still come back after that. A status this code has never seen stays `processing`: never paid, and
@@ -105,8 +130,9 @@ export function depositDetails(account) {
 }
 
 /** Spendable cents, or null when the provider did not report them. Null is never treated as zero. */
-export function availableCents(balanceReport) {
-  const found = (balanceReport?.balances ?? [])
-    .filter((b) => b?.balance_type === 'current_available' && b.currency === 'USD');
+export const availableCents = (balanceReport) => balanceCents(balanceReport, 'current_available');
+
+export function balanceCents(balanceReport, type) {
+  const found = (balanceReport?.balances ?? []).filter((b) => b?.balance_type === type && b.currency === 'USD');
   return found.length === 1 && Number.isSafeInteger(found[0].amount) ? found[0].amount : null;
 }

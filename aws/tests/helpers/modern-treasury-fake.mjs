@@ -1,0 +1,118 @@
+/**
+ * For modern-treasury-adapter.test.mjs: a pretend Modern Treasury that keeps balances, and a loader that borrows the
+ * pretend database and request builder from an existing Moov test, so the adapter is judged by the same setup as Moov.
+ */
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const TESTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Everything above the first test() of a Moov test file, with its made-up Moov ids replaced by the given ones. */
+export async function borrowMoovTestSetup(file, ids, names) {
+  const source = fs.readFileSync(path.join(TESTS, file), 'utf8');
+  let setup = source.slice(0, source.indexOf('\ntest('));
+  setup = setup.replace(/from '(\.\.?\/[^']+)'/g, (_, rel) => `from '${pathToFileURL(path.resolve(TESTS, rel)).href}'`);
+  for (const [from, to] of Object.entries(ids)) setup = setup.replaceAll(`'${from}'`, `'${to}'`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-setup-'));
+  try {
+    const target = path.join(dir, 'setup.mjs');
+    fs.writeFileSync(target, `${setup}\nexport { ${names.join(', ')} };\n`);
+    return await import(pathToFileURL(target).href);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function pretendModernTreasury() {
+  const now = '2026-12-23T15:00:00Z';
+  const base = (object) => ({ id: randomUUID(), object, live_mode: false, created_at: now, updated_at: now, discarded_at: null });
+  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [] };
+  const balances = new Map();
+  const calls = [];
+  const state = { failNextPost: null };
+  const add = (kind, row) => { store[kind].push(row); return row; };
+  const party = (name, externalId, metadata, legalEntityId = randomUUID()) => add('counterparties', {
+    ...base('counterparty'), name, external_id: externalId, metadata, legal_entity_id: legalEntityId, email: null,
+  });
+  const wallet = (tenantId, cents, extra = {}) => {
+    const row = add('internal_accounts', {
+      ...base('internal_account'), name: 'Operating wallet', currency: 'USD', status: 'active', metadata: { checksops_tenant_id: tenantId }, ...extra,
+    });
+    balances.set(row.id, cents);
+    return row;
+  };
+  const bank = (counterpartyId, extra = {}) => add('external_accounts', {
+    ...base('external_account'), counterparty_id: counterpartyId, party_name: 'Holder', party_type: 'business', account_type: 'checking',
+    verification_status: 'verified', account_details: [{ account_number_safe: '6789', discarded_at: null }],
+    routing_details: [{ routing_number: '021000021', routing_number_type: 'aba', bank_name: 'Test Bank', discarded_at: null }], ...extra,
+  });
+  const reply = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status });
+
+  const fetchImpl = async (url, init = {}) => {
+    const { pathname, searchParams, host } = new URL(url);
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ host, method: init.method, path: pathname, body, key: init.headers['Idempotency-Key'] });
+    const [, , kind, id, action, latest] = pathname.split('/');
+    const rows = store[kind] ?? [];
+    if (init.method === 'POST' && state.failNextPost && kind === 'payment_orders') {
+      const fail = state.failNextPost;
+      state.failNextPost = null;
+      if (fail === 'network') throw new Error('socket closed');
+      return reply(fail, { errors: { code: 'made_up' } });
+    }
+    if (init.method === 'GET' && id && action === 'balance_reports' && latest) {
+      return reply(200, {
+        ...base('balance_report'),
+        balances: balances.has(id) ? [{ balance_type: 'current_available', currency: 'USD', amount: balances.get(id) }] : [],
+      });
+    }
+    if (init.method === 'GET' && id) {
+      const row = rows.find((r) => r.id === id);
+      return row ? reply(200, row) : reply(404, { errors: { code: 'resource_not_found' } });
+    }
+    if (init.method === 'GET') {
+      const want = [...searchParams].filter(([k]) => k !== 'per_page');
+      return reply(200, rows.filter((r) => want.every(([k, v]) => {
+        const meta = /^metadata\[(.+)\]$/.exec(k);
+        return (meta ? r.metadata?.[meta[1]] : r[k]) === v;
+      })));
+    }
+    if (init.method === 'DELETE') {
+      rows.find((r) => r.id === id).discarded_at = now;
+      return reply(204, null);
+    }
+    if (kind === 'payment_orders') {
+      const repeat = rows.find((r) => r.key === init.headers['Idempotency-Key']);
+      if (repeat) return reply(200, repeat);
+      const order = add('payment_orders', { ...base('payment_order'), ...body, status: 'approved', current_return: null, vendor_failure_reason: null, key: init.headers['Idempotency-Key'] });
+      if (body.direction === 'credit') {
+        balances.set(body.originating_account_id, balances.get(body.originating_account_id) - body.amount);
+        if (body.type === 'book') balances.set(body.receiving_account_id, balances.get(body.receiving_account_id) + body.amount);
+      }
+      return reply(201, order);
+    }
+    if (kind === 'external_accounts' && action === 'verify') {
+      rows.find((r) => r.id === id).verification_status = 'pending_verification';
+      return reply(200, { object: 'external_account_verification_attempt' });
+    }
+    if (kind === 'external_accounts' && action === 'complete_verification') {
+      const row = rows.find((r) => r.id === id);
+      if (body.amounts.join() === '12,34') row.verification_status = 'verified';
+      return reply(200, row);
+    }
+    if (kind === 'external_accounts') {
+      return reply(201, bank(body.counterparty_id, {
+        party_name: body.party_name, party_type: body.party_type, account_type: body.account_type, verification_status: 'unverified',
+        account_details: [{ account_number_safe: body.account_details[0].account_number.slice(-4), discarded_at: null }],
+        routing_details: [{ ...body.routing_details[0], bank_name: 'Test Bank', discarded_at: null }],
+      }));
+    }
+    if (kind === 'counterparties') return reply(201, party(body.name, body.external_id, body.metadata, null));
+    if (kind === 'internal_accounts') return reply(201, wallet(body.metadata.checksops_tenant_id, 0, { ...body, status: 'active' }));
+    return reply(500, { errors: { code: 'unexpected' } });
+  };
+  return { store, balances, calls, state, party, wallet, bank, fetchImpl, payments: () => calls.filter((c) => c.method === 'POST' && c.path === '/api/payment_orders') };
+}
