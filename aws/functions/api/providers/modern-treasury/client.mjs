@@ -125,6 +125,15 @@ export function createModernTreasuryClient({
     return items;
   }
 
+  /** The newest few of a list that may be longer. For showing recent activity only, never for a decision about money. */
+  async function newest(path, query = {}, count = 25, options = {}) {
+    const search = new URLSearchParams({ ...query, per_page: String(Math.min(Math.max(count, 1), LIST_PAGE)) });
+    const items = await call('GET', `${path}?${search}`, options);
+    if (!Array.isArray(items)) throw new ModernTreasuryError('Modern Treasury sent a list that could not be read.', { code: 'unreadable_answer' });
+    items.forEach((item) => requireTestMode(item, false));
+    return items;
+  }
+
   function proveTestKeys() {
     if (!testKeysProven) {
       testKeysProven = get(`/api/internal_accounts/${testAccountId}`).catch((error) => {
@@ -161,5 +170,5 @@ export function createModernTreasuryClient({
     await call('DELETE', path, { idempotencyKey, signal });
   }
 
-  return Object.freeze({ get, list, post, patch, upload, remove, proveTestKeys });
+  return Object.freeze({ get, list, newest, post, patch, upload, remove, proveTestKeys });
 }

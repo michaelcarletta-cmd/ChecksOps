@@ -31,8 +31,10 @@ export async function borrowMoovTestSetup(file, ids, names) {
 export function pretendModernTreasury() {
   const now = '2026-12-23T15:00:00Z';
   const base = (object) => ({ id: randomUUID(), object, live_mode: false, created_at: now, updated_at: now, discarded_at: null });
-  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [], legal_entities: [], legal_entity_associations: [], documents: [], invoices: [] };
+  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [], legal_entities: [], legal_entity_associations: [], documents: [], invoices: [], transactions: [] };
   const balances = new Map();
+  /** Money that has come in but cannot be spent yet. */
+  const held = new Map();
   const calls = [];
   const state = { failNextPost: null };
   const add = (kind, row) => { store[kind].push(row); return row; };
@@ -78,7 +80,10 @@ export function pretendModernTreasury() {
     if (init.method === 'GET' && id && action === 'balance_reports' && latest) {
       return reply(200, {
         ...base('balance_report'),
-        balances: balances.has(id) ? [{ balance_type: 'current_available', currency: 'USD', amount: balances.get(id) }] : [],
+        balances: balances.has(id) ? [
+          { balance_type: 'current_available', currency: 'USD', amount: balances.get(id) },
+          { balance_type: 'current_ledger', currency: 'USD', amount: balances.get(id) + (held.get(id) ?? 0) },
+        ] : [],
       });
     }
     if (kind === 'invoices' && action === 'invoice_line_items') return reply(200, rows.find((r) => r.id === id).lines.map((l) => ({ ...base('invoice_line_item'), ...l })));
@@ -95,15 +100,21 @@ export function pretendModernTreasury() {
       return row ? reply(200, kind === 'legal_entities' ? showEntity(row) : row) : reply(404, { errors: { code: 'resource_not_found' } });
     }
     if (init.method === 'GET') {
-      const want = [...searchParams].filter(([k]) => k !== 'per_page');
-      return reply(200, rows.filter((r) => want.every(([k, v]) => {
+      const want = [...searchParams].filter(([k]) => !['per_page', 'created_at_start'].includes(k));
+      const since = Date.parse(searchParams.get('created_at_start') ?? 0);
+      return reply(200, rows.filter((r) => Date.parse(r.created_at) >= since && want.every(([k, v]) => {
         const meta = /^metadata\[(.+)\]$/.exec(k);
         return (meta ? r.metadata?.[meta[1]] : r[k]) === v;
-      })));
+      })).slice(0, Number(searchParams.get('per_page') ?? 25)));
     }
     if (init.method === 'DELETE') {
       rows.find((r) => r.id === id).discarded_at = now;
       return reply(204, null);
+    }
+    if (init.method === 'PATCH' && kind === 'internal_accounts') {
+      const row = rows.find((r) => r.id === id);
+      row.metadata = { ...row.metadata, ...body.metadata };
+      return reply(200, row);
     }
     if (init.method === 'PATCH' && kind === 'legal_entities') {
       const row = rows.find((r) => r.id === id);
@@ -160,5 +171,5 @@ export function pretendModernTreasury() {
     if (kind === 'internal_accounts') return reply(201, wallet(body.metadata.checksops_tenant_id, 0, { ...body, status: 'active' }));
     return reply(500, { errors: { code: 'unexpected' } });
   };
-  return { store, balances, calls, state, party, wallet, bank, fetchImpl, payments: () => calls.filter((c) => c.method === 'POST' && c.path === '/api/payment_orders') };
+  return { store, balances, held, add, base, calls, state, party, wallet, bank, fetchImpl, payments: () => calls.filter((c) => c.method === 'POST' && c.path === '/api/payment_orders') };
 }

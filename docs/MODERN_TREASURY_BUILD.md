@@ -25,7 +25,9 @@ It is test mode only and not connected to anything: no route, job or screen impo
 | Invoices: create, send, resend, sync, cancel, delete, recover | Built. ChecksOps' own invoice code runs on it in tests. An invoice needs a due date |
 | ChecksOps' monthly fee and the $1 bank check | Built. ChecksOps' own fee code runs on it in tests |
 | Fee plans | None there. Modern Treasury bills ChecksOps, not its companies, so the list is empty |
-| Automatic sweeps, platform finance screens | Not built |
+| Automatic sweeps: settings, history and the daily run | Built. ChecksOps' own sweep code runs on it in tests. Cannot be turned on until a daily job runs it |
+| Platform Finance screens and wallet history | Built, read only. ChecksOps' own code runs on it in tests |
+| Older staging-only calls: onboarding invites, transfer schedules, listing uploaded files or all accounts | Not built |
 
 A job that is not built answers `not_supported_by_modern_treasury`. It is never skipped quietly.
 
@@ -87,12 +89,31 @@ Two things to know while the check stays:
   Before real use, the fee destination pinned in `tenant-collection-v2.mjs` (a Moov account) must be replaced.
 - An unclear answer to a fee pull is held as "reconciliation required", and the same month always uses the same key.
 
+## Automatic sweeps
+
+Moov runs sweeps itself. Modern Treasury's guide describes its sweep rules only as something set up by hand in its
+dashboard, and does not say an outside bank can be used (read 2026-12-23). So ChecksOps does the sweep.
+
+- The settings are saved on the wallet's own account at Modern Treasury. No new database table.
+- `runDailySweep` handles one wallet for one day: the extra goes to the company's bank, a shortfall comes from it.
+- **A daily job must call it**, and it is a money job, so it needs its own approval. Until then `sweepsRun` stays off, a
+  sweep cannot be turned on, and the screen shows it as off.
+- Safety: one payment per wallet per day; nothing while the last one is unfinished; money still held counts as arrived;
+  a pull the bank sent back is not tried again until the settings are saved again; trust wallets never sweep.
+- Next day and same day only. Moov's instant speeds are not offered.
+
+## Platform Finance
+
+`platformWalletId` is ChecksOps' own account. Its balance and recent lines show on the owner's screens. Modern Treasury
+gives no balance per line, so each line's balance is worked back from today's. The provider cost rates on the profit
+screen are Moov's and need Modern Treasury's prices before a switch. An outside bank cannot be linked to it here.
+
 ## Not proven yet
 
 All of this is tested against a pretend Modern Treasury. Still to check in the real Sandbox: wallet-to-wallet (`book`)
 payments, finding accounts by tag, bank verification, that a repeated request is not paid twice, company sign-up and
-payee checks, invoices (their emails, pay page and tag search), and whether saving a draft again replaces its EIN and
-address or adds a second copy.
+payee checks, invoices (their emails, pay page and tag search), sweeps, the order of wallet history lines, and whether
+saving a draft again replaces its EIN and address or adds a second copy.
 `scripts/modern-treasury-sandbox-check.mjs` covers only opening an account, a deposit and one payout.
 
 ## Must be answered before real money

@@ -14,6 +14,8 @@
  *   transfer                     payment order
  *   invoice                      invoice (invoices.mjs)
  *   ChecksOps' monthly fee       payment order: the company's bank -> ChecksOps' own account
+ *   automatic sweep              settings on the wallet's account, run by ChecksOps (sweeps.mjs)
+ *   ChecksOps' own account       the internal account `platformWalletId`, which is both its account and its wallet
  *   fee plan                     none: Modern Treasury bills ChecksOps, never its companies
  *   business or payee identity    legal entity and its associations (business-signup.mjs)
  *
@@ -35,10 +37,11 @@ import {
   personFields, representativeFields, samePerson,
 } from './business-signup.mjs';
 import { ModernTreasuryError, isId } from './client.mjs';
-import { buildInvoice, moovInvoice } from './invoices.mjs';
+import { buildInvoice, centsOf, moovInvoice } from './invoices.mjs';
 import {
   availableCents, balanceCents, buildBankPull, buildBookTransfer, buildCustomerAccount, buildPayout, normalizePaymentStatus,
 } from './requests.mjs';
+import { SWEEP_KEY, moovSweep, readSweep, sweepOrders } from './sweeps.mjs';
 
 export const ADAPTER_HOST = 'https://api.moov.io';
 const TERMS_TOKEN = 'modern-treasury-terms';
@@ -128,10 +131,12 @@ function moovTransfer(order) {
  * @param bankPulls  offer the linked bank as a source. True for adding funds; false for sends and payroll.
  * @param connectionId, verificationAccountId  used only when a wallet is opened or a bank is verified
  * @param platformWalletId  ChecksOps' own account, the only place a company's monthly fee may go. Without it no fee is pulled.
+ * @param sweepsRun  true only once a daily job calls runDailySweep. Until then a sweep cannot be turned on: it would
+ *                   say "on" and move nothing.
  * @param termsShown  true only once the ChecksOps screen shows Modern Treasury's own terms. Until then no
  *                    acceptance is recorded: agreeing to Moov's terms is not agreeing to theirs.
  */
-export function createMoovAdapter({ client, bankPulls, connectionId = null, verificationAccountId = null, platformWalletId = null, termsShown = false }) {
+export function createMoovAdapter({ client, bankPulls, connectionId = null, verificationAccountId = null, platformWalletId = null, sweepsRun = false, termsShown = false }) {
   if (typeof bankPulls !== 'boolean') throw new ModernTreasuryError('bankPulls must be chosen.', { code: 'bank_pulls_required' });
 
   async function party(id, options) {
@@ -322,6 +327,116 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
     return invoice.metadata?.checksops_tenant_id === owner.external_id ? invoice : notFound();
   }
 
+  // --- wallet history and sweeps ---
+  async function ownedWallet(accountId, walletId, options) {
+    return (await walletsOf(await openParty(accountId, options), options)).find((a) => a.id === walletId) ?? notFound();
+  }
+  /**
+   * Newest first. Modern Treasury gives no balance per line, so it is worked back from today's: each settled line's
+   * balance is the one after it, less what it moved. A line not settled yet has not changed the balance.
+   */
+  async function walletHistory(account, count, options) {
+    const [rows, report] = await Promise.all([
+      client.newest('/api/transactions', { internal_account_id: account.id }, count, options),
+      client.get(`/api/internal_accounts/${account.id}/balance_reports/latest`, options),
+    ]);
+    const time = (t) => Date.parse(t.as_of_time && t.as_of_date ? `${t.as_of_date}T${t.as_of_time}Z` : t.as_of_date ?? t.created_at) || Date.parse(t.created_at);
+    let balance = balanceCents(report, 'current_ledger');
+    return rows.filter((t) => live(t) && t.internal_account_id === account.id)
+      .sort((a, b) => time(b) - time(a) || Date.parse(b.created_at) - Date.parse(a.created_at))
+      .map((t) => {
+        const amount = t.direction === 'debit' ? -t.amount : t.amount;
+        const line = {
+          walletTransactionID: t.id,
+          walletID: account.id,
+          transactionType: `${t.type}-${t.direction}`,
+          status: t.posted ? 'completed' : 'pending',
+          grossAmount: amount,
+          netAmount: amount,
+          fee: 0,
+          ...(balance === null ? {} : { availableBalance: balance }),
+          createdOn: t.created_at,
+          completedOn: t.posted ? t.updated_at : null,
+          memo: t.vendor_description ?? null,
+        };
+        if (t.posted && balance !== null) balance -= amount;
+        return line;
+      });
+  }
+  const countOf = (query) => Math.min(Number.parseInt(query.get('count'), 10) || 25, 100);
+
+  async function moovSweepConfig(account, banks) {
+    const sweep = readSweep(account);
+    if (!sweep) return null;
+    const bank = banks.find((b) => b.id === sweep.bankId);
+    const method = (kind) => ({ paymentMethodID: methodId(kind, sweep.bankId), paymentMethodType: METHOD_KINDS[kind], ...(bank ? { bankAccount: moovBank(bank) } : {}) });
+    return {
+      sweepConfigID: account.id,
+      walletID: account.id,
+      // Never "on" while nothing runs it.
+      status: sweepsRun ? sweep.status : 'disabled',
+      minimumBalance: (sweep.keepCents / 100).toFixed(2),
+      pushPaymentMethod: method(sweep.speed === 'same_day' ? 'sameday' : 'std'),
+      pullPaymentMethod: method('pull'),
+      statementDescriptor: sweep.descriptor ?? null,
+      createdOn: sweep.createdOn,
+      updatedOn: sweep.updatedOn,
+    };
+  }
+  async function saveSweep(accountId, account, body, options) {
+    const old = readSweep(account);
+    const next = { ...(old ?? { status: 'enabled', keepCents: 0, createdOn: new Date().toISOString() }), updatedOn: new Date().toISOString() };
+    if (body.status !== undefined) next.status = ['enabled', 'disabled'].includes(body.status) ? body.status : refuse(422, 'invalid_status');
+    if (body.minimumBalance !== undefined) next.keepCents = centsOf({ valueDecimal: body.minimumBalance });
+    if (body.statementDescriptor !== undefined) {
+      if (String(body.statementDescriptor).length > 10) refuse(422, 'The statement description can be at most 10 characters.');
+      next.descriptor = body.statementDescriptor || undefined;
+    }
+    const push = body.pushPaymentMethodID === undefined ? null : parseMethod(body.pushPaymentMethodID);
+    if (body.pushPaymentMethodID !== undefined) {
+      if (!push || !['std', 'sameday'].includes(push.kind)) refuse(422, 'unknown_payment_method');
+      Object.assign(next, { bankId: push.id, speed: push.kind === 'sameday' ? 'same_day' : 'next_day' });
+    }
+    if (body.pullPaymentMethodID !== undefined) {
+      const pull = parseMethod(body.pullPaymentMethodID);
+      if (pull?.kind !== 'pull' || pull.id !== next.bankId) refuse(422, 'sweep_must_use_one_bank');
+    }
+    if (!next.bankId) refuse(422, 'bank_required');
+    if (next.status === 'enabled') {
+      if (!sweepsRun) refuse(422, 'Automatic payouts are not available yet.');
+      if ((await bankOf(accountId, next.bankId, options)).verification_status !== 'verified') refuse(422, 'bank_not_verified');
+    }
+    return client.patch(`/api/internal_accounts/${account.id}`, { metadata: { ...account.metadata, [SWEEP_KEY]: JSON.stringify(next) } }, randomUUID(), options);
+  }
+  async function sweepWallet(accountId, walletId, options) {
+    const account = await ownedWallet(accountId, walletId, options);
+    // Trust money belongs to other people. It is never moved by itself.
+    return walletType(account) === 'default' ? account : refuse(422, 'trust_wallet_cannot_sweep');
+  }
+
+  /** ChecksOps' own account, for the owner's Platform Finance screens. Read only; any other request falls to ROUTES. */
+  const platform = (options) => client.get(`/api/internal_accounts/${platformWalletId}`, options);
+  const platformEntity = (account, options) => (account.legal_entity_id ? client.get(`/api/legal_entities/${account.legal_entity_id}`, options) : null);
+  const PLATFORM_ROUTES = {
+    '': async ({ options }) => {
+      const account = await platform(options);
+      const entity = await platformEntity(account, options);
+      return { accountID: account.id, displayName: entity?.business_name ?? account.name, accountType: 'business', verificationStatus: entity ? moovSignupState(entity).verification.verificationStatus : null };
+    },
+    '/capabilities': async ({ options }) => {
+      const entity = await platformEntity(await platform(options), options);
+      return entity ? moovCapabilities(entity) : [];
+    },
+    '/wallets': async ({ options }) => [await moovWallet(await platform(options), options)],
+    // This plug cannot link an outside bank to ChecksOps' own account, so there is none to show.
+    '/bank-accounts': async () => [],
+    '/payment-methods': async ({ options }) => {
+      const account = await platform(options);
+      return [{ paymentMethodID: methodId('wallet', account.id), paymentMethodType: METHOD_KINDS.wallet, wallet: { walletID: account.id, walletType: 'default' } }];
+    },
+    [`/wallets/${platformWalletId}/transactions`]: async ({ query, options }) => walletHistory(await platform(options), countOf(query), options),
+  };
+
   const ROUTES = [
     ['GET', /^\/accounts$/, async ({ query, options }) => {
       const foreign = query.get('foreignID');
@@ -445,6 +560,26 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
     ['GET', /^\/accounts\/([^/]+)\/wallets\/([^/]+)$/, async ({ ids: [id, walletId], options }) => {
       const account = (await walletsOf(await openParty(id, options), options)).find((a) => a.id === walletId);
       return [200, await moovWallet(account ?? notFound(), options)];
+    }],
+    ['GET', /^\/accounts\/([^/]+)\/wallets\/([^/]+)\/transactions$/, async ({ ids: [id, walletId], query, options }) => (
+      [200, await walletHistory(await ownedWallet(id, walletId, options), countOf(query), options)])],
+    ['GET', /^\/accounts\/([^/]+)\/wallets\/([^/]+)\/sweeps$/, async ({ ids: [id, walletId], query, options }) => {
+      await ownedWallet(id, walletId, options);
+      return [200, (await sweepOrders(client, walletId, new Date(), options)).slice(0, countOf(query)).map(moovSweep)];
+    }],
+    ['GET', /^\/accounts\/([^/]+)\/sweep-configs$/, async ({ ids: [id], options }) => {
+      const [wallets, banks] = await Promise.all([openParty(id, options).then((owner) => walletsOf(owner, options)), banksOf(id, options)]);
+      return [200, (await Promise.all(wallets.map((w) => moovSweepConfig(w, banks)))).filter(Boolean)];
+    }],
+    ['POST', /^\/accounts\/([^/]+)\/sweep-configs$/, async ({ ids: [id], body, options }) => {
+      const account = await sweepWallet(id, body?.walletID, options);
+      if (readSweep(account)) refuse(409, 'sweep_exists');
+      return [201, await moovSweepConfig(await saveSweep(id, account, body, options), await banksOf(id, options))];
+    }],
+    ['PATCH', /^\/accounts\/([^/]+)\/sweep-configs\/([^/]+)$/, async ({ ids: [id, walletId], body, options }) => {
+      const account = await sweepWallet(id, walletId, options);
+      if (!readSweep(account)) notFound();
+      return [200, await moovSweepConfig(await saveSweep(id, account, body ?? {}, options), await banksOf(id, options))];
     }],
     ['POST', /^\/accounts\/([^/]+)\/wallets$/, async ({ ids: [id], body, options }) => {
       const owner = await openParty(id, options);
@@ -590,6 +725,9 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
 
     const moneyMove = method === 'POST' && /\/transfers$/.test(pathname);
     try {
+      const own = isId(platformWalletId) && method === 'GET' && pathname.startsWith(`/accounts/${platformWalletId}`)
+        ? PLATFORM_ROUTES[pathname.slice(`/accounts/${platformWalletId}`.length)] : null;
+      if (own) return answer(200, await own({ query: searchParams, options: { signal: init.signal } }));
       for (const [verb, pattern, run] of ROUTES) {
         const match = verb === method ? pattern.exec(pathname) : null;
         if (match) {
