@@ -5120,6 +5120,39 @@ export const AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS = Object.freeze({
   ]),
 });
 
+// Partner company keys and alert addresses staging pin: SQL 209 (the database side of the Zapier connection; owner
+// 2026-12-22: "The company should always see everything"). Three new tables, twelve functions and three triggers beside
+// SQL 187's partner API; nothing of SQL 187 is replaced. No predecessor (release-sql-specs.mjs). Pending until a reviewed
+// pin change records a staging read-live (ops/production-sql-209-apply.md).
+export const AUTHORIZED_SQL209_PARTNER_COMPANY_HOOKS = Object.freeze({
+  key: 'sql209',
+  filename: 'aws/workflows/sql/209_partner_company_hooks.sql',
+  migration_id: '209_partner_company_hooks',
+  // The commit that last authored the file bytes.
+  commit: '59901bf7cce0aac976b9fe1e728edc10680ef70e',
+  source_sha256: '6e695182bb597dc001b8514f230e13213d6539a731d1ad0b1318339e5d2296cc',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql209', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442',
+  // The functions the file creates and sets the ACL of.
+  function_identities: Object.freeze([
+    'public.aws_partner_api_company_snapshot(uuid, uuid)',
+    'public.aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)',
+    'public.aws_partner_api_enable_company_scope(uuid)',
+    'public.aws_partner_api_has_company_scope(uuid)',
+    'public.aws_partner_api_company_get_check(uuid, uuid)',
+    'public.aws_partner_api_company_list_checks(uuid, text, integer)',
+    'public.aws_partner_api_add_hook(uuid, text, text)',
+    'public.aws_partner_api_remove_hook(uuid, uuid)',
+    'public.aws_partner_api_on_company_check()',
+    'public.aws_partner_api_on_event()',
+    'public.aws_partner_api_hook_deliveries_claim(integer)',
+    'public.aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -5235,6 +5268,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql205: AUTHORIZED_SQL205_CLAIMTITAN_REFRESH_READS,
   sql206: AUTHORIZED_SQL206_ENDORSEMENT_FEWER_REMINDERS,
   sql207: AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS,
+  sql209: AUTHORIZED_SQL209_PARTNER_COMPANY_HOOKS,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5251,7 +5285,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207, sql209; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;

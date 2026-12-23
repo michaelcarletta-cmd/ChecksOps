@@ -151,7 +151,7 @@ test('pin: the release pin shape, pending, in step with the staging pin, the one
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql206-endorsement-fewer-reminders-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql206-production-apply"\]/);
-  assert.match(rows, /sql205, sql206, sql207\)/);
+  assert.match(rows, /sql205, sql206, sql207, sql209\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql206-executor.test.mjs', 'aws/tests/release-sql206-production-apply.test.mjs', 'aws/tests/sql206-endorsement-fewer-reminders-pg.test.mjs']) {
@@ -188,7 +188,7 @@ test('order: predecessors and superseded SQL 194 and SQL 193 (two functions repl
   assert.match(runbook, /\*\*Status:\*\* not applied anywhere\. Staging pin and production pin pending \(`execute: false`\)\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql206` \|/);
-  assert.match(oneShot, /`sql205`, `sql206`, `sql207`\) \|/);
+  assert.match(oneShot, /`sql205`, `sql206`, `sql207`, `sql209`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql206-endorsement-fewer-reminders-production-apply\.mjs --inspect/);
 });
 
