@@ -19,7 +19,8 @@ const COMPANY_ID_RE = /^[A-Za-z0-9]{10}$/;
  *
  * `debitable` can only be chosen when the account is created. CheckAlt may need to pull a bounced
  * check back, so an account that allows pulls must name who may pull: the provider reads a missing
- * list as "anyone". With no company ids, pulls stay off.
+ * list as "anyone". With no company ids, pulls stay off and the list is left out: the Sandbox refuses it on an account
+ * that cannot be pulled from (422, run 51418946474).
  */
 export function buildCustomerAccount({
   tenantId, legalEntityId, connectionId = null, name, returnDebitCompanyIds = [],
@@ -38,7 +39,7 @@ export function buildCustomerAccount({
     ...(connectionId ? { connection_id: connectionId } : {}),
     external_id: `checksops-tenant-${tenantId}`,
     debitable: returnDebitCompanyIds.length > 0,
-    allowed_ach_debit_company_ids: returnDebitCompanyIds.map(String),
+    ...(returnDebitCompanyIds.length ? { allowed_ach_debit_company_ids: returnDebitCompanyIds.map(String) } : {}),
     metadata: { checksops_tenant_id: tenantId },
   };
 }

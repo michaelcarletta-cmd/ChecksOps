@@ -88,7 +88,7 @@ test('a customer account lets nobody pull unless companies are named', () => {
   const base = { tenantId: randomUUID(), legalEntityId: randomUUID(), name: ' Freedom ' };
   const closed = buildCustomerAccount(base);
   assert.equal(closed.debitable, false);
-  assert.deepEqual(closed.allowed_ach_debit_company_ids, []);
+  assert.equal('allowed_ach_debit_company_ids' in closed, false);
   assert.equal(closed.name, 'Freedom');
   const open = buildCustomerAccount({ ...base, returnDebitCompanyIds: ['1234567890'] });
   assert.equal(open.debitable, true);
@@ -172,6 +172,8 @@ function fakeProvider({ finalStatus = 'completed', tagWorks = true } = {}) {
   let balance = 0;
   let accountReads = 0;
   return setup((call) => {
+    // Their rule, seen in the Sandbox: the list of who may pull is refused on an account that cannot be pulled from.
+    if (call.path === '/api/internal_accounts' && call.json && !call.json.debitable && 'allowed_ach_debit_company_ids' in call.json) return reply(422, { errors: { code: 'parameter_invalid', parameter: 'allowed_ach_debit_company_ids' } });
     if (call.method === 'POST' && call.path === '/api/internal_accounts') return reply(200, { id: accountId, live_mode: false, status: 'pending_activation' });
     if (call.path === `/api/internal_accounts/${accountId}`) {
       accountReads += 1;
