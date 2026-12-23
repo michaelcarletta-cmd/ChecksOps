@@ -15,6 +15,8 @@ export async function borrowMoovTestSetup(file, ids, names) {
   const source = fs.readFileSync(path.join(TESTS, file), 'utf8');
   let setup = source.slice(0, source.indexOf('\ntest('));
   setup = setup.replace(/from '(\.\.?\/[^']+)'/g, (_, rel) => `from '${pathToFileURL(path.resolve(TESTS, rel)).href}'`);
+  // The copy runs from a temporary folder, where installed packages are not found by name.
+  setup = setup.replace(/from '(@[^']+)'/g, (_, name) => `from '${import.meta.resolve(name)}'`);
   for (const [from, to] of Object.entries(ids)) setup = setup.replaceAll(`'${from}'`, `'${to}'`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-setup-'));
   try {
@@ -29,13 +31,22 @@ export async function borrowMoovTestSetup(file, ids, names) {
 export function pretendModernTreasury() {
   const now = '2026-12-23T15:00:00Z';
   const base = (object) => ({ id: randomUUID(), object, live_mode: false, created_at: now, updated_at: now, discarded_at: null });
-  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [] };
+  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [], legal_entities: [], legal_entity_associations: [], documents: [] };
   const balances = new Map();
   const calls = [];
   const state = { failNextPost: null };
   const add = (kind, row) => { store[kind].push(row); return row; };
-  const party = (name, externalId, metadata, legalEntityId = randomUUID()) => add('counterparties', {
-    ...base('counterparty'), name, external_id: externalId, metadata, legal_entity_id: legalEntityId, email: null,
+  /** An organization's party comes with an approved business unless told otherwise. */
+  const party = (name, externalId, metadata, legalEntityId) => add('counterparties', {
+    ...base('counterparty'), name, external_id: externalId, metadata, email: null,
+    legal_entity_id: legalEntityId !== undefined ? legalEntityId
+      : (metadata.checksops_recipient_id ? null : entity({ business_name: name, external_id: externalId, metadata, status: 'active' }).id),
+  });
+  const entity = (fields) => add('legal_entities', { ...base('legal_entity'), status: 'pending', metadata: {}, terms_of_use: null, ...fields });
+  const showEntity = (row) => ({
+    ...row,
+    legal_entity_associations: store.legal_entity_associations.filter((l) => l.parent_legal_entity_id === row.id && !l.discarded_at)
+      .map((l) => ({ ...l, child_legal_entity: store.legal_entities.find((e) => e.id === l.child_id) })),
   });
   const wallet = (tenantId, cents, extra = {}) => {
     const row = add('internal_accounts', {
@@ -53,7 +64,8 @@ export function pretendModernTreasury() {
 
   const fetchImpl = async (url, init = {}) => {
     const { pathname, searchParams, host } = new URL(url);
-    const body = init.body ? JSON.parse(init.body) : null;
+    const form = init.body instanceof FormData ? init.body : null;
+    const body = form ? null : (init.body ? JSON.parse(init.body) : null);
     calls.push({ host, method: init.method, path: pathname, body, key: init.headers['Idempotency-Key'] });
     const [, , kind, id, action, latest] = pathname.split('/');
     const rows = store[kind] ?? [];
@@ -71,7 +83,7 @@ export function pretendModernTreasury() {
     }
     if (init.method === 'GET' && id) {
       const row = rows.find((r) => r.id === id);
-      return row ? reply(200, row) : reply(404, { errors: { code: 'resource_not_found' } });
+      return row ? reply(200, kind === 'legal_entities' ? showEntity(row) : row) : reply(404, { errors: { code: 'resource_not_found' } });
     }
     if (init.method === 'GET') {
       const want = [...searchParams].filter(([k]) => k !== 'per_page');
@@ -83,6 +95,24 @@ export function pretendModernTreasury() {
     if (init.method === 'DELETE') {
       rows.find((r) => r.id === id).discarded_at = now;
       return reply(204, null);
+    }
+    if (init.method === 'PATCH' && kind === 'legal_entities') {
+      const row = rows.find((r) => r.id === id);
+      // Their rule: only a draft is submitted, and `status` must be the only field.
+      if (body.status && (row.status !== 'draft' || Object.keys(body).length !== 1)) return reply(422, { errors: { code: 'parameter_invalid' } });
+      Object.assign(row, body);
+      if (body.status) for (const l of showEntity(row).legal_entity_associations) l.child_legal_entity.status = body.status;
+      return reply(200, showEntity(row));
+    }
+    if (kind === 'legal_entities') return reply(201, showEntity(entity(body)));
+    if (kind === 'legal_entity_associations') {
+      const { child_legal_entity: child, child_legal_entity_id: childId, ...rest } = body;
+      const parent = store.legal_entities.find((e) => e.id === body.parent_legal_entity_id);
+      const link = add(kind, { ...base('legal_entity_association'), ownership_percentage: null, title: null, ...rest, child_id: childId ?? entity({ ...child, status: parent.status }).id });
+      return reply(201, showEntity(parent).legal_entity_associations.find((l) => l.id === link.id));
+    }
+    if (kind === 'documents') {
+      return reply(201, add(kind, { ...base('document'), document_type: form.get('document_type'), documentable_type: form.get('documentable_type'), documentable_id: form.get('documentable_id'), size: form.get('file').size }));
     }
     if (kind === 'payment_orders') {
       const repeat = rows.find((r) => r.key === init.headers['Idempotency-Key']);
@@ -110,7 +140,7 @@ export function pretendModernTreasury() {
         routing_details: [{ ...body.routing_details[0], bank_name: 'Test Bank', discarded_at: null }],
       }));
     }
-    if (kind === 'counterparties') return reply(201, party(body.name, body.external_id, body.metadata, null));
+    if (kind === 'counterparties') return reply(201, party(body.name, body.external_id, body.metadata, body.legal_entity_id ?? null));
     if (kind === 'internal_accounts') return reply(201, wallet(body.metadata.checksops_tenant_id, 0, { ...body, status: 'active' }));
     return reply(500, { errors: { code: 'unexpected' } });
   };

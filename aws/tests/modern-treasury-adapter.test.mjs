@@ -234,7 +234,7 @@ test('every status reads the same as through Moov, and a bounced payment keeps i
 
 test('jobs not built yet say so; the stand-in token is never kept for the real Moov', async () => {
   const s = setup();
-  for (const path of [`/accounts/${s.owner.id}/capabilities`, `/accounts/${s.owner.id}/representatives`, `/accounts/${s.owner.id}/invoices`, `/accounts/${s.owner.id}/sweep-configs`, `/accounts/${s.owner.id}/files`, '/tos-token']) {
+  for (const path of [`/accounts/${s.payee.id}/capabilities`, `/accounts/${s.owner.id}/invoices`, `/accounts/${s.owner.id}/sweep-configs`, `/accounts/${s.owner.id}/fee-plans`]) {
     await assert.rejects(s.call(path), refusedWith('not_supported_by_modern_treasury'), path);
   }
   resetMoovTokenCache();

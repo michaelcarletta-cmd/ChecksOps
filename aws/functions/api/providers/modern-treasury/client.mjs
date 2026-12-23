@@ -57,7 +57,7 @@ export function createModernTreasuryClient({
   const authorization = `Basic ${Buffer.from(`${organizationId}:${apiKey}`).toString('base64')}`;
   let testKeysProven = null;
 
-  async function call(method, path, { body, idempotencyKey, signal } = {}) {
+  async function call(method, path, { body, formData, idempotencyKey, signal } = {}) {
     const write = method !== 'GET';
     const headers = { Authorization: authorization, Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -69,7 +69,8 @@ export function createModernTreasuryClient({
       response = await fetchImpl(`${MODERN_TREASURY_HOST}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        // A FormData body sets its own Content-Type.
+        body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
         redirect: 'error',
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
       });
@@ -140,11 +141,23 @@ export function createModernTreasuryClient({
     return returnsObject ? requireTestMode(result, true) : result;
   }
 
+  async function patch(path, body, idempotencyKey, { signal } = {}) {
+    if (!isId(idempotencyKey)) refuse('idempotency_key_required', 'Every write needs an id.');
+    await proveTestKeys();
+    return requireTestMode(await call('PATCH', path, { body, idempotencyKey, signal }), true);
+  }
+
+  async function upload(path, formData, idempotencyKey, { signal } = {}) {
+    if (!isId(idempotencyKey)) refuse('idempotency_key_required', 'Every write needs an id.');
+    await proveTestKeys();
+    return requireTestMode(await call('POST', path, { formData, idempotencyKey, signal }), true);
+  }
+
   async function remove(path, idempotencyKey, { signal } = {}) {
     if (!isId(idempotencyKey)) refuse('idempotency_key_required', 'Every write needs an id.');
     await proveTestKeys();
     await call('DELETE', path, { idempotencyKey, signal });
   }
 
-  return Object.freeze({ get, list, post, remove, proveTestKeys });
+  return Object.freeze({ get, list, post, patch, upload, remove, proveTestKeys });
 }

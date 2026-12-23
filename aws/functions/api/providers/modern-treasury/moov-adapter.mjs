@@ -12,6 +12,7 @@
  *   bank account                 external account of that counterparty
  *   payment method               a name built from the account it stands for (see METHOD_RE)
  *   transfer                     payment order
+ *   business profile, people     legal entity and its associations (business-signup.mjs)
  *
  * Not connected: nothing imports this file, and client.mjs refuses to run outside staging.
  *
@@ -23,13 +24,20 @@
  * - Anything not listed in ROUTES answers 422 not_supported_by_modern_treasury. It is never skipped quietly.
  */
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import { idempotencyUuid } from '../parity/moov-client.mjs';
+import {
+  INDUSTRIES, businessFields, documentFields, expectedVolume, missingForReview, moovCapabilities, moovRepresentative, moovSignupState,
+  representativeFields,
+} from './business-signup.mjs';
 import { ModernTreasuryError, isId } from './client.mjs';
 import {
   availableCents, balanceCents, buildBankPull, buildBookTransfer, buildCustomerAccount, buildPayout, normalizePaymentStatus,
 } from './requests.mjs';
 
 export const ADAPTER_HOST = 'https://api.moov.io';
+const TERMS_TOKEN = 'modern-treasury-terms';
+const ANSWERS_KEY = 'checksops_underwriting';
 
 /** ChecksOps status -> the Moov word normalizeTransferStatus maps back to that same status. */
 const MOOV_STATUS = Object.freeze({
@@ -110,8 +118,10 @@ function moovTransfer(order) {
  * @param client     createModernTreasuryClient(...)
  * @param bankPulls  offer the linked bank as a source. True for adding funds; false for sends and payroll.
  * @param connectionId, verificationAccountId  used only when a wallet is opened or a bank is verified
+ * @param termsShown  true only once the ChecksOps screen shows Modern Treasury's own terms. Until then no
+ *                    acceptance is recorded: agreeing to Moov's terms is not agreeing to theirs.
  */
-export function createMoovAdapter({ client, bankPulls, connectionId = null, verificationAccountId = null }) {
+export function createMoovAdapter({ client, bankPulls, connectionId = null, verificationAccountId = null, termsShown = false }) {
   if (typeof bankPulls !== 'boolean') throw new ModernTreasuryError('bankPulls must be chosen.', { code: 'bank_pulls_required' });
 
   async function party(id, options) {
@@ -151,6 +161,67 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
       availableBalance: { currency: 'USD', value: available },
       pendingBalance: { currency: 'USD', value: ledger === null ? 0 : Math.max(0, ledger - available) },
     };
+  }
+
+  // --- company sign-up ---
+  const documentsOf = (id, options) => client.list('/api/documents', { documentable_type: 'legal_entity', documentable_id: id }, options);
+  async function businessOf(accountId, options) {
+    const owner = await openParty(accountId, options);
+    if (!isTenant(owner) || !owner.legal_entity_id) refuse(422, 'not_supported_by_modern_treasury');
+    const entity = await client.get(`/api/legal_entities/${owner.legal_entity_id}`, options);
+    if (!live(entity) || entity.external_id !== owner.external_id) refuse(422, 'business_mismatch');
+    return entity;
+  }
+  /** Only a draft can change. ChecksOps reads "profile locked" from Moov the same way. */
+  async function draftOf(accountId, options) {
+    const entity = await businessOf(accountId, options);
+    if (entity.status !== 'draft') refuse(409, 'profile locked');
+    return entity;
+  }
+  const edit = (id, fields, options) => client.patch(`/api/legal_entities/${id}`, fields, randomUUID(), options);
+  const missingOf = async (entity, options) => (entity.status === 'draft' ? missingForReview(entity, await documentsOf(entity.id, options)) : []);
+  /** Sends a complete draft for review; leaves an incomplete one alone. Returns the company as it now stands. */
+  async function submitIfComplete(accountId, options) {
+    const entity = await businessOf(accountId, options);
+    const missing = await missingOf(entity, options);
+    if (entity.status !== 'draft' || missing.length) return { entity, missing };
+    return { entity: await edit(entity.id, { status: 'pending' }, options), missing };
+  }
+  const linkTo = (entity, personId) => (entity.legal_entity_associations ?? [])
+    .find((l) => !l.discarded_at && l.child_legal_entity?.id === personId) ?? notFound();
+
+  async function createCompany({ body, foreign, key, options }) {
+    const business = body.profile?.business;
+    if (body.accountType !== 'business' || !business?.legalBusinessName) refuse(422, 'name_required');
+    if (body.termsOfService) refuse(422, 'terms_must_be_accepted_separately');
+    // A create that stopped half way left a company with no account: use it, never make a second one.
+    const same = (await client.list('/api/legal_entities', { external_id: foreign }, options)).filter((e) => live(e) && e.external_id === foreign);
+    if (same.length > 1) refuse(409, 'business_ambiguous');
+    const entity = same[0] ?? await client.post('/api/legal_entities', {
+      legal_entity_type: 'business', status: 'draft', external_id: foreign, metadata: body.metadata, ...(connectionId ? { connection_id: connectionId } : {}),
+      ...businessFields(business),
+    }, await idempotencyUuid(`mt-business-${key ?? foreign}`), options);
+    const created = await client.post('/api/counterparties', {
+      name: business.legalBusinessName, external_id: foreign, email: business.email ?? null, metadata: body.metadata, legal_entity_id: entity.id,
+    }, key ?? await idempotencyUuid(`mt-account-${foreign}`), options);
+    return [201, { ...moovAccount(created), ...moovSignupState(entity) }];
+  }
+
+  async function updateAccount({ ids: [id], body, headers, options }) {
+    if (body?.termsOfService) {
+      if (!termsShown || body.termsOfService.token !== TERMS_TOKEN) refuse(422, 'terms_not_shown');
+      const ip = headers.get('x-forwarded-for');
+      if (!isIP(String(ip ?? ''))) refuse(422, 'terms_need_an_ip_address');
+      const entity = await draftOf(id, options);
+      await edit(entity.id, { terms_of_use: { accepted_at: new Date().toISOString(), ip_address: ip } }, options);
+      return [200, moovSignupState((await submitIfComplete(id, options)).entity)];
+    }
+    const business = body?.profile?.business;
+    if (!business) refuse(422, 'not_supported_by_modern_treasury');
+    const entity = await draftOf(id, options);
+    const { ownersProvided, ...profile } = business;
+    if (Object.keys(profile).length) await edit(entity.id, businessFields(profile), options);
+    return [200, { accountID: id, ...moovSignupState(entity) }];
   }
 
   async function createTransfer({ body, key, options }) {
@@ -210,8 +281,10 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
     ['POST', /^\/accounts$/, async ({ body, key, options }) => {
       const foreign = body?.foreignID;
       if (!isId(foreign)) refuse(422, 'foreign_id_required');
+      const company = body.metadata?.checksops_tenant_id === foreign && !body.metadata?.checksops_recipient_id;
       const same = await client.list('/api/counterparties', { external_id: foreign }, options);
       if (same.some((p) => live(p) && p.external_id === foreign)) refuse(409, 'account_exists');
+      if (company) return createCompany({ body, foreign, key, options });
       const person = body.profile?.individual;
       const name = body.profile?.business?.legalBusinessName
         ?? [person?.name?.firstName, person?.name?.lastName].filter(Boolean).join(' ');
@@ -221,7 +294,84 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
       }, key ?? await idempotencyUuid(`mt-account-${foreign}`), options);
       return [201, moovAccount(created)];
     }],
-    ['GET', /^\/accounts\/([^/]+)$/, async ({ ids: [id], options }) => [200, moovAccount(await party(id, options))]],
+    ['GET', /^\/accounts\/([^/]+)$/, async ({ ids: [id], options }) => {
+      const found = await party(id, options);
+      const signup = live(found) && isTenant(found) && found.legal_entity_id ? moovSignupState(await businessOf(id, options)) : {};
+      return [200, { ...moovAccount(found), ...signup }];
+    }],
+    ['PATCH', /^\/accounts\/([^/]+)$/, updateAccount],
+    ['GET', /^\/industries$/, async () => [200, { industries: INDUSTRIES }]],
+    // Moov makes a one-time token for its terms. Here it only says "the ChecksOps screen asked".
+    ['GET', /^\/tos-token$/, async () => (termsShown ? [200, { token: TERMS_TOKEN }] : refuse(422, 'terms_not_shown'))],
+
+    ['GET', /^\/accounts\/([^/]+)\/capabilities$/, async ({ ids: [id], options }) => {
+      const entity = await businessOf(id, options);
+      return [200, moovCapabilities(entity, await missingOf(entity, options))];
+    }],
+    // ChecksOps asks for capabilities last, after the business and its people are saved.
+    ['POST', /^\/accounts\/([^/]+)\/capabilities$/, async ({ ids: [id], options }) => {
+      const { entity, missing } = await submitIfComplete(id, options);
+      return [200, moovCapabilities(entity, missing)];
+    }],
+    ['GET', /^\/accounts\/([^/]+)\/representatives$/, async ({ ids: [id], options }) => {
+      const entity = await businessOf(id, options);
+      return [200, (entity.legal_entity_associations ?? []).filter((l) => !l.discarded_at).map(moovRepresentative)];
+    }],
+    ['POST', /^\/accounts\/([^/]+)\/representatives$/, async ({ ids: [id], body, key, options }) => {
+      const entity = await draftOf(id, options);
+      const { person, link } = representativeFields(body);
+      const saved = await client.post('/api/legal_entity_associations', {
+        parent_legal_entity_id: entity.id, ...link, child_legal_entity: { legal_entity_type: 'individual', ...person },
+      }, key ?? randomUUID(), options);
+      return [201, moovRepresentative(saved)];
+    }],
+    ['PATCH', /^\/accounts\/([^/]+)\/representatives\/([^/]+)$/, async ({ ids: [id, personId], body, options }) => {
+      const entity = await draftOf(id, options);
+      const old = linkTo(entity, personId);
+      const { person, link } = representativeFields(body);
+      await edit(personId, person, options);
+      const same = JSON.stringify([[...old.relationship_types].sort(), old.ownership_percentage ?? null, old.title ?? null])
+        === JSON.stringify([[...link.relationship_types].sort(), link.ownership_percentage ?? null, link.title ?? null]);
+      if (same) return [200, moovRepresentative(old)];
+      // A link cannot be edited. The new one is made first, so a failure never leaves the person off the company.
+      const next = await client.post('/api/legal_entity_associations', {
+        parent_legal_entity_id: entity.id, ...link, child_legal_entity_id: personId,
+      }, randomUUID(), options);
+      await client.remove(`/api/legal_entity_associations/${old.id}`, randomUUID(), options);
+      return [200, moovRepresentative(next)];
+    }],
+    ['DELETE', /^\/accounts\/([^/]+)\/representatives\/([^/]+)$/, async ({ ids: [id, personId], options }) => {
+      const entity = await draftOf(id, options);
+      await client.remove(`/api/legal_entity_associations/${linkTo(entity, personId).id}`, randomUUID(), options);
+      return [204, null];
+    }],
+    ['POST', /^\/accounts\/([^/]+)\/files$/, async ({ ids: [id], form, key, options }) => {
+      const file = form?.get('file');
+      if (!file || typeof file === 'string') refuse(422, 'file_required');
+      const entity = await businessOf(id, options);
+      const { representativeId, documentType } = documentFields(form);
+      if (representativeId) linkTo(entity, representativeId);
+      const upload = new FormData();
+      upload.append('file', file, file.name);
+      upload.append('document_type', documentType);
+      upload.append('documentable_type', 'legal_entity');
+      upload.append('documentable_id', representativeId ?? entity.id);
+      const saved = await client.upload('/api/documents', upload, key ?? randomUUID(), options);
+      if (entity.status === 'draft') await submitIfComplete(id, options);
+      return [201, { fileID: saved.id, fileStatus: 'pending' }];
+    }],
+    ['GET', /^\/accounts\/([^/]+)\/underwriting$/, async ({ ids: [id], options }) => {
+      const entity = await businessOf(id, options);
+      return entity.metadata?.[ANSWERS_KEY] ? [200, JSON.parse(entity.metadata[ANSWERS_KEY])] : notFound();
+    }],
+    ['POST', /^\/accounts\/([^/]+)\/underwriting$/, async ({ ids: [id], body, options }) => {
+      const entity = await draftOf(id, options);
+      await edit(entity.id, {
+        expected_activity_volume: expectedVolume(body), metadata: { ...entity.metadata, [ANSWERS_KEY]: JSON.stringify(body) },
+      }, options);
+      await submitIfComplete(id, options);
+      return [200, body];
+    }],
 
     ['GET', /^\/accounts\/([^/]+)\/wallets$/, async ({ ids: [id], options }) => {
       const accounts = await walletsOf(await openParty(id, options), options);
@@ -234,7 +384,7 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
     ['POST', /^\/accounts\/([^/]+)\/wallets$/, async ({ ids: [id], body, options }) => {
       const owner = await openParty(id, options);
       if (!isTenant(owner)) refuse(422, 'wallet_owner_not_an_organization');
-      if (!owner.legal_entity_id) refuse(422, 'business_not_approved');
+      if (!owner.legal_entity_id || (await businessOf(id, options)).status !== 'active') refuse(422, 'business_not_approved');
       const trust = /trust/i.test(String(body?.name ?? ''));
       const request = buildCustomerAccount({ tenantId: owner.external_id, legalEntityId: owner.legal_entity_id, connectionId, name: body?.name });
       if (trust) {
@@ -343,8 +493,10 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
           const [status, body] = await run({
             ids: match.slice(1),
             query: searchParams,
-            body: init.body ? JSON.parse(init.body) : null,
+            body: typeof init.body === 'string' ? JSON.parse(init.body) : null,
+            form: init.body instanceof FormData ? init.body : null,
             key: headers.get('x-idempotency-key'),
+            headers,
             options: { signal: init.signal },
           });
           return answer(status, body);
@@ -372,4 +524,11 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
 export function moovEventFrom(webhook) {
   if (!webhook?.ok || webhook.ignored || webhook.resource?.kind !== 'payment_order') return null;
   return { type: 'transfer.updated', eventID: webhook.deliveryId ?? null, data: { transferID: webhook.resource.id } };
+}
+
+/** The same for a company's review: the Moov event that makes ChecksOps read the account again. */
+export async function moovAccountEventFrom(webhook, client) {
+  if (!webhook?.ok || webhook.ignored || webhook.resource?.kind !== 'legal_entity') return null;
+  const parties = (await client.list('/api/counterparties', { legal_entity_id: webhook.resource.id })).filter((p) => live(p) && isTenant(p));
+  return parties.length === 1 ? { type: 'account.updated', accountID: parties[0].id, eventID: webhook.deliveryId ?? null, data: { accountID: parties[0].id } } : null;
 }
