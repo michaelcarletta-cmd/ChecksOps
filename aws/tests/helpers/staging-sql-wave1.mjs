@@ -584,7 +584,10 @@ export const STAGING_WAVE1 = Object.freeze({
   // the pin): SQL 209, partner company keys and alert addresses. Read at main e54d56b3 (2026-12-23 01:43 UTC) after executor
   // inspect run 51219106828 and deploy run 51219778426: already_applied false, precondition_failures []. Equal to the derived
   // absent pre-state (releaseStateHash('sql209', {})).
-  sql209: Object.freeze({ wave: 99, approved: '2026-12-22', run: '51220428220', live: '52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d' }),
+  // Applied by run 51227498027 (pin commit 59901bf7, executor deploy run 51225948472 at main 13c669ac after inspect run
+  // 51225401722; read-live run 51226742006 live 52d5e0a1...; result applied, after 26286cba... = intended; read-live run
+  // 51228249631 already_applied true).
+  sql209: Object.freeze({ wave: 99, approved: '2026-12-22', run: '51220428220', live: '52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d', apply_run: '51227498027' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 

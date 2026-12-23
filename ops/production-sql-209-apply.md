@@ -50,12 +50,21 @@ do not re-apply SQL 187.
 `pg_constraint` row of that name on `check_intake_items`. The spec names it in `added_constraints`; without that the tools
 would report it as a change outside the migration and roll back.
 
-**The read-only DB validator.** `aws/functions/api/db-readonly-validate.mjs` expects 201 public triggers and SQL 209 adds
-three, so from the staging apply on it reports the difference. Its own change (the three triggers justified by name in
-`scripts/lib/justified-public-triggers.mjs`, the count 204, the overlay row held on SQL 209) follows the staging apply, as
-SQL 187's, SQL 195's and SQL 204's did. It reads only and blocks nothing in this runbook.
+**The read-only DB validator.** `aws/functions/api/db-readonly-validate.mjs` expected exactly 201 public triggers, and SQL
+209 adds three. It now accepts SQL 209's three all or none (`PENDING_PUBLIC_TRIGGERS`): 201 without them, 204 with all of
+them, an error for one or two of them or for any other extra trigger. So the same bytes are right before and after SQL 209.
+Until a site runs these bytes, `/db-readonly-validate` there is expected to answer 503 once SQL 209 is applied, and the
+public smoke at the end of a Lambda rebuild fails on that. **Production must run these bytes before SQL 209 is applied
+there.** After the production apply, a later change moves the three to `POST_RESTORE_PUBLIC_TRIGGERS`.
 
-**Status:** staging pin execute-authorized (wave 99); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 99, 2026-12-23, apply run 51227498027); not applied in production. The production pin is pending.
+
+**Staging apply (2026-12-23 02:27 UTC).** Run 51227498027, on the owner's "Yes" to the five-run plan from main `13c669ac`:
+executor inspect run 51225401722 (the live executor `/Ig03Gi7mGxsPZpAk8wn1MUduQdPaIdYhkNYON04J+g=`; main supersedes only
+`lib/sql-executor-auth.mjs`), executor deploy run 51225948472 (now `ctPrKcd37VAWQuABiWQDJR6aa8H8hvcjv4DuUUWoVIw=`) and
+read-live run 51226742006 (live `52d5e0a1…`, `pin_executable` true, `apply_preconditions_met` true). Result `applied`, before
+`52d5e0a1…`, after `26286cba…` = intended. Read-live run 51228249631 then reported `already_applied` true with the twelve
+functions, three tables and three triggers `intended`. No alert has been sent on staging: nothing calls the functions yet.
 
 **Staging read-live (2026-12-23 01:43 UTC).** Run 51220428220, after executor inspect run 51219106828, which read the live
 executor `eJaoYd6uGpLjz3LD3GeMKm6R0B+su9WIfD5WIroT4Vc=` without main's package (it adds only

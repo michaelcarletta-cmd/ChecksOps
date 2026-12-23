@@ -159,7 +159,7 @@ test('pin: SQL 209 staging-authorized from its read-live, code-derived, selectab
   for (const value of [ABSENT, pin.intended_replacement_sha256, pin.source_sha256]) assert.ok(runbook.includes(value), value);
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, releaseIntendedState(KEY, TEXT))}\n\`\`\``));
   assert.ok(runbook.includes(`\`\`\`\n${releaseStateText(KEY, {})}\n\`\`\``));
-  assert.ok(runbook.includes('**Status:** staging pin execute-authorized (wave 99); not applied anywhere. The production pin is pending.'));
+  assert.ok(runbook.includes('**Status:** applied in staging (wave 99, 2026-12-23, apply run 51227498027); not applied in production. The production pin is pending.'));
   assert.ok(AUTHORIZED_STAGING_SQL.includes(pin));
   assert.equal(resolveAuthorizedMigration({ filename: pin.filename }), pin);
   assert.equal(MIGRATIONS[spec.choice], pin);

@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
+  PENDING_PUBLIC_TRIGGERS,
   comparePublicTriggerInventory,
   sanitizePublicTriggerRow,
 } from './lib/justified-public-triggers.mjs';
@@ -56,7 +57,8 @@ export const projectPublicTriggerInventory = (catalog = {}) => {
     if (sanitized) inventory.push(sanitized);
   }
   const comparison = comparePublicTriggerInventory(inventory);
-  if (comparison.expectedCount !== EXPECTED_PUBLIC_TRIGGERS) {
+  // SQL 209's triggers are expected on top of the 201 where all three are applied.
+  if (![EXPECTED_PUBLIC_TRIGGERS, EXPECTED_PUBLIC_TRIGGERS + PENDING_PUBLIC_TRIGGERS.length].includes(comparison.expectedCount)) {
     throw new DiagnosticError('response_contract_mismatch');
   }
   return {

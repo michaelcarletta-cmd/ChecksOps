@@ -189,7 +189,7 @@ test('order: no predecessor; three tables, twelve functions and three triggers, 
     'executor package refresh through the guarded staging executor\n   `deploy` mode']) {
     assert.ok(runbook.includes(value), value);
   }
-  assert.match(runbook, /\*\*Status:\*\* staging pin execute-authorized \(wave 99\); not applied anywhere\. The production pin is pending\./);
+  assert.match(runbook, /\*\*Status:\*\* applied in staging \(wave 99, 2026-12-23, apply run 51227498027\); not applied in production\. The production pin is pending\./);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql209` \|/);
   assert.match(oneShot, /`sql206`, `sql207`, `sql209`\) \|/);
