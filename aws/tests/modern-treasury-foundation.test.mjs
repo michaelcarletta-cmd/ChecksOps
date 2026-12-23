@@ -165,7 +165,7 @@ test('webhooks need a good signature, test mode and a known resource', () => {
   assert.equal(readModernTreasuryWebhook(event({ ...good, object: 'constructor' }), 'hook').ignored, true);
 });
 
-function fakeProvider({ finalStatus = 'completed', tagWorks = true } = {}) {
+function fakeProvider({ finalStatus = 'completed', tagWorks = true, numbersAfter = 0, deposits = true, account = {} } = {}) {
   const payeeAccountId = randomUUID();
   const accountId = randomUUID();
   const orderId = randomUUID();
@@ -177,11 +177,11 @@ function fakeProvider({ finalStatus = 'completed', tagWorks = true } = {}) {
     if (call.method === 'POST' && call.path === '/api/internal_accounts') return reply(200, { id: accountId, live_mode: false, status: 'pending_activation' });
     if (call.path === `/api/internal_accounts/${accountId}`) {
       accountReads += 1;
-      return reply(200, { ...activeAccount(accountReads < 2 ? { status: 'pending_activation' } : {}), id: accountId, live_mode: false });
+      return reply(200, { ...activeAccount({ ...(accountReads < 2 ? { status: 'pending_activation' } : {}), ...(accountReads < numbersAfter ? { account_details: [] } : {}), ...account }), id: accountId, live_mode: false });
     }
     if (call.path === '/api/internal_accounts') return reply(200, tagWorks ? [{ id: accountId, live_mode: false }] : []);
     if (call.path === '/api/counterparties') return reply(201, { id: randomUUID(), live_mode: false, accounts: [{ id: payeeAccountId }] });
-    if (call.path.startsWith('/api/simulations/')) { balance += call.json.amount; return reply(202, { id: randomUUID(), object: 'async' }); }
+    if (call.path.startsWith('/api/simulations/')) { if (deposits) balance += call.json.amount; return reply(202, { id: randomUUID(), object: 'async' }); }
     if (call.path.endsWith('/balance_reports/latest')) return reply(200, { live_mode: false, balances: [{ balance_type: 'current_available', currency: 'USD', amount: balance }] });
     if (call.method === 'POST' && call.path === '/api/payment_orders') return reply(200, { id: orderId, live_mode: false, status: 'approved' });
     if (call.path === `/api/payment_orders/${orderId}`) return reply(200, { id: orderId, live_mode: false, status: finalStatus });
@@ -206,6 +206,29 @@ test('the sandbox check walks deposit to payout and never prints the full accoun
 test('the sandbox check fails when the payment is returned', async () => {
   const { client } = fakeProvider({ finalStatus: 'returned' });
   await assert.rejects(runSandboxCheck(checkArgs(client)), code('payment_not_completed'));
+});
+
+test('the sandbox check waits for numbers that arrive late', async () => {
+  const lines = [];
+  const made = await runSandboxCheck({ ...checkArgs(fakeProvider({ numbersAfter: 5 }).client, lines), tries: 9 });
+  assert.equal(made.numbersClear, true);
+  assert.match(lines[1], /one routing number and one account number/);
+});
+
+test('unclear numbers are described without a digit of them, the payment is still tried, and the run is not a pass', async () => {
+  const lines = [];
+  const { client, posts } = fakeProvider({ account: { account_details: [{ account_number_type: 'other', account_number_safe: '7898', discarded_at: null }] } });
+  const made = await runSandboxCheck(checkArgs(client, lines));
+  assert.equal(made.numbersClear, false);
+  assert.match(lines[1], /"has_full_number":false,"has_last_four":true/);
+  assert.doesNotMatch(lines.join(), /\d{4}/);
+  assert.equal(posts().filter((c) => c.path === '/api/payment_orders').length, 1);
+});
+
+test('a wait that runs out says what was last seen', async () => {
+  const { client, posts } = fakeProvider({ deposits: false });
+  await assert.rejects(runSandboxCheck(checkArgs(client)), /deposit to be spendable. Last seen: \[\{"type":"current_available","cents":0\}\]/);
+  assert.equal(posts().some((c) => c.path === '/api/payment_orders'), false);
 });
 
 test('the sandbox check pays nobody when the account cannot be found by its tag', async () => {
