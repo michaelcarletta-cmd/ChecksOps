@@ -33,6 +33,11 @@ const SHA = 'a'.repeat(40);
 const NOW = Date.parse('2026-10-21T12:00:00.000Z');
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
+// Partner alert sender (2026-12-23, planning only, owner "Yes" to building it): partner-webhook-sender.mjs moves on from the bytes the
+// sixteenth staging and fifteenth production rebuilds added. Not an overlay member. partnerHookSenderBefore reads it back.
+const PARTNER_HOOK_SENDER = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'aws/tests/fixtures/partner-hook-sender-manifest-2026-12-23.json'), 'utf8'));
+const partnerHookSenderBefore = (name, bytes) => (PARTNER_HOOK_SENDER.members[name]?.accepted_sha256 === bytes ? PARTNER_HOOK_SENDER.members[name].live_sha256 : bytes);
+
 // The first 2026-10-21 rebuilds are applied: the history[0] of each section records them, and their
 // accepted hashes are the bytes those rebuilds put live (sha256 at the inspect's main_commit) and stay
 // as recorded evidence. Files main changed after those rebuilds are listed here, one reviewed entry
@@ -8512,7 +8517,8 @@ test('the staging history keeps the sixteenth section (inspect 48377463103, appl
   assert.equal(section.members['index.mjs'].live_sha256, partnerWebhookRouteBefore('index.mjs', accepted));
   assert.notEqual(section.members['index.mjs'].live_sha256, accepted);
   assert.equal(section.members['index.mjs'].live_sha256, raw.environments.production.history[11].members['index.mjs'].accepted_sha256);
-  assert.equal(section.added[ADD], sha256(fs.readFileSync(path.join(apiRoot, ADD))));
+  // (The sender moved on with the partner alert sender plan, 2026-12-23, planning only: read back.)
+  assert.equal(section.added[ADD], partnerHookSenderBefore(ADD, sha256(fs.readFileSync(path.join(apiRoot, ADD)))));
   // The two files the inspect read as drifted against the fifteenth section are main's bytes on staging already (the
   // hashes the inspect printed as live), so this section does not list them.
   for (const [name, live] of [['db-readonly-validate.mjs', 'a3e16399ff650dbae617e47c67689441485cf8db3983adae579574983a1effd6'], ['providers/catalog.mjs', 'd590d8f2b2a166ef1d94d48c3d515a66fb968d33e6b456cd752413602d3c5321']]) {
@@ -9421,7 +9427,8 @@ test('the production history keeps the fifteenth section (inspect 48584011141, a
     assert.equal(entry.accepted_sha256, onMain(name), name);
     assert.notEqual(entry.live_sha256, entry.accepted_sha256, name);
   }
-  for (const [name, bytes] of Object.entries(section.added)) assert.equal(bytes, onMain(name), name);
+  // (The sender moved on with the partner alert sender plan, 2026-12-23, planning only: read back.)
+  for (const [name, bytes] of Object.entries(section.added)) assert.equal(bytes, partnerHookSenderBefore(name, onMain(name)), name);
   // index.mjs and the sender: the same bytes the sixteenth staging section applied and verified.
   assert.deepEqual(section.members['index.mjs'], staging.members['index.mjs']);
   assert.deepEqual(section.added, staging.added);
@@ -12959,4 +12966,21 @@ test('Auto-deposit company switch (2026-12-22, planning only): checkalt-authz.mj
   }
   // Nothing else moves.
   for (const name of ['providers/production/checkalt-images.mjs', 'auto-deposit-optin.mjs', 'index.mjs']) assert.equal(companySwitchBefore(name, mainBytes(name)), mainBytes(name), name);
+});
+
+test('Partner alert sender (2026-12-23, planning only): partner-webhook-sender.mjs moves on from the bytes both webhook sender rebuilds added; not an overlay member, and no rebuild section lists the new bytes yet', () => {
+  const NAME = 'partner-webhook-sender.mjs';
+  const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
+  assert.equal(PARTNER_HOOK_SENDER.deploy_authorized, false);
+  assert.match(PARTNER_HOOK_SENDER.authorization, /^Pending owner review \(2026-12-23\)\. Planning only/);
+  assert.deepEqual(Object.keys(PARTNER_HOOK_SENDER.members), [NAME]);
+  const entry = PARTNER_HOOK_SENDER.members[NAME];
+  assert.equal(entry.accepted_sha256, sha256(fs.readFileSync(path.join(REPO_ROOT, 'aws/functions/api', NAME))));
+  assert.notEqual(entry.live_sha256, entry.accepted_sha256);
+  assert.equal(partnerHookSenderBefore(NAME, entry.accepted_sha256), entry.live_sha256);
+  assert.equal(overlay.members[NAME], undefined);
+  const sections = ['staging', 'production'].flatMap((env) => [...raw.environments[env].history, raw.environments[env]]);
+  assert.deepEqual(sections.filter((section) => section.added?.[NAME] === entry.live_sha256).map((section) => section.inspect.run_id), ['48377463103', '48584011141']);
+  for (const section of sections) assert.equal(section.members?.[NAME], undefined, section.inspect?.run_id);
 });

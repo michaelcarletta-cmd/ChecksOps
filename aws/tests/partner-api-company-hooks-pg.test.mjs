@@ -1,6 +1,6 @@
 /**
  * The partner API's company access and alert addresses on PostgreSQL 16: the real handler (aws/functions/api/partner-api.mjs)
- * as the API login, on SQL 187 alone (production before SQL 209) and with SQL 209 applied. SQL 209's own rules are in
+ * and the webhook sender (partner-webhook-sender.mjs) as the API login, on SQL 187 alone (production before SQL 209) and with SQL 209 applied. SQL 209's own rules are in
  * aws/tests/sql209-partner-company-hooks-pg.test.mjs.
  *
  * Run: node --test aws/tests/partner-api-company-hooks-pg.test.mjs (needs PostgreSQL 16).
@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { EventEmitter } from 'node:events';
 import { handlePartnerApiRequest } from '../functions/api/partner-api.mjs';
+import { runPartnerWebhookSend } from '../functions/api/partner-webhook-sender.mjs';
 import { CHECK_A, MEMBER_A, PLATFORM_OWNER, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
 import { SQL209_SCHEMA } from './helpers/sql209-partner-company-hooks-schema.mjs';
 
@@ -57,6 +59,33 @@ test('PostgreSQL 16: without SQL 209 every key reads what it filed and hooks are
     await fx.admin.query(`UPDATE public.check_intake_items SET status = 'uploaded' WHERE id = '${CHECK_A}'`);
     await fx.admin.query(`INSERT INTO public.check_intake_items (id, tenant_id, status, detected_claim_number)
       VALUES ('${CHECK_2}', '${TENANT_A}', 'uploaded', 'CLM-2'), ('${CHECK_B}', '${TENANT_B}', 'uploaded', 'CLM-2')`);
+    /** One run of the webhook sender; `status` answers each address by path. */
+    const send = async (status = () => 200) => {
+      const posts = [];
+      const request = (options, onResponse) => {
+        const req = new EventEmitter();
+        req.destroy = () => {};
+        req.end = (body) => {
+          posts.push({ path: options.path, event: JSON.parse(body) });
+          setImmediate(() => {
+            const res = new EventEmitter();
+            res.statusCode = status(options.path);
+            res.resume = () => {};
+            onResponse(res);
+            res.emit('end');
+            req.emit('close');
+          });
+        };
+        return req;
+      };
+      const client = await fx.connectAs('checksops');
+      try {
+        const lookup = async () => [{ address: '93.184.216.34', family: 4 }];
+        return { posts, result: await runPartnerWebhookSend({ client, signingKey: 'k'.repeat(40), deps: { lookup, request } }) };
+      } finally {
+        await client.end();
+      }
+    };
     const ids = {};
     for (const [name, keyId] of Object.entries(KEYS)) {
       const made = await as(PLATFORM_OWNER, 'SELECT public.aws_partner_api_create_connection($1, $2, $3, $4, $5, $6, NULL) AS r',
@@ -77,6 +106,10 @@ test('PostgreSQL 16: without SQL 209 every key reads what it filed and hooks are
       const hook = await call(key, 'POST', '/partner/v1/hooks', { body: { url: URL_1, event_type: 'check.read' } });
       assert.deepEqual([hook.statusCode, hook.error], [503, 'hooks_unavailable']);
     }
+
+    // The sender runs as before: these connections have no webhook address and there is no alert queue.
+    const early = await send();
+    assert.deepEqual([early.result.ok, early.result.hooksClaimed, early.posts], [true, 0, []]);
 
     const owner = await fx.connectAs('checksops_admin');
     try {
@@ -112,6 +145,27 @@ test('PostgreSQL 16: without SQL 209 every key reads what it filed and hooks are
     assert.equal((await call('filed', 'DELETE', `/partner/v1/hooks/${on.hook.id}`)).error, 'hook_not_found');
     for (let i = 0; i < 2; i += 1) assert.deepEqual((await call('company', 'DELETE', `/partner/v1/hooks/${on.hook.id}`)).hook, { id: on.hook.id, removed: true });
     assert.deepEqual(await waiting(), [{ status: 'cancelled', check_id: CHECK_2 }]);
+
+    // The sender: each alert goes to its own address once; one that failed waits for its retry; a 410 removes the address.
+    const hooks = {};
+    for (const name of ['good', 'down', 'gone']) {
+      hooks[name] = (await call('company', 'POST', '/partner/v1/hooks', { body: { url: `https://hooks.partner.example/${name}`, event_type: 'check.status_changed' } })).hook.id;
+    }
+    await fx.admin.query(`UPDATE public.check_intake_items SET status = 'rejected' WHERE id IN ('${CHECK_2}', '${CHECK_B}')`);
+    const answers = { '/good': 200, '/down': 500, '/gone': 410 };
+    const run = await send((path) => answers[path]);
+    assert.deepEqual([run.result.ok, run.result.hooksClaimed, run.result.delivered, run.result.retry, run.result.failed], [true, 3, 1, 1, 1], JSON.stringify(run.result));
+    assert.deepEqual(run.posts.map((p) => p.path).sort(), ['/down', '/gone', '/good']);
+    assert.ok(run.posts.every((p) => p.event.type === 'check.status_changed' && p.event.payload.check.id === CHECK_2));
+    const states = async () => Object.fromEntries((await fx.admin.query(`SELECT h.url, h.status AS hook, d.status, d.attempts FROM public.partner_api_hooks h
+      JOIN public.partner_api_hook_deliveries d ON d.hook_id = h.id WHERE h.id = ANY($1::uuid[])`, [Object.values(hooks)])).rows
+      .map((row) => [new URL(row.url).pathname, [row.hook, row.status, row.attempts]]));
+    assert.deepEqual(await states(), { '/good': ['active', 'delivered', 1], '/down': ['active', 'pending', 1], '/gone': ['removed', 'failed', 1] });
+    assert.deepEqual((await send()).posts, []);
+    await fx.admin.query("UPDATE public.partner_api_hook_deliveries SET next_attempt_at = now() WHERE status = 'pending'");
+    const retried = await send();
+    assert.deepEqual(retried.posts.map((p) => p.path), ['/down']);
+    assert.deepEqual((await states())['/down'], ['active', 'delivered', 2]);
   } finally {
     await fx.close();
   }
