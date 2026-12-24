@@ -5,6 +5,7 @@ import { toast as sonnerToast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -48,7 +49,8 @@ const day = (value: string | null | undefined) => (value ? new Date(value).toLoc
 /**
  * Tenant Management > Integrations (platform owner only): the company's partner API keys (SQL 187),
  * through the partner-api-connections route. Creating one shows the full key once; the API keeps
- * only a hash of it. Revoking a key stops it at once and cannot be undone. Each active key can carry
+ * only a hash of it. A key can be made to see all of the company's checks (SQL 209, for Zapier);
+ * that is off unless chosen for that key. Revoking a key stops it at once and cannot be undone. Each active key can carry
  * one webhook address; its signing secret is fetched only when asked for and kept only while its
  * dialog is open.
  */
@@ -79,7 +81,8 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
   const [label, setLabel] = useState("");
   const [actingUserId, setActingUserId] = useState("");
   const [creating, setCreating] = useState(false);
-  const [newKey, setNewKey] = useState<{ apiKey: string; label: string } | null>(null);
+  const [companyAccess, setCompanyAccess] = useState(false);
+  const [newKey, setNewKey] = useState<{ apiKey: string; label: string; companyAccess: boolean } | null>(null);
   const [toRevoke, setToRevoke] = useState<PartnerConnection | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [hookFor, setHookFor] = useState<PartnerConnection | null>(null);
@@ -104,12 +107,14 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
     }
     setCreating(true);
     try {
-      const created = await createPartnerConnection(supabase, { tenantId, actingUserId, partner, label });
-      setNewKey({ apiKey: created.apiKey, label: created.connection.label });
+      const created = await createPartnerConnection(supabase, { tenantId, actingUserId, partner, label, companyAccess });
+      setNewKey({ apiKey: created.apiKey, label: created.connection.label, companyAccess: created.companyAccess });
       setLabel("");
+      setCompanyAccess(false);
       await qc.invalidateQueries({ queryKey });
     } catch (error) {
       sonnerToast.error((error as Error)?.message || "The API key was not created");
+      await qc.invalidateQueries({ queryKey });
     } finally {
       setCreating(false);
     }
@@ -298,6 +303,23 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
               </Select>
             </div>
           </div>
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="partner-api-company-access"
+              className="mt-0.5"
+              checked={companyAccess}
+              disabled={creating}
+              aria-describedby="partner-api-company-access-help"
+              data-testid="partner-api-company-access"
+              onCheckedChange={(checked) => setCompanyAccess(checked === true)}
+            />
+            <div className="space-y-1">
+              <Label htmlFor="partner-api-company-access" className="text-xs">Can see all of this company's checks</Label>
+              <p id="partner-api-company-access-help" className="text-xs text-muted-foreground">
+                Zapier needs this. Leave it off and the key only sees the checks it files. It cannot be changed later: revoke the key and create another.
+              </p>
+            </div>
+          </div>
           <p className="text-xs text-muted-foreground">
             Checks the partner files are recorded as filed by the user you choose, who must belong to this company.
             {atLimit ? ` This company has ${PARTNER_MAX_ACTIVE_CONNECTIONS} active keys, the most allowed. Revoke one first.` : ""}
@@ -324,6 +346,9 @@ export function TenantPartnerApiCard({ tenantId, tenantName }: { tenantId: strin
               <Copy className="h-4 w-4" />
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground" data-testid="partner-api-new-key-access">
+            {newKey?.companyAccess ? `This key sees all of ${tenantName}'s checks.` : "This key only sees the checks it files."}
+          </p>
           <p className="text-xs text-muted-foreground">
             The partner sends it with every request as: Authorization: Bearer followed by the key. Send it to the partner through a secure channel, not by email.
           </p>
