@@ -80,7 +80,7 @@ Two things to know while the check stays:
 Modern Treasury does not allow the same SSN or EIN on two records (their release note of 2026-04-10). Moov is not known
 to refuse this today. ChecksOps makes a separate payee record for each company that pays someone, so:
 
-- a contractor paid by two companies would probably be refused at the second one;
+- a contractor paid by two companies is refused at the second one (the same case was refused in run 51576151349);
 - so would a company owner who is also set up as a payee.
 
 A refusal is now named on the screen ("Check: Social Security number", or "EIN"). The full sentence, that the number may
@@ -127,11 +127,13 @@ screen are Moov's and need Modern Treasury's prices before a switch. An outside 
 
 Proven in the real Sandbox on 2026-12-23 (run 51436218697): opening an account, finding it by tag, a deposit, and a
 payout. Same day (run 51486114220), through the plug: bank verification, a repeated request paid once, and
-wallet-to-wallet (`book`) payments. Everything else is tested against a pretend Modern Treasury only. Check
-`signup` (run 51492494475) proved company sign-up through to its wallet, and that saving a draft again replaces its address
-and keeps one EIN. Payees were refused on their SSN (the check had used one number twice) and invoices on `payment_type`;
-both were changed since and have not been run again. Still without a Sandbox check: the invoice emails, pay page and payment, monthly fees,
-sweeps, and the order of wallet history lines.
+wallet-to-wallet (`book`) payments. On 2026-12-24
+(run 51576151349), check `signup`: company sign-up through to its wallet, payees approved, waiting, denied and paused, a
+second payee with the same SSN refused, and invoices drafted once, sent, given a pay link and canceled.
+
+Built but not run: check `money`, for the monthly fee, a sweep to the bank, a sweep from the bank, a pull the bank sends
+back, and whether wallet history adds up. Everything else is tested against a pretend Modern Treasury only. Still without
+a Sandbox check: the invoice emails, the pay page and a customer's payment, and a fee the bank sends back.
 
 In the Sandbox companies and people are approved by themselves; a birth date of 1900-01-01 keeps a person waiting (their
 "Simulate Onboarding" guide, read 2026-12-23). So the check proves our steps, not how strict their real review is. Their

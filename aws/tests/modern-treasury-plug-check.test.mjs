@@ -76,8 +76,8 @@ test('a second payment for the same row is caught', async () => {
   assert.match(text, /FAILED {3}6\./);
 });
 
-test('the button offers only the three checks', () => {
+test('the button offers this check, and refuses an unknown one', () => {
   const yml = fs.readFileSync(new URL('../../.github/workflows/staging-modern-treasury-practice-payment.yml', import.meta.url), 'utf8');
-  assert.match(yml, /options: \[payment, plug, signup\]/);
+  assert.match(yml, /options: \[payment, plug,/);
   assert.match(yml, /\*\) echo "Unknown check"; exit 2 ;;/);
 });
