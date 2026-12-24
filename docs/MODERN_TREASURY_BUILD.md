@@ -111,11 +111,17 @@ screen are Moov's and need Modern Treasury's prices before a switch. An outside 
 ## Not proven yet
 
 Proven in the real Sandbox on 2026-12-23 (run 51436218697): opening an account, finding it by tag, a deposit, and a
-payout. Everything else is tested against a pretend Modern Treasury only. Built but not run: check `plug`, for
-wallet-to-wallet (`book`) payments, bank verification, and that a repeated request is not paid twice. Still without a
-Sandbox check: company sign-up and payee checks, invoices (their emails, pay page and tag search), sweeps, the order of wallet history lines, and whether
-saving a draft again replaces its EIN and address or adds a second copy.
-Both checks run by hand from `staging-modern-treasury-practice-payment.yml`. It uses test money and deploys nothing.
+payout. Same day (run 51486114220), through the plug: bank verification, a repeated request paid once, and
+wallet-to-wallet (`book`) payments. Everything else is tested against a pretend Modern Treasury only. Built but not run:
+check `signup`, for company sign-up, payee checks, whether saving a draft again replaces its EIN and address, and
+invoices up to the pay link. Still without a Sandbox check: the invoice emails, pay page and payment, monthly fees,
+sweeps, and the order of wallet history lines.
+
+In the Sandbox companies and people are approved by themselves; a birth date of 1900-01-01 keeps a person waiting (their
+"Simulate Onboarding" guide, read 2026-12-23). So the check proves our steps, not how strict their real review is. Their
+guide also says an uploaded file must be 10 KB to 15 MB, so a very small proof of address may be refused.
+
+The checks run by hand from `staging-modern-treasury-practice-payment.yml`. It uses test money and deploys nothing.
 
 Full account numbers are hidden from ChecksOps by a privacy setting at Modern Treasury (only the last four come back), so
 the number for CheckAlt must be copied from their dashboard by hand unless that setting is changed.
@@ -126,6 +132,8 @@ Modern Treasury remembers a request's key for 24 hours only (their "Idempotent r
 the same request could pay again. So before every payment the adapter looks for one already made with the same ChecksOps
 row id (`external_id`), and returns that one. If it finds a different payment, or more than one, it pays nothing and
 reports the result as unknown. Two copies sent at the same moment are still stopped by the key.
+In the Sandbox (run 51486114220) Modern Treasury itself also refused, with a 409, a second payment with the same
+`external_id` under a new key. Seen once, seconds after the first; their rule for it was not found in their pages.
 
 ## Must be answered before real money
 
