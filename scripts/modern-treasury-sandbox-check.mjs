@@ -28,14 +28,15 @@ export const SANDBOX = Object.freeze({
   testAccountId: '01a29ebb-18d0-724f-855c-c1d19f30486d',
   legalEntityId: '01a29ebb-17c5-7b78-95ac-d1881d10f870',
   connectionId: '01a29ebb-1443-7342-b2bc-ade9d76eaae7',
+  secondLegalEntityId: '01a29f62-0878-767f-92ef-b44a644dbae1',
 });
 /** The made-up bank in Modern Treasury's own quickstart guide. */
-const PRACTICE_BANK = Object.freeze({ routing_number: '121141822', account_number: '123456789' });
+export const PRACTICE_BANK = Object.freeze({ routing_number: '121141822', account_number: '123456789' });
 
 const DEPOSIT_CENTS = 10_000;
 const PAYOUT_CENTS = 2_500;
 const FAILED = new Set(['failed', 'canceled', 'returned']);
-const word = (value) => (typeof value === 'string' && /^[a-z0-9_.[\]-]{1,60}$/i.test(value) ? value : null);
+export const word = (value) => (typeof value === 'string' && /^[a-z0-9_.[\]-]{1,60}$/i.test(value) ? value : null);
 
 /** What kinds of numbers an account has. Never a digit of them. */
 export const numbersFound = (account) => JSON.stringify({
@@ -43,11 +44,10 @@ export const numbersFound = (account) => JSON.stringify({
   account: (account?.account_details ?? []).map((d) => ({ type: word(d.account_number_type), has_full_number: Boolean(d.account_number), has_last_four: Boolean(d.account_number_safe), removed: Boolean(d.discarded_at) })),
 });
 
-export async function runSandboxCheck({
-  client, legalEntityId, connectionId = null, log = console.log,
-  tries = 60, waitMs = 10_000, sleep = (ms) => new Promise((done) => { setTimeout(done, ms); }),
-}) {
-  const until = async (label, read, done, show = () => null) => {
+const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+
+export const waiter = ({ tries = 60, waitMs = 10_000, sleep = pause } = {}) => (
+  async (label, read, done, show = () => null) => {
     let last;
     for (let i = 0; i < tries; i += 1) {
       last = await read();
@@ -55,7 +55,12 @@ export async function runSandboxCheck({
       await sleep(waitMs);
     }
     throw new ModernTreasuryError(`Timed out waiting: ${label}. Last seen: ${show(last)}`, { code: 'timed_out' });
-  };
+  });
+
+export async function runSandboxCheck({
+  client, legalEntityId, connectionId = null, log = console.log, tries = 60, waitMs = 10_000, sleep = pause,
+}) {
+  const until = waiter({ tries, waitMs, sleep });
   const tenantId = randomUUID();
 
   const opened = await client.post('/api/internal_accounts', buildCustomerAccount({
@@ -113,27 +118,31 @@ export async function runSandboxCheck({
   return { accountId: opened.id, paymentOrderId: order.id, numbersClear };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+/** Reads the secret from stdin, makes a test-mode client and runs one check. Prints codes, never provider text. */
+export async function runFromStdin(name, check) {
   if (process.argv.length !== 3 || process.argv[2] !== '--secret-stdin') {
-    console.error('Usage: <secret JSON> | node scripts/modern-treasury-sandbox-check.mjs --secret-stdin');
+    console.error(`Usage: <secret JSON> | node scripts/${name} --secret-stdin`);
     process.exitCode = 2;
-  } else {
-    let input = '';
-    for await (const chunk of process.stdin) input += chunk;
-    try {
-      const client = createModernTreasuryClient({ ...keysFrom(input), testAccountId: SANDBOX.testAccountId });
-      const made = await runSandboxCheck({ client, legalEntityId: SANDBOX.legalEntityId, connectionId: SANDBOX.connectionId });
-      console.log(`Finished. Test account ${made.accountId}, test payment ${made.paymentOrderId}.`);
-      if (!made.numbersClear) {
-        console.log('Not passed: the payment worked, but the numbers for CheckAlt need a look (step 2).');
-        process.exitCode = 1;
-      }
-    } catch (error) {
-      const ours = error instanceof ModernTreasuryError;
-      console.log(`Stopped: ${ours ? error.message : 'unexpected error'} ${JSON.stringify({
-        code: ours ? word(error.code) : null, field: ours ? word(error.parameter) : null, status: error?.status ?? null, unclear: error?.uncertain === true,
-      })}`);
-      process.exitCode = 1;
-    }
+    return;
   }
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  try {
+    if (!await check(createModernTreasuryClient({ ...keysFrom(input), testAccountId: SANDBOX.testAccountId }))) process.exitCode = 1;
+  } catch (error) {
+    const ours = error instanceof ModernTreasuryError;
+    console.log(`Stopped: ${ours ? error.message : 'unexpected error'} ${JSON.stringify({
+      code: ours ? word(error.code) : null, field: ours ? word(error.parameter) : null, status: error?.status ?? null, unclear: error?.uncertain === true,
+    })}`);
+    process.exitCode = 1;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  await runFromStdin('modern-treasury-sandbox-check.mjs', async (client) => {
+    const made = await runSandboxCheck({ client, legalEntityId: SANDBOX.legalEntityId, connectionId: SANDBOX.connectionId });
+    console.log(`Finished. Test account ${made.accountId}, test payment ${made.paymentOrderId}.`);
+    if (!made.numbersClear) console.log('Not passed: the payment worked, but the numbers for CheckAlt need a look (step 2).');
+    return made.numbersClear;
+  });
 }

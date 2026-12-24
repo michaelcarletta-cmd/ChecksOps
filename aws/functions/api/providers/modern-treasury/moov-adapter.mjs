@@ -311,6 +311,15 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
     } else {
       refuse(422, 'bank_to_recipient_not_supported');
     }
+    // Modern Treasury remembers a key for 24 hours only. After that the same request would pay again, so the payment
+    // already made for this ChecksOps row is looked up first, however old it is.
+    const made = (await client.list('/api/payment_orders', { external_id: key }, options)).filter((o) => o.external_id === key);
+    if (made.length) {
+      const same = made.length === 1 && ['type', 'direction', 'amount', 'originating_account_id', 'receiving_account_id'].every((k) => made[0][k] === order[k]);
+      // Not clear what was paid: 409 reads as unknown, so a person checks and nothing more is sent.
+      if (!same) refuse(409, 'unknown_payment_already_exists');
+      return [200, moovTransfer(made[0])];
+    }
     return [201, moovTransfer(await client.post('/api/payment_orders', order, key, options))];
   }
 
