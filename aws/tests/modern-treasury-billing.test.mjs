@@ -55,7 +55,7 @@ test('real invoice code: create and send makes one invoice, paid into the compan
   assert.equal(sent.success, true, JSON.stringify(sent));
   const made = s.invoice();
   assert.deepEqual([made.status, made.total_amount, made.originating_account_id, made.due_date], ['unpaid', 32029, s.wallet.id, '2027-01-15']);
-  assert.deepEqual([made.invoicer_name, made.recipient_email, made.payment_method, made.notifications_enabled], ['Freedom', 'pat@example.com', 'ui', true]);
+  assert.deepEqual([made.invoicer_name, made.recipient_email, made.payment_method, made.payment_type, made.notifications_enabled], ['Freedom', 'pat@example.com', 'ui', undefined, true]);
   const saved = s.db.calls.find((c) => /INSERT INTO public\.moov_invoices/.test(c.sql)).params;
   assert.deepEqual([saved[3], saved[11], saved[12], saved[13], saved[16]], [made.id, 320.29, 0, 'unpaid', 'https://pay.example/invoice']);
   const again = await s.act({ action: 'create_and_send', request_id: 'req-12345678', ...CREATE });

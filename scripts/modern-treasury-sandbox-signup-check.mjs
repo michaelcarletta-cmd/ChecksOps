@@ -12,19 +12,27 @@
  * A part that fails is reported and the parts that do not need it still run. Nothing here contacts Moov or a database.
  * The Actions log is public: no key, name, email, tax number or link is printed.
  */
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createMoovAdapter } from '../aws/functions/api/providers/modern-treasury/moov-adapter.mjs';
+import { TAX_NUMBER_REFUSED } from '../aws/functions/api/providers/modern-treasury/business-signup.mjs';
 import { MoovError } from '../aws/functions/api/providers/parity/moov-client.mjs';
 import { SANDBOX, runFromStdin, word } from './modern-treasury-sandbox-check.mjs';
 import { checkTools, stop } from './modern-treasury-sandbox-tools.mjs';
 
-/** The example numbers printed in Modern Treasury's own guides, and an address from the range kept for documents. */
-export const MADE_UP = Object.freeze({ ein: '123456789', ssn: '111223333', ip: '203.0.113.7' });
+/**
+ * New made-up numbers for every run and person: Modern Treasury allows each on one record only, and earlier runs stay in
+ * the Sandbox. No SSN starts with 9 and no EIN with 89, so none can be somebody's.
+ */
+const digits = (count) => String(randomInt(10 ** count)).padStart(count, '0');
+export const madeUpSsn = () => `9${digits(8)}`;
+export const madeUpEin = () => `89${digits(7)}`;
+/** From the range kept for documents. */
+export const MADE_UP_IP = '203.0.113.7';
 const ADDRESS = Object.freeze({ addressLine1: '100 Practice Street', city: 'Austin', stateOrProvince: 'TX', postalCode: '78701', country: 'US' });
 const NEW_STREET = '200 Practice Street';
 const TERMS = Object.freeze({ termsOfService: { token: 'modern-treasury-terms' } });
-const FROM_IP = Object.freeze({ 'X-Forwarded-For': MADE_UP.ip });
+const FROM_IP = Object.freeze({ 'X-Forwarded-For': MADE_UP_IP });
 const born = (year, month, day) => ({ year, month, day });
 
 /** A made-up one-page PDF. Their guide says a file must be at least 10 KB. */
@@ -60,12 +68,13 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
   const simulate = async (id, status) => watched.patch(`/api/simulations/legal_entities/${(await entityOf(id)).id}/update_status`, { status }, randomUUID());
   const agree = (id) => call(`/accounts/${id}`, { method: 'PATCH', body: TERMS, extraHeaders: FROM_IP });
   const refused = async (label, promise, status) => {
-    try { await promise; } catch (error) { if (error instanceof MoovError && error.status === status) return; throw error; }
-    stop(`${label} was allowed.`, 'should_have_been_refused');
+    try { await promise; } catch (error) { if (error instanceof MoovError && error.status === status) return error; throw error; }
+    return stop(`${label} was allowed.`, 'should_have_been_refused');
   };
 
   // ---------------------------------------------------------------- a company signs up
   const tenantId = randomUUID();
+  const ein = madeUpEin();
   await part('draft', [], '1. A made-up company is saved as a draft, and says what is still missing', async () => {
     const account = await call('/accounts', {
       method: 'POST', idempotencyKey: randomUUID(),
@@ -74,7 +83,7 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
         profile: {
           business: {
             legalBusinessName: 'ChecksOps Practice Signup LLC', businessType: 'llc', description: 'Made-up company for a software test', website: 'https://example.com',
-            email: 'company@example.com', phone: { number: '5125550100' }, address: ADDRESS, taxID: { ein: { number: MADE_UP.ein } },
+            email: 'company@example.com', phone: { number: '5125550100' }, address: ADDRESS, taxID: { ein: { number: ein } },
           },
         },
       },
@@ -87,7 +96,7 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
 
   await part('again', ['draft'], '2. Saving it again replaces the address and tax number, and adds no second copy', async () => {
     await call(`/accounts/${company}`, {
-      method: 'PATCH', body: { profile: { business: { address: { ...ADDRESS, addressLine1: NEW_STREET }, taxID: { ein: { number: MADE_UP.ein } } } } },
+      method: 'PATCH', body: { profile: { business: { address: { ...ADDRESS, addressLine1: NEW_STREET }, taxID: { ein: { number: ein } } } } },
     });
     const entity = await entityOf(company);
     const kept = (rows) => (rows ?? []).filter((r) => !r.discarded_at);
@@ -101,7 +110,7 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
       method: 'POST', idempotencyKey: randomUUID(),
       body: {
         name: { firstName: 'Practice', lastName: 'Owner' }, email: 'owner@example.com', phone: { number: '5125550101' }, address: ADDRESS,
-        birthDate: born(1980, 4, 15), governmentID: { ssn: { full: MADE_UP.ssn } }, responsibilities: { isOwner: true, isController: true, ownershipPercentage: 100, jobTitle: 'CEO' },
+        birthDate: born(1980, 4, 15), governmentID: { ssn: { full: madeUpSsn() } }, responsibilities: { isOwner: true, isController: true, ownershipPercentage: 100, jobTitle: 'CEO' },
       },
     });
     await call(`/accounts/${company}/underwriting`, {
@@ -138,7 +147,7 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
   });
 
   // ---------------------------------------------------------------- payees
-  const payee = async (lastName, birthDate) => {
+  const payee = async (lastName, birthDate, ssn = madeUpSsn()) => {
     const id = randomUUID();
     const { accountID } = await call('/accounts', {
       method: 'POST', idempotencyKey: randomUUID(),
@@ -151,25 +160,31 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
     if ((await entityOf(accountID)).status !== 'draft') stop('A payee went for review before giving any details.', 'submitted_too_early');
     await call(`/accounts/${accountID}`, {
       method: 'PATCH',
-      body: { profile: { individual: { name: { firstName: 'Practice', lastName }, email: 'payee@example.com', phone: { number: '5125550102' }, address: ADDRESS, birthDate, governmentID: { ssn: { full: MADE_UP.ssn } } } } },
+      body: { profile: { individual: { name: { firstName: 'Practice', lastName }, email: 'payee@example.com', phone: { number: '5125550102' }, address: ADDRESS, birthDate, governmentID: { ssn: { full: ssn } } } } },
     });
     const { status } = await entityOf(accountID);
     if (status === 'draft') stop(`The payee was not sent for review. Missing: ${(await missing(accountID)).map(word).join(', ')}.`, 'not_submitted');
     return accountID;
   };
 
+  const payeeSsn = madeUpSsn();
   await part('payee', [], '7. A made-up payee gives terms and details, is checked, and is approved', async () => {
-    const id = await payee('Payee', born(1985, 6, 1));
+    const id = await payee('Payee', born(1985, 6, 1), payeeSsn);
     await until('the payee to be approved', () => stateOf(id), (s) => s === 'verified', word);
     if (!await enabled(id)) stop('Approved, but cannot be paid.', 'not_enabled');
     return id;
   });
-  await part('paused', ['payee'], '8. An approved payee who is paused later can no longer be paid', async () => {
+  await part('twice', ['payee'], '8. A second payee with the same number is refused, and the answer names the number', async () => {
+    const error = await refused('The same number on two payees', payee('Second', born(1985, 6, 1), payeeSsn), 422);
+    if (error.message !== TAX_NUMBER_REFUSED || error.body?.individual?.ssn !== TAX_NUMBER_REFUSED) stop('It was refused for another reason.', 'refused_for_another_reason');
+    refusedField = null;
+  });
+  await part('paused', ['payee'], '9. An approved payee who is paused later can no longer be paid', async () => {
     await simulate(results.payee, 'suspended');
     await until('the pause', () => call(`/accounts/${results.payee}`), (a) => Boolean(a.disabledOn), (a) => word(a?.verification?.verificationStatus));
     if (await enabled(results.payee)) stop('A paused payee can still be paid.', 'still_enabled');
   });
-  await part('denied', [], '9. A payee who is waiting cannot be paid, and a denied one cannot either', async () => {
+  await part('denied', [], '10. A payee who is waiting cannot be paid, and a denied one cannot either', async () => {
     // Their practice birth date for "keep this person waiting".
     const id = await payee('Denied', born(1900, 1, 1));
     if (await stateOf(id) !== 'pending' || await enabled(id)) stop('The payee is not waiting.', 'not_waiting');
@@ -179,7 +194,7 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
   });
 
   // ---------------------------------------------------------------- invoices, for a company that is already approved
-  await part('invoice', [], '10. An invoice is drafted once, for the right amount, with no pay link yet', async () => {
+  await part('invoice', [], '11. An invoice is drafted once, for the right amount, with no pay link yet', async () => {
     const { accountId } = await open('ChecksOps practice invoicing', legalEntityId);
     // example.com is kept for documents and has no mailboxes, so the email reaches nobody.
     const customer = await call('/accounts', {
@@ -202,12 +217,12 @@ export async function runSignupCheck({ client, legalEntityId, connectionId = nul
     if (read.status !== 'draft' || read.paymentLinkURL !== null) stop('The draft is not a plain draft.', 'draft_wrong');
     return { path };
   });
-  await part('sent', ['invoice'], '11. It is sent, asks for the full amount, and has a pay link', async () => {
+  await part('sent', ['invoice'], '12. It is sent, asks for the full amount, and has a pay link', async () => {
     await call(results.invoice.path, { method: 'PATCH', body: { status: 'unpaid' }, idempotencyKey: randomUUID() });
     const sent = await until('the pay link', () => call(results.invoice.path), (i) => i.status === 'unpaid' && /^https:\/\//.test(i.paymentLinkURL ?? ''), (i) => word(i?.status));
     if (sent.paidAmount.valueDecimal !== '0.00') stop('It already shows a payment.', 'paid_amount_wrong');
   });
-  await part('canceled', ['sent'], '12. It is canceled, and cannot be sent again', async () => {
+  await part('canceled', ['sent'], '13. It is canceled, and cannot be sent again', async () => {
     await call(results.invoice.path, { method: 'DELETE' });
     await until('the cancel', () => call(results.invoice.path), (i) => i.status === 'canceled', (i) => word(i?.status));
     await refused('Sending a canceled invoice', call(results.invoice.path, { method: 'PATCH', body: { status: 'unpaid' }, idempotencyKey: randomUUID() }), 422);

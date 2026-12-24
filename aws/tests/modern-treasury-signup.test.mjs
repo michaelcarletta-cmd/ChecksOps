@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { businessFields, expectedVolume, missingForReview, moovCapabilities } from '../functions/api/providers/modern-treasury/business-signup.mjs';
+import { TAX_NUMBER_REFUSED, refusedTaxNumber } from '../functions/api/providers/modern-treasury/business-signup.mjs';
+import { moovRejectedFields } from '../functions/api/providers/onboarding/redact.mjs';
 import { createModernTreasuryClient } from '../functions/api/providers/modern-treasury/client.mjs';
 import { createMoovAdapter, moovAccountEventFrom } from '../functions/api/providers/modern-treasury/moov-adapter.mjs';
 import { onboardingStatusFromMoov } from '../functions/api/providers/onboarding/handlers.mjs';
@@ -53,6 +55,16 @@ const proofOfAddress = () => {
   return form;
 };
 
+test('a refused EIN or owner SSN is named the way the screens already read it, and nothing else is', () => {
+  const refusal = (parameter, status = 422) => ({ status, parameter });
+  const named = (error, kind) => moovRejectedFields({ status: 422, body: { error: TAX_NUMBER_REFUSED, ...refusedTaxNumber(error, kind) } });
+  assert.deepEqual(named(refusal('identifications.0'), 'business'), ['profile.business.taxID']);
+  assert.deepEqual(named(refusal('id_number'), 'individual'), ['individual.ssn']);
+  assert.deepEqual(named(refusal('legal_entity_associations.0.child_legal_entity.identifications.0'), 'business'), ['governmentID.ssn']);
+  assert.equal(refusedTaxNumber(refusal('addresses.0'), 'business'), null);
+  assert.equal(refusedTaxNumber(refusal('identifications.0', 409), 'business'), null);
+});
+
 test('real save code: the company and its people are saved as a draft, and nothing goes for review', async () => {
   const s = setup();
   await inSandbox(async () => {
@@ -62,13 +74,14 @@ test('real save code: the company and its people are saved as a draft, and nothi
   });
   const company = s.company();
   assert.deepEqual([company.status, company.business_name, company.legal_structure], ['draft', 'Freedom Adjusting LLC', 'llc']);
-  assert.deepEqual(company.identifications, [{ id_type: 'us_ein', id_number: x.EIN }]);
+  const numbers = (id) => s.mt.numbersOf(id).map((i) => [i.id_type, i.id_number]);
+  assert.deepEqual(numbers(company.id), [['us_ein', x.EIN]]);
   assert.equal(company.addresses[0].region, 'TX');
   assert.equal(s.mt.store.counterparties[0].legal_entity_id, company.id);
   const [link] = s.mt.store.legal_entity_associations;
   assert.deepEqual([link.relationship_types, link.ownership_percentage, link.title], [['beneficial_owner', 'control_person'], 60, 'CEO']);
   const person = s.mt.store.legal_entities.find((e) => e.id === link.child_id);
-  assert.deepEqual([person.first_name, person.date_of_birth, person.identifications[0].id_number], ['Jane', '1980-04-15', x.SSN]);
+  assert.deepEqual([person.first_name, person.date_of_birth, numbers(person.id)], ['Jane', '1980-04-15', [['us_ssn', x.SSN]]]);
   assert.equal(writes(s.mt, 'PATCH', '/legal_entities').some((c) => c.body.status), false);
 });
 

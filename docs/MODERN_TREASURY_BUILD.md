@@ -75,6 +75,21 @@ Two things to know while the check stays:
 - Once a payee is sent for review the details are locked. Sending the same name, birth date and address again is accepted,
   but a corrected SSN cannot be noticed or applied: Modern Treasury does not give the SSN back to compare.
 
+## One record per SSN or EIN
+
+Modern Treasury does not allow the same SSN or EIN on two records (their release note of 2026-04-10). Moov is not known
+to refuse this today. ChecksOps makes a separate payee record for each company that pays someone, so:
+
+- a contractor paid by two companies would probably be refused at the second one;
+- so would a company owner who is also set up as a payee.
+
+A refusal is now named on the screen ("Check: Social Security number", or "EIN"). The full sentence, that the number may
+already be in use, is in the plug's answer but the screens do not show it yet. **The two-companies case is not solved.** If payees need no
+check, dropping it removes most of the problem. If they do, records would have to be shared between companies, which is a
+bigger change and a privacy question. Ask Modern Treasury first.
+
+SSNs and EINs are changed through their own request (`/api/identifications`), as their guide says.
+
 ## Invoices and monthly fees
 
 - **Due date.** Optional on ChecksOps' invoice form, required at Modern Treasury. Without one the invoice is refused with
@@ -112,9 +127,10 @@ screen are Moov's and need Modern Treasury's prices before a switch. An outside 
 
 Proven in the real Sandbox on 2026-12-23 (run 51436218697): opening an account, finding it by tag, a deposit, and a
 payout. Same day (run 51486114220), through the plug: bank verification, a repeated request paid once, and
-wallet-to-wallet (`book`) payments. Everything else is tested against a pretend Modern Treasury only. Built but not run:
-check `signup`, for company sign-up, payee checks, whether saving a draft again replaces its EIN and address, and
-invoices up to the pay link. Still without a Sandbox check: the invoice emails, pay page and payment, monthly fees,
+wallet-to-wallet (`book`) payments. Everything else is tested against a pretend Modern Treasury only. Check
+`signup` (run 51492494475) proved company sign-up through to its wallet, and that saving a draft again replaces its address
+and keeps one EIN. Payees were refused on their SSN (the check had used one number twice) and invoices on `payment_type`;
+both were changed since and have not been run again. Still without a Sandbox check: the invoice emails, pay page and payment, monthly fees,
 sweeps, and the order of wallet history lines.
 
 In the Sandbox companies and people are approved by themselves; a birth date of 1900-01-01 keeps a person waiting (their

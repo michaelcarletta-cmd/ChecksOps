@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createModernTreasuryClient } from '../functions/api/providers/modern-treasury/client.mjs';
-import { MADE_UP, runSignupCheck } from '../../scripts/modern-treasury-sandbox-signup-check.mjs';
+import { MADE_UP_IP, madeUpEin, madeUpSsn, runSignupCheck } from '../../scripts/modern-treasury-sandbox-signup-check.mjs';
 import { pretendModernTreasury } from './helpers/modern-treasury-fake.mjs';
 
 const json = (status, body) => new Response(JSON.stringify(body), { status });
@@ -51,9 +51,11 @@ const outcomes = (lines) => lines.map((l) => l.split(' ')[0]);
 test('every part passes, no money moves, and nothing private is printed', async () => {
   const { passed, lines, text, mt, files } = await check();
   assert.equal(passed, true, text);
-  assert.equal(outcomes(lines).filter((o) => o === 'OK').length, 12);
+  assert.equal(outcomes(lines).filter((o) => o === 'OK').length, 13);
   assert.equal(mt.payments().length, 0);
-  for (const secret of ['very-secret-key', ...Object.values(MADE_UP), '@example.com', 'https://', 'Practice Street']) assert.ok(!text.includes(secret), secret);
+  const numbers = mt.store.identifications.map((i) => i.id_number);
+  assert.ok(numbers.length >= 5);
+  for (const secret of ['very-secret-key', MADE_UP_IP, ...numbers, '@example.com', 'https://', 'Practice Street']) assert.ok(!text.includes(secret), secret);
   // Their guide: at least 10 KB. The offsets in the made-up PDF point at its objects.
   assert.ok(files.length === 1 && files[0].length >= 10_240);
   for (const [, at, n] of [...files[0].matchAll(/(\d{10}) 00000 n/g)].map((m, i) => [m, Number(m[1]), i + 1])) assert.ok(files[0].slice(at).startsWith(`${n} 0 obj`));
@@ -72,7 +74,7 @@ test('an address added beside the old one is caught, and the rest still runs', a
   });
   assert.equal(passed, false);
   assert.match(text, /FAILED {3}2\..*2 addresses and 1 tax numbers/);
-  assert.equal(outcomes(lines).filter((o) => o === 'OK').length, 11, text);
+  assert.equal(outcomes(lines).filter((o) => o === 'OK').length, 12, text);
 });
 
 test('a refusal names the field but not the words, and what needs that part is skipped', async () => {
@@ -80,9 +82,9 @@ test('a refusal names the field but not the words, and what needs that part is s
     override: ({ path, init }) => (init.method === 'POST' && path === '/api/legal_entity_associations'
       ? json(422, { errors: { code: 'parameter_invalid', parameter: 'child_legal_entity.identifications', message: 'private words' } }) : null),
   });
-  assert.match(text, /FAILED {3}3\..*answered 422 parameter_invalid field=child_legal_entity\.identifications/);
+  assert.match(text, /FAILED {3}3\..*answered 422 field=child_legal_entity\.identifications/);
   assert.doesNotMatch(text, /private words/);
-  assert.deepEqual(outcomes(lines), ['OK', 'OK', 'FAILED', 'SKIPPED', 'SKIPPED', 'SKIPPED', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK']);
+  assert.deepEqual(outcomes(lines), ['OK', 'OK', 'FAILED', 'SKIPPED', 'SKIPPED', 'SKIPPED', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK']);
 });
 
 test('a company that is never approved fails', async () => {
@@ -93,4 +95,25 @@ test('a company that is never approved fails', async () => {
     },
   });
   assert.deepEqual(outcomes(lines).slice(3, 6), ['FAILED', 'SKIPPED', 'SKIPPED']);
+});
+
+test('every made-up number is nine digits, and one nobody can have', () => {
+  for (let i = 0; i < 200; i += 1) {
+    assert.match(madeUpSsn(), /^9\d{8}$/);
+    assert.match(madeUpEin(), /^89\d{7}$/);
+  }
+});
+
+test('if the same number is allowed twice, the check says so', async () => {
+  const { lines, text } = await check({
+    override: ({ mt, path, init, body }) => {
+      // Forgets who already has a number, just before a draft is sent for review.
+      if (init.method === 'PATCH' && path.startsWith('/api/legal_entities/') && body?.status) {
+        for (const i of mt.store.identifications) if (!path.endsWith(i.legal_entity_id)) i.id_number = 'forgotten';
+      }
+      return null;
+    },
+  });
+  assert.equal(outcomes(lines)[7], 'FAILED', text);
+  assert.match(text, /The same number on two payees was allowed/);
 });
