@@ -48,7 +48,7 @@ test('the client calls the route the API serves, and every body it sends is one 
   const key = generatePartnerKey().apiKey;
   const created = clientAnswering({ data: { ok: true, connection: { connection_id: CONNECTION, label: 'ClaimTitan production' }, api_key: key, api_key_shown_once: true }, error: null });
   const out = await createPartnerConnection(created, { tenantId: TENANT, actingUserId: USER, partner: ' ClaimTitan ', label: ' ClaimTitan production ' });
-  assert.deepEqual(out, { connection: { connection_id: CONNECTION, label: 'ClaimTitan production' }, apiKey: key });
+  assert.deepEqual(out, { connection: { connection_id: CONNECTION, label: 'ClaimTitan production' }, apiKey: key, companyAccess: false });
   assert.match(out.apiKey, PARTNER_API_KEY_RE);
 
   const revoked = clientAnswering({ data: { ok: true, connection_id: CONNECTION, changed: true }, error: null });
@@ -64,6 +64,43 @@ test('the client calls the route the API serves, and every body it sends is one 
   }
   // Creating never sends a key or a webhook address: the API generates the key, and the address is set on its own afterwards.
   assert.deepEqual(Object.keys(created.calls[0][1].body).sort(), ['acting_user_id', 'action', 'label', 'partner', 'tenant_id']);
+});
+
+test('company access: sent only when chosen, reported from the reply, and an API that does not know it leaves no ordinary key behind', async () => {
+  const key = generatePartnerKey().apiKey;
+  const input = { tenantId: TENANT, actingUserId: USER, partner: 'zapier', label: 'Zapier' };
+  const made = clientAnswering({ data: { ok: true, connection: { connection_id: CONNECTION, label: 'Zapier', company_access: true }, api_key: key }, error: null });
+  assert.equal((await createPartnerConnection(made, { ...input, companyAccess: true })).companyAccess, true);
+  assert.equal(made.calls.length, 1);
+  assert.equal(made.calls[0][1].body.company_access, true);
+  assert.equal(parsePartnerConnectionRequest(made.calls[0][1].body).companyAccess, true);
+  const plain = clientAnswering({ data: { ok: true, connection: { connection_id: CONNECTION, label: 'Zapier', company_access: false }, api_key: key }, error: null });
+  assert.equal((await createPartnerConnection(plain, { ...input, companyAccess: false })).companyAccess, false);
+  assert.equal(Object.hasOwn(plain.calls[0][1].body, 'company_access'), false);
+
+  // An older API ignores the option and answers an ordinary key: it is revoked and never handed over.
+  const older = { calls: [], revokeOk: true };
+  older.functions = { invoke: async (_name, { body }) => {
+    older.calls.push(body);
+    if (body.action === 'create') return { data: { ok: true, connection: { connection_id: CONNECTION, label: 'Zapier' }, api_key: key }, error: null };
+    return older.revokeOk ? { data: { ok: true, changed: true }, error: null } : { data: null, error: { message: 'Failed to fetch' } };
+  } };
+  for (const [revokeOk, message] of [[true, /No key was kept/], [false, /Revoke "Zapier" in the list/]]) {
+    older.calls.length = 0;
+    older.revokeOk = revokeOk;
+    await assert.rejects(createPartnerConnection(older, { ...input, companyAccess: true }),
+      (error) => error.code === 'company_access_unavailable' && message.test(error.message) && !error.message.includes(key));
+    assert.deepEqual(older.calls.map((body) => body.action), ['create', 'revoke']);
+    assert.equal(older.calls[1].connection_id, CONNECTION);
+  }
+
+  const card = read('src/components/admin/TenantPartnerApiCard.tsx');
+  assert.ok(card.includes('const [companyAccess, setCompanyAccess] = useState(false);'));
+  for (const text of ["Can see all of this company's checks", 'Zapier needs this.', 'It cannot be changed later', 'setCompanyAccess(checked === true)', 'This key only sees the checks it files.']) {
+    assert.ok(card.includes(text), text);
+  }
+  // Off again after each key, so the next one is not company-wide by accident.
+  assert.match(card, /setNewKey\(\{[^}]*\}\);\s*setLabel\(""\);\s*setCompanyAccess\(false\);/);
 });
 
 test('the form refuses what the API would refuse, before any call', async () => {

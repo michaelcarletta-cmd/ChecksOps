@@ -10,6 +10,9 @@
  * Webhooks (owner 2026-12-10): a connection can carry one https address, to which ChecksOps sends its
  * events, signed with that connection's signing secret. The secret is not stored anywhere; the API
  * derives it on request for the platform owner, and it is held here only as long as the screen shows it.
+ *
+ * Company access (owner 2026-12-24): a key can be created to read every check of its company, which Zapier needs,
+ * instead of only the checks it filed. It is chosen when the key is created and taken back only by revoking the key.
  */
 export const PARTNER_CONNECTIONS_FUNCTION = "partner-api-connections";
 export const PARTNER_NAME_RE = /^[a-z][a-z0-9_]{1,39}$/;
@@ -34,12 +37,16 @@ export interface PartnerConnection {
   created_at?: string | null;
   revoked_at?: string | null;
   last_used_at?: string | null;
+  /** In the `create` reply only: the list does not say which keys read the whole company. */
+  company_access?: boolean;
 }
 
 export interface CreatedPartnerConnection {
   connection: PartnerConnection;
   /** The full key. Shown once; the API does not keep it. */
   apiKey: string;
+  /** The key reads every check of the company, not only the ones it filed. */
+  companyAccess: boolean;
 }
 
 type FunctionReply = { ok?: boolean; error?: string; message?: string } & Record<string, unknown>;
@@ -95,7 +102,7 @@ export async function listPartnerConnections(client: PartnerConnectionsClient, t
 
 export async function createPartnerConnection(
   client: PartnerConnectionsClient,
-  input: { tenantId: string; actingUserId: string; partner: string; label: string },
+  input: { tenantId: string; actingUserId: string; partner: string; label: string; companyAccess?: boolean },
 ): Promise<CreatedPartnerConnection> {
   const problem = partnerConnectionInputError(input);
   if (problem) throw new PartnerConnectionError(problem, "invalid_field");
@@ -107,6 +114,7 @@ export async function createPartnerConnection(
       acting_user_id: input.actingUserId,
       partner: normalizePartnerName(input.partner),
       label: input.label.trim(),
+      ...(input.companyAccess ? { company_access: true } : {}),
     },
     "The API key was not created",
   );
@@ -115,7 +123,23 @@ export async function createPartnerConnection(
   if (!apiKey || !connection?.connection_id) {
     throw new PartnerConnectionError("The API key was not created.", "no_key");
   }
-  return { connection, apiKey };
+  const companyAccess = connection.company_access === true;
+  if (input.companyAccess && !companyAccess) {
+    // An API that does not know company access yet creates an ordinary key. Nobody asked for that one: it is revoked, not shown.
+    let revoked = true;
+    try {
+      await revokePartnerConnection(client, connection.connection_id);
+    } catch {
+      revoked = false;
+    }
+    throw new PartnerConnectionError(
+      revoked
+        ? "Keys that see all of the company's checks are not available yet. No key was kept."
+        : `Keys that see all of the company's checks are not available yet. Revoke "${connection.label || input.label.trim()}" in the list: it only sees the checks it files.`,
+      "company_access_unavailable",
+    );
+  }
+  return { connection, apiKey, companyAccess };
 }
 
 /** True when this call revoked it; false when it was already revoked. */
