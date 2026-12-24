@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-partner-company-keys",
+  "authorization": "Pending owner review (2026-12-24). Planning only: nothing is live or verified. Each production apply needs its own owner approval, a staging acceptance reference and a read-only production inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Partner keys with company access (owner 2026-12-24: \"Yes\" to building the behind-the-scenes part of the key maker and opening a draft pull request). partner-connections.mjs REPLACE 0c613600 -> 019bdcd7: the platform owner's create action takes company_access; true makes a key that reads every check of its own company (SQL 209 aws_partner_api_enable_company_scope, in the same transaction as the create, so a failure creates nothing and answers no key). Without it a key is created as before. The live bytes are those the fifteenth production rebuild put live (inspect 48584011141, apply 48590589163), which this row planned before. No hold on SQL 209, which production does not have: there company_access answers 503 company_access_unavailable, and everything else is unchanged (run on PostgreSQL 16 both ways). The screen does not send company_access yet, a separate change. The module's imports are unchanged. No IAM, secret, schedule, Lambda configuration or release-lock change. Not accepted on staging yet. The read-only production overlay inspect must confirm the live bytes before any apply. Not verified by this manifest. Nothing deployed. Planning only.",
+  "members": {
+    "partner-connections.mjs": {
+      "live_sha256": "0c613600bc94acab187ab482913a6f515f5c71a3f093a09329a36e3afe068bf4",
+      "accepted_sha256": "019bdcd7dab8192a277a592a2e8c96d55ddb577382720d5489cddf6c1e345f7f",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-partner-webhook-secret-api-manifest-2026-12-10.json"
+    }
+  }
+}

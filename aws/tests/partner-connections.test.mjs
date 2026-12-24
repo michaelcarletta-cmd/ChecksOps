@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { CLASS_A_FUNCTIONS, handleAppServiceRequest } from '../functions/api/app-services.mjs';
 import { PARTNER_API_KEY_RE, partnerKeyFromEvent } from '../functions/api/partner-api.mjs';
 import {
+  PARTNER_COMPANY_ACCESS_SQL,
   PARTNER_CONNECTION_ACTIONS,
   PARTNER_CONNECTIONS_ROUTE,
   PARTNER_CREATE_SQL,
@@ -40,7 +41,7 @@ const TENANT = '11111111-1111-4111-8111-111111111111';
 const MEMBER = '22222222-2222-4222-8222-222222222222';
 const CONNECTION = '33333333-3333-4333-8333-333333333333';
 const ROUTE_PATH = `/functions/v1/${PARTNER_CONNECTIONS_ROUTE}`;
-const PARTNER_SQLS = [PARTNER_LIST_SQL, PARTNER_CREATE_SQL, PARTNER_SET_WEBHOOK_SQL, PARTNER_REVOKE_SQL];
+const PARTNER_SQLS = [PARTNER_LIST_SQL, PARTNER_CREATE_SQL, PARTNER_SET_WEBHOOK_SQL, PARTNER_REVOKE_SQL, PARTNER_COMPANY_ACCESS_SQL];
 
 const event = (body, { signedIn = true } = {}) => ({
   rawPath: ROUTE_PATH,
@@ -66,8 +67,9 @@ const fakeClient = (answer) => {
       queries.push({ sql: String(sql), params });
       if (params && params[0] === SUB) return { rows: [{ application_user_id: APP_ID, cognito_sub: SUB, email: 'owner@example.com', status: 'active' }] };
       if (PARTNER_SQLS.includes(String(sql))) {
-        if (answer instanceof Error) throw answer;
-        return { rows: [{ result: typeof answer === 'function' ? answer(params) : answer }] };
+        const value = typeof answer === 'function' ? answer(params, String(sql)) : answer;
+        if (value instanceof Error) throw value;
+        return { rows: [{ result: value }] };
       }
       return { rows: [] };
     },
@@ -155,6 +157,7 @@ test('validation: the action and every field are checked before the database, wi
     [{ ...CREATE_BODY, webhook_url: 'http://hooks.example.com/a' }, 'invalid_webhook_url'],
     [{ ...CREATE_BODY, webhook_url: 'https://hooks.example.com/a b' }, 'invalid_webhook_url'],
     [{ ...CREATE_BODY, webhook_url: `https://h.example.com/${'a'.repeat(2000)}` }, 'invalid_webhook_url'],
+    ...['true', 1, 0, '', {}].map((value) => [{ ...CREATE_BODY, company_access: value }, 'invalid_company_access']),
     [{ action: 'revoke' }, 'invalid_connection_id'],
     [{ action: 'webhook_secret' }, 'invalid_connection_id'],
     [{ action: 'webhook_secret', connection_id: 'nope' }, 'invalid_connection_id'],
@@ -172,8 +175,10 @@ test('validation: the action and every field are checked before the database, wi
   assert.deepEqual(parsePartnerConnectionRequest({ action: 'list' }), { action: 'list', tenantId: null });
   assert.deepEqual(parsePartnerConnectionRequest({ action: 'list', tenant_id: TENANT.toUpperCase() }), { action: 'list', tenantId: TENANT });
   assert.deepEqual(parsePartnerConnectionRequest(CREATE_BODY), {
-    action: 'create', tenantId: TENANT, actingUserId: MEMBER, partner: 'claimtitan', label: 'ClaimTitan production', webhookUrl: 'https://hooks.example.com/checksops',
+    action: 'create', tenantId: TENANT, actingUserId: MEMBER, partner: 'claimtitan', label: 'ClaimTitan production', webhookUrl: 'https://hooks.example.com/checksops', companyAccess: false,
   });
+  assert.equal(parsePartnerConnectionRequest({ ...CREATE_BODY, company_access: null }).companyAccess, false);
+  assert.equal(parsePartnerConnectionRequest({ ...CREATE_BODY, company_access: true }).companyAccess, true);
   assert.equal(parsePartnerConnectionRequest({ ...CREATE_BODY, webhook_url: undefined }).webhookUrl, null);
   assert.deepEqual(parsePartnerConnectionRequest({ action: 'set_webhook', connection_id: CONNECTION, webhook_url: null }), { action: 'set_webhook', connectionId: CONNECTION, webhookUrl: null });
   assert.deepEqual(parsePartnerConnectionRequest({ action: 'revoke', connection_id: CONNECTION }), { action: 'revoke', connectionId: CONNECTION });
@@ -211,7 +216,7 @@ test('create: one SQL 187 call as the verified sign-in with the key id and hash,
   assert.equal(result.api_key_shown_once, true);
   assert.deepEqual(result.connection, {
     connection_id: CONNECTION, tenant_id: TENANT, partner: 'claimtitan', label: 'ClaimTitan production', key_id: fixed.keyId,
-    webhook_url: 'https://hooks.example.com/checksops', webhook_secret_version: 1, acting_user_id: MEMBER,
+    webhook_url: 'https://hooks.example.com/checksops', webhook_secret_version: 1, acting_user_id: MEMBER, company_access: false,
   });
   // The actor is the mapped application user from the Cognito token, never a body or header id.
   const guc = client.queries.find((q) => /set_config/.test(q.sql) && q.params?.[0] === 'request.app_user_id');
@@ -235,6 +240,36 @@ test('create: one SQL 187 call as the verified sign-in with the key id and hash,
   // What the partner API derives from the answered key (its id and the SHA-256 of its secret) is exactly what was stored.
   assert.deepEqual(partnerKeyFromEvent({ headers: { authorization: `Bearer ${made.api_key}` } }), { keyId: params[4], keyHash: params[5] });
   assert.equal(JSON.stringify(live.queries).includes(madeSecret), false);
+});
+
+test('create with company_access: the key is created and given its company in one transaction; any failure of the second call creates nothing and answers no key', async () => {
+  const body = { ...CREATE_BODY, company_access: true };
+  const scoped = (second) => (params, sql) => (sql === PARTNER_COMPANY_ACCESS_SQL ? second : createdAnswer(params));
+  const client = fakeClient(scoped({ ok: true, connection_id: CONNECTION, tenant_id: TENANT, company_scope: true }));
+  const result = await handlePartnerConnections(event(body), deps(client));
+  assert.deepEqual([result.ok, result.statusCode, result.connection.company_access], [true, 201, true]);
+  assert.match(result.api_key, PARTNER_API_KEY_RE);
+  assert.deepEqual(partnerCalls(client).map((q) => q.sql), [PARTNER_CREATE_SQL, PARTNER_COMPANY_ACCESS_SQL]);
+  assert.deepEqual(partnerCalls(client)[1].params, [CONNECTION]);
+  const sqls = client.queries.map((q) => q.sql);
+  assert.deepEqual([sqls.filter((sql) => sql === 'COMMIT').length, sqls.at(-1)], [1, 'COMMIT']);
+
+  for (const [second, status, name] of [
+    [sqlError('function public.aws_partner_api_enable_company_scope(uuid) does not exist', '42883'), 503, 'company_access_unavailable'],
+    [sqlError('not_authorized', '42501'), 403, 'not_authorized'],
+    [sqlError('connection_not_found', 'P0002'), 404, 'connection_not_found'],
+    [sqlError('something else', 'XX000'), 500, 'partner_connection_failed'],
+    [null, 500, 'partner_connection_failed'],
+    [{ ok: true }, 500, 'partner_connection_failed'],
+  ]) {
+    const failing = fakeClient(scoped(second));
+    const { result: refused, lines } = await captureLogs(() => handlePartnerConnections(event(body), deps(failing)));
+    assert.deepEqual([refused.ok, refused.statusCode, refused.error, refused.api_key], [false, status, name, undefined]);
+    const ran = failing.queries.map((q) => q.sql);
+    assert.deepEqual([ran.includes('COMMIT'), ran.at(-1)], [false, 'ROLLBACK'], name);
+    assert.ok(lines.some((line) => line.includes('partner_api_connection_failed')));
+    assert.equal(lines.some((line) => /cops_/.test(line)), false);
+  }
 });
 
 test('list, set_webhook and revoke: one call each with its parameters; list commits nothing', async () => {
