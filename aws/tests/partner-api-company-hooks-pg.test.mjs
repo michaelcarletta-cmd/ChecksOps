@@ -1,6 +1,7 @@
 /**
  * The partner API's company access and alert addresses on PostgreSQL 16: the real handler (aws/functions/api/partner-api.mjs)
- * and the webhook sender (partner-webhook-sender.mjs) as the API login, on SQL 187 alone (production before SQL 209) and with SQL 209 applied. SQL 209's own rules are in
+ * with the webhook sender (partner-webhook-sender.mjs) and the platform owner's key creation (partner-connections.mjs), as the
+ * API login, on SQL 187 alone (production before SQL 209) and with SQL 209 applied. SQL 209's own rules are in
  * aws/tests/sql209-partner-company-hooks-pg.test.mjs.
  *
  * Run: node --test aws/tests/partner-api-company-hooks-pg.test.mjs (needs PostgreSQL 16).
@@ -11,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { EventEmitter } from 'node:events';
 import { handlePartnerApiRequest } from '../functions/api/partner-api.mjs';
+import { parsePartnerConnectionRequest, runPartnerConnections } from '../functions/api/partner-connections.mjs';
 import { runPartnerWebhookSend } from '../functions/api/partner-webhook-sender.mjs';
 import { CHECK_A, MEMBER_A, PLATFORM_OWNER, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
 import { SQL209_SCHEMA } from './helpers/sql209-partner-company-hooks-schema.mjs';
@@ -56,6 +58,24 @@ test('PostgreSQL 16: without SQL 209 every key reads what it filed and hooks are
         await api.end();
       }
     };
+    /** The platform's own route creating a key, committed only when it answers ok (as withIdentity does). */
+    const createKey = async (user, companyAccess) => {
+      const api = await fx.connectAs('checksops');
+      const logged = console.error;
+      console.error = () => {};
+      try {
+        await api.query('BEGIN');
+        await api.query("SELECT set_config('request.app_user_id', $1, true)", [user]);
+        const request = parsePartnerConnectionRequest({ action: 'create', tenant_id: TENANT_A, acting_user_id: MEMBER_A, partner: 'zapier', label: 'Route key', company_access: companyAccess });
+        const result = await runPartnerConnections({ client: api, request });
+        await api.query(result.ok ? 'COMMIT' : 'ROLLBACK');
+        return result;
+      } finally {
+        console.error = logged;
+        await api.end();
+      }
+    };
+    const routeKeys = async () => (await fx.admin.query("SELECT count(*)::int AS n FROM public.partner_api_connections WHERE label = 'Route key'")).rows[0].n;
     await fx.admin.query(`UPDATE public.check_intake_items SET status = 'uploaded' WHERE id = '${CHECK_A}'`);
     await fx.admin.query(`INSERT INTO public.check_intake_items (id, tenant_id, status, detected_claim_number)
       VALUES ('${CHECK_2}', '${TENANT_A}', 'uploaded', 'CLM-2'), ('${CHECK_B}', '${TENANT_B}', 'uploaded', 'CLM-2')`);
@@ -110,6 +130,10 @@ test('PostgreSQL 16: without SQL 209 every key reads what it filed and hooks are
     // The sender runs as before: these connections have no webhook address and there is no alert queue.
     const early = await send();
     assert.deepEqual([early.result.ok, early.result.hooksClaimed, early.posts], [true, 0, []]);
+    // A key with company access cannot be made yet, and the attempt leaves no key behind.
+    const tooEarly = await createKey(PLATFORM_OWNER, true);
+    assert.deepEqual([tooEarly.ok, tooEarly.statusCode, tooEarly.error, tooEarly.api_key], [false, 503, 'company_access_unavailable', undefined]);
+    assert.equal(await routeKeys(), 0);
 
     const owner = await fx.connectAs('checksops_admin');
     try {
@@ -166,6 +190,21 @@ test('PostgreSQL 16: without SQL 209 every key reads what it filed and hooks are
     const retried = await send();
     assert.deepEqual(retried.posts.map((p) => p.path), ['/down']);
     assert.deepEqual((await states())['/down'], ['active', 'delivered', 2]);
+
+    // Keys made through the platform owner's route: with company access, without it, and refused for anyone else.
+    const refused = await createKey(MEMBER_A, true);
+    assert.deepEqual([refused.statusCode, refused.error, await routeKeys()], [403, 'not_authorized', 0]);
+    for (const [companyAccess, reads, checks] of [[true, 'company', 2], [false, 'filed', 0]]) {
+      const made = await createKey(PLATFORM_OWNER, companyAccess);
+      assert.deepEqual([made.ok, made.statusCode, made.connection.company_access], [true, 201, companyAccess], JSON.stringify(made));
+      const get = (path) => handlePartnerApiRequest({ headers: { authorization: `Bearer ${made.api_key}` }, requestContext: { requestId: 'pg' } }, path, 'GET', { connect: () => fx.connectAs('checksops') });
+      const me = await get('/partner/v1/me');
+      assert.deepEqual([me.connection.reads, me.company.id], [reads, TENANT_A], JSON.stringify(me));
+      const seen = (await get('/partner/v1/checks')).checks.map((check) => check.id);
+      assert.equal(seen.length, checks);
+      assert.equal(seen.includes(CHECK_B), false);
+    }
+    assert.equal(await routeKeys(), 2);
   } finally {
     await fx.close();
   }

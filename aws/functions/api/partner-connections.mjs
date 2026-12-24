@@ -7,11 +7,17 @@
  * its own: it checks the shape of the request, generates the key and passes the rest on.
  *
  *   { action: 'list', tenant_id? }                                             every connection, or one company's
- *   { action: 'create', tenant_id, acting_user_id, partner, label, webhook_url? }
+ *   { action: 'create', tenant_id, acting_user_id, partner, label, webhook_url?, company_access? }
  *                                                                              a new connection and its API key
  *   { action: 'set_webhook', connection_id, webhook_url }                      set (https) or clear (null) the address
  *   { action: 'revoke', connection_id }                                        the key stops working at once
  *   { action: 'webhook_secret', connection_id }                                the connection's webhook signing secret
+ *
+ * `company_access: true` makes a key that reads every check of its own company, which Zapier needs, instead of only the
+ * checks it filed (SQL 209, aws_partner_api_enable_company_scope, in the same transaction: a key is created with that
+ * access or not at all). It is chosen when the key is created and undone only by revoking it. Where SQL 209 is not
+ * applied the request answers 503 and nothing is created. The list does not say which keys have it; the key itself does
+ * (GET /partner/v1/me).
  *
  * The key is `cops_<key id>_<secret>`, generated here from the system's random source. Only the key id and the
  * SHA-256 of the secret are stored; the full key is in the answer to `create` once and nowhere else, so it cannot be
@@ -24,7 +30,7 @@
  * the function.
  *
  * Runs as the verified sign-in (withIdentity: request.app_user_id from the Cognito identity mapping, never from the
- * body), one DEFINER call in a transaction; `list` reads and commits nothing.
+ * body), one DEFINER call in a transaction (two for a key with company access); `list` reads and commits nothing.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { ignoredSpoof, parseBody, resolveClaims, withIdentity } from './data.mjs';
@@ -37,6 +43,7 @@ export const PARTNER_KEY_SECRET_LENGTH = 48;
 export const PARTNER_LIST_SQL = 'SELECT public.aws_partner_api_list_connections($1::uuid) AS result';
 export const PARTNER_CREATE_SQL =
   'SELECT public.aws_partner_api_create_connection($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::text) AS result';
+export const PARTNER_COMPANY_ACCESS_SQL = 'SELECT public.aws_partner_api_enable_company_scope($1::uuid) AS result';
 export const PARTNER_SET_WEBHOOK_SQL = 'SELECT public.aws_partner_api_set_webhook($1::uuid, $2::text) AS result';
 export const PARTNER_REVOKE_SQL = 'SELECT public.aws_partner_api_revoke_connection($1::uuid) AS result';
 
@@ -113,7 +120,10 @@ export function parsePartnerConnectionRequest(body = {}) {
     if (label.length < 1 || label.length > 120) return { error: 'invalid_label', message: 'label is required (1 to 120 characters)' };
     const webhook = webhookField(body);
     if (webhook.error) return webhook;
-    return { action, tenantId: tenant.value, actingUserId: actingUser.value, partner, label, webhookUrl: webhook.value };
+    // Never guessed from another value: a key that reads the whole company is asked for with exactly `true`.
+    const companyAccess = body.company_access ?? false;
+    if (typeof companyAccess !== 'boolean') return { error: 'invalid_company_access', message: 'company_access must be true or false' };
+    return { action, tenantId: tenant.value, actingUserId: actingUser.value, partner, label, webhookUrl: webhook.value, companyAccess };
   }
   const connection = uuidField(body, 'connection_id');
   if (connection.error) return connection;
@@ -191,7 +201,25 @@ export async function loadPartnerWebhookSigning() {
   return { ok: true, derive: (connectionId, version) => sender.connectionSigningSecret(parsed.signingKey, connectionId, version) };
 }
 
-/** The one DEFINER call, inside withIdentity's transaction (request.app_user_id already set). */
+/**
+ * Lets the connection just created read its whole company, in the same transaction. Returns a refusal (withIdentity then
+ * rolls the new connection back) or null.
+ */
+async function giveCompanyAccess({ client, connection, request, event, spoof }) {
+  try {
+    const result = (await client.query(PARTNER_COMPANY_ACCESS_SQL, [connection.connection_id])).rows[0]?.result;
+    if (result?.ok && result.company_scope === true) return null;
+    logFailure(event, request, { code: 'no_row' });
+    return refuse(500, 'partner_connection_failed', 'The connection could not be created.', spoof);
+  } catch (error) {
+    if (error?.code !== '42883') throw error;
+    // SQL 209 is not applied in this environment.
+    logFailure(event, request, error);
+    return refuse(503, 'company_access_unavailable', 'Keys that read the whole company are not available yet. Nothing was created.', spoof);
+  }
+}
+
+/** The one DEFINER call (two for a key with company access), inside withIdentity's transaction (request.app_user_id already set). */
 export async function runPartnerConnections({
   client, body, spoof, request, event, generateKey = generatePartnerKey, loadWebhookSigning = loadPartnerWebhookSigning,
 }) {
@@ -211,9 +239,13 @@ export async function runPartnerConnections({
         logFailure(event, parsed, { code: 'no_row' });
         return refuse(500, 'partner_connection_failed', 'The connection could not be created.', spoof);
       }
+      if (parsed.companyAccess) {
+        const refused = await giveCompanyAccess({ client, connection, request: parsed, event, spoof });
+        if (refused) return refused;
+      }
       const { ok: _ok, ...fields } = connection;
       // The only time the key leaves the API: the answer to the platform owner who created the connection.
-      return { ok: true, statusCode: 201, connection: fields, api_key: key.apiKey, api_key_shown_once: true, spoofFieldsIgnored: spoof };
+      return { ok: true, statusCode: 201, connection: { ...fields, company_access: parsed.companyAccess }, api_key: key.apiKey, api_key_shown_once: true, spoofFieldsIgnored: spoof };
     }
     if (parsed.action === 'webhook_secret') {
       // SQL 187's list refuses anyone but the platform owner (42501) before anything is derived.

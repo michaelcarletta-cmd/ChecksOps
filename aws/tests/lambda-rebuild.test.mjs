@@ -33,6 +33,18 @@ const SHA = 'a'.repeat(40);
 const NOW = Date.parse('2026-10-21T12:00:00.000Z');
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
+// Partner keys with company access (2026-12-24, planning only): partner-connections.mjs moves on from the bytes the fifteenth
+// production section put live. companyKeysBefore reads the bytes back; companyKeysRowPre reads its overlay plan row back.
+const COMPANY_KEYS_REL = 'aws/tests/fixtures/production-partner-company-keys-manifest-2026-12-24.json';
+const COMPANY_KEYS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_KEYS_REL), 'utf8'));
+const companyKeysBefore = (name, bytes) => (COMPANY_KEYS.members[name]?.accepted_sha256 === bytes ? COMPANY_KEYS.members[name].live_sha256 : bytes);
+const companyKeysRowPre = (name, row) => {
+  if (row?.manifest !== COMPANY_KEYS_REL) return row;
+  const rel = COMPANY_KEYS.members[name].previous_manifest;
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8')).members[name];
+  return { ...row, accepted_sha256: planned.accepted_sha256, expected_live_sha256: planned.live_sha256, manifest: rel };
+};
+
 // Partner alert sender (2026-12-23, planning only, owner "Yes" to building it): partner-webhook-sender.mjs moves on from the bytes the
 // sixteenth staging and fifteenth production rebuilds added. Not an overlay member. partnerHookSenderBefore reads it back.
 const PARTNER_HOOK_SENDER = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'aws/tests/fixtures/partner-hook-sender-manifest-2026-12-23.json'), 'utf8'));
@@ -9435,7 +9447,8 @@ test('the production history keeps the fifteenth section (inspect 48584011141, a
   // reads every newer layer back first, the SQL 204 one included; the route read-backs, which also read the newer layers back,
   // are for index.mjs, so the validator is read back once, through validatorSql195Before alone.)
   const onMain = (name) => {
-    const bytes = sha256(fs.readFileSync(path.join(apiRoot, name)));
+    // (partner-connections.mjs moved on with the company keys plan, 2026-12-24, planning only: read back first.)
+    const bytes = companyKeysBefore(name, sha256(fs.readFileSync(path.join(apiRoot, name))));
     if (name === 'db-readonly-validate.mjs') return validatorSql195Before(name, bytes);
     return bedrockRouteBefore(name, reminderRouteBefore(name, dryRunRouteBefore(name, validatorSql195Before(name, bytes))));
   };
@@ -9456,7 +9469,8 @@ test('the production history keeps the fifteenth section (inspect 48584011141, a
   const overlay = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/production-api-overlay-plan.json'), 'utf8'));
   for (const name of ['partner-connections.mjs', 'db-readonly-validate.mjs']) {
     // (db-readonly-validate.mjs: read before the SQL 195 validator plan, 2026-12-15, which moved its row on from these bytes.)
-    const overlayRow = validatorSql195RowPre(overlay.members[name]);
+    // (partner-connections.mjs: read before the company keys plan, 2026-12-24, which moved its row on.)
+    const overlayRow = validatorSql195RowPre(companyKeysRowPre(name, overlay.members[name]));
     assert.equal(overlayRow.operation, 'replace', name);
     assert.equal(overlayRow.expected_live_sha256, section.members[name].live_sha256, name);
     assert.equal(overlayRow.accepted_sha256, section.members[name].accepted_sha256, name);
