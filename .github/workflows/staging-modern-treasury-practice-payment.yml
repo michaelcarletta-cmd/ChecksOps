@@ -14,11 +14,11 @@ on:
         required: true
         type: string
       check:
-        description: payment = open an account, deposit, pay once. plug = the same request twice, linking a bank, and company to company. signup = company sign-up, payee checks and invoices.
+        description: payment = open an account, deposit, pay once. plug = the same request twice, linking a bank, and company to company. signup = company sign-up, payee checks and invoices. money = the monthly fee and automatic sweeps.
         required: true
         type: choice
         default: payment
-        options: [payment, plug, signup]
+        options: [payment, plug, signup, money]
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
   practice-payment:
     environment: staging
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - name: Check out exact main commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -57,7 +57,7 @@ jobs:
           node-version: '22'
 
       - name: Test the practice payment offline (no network)
-        run: node --test aws/tests/modern-treasury-foundation.test.mjs aws/tests/modern-treasury-practice-payment.test.mjs aws/tests/modern-treasury-plug-check.test.mjs aws/tests/modern-treasury-signup-check.test.mjs
+        run: node --test aws/tests/modern-treasury-foundation.test.mjs aws/tests/modern-treasury-practice-payment.test.mjs aws/tests/modern-treasury-plug-check.test.mjs aws/tests/modern-treasury-signup-check.test.mjs aws/tests/modern-treasury-money-check.test.mjs
 
       - name: Configure staging AWS session (read one secret only)
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
@@ -96,6 +96,7 @@ jobs:
             payment) SCRIPT=scripts/modern-treasury-sandbox-check.mjs ;;
             plug) SCRIPT=scripts/modern-treasury-sandbox-plug-check.mjs ;;
             signup) SCRIPT=scripts/modern-treasury-sandbox-signup-check.mjs ;;
+            money) SCRIPT=scripts/modern-treasury-sandbox-money-check.mjs ;;
             *) echo "Unknown check"; exit 2 ;;
           esac
           printf '%s' "$STAGING_PROVIDER_SECRET" | env -u STAGING_PROVIDER_SECRET node "$SCRIPT" --secret-stdin | tee "$RUNNER_TEMP/report.txt"
