@@ -65,7 +65,7 @@ test('real payee code: a person is paid only after terms, identity, bank and app
 
   const identity = await p.step('kyc-update', x.INDIVIDUAL);
   assert.equal(identity.ok, true, JSON.stringify(identity));
-  assert.deepEqual(p.identity().identifications, [{ id_type: 'us_ssn', id_number: x.SSN }]);
+  assert.deepEqual(p.mt.numbersOf(p.identity().id).map((i) => [i.id_type, i.id_number]), [['us_ssn', x.SSN]]);
   assert.deepEqual([p.identity().date_of_birth, p.identity().status, submissions(p.mt)], [x.DOB, 'pending', 1]);
 
   const bank = await p.step('bank-add', x.BANK);
@@ -99,6 +99,21 @@ test('a refused or paused payee is never payable', () => withPayee({}, async (p)
     assert.equal((await p.step('session')).onboarding.status, 'failed', status);
     assert.ok(!p.saved().verified_at);
   }
+}));
+
+test('a payee whose number is already in use is told which box to check, and is not sent for review', () => withPayee({}, async (p) => {
+  const other = await p.client.post('/api/legal_entities', {
+    legal_entity_type: 'individual', external_id: 'someone-else', identifications: [{ id_type: 'us_ssn', id_number: x.SSN }],
+  }, p.accountId);
+  p.mt.store.legal_entities.find((e) => e.id === other.id).status = 'active';
+  await p.step('tos-accept', { accepted: true });
+  const result = await p.step('kyc-update', x.INDIVIDUAL);
+  assert.notEqual(result.ok, true);
+  assert.deepEqual([result.error, result.rejected_fields], ['provider_rejected', ['individual.ssn']]);
+  assert.equal(p.identity().status, 'draft');
+  // The right number afterwards replaces the wrong one.
+  assert.equal((await p.step('kyc-update', { ...x.INDIVIDUAL, ssn: '274449876' })).ok, true);
+  assert.deepEqual([p.identity().status, p.mt.numbersOf(p.identity().id).map((i) => i.id_number)], ['pending', ['274449876']]);
 }));
 
 test('sending the same details again after review began is fine; changing them is refused', () => withPayee({}, async (p) => {

@@ -42,8 +42,8 @@ export function buildInvoice({ body, tenantId, companyName, walletId, customer }
       return { name: item.name, unit_amount: unit, quantity: item.quantity, direction: 'debit' };
     }),
     // `ui` puts a pay-by-bank form on the invoice page. Modern Treasury emails the customer, as Moov does.
+    // No payment_type: it belongs to automatic charges, and the Sandbox refuses it here (run 51492494475).
     payment_method: 'ui',
-    payment_type: 'ach',
     notifications_enabled: true,
     metadata: { checksops_tenant_id: tenantId, ...(body.invoiceDate ? { checksops_invoice_date: String(body.invoiceDate).slice(0, 10) } : {}) },
   };

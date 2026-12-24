@@ -87,6 +87,21 @@ export function personFields(p) {
   });
 }
 
+/** Modern Treasury allows an SSN or EIN on one record only. Its answer does not say which of the two is wrong, nor do we. */
+export const TAX_NUMBER_REFUSED = 'This SSN or EIN was not accepted. Check the number. If it is right, it may already be in use on another account: contact support.';
+/** Where Moov names a refused number. The screens turn these names into "EIN" and "Social Security number". */
+const REFUSED_FIELD = Object.freeze({
+  business: { profile: { business: { taxID: TAX_NUMBER_REFUSED } } },
+  individual: { individual: { ssn: TAX_NUMBER_REFUSED } },
+  representative: { governmentID: { ssn: TAX_NUMBER_REFUSED } },
+});
+/** The Moov-shaped fields for a refused tax number, or null when something else was refused. */
+export function refusedTaxNumber(error, kind) {
+  const field = String(error?.parameter ?? '');
+  if (error?.status !== 422 || !/identification|id_number/i.test(field)) return null;
+  return REFUSED_FIELD[/child|association/i.test(field) ? 'representative' : kind];
+}
+
 /** Whether these are the details already sent. The SSN cannot be compared: Modern Treasury does not give it back. */
 export const samePerson = (entity, fields) => ['first_name', 'last_name', 'date_of_birth'].every((k) => entity[k] === fields[k])
   && ['line1', 'postal_code'].every((k) => entity.addresses?.[0]?.[k] === fields.addresses?.[0]?.[k]);

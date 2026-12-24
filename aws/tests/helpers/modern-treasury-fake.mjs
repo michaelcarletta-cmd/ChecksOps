@@ -31,7 +31,7 @@ export async function borrowMoovTestSetup(file, ids, names) {
 export function pretendModernTreasury() {
   const now = '2026-12-23T15:00:00Z';
   const base = (object) => ({ id: randomUUID(), object, live_mode: false, created_at: now, updated_at: now, discarded_at: null });
-  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [], legal_entities: [], legal_entity_associations: [], documents: [], invoices: [], transactions: [] };
+  const store = { counterparties: [], internal_accounts: [], external_accounts: [], payment_orders: [], legal_entities: [], legal_entity_associations: [], identifications: [], documents: [], invoices: [], transactions: [] };
   const balances = new Map();
   /** Money that has come in but cannot be spent yet. */
   const held = new Map();
@@ -44,11 +44,22 @@ export function pretendModernTreasury() {
     legal_entity_id: legalEntityId !== undefined ? legalEntityId
       : (metadata.checksops_recipient_id ? null : entity({ business_name: name, external_id: externalId, metadata, status: 'active' }).id),
   });
-  const entity = (fields) => add('legal_entities', { ...base('legal_entity'), status: 'pending', metadata: {}, terms_of_use: null, ...fields });
+  const entity = ({ identifications = [], ...fields }) => {
+    const row = add('legal_entities', { ...base('legal_entity'), status: 'pending', metadata: {}, terms_of_use: null, ...fields });
+    for (const i of identifications) add('identifications', { ...base('identification'), legal_entity_id: row.id, ...i });
+    return row;
+  };
+  const numbersOf = (id) => store.identifications.filter((i) => i.legal_entity_id === id && !i.discarded_at);
+  /** Their rule: one record per SSN or EIN. Drafts are not counted, so a repeat shows when a draft is sent for review. */
+  const taken = (id) => numbersOf(id).some((mine) => store.identifications.some((i) => i.legal_entity_id !== id && !i.discarded_at
+    && i.id_type === mine.id_type && i.id_number === mine.id_number && store.legal_entities.find((e) => e.id === i.legal_entity_id).status !== 'draft'));
+  /** The number itself is never given back. */
+  const showNumber = ({ id_number: _, ...rest }) => rest;
   const showEntity = (row) => ({
     ...row,
+    identifications: numbersOf(row.id).map(showNumber),
     legal_entity_associations: store.legal_entity_associations.filter((l) => l.parent_legal_entity_id === row.id && !l.discarded_at)
-      .map((l) => ({ ...l, child_legal_entity: store.legal_entities.find((e) => e.id === l.child_id) })),
+      .map((l) => ({ ...l, child_legal_entity: ((child) => ({ ...child, identifications: numbersOf(child.id).map(showNumber) }))(store.legal_entities.find((e) => e.id === l.child_id)) })),
   });
   const wallet = (tenantId, cents, extra = {}) => {
     const row = add('internal_accounts', {
@@ -120,9 +131,19 @@ export function pretendModernTreasury() {
       const row = rows.find((r) => r.id === id);
       // Their rule: only a draft is submitted, and `status` must be the only field.
       if (body.status && (row.status !== 'draft' || Object.keys(body).length !== 1)) return reply(422, { errors: { code: 'parameter_invalid' } });
+      if (body.identifications) return reply(422, { errors: { code: 'parameter_invalid', parameter: 'identifications.0' } });
+      const people = store.legal_entity_associations.filter((l) => l.parent_legal_entity_id === id && !l.discarded_at).map((l) => l.child_id);
+      if (body.status) {
+        if (taken(id)) return reply(422, { errors: { code: 'parameter_invalid', parameter: 'identifications.0' } });
+        if (people.some(taken)) return reply(422, { errors: { code: 'parameter_invalid', parameter: 'legal_entity_associations.0.child_legal_entity.identifications.0' } });
+      }
       Object.assign(row, body);
-      if (body.status) for (const l of showEntity(row).legal_entity_associations) l.child_legal_entity.status = body.status;
+      if (body.status) for (const child of people) store.legal_entities.find((e) => e.id === child).status = body.status;
       return reply(200, showEntity(row));
+    }
+    if (kind === 'identifications') {
+      const row = init.method === 'PATCH' ? Object.assign(rows.find((r) => r.id === id), body) : add(kind, { ...base('identification'), ...body });
+      return reply(init.method === 'PATCH' ? 200 : 201, showNumber(row));
     }
     if (kind === 'legal_entities') return reply(201, showEntity(entity(body)));
     if (kind === 'legal_entity_associations') {
@@ -135,6 +156,8 @@ export function pretendModernTreasury() {
       return reply(201, add(kind, { ...base('document'), document_type: form.get('document_type'), documentable_type: form.get('documentable_type'), documentable_id: form.get('documentable_id'), size: form.get('file').size }));
     }
     if (kind === 'invoices') {
+      // Seen in the Sandbox: payment_type is refused unless the invoice is charged automatically.
+      if (body.payment_type && body.payment_method !== 'automatic') return reply(422, { errors: { code: 'parameter_invalid', parameter: 'payment_type' } });
       const { invoice_line_items: lines, ...rest } = body;
       return reply(201, add(kind, {
         ...base('invoice'), ...rest, lines, status: 'draft', number: `2026-${rows.length + 1}`, amount_paid: 0, issued_at: null, paid_at: null,
@@ -171,5 +194,5 @@ export function pretendModernTreasury() {
     if (kind === 'internal_accounts') return reply(201, wallet(body.metadata.checksops_tenant_id, 0, { ...body, status: 'active' }));
     return reply(500, { errors: { code: 'unexpected' } });
   };
-  return { store, balances, held, add, base, calls, state, party, wallet, bank, fetchImpl, payments: () => calls.filter((c) => c.method === 'POST' && c.path === '/api/payment_orders') };
+  return { numbersOf, store, balances, held, add, base, calls, state, party, wallet, bank, fetchImpl, payments: () => calls.filter((c) => c.method === 'POST' && c.path === '/api/payment_orders') };
 }
