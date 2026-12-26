@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "zapier-platform-core": "19.4.0"
+  },
+  "devDependencies": {
+    "zapier-platform-cli": "19.4.0"
   }
 }

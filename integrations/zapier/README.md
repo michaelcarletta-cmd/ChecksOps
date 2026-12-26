@@ -19,15 +19,14 @@ The app refuses any other key, because Zapier would never hear about a check.
 
 ## Uploading it to Zapier
 
-Not done yet. It needs a Zapier account:
+Run the GitHub workflow **Zapier app (check or upload)** (`.github/workflows/zapier-upload.yml`) from `main`:
 
-```bash
-cd integrations/zapier
-npm ci
-npx zapier-platform-cli@19.4.0 login
-npx zapier-platform-cli@19.4.0 register "ChecksOps"   # once; writes .zapierapprc
-npx zapier-platform-cli@19.4.0 push
-```
+- `check` only reads: is the app in the Zapier account, and which versions does it have.
+- `upload` needs the approved commit. It creates the app the first time, as private, and uploads the version in
+  `package.json`. It refuses a published app or a version that is no longer private, and it never makes the app public.
+
+It needs one repository secret, `ZAPIER_DEPLOY_KEY`: a deploy key made in the Zapier developer platform by the
+account that owns the app. Anyone with that key can change the app, so keep it only there.
 
 Before a version is used with production, set its address: `env:set <version> BASE_URL=https://checksops.com/prep`.
 Production does not serve alerts yet (SQL 209).
