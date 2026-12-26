@@ -1,0 +1,13 @@
+{
+  "name": "checksops-zapier",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ChecksOps for Zapier",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.4.0"
+  }
+}
