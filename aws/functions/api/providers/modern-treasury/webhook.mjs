@@ -24,8 +24,10 @@ export function readModernTreasuryWebhook(event, webhookKey) {
 
   let payload;
   try { payload = JSON.parse(rawBody); } catch { return { ok: false, reason: 'malformed_webhook' }; }
-  const kind = payload?.data?.object;
-  const id = payload?.data?.id;
+  // A payment the bank sent back is announced as a "return" that names the payment.
+  const returned = payload?.data?.object === 'return' && payload.data.returnable_type === 'payment_order';
+  const kind = returned ? 'payment_order' : payload?.data?.object;
+  const id = returned ? payload.data.returnable_id : payload?.data?.id;
   if (payload?.data?.live_mode !== false) return { ok: false, reason: 'not_test_mode' };
   const base = RESOURCES.get(kind);
   if (!base || !isId(id)) return { ok: true, ignored: true, deliveryId: header(event, 'x-webhook-id') };

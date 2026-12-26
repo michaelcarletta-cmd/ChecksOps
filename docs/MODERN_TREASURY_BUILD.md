@@ -53,8 +53,8 @@ ChecksOps does not ask for these today. Until a screen does, a company stays a d
 - an industry from Modern Treasury's kind of list (NAICS codes). The seven offered are a starting list to confirm;
 - an exact monthly amount, for a company that picks "over $5 million".
 
-"Unincorporated association" has no match there and is refused. The review result arrives by webhook
-(`moovAccountEventFrom`), but nothing receives that webhook yet.
+"Unincorporated association" has no match there and is refused. The review result arrives by webhook;
+see "Update listener".
 
 The missing-answer list is ours, from their guide. Their program for ChecksOps may ask for more or less.
 
@@ -131,8 +131,8 @@ wallet-to-wallet (`book`) payments. On 2026-12-24
 (run 51576151349), check `signup`: company sign-up through to its wallet, payees approved, waiting, denied and paused, a
 second payee with the same SSN refused, and invoices drafted once, sent, given a pay link and canceled.
 
-Built but not run: check `money`, for the monthly fee, a sweep to the bank, a sweep from the bank, a pull the bank sends
-back, and whether wallet history adds up. Everything else is tested against a pretend Modern Treasury only. Still without
+The same day (run 51622802119), check `money`: the monthly fee taken once, a sweep to the bank, a sweep from the bank, a
+pull the bank sent back (R01) that was not tried again, and wallet history that adds up. Everything else is tested against a pretend Modern Treasury only. Still without
 a Sandbox check: the invoice emails, the pay page and a customer's payment, and a fee the bank sends back.
 
 In the Sandbox companies and people are approved by themselves; a birth date of 1900-01-01 keeps a person waiting (their
@@ -152,6 +152,26 @@ row id (`external_id`), and returns that one. If it finds a different payment, o
 reports the result as unknown. Two copies sent at the same moment are still stopped by the key.
 In the Sandbox (run 51486114220) Modern Treasury itself also refused, with a 409, a second payment with the same
 `external_id` under a new key. Seen once, seconds after the first; their rule for it was not found in their pages.
+
+## Update listener
+
+`webhook-receiver.mjs` takes Modern Treasury's messages and records what changed. It never moves money. **It is off and not
+connected**: no route calls it, and it answers 404 unless `AWS_MODERN_TREASURY_WEBHOOK_ENABLED` and the Sandbox switch are
+both on (staging only).
+
+- A wrong signature is refused. The message is only a hint: the record is read back from Modern Treasury first.
+- Sends and added funds: completed, failed, canceled, or sent back with the bank's code. Written by the function the Moov
+  listener uses (SQL 109), so a repeat changes nothing and a payment never goes backwards. No new database change.
+- Companies: approved, denied or paused, with what they may do.
+- They want an answer in 5 seconds, try a failed delivery again, and pause the address after 15 failures (their Webhooks
+  page, read 2026-12-24). So only failures that another try can fix are answered as failures.
+
+Not recorded by it: monthly fee results, sweeps, linked banks, payee reviews and deposits coming in. The screens that read
+the provider live still show them. With Moov, fee results do come through its listener, so that needs building before a
+switch. Moov also has a catch-up job for messages that never arrive; there is none here yet.
+
+To connect it: a route that keeps the raw body, the webhook key in the provider secret, the address entered at Modern
+Treasury, and the switch. Each needs its own approval.
 
 ## Must be answered before real money
 
