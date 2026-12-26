@@ -9,6 +9,7 @@
  * Never posts a wallet or transfer.
  */
 
+import { paymentProvider } from '../payment-provider.mjs';
 import { MoovError, moovFetch, scopes } from './moov-client.mjs';
 import { loadMoovAccount } from './db.mjs';
 import { readWallet } from './moov-wallet.mjs';
@@ -230,7 +231,7 @@ async function loadLocalMethods(client, tenantId, environment) {
             is_default, connection_status, verification_status, supported_rails,
             rail_payment_method_ids, rails_synced_at
      FROM public.payment_provider_methods
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
        AND external_recipient_id IS NULL
      ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST`,
     [tenantId, environment],

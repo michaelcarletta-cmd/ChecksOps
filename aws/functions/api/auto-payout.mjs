@@ -58,6 +58,7 @@ import { parseBody, ignoredSpoof } from './data.mjs';
 import { buildWriteClientConfig, sanitizePublicError } from './db-health.mjs';
 import { financialPermissionsActivated } from './financial-flags.mjs';
 import { executionAllowed, providerLiveReadsEnabled } from './provider-flags.mjs';
+import { sameProvider } from './providers/payment-provider.mjs';
 import { providerSandboxExecutionEnabled } from './sandbox-flags.mjs';
 import { loadDatabaseCredentials } from './secrets.mjs';
 import {
@@ -287,11 +288,11 @@ const loadSend = async () => (await import('./providers/production/moov-send.mjs
 export async function sendClaimedPayout({ client, mode, row, started, deps = {}, fetchImpl = fetch } = {}) {
   let providerCalled = false;
   let transferPosted = false;
-  const countingFetch = (url, init = {}) => {
+  const countingFetch = sameProvider(fetchImpl, (url, init = {}) => {
     providerCalled = true;
     if (String(init?.method || 'GET').toUpperCase() === 'POST' && /\/transfers(\?|$)/.test(String(url))) transferPosted = true;
     return fetchImpl(url, init);
-  };
+  });
   const mapping = { application_user_id: row.enabled_by, email: '' };
   let result = null;
   let threw = false;

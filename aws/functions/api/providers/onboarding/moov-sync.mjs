@@ -10,6 +10,7 @@
  * retry from the outbox re-sends everything except SSNs; a representative that
  * still needs one is flagged ssn_resubmit_required so the tenant re-enters it.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { createHash } from 'node:crypto';
 import { MoovError, moovFetch, scopes } from '../parity/moov-client.mjs';
 import { MERCHANT_CAPABILITIES, MOOV_CAPABILITIES_API_VERSION } from '../parity/moov-capabilities.mjs';
@@ -120,7 +121,7 @@ async function forgetGoneAccount(client, ctx, goneAccountId) {
   await client.query(
     `UPDATE public.payment_provider_methods
      SET connection_status = 'disconnected', disconnected_at = now(), updated_at = now()
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
        AND provider_account_id = $3 AND external_recipient_id IS NULL`,
     [ctx.tenantId, ctx.environment, goneAccountId],
   );
@@ -216,7 +217,7 @@ export async function ensureMoovAccount(client, ctx, { profile = null, ein = nul
   const key = accountIdempotencyKey(ctx.environment, ctx.tenantId, accountBodyDigest(replacing ? { body, replaces: replacing } : body));
   await client.query(
     `INSERT INTO public.payment_idempotency_keys (tenant_id, provider, scope, idempotency_key, status)
-     VALUES ($1::uuid, 'moov', 'account_create', $2, 'in_progress')
+     VALUES ($1::uuid, '${paymentProvider()}', 'account_create', $2, 'in_progress')
      ON CONFLICT DO NOTHING`,
     [ctx.tenantId, key],
   );
@@ -249,7 +250,7 @@ export async function ensureMoovAccount(client, ctx, { profile = null, ein = nul
       (tenant_id, provider, environment, provider_account_id, account_type, display_name,
        onboarding_status, verification_status, provider_metadata, last_synced_at,
        tos_accepted_at, tos_accepted_by, tos_source)
-     VALUES ($1::uuid, 'moov', $2, $3, 'business', $4, 'onboarding_incomplete', 'not_started',
+     VALUES ($1::uuid, '${paymentProvider()}', $2, $3, 'business', $4, 'onboarding_incomplete', 'not_started',
              $5::jsonb, now(),
              CASE WHEN $6::boolean THEN now() ELSE NULL END,
              CASE WHEN $6::boolean THEN $7::uuid ELSE NULL END,
@@ -276,7 +277,7 @@ export async function ensureMoovAccount(client, ctx, { profile = null, ein = nul
   )).rows[0];
   await client.query(
     `UPDATE public.payment_idempotency_keys SET status = 'completed'
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND scope = 'account_create' AND idempotency_key = $2`,
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND scope = 'account_create' AND idempotency_key = $2`,
     [ctx.tenantId, key],
   );
   // Only once the new account is recorded: a failed create leaves everything on the gone account
@@ -456,7 +457,7 @@ export async function syncOnboardingToMoov(client, ctx, {
       `UPDATE public.payment_provider_accounts
        SET onboarding_status = CASE WHEN onboarding_status = 'active' THEN onboarding_status ELSE 'verification_pending' END,
            last_synced_at = now()
-       WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2`,
+       WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2`,
       [tenantId, environment],
     );
     await setProfileSyncState(client, { tenantId, environment, pending: false, errorCode: null, moovAccountId: accountId });

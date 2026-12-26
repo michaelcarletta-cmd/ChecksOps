@@ -17,6 +17,7 @@
  * Instant is schema-compatible but never generated or billed.
  * Mortgage Ops accrues on Accept (status in_progress + accepted_at), not on submit.
  */
+import { paymentProvider } from './providers/payment-provider.mjs';
 import { createHash } from 'node:crypto';
 import { sanitizeLogText } from './data.mjs';
 import { setMoneyWriteFlag } from './money-write-flag.mjs';
@@ -616,7 +617,7 @@ export async function evaluateBillingReadiness(client, {
     `SELECT provider_account_id, onboarding_status, can_ach_debit, can_send_payments,
             verification_status, capabilities
      FROM public.payment_provider_accounts
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
      ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
     [tenantId, env],
   )).rows[0] || null;
@@ -3015,6 +3016,7 @@ export async function buildTenantBillingSnapshot(client, tenantId, dest, { now =
             connection_status, can_send, environment, provider_account_id
      FROM public.payment_provider_methods
      WHERE tenant_id = $1::uuid
+       AND provider = '${paymentProvider()}'
        AND environment = $2
        AND connection_status = 'connected'
        AND provider_payment_method_id IS NOT NULL

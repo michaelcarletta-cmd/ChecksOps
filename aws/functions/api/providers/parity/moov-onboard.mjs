@@ -5,6 +5,7 @@
  * moov-sweep-config, moov-invoice, moov-platform-bank, fee schedules, public-invoice,
  * homeowner-deductible-pay, stakeholder-resend-verification.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { randomUUID } from 'node:crypto';
 import {
   MoovError,
@@ -246,7 +247,7 @@ export const bankAccountAdd = {
         (tenant_id, provider, environment, provider_account_id, provider_bank_account_id,
          bank_name, account_type, last_four, holder_name, verification_status, connection_status,
          can_send, can_receive, is_default, connected_at, provider_metadata)
-       VALUES ($1::uuid, 'moov', 'sandbox', $2, $3, $4, $5, $6, $7, $8, 'connected', true, true, true, now(), $9::jsonb)
+       VALUES ($1::uuid, '${paymentProvider()}', 'sandbox', $2, $3, $4, $5, $6, $7, $8, 'connected', true, true, true, now(), $9::jsonb)
        ON CONFLICT (provider, environment, provider_bank_account_id) DO UPDATE SET
          bank_name = EXCLUDED.bank_name, last_four = EXCLUDED.last_four,
          verification_status = EXCLUDED.verification_status, connection_status = 'connected',
@@ -293,13 +294,13 @@ export const microDepositInitiate = {
     let method;
     if (body.payment_method_id) {
       method = (await client.query(
-        `SELECT * FROM public.payment_provider_methods WHERE id = $1::uuid AND provider = 'moov' AND environment = 'sandbox'`,
+        `SELECT * FROM public.payment_provider_methods WHERE id = $1::uuid AND provider = '${paymentProvider()}' AND environment = 'sandbox'`,
         [body.payment_method_id],
       )).rows[0];
     } else {
       method = (await client.query(
         `SELECT * FROM public.payment_provider_methods
-         WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = 'sandbox'
+         WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = 'sandbox'
            AND external_recipient_id IS NULL AND connection_status <> 'disconnected'
          ORDER BY created_at DESC NULLS LAST LIMIT 1`,
         [ctx.tenantId],
@@ -336,7 +337,7 @@ export const microDepositInitiate = {
       `INSERT INTO public.payment_method_verifications
         (tenant_id, payment_method_id, external_recipient_id, provider, environment,
          provider_account_id, provider_bank_account_id, method, status, attempts, initiated_by)
-       VALUES ($1::uuid, $2::uuid, $3, 'moov', 'sandbox', $4, $5, 'micro_deposit', 'pending', 0, $6::uuid)
+       VALUES ($1::uuid, $2::uuid, $3, '${paymentProvider()}', 'sandbox', $4, $5, 'micro_deposit', 'pending', 0, $6::uuid)
        RETURNING *`,
       [ctx.tenantId, method.id, body.external_recipient_id ?? null, accountId, bankAccountId, mapping.application_user_id],
     )).rows[0];
@@ -468,7 +469,7 @@ export const recipientCreate = {
         });
       }
       const dupe = (await client.query(
-        `SELECT * FROM public.external_payment_recipients WHERE tenant_id = $1::uuid AND email ILIKE $2 LIMIT 1`,
+        `SELECT * FROM public.external_payment_recipients WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND email ILIKE $2 LIMIT 1`,
         [ctx.tenantId, email],
       )).rows[0];
       if (dupe) return jsonResult({ success: true, already_existed: true, recipient: dupe });
@@ -479,7 +480,7 @@ export const recipientCreate = {
       `INSERT INTO public.external_payment_recipients
         (tenant_id, provider, environment, display_name, email, phone, recipient_type, relationship,
          claim_id, check_id, secure_token, token_expires_at, created_by)
-       VALUES ($1::uuid, 'moov', 'sandbox', $2, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz, $11::uuid)
+       VALUES ($1::uuid, '${paymentProvider()}', 'sandbox', $2, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz, $11::uuid)
        RETURNING *`,
       [
         ctx.tenantId, name, email, body.phone ?? null, recipientType, body.relationship ?? 'one_time',
@@ -735,7 +736,7 @@ export const recipientBankAdd = {
         (tenant_id, provider, environment, provider_account_id, provider_bank_account_id,
          external_recipient_id, bank_name, account_type, last_four, holder_name,
          verification_status, connection_status, can_send, can_receive, connected_at, provider_metadata)
-       VALUES ($1::uuid, 'moov', 'sandbox', $2, $3, $4::uuid, $5, $6, $7, $8, 'unverified', 'connected', false, true, now(), $9::jsonb)
+       VALUES ($1::uuid, '${paymentProvider()}', 'sandbox', $2, $3, $4::uuid, $5, $6, $7, $8, 'unverified', 'connected', false, true, now(), $9::jsonb)
        ON CONFLICT (provider, environment, provider_bank_account_id) DO UPDATE SET last_four = EXCLUDED.last_four`,
       [
         recipient.tenant_id, accountId, bankAccountId, recipient.id, bankName, bankAccountType, lastFour, holderName,
@@ -956,7 +957,7 @@ export const accountFiles = {
           `INSERT INTO public.payment_provider_files
             (tenant_id, provider, environment, provider_account_id, provider_file_id,
              file_purpose, file_name, file_size_bytes, provider_status, provider_metadata)
-           VALUES ($1::uuid, 'moov', 'sandbox', $2, $3, $4, $5, $6, $7, $8::jsonb)
+           VALUES ($1::uuid, '${paymentProvider()}', 'sandbox', $2, $3, $4, $5, $6, $7, $8::jsonb)
            ON CONFLICT (provider, environment, provider_file_id) DO UPDATE SET
              provider_status = EXCLUDED.provider_status, file_name = EXCLUDED.file_name`,
           [
@@ -968,7 +969,7 @@ export const accountFiles = {
       }
     }
     const local = (await client.query(
-      `SELECT * FROM public.payment_provider_files WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = 'sandbox' ORDER BY created_at DESC`,
+      `SELECT * FROM public.payment_provider_files WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = 'sandbox' ORDER BY created_at DESC`,
       [ctx.tenantId],
     )).rows;
     return jsonResult({ success: true, files: local, liveProviderCalled: true });
@@ -994,7 +995,7 @@ export const accountFileUpload = {
       `INSERT INTO public.payment_provider_files
         (tenant_id, provider, environment, provider_account_id, provider_file_id,
          file_purpose, file_name, uploaded_by, provider_status, provider_metadata)
-       VALUES ($1::uuid, 'moov', 'sandbox', $2, $3, $4, $5, $6::uuid, $7, $8::jsonb)
+       VALUES ($1::uuid, '${paymentProvider()}', 'sandbox', $2, $3, $4, $5, $6::uuid, $7, $8::jsonb)
        RETURNING *`,
       [
         ctx.tenantId, accountId, fileID, purpose, fileName, mapping.application_user_id,
@@ -1067,7 +1068,7 @@ export async function resolveSweepPaymentMethods({ client, tenantId, environment
     `SELECT id, provider_payment_method_id, provider_bank_account_id, bank_name, last_four,
             is_default, connection_status, verification_status, rail_payment_method_ids
      FROM public.payment_provider_methods
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
        AND external_recipient_id IS NULL
      ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST`,
     [tenantId, environment],
@@ -1442,7 +1443,7 @@ const loadLocalPlatformMethods = async (client, environment, accountId) => {
       `SELECT id, provider_bank_account_id, bank_name, last_four, account_type, holder_name,
               verification_status, connection_status, is_default, connected_at, provider_metadata
          FROM public.payment_provider_methods
-        WHERE provider = 'moov'
+        WHERE provider = '${paymentProvider()}'
           AND environment = $1
           AND provider_account_id = $2
           AND is_platform = true

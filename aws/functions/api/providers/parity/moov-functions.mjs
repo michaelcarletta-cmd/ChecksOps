@@ -3,6 +3,7 @@
  * Source: supabase/functions/moov-* /index.ts and _shared/moovClient.ts
  * Staging binds sandbox credentials only and writes environment='sandbox' rows.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { evaluateReadiness } from '../readiness.mjs';
 import {
   MoovError,
@@ -200,7 +201,7 @@ const accountCreate = {
       await client.query(
         `INSERT INTO public.payment_idempotency_keys
           (tenant_id, provider, scope, idempotency_key, status)
-         VALUES ($1::uuid, 'moov', 'account_create', $2, 'in_progress')`,
+         VALUES ($1::uuid, '${paymentProvider()}', 'account_create', $2, 'in_progress')`,
         [tenantId, idempotencyKey],
       );
     } catch { /* duplicate ok */ }
@@ -235,7 +236,7 @@ const accountCreate = {
         (tenant_id, provider, environment, provider_account_id, account_type, display_name,
          onboarding_status, verification_status, provider_metadata, last_synced_at,
          tos_accepted_at, tos_accepted_by, tos_source)
-       VALUES ($1::uuid, 'moov', 'sandbox', $2, 'business', $3, 'onboarding_incomplete', 'not_started', $4::jsonb, now(),
+       VALUES ($1::uuid, '${paymentProvider()}', 'sandbox', $2, 'business', $3, 'onboarding_incomplete', 'not_started', $4::jsonb, now(),
          ${tosToken ? 'now()' : 'NULL'}, ${tosToken ? '$5::uuid' : 'NULL'}, ${tosToken ? "'tos_drop'" : 'NULL'})
        ON CONFLICT (tenant_id, provider, environment) DO UPDATE SET
          provider_account_id = EXCLUDED.provider_account_id,

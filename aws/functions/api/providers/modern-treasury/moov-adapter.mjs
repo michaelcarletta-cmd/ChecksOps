@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { MERCHANT_CAPABILITIES, RECIPIENT_CAPABILITIES } from '../parity/moov-capabilities.mjs';
 import { idempotencyUuid } from '../parity/moov-client.mjs';
+import { paymentProvider } from '../payment-provider.mjs';
 import {
   INDUSTRIES, TAX_NUMBER_REFUSED, businessFields, documentFields, expectedVolume, missingForReview, moovCapabilities, moovRepresentative, moovSignupState,
   personFields, refusedTaxNumber, representativeFields, samePerson,
@@ -743,9 +744,11 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
     status, headers: { 'Content-Type': 'application/json' },
   });
 
-  return async function modernTreasuryAsMoov(url, init = {}) {
+  async function modernTreasuryAsMoov(url, init = {}) {
     const { origin, pathname, searchParams } = new URL(String(url));
     if (origin !== ADAPTER_HOST) throw new Error('modern_treasury_adapter_unexpected_host');
+    // The last check: work tagged as Moov's stops here, even if something wrapped this function and hid its name.
+    if (paymentProvider() !== 'modern_treasury') throw new Error('wrong_payment_provider');
     const method = String(init.method || 'GET').toUpperCase();
     // moovFetch asks for a token first. It keeps tokens by scope, so this one must already be expired:
     // a saved stand-in would later be sent to the real Moov.
@@ -787,7 +790,10 @@ export function createMoovAdapter({ client, bankPulls, connectionId = null, veri
       }
       throw error;
     }
-  };
+  }
+  // Requests about Modern Treasury records may only be made by this function (providers/payment-provider.mjs).
+  modernTreasuryAsMoov.paymentProvider = 'modern_treasury';
+  return modernTreasuryAsMoov;
 }
 
 /**

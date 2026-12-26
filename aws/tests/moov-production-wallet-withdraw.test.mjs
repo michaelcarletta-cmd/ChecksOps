@@ -8,7 +8,7 @@ import {
   expectedArrival,
   resolveDestinationBank,
   selectSameDayCreditMethod,
-  TENANT_BANKS_SQL,
+  tenantBanksSql,
   tenantLimitBreach,
   WALLET_WITHDRAW_LEG,
 } from '../functions/api/providers/production/moov-wallet-withdraw.mjs';
@@ -152,7 +152,7 @@ const fakeDb = ({
       if (sql.includes('INSERT INTO public.payment_wallets')) {
         return { rows: [{ id: 'wallet-row', tenant_id: params[0], environment: params[1], wallet_type: params[2], provider_wallet_id: params[4], provider_payment_method_id: params[6], available_cents: params[7], pending_cents: params[8] }] };
       }
-      if (sql === TENANT_BANKS_SQL) {
+      if (sql === tenantBanksSql()) {
         // As PostgreSQL would: this tenant and environment only, never a recipient's bank, default first (stable).
         return {
           rows: banks
@@ -520,7 +520,7 @@ test('the settlement bank is used even when is_default is false (owner 2026-11-1
       assert.equal(client.committed.transfers[0].destination_payment_method_id, row);
       assert.equal(client.committed.transfers[0].provider_metadata.destination_choice, 'settlement_bank');
       // The tile (sweep-read.mjs buildSweepSnapshot) shows the same row from the same rows, in the same order.
-      const rows = (await fakeDb({ banks }).query(TENANT_BANKS_SQL, [TENANT, 'production'])).rows;
+      const rows = (await fakeDb({ banks }).query(tenantBanksSql(), [TENANT, 'production'])).rows;
       assert.equal(buildSweepSnapshot({ tenantId: TENANT, localMethods: rows }).settlement_method.id, row);
     }
   });
@@ -531,12 +531,12 @@ test('the bank rows are read with the tile\'s filter and order, for the tenant o
   const tile = /async function loadLocalMethods[\s\S]*?FROM public\.payment_provider_methods\s+([\s\S]*?)`/.exec(source)?.[1];
   const squash = (text) => String(text).replace(/\s+/g, ' ').trim();
   assert.ok(tile, 'sweep-read.mjs loadLocalMethods is found');
-  assert.equal(squash(TENANT_BANKS_SQL.split('FROM public.payment_provider_methods')[1]), squash(tile));
+  assert.equal(squash(tenantBanksSql().split('FROM public.payment_provider_methods')[1]), squash(tile).replace('${paymentProvider()}', 'moov'));
   await withEnv(FLAGS, async () => {
     const client = fakeDb();
     const result = await run(client, moovStub(), { bank_id: BANK_ROW });
     assert.equal(result.ok, true, JSON.stringify(result));
-    const reads = client.log.filter((q) => q.sql === TENANT_BANKS_SQL);
+    const reads = client.log.filter((q) => q.sql === tenantBanksSql());
     assert.equal(reads.length, 1);
     assert.deepEqual(reads[0].params, [TENANT, 'production']);
   });
