@@ -5,6 +5,7 @@
  * process-funded-payment, cancel-wallet-funding, calculate-payment-funding,
  * wallet-fund-on-clear, moov-tenant-fee-charge.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import {
   facilitatorAccountId,
   moovFetch,
@@ -363,7 +364,7 @@ export const disburse = {
     const unready = [];
     for (const split of payable) {
       const label = split.nickname ?? split.custname ?? split.recipient_name ?? 'recipient';
-      const isMoovLinked = split.provider === 'moov'
+      const isMoovLinked = split.provider === paymentProvider()
         && (!split.provider_environment || split.provider_environment === 'sandbox')
         && (split.provider_bank_account_id || split.provider_account_id);
       if (!isMoovLinked) { unready.push(label); continue; }
@@ -492,7 +493,7 @@ export const calculatePaymentFunding = {
     const settings = await loadFundingSettings(client, ctx.tenantId);
     const wallet = (await client.query(
       `SELECT * FROM public.payment_wallets
-       WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = 'sandbox' AND wallet_type = 'operating'
+       WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = 'sandbox' AND wallet_type = 'operating'
        LIMIT 1`,
       [ctx.tenantId],
     )).rows[0];

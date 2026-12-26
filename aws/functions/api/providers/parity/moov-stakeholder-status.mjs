@@ -3,6 +3,7 @@
  * Identity/KYC and bank verification stay separate — a provider account id is
  * never treated as bank-verified by itself.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { liveBankVerified } from '../moov-recipient-tos-policy.mjs';
 import { moovFetch, scopes } from './moov-client.mjs';
 
@@ -42,7 +43,7 @@ export const reconcileStakeholderBankStatuses = async (client, {
      FROM public.stakeholder_accounts
      WHERE tenant_id = $1::uuid
        AND is_active = true
-       AND provider = 'moov'
+       AND provider = '${paymentProvider()}'
        AND provider_account_id IS NOT NULL`,
     [tenantId],
   )).rows;

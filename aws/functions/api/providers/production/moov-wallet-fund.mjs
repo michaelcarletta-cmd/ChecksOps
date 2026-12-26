@@ -14,6 +14,7 @@
  *   `unknown` and is never retried automatically.
  * - Pending ACH funds are not spendable; the wallet balance comes from Moov.
  */
+import { paymentProvider, sameProvider } from '../payment-provider.mjs';
 import { APP_USER_EMAIL_GUC, APP_USER_ID_GUC } from '../../cognito.mjs';
 import { financialPermissionsActivated } from '../../financial-flags.mjs';
 import { isUuid } from '../../financial-ownership.mjs';
@@ -88,7 +89,7 @@ async function logEvent(client, row) {
       `INSERT INTO public.payment_event_log
         (provider, environment, tenant_id, event_type, new_status, previous_status,
          transfer_id, provider_transfer_id, provider_metadata)
-       VALUES ('moov', $1, $2::uuid, $3, $4, $5, $6::uuid, $7, $8::jsonb)`,
+       VALUES ('${paymentProvider()}', $1, $2::uuid, $3, $4, $5, $6::uuid, $7, $8::jsonb)`,
       [
         ENVIRONMENT, row.tenantId, row.eventType, row.newStatus || null, row.previousStatus || null,
         row.transferId, row.providerTransferId || null, JSON.stringify(sanitize(row.metadata || {})),
@@ -117,7 +118,7 @@ const transferByKey = async (client, tenantId, key) => (await client.query(
 const connectedBanks = async (client, tenantId, providerAccountId) => (await client.query(
   `SELECT id, provider_bank_account_id, is_default
    FROM public.payment_provider_methods
-   WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+   WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
      AND provider_account_id = $3 AND connection_status = 'connected'
      AND external_recipient_id IS NULL
    ORDER BY created_at DESC NULLS LAST`,
@@ -312,7 +313,7 @@ async function fundProductionWallet({ client, mapping, claims, ctx, body, fetchI
            platform_fee_cents, net_amount_cents, speed, description,
            source_tenant_account_id, source_payment_method_id, destination_tenant_id,
            wallet_id, leg_role, provider_metadata, created_by)
-         VALUES ($1::uuid, 'moov', $2, 'ready', $3, $4, 0, $4, 'standard', $5,
+         VALUES ($1::uuid, '${paymentProvider()}', $2, 'ready', $3, $4, 0, $4, 'standard', $5,
                  $6, $7, $1::uuid, $8::uuid, 'wallet_funding', $9::jsonb, $10::uuid)
          RETURNING *`,
         [
@@ -365,7 +366,7 @@ async function fundProductionWallet({ client, mapping, claims, ctx, body, fetchI
       method: 'POST',
       scopes: scopes.transfersWrite(facilitatorId),
       idempotencyKey: draft.id,
-      fetchImpl: (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(MOOV_POST_TIMEOUT_MS) }),
+      fetchImpl: sameProvider(fetchImpl, (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(MOOV_POST_TIMEOUT_MS) })),
       body: {
         source: { paymentMethodID: sourceMethodId },
         destination: { paymentMethodID: wallet.provider_payment_method_id },

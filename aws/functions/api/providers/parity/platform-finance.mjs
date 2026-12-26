@@ -6,6 +6,7 @@
  *
  * Read-only: status / overview / wallet / pnl. Writes fail closed.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { fail, jsonResult } from './caller.mjs';
 import { moovFetch, scopes, withMoovContext } from './moov-client.mjs';
 
@@ -323,7 +324,7 @@ async function loadLocalPlatformMethods(client, environment, accountId) {
       `SELECT id, provider_bank_account_id, bank_name, last_four, account_type, holder_name,
               verification_status, connection_status, is_default, connected_at, provider_metadata
          FROM public.payment_provider_methods
-        WHERE provider = 'moov'
+        WHERE provider = '${paymentProvider()}'
           AND environment = $1
           AND provider_account_id = $2
           AND is_platform = true

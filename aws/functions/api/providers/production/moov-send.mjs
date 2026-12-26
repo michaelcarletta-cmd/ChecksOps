@@ -41,6 +41,7 @@
  * gate admits it) and its status follows the legs: pending until the send finishes, then
  * submitted, failed, partial or unknown.
  */
+import { paymentProvider, sameProvider } from '../payment-provider.mjs';
 import { createHash } from 'node:crypto';
 import { APP_USER_EMAIL_GUC, APP_USER_ID_GUC } from '../../cognito.mjs';
 import { financialPermissionsActivated } from '../../financial-flags.mjs';
@@ -248,7 +249,7 @@ async function logEvent(client, row) {
       `INSERT INTO public.payment_event_log
         (provider, environment, tenant_id, event_type, new_status, previous_status,
          transfer_id, provider_transfer_id, provider_metadata)
-       VALUES ('moov', $1, $2::uuid, $3, $4, $5, $6::uuid, $7, $8::jsonb)`,
+       VALUES ('${paymentProvider()}', $1, $2::uuid, $3, $4, $5, $6::uuid, $7, $8::jsonb)`,
       [
         row.environment, row.tenantId, row.eventType, row.newStatus || null, row.previousStatus || null,
         row.transferId, row.providerTransferId || null, JSON.stringify(sanitize(row.metadata || {})),
@@ -277,7 +278,7 @@ const legsByPrefix = async (client, tenantId, prefix) => (await client.query(
 const connectedBanks = async (client, tenantId, providerAccountId, environment) => (await client.query(
   `SELECT id, provider_bank_account_id, is_default
    FROM public.payment_provider_methods
-   WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+   WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
      AND provider_account_id = $3 AND connection_status = 'connected'
      AND external_recipient_id IS NULL
    ORDER BY created_at DESC NULLS LAST`,
@@ -490,7 +491,7 @@ async function resolveDestinations({ client, tenantId, request, environment, fet
       if (!['verified', 'admin_override'].includes(String(row.verification_status || ''))) {
         return { error: 'recipient_not_verified', recipient: r, name: row.nickname };
       }
-      if (row.provider !== 'moov') return setupRequired(r, row, 'not_moov');
+      if (row.provider !== paymentProvider()) return setupRequired(r, row, 'not_moov');
       if (!row.provider_account_id) return setupRequired(r, row, 'no_provider_account');
       if (!row.provider_bank_account_id) return setupRequired(r, row, 'no_linked_bank');
       let methods;
@@ -672,7 +673,7 @@ async function postLeg({ client, mapping, claims, tenantId, environment, leg, fa
       method: 'POST',
       scopes: scopes.transfersWrite(facilitatorId),
       idempotencyKey: leg.id,
-      fetchImpl: (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }),
+      fetchImpl: sameProvider(fetchImpl, (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })),
       body: {
         source: { paymentMethodID: meta.source_moov_payment_method_id },
         destination: { paymentMethodID: meta.destination_moov_payment_method_id },
@@ -878,7 +879,7 @@ export async function loadAutoPayoutAuthority(client, { automation, userId, tena
 
 /** Provider reads before any POST get their own timeout, so planning cannot hang. */
 export const MOOV_READ_TIMEOUT_MS = 8_000;
-const withReadTimeout = (fetchImpl) => (url, init = {}) => fetchImpl(url, { ...init, signal: init.signal || AbortSignal.timeout(MOOV_READ_TIMEOUT_MS) });
+const withReadTimeout = (fetchImpl) => sameProvider(fetchImpl, (url, init = {}) => fetchImpl(url, { ...init, signal: init.signal || AbortSignal.timeout(MOOV_READ_TIMEOUT_MS) }));
 
 /** The payroll_runs status for a payroll's legs, or null while the send is still going. */
 export function payrollOutcome(legs, { incomplete = false } = {}) {
@@ -1104,7 +1105,7 @@ async function runSend({ client, mapping, claims, ctx, body, fetchImpl: postFetc
              platform_fee_cents, net_amount_cents, speed, description,
              source_tenant_account_id, source_payment_method_id, destination_tenant_id,
              wallet_id, leg_role, check_id, claim_id, provider_metadata, created_by)
-           VALUES ($1::uuid, 'moov', $2, 'ready', $3, $4, 0, $4, $5, $6,
+           VALUES ($1::uuid, '${paymentProvider()}', $2, 'ready', $3, $4, 0, $4, $5, $6,
                    $7, $8::uuid, $9::uuid, $10::uuid, $11, $12::uuid, $13::uuid, $14::jsonb, $15::uuid)`,
           [
             tenantId, environment, `${prefix}${legIndex}:${source}`, cents, request.speed,

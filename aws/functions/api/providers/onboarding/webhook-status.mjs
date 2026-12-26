@@ -7,6 +7,7 @@
  * only when AWS_MOOV_ONBOARDING_PRODUCTION_ENABLED is true (and not dry-run).
  * No provider call is made here.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { capabilityFlags, normalizeOnboardingStatus } from '../parity/moov-client.mjs';
 import { MERCHANT_CAPABILITIES } from '../parity/moov-capabilities.mjs';
 
@@ -57,7 +58,7 @@ export async function applyOnboardingWebhookStatus(client, { environment, eventT
   const account = (await client.query(
     `SELECT id, tenant_id, capabilities, verification_status, disabled
      FROM public.payment_provider_accounts
-     WHERE provider = 'moov' AND provider_account_id = $1 AND environment = $2
+     WHERE provider = '${paymentProvider()}' AND provider_account_id = $1 AND environment = $2
      LIMIT 1`,
     [String(providerAccountId), environment],
   )).rows[0];
@@ -125,7 +126,7 @@ export async function applyProductionOnboardingWebhook(client, payload) {
     if (result.applied) {
       await client.query(
         `INSERT INTO public.payment_event_log (provider, environment, tenant_id, event_type, new_status, provider_metadata)
-         VALUES ('moov', 'production', $1::uuid, $2, $3, $4::jsonb)`,
+         VALUES ('${paymentProvider()}', 'production', $1::uuid, $2, $3, $4::jsonb)`,
         [result.tenantId, eventType.slice(0, 120), result.onboarding_status, JSON.stringify({ account_id: providerAccountId })],
       );
       result.mutations.push('payment_event_log');

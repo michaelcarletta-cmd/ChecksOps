@@ -21,6 +21,7 @@ import { rawEventBody } from '../hmac.mjs';
 import { MoovConfirmationRetry, confirmMoovWebhookPayload } from '../moov-webhook-confirm.mjs';
 import { applyProductionMoovTransferWebhook } from '../moov-transfer-webhook.mjs';
 import { applyOnboardingWebhookStatus } from '../onboarding/webhook-status.mjs';
+import { withPaymentProvider } from '../payment-provider.mjs';
 import { ModernTreasuryError, modernTreasurySandboxEnabled } from './client.mjs';
 import { ADAPTER_HOST, createMoovAdapter, moovAccountEventFrom, moovEventFrom } from './moov-adapter.mjs';
 import { readModernTreasuryWebhook } from './webhook.mjs';
@@ -94,7 +95,7 @@ export async function handleModernTreasuryWebhook(event, {
       return reply(200, { applied: false, duplicate: true });
     }
 
-    const result = await record(db);
+    const result = await withPaymentProvider(PROVIDER, () => record(db));
     const end = await db.query('COMMIT');
     // PostgreSQL answers ROLLBACK when an earlier statement failed quietly. Then nothing was saved.
     if (end?.command && end.command !== 'COMMIT') throw new TryAgain('not_saved');

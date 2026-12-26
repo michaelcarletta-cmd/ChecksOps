@@ -39,6 +39,7 @@ import { parseBody, ignoredSpoof } from './data.mjs';
 import { buildWriteClientConfig, sanitizePublicError } from './db-health.mjs';
 import { financialPermissionsActivated } from './financial-flags.mjs';
 import { executionAllowed, providerLiveReadsEnabled } from './provider-flags.mjs';
+import { sameProvider } from './providers/payment-provider.mjs';
 import { providerSandboxExecutionEnabled } from './sandbox-flags.mjs';
 import { loadDatabaseCredentials } from './secrets.mjs';
 import { KNOWN_TENANTS_SQL, dryRunActorOf, dryRunTenantsOf } from './auto-payout-dry-run.mjs';
@@ -305,14 +306,14 @@ export async function runWalletTopup({
   const pastCutoff = () => now() - started > cutoffMs;
   let posts = 0;
 
-  const countingFetch = (url, init = {}) => {
+  const countingFetch = sameProvider(fetchImpl, (url, init = {}) => {
     summary.liveProviderCalled = true;
     if (String(init?.method || 'GET').toUpperCase() === 'POST' && /\/transfers(\?|$)/.test(String(url))) {
       summary.transferPosted = true;
       posts += 1;
     }
     return fetchImpl(url, init);
-  };
+  });
   const loadFund = async () => deps.walletTopupFund
     || (await import('./providers/production/moov-wallet-fund.mjs')).handleWalletTopupMoovFund;
   const loadBalance = async () => deps.walletTopupBalance

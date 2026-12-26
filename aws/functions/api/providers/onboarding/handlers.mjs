@@ -13,6 +13,7 @@
  * payment_provider_methods.account_number_ciphertext and routing_number_ciphertext), encrypted
  * before Moov is called so a bank is never created at Moov without them being kept.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { evaluateReadiness } from '../readiness.mjs';
 import { MoovError, capabilityFlags, moovFetch, moovToken, normalizeOnboardingStatus, safeLastFour, scopes, withMoovContext } from '../parity/moov-client.mjs';
 import { MERCHANT_CAPABILITIES, MOOV_CAPABILITIES_API_VERSION, missingRequestedCapabilities } from '../parity/moov-capabilities.mjs';
@@ -260,7 +261,7 @@ async function backfillRoutingCiphertext(client, ctx, { banks, deps }) {
   if (!routingByBank.size) return;
   const missing = (await client.query(
     `SELECT id, provider_bank_account_id FROM public.payment_provider_methods
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
        AND external_recipient_id IS NULL AND routing_number_ciphertext IS NULL
        AND provider_bank_account_id = ANY($3::text[])`,
     [ctx.tenantId, ctx.environment, [...routingByBank.keys()]],
@@ -346,7 +347,7 @@ async function pullMoovStatus(client, ctx, { fetchImpl, deps = {} }) {
              WHEN $3 = 'verified' AND connection_status IS DISTINCT FROM 'disconnected' THEN 'connected'
              ELSE connection_status END,
            routing_last_four = COALESCE(routing_last_four, $4)
-       WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $5 AND provider_bank_account_id = $2`,
+       WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $5 AND provider_bank_account_id = $2`,
       [ctx.tenantId, bankId, status, safeLastFour(bank?.routingNumber), ctx.environment],
     );
   }
@@ -528,7 +529,7 @@ export const ONBOARDING_HANDLERS = {
       // Audit is mandatory: if it cannot be written, the EIN is not returned.
       await client.query(
         `INSERT INTO public.payment_event_log (provider, environment, tenant_id, event_type, provider_metadata)
-         VALUES ('moov', $1, $2::uuid, 'onboarding.ein_revealed', $3::jsonb)`,
+         VALUES ('${paymentProvider()}', $1, $2::uuid, 'onboarding.ein_revealed', $3::jsonb)`,
         [ctx.environment, ctx.tenantId, JSON.stringify({
           by: ctx.userId, member: ctx.member, platform_owner: ctx.platformOwner, ein_last4: profile.ein_last4,
         })],
@@ -559,7 +560,7 @@ export const ONBOARDING_HANDLERS = {
         `SELECT id, bank_name, holder_name, account_type, last_four, routing_last_four, verification_status,
                 connection_status, is_default, account_number_ciphertext, routing_number_ciphertext
          FROM public.payment_provider_methods
-         WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+         WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
            AND external_recipient_id IS NULL AND connection_status <> 'disconnected'
          ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST`,
         [ctx.tenantId, ctx.environment],
@@ -593,7 +594,7 @@ export const ONBOARDING_HANDLERS = {
       // transaction rolls back and nothing is revealed. Last fours only; never a full number.
       await client.query(
         `INSERT INTO public.payment_event_log (provider, environment, tenant_id, event_type, provider_metadata)
-         VALUES ('moov', $1, $2::uuid, $3, $4::jsonb)`,
+         VALUES ('${paymentProvider()}', $1, $2::uuid, $3, $4::jsonb)`,
         [ctx.environment, ctx.tenantId, PLATFORM_CHECKALT_REVEAL_EVENT, JSON.stringify({
           by: ctx.userId,
           member: ctx.member,
@@ -763,7 +764,7 @@ export const ONBOARDING_HANDLERS = {
            bank_name, account_type, last_four, routing_last_four, holder_name, verification_status, connection_status,
            can_send, can_receive, is_default, connected_at, provider_metadata,
            account_number_ciphertext, routing_number_ciphertext)
-         VALUES ($1::uuid, 'moov', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'connected', true, true, true, now(), $11::jsonb, $12, $13)
+         VALUES ($1::uuid, '${paymentProvider()}', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'connected', true, true, true, now(), $11::jsonb, $12, $13)
          ON CONFLICT (provider, environment, provider_bank_account_id) DO UPDATE SET
            bank_name = EXCLUDED.bank_name, last_four = EXCLUDED.last_four, routing_last_four = EXCLUDED.routing_last_four,
            verification_status = EXCLUDED.verification_status, connection_status = 'connected', connected_at = now(),
@@ -819,7 +820,7 @@ export const ONBOARDING_HANDLERS = {
       if (stepUp) return stepUp;
       const params = [ctx.tenantId, ctx.environment];
       let sql = `SELECT * FROM public.payment_provider_methods
-        WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+        WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
           AND external_recipient_id IS NULL AND connection_status <> 'disconnected'`;
       if (body.payment_method_id) {
         if (!isUuid(body.payment_method_id)) return fail('invalid_uuid', 400, { field: 'payment_method_id' });
@@ -849,7 +850,7 @@ export const ONBOARDING_HANDLERS = {
         `INSERT INTO public.payment_method_verifications
           (tenant_id, payment_method_id, provider, environment, provider_account_id, provider_bank_account_id,
            method, status, attempts, initiated_by)
-         VALUES ($1::uuid, $2::uuid, 'moov', $3, $4, $5, 'micro_deposit', 'pending', 0, $6::uuid)
+         VALUES ($1::uuid, $2::uuid, '${paymentProvider()}', $3, $4, $5, 'micro_deposit', 'pending', 0, $6::uuid)
          RETURNING id, status, attempts, created_at`,
         [ctx.tenantId, method.id, ctx.environment, accountId, bankAccountId, ctx.userId],
       )).rows[0];
@@ -976,7 +977,7 @@ export const ONBOARDING_HANDLERS = {
       const method = (await client.query(
         `SELECT id, provider_account_id, provider_bank_account_id, last_four, verification_status
          FROM public.payment_provider_methods
-         WHERE id = $1::uuid AND tenant_id = $2::uuid AND provider = 'moov' AND environment = $3
+         WHERE id = $1::uuid AND tenant_id = $2::uuid AND provider = '${paymentProvider()}' AND environment = $3
            AND external_recipient_id IS NULL AND connection_status <> 'disconnected'
          FOR UPDATE`,
         [body.payment_method_id, ctx.tenantId, ctx.environment],

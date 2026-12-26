@@ -5,6 +5,7 @@
 import { ignoredSpoof, parseBody, withIdentity } from './data.mjs';
 import { resolveTenantAccess } from './tenant-email-domain.mjs';
 import { setMoneyWriteFlag } from './money-write-flag.mjs';
+import { paymentProvider } from './providers/payment-provider.mjs';
 
 export const BILLING_ACH_CONSENT_VERSION = '2026-01-ach-debit-v1';
 
@@ -87,6 +88,7 @@ const loadConnectedPaymentMethod = async (client, tenantId, {
               holder_name, last_four, verification_status, connection_status, environment
        FROM public.payment_provider_methods
        WHERE tenant_id = $1::uuid
+         AND provider = '${paymentProvider()}'
          AND last_four = $2
          AND connection_status = 'connected'
        ORDER BY updated_at DESC NULLS LAST
