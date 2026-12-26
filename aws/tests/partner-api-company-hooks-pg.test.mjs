@@ -15,6 +15,7 @@ import { handlePartnerApiRequest } from '../functions/api/partner-api.mjs';
 import { parsePartnerConnectionRequest, runPartnerConnections } from '../functions/api/partner-connections.mjs';
 import { runPartnerWebhookSend } from '../functions/api/partner-webhook-sender.mjs';
 import { CHECK_A, MEMBER_A, PLATFORM_OWNER, TENANT_A, TENANT_B, pgSkipReason, releaseFixture } from './helpers/release-sql-pg.mjs';
+import { app as zapierApp, zapier } from './helpers/zapier-app.mjs';
 import { SQL209_SCHEMA } from './helpers/sql209-partner-company-hooks-schema.mjs';
 
 const CHECK_2 = 'c1870000-0000-4000-8000-000000000002';
@@ -205,6 +206,22 @@ test('PostgreSQL 16: without SQL 209 every key reads what it filed and hooks are
       assert.equal(seen.includes(CHECK_B), false);
     }
     assert.equal(await routeKeys(), 2);
+
+    // The Zapier app (integrations/zapier), from connecting to a Zap turned off, with a key from the platform's own route.
+    const zapKey = (await createKey(PLATFORM_OWNER, true)).api_key;
+    const zap = zapier(zapKey, ({ method, path, headers, query, body }) => handlePartnerApiRequest(
+      { headers, body, queryStringParameters: query, requestContext: { requestId: 'pg' } }, path, method, { connect: () => fx.connectAs('checksops') }));
+    assert.equal((await zapierApp.authentication.test(zap.z, zap.bundle())).company_id, TENANT_A);
+    const statusChanged = zapierApp.triggers.check_status_changed.operation;
+    assert.deepEqual((await statusChanged.performList(zap.z, zap.bundle())).map((item) => item.check_id).sort(), [CHECK_A, CHECK_2].sort());
+    const subscribeData = await statusChanged.performSubscribe(zap.z, zap.bundle({ targetUrl: 'https://hooks.zapier.example/zap' }));
+    await fx.admin.query(`UPDATE public.check_intake_items SET status = 'approved' WHERE id IN ('${CHECK_2}', '${CHECK_B}')`);
+    const items = (await send()).posts.filter((post) => post.path === '/zap').flatMap((post) => statusChanged.perform(zap.z, { cleanedRequest: post.event }));
+    assert.deepEqual(items.map((item) => [item.check_id, item.previous_status, item.status, item.claim_number]), [[CHECK_2, 'rejected', 'approved', 'CLM-2']]);
+    assert.deepEqual(await statusChanged.performUnsubscribe(zap.z, zap.bundle({ subscribeData })), subscribeData);
+    assert.deepEqual(await statusChanged.performUnsubscribe(zap.z, zap.bundle({ subscribeData })), subscribeData);
+    await fx.admin.query(`UPDATE public.check_intake_items SET status = 'rejected' WHERE id = '${CHECK_2}'`);
+    assert.deepEqual((await send()).posts.filter((post) => post.path === '/zap'), []);
   } finally {
     await fx.close();
   }
