@@ -173,6 +173,9 @@ for that word (`providers/payment-provider.mjs`) instead of typing "moov".
 These tables hold a provider's ids and have no tag: sign-up answers, their people and documents, invoices and invoice
 customers, the fee destination, disbursement batches and their parts, funding requests and automatic top-ups.
 
+**Before this code is merged**, it needs a release plan: it changes 20 files the live API runs, and the release records
+list the exact accepted version of each. Once merged, the next full API rebuild would carry it live.
+
 **Before this code is deployed**, check (read only) that every live row in the tables the four lookups read says "moov".
 A row with anything else would no longer be found.
 
@@ -208,5 +211,5 @@ Treasury, and the switch. Each needs its own approval.
 
 - Connect it to the per-company provider setting (SQL 208, not applied). Moov stays the default.
 - Saved wallets, banks and payees belong to one provider. A company that switches needs its own set-up there, and the
-  saved rows must say which provider they came from: today they all say `moov`.
+  saved rows must say which provider they came from. See "Name tags".
 - A payment always finishes with the provider that started it.
