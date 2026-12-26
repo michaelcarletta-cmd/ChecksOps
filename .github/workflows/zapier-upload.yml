@@ -1,0 +1,75 @@
+name: Zapier app (check or upload)
+
+# Checks, or uploads, integrations/zapier in the owner's Zapier account as a private app. It does not touch AWS, staging or
+# production, and never makes the app public. ZAPIER_DEPLOY_KEY (a repository secret) reaches only the last step.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check reads only; upload creates or updates the private app in Zapier"
+        required: true
+        default: check
+        type: choice
+        options:
+          - check
+          - upload
+      approved_commit:
+        description: "Required for upload: exact main commit approved for upload"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zapier-upload
+  cancel-in-progress: false
+
+jobs:
+  zapier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact workflow commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Refuse non-main or unapproved upload
+        shell: bash
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_APPROVED_COMMIT: ${{ inputs.approved_commit }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "The Zapier app is only uploaded from main"; exit 2; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "Checkout SHA mismatch"; exit 2; }
+          case "$INPUT_MODE" in
+            check) ;;
+            upload) test "$INPUT_APPROVED_COMMIT" = "$GITHUB_SHA" || { echo "main moved or approved commit does not match workflow SHA"; exit 2; } ;;
+            *) echo "mode must be check or upload"; exit 2 ;;
+          esac
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Install the app and Zapier's tool from the lock file
+        working-directory: integrations/zapier
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Check the app's structure (no key)
+        working-directory: integrations/zapier
+        env:
+          DISABLE_ZAPIER_ANALYTICS: "1"
+        run: npx --no-install zapier-platform validate --without-style
+
+      - name: Check or upload
+        shell: bash
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          ZAPIER_DEPLOY_KEY: ${{ secrets.ZAPIER_DEPLOY_KEY }}
+        run: node scripts/zapier-upload.mjs "$INPUT_MODE"
