@@ -1,0 +1,27 @@
+{
+  "workstream_id": "production-partner-company-hooks-applied",
+  "authorization": "Record only (2026-12-27): the bytes below are live. Nothing is planned or authorized by this manifest; any later change to these members needs its own manifest, staging acceptance and owner approval.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Zapier on production, code before SQL 209: three members applied to production 2026-12-27 in plan order by three guarded overlay runs from main a60a152e16668850c09a1b2b1f3ac71587d92c3c, on the owner's \"Yes\" (2026-12-27) to \"Want me to install these three files on the live ChecksOps site, in this order: `partner-api.mjs`, `partner-connections.mjs`, then `db-readonly-validate.mjs`?\". The operator passed each run's approval phrase (DEPLOY <member> TO PRODUCTION) on those words. partner-api.mjs REPLACE 689f3f13 -> 37cc3b1f: read-only inspect run 52135957471 read 689f3f13, state READY; apply run 52136089386 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51590600408, CodeSha256 JuUlfV1A8qoycjnYJ7TdjFPb1k/j6ulMnXVN+6o+LBE= (RevisionId 348f6350-9a9d-4862-8f5a-769aa8cbfbd9) -> wxgnpIf8ozcWgDGTu5IyxI18Zz1C3CFQ2PxsVqHtqQ0= (RevisionId 455263ff-6593-4aa6-b5f6-3aef5a9cfdb0), state VERIFIED; /health 200 and /db-health 200 after it. partner-connections.mjs REPLACE 0c613600 -> 019bdcd7: read-only inspect run 52136280413 read 0c613600, state READY; apply run 52136418844 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51660670225, CodeSha256 wxgnpIf8ozcWgDGTu5IyxI18Zz1C3CFQ2PxsVqHtqQ0= (RevisionId 455263ff-6593-4aa6-b5f6-3aef5a9cfdb0) -> q1uTDb2+DbfJufEcs6kCidys4eA7Oh7xTXR0F9nPV+A= (RevisionId 50bea360-0b0f-4a63-8356-66d9f8bac649), state VERIFIED; /health 200 and /db-health 200 after it. db-readonly-validate.mjs REPLACE 0ee4d194 -> 85035741: read-only inspect run 52136555521 read 0ee4d194, state READY; apply run 52136693555 with staging acceptance https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51590442971, CodeSha256 q1uTDb2+DbfJufEcs6kCidys4eA7Oh7xTXR0F9nPV+A= (RevisionId 50bea360-0b0f-4a63-8356-66d9f8bac649) -> nADdxutM1FGZzo0T6dfPOG0G7N3FDh4oi2IvpCqxXJE= (RevisionId 9b7043fe-93cc-43bc-9f7f-3009de84c5c8), state VERIFIED; /health 200 and /db-health 200 after it. Before them, on the owner's \"Yes\" to installing db-readonly-validate.mjs alone, apply run 52135505757 was refused before any write (DEPLOYMENT_COLLISION, earlier plan members pending: partner-api.mjs, partner-connections.mjs); inspect run 52135651167 then read the package unchanged. After the three: read-only production inspect run 52136879230 read CodeSha256 nADdxutM1FGZzo0T6dfPOG0G7N3FDh4oi2IvpCqxXJE=, 237 API files matching main and two differing (claimtitan-sync.mjs and partner-webhook-sender.mjs, neither an overlay member), and /db-readonly-validate answered status ok. SQL 209 is not applied to production: until it is, a key reads the checks it filed, the hook routes answer 503 and company_access answers 503. Not verified by this record: a partner API request on production with these bytes, and SQL 209's pre-state there.",
+  "members": {
+    "partner-api.mjs": {
+      "live_sha256": "37cc3b1f9261f1c0d34f53d3ba6595e265816490f80a752ded27047e0702e168",
+      "accepted_sha256": "37cc3b1f9261f1c0d34f53d3ba6595e265816490f80a752ded27047e0702e168",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-partner-api-company-hooks-manifest-2026-12-23.json"
+    },
+    "partner-connections.mjs": {
+      "live_sha256": "019bdcd7dab8192a277a592a2e8c96d55ddb577382720d5489cddf6c1e345f7f",
+      "accepted_sha256": "019bdcd7dab8192a277a592a2e8c96d55ddb577382720d5489cddf6c1e345f7f",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-partner-company-keys-manifest-2026-12-24.json"
+    },
+    "db-readonly-validate.mjs": {
+      "live_sha256": "85035741a45aaffba5c15cb3551f61c8c8e0a276ea3bdf1943a7c47283515b2f",
+      "accepted_sha256": "85035741a45aaffba5c15cb3551f61c8c8e0a276ea3bdf1943a7c47283515b2f",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-db-validator-sql209-triggers-manifest-2026-12-23.json"
+    }
+  }
+}
