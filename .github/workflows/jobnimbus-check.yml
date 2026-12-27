@@ -1,0 +1,70 @@
+name: JobNimbus check (one practice job)
+
+# Tries JobNimbus's API on one practice job whose name starts with "ChecksOps Test". It does not touch AWS, staging or
+# production. JOBNIMBUS_TEST_API_KEY (a repository secret, deleted once the checks are done) reaches only the last step.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "look reads only; write also adds one note and one tiny picture to the practice job"
+        required: true
+        default: look
+        type: choice
+        options:
+          - look
+          - write
+      job_number:
+        description: "The practice job's number in JobNimbus"
+        required: true
+        type: string
+      approved_commit:
+        description: "Required for write: exact main commit approved"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jobnimbus-check
+  cancel-in-progress: false
+
+jobs:
+  jobnimbus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out exact workflow commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Refuse non-main or unapproved write
+        shell: bash
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_APPROVED_COMMIT: ${{ inputs.approved_commit }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "The JobNimbus check only runs from main"; exit 2; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "Checkout SHA mismatch"; exit 2; }
+          case "$INPUT_MODE" in
+            look) ;;
+            write) test "$INPUT_APPROVED_COMMIT" = "$GITHUB_SHA" || { echo "main moved or approved commit does not match workflow SHA"; exit 2; } ;;
+            *) echo "mode must be look or write"; exit 2 ;;
+          esac
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Look or write
+        shell: bash
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_JOB_NUMBER: ${{ inputs.job_number }}
+          JOBNIMBUS_TEST_API_KEY: ${{ secrets.JOBNIMBUS_TEST_API_KEY }}
+        run: node scripts/jobnimbus-check.mjs "$INPUT_MODE"

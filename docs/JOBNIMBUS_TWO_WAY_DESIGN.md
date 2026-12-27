@@ -1,6 +1,7 @@
 # JobNimbus two-way connection, on a shared CRM layer (design)
 
-Status: **draft for the owner's decisions J1–J8 (§10)**. Nothing here is built, applied or deployed. Each step in §11 is
+Status: **J1–J8 accepted as recommended** (owner 2026-12-27, #2763). Step 2's tester is `scripts/jobnimbus-check.mjs`; nothing
+else here is built, applied or deployed. Each step in §11 is
 its own reviewed PR and its own approval (CLAUDE.md, "How ChecksOps ships").
 
 Owner request (2026-12-27): "I was hoping to Have a two way system that spoke toCRMs thru ChecksOps and vice versa",
@@ -29,8 +30,8 @@ It is not:
 
 ## 2. What JobNimbus gives us
 
-Read 2026-12-27 from public pages. **No call has been made to JobNimbus.** Rows marked *second-hand* come from
-third-party pages and must be confirmed with a real account (§9).
+Read 2026-12-27 from public pages. **No call has been made to JobNimbus**: every row is to be confirmed with a real account
+(§9). "Reference" is JobNimbus's public API reference (documenter.getpostman.com/view/3919598/S11PpG4x).
 
 | Need | What exists | Source |
 |---|---|---|
@@ -38,10 +39,10 @@ third-party pages and must be confirmed with a real account (§9).
 | Refusals | 401 with no header; 403 for a bad, expired or revoked key **and** for a missing permission | developer.jobnimbus.com |
 | Being told of changes | an automation the customer sets up, whose Webhook action posts to one fixed address | support.jobnimbus.com |
 | What that message holds | standard job and contact fields, including the JobNimbus id, status and external id; **no custom fields** | support.jobnimbus.com |
-| Jobs | list, read, create, update | *second-hand* |
-| Notes | "activities", created on a parent record | *second-hand* |
-| Files | list, read, upload through a presigned address | *second-hand* |
-| Payments, invoices | create and list | *second-hand* |
+| Jobs | list with a filter, read one; create and update | reference |
+| Notes | "activities", created on a parent record, read one | reference |
+| Files | list, read, upload through a presigned address (15 minutes) | reference |
+| Payments, invoices | create and list | third-party pages only |
 
 Limits that shape the design:
 
@@ -166,7 +167,10 @@ All of these use one pretend job in the owner's test account, and no customer da
 - **V7.** How a custom claim number field appears when a job is read.
 - **V8.** Rate limits, and whether our key counts toward the plan's limit on integrations.
 
-The owner enters the key in the staging screen. It never goes in chat, a PR or the repository.
+V1 to V4 and V7 are answered by the GitHub workflow **JobNimbus check (one practice job)**
+(`.github/workflows/jobnimbus-check.yml`). It touches only a job whose name starts with "ChecksOps Test" and prints
+answers, not data. Its key is a test key kept as the repository secret `JOBNIMBUS_TEST_API_KEY`, deleted in both places once
+the checks are done. Later the owner enters a key in the staging screen. A key never goes in chat, a PR or a file.
 
 ## 10. Decisions for the owner
 
@@ -184,8 +188,8 @@ The owner enters the key in the staging screen. It never goes in chat, a PR or t
 ## 11. Delivery plan (one PR, one approval each)
 
 1. **This design** (docs only).
-2. **Test account check:** V1–V5, V7 and V8 from a small script the owner's key runs in staging, and V6 read-only. Correct
-   this design with what is found.
+2. **Test account check:** V1–V4 and V7 with the workflow in §9, V8 as far as JobNimbus's answers state it, V5 with a test
+   automation, and V6 read-only. Correct this design with what is found.
 3. **Migration:** `crm_connections` and `crm_claim_links`, with tests; staging, then production.
 4. **IAM** for the secret prefix (create, describe, get, put; no delete); staging, then production.
 5. **API and card:** connect, disconnect, status, link by hand.
