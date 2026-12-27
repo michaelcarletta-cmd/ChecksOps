@@ -108,6 +108,17 @@ test('an alert becomes one item with named fields only; samples have the same sh
   assert.deepEqual(await trigger.performList(z, bundle()), []);
 });
 
+test('a status also comes in plain words, and the code stays for filters', () => {
+  const alert = (status, previous_status) => trigger.perform(null, { cleanedRequest: { id: HOOK, type: 'check.status_changed', payload: { previous_status, check: { ...CHECK, status } } } })[0];
+  const item = alert('endorsements_in_progress', 'needs_review');
+  assert.deepEqual([item.status, item.status_name, item.previous_status, item.previous_status_name], ['endorsements_in_progress', 'Endorsements in progress', 'needs_review', 'Needs review']);
+  for (const [status, name] of [['approved_for_deposit', 'Ready for deposit'], ['released', 'Deposited'], ['deposited', 'Deposited'], ['ocr_complete', 'Check read'],
+    ['a_new_status', 'A new status'], ['constructor', 'Constructor'], ['', null], [null, null], [undefined, null]]) assert.equal(alert(status).status_name, name, String(status));
+  assert.equal(alert('voided').previous_status_name, null);
+  assert.equal(trigger.sample.status_name, alert(trigger.sample.status).status_name);
+  assert.equal(trigger.sample.previous_status_name, alert('x', trigger.sample.previous_status).previous_status_name);
+});
+
 test('the app only reads and turns alerts on and off, and holds no key', () => {
   const dir = new URL('../../integrations/zapier/', import.meta.url);
   const files = readdirSync(dir, { recursive: true }).map(String).filter((file) => file.endsWith('.js') && !file.includes('node_modules'));

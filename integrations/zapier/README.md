@@ -14,6 +14,8 @@ The app refuses any other key, because Zapier would never hear about a check.
 
 ## Good to know
 
+- `status` and `previous_status` are ChecksOps's own codes, for filters. `status_name` and `previous_status_name` say the
+  same in plain words, for emails and messages.
 - ChecksOps sends alerts about once a minute, and tries again when Zapier does not answer. The same alert can
   therefore arrive twice; `id` is the same both times.
 - Zapier does not check the `ChecksOps-Signature` header, because it does not have the signing secret. What protects
