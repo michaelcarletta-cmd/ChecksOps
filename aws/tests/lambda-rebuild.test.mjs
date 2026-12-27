@@ -33,12 +33,25 @@ const SHA = 'a'.repeat(40);
 const NOW = Date.parse('2026-10-21T12:00:00.000Z');
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
+// Production record (2026-12-27): guarded overlay runs (VERIFIED) put the bytes of the partner company access, company keys and
+// SQL 209 validator plans live. companyHooksRecordRowPre reads such an overlay plan row as planned; companyKeysRowPre and
+// validatorSql209RowPre apply it first.
+const COMPANY_HOOKS_APPLIED_REL = 'aws/tests/fixtures/production-partner-company-hooks-applied-manifest-2026-12-27.json';
+const COMPANY_HOOKS_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_HOOKS_APPLIED_REL), 'utf8'));
+const companyHooksRecordRowPre = (row) => {
+  if (row?.manifest !== COMPANY_HOOKS_APPLIED_REL) return row;
+  const [name, entry] = Object.entries(COMPANY_HOOKS_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256);
+  const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(planned.accepted_sha256, entry.accepted_sha256, name);
+  return { ...row, expected_live_sha256: planned.live_sha256, manifest: entry.previous_manifest };
+};
 // Partner keys with company access (2026-12-24, planning only): partner-connections.mjs moves on from the bytes the fifteenth
 // production section put live. companyKeysBefore reads the bytes back; companyKeysRowPre reads its overlay plan row back.
 const COMPANY_KEYS_REL = 'aws/tests/fixtures/production-partner-company-keys-manifest-2026-12-24.json';
 const COMPANY_KEYS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_KEYS_REL), 'utf8'));
 const companyKeysBefore = (name, bytes) => (COMPANY_KEYS.members[name]?.accepted_sha256 === bytes ? COMPANY_KEYS.members[name].live_sha256 : bytes);
-const companyKeysRowPre = (name, row) => {
+const companyKeysRowPre = (name, row0) => {
+  const row = companyHooksRecordRowPre(row0);
   if (row?.manifest !== COMPANY_KEYS_REL) return row;
   const rel = COMPANY_KEYS.members[name].previous_manifest;
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8')).members[name];
@@ -564,7 +577,8 @@ const validatorSql209Before = (name, onMain0) => {
   assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the SQL 209 validator plan's accepted bytes`);
   return entry.live_sha256;
 };
-const validatorSql209RowPre = (row) => {
+const validatorSql209RowPre = (row0) => {
+  const row = companyHooksRecordRowPre(row0);
   if (!row || row.manifest !== VALIDATOR_SQL209_MANIFEST) return row;
   const found = Object.entries(VALIDATOR_SQL209.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256 && e.live_sha256 === row.expected_live_sha256);
   assert.ok(found, 'a SQL 209 validator row names its manifest entry');
