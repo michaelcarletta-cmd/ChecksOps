@@ -57,7 +57,7 @@ Until a site runs these bytes, `/db-readonly-validate` there is expected to answ
 public smoke at the end of a Lambda rebuild fails on that. **Production must run these bytes before SQL 209 is applied
 there.** After the production apply, a later change moves the three to `POST_RESTORE_PUBLIC_TRIGGERS`.
 
-**Status:** applied in staging (wave 99, 2026-12-23, apply run 51227498027); not applied in production. The production pin is pending.
+**Status:** applied in staging (wave 99, 2026-12-23, apply run 51227498027); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `564cba33-d1ce-4b46-997e-6521c40fc0cd`, 2026-12-27) by the owner-approved pin change; not applied in production.
 
 **Staging apply (2026-12-23 02:27 UTC).** Run 51227498027, on the owner's "Yes" to the five-run plan from main `13c669ac`:
 executor inspect run 51225401722 (the live executor `/Ig03Gi7mGxsPZpAk8wn1MUduQdPaIdYhkNYON04J+g=`; main supersedes only
@@ -76,6 +76,21 @@ tables, twelve functions and three triggers absent, and the definer can reach al
 staging pin (`expected_live_definition_sha256`, `execute: true`, wave 99, with the owner's words in
 `aws/tests/helpers/staging-sql-wave1.mjs`). The staging apply is a separate run, after this pin is merged and the executor
 is redeployed carrying it. The production pin stays pending; production has not been read for SQL 209.
+
+**Production inspect (2026-12-27).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql209-partner-company-hooks-production-apply.mjs --inspect`) through SSM
+`564cba33-d1ce-4b46-997e-6521c40fc0cd` (AWS-RunShellScript, 17:34:50Z-17:34:54Z, Success) on `i-0c35557c4e5385406` (under the
+owner's "Yes" to running the read-only check of the live database for SQL 209; the runner read as stopped, was started for
+the command, SSM Online by 17:34:48Z, stopped again at 17:42:03Z and then read as stopped), main `a60a152e` (tarball sha256
+`896d3f0aeb4356d73fee78d9ad1222a539c50e6fa85ee7bfcb093fda24a07dde`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 52145703586): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the three tables, twelve functions and
+three triggers absent; `check_intake_items`, `partner_api_connections`, `partner_api_check_links` and `partner_api_events`
+writable by the definer. Live `52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d`, the derived absent pre-state and
+staging's pre-state. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`,
+`staging_acceptance`, `execute: true`) by the owner-approved pin change. The validator bytes that accept SQL 209's triggers
+went live in production before it (overlay run 52136693555, #2760).
 
 ## Fingerprint
 
