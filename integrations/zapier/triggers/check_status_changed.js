@@ -1,5 +1,5 @@
 const { url } = require('../lib/api');
-const { checkFields, checkOutputFields } = require('../lib/check');
+const { checkFields, checkOutputFields, statusName } = require('../lib/check');
 
 const EVENT_TYPE = 'check.status_changed';
 
@@ -31,13 +31,14 @@ const perform = (z, bundle) => {
   const event = bundle.cleanedRequest || {};
   const check = event.payload?.check;
   if (event.type !== EVENT_TYPE || !event.id || !check?.id) return [];
-  return [{ id: event.id, changed_at: event.created_at, previous_status: event.payload.previous_status ?? null, ...checkFields(check) }];
+  const previous = event.payload.previous_status ?? null;
+  return [{ id: event.id, changed_at: event.created_at, previous_status: previous, previous_status_name: statusName(previous), ...checkFields(check) }];
 };
 
 /** Real checks to set a Zap up with. They have not just changed, so there is no earlier status to show. */
 const performList = async (z) => {
   const { data } = await z.request({ url: url('/partner/v1/checks'), params: { limit: 3 } });
-  return data.checks.map((check) => ({ id: check.id, changed_at: check.updated_at, previous_status: null, ...checkFields(check) }));
+  return data.checks.map((check) => ({ id: check.id, changed_at: check.updated_at, previous_status: null, previous_status_name: null, ...checkFields(check) }));
 };
 
 module.exports = {
@@ -57,9 +58,11 @@ module.exports = {
       id: '6c1d5a0e-1111-4111-8111-111111111111',
       changed_at: '2026-12-09T15:04:05.000Z',
       previous_status: 'uploaded',
+      previous_status_name: 'Uploaded',
       check_id: '0b8f6c1e-1111-4111-8111-111111111111',
-      status: 'approved',
-      stage: 'review',
+      status: 'endorsements_in_progress',
+      status_name: 'Endorsements in progress',
+      stage: 'endorsing',
       read_status: 'completed',
       claim_number: 'CLM-10492',
       carrier_name: 'Example Insurance',
@@ -75,6 +78,7 @@ module.exports = {
       { key: 'id', label: 'Event ID' },
       { key: 'changed_at', label: 'Changed At', type: 'datetime' },
       { key: 'previous_status', label: 'Previous Status' },
+      { key: 'previous_status_name', label: 'Previous Status (Plain Words)' },
       ...checkOutputFields,
     ],
   },
