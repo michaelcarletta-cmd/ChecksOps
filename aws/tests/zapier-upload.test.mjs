@@ -6,7 +6,7 @@ import { API, CATEGORIES, REGISTRATION, Stop, run } from '../../scripts/zapier-u
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const KEY = 'd'.repeat(32);
-const VERSION = '0.1.0';
+const VERSION = '0.0.1';
 
 const zapier = ({ apps = [], versions = [], status = 200, choices } = {}) => {
   const state = { apps: [...apps], versions: [...versions], calls: [], links: [], pushes: 0, lines: [] };

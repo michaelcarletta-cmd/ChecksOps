@@ -24,7 +24,7 @@ const answering = (answers) => {
 const ME = (reads, name = 'Example Adjusting') => ({ statusCode: 200, connection: { id: HOOK, partner: 'zapier', reads }, company: { id: HOOK, name } });
 
 test('the app is a private test version: it talks to staging unless told otherwise, and only ever to ChecksOps', () => {
-  assert.equal(app.version, '0.1.0');
+  assert.equal(app.version, '0.0.1');
   assert.match(app.platformVersion, /^\d+\.\d+\.\d+$/);
   const doc = read('docs/PARTNER_API.md');
   assert.ok(doc.includes(`| Staging | \`${api.STAGING}\` |`) && doc.includes(`| Production | \`${api.PRODUCTION}\` |`));

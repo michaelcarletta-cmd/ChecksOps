@@ -1,6 +1,7 @@
 # ChecksOps for Zapier
 
-The app people see inside Zapier. Version 0.1.0 is a private test version that talks to **staging**.
+The app people see inside Zapier. Version 0.0.1 is a private test version that talks to **staging**.
+Zapier only accepts 0.1.0 once a 0.0.x version exists, so numbering starts there.
 
 It has one trigger, **Check Status Changed**, and a key test. It only reads. It uses the partner API
 (`docs/PARTNER_API.md`): `GET /me`, `GET /checks`, `POST /hooks` and `DELETE /hooks/{id}`.
