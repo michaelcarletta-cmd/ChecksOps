@@ -1,8 +1,8 @@
 {
   "id": "sql209-partner-company-hooks-production-apply",
   "migration": "sql209",
-  "authorization": "Owner approved 2026-12-27 (the owner's words: \"Yes\" to running the read-only check of the live database for SQL 209, and \"Merge it\" to merging #2760 and opening this pin change as a draft; approving the read-only production inspect and the drafting of this pin change, which the owner approves by merging it, not the run-time words for a production apply run): production apply of SQL 209 after the staging apply below (production 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d -> 26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442; three new tables with no grant to anyone but the owner, twelve new functions and three new triggers, nothing existing changed, no row written); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id. No API, Lambda or SPA change is part of this pin; partner-api.mjs, partner-connections.mjs and db-readonly-validate.mjs with SQL 209 support went live before it (2026-12-27, #2760), and the alert sender and the screen are later, separate changes.",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-27; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 209 production pin change by the words recorded before (\"Yes\" to running the read-only check of the live database for SQL 209, and \"Merge it\" to merging #2760 and opening this pin change as a draft), then \"Yes\" to merging it, on the staging apply run 51227498027 (52d5e0a1 -> 26286cba); the change merged as #2761 (main 3474b66a), and the one apply run recorded in applied (workstream prod-sql209-partner-company-hooks-20261227, from main 3474b66a, the merge of #2761) ran on the owner's message \"Yes and what else can we build for Zapier\" (the reply to \"Want me to run the SQL 209 update on the live ChecksOps database now?\"), which was passed to it verbatim as the approval statement; the read-only one-shot inspect before it ran on the owner's \"Yes\" to merging #2761 and running that last read-only check. That approval covered that run only. The record-and-retire change was opened after the apply as step 5 of the guarded path.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -71,5 +71,712 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51227498027",
     "basis": "Guarded staging SQL executor apply of sql209-partner-company-hooks, run 51227498027 (2026-12-23, main 13c669ac, wave 99, staging pin PR #2739 merged to main as 13c669acf782b7b7de529903d526665f1a861bc5; pin commit 59901bf7), with expected_live_definition_sha256 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d, on the executor deployed by run 51225948472 at main 13c669ac (CodeSha256 /Ig03Gi7mGxsPZpAk8wn1MUduQdPaIdYhkNYON04J+g= before, ctPrKcd37VAWQuABiWQDJR6aa8H8hvcjv4DuUUWoVIw= after; executor inspect run 51225401722: only lib/sql-executor-auth.mjs superseded), from the staging pre-state read by read-live run 51220428220 (2026-12-23, main e54d56b3) and again by read-live run 51226742006 (main 13c669ac, apply_preconditions_met true): 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d, already_applied false, precondition_failures [], under the owner's \"Yes\" to the staging runs: result applied, before 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d, after 26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442 == intended (the three tables, twelve functions and three triggers intended). Read-live run 51228249631 (2026-12-23) then reported already_applied true with the twelve functions, three tables and three triggers intended. Staging's catalog pre-state is production's (everything SQL 209 creates absent; 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d in both), so production's catalog transition is the one staging made; the apply writes no row. On staging a Zap on a company key then received an alert for a real status change (owner, 2026-12-27: \"It happened after I changed status on a file in staging\"). The behavior is covered on PostgreSQL 16 by aws/tests/sql209-partner-company-hooks-pg.test.mjs."
+  },
+  "applied": {
+    "date": "2026-12-27",
+    "result": "applied",
+    "source_commit": "3474b66a1c48024bfdbe290ffaa1c0c870537317",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-3474b66a1c48024bfdbe290ffaa1c0c870537317.tar.gz",
+      "sha256": "83f4405c6cc2dbbc61ff3e5e77280d8554810ed86c48bf6601c8cc85c92deac1"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql209-partner-company-hooks-20261227",
+    "one_use_id": "sql209-prod-77718928-1cfc-4430-9dda-c0800d26dcfa",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "Yes and what else can we build for Zapier",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql209; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_partner_api_company_snapshot(uuid, uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_enable_company_scope(uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_has_company_scope(uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_company_get_check(uuid, uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_company_list_checks(uuid, text, integer)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_add_hook(uuid, text, text)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_remove_hook(uuid, uuid)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_on_company_check()",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_on_event()",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_hook_deliveries_claim(integer)",
+            "state": "absent"
+          },
+          {
+            "name": "aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [
+          {
+            "name": "partner_api_company_scopes",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          },
+          {
+            "name": "partner_api_hooks",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          },
+          {
+            "name": "partner_api_hook_deliveries",
+            "state": "absent",
+            "rls": false,
+            "column_count": 0,
+            "policy_count": 0
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "check_intake_items aws_partner_api_company_check_added",
+            "state": "absent"
+          },
+          {
+            "name": "check_intake_items aws_partner_api_company_check_change",
+            "state": "absent"
+          },
+          {
+            "name": "partner_api_events aws_partner_api_event_hooks",
+            "state": "absent"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_partner_api_company_snapshot(uuid, uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_enable_company_scope(uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_has_company_scope(uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_company_get_check(uuid, uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_company_list_checks(uuid, text, integer)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_add_hook(uuid, text, text)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_remove_hook(uuid, uuid)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_on_company_check()",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_on_event()",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_hook_deliveries_claim(integer)",
+            "acl": []
+          },
+          {
+            "name": "aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "partner_api_connections",
+            "ok": true
+          },
+          {
+            "name": "partner_api_check_links",
+            "ok": true
+          },
+          {
+            "name": "partner_api_events",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 3474b66a1c48024bfdbe290ffaa1c0c870537317 (production-sql-one-shot 7a3a465e-86c4-44a0-9e2f-9c4d5c9186b0, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 3474b66a1c48024bfdbe290ffaa1c0c870537317 (production-sql-one-shot 7a3a465e-86c4-44a0-9e2f-9c4d5c9186b0, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at 3474b66a1c48024bfdbe290ffaa1c0c870537317 (production-sql-one-shot 7a3a465e-86c4-44a0-9e2f-9c4d5c9186b0, node --test)"
+      }
+    },
+    "one_shot_run_id": "7a3a465e-86c4-44a0-9e2f-9c4d5c9186b0",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql209_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql209",
+      "workstream": "prod-sql209-partner-company-hooks-20261227",
+      "commit": "3474b66a1c48024bfdbe290ffaa1c0c870537317",
+      "sql_file": "aws/workflows/sql/209_partner_company_hooks.sql",
+      "before_hash": "52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d",
+      "after_hash": "26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442",
+      "release_sql_inspect": {
+        "live_definition_sha256": "26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_partner_api_company_snapshot(uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_enable_company_scope(uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_has_company_scope(uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_company_get_check(uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_company_list_checks(uuid, text, integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_add_hook(uuid, text, text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_remove_hook(uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_on_company_check()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_on_event()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_hook_deliveries_claim(integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [
+          {
+            "name": "partner_api_company_scopes",
+            "state": "intended",
+            "rls": true,
+            "column_count": 4,
+            "policy_count": 0
+          },
+          {
+            "name": "partner_api_hooks",
+            "state": "intended",
+            "rls": true,
+            "column_count": 9,
+            "policy_count": 0
+          },
+          {
+            "name": "partner_api_hook_deliveries",
+            "state": "intended",
+            "rls": true,
+            "column_count": 11,
+            "policy_count": 0
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "check_intake_items aws_partner_api_company_check_added",
+            "state": "intended"
+          },
+          {
+            "name": "check_intake_items aws_partner_api_company_check_change",
+            "state": "intended"
+          },
+          {
+            "name": "partner_api_events aws_partner_api_event_hooks",
+            "state": "intended"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_partner_api_company_snapshot(uuid, uuid)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_enable_company_scope(uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_has_company_scope(uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_company_get_check(uuid, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_company_list_checks(uuid, text, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_add_hook(uuid, text, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_remove_hook(uuid, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_on_company_check()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_on_event()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_hook_deliveries_claim(integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "partner_api_connections",
+            "ok": true
+          },
+          {
+            "name": "partner_api_check_links",
+            "ok": true
+          },
+          {
+            "name": "partner_api_events",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      },
+      "unrelated_catalog_sha256": "6d3c754df182bf72ca89359798f75028796498e9d6974513010ed751ed64d8fa",
+      "unrelated_catalog_counts": {
+        "relations": 974,
+        "columns": 3815,
+        "constraints": 2533,
+        "policies": 493,
+        "functions": 1473,
+        "indexes": 715,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 201,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/51227498027",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": null,
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "26286cbac689c888cc2a3c9cd93fde29be36c2a076f196389ab29bb8af76e442",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_partner_api_company_snapshot(uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_enable_company_scope(uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_has_company_scope(uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_company_get_check(uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_company_list_checks(uuid, text, integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_add_hook(uuid, text, text)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_remove_hook(uuid, uuid)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_on_company_check()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_on_event()",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_hook_deliveries_claim(integer)",
+            "state": "intended"
+          },
+          {
+            "name": "aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [
+          {
+            "name": "partner_api_company_scopes",
+            "state": "intended",
+            "rls": true,
+            "column_count": 4,
+            "policy_count": 0
+          },
+          {
+            "name": "partner_api_hooks",
+            "state": "intended",
+            "rls": true,
+            "column_count": 9,
+            "policy_count": 0
+          },
+          {
+            "name": "partner_api_hook_deliveries",
+            "state": "intended",
+            "rls": true,
+            "column_count": 11,
+            "policy_count": 0
+          }
+        ],
+        "columns": [],
+        "constraints": [],
+        "triggers": [
+          {
+            "name": "check_intake_items aws_partner_api_company_check_added",
+            "state": "intended"
+          },
+          {
+            "name": "check_intake_items aws_partner_api_company_check_change",
+            "state": "intended"
+          },
+          {
+            "name": "partner_api_events aws_partner_api_event_hooks",
+            "state": "intended"
+          }
+        ],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_partner_api_company_snapshot(uuid, uuid)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_company_enqueue(uuid, uuid, text, text, jsonb)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_enable_company_scope(uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_has_company_scope(uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_company_get_check(uuid, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_company_list_checks(uuid, text, integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_add_hook(uuid, text, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_remove_hook(uuid, uuid)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_on_company_check()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_on_event()",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_hook_deliveries_claim(integer)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          },
+          {
+            "name": "aws_partner_api_hook_delivery_finish(uuid, boolean, integer, text)",
+            "acl": [
+              "checksops EXECUTE",
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "check_intake_items",
+            "ok": true
+          },
+          {
+            "name": "partner_api_connections",
+            "ok": true
+          },
+          {
+            "name": "partner_api_check_links",
+            "ok": true
+          },
+          {
+            "name": "partner_api_events",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": null
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 52151313900 (staged main 3474b66a1c48024bfdbe290ffaa1c0c870537317; TARBALL_SHA256 83f4405c6cc2dbbc61ff3e5e77280d8554810ed86c48bf6601c8cc85c92deac1, checked by sha256sum -c on the runner before each command (both commands' stdout show OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "6e695182bb597dc001b8514f230e13213d6539a731d1ad0b1318339e5d2296cc",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "1f8887e0-63bd-4b69-bd05-fcc9b9f2df97",
+    "apply_ssm_command_id": "59fe192c-3335-405e-bfaf-9c0c667e60d6",
+    "manifest_sha256": "fbe12f04233f06745c08dfb5779a768f79643ed2b9956ee9ee166a3413ca4563",
+    "manifest_deleted": null,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator. The apply printed its whole output as compact JSON and the SSM output's 24,000-character limit cut it inside applied.receipt, so the end of the output was not seen: details.applied.post_apply_inspect, not_observed_by_this_run, manifest_deleted (null here) and the closing errors list. The one-shot builds applied.receipt and applied.post_apply_inspect from the same objects as details.apply_result and details.post_apply_inspect (lib/production-sql-one-shot.mjs), which were printed whole earlier in the same output, so those two are copied from there; every other key of details.applied is copied unchanged, and the printed start of applied.receipt equals apply_result. sha256 of the compact JSON of details.applied so assembled, without the keys from source_staged_by on: a619214cd327a893321ac4e89f51c0ac20cae05c19f28fc49b953901783cdc21. source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256 and steps are added from the same output and from SSM and GitHub Actions. Inspect: SSM 1f8887e0-63bd-4b69-bd05-fcc9b9f2df97 (2026-12-27T18:20:49Z to 18:21:03Z, Success, EXIT=0), the read-only one-shot --phase inspect before the apply, on the owner's \"Yes\" to merging #2761 and running that last read-only check (run 2e9ba336-89ed-44a5-8690-45d8d82ba368; steps pin, source, inspect, contracts all ok; live 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d, live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures []). Apply: SSM 59fe192c-3335-405e-bfaf-9c0c667e60d6 (Success, 2026-12-27T18:27:56Z to 18:28:18Z, EXIT=0, one-shot top-level ok true); its own inspect step read live 52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d (live_matches_expected true, precondition_failures []) immediately before it. Both commands ran from transfer run 52151313900 (main 3474b66a, the merge of the pin PR #2761) on the runner, which was started from stopped for each (SSM Online by 18:20:47Z and 18:27:40Z) and stopped after each (stop requested 18:21:12Z and 18:28:33Z, then read as stopped). The approval statement \"Yes and what else can we build for Zapier\" is the owner's whole message of 2026-12-27 for this run, the reply to \"Want me to run the SQL 209 update on the live ChecksOps database now?\", passed verbatim (--approval-scope sql209). The apply created the three tables, twelve functions and three triggers; no existing object changed and the file writes no row. After it: /db-readonly-validate answered status ok (the validator accepts SQL 209's three triggers), and /health and /db-health answered 200 (rebuild inspect run 52152566815). partner-api.mjs and partner-connections.mjs in production already call these functions when they exist; the alert sender in production does not send to alert addresses yet. Production acceptance: not reported by the owner when this was recorded. Not verified by this record: any call of the functions or any row in the tables since the apply."
+  },
+  "production_evidence": {
+    "2026-12-27 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql209-partner-company-hooks-20261227, main 3474b66a (tarball 83f4405c..., transfer run 52151313900, migration source 6e695182... == pin), owner-approved run (approval statement \"Yes and what else can we build for Zapier\"). Inspect SSM 1f8887e0-63bd-4b69-bd05-fcc9b9f2df97 (18:20:49Z to 18:21:03Z). Apply SSM 59fe192c-3335-405e-bfaf-9c0c667e60d6 (Success, 18:27:56Z to 18:28:18Z), run_id 7a3a465e-86c4-44a0-9e2f-9c4d5c9186b0, one_use_id sql209-prod-77718928-1cfc-4430-9dda-c0800d26dcfa: all 11 steps ok, its inspect step read live 52d5e0a1... (live_matches_expected true, precondition_failures []); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 52d5e0a1... -> 26286cba..., result applied; post-apply inspect already_applied true, precondition_failures []. The apply printed its whole output as compact JSON and the SSM output's 24,000-character limit cut it inside applied.receipt; see applied.operator_note. The runner is stopped. Production acceptance was not yet reported by the owner when this was recorded; execute is false so the pin is no longer a standing authorization."
   }
 }

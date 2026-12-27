@@ -57,7 +57,7 @@ Until a site runs these bytes, `/db-readonly-validate` there is expected to answ
 public smoke at the end of a Lambda rebuild fails on that. **Production must run these bytes before SQL 209 is applied
 there.** After the production apply, a later change moves the three to `POST_RESTORE_PUBLIC_TRIGGERS`.
 
-**Status:** applied in staging (wave 99, 2026-12-23, apply run 51227498027); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `564cba33-d1ce-4b46-997e-6521c40fc0cd`, 2026-12-27) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 99, 2026-12-23, apply run 51227498027); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `564cba33-d1ce-4b46-997e-6521c40fc0cd`, 2026-12-27) by the owner-approved pin change; applied to production (2026-12-27); the production pin is retired (`execute: false`).
 
 **Staging apply (2026-12-23 02:27 UTC).** Run 51227498027, on the owner's "Yes" to the five-run plan from main `13c669ac`:
 executor inspect run 51225401722 (the live executor `/Ig03Gi7mGxsPZpAk8wn1MUduQdPaIdYhkNYON04J+g=`; main supersedes only
@@ -91,6 +91,29 @@ writable by the definer. Live `52d5e0a188230fb22ae10d64ea9ef9910054df87601193723
 staging's pre-state. Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`,
 `staging_acceptance`, `execute: true`) by the owner-approved pin change. The validator bytes that accept SQL 209's triggers
 went live in production before it (overlay run 52136693555, #2760).
+
+**Production apply (2026-12-27).** After the pin change (#2761, merged to main as `3474b66a`), transfer run 52151313900
+staged main `3474b66a` (tarball sha256 `83f4405c6cc2dbbc61ff3e5e77280d8554810ed86c48bf6601c8cc85c92deac1`,
+checked by `sha256sum -c` on the runner; `SOURCE_COMMIT` matched). The owner's words for the run:
+"Yes and what else can we build for Zapier", the reply to "Want me to run the SQL 209 update on the live ChecksOps database now?"
+(passed verbatim as the approval statement, `--approval-scope sql209`); the read-only inspect before it ran on the owner's
+"Yes" to merging #2761 and running that last read-only check. Runner `i-0c35557c4e5385406`: started from stopped for each
+command, stopped after each (stop requested 18:21:12Z and 18:28:33Z, then read as stopped).
+
+One-shot `--phase inspect` (SSM `1f8887e0-63bd-4b69-bd05-fcc9b9f2df97`, 18:20:49Z to 18:21:03Z, read-only, EXIT=0): steps
+pin, source, inspect and contracts ok; live `52d5e0a1…` (`live_matches_expected` true, `already_applied` false,
+`apply_preconditions_met` true, `precondition_failures` `[]`).
+
+One-shot `--phase apply` (SSM `59fe192c-3335-405e-bfaf-9c0c667e60d6`, 18:27:56Z to 18:28:18Z, Success, EXIT=0,
+run `7a3a465e-86c4-44a0-9e2f-9c4d5c9186b0`, one_use_id `sql209-prod-77718928-1cfc-4430-9dda-c0800d26dcfa`): all 11 steps ok;
+contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `52d5e0a1…` →
+`26286cba…` (intended), result `applied`; post-apply inspect `already_applied` true, `precondition_failures` `[]`, the
+three tables (RLS on), twelve functions and three triggers intended. The SSM output's 24,000-character limit cut the end
+of the output; the pin's `applied.operator_note` says what was not seen and how the record was assembled.
+
+After it `/db-readonly-validate` answered status ok, and `/health` and `/db-health` 200 (run 52152566815). `execute` is
+false again. The apply wrote no row. Not verified: the owner had not reported a production acceptance when this was
+recorded, and no call of the functions or row in the tables since the apply was read.
 
 ## Fingerprint
 
