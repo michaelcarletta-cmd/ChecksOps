@@ -78,11 +78,11 @@ test('sender: the wallet and bank legs of one recipient are one payment and one 
   assert.equal(ledger.source, 'send');
   assert.equal(ledger.status, 'settled');
   assert.equal(ledger.send_status, 'in_transit');
-  assert.equal(ledger.recipient_type, 'partner');
+  assert.equal(ledger.recipient_type, 'contractor');
   assert.equal(ledger.disbursement_batches.check_intake_items.check_number, '1001');
   assert.ok(ledger.id.startsWith('send:'));
   const [byRecipient] = sendRecipientReportRows(FREEDOM_LEGS);
-  assert.deepEqual([byRecipient.name, byRecipient.type, byRecipient.amount, byRecipient.status, byRecipient.method], ['Condition One Commrecial', 'partner', 8307, 'settled', 'send']);
+  assert.deepEqual([byRecipient.name, byRecipient.type, byRecipient.amount, byRecipient.status, byRecipient.method], ['Condition One Commrecial', 'contractor', 8307, 'settled', 'send']);
 });
 
 // Owner 2026-11-15: Condition One was paid as a contractor (split rows) and as a partner (a send
@@ -93,11 +93,11 @@ test('recipient report: a partner send is named after the partner organization a
   assert.deepEqual(sendRecipientOrganizationIds(FREEDOM_LEGS), ['c1-tenant']);
   const orgNames = new Map([['c1-tenant', 'Condition One Commercial']]);
   const sendRows = sendRecipientReportRows(FREEDOM_LEGS, orgNames);
-  assert.deepEqual(sendRows.map((r) => [r.name, r.type, r.amount]), [['Condition One Commercial', 'partner', 8307]]);
+  assert.deepEqual(sendRows.map((r) => [r.name, r.type, r.amount]), [['Condition One Commercial', 'contractor', 8307]]);
   const rows = recipientTotalsByName([contractorSplitRow, ...sendRows]);
   assert.equal(rows.length, 1);
   assert.deepEqual({ name: rows[0].name, types: rows[0].types, total: rows[0].total, count: rows[0].count, sendCount: rows[0].sendCount }, {
-    name: 'Condition One Commercial', types: ['partner', 'contractor'], total: 8807, count: 2, sendCount: 1,
+    name: 'Condition One Commercial', types: ['contractor'], total: 8807, count: 2, sendCount: 1,
   });
   // The map is keyed by lower-case id; the leg's id is matched case-insensitively.
   const upper = FREEDOM_LEGS.map((l) => ({ ...l, destination_tenant_id: 'C1-TENANT' }));
@@ -135,7 +135,7 @@ test('recipient report: organization names come from tenants_public once for all
 
   const report = read('src/components/ledger/RecipientReport.tsx');
   assert.match(report, /const \{ data: sendOrgNames \} = useSendRecipientOrgNames\(sentLegs\);/);
-  assert.match(report, /sendRecipientReportRows\(sentLegs, sendOrgNames\)/);
+  assert.match(report, /sendRecipientReportRows\(sentLegs, sendOrgNames, partnerType\)/);
   const hook = read('src/hooks/useTransferFinance.ts');
   assert.match(hook, /queryFn: \(\) => fetchOrganizationNames\(supabase, ids\)/);
 });
@@ -284,7 +284,7 @@ test('wiring: Revenue & Profit, Payment History, By Recipient, WalletOps and Fun
   assert.match(totals, /partnerPaymentsCents: toCents\(incomingRevenueTotal\(inputs\.incomingTransfers\)\.total\),/);
   assert.match(totals, /const sends = sendExpenseTotal\(inputs\.sentLegs\);/);
   const ledger = read('src/components/ledger/PaymentLedger.tsx');
-  assert.match(ledger, /\(\) => inRange\(sendLedgerRows\(sentLegs\), \(r\) => r\.created_at, dateFilters\)/);
+  assert.match(ledger, /\(\) => inRange\(sendLedgerRows\(sentLegs, sendOrgNames, partnerType\), \(r\) => r\.created_at, dateFilters\)/);
   assert.match(ledger, /if \(id\.startsWith\("send:"\)\) return;/);
   assert.match(ledger, /Payments received/);
   const report = read('src/components/ledger/RecipientReport.tsx');

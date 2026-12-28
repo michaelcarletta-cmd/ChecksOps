@@ -16,14 +16,15 @@ import {
   ACCOUNT_TYPE_LABELS,
   LEGACY_INFORMATIONAL_THRESHOLD,
   MONTH_LABELS,
-  WALLET_ORG_TYPES,
   aggregateRecipientRows,
   buildPaymentReportingCsv,
+  taxProfileKey,
   type RecipientRow,
 } from "@/lib/taxYtdSummary";
 import { PAYROLL_FINANCE_QUERY_KEY, fetchPayrollRuns, payrollExpenseTotal } from "@/lib/payments/payrollRows";
 import { fetchOrganizationSendLegs, partnerSendTaxPayments, vendorSendTaxPayments } from "@/lib/payments/transferFinanceRows";
 import { TRANSFER_FINANCE_QUERY_KEY } from "@/hooks/useTransferFinance";
+import { usePartnerType } from "@/hooks/usePartnerType";
 import { useVendorPayees } from "@/hooks/useVendorPayees";
 import { PAYMENT_FLAGS } from "@/lib/payments/featureFlags";
 import {
@@ -295,9 +296,11 @@ export function TaxSummary() {
     [organizationSends, vendorPayees],
   );
 
+  const partnerType = usePartnerType();
+
   const recipients: RecipientRow[] = useMemo(
-    () => aggregateRecipientRows({ payments: payments as any[], cashPayments: cashPayments as any[], payrollRuns, vendorPayments, partnerPayments, year }),
-    [payments, cashPayments, payrollRuns, vendorPayments, partnerPayments, year],
+    () => aggregateRecipientRows({ payments: payments as any[], cashPayments: cashPayments as any[], payrollRuns, vendorPayments, partnerPayments, partnerType, year }),
+    [payments, cashPayments, payrollRuns, vendorPayments, partnerPayments, partnerType, year],
   );
 
   const visibleRecipients = useMemo(() => {
@@ -342,7 +345,7 @@ export function TaxSummary() {
   };
 
   const tinStatusLabel = (r: RecipientRow) =>
-    taxProfileTinStatusLabel(profileByKey[r.id], profilesQueryState);
+    taxProfileTinStatusLabel(profileByKey[taxProfileKey(r, profileByKey)], profilesQueryState);
 
   return (
     <div className="space-y-4">
@@ -580,7 +583,7 @@ export function TaxSummary() {
                         <p className="text-[10px] text-muted-foreground">
                           {r.custname}
                           {r.chk_acct ? ` · ••••${r.chk_acct.slice(-4)}` : ""}
-                          {WALLET_ORG_TYPES.includes(r.account_type) ? " · no bank account on file" : ""}
+                          {r.wallet_org ? " · no bank account on file" : ""}
                         </p>
                       </td>
                       <td className="p-2 hidden lg:table-cell">
@@ -617,7 +620,7 @@ export function TaxSummary() {
                               title={canEditTaxProfile ? undefined : TAX_PROFILES_UNAVAILABLE_HEADING}
                               onClick={() => {
                                 if (!canEditTaxProfile) return;
-                                openEdit(r.id, !WALLET_ORG_TYPES.includes(r.account_type) && r.custname && r.custname !== "External check" && r.custname !== "Cash job payee" ? r.custname : r.nickname);
+                                openEdit(taxProfileKey(r, profileByKey), !r.wallet_org && r.custname && r.custname !== "External check" && r.custname !== "Cash job payee" ? r.custname : r.nickname);
                               }}
                             >
                               <Pencil className="h-3 w-3 mr-1" />Tax info

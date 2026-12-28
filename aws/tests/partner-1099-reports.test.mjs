@@ -1,6 +1,6 @@
 // Tax & 1099 includes partner payments (owner, 2026-12-06: "Tax / 1099 I want partner payments to
 // appear on it"). Check-bound sends to a partner organization are grouped by partner (name from
-// tenants_public), summed per year, and listed with a "Partner (ChecksOps)" type, like vendors: no bank
+// tenants_public), summed per year, and listed under their company's Type (owner 2026-12-28), like vendors: no bank
 // account and no TIN unless the payer enters one. A send counted as a vendor's is never counted twice.
 // The receiving partner's side is unchanged (income, not 1099). The CSV still carries no tax identifier.
 import assert from 'node:assert/strict';
@@ -10,8 +10,6 @@ import {
   ACCOUNT_TYPE_LABELS,
   LEGACY_INFORMATIONAL_1099_TYPES,
   PARTNER_ORG_DETAIL,
-  PARTNER_ORG_TYPE,
-  WALLET_ORG_TYPES,
   aggregateRecipientRows,
   buildPaymentReportingCsv,
   csvContainsTin,
@@ -74,7 +72,8 @@ test('aggregate: one row per partner, per year, with the $600 flag, next to vend
   assert.equal(p.id, 'partner:p1');
   assert.equal(p.nickname, 'Freedom Roofing');
   assert.equal(p.custname, PARTNER_ORG_DETAIL);
-  assert.equal(p.account_type, PARTNER_ORG_TYPE);
+  assert.equal(p.account_type, 'contractor');
+  assert.equal(p.wallet_org, true);
   assert.equal(p.total, 650);
   assert.equal(p.payment_count, 2);
   assert.equal(p.monthly[3], 250);
@@ -86,14 +85,13 @@ test('aggregate: one row per partner, per year, with the $600 flag, next to vend
   assert.equal(rows.length, 2);
 });
 
-test('labels and CSV: "Partner (ChecksOps)", no bank account shown as missing, no TIN column', () => {
-  assert.equal(ACCOUNT_TYPE_LABELS[PARTNER_ORG_TYPE], 'Partner (ChecksOps)');
-  assert.ok(LEGACY_INFORMATIONAL_1099_TYPES.includes(PARTNER_ORG_TYPE));
-  assert.ok(WALLET_ORG_TYPES.includes(PARTNER_ORG_TYPE));
+test('labels and CSV: the Type of the company, no bank account shown as missing, no TIN column', () => {
+  assert.equal(ACCOUNT_TYPE_LABELS.partner_org, undefined);
+  assert.ok(LEGACY_INFORMATIONAL_1099_TYPES.includes('contractor'));
   const rows = aggregateRecipientRows({ partnerPayments: [{ partner_tenant_id: 'P1', partner_name: 'Freedom Roofing', at: '2026-01-05T12:00:00Z', amount: 650 }], year: 2026 });
   const csv = buildPaymentReportingCsv({ year: 2026, recipients: rows, monthlyTotals: rows[0].monthly, totalPaid: 650 });
   const line = csv.split('\n')[1];
-  assert.match(line, /^"Freedom Roofing","Partner · ChecksOps Wallet","Partner \(ChecksOps\)","Missing: no bank account \(ChecksOps Wallet\)",/);
+  assert.match(line, /^"Freedom Roofing","ChecksOps Wallet","Contractor","Missing: no bank account \(ChecksOps Wallet\)",/);
   assert.match(line, /"650\.00","1","YES"$/);
   assert.equal(csvContainsTin(csv), false);
 });
@@ -101,5 +99,5 @@ test('labels and CSV: "Partner (ChecksOps)", no bank account shown as missing, n
 test('Tax & 1099 screen passes partner payments, read for every tenant, into the rows', () => {
   assert.match(taxSummary, /partnerSendTaxPayments\(organizationSends\?\.legs, \{/);
   assert.match(taxSummary, /enabled: !!tenant\?\.id,/);
-  assert.match(taxSummary, /payrollRuns, vendorPayments, partnerPayments, year \}\)/);
+  assert.match(taxSummary, /payrollRuns, vendorPayments, partnerPayments, partnerType, year \}\)/);
 });

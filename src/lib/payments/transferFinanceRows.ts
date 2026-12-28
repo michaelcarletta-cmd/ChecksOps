@@ -35,6 +35,7 @@
 
 import { extractInsuredName } from "../../features/check-command/status.ts";
 import type { RevenueExpenseRow } from "./revenueExpenseRows.ts";
+import { defaultPartnerType, type PartnerTypeLookup } from "./recipientType.ts";
 
 export const SEND_LEG_ROLES = ["send_wallet", "send_bank"] as const;
 /** Statuses Moov accepted: the money left the sender (moov-send.mjs ACCEPTED). */
@@ -216,7 +217,17 @@ export interface SendLedgerRow {
   disbursement_batches: { check_intake_items: Record<string, unknown> | null } | null;
 }
 
-export function sendLedgerRows(legs: SendLeg[] | null | undefined): SendLedgerRow[] {
+/** The Type a paid send is listed under: a partner's is its company's (recipientType.ts). */
+const sendType = (p: SentPayment, partnerType: PartnerTypeLookup, orgNames?: Map<string, string> | null): string =>
+  p.recipientKind === "partner"
+    ? partnerType(organizationName(p, orgNames), p.recipientName)
+    : p.recipientKind === "vendor" ? "vendor" : "other";
+
+export function sendLedgerRows(
+  legs: SendLeg[] | null | undefined,
+  orgNames?: Map<string, string> | null,
+  partnerType: PartnerTypeLookup = defaultPartnerType,
+): SendLedgerRow[] {
   return sentPayments(legs)
     .filter((p) => !!p.at)
     .map((p) => ({
@@ -230,7 +241,7 @@ export function sendLedgerRows(legs: SendLeg[] | null | undefined): SendLedgerRo
       return_code: null,
       method: "send" as const,
       recipient_name: p.recipientName,
-      recipient_type: p.recipientKind === "partner" || p.recipientKind === "vendor" ? p.recipientKind : "other",
+      recipient_type: sendType(p, partnerType, orgNames),
       external_check_number: null,
       stakeholder_accounts: null,
       disbursement_batches: p.checkId ? { check_intake_items: { id: p.checkId, ...(p.check ?? {}) } } : null,
@@ -252,14 +263,18 @@ const organizationName = (p: SentPayment, orgNames: Map<string, string> | null |
  * send time (owner 2026-11-15: "Condition One Commrecial" split Condition One into two rows); it is
  * kept when no organization name is known.
  */
-export function sendRecipientReportRows(legs: SendLeg[] | null | undefined, orgNames?: Map<string, string> | null) {
+export function sendRecipientReportRows(
+  legs: SendLeg[] | null | undefined,
+  orgNames?: Map<string, string> | null,
+  partnerType: PartnerTypeLookup = defaultPartnerType,
+) {
   return sentPayments(legs)
     .filter((p) => !!p.at)
     .map((p) => ({
       id: `send:${p.key}`,
       date: p.at as string,
       name: organizationName(p, orgNames) ?? p.recipientName,
-      type: p.recipientKind === "partner" || p.recipientKind === "vendor" ? p.recipientKind : "other",
+      type: sendType(p, partnerType, orgNames),
       acct4: p.recipientKind === "partner" ? "Partner ChecksOps Wallet" : p.recipientKind === "vendor" ? "Vendor ChecksOps Wallet" : "—",
       amount: p.amountCents / 100,
       status: "settled" as const,

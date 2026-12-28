@@ -26,7 +26,8 @@ import {
   payrollLedgerRows,
 } from "@/lib/payments/payrollRows";
 import { INCOMING_SOURCE_LABEL, SEND_SOURCE_LABEL, incomingLedgerRows, sendLedgerRows } from "@/lib/payments/transferFinanceRows";
-import { inRange, useIncomingTransfers, useSentPaymentLegs } from "@/hooks/useTransferFinance";
+import { inRange, useIncomingTransfers, useSendRecipientOrgNames, useSentPaymentLegs } from "@/hooks/useTransferFinance";
+import { usePartnerType } from "@/hooks/usePartnerType";
 import { saveFileOrToast } from "@/lib/saveFileOrToast";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -63,6 +64,9 @@ const TYPE_COLORS: Record<string, string> = {
   insured: "text-cyan-600 border-cyan-500/30 bg-cyan-500/10",
   other: "text-muted-foreground border-border bg-muted/30",
 };
+
+/** Partner payments show their company's Type, so "Partner" is not a filter (owner 2026-12-28). */
+const FILTER_TYPES = Object.entries(ACCOUNT_TYPE_LABELS).filter(([v]) => v !== "partner");
 
 const EDITABLE_TYPES = ["subcontractor", "contractor", "sales_rep", "appraisal", "supplier", "adjuster", "vendor", "insured", "other"];
 
@@ -154,6 +158,8 @@ export function PaymentLedger() {
   // Payments sent from the Funds tab write payment_transfers legs, not splits: an expense too
   // (owner 2026-11-06). Payments partners sent into this wallet are listed under Payments received.
   const { data: sentLegs } = useSentPaymentLegs();
+  const { data: sendOrgNames } = useSendRecipientOrgNames(sentLegs);
+  const partnerType = usePartnerType();
   const { data: incomingTransfers } = useIncomingTransfers();
   const received = useMemo(
     () => inRange(incomingLedgerRows(incomingTransfers), (r) => r.at, dateFilters),
@@ -162,8 +168,8 @@ export function PaymentLedger() {
 
   // A ChecksOps send is a payment_transfers leg, not a split; its check comes with the legs.
   const sendRows = useMemo(
-    () => inRange(sendLedgerRows(sentLegs), (r) => r.created_at, dateFilters),
-    [sentLegs, dateFilters],
+    () => inRange(sendLedgerRows(sentLegs, sendOrgNames, partnerType), (r) => r.created_at, dateFilters),
+    [sentLegs, sendOrgNames, partnerType, dateFilters],
   );
 
   // Customer (insured) name of each payment's source check, same rule as the Deposited Checks report.
@@ -235,8 +241,8 @@ export function PaymentLedger() {
       const check = p.disbursement_batches?.check_intake_items;
       return [
         format(new Date(p.created_at), "MM/dd/yyyy"),
-        acct?.nickname ?? acct?.custname ?? "—",
-        ACCOUNT_TYPE_LABELS[acct?.account_type] ?? "—",
+        acct?.nickname ?? acct?.custname ?? p.recipient_name ?? "—",
+        ACCOUNT_TYPE_LABELS[acct?.account_type ?? p.recipient_type] ?? "—",
         acct?.chk_acct ? `••••${acct.chk_acct.slice(-4)}` : "—",
         p.source === "payroll" ? PAYROLL_SOURCE_LABEL : (check?.check_number ?? "—"),
         p.source === "payroll" ? "—" : (p._customerName ?? "—"),
@@ -293,7 +299,7 @@ export function PaymentLedger() {
               <SelectTrigger className="h-9 rounded-lg bg-background text-sm w-36"><SelectValue placeholder="All types" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all" className="text-xs">All types</SelectItem>
-                {Object.entries(ACCOUNT_TYPE_LABELS).map(([v, l]) => (
+                {FILTER_TYPES.map(([v, l]) => (
                   <SelectItem key={v} value={v} className="text-xs">{l}</SelectItem>
                 ))}
               </SelectContent>
