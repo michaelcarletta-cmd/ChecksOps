@@ -80,14 +80,14 @@ test('Payment History labels send rows with the rule it uses for recorded extern
   // The sent check is read with its case, so the case's insured name can be looked up.
   assert.match(hook, /SEND_CHECK_COLUMNS = `id, check_number, carrier_name, case_id, \$\{CHECK_CLIENT_COLUMNS\}`/);
   // Splits and sends go through one labeling pass, and both feed the case lookup.
-  assert.match(ledger, /const sendRows = useMemo\(\s*\(\) => inRange\(sendLedgerRows\(sentLegs\), \(r\) => r\.created_at, dateFilters\)/);
+  assert.match(ledger, /const sendRows = useMemo\(\s*\(\) => inRange\(sendLedgerRows\(sentLegs, sendOrgNames, partnerType\), \(r\) => r\.created_at, dateFilters\)/);
   assert.match(ledger, /depositCaseIds\(\[\.\.\.splitPayments, \.\.\.sendRows\]\.map\(\(p\) => p\.disbursement_batches\?\.check_intake_items\)\)/);
   assert.match(
     ledger,
     /\.\.\.\[\.\.\.splitPayments, \.\.\.sendRows\]\.map\(\(p\) => \{[\s\S]*?depositCustomerName\(check, caseInsuredNames\)[\s\S]*?depositPartyLabel\(\{ customerName, carrierName: check\.carrier_name, formatCarrier: displayCase \}\)/,
   );
   // Sends are listed once: not appended again outside the labeling pass.
-  assert.equal(ledger.match(/sendLedgerRows\(sentLegs\)/g).length, 1);
+  assert.equal(ledger.match(/sendLedgerRows\(sentLegs/g).length, 1);
   // The cell and the export read the label, whatever the row's source.
   assert.match(ledger, /p\._party\?\.primary \?\?/);
   assert.match(ledger, /p\.source === "payroll" \? "—" : \(p\._customerName \?\? "—"\)/);

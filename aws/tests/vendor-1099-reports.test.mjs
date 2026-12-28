@@ -133,11 +133,11 @@ test('Tax & 1099 screen: reads vendor sends for the year, behind the flag, and s
   assert.match(taxSummary, /\(\) => PAYMENT_FLAGS\.SHOW_VENDOR_PAYMENTS\n\s+\? vendorSendTaxPayments\(/);
   assert.match(taxSummary, /queryFn: \(\) => fetchOrganizationSendLegs\(supabase, tenant!\.id, \{/);
   assert.match(taxSummary, /vendorTenantIds: vendorPayees\.map\(\(v\) => v\.vendor_tenant_id\),/);
-  assert.match(taxSummary, /aggregateRecipientRows\(\{ payments: payments as any\[\], cashPayments: cashPayments as any\[\], payrollRuns, vendorPayments, partnerPayments, year \}\)/);
-  assert.match(taxSummary, /\{WALLET_ORG_TYPES\.includes\(r\.account_type\) \? " · no bank account on file" : ""\}/);
+  assert.match(taxSummary, /aggregateRecipientRows\(\{ payments: payments as any\[\], cashPayments: cashPayments as any\[\], payrollRuns, vendorPayments, partnerPayments, partnerType, year \}\)/);
+  assert.match(taxSummary, /\{r\.wallet_org \? " · no bank account on file" : ""\}/);
   // The TIN status of a vendor row is this tenant's own tax profile for vendor:<id> ("No TIN on file").
-  assert.match(taxSummary, /taxProfileTinStatusLabel\(profileByKey\[r\.id\], profilesQueryState\)/);
-  assert.match(taxSummary, /openEdit\(r\.id, !WALLET_ORG_TYPES\.includes\(r\.account_type\) && /);
+  assert.match(taxSummary, /taxProfileTinStatusLabel\(profileByKey\[taxProfileKey\(r, profileByKey\)\], profilesQueryState\)/);
+  assert.match(taxSummary, /openEdit\(taxProfileKey\(r, profileByKey\), !r\.wallet_org && /);
 
   // The reader: this tenant's accepted send legs in the year, legs to an organization only, and names.
   const calls = [];

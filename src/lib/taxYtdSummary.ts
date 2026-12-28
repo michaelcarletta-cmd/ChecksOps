@@ -1,5 +1,7 @@
 import { parseIssueDate } from "./issueDate.ts";
 import { payrollTaxPayments, payrollVendorTaxPayments, type PayrollRun } from "./payments/payrollRows.ts";
+import { recipientNameKey } from "./payments/activeStakeholders.ts";
+import { NON_COMPANY_TYPES, defaultPartnerType, type PartnerTypeLookup } from "./payments/recipientType.ts";
 import type { PartnerTaxPayment, VendorTaxPayment } from "./payments/transferFinanceRows.ts";
 /**
  * Non-sensitive year-to-date payment reporting helpers.
@@ -25,7 +27,6 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   appraisal: "Appraisal",
   adjuster: "Adjuster",
   vendor_org: "Vendor (ChecksOps)",
-  partner_org: "Partner (ChecksOps)",
   other: "Other",
 };
 
@@ -45,20 +46,18 @@ export const vendorRecipientRowKey = (vendorTenantId: string) => `vendor:${Strin
  * A partner organization paid to its ChecksOps wallet (owner, 2026-12-06: "Tax / 1099 I want partner
  * payments to appear on it"): one row per partner, keyed partner:<partner_tenant_id>, from check-bound
  * partner sends. Like a vendor it has no bank account (no last 4) and no TIN unless this organization
- * enters one under "Tax info".
+ * enters one under "Tax info". Its type is its company's (recipientType.ts), and the company's payments
+ * made outside ChecksOps are in the same row, so its total is one number (owner 2026-12-28).
  */
-export const PARTNER_ORG_TYPE = "partner_org";
-export const PARTNER_ORG_DETAIL = "Partner · ChecksOps Wallet";
+export const PARTNER_ORG_DETAIL = "ChecksOps Wallet";
+export const PARTNER_AND_OUTSIDE_DETAIL = "ChecksOps Wallet and outside payments";
 export const partnerRecipientRowKey = (partnerTenantId: string) => `partner:${String(partnerTenantId).toLowerCase()}`;
-/** Row types paid to a ChecksOps wallet: no bank account, so no last 4. */
-export const WALLET_ORG_TYPES: readonly string[] = [VENDOR_ORG_TYPE, PARTNER_ORG_TYPE];
 
 /** Legacy informational categories only — not a filing determination. */
 export const LEGACY_INFORMATIONAL_1099_TYPES = [
   "subcontractor",
   "vendor",
   "vendor_org",
-  "partner_org",
   "contractor",
   "supplier",
   "sales_rep",
@@ -78,7 +77,22 @@ export type RecipientRow = {
   requires_1099: boolean;
   needs_1099: boolean;
   monthly: number[];
+  /** Paid to a ChecksOps wallet with no bank account on file: no last 4, and custname is a description. */
+  wallet_org: boolean;
+  /** Every key tax info for this recipient may be saved under: its own, then those of rows merged into it. */
+  profile_keys: string[];
 };
+
+/**
+ * The key a row's tax info is read from and saved to: the first of its keys with a TIN on file, else
+ * the first with a profile, else the row's own. Info saved before two rows were merged stays attached.
+ */
+export function taxProfileKey(
+  row: Pick<RecipientRow, "id" | "profile_keys">,
+  profiles: Record<string, { tin_on_file?: boolean | null } | undefined>,
+): string {
+  return row.profile_keys.find((k) => profiles[k]?.tin_on_file) ?? row.profile_keys.find((k) => profiles[k]) ?? row.id;
+}
 
 type SplitPayment = {
   settled_at?: string | null;
@@ -108,6 +122,7 @@ export function aggregateRecipientRows({
   payrollRuns = [],
   vendorPayments = [],
   partnerPayments = [],
+  partnerType = defaultPartnerType,
   year,
   threshold = LEGACY_INFORMATIONAL_THRESHOLD,
 }: {
@@ -122,6 +137,8 @@ export function aggregateRecipientRows({
   vendorPayments?: VendorTaxPayment[];
   /** Check-bound sends to partner organizations (partnerSendTaxPayments), keyed partner:<partner_tenant_id>. */
   partnerPayments?: PartnerTaxPayment[];
+  /** The type of a partner's company (usePartnerType). */
+  partnerType?: PartnerTypeLookup;
   year: number;
   threshold?: number;
 }): RecipientRow[] {
@@ -141,6 +158,8 @@ export function aggregateRecipientRows({
         requires_1099: LEGACY_INFORMATIONAL_1099_TYPES.includes(accountType),
         needs_1099: false,
         monthly: Array(12).fill(0),
+        wallet_org: base.wallet_org ?? false,
+        profile_keys: [key],
       };
     }
     map[key].total += amount;
@@ -208,6 +227,7 @@ export function aggregateRecipientRows({
       nickname: p.vendor_name ?? "Vendor",
       custname: VENDOR_ORG_DETAIL,
       account_type: VENDOR_ORG_TYPE,
+      wallet_org: true,
       chk_acct: "",
     }, Number(p.amount ?? 0), d.getMonth());
     // A later payment that knows the name fills in a row started without one.
@@ -223,17 +243,55 @@ export function aggregateRecipientRows({
     upsert(key, {
       nickname: p.partner_name ?? "Partner",
       custname: PARTNER_ORG_DETAIL,
-      account_type: PARTNER_ORG_TYPE,
+      wallet_org: true,
       chk_acct: "",
     }, Number(p.amount ?? 0), d.getMonth());
     if (map[key].nickname === "Partner" && p.partner_name) map[key].nickname = p.partner_name;
   }
+  mergePartnerRows(map, partnerType);
 
   for (const r of Object.values(map)) {
     r.needs_1099 = r.requires_1099 && r.total >= threshold;
   }
 
   return Object.values(map).sort((a, b) => b.total - a.total);
+}
+
+/**
+ * Gives each partner row its company's type and adds the company's outside payments (recorded splits,
+ * payroll and cash job payments under the same recipientNameKey) to it. Vendor rows, homeowners and the
+ * tenant's own accounts are never merged. When two partners share a name there is no telling whose the
+ * outside payments are, so those stay in their own rows.
+ */
+function mergePartnerRows(map: Record<string, RecipientRow>, partnerType: PartnerTypeLookup) {
+  const partners = Object.values(map).filter((r) => r.id.startsWith("partner:"));
+  const partnersByName = new Map<string, number>();
+  const nameKey = (r: RecipientRow) => recipientNameKey(r.nickname === "—" ? r.custname : r.nickname);
+  for (const p of partners) partnersByName.set(nameKey(p), (partnersByName.get(nameKey(p)) ?? 0) + 1);
+
+  for (const p of partners) {
+    p.account_type = partnerType(p.nickname);
+    p.requires_1099 = LEGACY_INFORMATIONAL_1099_TYPES.includes(p.account_type);
+    const key = nameKey(p);
+    // "Partner" is the placeholder for an unknown name, not a company to match.
+    if (!key || p.nickname === "Partner" || partnersByName.get(key) !== 1) continue;
+    for (const r of Object.values(map)) {
+      if (!/^(acct|ext|cash):/.test(r.id) || NON_COMPANY_TYPES.has(r.account_type) || nameKey(r) !== key) continue;
+      p.total += r.total;
+      p.payment_count += r.payment_count;
+      p.monthly = p.monthly.map((v, i) => v + r.monthly[i]);
+      p.profile_keys.push(r.id);
+      if (r.chk_acct && !p.chk_acct) {
+        // A bank account is on file: show it and its holder, as the account's own row did.
+        p.chk_acct = r.chk_acct;
+        p.custname = r.custname;
+        p.wallet_org = false;
+      } else if (p.wallet_org) {
+        p.custname = PARTNER_AND_OUTSIDE_DETAIL;
+      }
+      delete map[r.id];
+    }
+  }
 }
 
 export function maskAccountLast4(chkAcct: string | null | undefined): string {
@@ -266,7 +324,7 @@ export function buildPaymentReportingCsv({
     r.nickname,
     r.custname,
     ACCOUNT_TYPE_LABELS[r.account_type] ?? r.account_type,
-    WALLET_ORG_TYPES.includes(r.account_type) ? VENDOR_ACCOUNT_MISSING : maskAccountLast4(r.chk_acct),
+    r.wallet_org ? VENDOR_ACCOUNT_MISSING : maskAccountLast4(r.chk_acct),
     ...r.monthly.map((v) => v.toFixed(2)),
     r.total.toFixed(2),
     r.payment_count,

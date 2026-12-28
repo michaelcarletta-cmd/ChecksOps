@@ -140,7 +140,8 @@ test('Condition One: a partner send plus contractor splits land under one recipi
   const report = recipientTotalsByName(rows.filter((r) => r.status === 'settled'));
   const c1Row = report.find((r) => r.name.startsWith('Condition One'));
   assert.equal(report.filter((r) => r.name.startsWith('Condition One')).length, 1);
-  assert.deepEqual(c1Row.types, ['partner', 'contractor']);
+  // One Type per company (owner 2026-12-28).
+  assert.deepEqual(c1Row.types, ['contractor']);
   assert.equal(c1Row.total, 8307 + 500 + 250.1);
 
   const all = [...sentTransactions(rows, FREEDOM_LEGS), ...receivedTransactions([incoming('a')])];

@@ -22,6 +22,8 @@ import {
 } from "@/lib/payments/payrollRows";
 import { SEND_SOURCE_LABEL, incomingBySender, sendRecipientReportRows } from "@/lib/payments/transferFinanceRows";
 import { inRange, useIncomingTransfers, useSendRecipientOrgNames, useSentPaymentLegs } from "@/hooks/useTransferFinance";
+import { usePartnerType } from "@/hooks/usePartnerType";
+import { DEFAULT_PARTNER_TYPE } from "@/lib/payments/recipientType";
 import {
   RECIPIENT_REPORT_SPLIT_SELECT,
   checkClaimNumber,
@@ -49,6 +51,9 @@ const TYPE_LABELS: Record<string, string> = {
   partner: "Partners",
   other: "Other",
 };
+
+/** Partner payments show their company's Type, so "Partners" is not a choice (owner 2026-12-28). */
+const TYPE_OPTIONS = Object.entries(TYPE_LABELS).filter(([v]) => v !== "partner");
 
 const CATEGORY_TILES: { key: string; label: string }[] = [
   { key: "subcontractor", label: "Subs" },
@@ -98,7 +103,7 @@ export function RecipientReport() {
   const openEdit = (name: string, type: string, variants: Array<{ name: string; type: string; count: number }>) => {
     setEditTarget({ name, type, count: variants.reduce((n, v) => n + v.count, 0), variants });
     setEditName(name);
-    setEditType(type);
+    setEditType(type === "partner" ? DEFAULT_PARTNER_TYPE : type);
   };
 
   const saveEdit = async () => {
@@ -180,6 +185,7 @@ export function RecipientReport() {
   // A partner or vendor send is named after the organization's ChecksOps name, not the Moov account
   // name recorded at send time, so it groups with that company's other payments (owner 2026-11-15).
   const { data: sendOrgNames } = useSendRecipientOrgNames(sentLegs);
+  const partnerType = usePartnerType();
   const { data: incomingTransfers } = useIncomingTransfers();
   const receivedFrom = useMemo(
     () => incomingBySender(incomingTransfers, (p) => inRange([p], (x) => x.at, dateFilters).length > 0),
@@ -208,9 +214,9 @@ export function RecipientReport() {
         claimNumber: checkClaimNumber(r.disbursement_batches?.check_intake_items),
       };
     });
-    const sendRows = inRange(sendRecipientReportRows(sentLegs, sendOrgNames), (r) => r.date, dateFilters);
+    const sendRows = inRange(sendRecipientReportRows(sentLegs, sendOrgNames, partnerType), (r) => r.date, dateFilters);
     return [...splitRows, ...payrollRecipientReportRows(payrollRuns), ...sendRows];
-  }, [rows, payrollRuns, sentLegs, sendOrgNames, dateFilters]);
+  }, [rows, payrollRuns, sentLegs, sendOrgNames, partnerType, dateFilters]);
 
   const filtered = useMemo(() => normalized.filter((r) => {
     const matchSearch = !search || r.name.toLowerCase().includes(search.toLowerCase());
@@ -352,7 +358,7 @@ export function RecipientReport() {
               <SelectTrigger className="h-8 text-sm w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all" className="text-xs">All types</SelectItem>
-                {Object.entries(TYPE_LABELS).map(([v, l]) => (
+                {TYPE_OPTIONS.map(([v, l]) => (
                   <SelectItem key={v} value={v} className="text-xs">{l}</SelectItem>
                 ))}
               </SelectContent>
@@ -583,7 +589,7 @@ export function RecipientReport() {
                 <Select value={editType} onValueChange={setEditType}>
                   <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {Object.entries(TYPE_LABELS).map(([v, l]) => (
+                    {TYPE_OPTIONS.map(([v, l]) => (
                       <SelectItem key={v} value={v} className="text-xs">{l}</SelectItem>
                     ))}
                   </SelectContent>
