@@ -2578,6 +2578,13 @@
       "reason": "This PR changes one string in authorization.mjs: the `networking` text returned by GET /authorization/jwks-check, which still said PrivateLink after the Cognito interface endpoint was removed on 2026-11-17 (aws/rls/COGNITO_IDP_VPCE.md). Open draft PR #430 (E12 — Core AWS production stabilization, opened 2026-09-22, not updated since) adds five lines to the same file, all in the authorization probe (an import, bodyOrgId, an event parameter and a bindActiveTenantSlug call); none is in handleJwksCheck, so the two changes do not touch the same lines. The first attempt (#1986) was refused by this check and the owner chose to drop the code change; then, told the file stays blocked until #429 and #430 are merged, closed or given an exception, the owner said \"Work on JWKS route\" (2026-11-17). The owner reviews this exception with the PR that adds it. It is limited to this single file. It does not merge, edit, close or deploy PR #430; that PR merges main before it can land.",
       "expires": "2026-12-31",
       "review_condition": "other-PR-rebase-or-close"
+    },
+    {
+      "other_pr": 2755,
+      "path": "ops/release-locks/locked-components.json",
+      "reason": "PR #2768 records the live production-spa lock (index-7njxp75q, guarded production upload run 52344202031) and re-derives the production-release tree_hash; open draft PR #2755 (payment provider name tags) edits the git_sha and tree_hash of three other components in the same file, and git merge-tree of the two heads (77bb5f56 and 00f75257) is clean. Owner approved 2026-12-28: \"Approve the exception\", asked about an overlap exception for PR #2755 on locked-components.json. This exception is limited to that single file; whichever merges second merges main and recomputes its tree hashes. It does not merge, edit or deploy PR #2755.",
+      "expires": "2027-01-15",
+      "review_condition": "other-PR-rebase-or-close"
     }
   ]
 }
