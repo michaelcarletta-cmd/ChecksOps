@@ -8,8 +8,6 @@ const CHECKOPS_HOSTS = new Set([
   "www.checkops.app",
   "checksops.app",
   "www.checksops.app",
-  "checkops.lovable.app",
-  "checksops.lovable.app",
 ]);
 
 export function isChecksOpsPlatformHostname(hostname: string): boolean {

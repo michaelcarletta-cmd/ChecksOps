@@ -153,3 +153,11 @@ from the plan.
   bundle holds no `supabase.co` URL, read 2026-11-06). The `supabase/` directory stays as the history
   the restored schema came from and is still read by the tax-profile migration guard. Removing either is
   a refactor, not part of retiring the vendor.
+- **Step 5 item 1, 2026-12-28 (repository change, nothing deployed):** removed `.env.production`,
+  `.env.example`, `src/integrations/lovable/`, the packages
+  `@lovable.dev/cloud-auth-js` and `lovable-tagger`, the Supabase branch of `src/lib/publicWorkflowApi.ts` and the
+  `lovable.app` hosts in `src/`. Eight packages in `bun.lock` were still downloaded from Lovable's private npm
+  mirror (`lovable-core-prod`); they now come from the public npm registry with the same versions and sha512 values.
+  `scripts/check-publish-keys.mjs` now fails if a root `.env` file sets a Supabase value again.
+  Kept: `index.html` still names two `lovable.app` hosts, because its inline script is allowed by hash in the
+  live Content-Security-Policy and changing it needs a guarded header update first.

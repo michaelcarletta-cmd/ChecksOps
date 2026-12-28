@@ -1,7 +1,7 @@
 /**
  * Host detection for the CheckOps white-label platform.
  *
- * checkops.com (and its subdomains + Lovable preview/staging) is the PUBLIC
+ * checkops.com (and its subdomains) is the PUBLIC
  * white-label surface: the root shows marketing, /login authenticates, and
  * /{slug}/... loads an individual tenant's Check Center.
  */
@@ -17,9 +17,6 @@ const CHECKOPS_HOSTS = [
   "www.checkops.app",
   "checksops.app",
   "www.checksops.app",
-  // Staging subdomains we may provision on Lovable for the white-label surface
-  "checkops.lovable.app",
-  "checksops.lovable.app",
 ];
 
 export function isChecksOpsPlatformHost(hostname: string): boolean {

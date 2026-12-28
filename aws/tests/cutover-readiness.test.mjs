@@ -31,11 +31,9 @@ test('financial activation SQL remains a NOT_APPLIED stub and is not auto-applie
   assert.match(ci, /64_financial_activation_grants/);
 });
 
-test('live production frontend env stays Supabase-only', () => {
-  const prod = read('.env.production');
-  assert.match(prod, /VITE_SUPABASE_URL=/);
-  assert.doesNotMatch(prod, /VITE_AUTH_PROVIDER=cognito/);
-  assert.doesNotMatch(prod, /VITE_COGNITO_USER_POOL_ID=/);
+test('the retired Supabase production env file is gone and the AWS example stays marked', () => {
+  // Supabase was retired 2026-11-06 (ops/supabase-project-shutdown.md, Step 5).
+  assert.equal(fs.existsSync(path.join(ROOT, '.env.production')), false);
   const example = read('.env.production.aws.example');
   assert.match(example, /DO NOT USE YET/);
   assert.match(example, /us-east-1_vPmQ7cL1F/);

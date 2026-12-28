@@ -4,7 +4,7 @@
   "terminals": [
     {
       "name": "dev-server",
-      "command": "export PATH=\"$HOME/.bun/bin:$PATH\"; npm run dev"
+      "command": "export PATH=\"$HOME/.bun/bin:$PATH\"; npm run dev:aws"
     }
   ],
   "ports": [
