@@ -2,7 +2,6 @@
 // AWS staging (--mode aws, VITE_AUTH_PROVIDER=cognito) swaps in the Cognito + AWS API adapter.
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
-import { brokeredPreviewStorage } from './previewAuthStorage';
 import { createAwsStagingClient } from '@/integrations/aws/client';
 import { runtimeHostname, shouldUseAwsChecksOpsBackendFor } from "@/lib/backendMode";
 import { emitDataChange, withDataChangeSignals } from "@/lib/liveUpdates";
@@ -25,7 +24,7 @@ export const supabase = shouldUseAws
   ? (withDataChangeSignals(createAwsStagingClient(), emitDataChange) as unknown as ReturnType<typeof createClient<Database>>)
   : createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: {
-        storage: brokeredPreviewStorage(),
+        storage: typeof window === 'undefined' ? undefined : localStorage,
         persistSession: true,
         autoRefreshToken: true,
       }
