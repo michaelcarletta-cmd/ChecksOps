@@ -46,12 +46,25 @@ test('a blank or black picture does not break', () => {
   assert.deepEqual([...black], [...pixel(0), ...pixel(0)]);
 });
 
-test('the photo before darkening is saved, and listed in Files, before the check image is replaced', () => {
-  const src = readFileSync('src/components/checks/ReuploadCheckImageButton.tsx', 'utf8');
-  const steps = ['.upload(beforeDarkeningPath, original', 'if (originalErr) throw originalErr;', '.from("check_files").insert(', 'if (fileRowErr) throw fileRowErr;', '.upload(path, file', '.update(updatePayload'];
-  const at = steps.map((s) => src.indexOf(s));
-  assert.ok(at.every((i) => i > 0), JSON.stringify(at));
-  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+const inOrder = (src, steps) => {
+  let from = 0;
+  for (const step of steps) {
+    const at = src.indexOf(step, from);
+    assert.ok(at >= 0, `missing or out of order: ${step}`);
+    from = at + step.length;
+  }
+};
+
+test('the photo before darkening is saved, and listed in Files, before the check image is saved', () => {
+  inOrder(readFileSync('src/lib/savePhotoBeforeDarkening.ts', 'utf8'), [
+    '.upload(path, original', 'if (uploadError) throw uploadError;', '.from("check_files").insert(', 'if (fileRowError) throw fileRowError;', 'return path;',
+  ]);
+  inOrder(readFileSync('src/components/checks/ReuploadCheckImageButton.tsx', 'utf8'), [
+    'await savePhotoBeforeDarkening(', '.upload(path, file', '.update(updatePayload',
+  ]);
+  inOrder(readFileSync('src/pages/CheckCommandCenter.tsx', 'utf8'), [
+    'await createAwsCheck(', 'await savePhotoBeforeDarkening(', '.upload(frontPath, frontFile)', 'front_image_path: frontPath',
+  ]);
   const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
   assert.equal(isCheckScopedPathFor(`checks/reupload/${id}/front-1-before-darkening.jpg`, id), true);
 });
@@ -61,7 +74,11 @@ test('Make darker is offered only where the photo before darkening is saved', ()
   assert.match(cropper, /allowDarken = false/);
   assert.match(cropper, /setDarkenFailed\(true\);\s*return;/);
   assert.match(readFileSync('src/components/checks/ReuploadCheckImageButton.tsx', 'utf8'), /allowDarken\n\s+onConfirm=\{\(cropped, placement, beforeDarkening\)/);
-  for (const rel of ['src/pages/CheckCommandCenter.tsx', 'src/pages/HomeownerCheckUpload.tsx', 'src/pages/HomeownerLedger.tsx',
+  const upload = readFileSync('src/pages/CheckCommandCenter.tsx', 'utf8');
+  assert.match(upload, /allowDarken=\{isAwsStaging\(\)\}/);
+  // A new photo, darkened or not, replaces what was remembered for its side, so an old original is never saved with it.
+  assert.match(upload, /setBeforeDarkening\(\(saved\) => \(\{ \.\.\.saved, \[pendingCrop\.side\]: original \}\)\)/);
+  for (const rel of ['src/pages/HomeownerCheckUpload.tsx', 'src/pages/HomeownerLedger.tsx',
     'src/components/cash-jobs/CashJobCheckUpload.tsx', 'src/components/check-review/EndorsementChecklist.tsx',
     'src/components/loss-draft/detail/LossDraftActionsTab.tsx']) {
     assert.doesNotMatch(readFileSync(rel, 'utf8'), /allowDarken/, rel);
