@@ -588,6 +588,12 @@ export const STAGING_WAVE1 = Object.freeze({
   // 51225401722; read-live run 51226742006 live 52d5e0a1...; result applied, after 26286cba... = intended; read-live run
   // 51228249631 already_applied true).
   sql209: Object.freeze({ wave: 99, approved: '2026-12-22', run: '51220428220', live: '52d5e0a188230fb22ae10d64ea9ef9910054df87601193723fbd5be6d6e77a0d', apply_run: '51227498027' }),
+  // Wave 100 (owner approved 2026-12-29: "yes, write the unlock and open it for review", "Yes" to merging PR 2776, "Yes" to
+  // the executor deploy and the read-live, and "Yes" to writing this pin for staging only; the owner's merge of the pin PR
+  // approves the pin): SQL 211, the refused Check Alt attempt reset. Read at main 97de947f (2026-12-29 22:26 UTC) after
+  // executor inspect run 52624987534 and deploy run 52625808129: already_applied false, precondition_failures [], no refused
+  // attempt in the window. Equal to the derived absent pre-state (releaseStateHash('sql211', {})).
+  sql211: Object.freeze({ wave: 100, approved: '2026-12-29', run: '52626573491', live: '2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 
@@ -599,7 +605,7 @@ export const pendingPin = (pin) => Object.freeze({
 });
 
 /**
- * The committed staging pin's apply state: waves 1-64 and 66-99 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
+ * The committed staging pin's apply state: waves 1-64 and 66-100 recorded and approved (wave 65, SQL 173, pending), wave 6 approved with
  * its read-live still to record (pending until then), wave 18 (SQL 117) retired, SQL 129 retired
  * before any read-live was recorded, wave 82 (SQL 189) retired (withdrawn by the owner before any apply), the rest pending.
  */
