@@ -60,7 +60,7 @@ export function ReuploadCheckImageButton({
   const sideLabel = side === "front" ? "Front" : "Back";
   const label = pathIsUsable ? `Replace ${sideLabel}` : `Upload ${sideLabel}`;
 
-  const handleFile = async (rawFile: File | null, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
+  const handleFile = async (rawFile: File | null, placement?: { endorsementBox: EndorsementPhotoGuideBox }, beforeDarkening?: File) => {
     if (!rawFile) return;
     setUploading(true);
     try {
@@ -68,7 +68,30 @@ export function ReuploadCheckImageButton({
       // limits and consistent for the endorsement compositor.
       const file = await compressCheckImage(rawFile);
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-      const path = `checks/reupload/${checkId}/${side}-${Date.now()}.${ext}`;
+      const stamp = Date.now();
+      const path = `checks/reupload/${checkId}/${side}-${stamp}.${ext}`;
+      // A darkened photo replaces the check image only after the photo as it was taken is saved in the check's Files.
+      let beforeDarkeningPath: string | null = null;
+      if (beforeDarkening) {
+        const original = await compressCheckImage(beforeDarkening);
+        beforeDarkeningPath = `checks/reupload/${checkId}/${side}-${stamp}-before-darkening.jpg`;
+        const { error: originalErr } = await supabase.storage
+          .from("claim-files")
+          .upload(beforeDarkeningPath, original, { contentType: original.type || "image/jpeg", upsert: false });
+        if (originalErr) throw originalErr;
+        const { error: fileRowErr } = await supabase.from("check_files").insert({
+          check_intake_item_id: checkId,
+          file_name: `${sideLabel} of check (original photo).jpg`,
+          file_path: beforeDarkeningPath,
+          file_type: original.type || "image/jpeg",
+          file_size: original.size,
+          category: "other",
+          source: "manual",
+          uploaded_by: user?.id ?? null,
+        });
+        if (fileRowErr) throw fileRowErr;
+        qc.invalidateQueries({ queryKey: ["check-files", checkId] });
+      }
       const { error: upErr } = await supabase.storage
         .from("claim-files")
         .upload(path, file, {
@@ -105,7 +128,11 @@ export function ReuploadCheckImageButton({
           check_intake_item_id: checkId,
           action: `reupload_${side}_image`,
           actor_id: user?.id ?? null,
-          details: { storage_path: path, file_name: file.name },
+          details: {
+            storage_path: path,
+            file_name: file.name,
+            ...(beforeDarkeningPath ? { darkened: true, before_darkening_path: beforeDarkeningPath } : {}),
+          },
         } as any);
       } catch {
         // ignore audit errors
@@ -142,7 +169,8 @@ export function ReuploadCheckImageButton({
         side={side}
         movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped, placement) => { setPendingCrop(null); handleFile(cropped, placement); }}
+        allowDarken
+        onConfirm={(cropped, placement, beforeDarkening) => { setPendingCrop(null); handleFile(cropped, placement, beforeDarkening); }}
       />
       <input
         ref={inputRef}

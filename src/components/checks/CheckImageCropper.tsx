@@ -12,7 +12,9 @@ import {
   RotateCw,
   Scan,
 } from "lucide-react";
+import { MakeDarkerPanel } from "@/components/checks/MakeDarkerPanel";
 import { convertHeicToJpegIfNeeded } from "@/lib/convertHeic";
+import { darkenImageFile, type DarkenLevel } from "@/lib/darkenCheckImage";
 import { DEFAULT_ENDORSEMENT_OVERRIDE } from "@/lib/endorsementLayout";
 import { ENDORSEMENT_WIDTH_PCT, ZONE_BOTTOM_PCT, ZONE_TOP_PCT } from "@/lib/endorsementDepositRender";
 import {
@@ -39,8 +41,11 @@ interface Props {
   file: File | null;
   open: boolean;
   onCancel: () => void;
-  /** placement is passed only when the box could be moved (movableEndorsementGuide on a back photo). */
-  onConfirm: (croppedFile: File, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => void;
+  /**
+   * placement is passed only when the box could be moved (movableEndorsementGuide on a back photo).
+   * beforeDarkening is passed only when the person used Make darker: the same crop, not darkened.
+   */
+  onConfirm: (croppedFile: File, placement?: { endorsementBox: EndorsementPhotoGuideBox }, beforeDarkening?: File) => void;
   title?: string;
   /** "back" shows where the endorsement lines must sit and offers a 180° turn. */
   side?: "front" | "back";
@@ -50,11 +55,13 @@ interface Props {
    * that moves but is not saved would show the stamp in the wrong place.
    */
   movableEndorsementGuide?: boolean;
+  /** Offers Make darker for a faint check. Set it only where onConfirm also saves beforeDarkening. */
+  allowDarken?: boolean;
 }
 
 const MIN_SIZE = 40; // min crop size in px (natural)
 
-export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Crop the check", side, movableEndorsementGuide = false }: Props) {
+export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Crop the check", side, movableEndorsementGuide = false, allowDarken = false }: Props) {
   // A caller that does not pass side (Check Command Center, a protected file) titles the back crop "Crop back of check".
   const showEndorsementGuide = side ? side === "back" : /\bback\b/i.test(title);
   const guideMovable = showEndorsementGuide && movableEndorsementGuide;
@@ -79,6 +86,8 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
   const [busy, setBusy] = useState(false);
   const [passthrough, setPassthrough] = useState(false); // true for PDFs etc.
   const [srcFile, setSrcFile] = useState<File | null>(null);
+  const [darkenLevel, setDarkenLevel] = useState<DarkenLevel>(0);
+  const [darkenFailed, setDarkenFailed] = useState(false);
   // Whether this photo was already stood up tall automatically, and whether to say so.
   const autoTurned = useRef(false);
   const [autoTurnedNote, setAutoTurnedNote] = useState(false);
@@ -112,6 +121,8 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     setGuideStep("crop");
     autoTurned.current = false;
     setAutoTurnedNote(false);
+    setDarkenLevel(0);
+    setDarkenFailed(false);
 
     (async () => {
       try {
@@ -300,8 +311,22 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
     if (passthrough && srcFile) { onConfirm(srcFile); return; }
     if (!rect || !imgUrl || !natural || !srcFile) return;
     setBusy(true);
+    setDarkenFailed(false);
     try {
       const cropped = await cropImageFile(srcFile, imgUrl, rect);
+      if (allowDarken && darkenLevel !== 0) {
+        let darker: File;
+        try {
+          darker = await darkenImageFile(cropped, darkenLevel);
+        } catch (e) {
+          // Never send the light photo when a darker one was asked for: stay here and say so.
+          console.error("[CheckImageCropper] darken failed", e);
+          setDarkenFailed(true);
+          return;
+        }
+        onConfirm(darker, guideMovable ? { endorsementBox: movedGuideBox } : undefined, cropped);
+        return;
+      }
       if (guideMovable) onConfirm(cropped, { endorsementBox: movedGuideBox });
       else onConfirm(cropped);
     } catch (e) {
@@ -558,6 +583,14 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
           </div>
         )}
 
+        {allowDarken && !passthrough && !placingBox && rect && (
+          <MakeDarkerPanel imgRef={imgRef} rect={rect} level={darkenLevel} onLevel={setDarkenLevel} disabled={busy} />
+        )}
+        {darkenFailed && (
+          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            We couldn&apos;t make the picture darker. Try again, or go back and set Make darker to Off.
+          </div>
+        )}
         {!passthrough && !placingBox && rect && Math.max(rect.w, rect.h) < 1300 && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             Low resolution ({Math.round(rect.w)}×{Math.round(rect.h)} px). Deposits need roughly
