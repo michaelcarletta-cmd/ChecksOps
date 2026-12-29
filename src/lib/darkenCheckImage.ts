@@ -15,7 +15,7 @@ export const DARKEN_LEVELS: ReadonlyArray<{ level: DarkenLevel; label: string }>
 ];
 
 /** How steep the curve is at each level; 1 would change nothing but the color. */
-const GAMMA: Record<DarkenLevel, number> = { 0: 1, 1: 2, 2: 3.5, 3: 6 };
+export const DARKEN_GAMMA: Readonly<Record<DarkenLevel, number>> = { 0: 1, 1: 2, 2: 3.5, 3: 6 };
 /** The paper is the brightness that this share of the picture is at or below (most of a check is paper). */
 const PAPER_SHARE = 0.8;
 /** A nearly black picture has no paper to measure; do not blow its noise up to white. */
@@ -34,7 +34,7 @@ export function darkenPixels(px: Uint8ClampedArray, level: DarkenLevel): void {
   paper = Math.max(MIN_PAPER, paper);
 
   const curve = new Uint8ClampedArray(256);
-  for (let v = 0; v < 256; v++) curve[v] = Math.round(255 * Math.min(1, v / paper) ** GAMMA[level]);
+  for (let v = 0; v < 256; v++) curve[v] = Math.round(255 * Math.min(1, v / paper) ** DARKEN_GAMMA[level]);
   for (let i = 0; i < px.length; i += 4) {
     const out = curve[luminance(px[i], px[i + 1], px[i + 2])];
     px[i] = out;

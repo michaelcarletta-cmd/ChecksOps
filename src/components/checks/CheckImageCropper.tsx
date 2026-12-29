@@ -584,7 +584,7 @@ export function CheckImageCropper({ file, open, onCancel, onConfirm, title = "Cr
         )}
 
         {allowDarken && !passthrough && !placingBox && rect && (
-          <MakeDarkerPanel imgRef={imgRef} rect={rect} level={darkenLevel} onLevel={setDarkenLevel} disabled={busy} />
+          <MakeDarkerPanel imgRef={imgRef} rect={rect} level={darkenLevel} onLevel={setDarkenLevel} warnIfLight={side !== "back"} disabled={busy} />
         )}
         {darkenFailed && (
           <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
