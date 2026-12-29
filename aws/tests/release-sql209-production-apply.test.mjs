@@ -216,7 +216,7 @@ test('pin: the release pin shape, applied and retired (owner approved 2026-12-27
   assert.doesNotMatch(JSON.stringify(tool), /[0-9a-f]{64}/);
   const rows = JSON.stringify(readJson('ops/deployment-guard/bypass-inventory.json'));
   assert.match(rows, /"path":"scripts\/deployment-guard\/sql209-partner-company-hooks-production-apply\.mjs","classification":"GUARDED","capabilities":\["sql209-production-apply"\]/);
-  assert.match(rows, /sql206, sql207, sql209\)/);
+  assert.match(rows, /sql206, sql207, sql209, sql211\)/);
   const scripts = readJson('package.json').scripts;
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/deployment-guard.yml'), 'utf8');
   for (const name of ['aws/tests/release-sql209-executor.test.mjs', 'aws/tests/release-sql209-production-apply.test.mjs', 'aws/tests/sql209-partner-company-hooks-pg.test.mjs']) {
@@ -254,7 +254,7 @@ test('order: no predecessor; three tables, twelve functions and three triggers, 
   assert.match(runbook, /\*\*Production inspect \(2026-12-27\)\.\*\* Read-only `--inspect`/);
   const oneShot = fs.readFileSync(path.join(ROOT, 'ops/production-sql-one-shot.md'), 'utf8');
   assert.match(oneShot, /\| `sql209` \|/);
-  assert.match(oneShot, /`sql206`, `sql207`, `sql209`\) \|/);
+  assert.match(oneShot, /`sql206`, `sql207`, `sql209`, `sql211`\) \|/);
   assert.match(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/README.md'), 'utf8'), /sql209-partner-company-hooks-production-apply\.mjs --inspect/);
 });
 

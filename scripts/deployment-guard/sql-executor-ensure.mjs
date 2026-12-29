@@ -180,6 +180,7 @@ export const EXECUTOR_PACK_MEMBERS = Object.freeze([
   ['aws/workflows/sql/206_endorsement_fewer_reminders.sql', 'sql/206_endorsement_fewer_reminders.sql'],
   ['aws/workflows/sql/207_claimtitan_claim_refresh_fields.sql', 'sql/207_claimtitan_claim_refresh_fields.sql'],
   ['aws/workflows/sql/209_partner_company_hooks.sql', 'sql/209_partner_company_hooks.sql'],
+  ['aws/workflows/sql/211_checkalt_reset_refused_attempt.sql', 'sql/211_checkalt_reset_refused_attempt.sql'],
   ['aws/functions/api/rds-global-bundle.pem', 'rds-global-bundle.pem'],
   ['scripts/deployment-guard/lib/sql-apply.mjs', 'lib/sql-apply.mjs'],
   ['scripts/deployment-guard/lib/sql-executor-auth.mjs', 'lib/sql-executor-auth.mjs'],

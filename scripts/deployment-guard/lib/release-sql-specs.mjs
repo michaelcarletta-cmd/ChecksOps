@@ -15752,6 +15752,71 @@ export const RELEASE_SQL_SPECS = deepFreeze({
       "public.partner_api_events"
     ]
   },
+  // SQL 211: the one Check Alt deposit attempt Check Alt answered not-ok on 2026-12-29 at 19:53 UTC goes back to queued
+  // (owner 2026-12-29: "The deposit still didn't go through", "There is nothing in check alt portal", then "yes, write the
+  // unlock and open it for review"). SQL 201's rule and reset in a function of its own,
+  // aws_checkalt_reset_refused_attempt(timestamptz, timestamptz) (SECURITY DEFINER; search_path public, pg_temp;
+  // row_security off; EXECUTE for the owner only), so SQL 201's fingerprint stays as it was applied. The file calls it once
+  // for that minute: exactly one refused attempt is reset (failure_class and last_error cleared too, since
+  // persistProviderOutcome COALESCEs them), none is a no-op, more than one raises. The fingerprint is the function's (the
+  // row is data); the data rule is the declared count checkalt_refused_attempts_in_window (aggregate only: never ids,
+  // amounts, names or error text) and the per-environment precondition checkalt_refused_attempt_in_window: production must
+  // hold exactly one such attempt before the apply (checkalt-deposit-state-inspect, SSM 0284694a, found one), staging none.
+  // checkalt_refused_reset_attempts_in_window counts the rows already reset (informational). No predecessor.
+  sql211: {
+    "key": "sql211",
+    "label": "SQL 211",
+    "choice": "sql211-checkalt-reset-refused-attempt",
+    "production_pin_rel": "ops/deployment-guard/sql211-checkalt-reset-refused-attempt-production-apply.json",
+    "script": "sql211-checkalt-reset-refused-attempt-production-apply",
+    "prerequisites": [
+      "public.checkalt_deposits",
+      "public.check_intake_items",
+      "column public.check_intake_items.deposited_at",
+      "column public.check_intake_items.id",
+      "column public.checkalt_deposits.check_intake_item_id",
+      "column public.checkalt_deposits.checkalt_reference",
+      "column public.checkalt_deposits.created_at",
+      "column public.checkalt_deposits.failure_class",
+      "column public.checkalt_deposits.id",
+      "column public.checkalt_deposits.last_error",
+      "column public.checkalt_deposits.last_status_payload",
+      "column public.checkalt_deposits.provider_http_attempted_at",
+      "column public.checkalt_deposits.status",
+      "column public.checkalt_deposits.updated_at"
+    ],
+    "predecessors": [],
+    "counts": {
+      "checkalt_refused_attempts_in_window": {
+        "requires": [
+          "public.checkalt_deposits",
+          "public.check_intake_items"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM public.checkalt_deposits d\nJOIN public.check_intake_items c ON c.id = d.check_intake_item_id\nWHERE d.checkalt_reference IS NULL AND d.status = 'error'\nAND d.failure_class = 'provider_error' AND d.last_error IS NOT NULL AND d.last_status_payload->>'phase' = 'provider_outcome'\nAND d.provider_http_attempted_at >= '2026-12-29 19:53:00+00'::timestamptz AND d.provider_http_attempted_at < '2026-12-29 19:54:00+00'::timestamptz\nAND d.created_at >= '2026-12-29 19:53:00+00'::timestamptz AND d.created_at < '2026-12-29 19:54:00+00'::timestamptz\nAND c.deposited_at IS NULL\nAND NOT EXISTS (SELECT 1 FROM public.checkalt_deposits o WHERE o.check_intake_item_id = d.check_intake_item_id AND o.id <> d.id)"
+      },
+      "checkalt_refused_reset_attempts_in_window": {
+        "requires": [
+          "public.checkalt_deposits"
+        ],
+        "sql": "SELECT count(*)::int AS n FROM public.checkalt_deposits d\nWHERE d.status = 'queued' AND d.provider_http_attempted_at IS NULL AND d.checkalt_reference IS NULL\nAND d.created_at >= '2026-12-29 19:53:00+00'::timestamptz AND d.created_at < '2026-12-29 19:54:00+00'::timestamptz\nAND d.last_status_payload->'stranded_reset'->>'migration' = '211'"
+      }
+    },
+    "extra_preconditions": [
+      "checkalt_refused_attempt_in_window"
+    ],
+    "functions": [
+      {
+        "identity": "public.aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)",
+        "acl": [
+          "owner EXECUTE"
+        ]
+      }
+    ],
+    "definer_writes": [
+      "public.checkalt_deposits",
+      "public.check_intake_items"
+    ]
+  },
   sql76: {
     "key": "sql76",
     "label": "SQL 76",
