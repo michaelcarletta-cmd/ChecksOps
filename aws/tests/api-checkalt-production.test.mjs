@@ -21,7 +21,7 @@ import {
   pickBlockingDeposit,
   shouldBlockNewProcessPost,
 } from '../functions/api/providers/production/checkalt-idempotency.mjs';
-import { handleProductionCheckAltSubmit } from '../functions/api/providers/production/checkalt-submit.mjs';
+import { handleProductionCheckAltSubmit, providerRefusalReason } from '../functions/api/providers/production/checkalt-submit.mjs';
 import { handleProductionCheckAltApprove } from '../functions/api/providers/production/checkalt-approve.mjs';
 import {
   buildHistoryRequestBody,
@@ -441,6 +441,7 @@ const fetchImpl = (store) => async (url, options = {}) => {
       ok: true,
       status: 200,
       text: async () => JSON.stringify(store.processPayload || { referenceNumber: 9001, status: 127 }),
+      ...store.processHttp,
     };
   }
   if (target.includes('/fincapture/deposit/approve')) {
@@ -924,6 +925,46 @@ const assertAuthUnavailable = (result, store, stage = 'sign_in') => {
   assert.equal(store.deposits[0].provider_http_attempted_at, null);
   assert.equal(store.deposits[0].checkalt_reference, null);
 };
+
+test('providerRefusalReason keeps Check Alt\'s own words, message included, and removes echoed account values', () => {
+  assert.equal(providerRefusalReason({ httpCode: 400, message: 'User account is not registered' }), 'User account is not registered');
+  // The fields read before 2026-12-29 still come first.
+  assert.equal(providerRefusalReason({ statusDescription: 'Rejected', error: 'e', message: 'm' }), 'Rejected');
+  assert.equal(providerRefusalReason({ error: 'e', message: 'm' }), 'e');
+  for (const json of [null, {}, { httpCode: 400 }, { message: '' }, { message: '  ' }, { message: { a: 1 } }]) {
+    assert.equal(providerRefusalReason(json), 'provider_error', JSON.stringify(json));
+  }
+  assert.equal(providerRefusalReason({ message: 'Account 9026696051 for FI-KEY-1 is unknown' }, ['FI-KEY-1', 'sso', 9026696051, null, '']),
+    'Account [redacted] for [redacted] is unknown');
+  // Removed before the cut, so half a value is never kept.
+  assert.equal(providerRefusalReason({ message: `${'x'.repeat(295)}9026696051` }, ['9026696051']), `${'x'.repeat(295)}[reda`);
+});
+
+test('a refused deposit saves Check Alt\'s message, tells the browser nothing new and is not posted again', async () => {
+  const handle = await freshSubmitHandler();
+  const store = createStore();
+  grantStepUp(store);
+  store.processPayload = { httpCode: 400, message: 'User account is not registered' };
+  store.processHttp = { ok: false, status: 400 };
+  const refused = await pressDeposit(handle, store);
+  assert.equal(refused.statusCode, 502, JSON.stringify(refused));
+  assert.equal(refused.status, 'error');
+  assert.equal(JSON.stringify(refused).includes('not registered'), false);
+  assert.equal(store.deposits[0].last_error, 'User account is not registered');
+  assert.equal(store.deposits[0].failure_class, 'provider_error');
+  assert.equal(store.processPosts, 1);
+  // An echoed account number or key never reaches the row.
+  const sent = store.processBodies[0];
+  const echo = createStore();
+  grantStepUp(echo);
+  echo.processPayload = { httpCode: 400, message: `No user for ${sent.depositAccountNumber} / ${sent.fiKey} / ${sent.ssoKey}` };
+  echo.processHttp = { ok: false, status: 400 };
+  await pressDeposit(await freshSubmitHandler(), echo);
+  assert.equal(echo.deposits[0].last_error, 'No user for [redacted] / [redacted] / [redacted]');
+  // The next press still does not post.
+  await pressDeposit(handle, store);
+  assert.equal(store.processPosts, 1);
+});
 
 test('CheckAlt sign-in 504 before the claim leaves the row queued; the next press claims it and POSTs once', async () => {
   const handle = await freshSubmitHandler();

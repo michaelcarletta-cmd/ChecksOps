@@ -1,0 +1,15 @@
+{
+  "workstream_id": "production-checkalt-refusal-message",
+  "authorization": "Pending owner review (2026-12-29). Planning only: nothing is live or verified. Every staging and production step still needs its own owner approval, a staging acceptance reference and a read-only inspect that confirms the live bytes.",
+  "deploy_authorized": false,
+  "live_lambda": "checksops-production-prep-api",
+  "notes": "Owner 2026-12-29: \"yes, write the fix and merge 2776\" (the fix that saves the bank's message). Observed (read-only inspect, SSM 198d1457-2fed-4004-942a-70a8f32c0d07, 2026-12-29): the refused deposit's last_error is only the default provider_error, and Check Alt's answer had the fields httpCode and message. providers/production/checkalt-submit.mjs REPLACE a34396d9 -> 61c68af1: when Check Alt answers a deposit not-ok, last_error is statusDescription, else error (both as before), else message, else provider_error; the FI key, ssoKey, account number and sign-in token this request used are removed if they are echoed. The status, the failure class, the reply to the browser and the one-POST rule are unchanged. live_sha256 is the bytes production rebuild run 51163188489 put live. No SQL, no hold, no IAM, schedule or configuration change. No rebuild section lists the new bytes. Not verified by this manifest: a real refused deposit.",
+  "members": {
+    "providers/production/checkalt-submit.mjs": {
+      "live_sha256": "a34396d9114921899f1915d1455935606caafad4f1e9785a24fcda77ae8c5d45",
+      "accepted_sha256": "61c68af1f3a4dd6030ec7b3d1220c1aeb77f9a06348a69d26c88248294c34ee4",
+      "operation": "replace",
+      "previous_manifest": "aws/tests/fixtures/production-twenty-ninth-rebuild-applied-manifest-2026-12-22.json"
+    }
+  }
+}

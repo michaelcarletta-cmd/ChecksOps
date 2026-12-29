@@ -5,7 +5,7 @@
  *
  * A deposit press that Check Alt answers not-ok leaves its checkalt_deposits row with status 'error', failure_class
  * 'provider_error', no checkalt_reference and Check Alt's own words in last_error: statusDescription, else error, else
- * the literal 'provider_error', cut to 300 characters (providers/production/checkalt-submit.mjs). The literal means that
+ * message (since the 2026-12-29 refusal message fix), else the literal 'provider_error', cut to 300 characters (providers/production/checkalt-submit.mjs). The literal means that
  * Check Alt sent no words; the names of the fields it did send are in last_status_payload.response_keys.
  *
  * SQL 201's and SQL 211's resets clear last_error, so this is read before such a reset is applied.
