@@ -593,7 +593,9 @@ export const STAGING_WAVE1 = Object.freeze({
   // approves the pin): SQL 211, the refused Check Alt attempt reset. Read at main 97de947f (2026-12-29 22:26 UTC) after
   // executor inspect run 52624987534 and deploy run 52625808129: already_applied false, precondition_failures [], no refused
   // attempt in the window. Equal to the derived absent pre-state (releaseStateHash('sql211', {})).
-  sql211: Object.freeze({ wave: 100, approved: '2026-12-29', run: '52626573491', live: '2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b' }),
+  // Applied by run 52634978920 (pin commit 646e65ad, executor deploy run 52633566609 at main 0df97ab1; read-live run 52634316320
+  // live 2fca4730...; result applied, after 3191cd90... = intended, zero-row path; read-live run 52635534377 already_applied true).
+  sql211: Object.freeze({ wave: 100, approved: '2026-12-29', run: '52626573491', live: '2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b', apply_run: '52634978920' }),
   sql98: Object.freeze({ wave: 3, approved: '2026-10-18', run: '39083278136', live: '296c3d6a274e10f66005fb9eaecf93fa17b81bd8db3607037ca07698fddd3275', apply_run: '39085677318' }),
 });
 

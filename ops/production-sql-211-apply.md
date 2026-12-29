@@ -74,7 +74,7 @@ other `checkalt_deposits` row; no `check_billing_events` row (a `failed_deposit`
 error, if any, stays; SQL 152 records at most one per deposit row, so another error on the retry adds none). No API,
 Lambda or SPA change.
 
-**Status:** staging pin execute-authorized (wave 100); not applied anywhere. The production pin is pending.
+**Status:** applied in staging (wave 100, 2026-12-29, apply run 52634978920; the zero-row path, staging held no refused attempt); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `b37483b5-6f40-447e-8321-466baaa2286c`, 2026-12-29; `checkalt_refused_attempts_in_window` 1) by the owner-approved pin change; not applied in production.
 
 **Staging read-live (2026-12-29 22:26 UTC).** Run 52626573491, after executor inspect run 52624987534, which read the live
 executor `ctPrKcd37VAWQuABiWQDJR6aa8H8hvcjv4DuUUWoVIw=` without main's package (it adds only
@@ -89,6 +89,31 @@ staging apply proves the zero-row path only; the one-row reset is proven on Post
 (`aws/tests/sql211-checkalt-reset-refused-attempt-pg.test.mjs`). The staging apply is a separate run, after this pin is
 merged and the executor is redeployed carrying it. The production pin stays pending; the release tool has not read
 production for SQL 211.
+
+**Staging apply (2026-12-29).** Under the owner's "yes, merge 2780 and run the unlock on practice", after the staging pin
+change (#2780, merged to main as `0df97ab1`), executor deploy run 52633566609 (main `0df97ab1`) replaced the live
+`nkfeRpcU5fUKgnxzGd2kb7YYjzR9ngu7A3fBrRrYyeA=` (superseding only `lib/sql-executor-auth.mjs`) with
+`6WB2XGwa6QKa4EvVX1AXIZ2r+YFQbMoFklNBJv6HcR0=`. Read-live run 52634316320 read `2fca4730…` again (`pin_executable` true,
+`apply_preconditions_met` true, `precondition_failures` `[]`, `checkalt_refused_attempts_in_window` 0). Apply run
+52634978920 applied SQL 211 in staging (wave 100, pin commit `646e65ad`): result `applied`, `ok` true, live after
+`3191cd90…` (the pin's intended). Read-live run 52635534377 then read `3191cd90…` (`already_applied` true, both counts 0:
+staging held no refused attempt, so the apply took the zero-row path and reset nothing). This is the production pin's
+staging acceptance.
+
+**Production inspect (2026-12-29).** Read-only `--inspect`
+(`node scripts/deployment-guard/sql211-checkalt-reset-refused-attempt-production-apply.mjs --inspect`) through SSM
+`b37483b5-6f40-447e-8321-466baaa2286c` (AWS-RunShellScript, started 23:26:36Z, Success) on `i-0c35557c4e5385406` (under the
+owner's "look at the live check once practice passes"; the runner was started from stopped for it and read as stopped
+again afterwards), main `0df97ab1` (tarball sha256
+`924b764e69e52ef32ced3891a0b7f86886b2d8c2858244775b48fc3f31c6d720`, checked by `sha256sum -c` on the runner,
+`SOURCE_COMMIT` matched, staged by transfer run 52636249923): exit 0, `ok` true, `read_only` true, `source_ok` true,
+`pin_execute` false, connected as `checksops_admin`, `already_applied` false, `missing_dependencies` `[]`,
+`prerequisites_missing` `[]`, `predecessors` `{}`, `precondition_failures` `[]`; the function absent (`acl` `[]`),
+`checkalt_deposits` and `check_intake_items` writable by the definer; counts `checkalt_refused_attempts_in_window` **1**
+and `checkalt_refused_reset_attempts_in_window` 0. Live
+`2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b`, the derived absent pre-state and staging's pre-state.
+Recorded in the production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`,
+`execute: true`) by the owner-approved pin change.
 
 ## Order
 
