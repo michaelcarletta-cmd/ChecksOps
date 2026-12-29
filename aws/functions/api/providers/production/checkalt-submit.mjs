@@ -219,6 +219,19 @@ const logAutoApprove = (fields) => {
 const providerDetail = (json) => String(json?.statusDescription ?? json?.message ?? '').slice(0, 200);
 
 /**
+ * Check Alt's own words when it answers a deposit not-ok, for checkalt_deposits.last_error. Its error answers can be
+ * { httpCode, message }: on 2026-12-29 message was not read, so only 'provider_error' was saved. The values this request
+ * sent to identify the account (FI key, ssoKey, account number) and the sign-in token are removed if they are echoed.
+ */
+export const providerRefusalReason = (json, secrets = []) => {
+  const words = json?.statusDescription || json?.error || (typeof json?.message === 'string' && json.message.trim()) || 'provider_error';
+  return secrets
+    .filter((value) => value != null && String(value).length >= 4)
+    .reduce((out, value) => out.split(String(value)).join('[redacted]'), String(words))
+    .slice(0, 300);
+};
+
+/**
  * Retries only HTTP 404 + locate/locked (CheckAlt has not accepted the approve),
  * and only while the deadline leaves room for another bounded request.
  */
@@ -773,7 +786,9 @@ export async function handleProductionCheckAltSubmit({
         status,
         reference,
         failureClass: resp.ok ? null : 'provider_error',
-        lastError: resp.ok ? null : String(json?.statusDescription || json?.error || 'provider_error').slice(0, 300),
+        lastError: resp.ok ? null : providerRefusalReason(json, [
+          processBody.fiKey, processBody.ssoKey, processBody.depositAccountNumber, jwt,
+        ]),
         providerPayload: json,
       });
       await commitDurableAttempt(client, mapping, claims);

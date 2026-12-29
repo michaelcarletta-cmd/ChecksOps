@@ -1,0 +1,168 @@
+# Production SQL 211 (Check Alt: the one deposit attempt answered not-ok on 2026-12-29 goes back to queued)
+
+| key | file | what it does |
+|---|---|---|
+| `sql211` | `aws/workflows/sql/211_checkalt_reset_refused_attempt.sql` (sha256 `ca6f6ca3d0e468c50055f8ad4815cebdcc96a4d17d8a76cdd1df84bb9c060b97`, authored by `646e65ada`) | Refuses without its prerequisites (`55000 sql211_prerequisite_missing`) or unless the applying login can read and write `checkalt_deposits` and `check_intake_items` past row security (`55000 sql211_definer_cannot_read`); then creates the owner-only SECURITY DEFINER `aws_checkalt_reset_refused_attempt` and calls it once for the minute 2026-12-29 19:53 UTC: exactly one error attempt goes back to `queued`, none is a no-op, more than one raises `55000 sql211_ambiguous_refused_attempts` and nothing changes. |
+
+**Why.** Owner 2026-12-29: "Condition one try to deposit a check, and it says resubmit deposit, and the bank did not
+confirm this deposit", then "I just registered condition one", "The deposit still didn't go through", "There is nothing
+in check alt portal" and "yes, write the unlock and open it for review". Deposit was pressed at 2026-12-29 19:53 UTC.
+`checkalt-submit.mjs` claimed the attempt (`markHttpAttempted`) and sent `POST /fincapture/deposit/process`; Check Alt
+answered not-ok, so the API answered 502 (API Gateway access log, 19:53:27 UTC) and `persistProviderOutcome`
+(`aws/functions/api/providers/production/checkalt-idempotency.mjs`) saved the row as `status 'error'`, `failure_class
+'provider_error'`, `last_error` set, `checkalt_reference` NULL, `provider_http_attempted_at` set, payload phase
+`provider_outcome`. `shouldReconcileInsteadOfPost` answers true for an attempted `error` row, so every later press
+answers `reconciliation_required` without asking Check Alt: the access log shows the presses at 19:54:48 and, after the
+owner registered the account (19:59:59, 20:00:01), at 20:01:20 UTC answering 200 with the same 1146-byte body.
+
+The read-only inspect `checkalt-deposit-state-inspect` (2026-12-29, SSM `0284694a-260f-452a-bdc7-c9e09f8df153`, main
+`8ccac818`) found exactly one such row of 143: created, attempted and updated in the minute 2026-12-29 19:53 UTC; its
+check not deposited (`approved_for_deposit`, `ready_for_deposit`) and with no other `checkalt_deposits` row.
+
+**What is not known.**
+- The inspect names no tenant. That the row is Condition One's rests on the time of the press.
+- Check Alt's reason. The missing registration is the likely cause, not a confirmed one, so the reset records the
+  neutral reason `provider_answered_not_ok`. The words are in the row's `last_error`, which no inspect prints and this
+  file clears without a copy (the check screen reads `last_status_payload`). If they are wanted, read them in a reviewed
+  read-only step before the production apply.
+
+**Why not SQL 201's function.** It has the same rule, but its file is history and calls it only for 2026-12-18 14:25 UTC.
+SQL 211 adds its own function, so SQL 201's fingerprint stays as it was applied.
+
+**What it does.**
+- A new function `public.aws_checkalt_reset_refused_attempt(p_window_start timestamptz, p_window_end timestamptz)`
+  returns integer (plpgsql, VOLATILE, SECURITY DEFINER, `search_path = public, pg_temp`, `row_security = off`, owned by
+  the applying login; EXECUTE revoked from PUBLIC, `anon`, `authenticated`, `service_role` and `checksops`: only the
+  owner, the guarded admin path, can run it). It names no deposit, check, tenant, user or amount. In a window of at most
+  one hour (else `22023 sql211_invalid_window`) it locks and counts the rows with ALL of: `checkalt_reference` NULL;
+  `status = 'error'`; `failure_class = 'provider_error'`; `last_error` NOT NULL; `last_status_payload->>'phase' =
+  'provider_outcome'`; `provider_http_attempted_at` and `created_at` in `[start, end)`; the check
+  (`check_intake_items`) with `deposited_at` NULL; no other `checkalt_deposits` row for that check.
+  - more than one: `55000 sql211_ambiguous_refused_attempts`, the transaction rolls back, nothing changes;
+  - none: returns 0, nothing changes (NOTICE `sql211_already_reset` when a row of the window is already reset by SQL
+    211, else `sql211_no_refused_attempt`);
+  - exactly one: the row goes back to the state `insertQueuedDeposit` leaves: `status 'queued'`,
+    `provider_http_attempted_at` NULL, `failure_class` NULL, `last_error` NULL, `last_status_payload` merged with
+    `{"phase": "queued_before_http", "provider_http_attempted": false, "stranded_reset": {"reason":
+    "provider_answered_not_ok", "migration": "211", "at": now(), "previous_status": "error", "previous_failure_class":
+    "provider_error"}}` (the other payload keys kept, the earlier outcome's `failure_class`, `response_keys` and
+    `status_code` among them, as history the next outcome overwrites), `updated_at` now(); returns 1.
+    `checkalt_reference` stays NULL; `amount`, `amount_cents`, `idempotency_key`, `tenant_id`, `check_intake_item_id`,
+    `submitted_by` and every other column are untouched. The UPDATE re-checks the whole rule; anything but one row
+    raises `sql211_ambiguous_refused_attempts`.
+- `failure_class` and `last_error` are cleared: `persistProviderOutcome` sets `failure_class = COALESCE($4,
+  failure_class)` and `last_error = COALESCE($5, last_error)` and a successful outcome passes NULL for both, so values
+  left on the row would survive the retry (a submitted deposit still reading `provider_error` and the 19:53 error text).
+  `markHttpAttempted` does not read either column. The previous status and failure class are kept in
+  `stranded_reset`; the `last_error` text is not copied anywhere.
+- The file calls it once for `[2026-12-29 19:53:00+00, 2026-12-29 19:54:00+00)`.
+- After the reset the API sees the row as a fresh attempt: `rowHasProviderHttpAttempt`, `shouldReconcileInsteadOfPost`
+  and `shouldBlockNewProcessPost` are false, `pickBlockingDeposit` returns nothing, and `markHttpAttempted`'s WHERE
+  (`provider_http_attempted_at IS NULL`, `checkalt_reference IS NULL`, status `queued`) claims it on the next Deposit
+  press. The press must carry the same amount (the idempotency key includes `amount_cents`); a different amount inserts
+  a new row and leaves this one queued. `aws/tests/release-sql211-executor.test.mjs` and
+  `aws/tests/sql211-checkalt-reset-refused-attempt-pg.test.mjs` check this against the API's own functions.
+- Triggers: the four AFTER INSERT OR UPDATE OF status triggers on `checkalt_deposits` (SQL 120's billing event, SQL
+  121's cash-job payment, SQL 123's check status, SQL 152's failed-deposit fee) act only when a deposit becomes
+  `submitted` / `cleared` or `rejected` / `error` / `duplicate` / `returned`; for `error` -> `queued` each returns
+  without a write (proven with the real files on PostgreSQL 16).
+- Idempotent: `CREATE OR REPLACE FUNCTION`, the REVOKEs; a second call finds no refused attempt and returns 0. The tools
+  refuse a second apply anyway (the function is in place: `already_applied`).
+
+**Not changed:** no table, column, constraint, index, trigger, policy or grant; `check_intake_items` is only read; no
+other `checkalt_deposits` row; no `check_billing_events` row (a `failed_deposit` fee SQL 152 recorded for the 19:53
+error, if any, stays; SQL 152 records at most one per deposit row, so another error on the retry adds none). No API,
+Lambda or SPA change.
+
+**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+
+## Order
+
+No predecessor in the release engine. The file reads the columns of `checkalt_deposits` that financial SQL 65 added
+(`provider_http_attempted_at`, `failure_class`, `last_error`) and refuses with `sql211_prerequisite_missing` without
+them. SQL 174 and SQL 201 are independent: each has its own function and its own minute.
+
+## Fingerprint
+
+Code-derived on the release engine (`scripts/deployment-guard/lib/release-sql-state.mjs`, spec `sql211` in
+`release-sql-specs.mjs`). The fingerprint is the function's; the row the file resets is data. Intended
+`3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035`:
+
+```
+release sql211 v1
+function public.aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone): lang=plpgsql vol=v parallel=u secdef=true result=integer config=row_security=off;search_path=public, pg_temp prosrc=9f06b93cdf7a0a88d9e2f3f5300d2a4d1606863f81680a4a49210fad0177a146 acl=owner EXECUTE
+```
+
+**Expected pre-state (both environments).** The function absent:
+
+```
+release sql211 v1
+function public.aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone): absent
+```
+
+That is `2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b` (`releaseStateHash('sql211', {})`). Each pin
+records its own environment's read; neither value is written into a pin before a run reads it. A pre-state other than
+this one is a stop.
+
+## The data rule (differs by environment)
+
+The inspect reports two declared aggregate counts (never ids, amounts, names or error text), with the function's own
+rule for the minute 2026-12-29 19:53 UTC:
+
+- `checkalt_refused_attempts_in_window`: the attempts the function would reset;
+- `checkalt_refused_reset_attempts_in_window`: rows of that minute already reset by SQL 211 (`queued`, not attempted,
+  `stranded_reset.migration` `211` in the payload), informational.
+
+The precondition `checkalt_refused_attempt_in_window` (release engine, as SQL 174's) requires
+`checkalt_refused_attempts_in_window` **exactly 1 on production** and **0 on staging**; any other value, or an unreadable
+count, refuses before the file runs.
+
+- **Staging**: the row exists only in production, so staging holds none; the staging apply proves the file's
+  prerequisites, the owner-only function (body, ACL, fingerprint), a run as the executor login, the zero-row path
+  (returns 0, nothing written) and that nothing else in the catalog changed. The one-row reset, every near miss, the
+  abort on two matches, the re-run and the triggers are proven on PostgreSQL 16
+  (`aws/tests/sql211-checkalt-reset-refused-attempt-pg.test.mjs`).
+- **Production**: the inspect must report `checkalt_refused_attempts_in_window` 1 and
+  `checkalt_refused_reset_attempts_in_window` 0. After the apply: 0 and 1.
+
+## Preconditions (both environments; production adds the pinned `checksops_admin` login)
+
+`prerequisites_present` (`checkalt_deposits`, `check_intake_items` and the columns the function reads and writes);
+`definer_can_write_relations` on `checkalt_deposits` and `check_intake_items` (the function updates and reads them past
+row security); `checkalt_refused_attempt_in_window` (above); `functions_owned_by_login`, `function_results_match` and
+`function_acl_replaceable` (the function absent, or owned by the login with the same result type and only the ACL
+entries the file sets).
+
+Post-conditions: the intended fingerprint; the function owned by the login; everything else in schema `public`
+unchanged. The tools roll back otherwise.
+
+## Steps
+
+Each step is its own reviewed PR or run and waits for the owner's words for that step.
+
+1. Staging: the staging executor must carry SQL 211 first (executor package refresh through the guarded staging executor
+   `deploy` mode, its own reviewed run; the package carries the file, the spec and the engine's new precondition). Then
+   `read-live` for `sql211-checkalt-reset-refused-attempt`. Expected `already_applied` false, `precondition_failures`
+   `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, counts `checkalt_refused_attempts_in_window` 0, live
+   `2fca4730…`. Otherwise stop. Record `LIVE_DEFINITION_SHA256` in the staging pin (`expected_live_definition_sha256`,
+   owner-approved `authorization`, `execute: true`) in a reviewed change, `apply`, then `read-live` again.
+2. Production: with the owner's OK for that read, the tool's own read-only inspect on the runner
+   (`node scripts/deployment-guard/sql211-checkalt-reset-refused-attempt-production-apply.mjs --inspect`; the one-shot's
+   `--phase inspect` refuses at its pin step while the pin is `execute: false`). Expected counts
+   `checkalt_refused_attempts_in_window` 1, `checkalt_refused_reset_attempts_in_window` 0, `precondition_failures` `[]`, live
+   `2fca4730…`; otherwise stop. Record `production_inspect`, copy `live_definition_sha256` into
+   `expected_live_definition_sha256`, record the staging runs in `staging_acceptance`, set an owner-approved
+   `authorization` and `execute: true`, in one reviewed change.
+3. Apply with the one-shot (`ops/production-sql-one-shot.md`): `production-sql-one-shot.mjs --migration sql211
+   --approval-scope sql211 … --phase apply` with the owner's words (authorization phrase
+   `RESET_CHECKALT_REFUSED_ATTEMPT`). The post-apply inspect must report counts 0 and 1.
+4. Record the apply and retire the pin (`execute: false`).
+5. The company presses Deposit once for that check (same amount); the owner confirms in the Check Alt portal that exactly
+   one deposit arrived. If Check Alt answers not-ok again, the row is `error` again and blocks again: stop and find out
+   why with Check Alt before any further reset (a new reviewed change).
+
+If the check is deposited another way first (for example with a mobile app) and marked deposited, stop: the rule no longer
+matches, the production precondition refuses, and this change is not needed.
+
+Rollback (not part of this pin; a reviewed step of its own if ever needed): drop the function. The reset row is not put
+back to `error` (that state only blocks the check); a deposit sent since is the provider's record.
