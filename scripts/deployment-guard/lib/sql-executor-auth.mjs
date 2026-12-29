@@ -5156,6 +5156,31 @@ export const AUTHORIZED_SQL209_PARTNER_COMPANY_HOOKS = Object.freeze({
   ]),
 });
 
+// Check Alt refused attempt staging pin: SQL 211 (owner 2026-12-29: "The deposit still didn't go through", "There is
+// nothing in check alt portal", then "yes, write the unlock and open it for review"). One new owner-only SECURITY DEFINER
+// function, aws_checkalt_reset_refused_attempt, which the file calls once for the minute 2026-12-29 19:53 UTC to put the
+// one deposit attempt Check Alt answered not-ok (status error, failure_class provider_error) back to queued. No
+// predecessor (release-sql-specs.mjs); staging must hold no such attempt in the window
+// (checkalt_refused_attempt_in_window), production exactly one. Pending until a reviewed pin change records a staging
+// read-live (ops/production-sql-211-apply.md).
+export const AUTHORIZED_SQL211_CHECKALT_RESET_REFUSED_ATTEMPT = Object.freeze({
+  key: 'sql211',
+  filename: 'aws/workflows/sql/211_checkalt_reset_refused_attempt.sql',
+  migration_id: '211_checkalt_reset_refused_attempt',
+  // The commit that last authored the file bytes.
+  commit: '646e65ada3d49d654f6dc50994d10b1aca6f848d',
+  source_sha256: 'ca6f6ca3d0e468c50055f8ad4815cebdcc96a4d17d8a76cdd1df84bb9c060b97',
+  authorization: 'pending',
+  execute: false,
+  expected_live_definition_sha256: null,
+  // Code-derived: releaseIntendedHash('sql211', file bytes) (release-sql-state.mjs); re-derived by the tests.
+  intended_replacement_sha256: '3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035',
+  // The file creates and sets the ACL of this function.
+  function_identities: Object.freeze([
+    'public.aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)',
+  ]),
+});
+
 export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql90: AUTHORIZED_SQL90_USERS_ONLY_TENANT_ROLES,
   sql91: AUTHORIZED_SQL91_MOOV_ONBOARDING,
@@ -5272,6 +5297,7 @@ export const RELEASE_2026_10_17_PENDING_SQL_PINS = Object.freeze({
   sql206: AUTHORIZED_SQL206_ENDORSEMENT_FEWER_REMINDERS,
   sql207: AUTHORIZED_SQL207_CLAIMTITAN_REFRESH_FIELDS,
   sql209: AUTHORIZED_SQL209_PARTNER_COMPANY_HOOKS,
+  sql211: AUTHORIZED_SQL211_CHECKALT_RESET_REFUSED_ATTEMPT,
   sql76: AUTHORIZED_SQL76_RELEASE_TENANT_PARTNERSHIP_CONSENT,
 });
 
@@ -5288,7 +5314,7 @@ export function isSql30TenantDocumentsDocType(input = {}) {
   return pinIdentifiersMatch(input, AUTHORIZED_SQL30_TENANT_DOCUMENTS_DOC_TYPE);
 }
 
-/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207, sql209; sql76 for production) an input names, or null. */
+/** The release 2026-10-17 migration key (sql90 ... sql106, sql108 ... sql148, sql150, sql152 ... sql156, sql158, sql159, sql160, sql161, sql162, sql163, sql164, sql165, sql166, sql167, sql168, sql169, sql170, sql171, sql172, sql173, sql174, sql175, sql176, sql177, sql178, sql179, sql180, sql181, sql182, sql183, sql184, sql185, sql186, sql187, sql188, sql189, sql190, sql191, sql192, sql193, sql194, sql195, sql196, sql197, sql198, sql199, sql200, sql201, sql202, sql203, sql204, sql205, sql206, sql207, sql209, sql211; sql76 for production) an input names, or null. */
 export function releaseSqlMigrationKey(input = {}) {
   return Object.keys(RELEASE_2026_10_17_PENDING_SQL_PINS)
     .find((key) => pinIdentifiersMatch(input, RELEASE_2026_10_17_PENDING_SQL_PINS[key])) || null;
