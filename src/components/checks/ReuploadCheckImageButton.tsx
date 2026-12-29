@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Upload, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { compressCheckImage } from "@/lib/compressCheckImage";
+import { savePhotoBeforeDarkening } from "@/lib/savePhotoBeforeDarkening";
 import { useAuth } from "@/hooks/useAuth";
 import { useCanMoveChecks } from "@/hooks/useCanMoveChecks";
 import { useToast } from "@/hooks/use-toast";
@@ -60,7 +61,7 @@ export function ReuploadCheckImageButton({
   const sideLabel = side === "front" ? "Front" : "Back";
   const label = pathIsUsable ? `Replace ${sideLabel}` : `Upload ${sideLabel}`;
 
-  const handleFile = async (rawFile: File | null, placement?: { endorsementBox: EndorsementPhotoGuideBox }) => {
+  const handleFile = async (rawFile: File | null, placement?: { endorsementBox: EndorsementPhotoGuideBox }, beforeDarkening?: File) => {
     if (!rawFile) return;
     setUploading(true);
     try {
@@ -69,6 +70,12 @@ export function ReuploadCheckImageButton({
       const file = await compressCheckImage(rawFile);
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
       const path = `checks/reupload/${checkId}/${side}-${Date.now()}.${ext}`;
+      // A darkened photo replaces the check image only after the photo as it was taken is saved in the check's Files.
+      let beforeDarkeningPath: string | null = null;
+      if (beforeDarkening) {
+        beforeDarkeningPath = await savePhotoBeforeDarkening({ checkId, side, photo: beforeDarkening, uploadedBy: user?.id ?? null });
+        qc.invalidateQueries({ queryKey: ["check-files", checkId] });
+      }
       const { error: upErr } = await supabase.storage
         .from("claim-files")
         .upload(path, file, {
@@ -105,7 +112,11 @@ export function ReuploadCheckImageButton({
           check_intake_item_id: checkId,
           action: `reupload_${side}_image`,
           actor_id: user?.id ?? null,
-          details: { storage_path: path, file_name: file.name },
+          details: {
+            storage_path: path,
+            file_name: file.name,
+            ...(beforeDarkeningPath ? { darkened: true, before_darkening_path: beforeDarkeningPath } : {}),
+          },
         } as any);
       } catch {
         // ignore audit errors
@@ -142,7 +153,8 @@ export function ReuploadCheckImageButton({
         side={side}
         movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped, placement) => { setPendingCrop(null); handleFile(cropped, placement); }}
+        allowDarken
+        onConfirm={(cropped, placement, beforeDarkening) => { setPendingCrop(null); handleFile(cropped, placement, beforeDarkening); }}
       />
       <input
         ref={inputRef}

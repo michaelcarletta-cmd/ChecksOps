@@ -14,6 +14,7 @@ import { DEPOSITS_DISABLED_MESSAGE, useTenantDepositsEnabled } from "@/lib/tenan
 import { DepositsDisabledNotice } from "@/components/deposit-ops/DepositsDisabledNotice";
 import { supabase } from "@/integrations/supabase/client";
 import { isAwsStaging, awsApiBaseUrl } from "@/lib/awsStaging";
+import { savePhotoBeforeDarkening } from "@/lib/savePhotoBeforeDarkening";
 import { CheckAltImageComplianceCard } from "@/components/checks/CheckAltImageComplianceCard";
 import { ChecksHeaderOperatingBalance } from "@/components/checks/ChecksHeaderOperatingBalance";
 import { MobileSectionMenu } from "@/components/checks/MobileSectionMenu";
@@ -2683,6 +2684,8 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
   // Where the person put the endorsement box when cropping the back photo; the stamp follows it.
   const [backGuideBox, setBackGuideBox] = useState<EndorsementPhotoGuideBox | null>(null);
   const [pendingCrop, setPendingCrop] = useState<{ file: File; side: "front" | "back" } | null>(null);
+  // Photos the person made darker, as they were before; saved in the check's Files.
+  const [beforeDarkening, setBeforeDarkening] = useState<{ front?: File; back?: File }>({});
   const [claimId, setClaimId] = useState<string>("");
   const [claimSearch, setClaimSearch] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -2750,6 +2753,10 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
         });
         check = created.check as { id: string };
         prefix = created.imagePrefix.replace(/\/$/, "");
+        for (const side of ["front", "back"] as const) {
+          const photo = beforeDarkening[side];
+          if (photo) await savePhotoBeforeDarkening({ checkId: check.id, side, photo, uploadedBy: user.id });
+        }
       } else {
         const claimDir = claimId || "unclaimed";
         prefix = `checks/${user.id}/${claimDir}`;
@@ -2911,7 +2918,10 @@ function CheckUploadForm({ onSuccess }: { onSuccess: () => void }) {
         side={pendingCrop?.side}
         movableEndorsementGuide
         onCancel={() => setPendingCrop(null)}
-        onConfirm={(cropped, placement) => {
+        // Only where the check exists before its photos are stored, so the original can be saved first.
+        allowDarken={isAwsStaging()}
+        onConfirm={(cropped, placement, original) => {
+          if (pendingCrop) setBeforeDarkening((saved) => ({ ...saved, [pendingCrop.side]: original }));
           if (pendingCrop?.side === "front") setFrontFile(cropped);
           else if (pendingCrop?.side === "back") {
             setBackFile(cropped);
