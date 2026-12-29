@@ -212,6 +212,7 @@ export const MIGRATIONS = Object.freeze({
   'sql206-endorsement-fewer-reminders': RELEASE_2026_10_17_PENDING_SQL_PINS.sql206,
   'sql207-claimtitan-refresh-fields': RELEASE_2026_10_17_PENDING_SQL_PINS.sql207,
   'sql209-partner-company-hooks': RELEASE_2026_10_17_PENDING_SQL_PINS.sql209,
+  'sql211-checkalt-reset-refused-attempt': RELEASE_2026_10_17_PENDING_SQL_PINS.sql211,
 });
 
 const LAMBDA_CODE_SHA_RE = /^[A-Za-z0-9+/]{43}=$/;
