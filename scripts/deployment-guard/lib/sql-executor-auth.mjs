@@ -5161,8 +5161,8 @@ export const AUTHORIZED_SQL209_PARTNER_COMPANY_HOOKS = Object.freeze({
 // function, aws_checkalt_reset_refused_attempt, which the file calls once for the minute 2026-12-29 19:53 UTC to put the
 // one deposit attempt Check Alt answered not-ok (status error, failure_class provider_error) back to queued. No
 // predecessor (release-sql-specs.mjs); staging must hold no such attempt in the window
-// (checkalt_refused_attempt_in_window), production exactly one. Pending until a reviewed pin change records a staging
-// read-live (ops/production-sql-211-apply.md).
+// (checkalt_refused_attempt_in_window), production exactly one. Staging apply authorized (wave 100) from staging
+// read-live run 52626573491: the function absent, equal to the derived pre-state (ops/production-sql-211-apply.md).
 export const AUTHORIZED_SQL211_CHECKALT_RESET_REFUSED_ATTEMPT = Object.freeze({
   key: 'sql211',
   filename: 'aws/workflows/sql/211_checkalt_reset_refused_attempt.sql',
@@ -5170,9 +5170,11 @@ export const AUTHORIZED_SQL211_CHECKALT_RESET_REFUSED_ATTEMPT = Object.freeze({
   // The commit that last authored the file bytes.
   commit: '646e65ada3d49d654f6dc50994d10b1aca6f848d',
   source_sha256: 'ca6f6ca3d0e468c50055f8ad4815cebdcc96a4d17d8a76cdd1df84bb9c060b97',
-  authorization: 'pending',
-  execute: false,
-  expected_live_definition_sha256: null,
+  authorization: 'Owner approved 2026-12-29: staging apply (wave 100) from staging read-live run 52626573491',
+  execute: true,
+  // Staging read-live run 52626573491 (main 97de947f, after executor inspect run 52624987534 and deploy run 52625808129 at the
+  // same main): already_applied false, precondition_failures []. Equal to the derived pre-state (the function absent).
+  expected_live_definition_sha256: '2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b',
   // Code-derived: releaseIntendedHash('sql211', file bytes) (release-sql-state.mjs); re-derived by the tests.
   intended_replacement_sha256: '3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035',
   // The file creates and sets the ACL of this function.

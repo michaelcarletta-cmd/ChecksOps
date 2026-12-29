@@ -74,7 +74,21 @@ other `checkalt_deposits` row; no `check_billing_events` row (a `failed_deposit`
 error, if any, stays; SQL 152 records at most one per deposit row, so another error on the retry adds none). No API,
 Lambda or SPA change.
 
-**Status:** tooling built; staging and production pins pending (`execute: false`). Nothing applied or read.
+**Status:** staging pin execute-authorized (wave 100); not applied anywhere. The production pin is pending.
+
+**Staging read-live (2026-12-29 22:26 UTC).** Run 52626573491, after executor inspect run 52624987534, which read the live
+executor `ctPrKcd37VAWQuABiWQDJR6aa8H8hvcjv4DuUUWoVIw=` without main's package (it adds only
+`sql/211_checkalt_reset_refused_attempt.sql` and supersedes the three release-engine modules), and executor deploy run
+52625808129, which left it at `nkfeRpcU5fUKgnxzGd2kb7YYjzR9ngu7A3fBrRrYyeA=`; all three at main `97de947f`:
+`already_applied` false, `precondition_failures` `[]`, `prerequisites_missing` `[]`, `predecessors` `{}`, the function
+absent, the definer can reach both tables, and the counts `checkalt_refused_attempts_in_window` 0 and
+`checkalt_refused_reset_attempts_in_window` 0. Live `2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b`, equal
+to the derived absent pre-state (below). Recorded in the staging pin (`expected_live_definition_sha256`, `execute: true`,
+wave 100, with the owner's words in `aws/tests/helpers/staging-sql-wave1.mjs`). Staging holds no such attempt, so the
+staging apply proves the zero-row path only; the one-row reset is proven on PostgreSQL 16
+(`aws/tests/sql211-checkalt-reset-refused-attempt-pg.test.mjs`). The staging apply is a separate run, after this pin is
+merged and the executor is redeployed carrying it. The production pin stays pending; the release tool has not read
+production for SQL 211.
 
 ## Order
 
