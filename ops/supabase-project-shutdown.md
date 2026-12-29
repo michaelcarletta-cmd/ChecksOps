@@ -161,3 +161,9 @@ from the plan.
   `scripts/check-publish-keys.mjs` now fails if a root `.env` file sets a Supabase value again.
   Kept: `index.html` still names two `lovable.app` hosts, because its inline script is allowed by hash in the
   live Content-Security-Policy and changing it needs a guarded header update first.
+- **Step 5 item 1, continued 2026-12-29 (repository change, nothing deployed):** removed those two hosts from
+  `index.html` and the Lovable preview helper `src/integrations/supabase/previewAuthStorage.ts`. The inline
+  script's hash changes, so after each guarded SPA upload (staging, then production) refresh that environment's
+  policy: inspect reports `ENFORCING_STALE`, then enforce (`ops/deployment-guard/STAGING_CSP_HEADERS.md`,
+  `ops/deployment-guard/PRODUCTION_CSP_HEADERS.md`). Until then the browser blocks that one script, which only
+  sets the page title; `src/main.tsx` sets the same title.

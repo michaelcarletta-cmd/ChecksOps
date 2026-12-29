@@ -189,3 +189,11 @@ test('dry-run scripts refuse --apply and print no production mutation', () => {
   assert.equal(rollback.status, 0);
   assert.equal(JSON.parse(rollback.stdout).wouldChangeProduction, false);
 });
+
+test('the SPA source names no lovable.app host and has no Lovable preview helper', () => {
+  assert.equal(read('index.html').includes('lovable.app'), false);
+  const files = fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }).filter((f) => /\.(ts|tsx)$/.test(f));
+  assert.ok(files.length > 100);
+  assert.deepEqual(files.filter((f) => read(path.join('src', f)).includes('lovable.app')), []);
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/integrations/supabase/previewAuthStorage.ts')), false);
+});
