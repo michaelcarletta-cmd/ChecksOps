@@ -19,6 +19,6 @@
     "@capgo/capacitor-native-biometric": "8.9.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.0"
+    "@capacitor/cli": "8.7.2"
   }
 }
