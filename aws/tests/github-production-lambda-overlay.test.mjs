@@ -147,10 +147,43 @@ const CLAIMTITAN_NOTE = ' ClaimTitan connection API (owner 2026-12-19, planning 
 // applied record. Its own test is at the end. It is the newest layer: companyHooksRecordPre restates each row as planned (its
 // previous manifest, expecting that manifest's live bytes) and the notes without the record sentence; companyKeysPre applies it
 // first, so every older read-back goes through it.
+// Check Alt refusal message (2026-12-29, planning only, owner "yes, write the fix and merge 2776"): checkalt-submit.mjs REPLACEs
+// the bytes the twenty-ninth production rebuild put live, no SQL. Its own test is at the end. It is the newest layer:
+// refusalMessageMain is a member's bytes before that plan (its live_sha256, else main's), refusalMessagePre restates the plan as
+// it stood before it (the applied row, and the notes without its sentence), and refusalMessageMainStandsIn lets a replay of an
+// older plan accept main's bytes. companyKeysMain and companyHooksRecordPre apply it first, and companySwitchMainStandsIn applies
+// it last (it starts from that plan's bytes), so every older read-back goes through it.
+const REFUSAL_MESSAGE_REL = 'aws/tests/fixtures/production-checkalt-refusal-message-manifest-2026-12-29.json';
+const REFUSAL_MESSAGE = JSON.parse(fs.readFileSync(path.join(ROOT, REFUSAL_MESSAGE_REL), 'utf8'));
+const REFUSAL_MESSAGE_NOTE = ' Check Alt refusal message (2026-12-29, planning only)';
+const refusalMessageMain = (member) => REFUSAL_MESSAGE.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+const refusalMessagePre = (plan) => {
+  for (const [name, entry] of Object.entries(REFUSAL_MESSAGE.members)) {
+    if (plan.members[name]?.manifest !== REFUSAL_MESSAGE_REL) continue;
+    const record = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
+    assert.equal(record.accepted_sha256, entry.live_sha256, name);
+    plan.members[name] = { ...plan.members[name], accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+  }
+  const at = plan.notes.indexOf(REFUSAL_MESSAGE_NOTE);
+  if (at !== -1) plan.notes = plan.notes.slice(0, at);
+  return plan;
+};
+const PLAN_PRE_REFUSAL_MESSAGE = refusalMessagePre(structuredClone(PLAN));
+/** A replay of a plan before this one: main's bytes stand in for the ones it moved on from. */
+const refusalMessageMainStandsIn = (plan0) => {
+  const plan = structuredClone(plan0);
+  for (const [name, entry] of Object.entries(REFUSAL_MESSAGE.members)) {
+    const row = plan.members[name];
+    if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
+  }
+  return plan;
+};
 const COMPANY_HOOKS_APPLIED_REL = 'aws/tests/fixtures/production-partner-company-hooks-applied-manifest-2026-12-27.json';
 const COMPANY_HOOKS_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, COMPANY_HOOKS_APPLIED_REL), 'utf8'));
 const COMPANY_HOOKS_RECORD_NOTE = ' Production record (2026-12-27): partner company access and the SQL 209 validator applied';
 const companyHooksRecordPre = (plan) => {
+  // (The Check Alt refusal message plan, which came later, is read back first.)
+  refusalMessagePre(plan);
   for (const [name, entry] of Object.entries(COMPANY_HOOKS_APPLIED.members)) {
     if (plan.members[name]?.manifest !== COMPANY_HOOKS_APPLIED_REL) continue;
     const planned = JSON.parse(fs.readFileSync(path.join(ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -165,7 +198,8 @@ const PLAN_PRE_COMPANY_HOOKS_RECORD = companyHooksRecordPre(structuredClone(PLAN
 const COMPANY_KEYS_REL = 'aws/tests/fixtures/production-partner-company-keys-manifest-2026-12-24.json';
 const COMPANY_KEYS = JSON.parse(fs.readFileSync(path.join(ROOT, COMPANY_KEYS_REL), 'utf8'));
 const COMPANY_KEYS_NOTE = ' Partner keys with company access (2026-12-24, planning only)';
-const companyKeysMain = (member) => COMPANY_KEYS.members[member]?.live_sha256 ?? sha(`aws/functions/api/${member}`);
+// (Main's bytes, read before the Check Alt refusal message plan, which came later.)
+const companyKeysMain = (member) => COMPANY_KEYS.members[member]?.live_sha256 ?? refusalMessageMain(member);
 const companyKeysPre = (plan) => {
   // (The production record, which came later, is read back first.)
   companyHooksRecordPre(plan);
@@ -363,7 +397,8 @@ const companySwitchMainStandsIn = (plan0) => {
     const row = plan.members[name];
     if (row?.accepted_sha256 === entry.live_sha256) plan.members[name] = { ...row, accepted_sha256: entry.accepted_sha256 };
   }
-  return plan;
+  // (The Check Alt refusal message plan, which came later, stands in last: it starts from this plan's bytes.)
+  return refusalMessageMainStandsIn(plan);
 };
 const REBUILD28_APPLIED_REL = 'aws/tests/fixtures/production-twenty-eighth-rebuild-applied-manifest-2026-12-22.json';
 const REBUILD28_APPLIED = JSON.parse(fs.readFileSync(path.join(ROOT, REBUILD28_APPLIED_REL), 'utf8'));
@@ -20656,6 +20691,8 @@ test('Auto-deposit company switch (2026-12-22, planning only): checkalt-authz.mj
   const JOB = 'auto-deposit.mjs';
   // (Read before the twenty-ninth production rebuild record, 2026-12-22, which put these bytes live. Its own test is next.)
   const AT = PLAN_PRE_REBUILD29_RECORD;
+  // (Main's bytes stand in for the ones the Check Alt refusal message plan, 2026-12-29, moved on from.)
+  const REPLAY = refusalMessageMainStandsIn(AT);
   const manifest = COMPANY_SWITCH;
   assert.equal(manifest.workstream_id, 'production-auto-deposit-company-switch');
   assert.equal(manifest.deploy_authorized, false);
@@ -20665,7 +20702,7 @@ test('Auto-deposit company switch (2026-12-22, planning only): checkalt-authz.mj
   for (const text of ['"yes, build it and open a draft PR"', 'No SQL, no hold', 'No rebuild section lists the new bytes', 'Not verified by this manifest']) assert.ok(manifest.notes.includes(text), text);
   assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION|DEPLOY FULL API PACKAGE/);
   for (const [name, entry] of Object.entries(manifest.members)) {
-    assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${name}`), name);
+    assert.equal(entry.accepted_sha256, refusalMessageMain(name), name);
     assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
     assert.ok(manifest.notes.includes(`${name} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`), name);
   }
@@ -20678,12 +20715,12 @@ test('Auto-deposit company switch (2026-12-22, planning only): checkalt-authz.mj
     assert.deepEqual(AT.members[name], { ...row, accepted_sha256: entry.accepted_sha256, manifest: COMPANY_SWITCH_REL }, name);
     assert.deepEqual(before.members[name], { ...row, accepted_sha256: entry.live_sha256, manifest: entry.previous_manifest }, name);
     // Inspect: READY on the recorded live bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: AT }).ok, true, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: REPLAY }).ok, true, name);
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
-    const ready = await run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(name, { sha256: entry.live_sha256, plan: AT }) });
+    const ready = await run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(name, { sha256: entry.live_sha256, plan: REPLAY }) });
     assert.deepEqual([ready.state, ready.mutation], ['READY', false], name);
-    assert.equal((await run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(name, { sha256: entry.accepted_sha256, plan: AT }) })).state, 'ALREADY_ACCEPTED', name);
-    await assert.rejects(run(inspect, { root: ROOT, plan: AT, inspectLive: liveFor(name, { sha256: 'c'.repeat(64), plan: AT }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
+    assert.equal((await run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: REPLAY }) })).state, 'ALREADY_ACCEPTED', name);
+    await assert.rejects(run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(name, { sha256: 'c'.repeat(64), plan: REPLAY }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, name);
   }
   // Nothing else in the plan moves.
   for (const name of Object.keys(AT.members)) if (![AUTHZ, SUBMIT].includes(name)) assert.deepEqual(before.members[name], AT.members[name], name);
@@ -20703,7 +20740,11 @@ test('Production record (2026-12-22): the twenty-ninth production rebuild (run 5
   const production = JSON.parse(fs.readFileSync(path.join(ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8')).environments.production;
   const rebuild = [production, ...production.history].find((section) => section.applied?.run_id === '51163188489');
   const REPLACED = ['providers/production/checkalt-submit.mjs', 'providers/production/checkalt-authz.mjs'];
-  const onMain = (name) => sha(`aws/functions/api/${name}`);
+  // (Main's bytes and the plan are read before the Check Alt refusal message plan, 2026-12-29, which came later.)
+  const onMain = refusalMessageMain;
+  const PLAN = PLAN_PRE_REFUSAL_MESSAGE;
+  // (The same plan for the inspect replays, with main's bytes standing in for the ones that plan moved on from.)
+  const REPLAY = refusalMessageMainStandsIn(PLAN);
   assert.equal(record.workstream_id, 'production-twenty-ninth-rebuild-applied');
   assert.equal(record.deploy_authorized, false);
   assert.equal(record.live_lambda, FUNCTION_NAME);
@@ -20737,13 +20778,13 @@ test('Production record (2026-12-22): the twenty-ninth production rebuild (run 5
     assert.equal(planned.accepted_sha256, onMain(name), name);
     assert.deepEqual(record.members[name], { live_sha256: onMain(name), accepted_sha256: onMain(name), operation: 'replace', previous_manifest: COMPANY_SWITCH_REL }, name);
     assert.deepEqual(PLAN.members[name], { ...planned, expected_live_sha256: onMain(name), manifest: REBUILD29_APPLIED_REL }, name);
-    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: PLAN }).ok, true, name);
+    assert.equal(resolvePlannedMember(name, { root: ROOT, plan: REPLAY }).ok, true, name);
     // Inspect, committed: the applied bytes are ALREADY_ACCEPTED (as the two runs read); anything else is a stop.
     const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: name };
-    const done = await run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: onMain(name) }) });
+    const done = await run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(name, { sha256: sha(`aws/functions/api/${name}`), plan: REPLAY }) });
     assert.deepEqual([done.state, done.mutation], ['ALREADY_ACCEPTED', false], name);
     for (const other of [planned.expected_live_sha256, 'd'.repeat(64)]) {
-      await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(name, { sha256: other }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
+      await assert.rejects(run(inspect, { root: ROOT, plan: REPLAY, inspectLive: liveFor(name, { sha256: other, plan: REPLAY }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED, `${name} ${other}`);
     }
   }
   // (Read before the partner API key test plan, 2026-12-22, planning only, which came later: its own test is next.)
@@ -20997,6 +21038,8 @@ test('Partner keys with company access (2026-12-24, planning only): partner-conn
 test('Production record (2026-12-27): partner-api.mjs, partner-connections.mjs and db-readonly-validate.mjs applied from main a60a152e in plan order, VERIFIED; each REPLACE row expects the applied bytes and names the applied record; nothing else moves', async () => {
   const record = COMPANY_HOOKS_APPLIED;
   const NAMES = [PARTNER_API_ADD, PARTNER_CONNECTIONS_ADD, 'db-readonly-validate.mjs'];
+  // (The plan is read before the Check Alt refusal message plan, 2026-12-29, which came later.)
+  const PLAN = PLAN_PRE_REFUSAL_MESSAGE;
   const before = PLAN_PRE_COMPANY_HOOKS_RECORD;
   assert.equal(record.workstream_id, 'production-partner-company-hooks-applied');
   assert.equal(record.deploy_authorized, false);
@@ -21030,4 +21073,38 @@ test('Production record (2026-12-27): partner-api.mjs, partner-connections.mjs a
   assert.ok(PLAN.notes.startsWith(before.notes));
   assert.ok(PLAN.notes.slice(before.notes.length).startsWith(COMPANY_HOOKS_RECORD_NOTE));
   assert.ok(PLAN.notes.endsWith(`names the applied record (${path.basename(COMPANY_HOOKS_APPLIED_REL)}).`));
+});
+
+test('Check Alt refusal message (2026-12-29, planning only): checkalt-submit.mjs REPLACEs the live bytes; no SQL hold; nothing else moves', async () => {
+  const SUBMIT = 'providers/production/checkalt-submit.mjs';
+  const manifest = REFUSAL_MESSAGE;
+  assert.equal(manifest.workstream_id, 'production-checkalt-refusal-message');
+  assert.equal(manifest.deploy_authorized, false);
+  assert.match(manifest.authorization, /^Pending owner review \(2026-12-29\)\. Planning only/);
+  assert.equal(manifest.live_lambda, FUNCTION_NAME);
+  assert.deepEqual(Object.keys(manifest.members), [SUBMIT]);
+  for (const text of ['"yes, write the fix and merge 2776"', 'No SQL, no hold', 'No rebuild section lists the new bytes', 'Not verified by this manifest']) assert.ok(manifest.notes.includes(text), text);
+  assert.doesNotMatch(manifest.notes, /DEPLOY [^ ]+ TO PRODUCTION|DEPLOY FULL API PACKAGE/);
+  const entry = manifest.members[SUBMIT];
+  assert.equal(entry.accepted_sha256, sha(`aws/functions/api/${SUBMIT}`));
+  assert.notEqual(entry.accepted_sha256, entry.live_sha256);
+  assert.equal(entry.live_sha256, REBUILD29_APPLIED.members[SUBMIT].accepted_sha256);
+  assert.ok(manifest.notes.includes(`${SUBMIT} REPLACE ${entry.live_sha256.slice(0, 8)} -> ${entry.accepted_sha256.slice(0, 8)}`));
+  const before = PLAN_PRE_REFUSAL_MESSAGE;
+  const row = { operation: 'replace', expected_live_sha256: entry.live_sha256, sql_before: null };
+  assert.deepEqual(PLAN.members[SUBMIT], { ...row, accepted_sha256: entry.accepted_sha256, manifest: REFUSAL_MESSAGE_REL });
+  assert.deepEqual(before.members[SUBMIT], { ...row, accepted_sha256: entry.live_sha256, manifest: entry.previous_manifest });
+  // Inspect: READY on the recorded live bytes, ALREADY_ACCEPTED on main's, anything else a reconciliation stop.
+  assert.equal(resolvePlannedMember(SUBMIT, { root: ROOT, plan: PLAN }).ok, true);
+  const inspect = { ...ENV, CHECKSOPS_PRODUCTION_DEPLOY_MODE: 'inspect', CHECKSOPS_PRODUCTION_OVERLAY_MEMBER: SUBMIT };
+  const ready = await run(inspect, { root: ROOT, inspectLive: liveFor(SUBMIT, { sha256: entry.live_sha256 }) });
+  assert.deepEqual([ready.state, ready.mutation], ['READY', false]);
+  assert.equal((await run(inspect, { root: ROOT, inspectLive: liveFor(SUBMIT, { sha256: entry.accepted_sha256 }) })).state, 'ALREADY_ACCEPTED');
+  await assert.rejects(run(inspect, { root: ROOT, inspectLive: liveFor(SUBMIT, { sha256: 'c'.repeat(64) }) }), (error) => error.code === CODES.SOURCE_RECONCILIATION_REQUIRED);
+  // Nothing else in the plan moves.
+  for (const name of Object.keys(PLAN.members)) if (name !== SUBMIT) assert.deepEqual(before.members[name], PLAN.members[name], name);
+  for (const key of ['order', 'sql_prerequisites', 'do_not_overlay', 'live_identity_at_plan']) assert.deepEqual(before[key], PLAN[key], key);
+  assert.ok(PLAN.notes.startsWith(before.notes));
+  assert.ok(PLAN.notes.slice(before.notes.length).startsWith(REFUSAL_MESSAGE_NOTE));
+  assert.ok(PLAN.notes.endsWith(`Manifest ${REFUSAL_MESSAGE_REL}. Nothing deployed.`));
 });

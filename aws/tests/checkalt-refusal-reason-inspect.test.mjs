@@ -29,6 +29,7 @@ import {
   refusedRow,
 } from '../../scripts/deployment-guard/lib/checkalt-refusal-reason-inspect.mjs';
 import { ONE_SHOT_TOOLS } from '../../scripts/deployment-guard/lib/production-sql-one-shot.mjs';
+import { providerRefusalReason } from '../functions/api/providers/production/checkalt-submit.mjs';
 import { pgSkipReason, startPg } from './helpers/stakeholder-policies-pg.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -191,7 +192,8 @@ test('redactReason keeps the words and removes what identifies an account, perso
 
 test('the default reason and the refused rule are the submit path\'s and SQL 201\'s', () => {
   const submit = fs.readFileSync(path.join(ROOT, 'aws/functions/api/providers/production/checkalt-submit.mjs'), 'utf8');
-  assert.ok(submit.includes(`lastError: resp.ok ? null : String(json?.statusDescription || json?.error || '${DEFAULT_REASON}').slice(0, 300),`));
+  assert.ok(submit.includes('lastError: resp.ok ? null : providerRefusalReason(json, ['));
+  assert.equal(providerRefusalReason({ httpCode: 400 }), DEFAULT_REASON);
   const sql201 = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql/201_checkalt_reset_error_attempt.sql'), 'utf8');
   for (const part of ['d.checkalt_reference IS NULL', "d.status = 'error'", "d.failure_class = 'provider_error'", 'd.last_error IS NOT NULL']) {
     assert.ok(sql201.includes(part), part);

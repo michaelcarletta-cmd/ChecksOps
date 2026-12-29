@@ -33,12 +33,32 @@ const SHA = 'a'.repeat(40);
 const NOW = Date.parse('2026-10-21T12:00:00.000Z');
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
+// Check Alt refusal message (2026-12-29, planning only): checkalt-submit.mjs moves on from the bytes the forty-eighth staging and
+// twenty-ninth production sections put live; no rebuild section lists the new bytes. It is the newest layer, so it is read back
+// first: ctSyncLogBefore applies refusalMessageBefore, and companyHooksRecordRowPre applies refusalMessageRowPre.
+const REFUSAL_MESSAGE_REL = 'aws/tests/fixtures/production-checkalt-refusal-message-manifest-2026-12-29.json';
+const REFUSAL_MESSAGE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, REFUSAL_MESSAGE_REL), 'utf8'));
+const refusalMessageBefore = (name, onMain) => {
+  const entry = REFUSAL_MESSAGE.members[name];
+  if (!entry) return onMain;
+  assert.equal(entry.operation, 'replace', name);
+  assert.equal(entry.accepted_sha256, onMain, `${name}: main's bytes are the Check Alt refusal message plan's accepted bytes`);
+  return entry.live_sha256;
+};
+const refusalMessageRowPre = (row) => {
+  if (row?.manifest !== REFUSAL_MESSAGE_REL) return row;
+  const [name, entry] = Object.entries(REFUSAL_MESSAGE.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256);
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
+  assert.equal(record.accepted_sha256, entry.live_sha256, name);
+  return { ...row, accepted_sha256: record.accepted_sha256, expected_live_sha256: record.live_sha256, manifest: entry.previous_manifest };
+};
 // Production record (2026-12-27): guarded overlay runs (VERIFIED) put the bytes of the partner company access, company keys and
 // SQL 209 validator plans live. companyHooksRecordRowPre reads such an overlay plan row as planned; companyKeysRowPre and
 // validatorSql209RowPre apply it first.
 const COMPANY_HOOKS_APPLIED_REL = 'aws/tests/fixtures/production-partner-company-hooks-applied-manifest-2026-12-27.json';
 const COMPANY_HOOKS_APPLIED = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, COMPANY_HOOKS_APPLIED_REL), 'utf8'));
-const companyHooksRecordRowPre = (row) => {
+const companyHooksRecordRowPre = (row0) => {
+  const row = refusalMessageRowPre(row0);
   if (row?.manifest !== COMPANY_HOOKS_APPLIED_REL) return row;
   const [name, entry] = Object.entries(COMPANY_HOOKS_APPLIED.members).find(([, e]) => e.accepted_sha256 === row.accepted_sha256);
   const planned = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, entry.previous_manifest), 'utf8')).members[name];
@@ -561,7 +581,9 @@ const VALIDATOR_SQL209 = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, VALIDAT
 // is main's bytes read that way. It is the newest layer, so it is read back first: validatorSql209Before applies it.
 const CT_SYNC_LOG_JOB_MANIFEST = 'aws/tests/fixtures/claimtitan-sync-run-log-job-manifest-2026-12-23.json';
 const CT_SYNC_LOG_JOB = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, CT_SYNC_LOG_JOB_MANIFEST), 'utf8'));
-const ctSyncLogBefore = (name, onMain) => {
+const ctSyncLogBefore = (name, onMain0) => {
+  // (The Check Alt refusal message plan, which came later, is read back first.)
+  const onMain = refusalMessageBefore(name, onMain0);
   const entry = CT_SYNC_LOG_JOB.members[name];
   if (!entry) return onMain;
   assert.equal(entry.operation, 'replace', name);
@@ -4399,7 +4421,8 @@ test('the staging history keeps the forty-eighth section (inspect 51149952322, a
     assert.equal(later.added?.[AUTHZ], undefined, later.inspect?.run_id);
   }
   for (const [name, row] of Object.entries(section.members)) {
-    assert.deepEqual(row, { live_sha256: COMPANY_SWITCH.members[name].live_sha256, accepted_sha256: mainBytes(name) }, name);
+    // (Main's bytes, read before the Check Alt refusal message plan, 2026-12-29, which came later.)
+    assert.deepEqual(row, { live_sha256: COMPANY_SWITCH.members[name].live_sha256, accepted_sha256: refusalMessageBefore(name, mainBytes(name)) }, name);
     assert.equal(row.accepted_sha256, COMPANY_SWITCH.members[name].accepted_sha256, name);
     assert.ok(staging.inspect.notes.includes(`${name === AUTHZ ? 'unlisted_change' : 'live_mismatch'} ${name} ${row.live_sha256.slice(0, 8)}... -> ${row.accepted_sha256.slice(0, 8)}...`), name);
   }
@@ -10466,7 +10489,8 @@ test('the production plan section accepts inspect run 51159000360 and records ap
   assert.deepEqual(section.removed, {});
   assert.deepEqual(section.dependencies, { added: {}, removed: {}, changed: {} });
   for (const [name, row] of Object.entries(section.members)) {
-    assert.deepEqual(row, { live_sha256: COMPANY_SWITCH.members[name].live_sha256, accepted_sha256: mainBytes(name) }, name);
+    // (Main's bytes, read before the Check Alt refusal message plan, 2026-12-29, which came later.)
+    assert.deepEqual(row, { live_sha256: COMPANY_SWITCH.members[name].live_sha256, accepted_sha256: refusalMessageBefore(name, mainBytes(name)) }, name);
     assert.ok(production.inspect.notes.includes(`${name} ${row.live_sha256.slice(0, 8)}... -> ${row.accepted_sha256.slice(0, 8)}...`), name);
   }
   for (const name of [JOB, SUBMIT]) assert.equal(section.members[name].live_sha256, twentyEighth.members[name].accepted_sha256, name);
@@ -13130,7 +13154,8 @@ test('Auto-deposit company switch (2026-12-22, planning only): checkalt-authz.mj
   assert.equal(COMPANY_SWITCH.deploy_authorized, false);
   assert.deepEqual(Object.keys(COMPANY_SWITCH.members), ['providers/production/checkalt-authz.mjs', 'providers/production/checkalt-submit.mjs', 'auto-deposit.mjs']);
   for (const [name, entry] of Object.entries(COMPANY_SWITCH.members)) {
-    assert.equal(entry.accepted_sha256, mainBytes(name), name);
+    // (Main's bytes, read before the Check Alt refusal message plan, 2026-12-29, which came later.)
+    assert.equal(entry.accepted_sha256, refusalMessageBefore(name, mainBytes(name)), name);
     assert.notEqual(entry.accepted_sha256, entry.live_sha256, name);
     assert.equal(companySwitchBefore(name, mainBytes(name)), entry.live_sha256, name);
     const fortyEighth = [...staging.history, staging].find((section) => section.inspect?.run_id === '51149952322');
@@ -13168,4 +13193,20 @@ test('Partner alert sender (2026-12-23, planning only): partner-webhook-sender.m
   const sections = ['staging', 'production'].flatMap((env) => [...raw.environments[env].history, raw.environments[env]]);
   assert.deepEqual(sections.filter((section) => section.added?.[NAME] === entry.live_sha256).map((section) => section.inspect.run_id), ['48377463103', '48584011141']);
   for (const section of sections) assert.equal(section.members?.[NAME], undefined, section.inspect?.run_id);
+});
+
+test('Check Alt refusal message (2026-12-29, planning only): checkalt-submit.mjs moves on from the bytes both environments\' newest sections put live; no rebuild section lists the new bytes yet', () => {
+  const NAME = 'providers/production/checkalt-submit.mjs';
+  const { environments } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'ops/deployment-guard/lambda-rebuild-plan.json'), 'utf8'));
+  assert.equal(REFUSAL_MESSAGE.deploy_authorized, false);
+  assert.deepEqual(Object.keys(REFUSAL_MESSAGE.members), [NAME]);
+  const entry = REFUSAL_MESSAGE.members[NAME];
+  assert.equal(entry.accepted_sha256, mainBytes(NAME));
+  assert.equal(refusalMessageBefore(NAME, mainBytes(NAME)), entry.live_sha256);
+  for (const env of ['staging', 'production']) {
+    const listed = [...environments[env].history, environments[env]].filter((section) => section.members?.[NAME] || section.added?.[NAME]);
+    assert.equal(listed.at(-1).status, 'applied', env);
+    assert.equal(listed.at(-1).members[NAME].accepted_sha256, entry.live_sha256, env);
+    for (const section of listed) assert.notEqual(section.members?.[NAME]?.accepted_sha256 ?? section.added[NAME], entry.accepted_sha256, env);
+  }
 });
