@@ -1,8 +1,8 @@
 {
   "id": "sql211-checkalt-reset-refused-attempt-production-apply",
   "migration": "sql211",
-  "authorization": "Owner approved 2026-12-29 (the owner's words: \"yes, merge 2780 and run the unlock on practice\", \"look at the live check once practice passes\", \"write the live permission slip if the live check passes\" and, approving the merge of this pin change, \"merge the live permission slip once checks pass\", none of them the run-time words for a production apply run): production apply of SQL 211 after the staging apply below (production 2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b -> 3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035; data: the one refused attempt of the minute 2026-12-29 19:53 UTC queued again, checkalt_refused_attempts_in_window 1 -> 0, checkalt_refused_reset_attempts_in_window 0 -> 1); execute true takes effect only when this change is merged. It does not itself run or approve a run: each apply still needs the owner's run-time approval for that workstream, a production-sql receipt owning the pinned file, the authorization phrase and a new one_use_id. No API, Lambda or SPA change is part of this pin; the retry is the company pressing Deposit once for that check, same amount, after the apply, a separate step.",
-  "execute": true,
+  "authorization": "Applied to production on 2026-12-29; execute is false again, so this pin is no longer a standing authorization and a re-apply needs a new reviewed pin change. The owner approved the SQL 211 production pin change by the words recorded before (\"yes, merge 2780 and run the unlock on practice\", \"look at the live check once practice passes\", \"write the live permission slip if the live check passes\" and \"merge the live permission slip once checks pass\"), on the staging apply run 52634978920 (2fca4730 -> 3191cd90); the change merged as #2781 (main a10782ae), and the one apply run recorded in applied (workstream prod-sql211-checkalt-reset-refused-attempt-20261229, from main a10782ae, the merge of #2781) ran on the owner's message \"yes, run the real unlock once it's merged\" (the reply to the question whether to run the real unlock, SQL 211, on the live system one time once the pin change is merged), which was passed to it verbatim as the approval statement. That approval covered that run only. The record-and-retire change was opened after the apply as step 5 of the guarded path.",
+  "execute": false,
   "target_environment": "production",
   "target_component": "production-sql",
   "deployment_type": "sql-apply",
@@ -60,5 +60,276 @@
     "ok": true,
     "reference": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/52634978920",
     "basis": "Guarded staging SQL executor apply of sql211-checkalt-reset-refused-attempt, run 52634978920 (2026-12-29, main 0df97ab1, wave 100, staging pin PR #2780 merged to main as 0df97ab13c539062e4a189b912686e3a7047dcd9; pin commit 646e65ad), under the owner's \"yes, merge 2780 and run the unlock on practice\", on the executor deployed by run 52633566609 at main 0df97ab1 (CodeSha256 6WB2XGwa6QKa4EvVX1AXIZ2r+YFQbMoFklNBJv6HcR0= after; live nkfeRpcU5fUKgnxzGd2kb7YYjzR9ngu7A3fBrRrYyeA= before, main's package superseding only lib/sql-executor-auth.mjs), from the staging pre-state read by read-live run 52626573491 and again by read-live run 52634316320 at main 0df97ab1 (2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b, pin_executable true, apply_preconditions_met true, precondition_failures [], checkalt_refused_attempts_in_window 0): result applied, ok true, after 3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035 == intended. Read-live run 52635534377 (2026-12-29, main 0df97ab1) then reported already_applied true, live 3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035, precondition_failures [], checkalt_refused_attempts_in_window 0 and checkalt_refused_reset_attempts_in_window 0 (staging held no refused attempt, so the apply took the zero-row path and reset nothing). Staging's catalog pre-state is production's (the function absent; 2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b in both), so production's catalog transition is the one staging made; the data differs by design (production holds the one refused attempt: checkalt_refused_attempts_in_window 1). The one-row reset, the near misses, the abort on two matches and the triggers are covered on PostgreSQL 16 by aws/tests/sql211-checkalt-reset-refused-attempt-pg.test.mjs, and the executor path by aws/tests/release-sql211-executor.test.mjs. Both environments end at the same intended fingerprint from the same file bytes (source_sha256), pinned in both."
+  },
+  "applied": {
+    "date": "2026-12-29",
+    "result": "applied",
+    "source_commit": "a10782ae12d69fef55357efc427b796a75d7f54a",
+    "source_commit_basis": "SOURCE_COMMIT in the tarball (written by sql53-temporary-transfer) equals --commit, and the tarball sha256 equals --expected-tarball-sha256 as copied by the operator from that transfer run's log (TARBALL_SHA256 line); the run log itself was not read by the one-shot.",
+    "source_tarball": {
+      "file": "source-a10782ae12d69fef55357efc427b796a75d7f54a.tar.gz",
+      "sha256": "a433637b3b6df12fc5489772896d28f6942370696cbc0d0de122d379ebd88f32"
+    },
+    "runner": "i-0c35557c4e5385406",
+    "runner_basis": "operator-supplied --runner (not verified by the one-shot)",
+    "workstream_id": "prod-sql211-checkalt-reset-refused-attempt-20261229",
+    "one_use_id": "sql211-prod-251fcffc-0a8e-4f20-a108-92f212786657",
+    "one_use_id_consumed": true,
+    "one_use_id_consumed_basis": "Inferred from the successful apply (the tool records the one_use_id after COMMIT and only warns if that write fails); the consumed-registry entry was not read back separately.",
+    "owner_approval": "yes, run the real unlock once it's merged",
+    "owner_approval_basis": "As passed in --approval-statement for --approval-scope sql211; the one-shot cannot verify who said it.",
+    "operator": "michaelcarletta-cmd",
+    "pre_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b",
+      "live_matches_expected": true,
+      "already_applied": false,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": true,
+      "precondition_failures": [],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "checkalt_refused_attempts_in_window": 1,
+        "checkalt_refused_reset_attempts_in_window": 0
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)",
+            "state": "absent"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)",
+            "acl": []
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "checkalt_refused_attempts_in_window": 1,
+          "checkalt_refused_reset_attempts_in_window": 0
+        }
+      }
+    },
+    "contract_results": {
+      "claim-ledger": {
+        "ok": true,
+        "test": "aws/tests/claim-ledger-accepted-contract.test.mjs",
+        "evidence": "4/4 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a10782ae12d69fef55357efc427b796a75d7f54a (production-sql-one-shot 0d21a76c-2509-4eb8-9bb8-17f5a9f31259, node --test)"
+      },
+      "tenant-isolation": {
+        "ok": true,
+        "test": "aws/tests/tenant-security-compliance.test.mjs",
+        "evidence": "6/6 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a10782ae12d69fef55357efc427b796a75d7f54a (production-sql-one-shot 0d21a76c-2509-4eb8-9bb8-17f5a9f31259, node --test)"
+      },
+      "financial-write-protections": {
+        "ok": true,
+        "test": "aws/tests/api-write.test.mjs",
+        "evidence": "45/45 on i-0c35557c4e5385406 (operator-supplied --runner (not verified by the one-shot)) at a10782ae12d69fef55357efc427b796a75d7f54a (production-sql-one-shot 0d21a76c-2509-4eb8-9bb8-17f5a9f31259, node --test)"
+      }
+    },
+    "one_shot_run_id": "0d21a76c-2509-4eb8-9bb8-17f5a9f31259",
+    "one_shot_note": "One production-sql-one-shot run verified the source, ran the read-only inspect and the runner contracts, built the manifest, issued the receipt and lease (preflight), evaluated (sql211_production_apply_allowed true), applied (exit 0) and ran the post-apply inspect.",
+    "receipt": {
+      "migration": "sql211",
+      "workstream": "prod-sql211-checkalt-reset-refused-attempt-20261229",
+      "commit": "a10782ae12d69fef55357efc427b796a75d7f54a",
+      "sql_file": "aws/workflows/sql/211_checkalt_reset_refused_attempt.sql",
+      "before_hash": "2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b",
+      "after_hash": "3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035",
+      "release_sql_inspect": {
+        "live_definition_sha256": "3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "checkalt_refused_attempts_in_window": 0,
+          "checkalt_refused_reset_attempts_in_window": 1
+        }
+      },
+      "unrelated_catalog_sha256": "179a6c72061e40ab619ecec4e0f536d1eda05be8c91475b97e6b5e970f437ef0",
+      "unrelated_catalog_counts": {
+        "relations": 985,
+        "columns": 3839,
+        "constraints": 2565,
+        "policies": 493,
+        "functions": 1485,
+        "indexes": 723,
+        "default_acl": 0,
+        "role_memberships": 15,
+        "roles": 29,
+        "triggers": 204,
+        "views": 25,
+        "types": 18,
+        "schema": 2
+      },
+      "staging_acceptance": "https://github.com/michaelcarletta-cmd/ChecksOps/actions/runs/52634978920",
+      "result": "applied"
+    },
+    "post_apply_inspect": {
+      "read_only": true,
+      "live_definition_sha256": "3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035",
+      "live_matches_expected": false,
+      "already_applied": true,
+      "predecessors": {},
+      "predecessors_applied": true,
+      "missing_dependencies": [],
+      "apply_preconditions_met": false,
+      "precondition_failures": [
+        "checkalt_refused_attempt_in_window"
+      ],
+      "current_user": "checksops_admin",
+      "session_user": "checksops_admin",
+      "counts": {
+        "checkalt_refused_attempts_in_window": 0,
+        "checkalt_refused_reset_attempts_in_window": 1
+      },
+      "successors_applied": [],
+      "release_sql_inspect": {
+        "live_definition_sha256": "3191cd90c0b47207676666194d70068603477c9fa6ee9e2d44018633304bf035",
+        "prerequisites_missing": [],
+        "predecessors": {},
+        "successors_applied": [],
+        "functions": [
+          {
+            "name": "aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)",
+            "state": "intended"
+          }
+        ],
+        "policies": [],
+        "views": [],
+        "tables": [],
+        "columns": [],
+        "constraints": [],
+        "triggers": [],
+        "table_privileges": [],
+        "function_acl": [
+          {
+            "name": "aws_checkalt_reset_refused_attempt(timestamp with time zone, timestamp with time zone)",
+            "acl": [
+              "owner EXECUTE"
+            ]
+          }
+        ],
+        "acl_functions": [],
+        "indexes": [],
+        "unique_covers": [],
+        "definer_writes": [
+          {
+            "name": "checkalt_deposits",
+            "ok": true
+          },
+          {
+            "name": "check_intake_items",
+            "ok": true
+          }
+        ],
+        "policy_comments": null,
+        "dropped_function_dependents": 0,
+        "dropped_function_callers": [],
+        "dropped_function_caller_count": 0,
+        "doc_type_check_shape": null,
+        "counts": {
+          "checkalt_refused_attempts_in_window": 0,
+          "checkalt_refused_reset_attempts_in_window": 1
+        }
+      }
+    },
+    "source_staged_by": "sql53-temporary-transfer.yml run 52639062064 (staged main a10782ae12d69fef55357efc427b796a75d7f54a; TARBALL_SHA256 a433637b3b6df12fc5489772896d28f6942370696cbc0d0de122d379ebd88f32, checked by sha256sum -c on the runner before each command (both commands' stdout show OK); SOURCE_COMMIT matched)",
+    "migration_source_sha256": "ca6f6ca3d0e468c50055f8ad4815cebdcc96a4d17d8a76cdd1df84bb9c060b97",
+    "migration_source_sha256_note": "details.source.migration_source_sha256 of the apply run (migration_matches_pin true), equal to the pin's source_sha256.",
+    "inspect_ssm_command_id": "fb9bf5b4-199e-438c-8b7c-ffa0e47ddf4a",
+    "apply_ssm_command_id": "7b53f4e3-2024-400a-bc0d-e95c36f25319",
+    "manifest_sha256": "01c1989a7d77850693795ebd754a569beaaa1a58b5bddc522d727f9f82821133",
+    "manifest_deleted": true,
+    "steps": [
+      "pin",
+      "source",
+      "inspect",
+      "contracts",
+      "manifest",
+      "source-recheck-before-preflight",
+      "preflight",
+      "evaluate",
+      "source-recheck-before-apply",
+      "apply",
+      "post-apply-inspect"
+    ],
+    "operator_note": "Added by the operator. The keys before source_staged_by are details.applied of the apply run, copied unchanged from its output, which was printed whole; sha256 of its compact JSON: 9a016ec32d1322305476f6fb9724ab8cc5d5557a05bd8c91774dfc830f0d4230. source_staged_by, migration_source_sha256, the SSM command ids, manifest_sha256, manifest_deleted and steps are added from the same output and from SSM and GitHub Actions. Inspect: SSM fb9bf5b4-199e-438c-8b7c-ffa0e47ddf4a (2026-12-29T23:44:45Z to 23:45:02Z, Success, EXIT=0), the read-only one-shot --phase inspect before the apply (run f1af01f9-7e26-4236-a9ac-49a6c85cf96f; live 2fca4730055b2bbc58e89fa072018ef43736e72c50eb7516dc2acabe07848c7b, live_matches_expected true, already_applied false, apply_preconditions_met true, precondition_failures [], counts 1 and 0). Apply: SSM 7b53f4e3-2024-400a-bc0d-e95c36f25319 (Success, 2026-12-29T23:46:18Z to 23:46:33Z, EXIT=0, one-shot top-level ok true, errors []); its own inspect step read the same live state immediately before it. Both commands ran from transfer run 52639062064 (main a10782ae, the merge of the pin PR #2781) on the runner, which was started from stopped once for both (23:44:03Z) and stopped after them (stop requested 23:46:55Z, then read as stopped). The approval statement \"yes, run the real unlock once it's merged\" is the owner's whole message of 2026-12-29 for this run, passed verbatim (--approval-scope sql211). The apply created the one owner-only function and put exactly one refused attempt back to queued: checkalt_refused_attempts_in_window 1 -> 0, checkalt_refused_reset_attempts_in_window 0 -> 1. The post-apply inspect's precondition_failures [\"checkalt_refused_attempt_in_window\"] is the expected consequence of the reset, not a failure: the precondition requires exactly one refused attempt on production before the apply, and after it there is none. After it, the API Gateway access log showed one checkalt-submit-deposit request (2026-12-29T23:49:27Z, answered 200) up to 23:50:44Z, and the owner reported \"Looks like the deposit went thru\". Not verified by this record: the row in checkalt_deposits after that press, the provider's answer, and that exactly one deposit arrived in the Check Alt portal."
+  },
+  "production_evidence": {
+    "2026-12-29 apply": "Guarded production SQL one-shot on i-0c35557c4e5385406, workstream prod-sql211-checkalt-reset-refused-attempt-20261229, main a10782ae (tarball a433637b..., transfer run 52639062064, migration source ca6f6ca3... == pin), owner-approved run (approval statement \"yes, run the real unlock once it's merged\"). Inspect SSM fb9bf5b4-199e-438c-8b7c-ffa0e47ddf4a (23:44:45Z to 23:45:02Z). Apply SSM 7b53f4e3-2024-400a-bc0d-e95c36f25319 (Success, 23:46:18Z to 23:46:33Z), run_id 0d21a76c-2509-4eb8-9bb8-17f5a9f31259, one_use_id sql211-prod-251fcffc-0a8e-4f20-a108-92f212786657: all 11 steps ok, its inspect step read live 2fca4730... (live_matches_expected true, precondition_failures [], counts 1 and 0); contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok (see applied.contract_results); 2fca4730... -> 3191cd90..., result applied; post-apply inspect already_applied true, counts 0 and 1 (the one refused attempt queued again), precondition_failures [\"checkalt_refused_attempt_in_window\"] as expected after the reset; see applied.operator_note. The runner is stopped. The owner then reported \"Looks like the deposit went thru\"; the provider side is not verified by this record. execute is false so the pin is no longer a standing authorization."
   }
 }
