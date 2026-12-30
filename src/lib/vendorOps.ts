@@ -37,6 +37,65 @@ export const VENDOR_OPS_NAV = [
   { to: `${VENDOR_OPS_BASE_PATH}/settings`, label: "Settings" },
 ] as const;
 
+/**
+ * Settings sections, opened with ?tab=. The names match the main Settings page on purpose: the shared
+ * panels send people to "Settings → Compliance & Docs" and "Settings → Bank Account/Payees".
+ */
+export const VENDOR_OPS_SETTINGS_TABS = [
+  { value: "compliance", label: "Compliance & Docs" },
+  { value: "banking", label: "Bank Account/Payees" },
+  { value: "get-paid", label: "Get Paid" },
+  { value: "users", label: "Users" },
+  { value: "security", label: "Security" },
+] as const;
+
+export type VendorOpsSettingsTab = (typeof VENDOR_OPS_SETTINGS_TABS)[number]["value"];
+
+export function vendorSettingsTab(value: string | null | undefined): VendorOpsSettingsTab {
+  return VENDOR_OPS_SETTINGS_TABS.find((t) => t.value === value)?.value ?? "compliance";
+}
+
+export const VENDOR_OPS_SETUP_PATH = `${VENDOR_OPS_BASE_PATH}/settings?tab=compliance`;
+/** Shortcuts to the existing tabs: a payment not tied to a check is a payroll payment, a request is an invoice. */
+export const VENDOR_OPS_SEND_PATH = `${VENDOR_OPS_BASE_PATH}/payments?tab=payroll`;
+export const VENDOR_OPS_REQUEST_PATH = `${VENDOR_OPS_BASE_PATH}/payments?tab=invoices`;
+
+/**
+ * The notice above the wallet while the payment account can't move money yet; null once it is active.
+ * Takes AccountOnboardingStatus (src/lib/payments/types.ts). UX only: the API decides every payment.
+ */
+export function vendorSetupNotice(status: string | null | undefined): { title: string; description: string; action: string } | null {
+  switch (status) {
+    case "active":
+      return null;
+    case "verification_pending":
+      return {
+        title: "We're checking your details",
+        description: "You can send and receive money once your account is approved. There is nothing to do right now.",
+        action: "View status",
+      };
+    case "additional_information_required":
+      return {
+        title: "We need a little more information",
+        description: "Add what's missing to finish opening your account.",
+        action: "Finish setup",
+      };
+    case "restricted":
+    case "suspended":
+      return {
+        title: "Your account is on hold",
+        description: "Some payments may not go through. Check your account status, or contact ChecksOps for help.",
+        action: "View status",
+      };
+    default:
+      return {
+        title: "Finish setting up your account",
+        description: "Add your business details, accept the terms and connect a bank. Then you can send and receive money.",
+        action: "Set up account",
+      };
+  }
+}
+
 /** The membership select the ChecksOps login uses (no `!inner`; see loginMembership.ts). */
 export const VENDOR_OPS_MEMBERSHIP_SELECT = "tenant_id, tenants(slug, subscription_status)";
 

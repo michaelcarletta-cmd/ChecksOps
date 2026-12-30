@@ -10,6 +10,12 @@ import {
   VENDOR_OPS_LOGIN_PATH,
   VENDOR_OPS_MEMBERSHIP_SELECT,
   VENDOR_OPS_NAV,
+  VENDOR_OPS_REQUEST_PATH,
+  VENDOR_OPS_SEND_PATH,
+  VENDOR_OPS_SETTINGS_TABS,
+  VENDOR_OPS_SETUP_PATH,
+  vendorSettingsTab,
+  vendorSetupNotice,
 } from '../../src/lib/vendorOps.ts';
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
@@ -81,4 +87,55 @@ test('vendor portal uses the main ChecksOps session and mounts its own TenantPro
   assert.match(layout, /<TenantProvider slug=\{workspace\.slug\}>/);
   assert.match(layout, /VENDOR_OPS_NOT_ENABLED_MESSAGE/);
   assert.doesNotMatch(layout, /useParams/);
+});
+
+test('settings: a company can open its account, connect a bank, add payees and share its code without the check screens', () => {
+  const settings = read('src/pages/vendor-ops/VendorSettings.tsx');
+  assert.deepEqual(VENDOR_OPS_SETTINGS_TABS.map((t) => t.value), ['compliance', 'banking', 'get-paid', 'users', 'security']);
+  for (const { value } of VENDOR_OPS_SETTINGS_TABS) assert.match(settings, new RegExp(`<TabsContent value="${value}"`));
+  for (const panel of ['ComplianceSettings', 'PaymentSettingsTab', 'StakeholderAccountSettings', 'VendorPartnerCodeCard', 'TenantUserManager', 'PasskeyManagerCard', 'TotpManagerCard']) {
+    assert.match(settings, new RegExp(`<${panel}[ />]`), panel);
+  }
+  // The tenant's own view, never the platform owner's.
+  assert.doesNotMatch(settings, /adminView/);
+  // The shared panels name these sections in their directions; the portal must have the same names.
+  const main = read('src/components/white-label/WhiteLabelSettings.tsx');
+  for (const value of ['compliance', 'banking']) {
+    const { label } = VENDOR_OPS_SETTINGS_TABS.find((t) => t.value === value);
+    assert.ok(main.includes(`${label}</TabsTrigger>`), label);
+  }
+  assert.equal(vendorSettingsTab('banking'), 'banking');
+  assert.equal(vendorSettingsTab('nope'), 'compliance');
+  assert.equal(vendorSettingsTab(null), 'compliance');
+});
+
+test('the internal provider rollout view is not in the portal settings', () => {
+  assert.doesNotMatch(read('src/pages/payments/PaymentSettingsTab.tsx'), /<PaymentProviderAdmin/);
+  assert.doesNotMatch(read('src/pages/vendor-ops/VendorSettings.tsx'), /PaymentProviderAdmin/);
+});
+
+test('wallet home: setup notice until the account is active, and shortcuts that land on real tabs', () => {
+  assert.equal(vendorSetupNotice('active'), null);
+  for (const status of [null, undefined, 'not_started', 'onboarding_incomplete']) {
+    assert.equal(vendorSetupNotice(status).action, 'Set up account');
+  }
+  for (const status of ['verification_pending', 'additional_information_required', 'restricted', 'suspended']) {
+    assert.ok(vendorSetupNotice(status).title, status);
+  }
+  const wallet = read('src/pages/vendor-ops/VendorWallet.tsx');
+  assert.match(wallet, /<WalletOps \/>/);
+  // A failed status read shows no notice rather than a wrong one.
+  assert.match(wallet, /isLoading \|\| error \? null/);
+  // Shortcuts only: nothing is sent from this page.
+  assert.doesNotMatch(wallet, /sendPayment|sendPayrollPayment|RunPayrollDialog|functions\.invoke/);
+  assert.match(read('src/App.tsx'), /const VendorWallet = lazy\(\(\) => import\("\.\/pages\/vendor-ops\/VendorWallet"\)\);/);
+
+  const tabOf = (path) => new URLSearchParams(path.split('?')[1]).get('tab');
+  const payments = read('src/pages/Payments.tsx');
+  for (const path of [VENDOR_OPS_SEND_PATH, VENDOR_OPS_REQUEST_PATH]) {
+    assert.ok(path.startsWith('/vendor-ops/payments?'));
+    assert.ok(payments.includes(`<TabsContent value="${tabOf(path)}"`), path);
+  }
+  assert.ok(VENDOR_OPS_SETUP_PATH.startsWith('/vendor-ops/settings?'));
+  assert.equal(vendorSettingsTab(tabOf(VENDOR_OPS_SETUP_PATH)), tabOf(VENDOR_OPS_SETUP_PATH));
 });

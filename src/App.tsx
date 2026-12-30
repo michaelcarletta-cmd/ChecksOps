@@ -63,7 +63,7 @@ const MortgageOpsQueue = lazy(() => import("./pages/mortgage-ops/MortgageOpsQueu
 const VendorOpsLogin = lazy(() => import("./pages/vendor-ops/VendorOpsLogin"));
 const VendorOpsLayout = lazy(() => import("./pages/vendor-ops/VendorOpsLayout"));
 const VendorSettings = lazy(() => import("./pages/vendor-ops/VendorSettings"));
-const VendorWallet = lazy(() => import("./pages/WalletOps"));
+const VendorWallet = lazy(() => import("./pages/vendor-ops/VendorWallet"));
 const VendorPayments = lazy(() => import("./pages/Payments"));
 
 

@@ -251,10 +251,16 @@ test('platform owner: a Vendor switch on the tenant Company tab, modeled on the 
   assert.match(tenantVendor, /functionRefusalMessage\(data, error, "Vendor setting was not saved"\)/);
 });
 
-test('Vendor Portal unchanged: vendorOps.ts and the /vendor-ops routes know nothing of vendor payees', () => {
+// Owner 2026-12-30: the Vendor Portal is for companies that don't process checks to send and receive money.
+// To send, they must be able to add who they pay, so its settings show the main app's Vendors card
+// (Payments & Financials already pays vendors through the payroll dialog). No second way to pay.
+test('Vendor Portal: shows the same Vendors card in its settings, and nothing else there knows of vendor payees', () => {
   const vendorOps = read('src/lib/vendorOps.ts');
   assert.doesNotMatch(vendorOps, /vendor_payee|VendorPayee|SHOW_VENDOR_PAYMENTS|vendor-set|is_vendor/);
-  for (const f of srcFiles.filter((f) => f.startsWith('src/pages/vendor-ops/'))) {
+  const portalSettings = 'src/pages/vendor-ops/VendorSettings.tsx';
+  assert.match(read(portalSettings), /\{PAYMENT_FLAGS\.SHOW_VENDOR_PAYMENTS && <VendorPayeesSettings \/>\}/);
+  assert.doesNotMatch(read(portalSettings), /vendor_payee|useVendorPayees|addVendorPayee|TenantVendorSwitch/);
+  for (const f of srcFiles.filter((f) => f.startsWith('src/pages/vendor-ops/') && f !== portalSettings)) {
     assert.doesNotMatch(read(f), /vendor_payee|VendorPayee|SHOW_VENDOR_PAYMENTS|TenantVendorSwitch/, f);
   }
   assert.doesNotMatch(vendorSwitch + card + lib + hook, /from "@\/lib\/vendorOps"|to="\/vendor-ops|navigate\("\/vendor-ops/);

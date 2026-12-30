@@ -56,7 +56,17 @@ From the Funds tab (Disburse to Stakeholders), to:
   normal send fee applies, as for a partner (per recipient on a check; month-end billing
   for a payroll payment). Any member may add, remove and pay vendors, with the same
   two-factor; no limits, no email. The vendor sees the payment as incoming in its Vendor
-  Portal wallet. Built in the API; held until its guarded deploy.
+  Portal wallet. Live in production since 2026-11-14.
+
+**Vendor Portal** (`/vendor-ops`): for a company that sends and receives money but does not
+process checks. It uses the main app's own panels, so the rules above apply unchanged:
+
+- Open the account: Settings → Compliance & Docs (business details, terms, bank).
+- Get paid: share the Partner Code (Settings → Get Paid), or send an invoice.
+- Send: Payments & Financials → Payroll, to a payee's bank or a vendor's wallet.
+- Access is limited to the companies in `VENDOR_OPS_ENABLED_TENANT_IDS`
+  (`src/lib/vendorOps.ts`); today that is Freedom Adjustment only. The platform owner's
+  Vendor switch lets others pay a company; it does not open the portal.
 
 **Top-up.** When the wallet's available balance is short, the send happens at
 once as two transfers per recipient, wallet part first:
