@@ -58,7 +58,7 @@ export function TenantUserManager({ tenantId }: Props) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tenant-users", tenantId] });
       setEmail("");
-      toast({ title: "User invited", description: "They can now sign in to access the Check Center." });
+      toast({ title: "User invited", description: "They can now sign in to your company's account." });
     },
     onError: (e: any) => {
       toast({ title: "We couldn't invite this person. Try again.", description: e.message, variant: "destructive" });
@@ -127,7 +127,7 @@ export function TenantUserManager({ tenantId }: Props) {
     <div className="space-y-6">
       <SettingsHero
         title="User Management"
-        description="Invite teammates and manage access to your Check Center."
+        description="Invite teammates and manage access to your company's account."
         badge="Team Access"
         icon={<Users className="h-4 w-4 text-primary" />}
       />

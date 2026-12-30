@@ -113,7 +113,7 @@ export function TenantBankAccountSettings() {
     <div className="space-y-6 max-w-7xl mx-auto">
       <SettingsHero
         title="Bank Account"
-        description="Your bank account for receiving check deposits. Sign in with your bank via Moov — routing & account number, holder name, and account type are captured securely through your bank login. No manual entry."
+        description="Your company's bank account for deposits and transfers. Sign in with your bank via Moov — routing & account number, holder name, and account type are captured securely through your bank login. No manual entry."
         badge="Financials"
         icon={<Banknote className="h-4 w-4 text-primary" />}
       />
@@ -126,7 +126,7 @@ export function TenantBankAccountSettings() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <p className="text-sm text-muted-foreground">
-              Link a primary business account for all claim deposits and treasury operations.
+              Link a primary business account for deposits and moving money.
               To add or change it, go to Settings → Compliance &amp; Docs → Bank and click “Add bank account”.
             </p>
           </div>
