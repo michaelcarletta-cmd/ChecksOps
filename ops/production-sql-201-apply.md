@@ -68,7 +68,7 @@ other `checkalt_deposits` row; no `check_billing_events` row (a `failed_deposit`
 error, if any, stays; SQL 152 records at most one per deposit row, so another error on the retry adds none). No API,
 Lambda or SPA change.
 
-**Status:** applied in staging (wave 93, 2026-12-18, apply run 50369228292; the zero-row path, staging held no error attempt); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `f509c3d8-39f5-4e05-9cd7-7b112c0a1ea0`, 2026-12-18; `checkalt_error_attempts_in_window` 1) by the owner-approved pin change; not applied in production.
+**Status:** applied in staging (wave 93, 2026-12-18, apply run 50369228292; the zero-row path, staging held no error attempt); staging acceptance: the staging apply under the owner's run approval; production pin execute-authorized on production's own pre-state (read-only inspect SSM `f509c3d8-39f5-4e05-9cd7-7b112c0a1ea0`, 2026-12-18; `checkalt_error_attempts_in_window` 1) by the owner-approved pin change; applied to production (2026-12-18); the production pin is retired (`execute: false`).
 
 **Staging read-live (2026-12-18).** Run 50361807566 (main `6be82dfd`, after executor inspect run 50359894910, which read
 the live executor `IKRU7rKRI83n3NesXFk7IOTU/4tKka5V9R6EFUA2E2s=` without main's package (it adds only
@@ -110,6 +110,31 @@ the derived absent pre-state and staging's pre-state. The one-shot's `--phase in
 pin, so the pre-pin read is the tool's own `--inspect` (step 2 below), as for SQL 193 to SQL 200. Recorded in the
 production pin (`production_inspect`, `expected_live_definition_sha256`, `staging_acceptance`, `execute: true`) by the
 owner-approved pin change.
+
+**Production apply (2026-12-18).** After the pin change (#2588, merged to main as `d039d603`), transfer run 50374363386
+staged main `d039d603` (tarball sha256 `7f3a04fb7250e5fefcffb9253601029f20230b2b7055f39bbbca38498491d2a4`,
+checked by `sha256sum -c` on the runner; `SOURCE_COMMIT` matched). The approval statement for the run:
+"yes, start the runner and run the production apply" (as the run received it, `--approval-scope sql201`).
+Runner `i-0c35557c4e5385406`: started (19:46:25Z) for the two commands and stop requested after them (19:47:54Z), both from
+CloudTrail.
+
+One-shot `--phase inspect` (SSM `51e82c7b-b692-40fa-a61f-6853c32b44d1`, 19:47:02Z to 19:47:16Z, read-only, EXIT=0,
+run `df17f837-b9f6-4c7f-88ce-e55df8c68683`): live `4ca28f9f…` (`live_matches_expected` true, `already_applied` false,
+`apply_preconditions_met` true, `precondition_failures` `[]`), counts 1 and 0.
+
+One-shot `--phase apply` (SSM `cb9bd66f-fb6e-4d98-a5c4-0ca3911c510a`, 19:47:37Z to 19:47:50Z, Success, EXIT=0,
+run `6c9efc95-ca22-4614-ac5a-ee00659d8c2d`, one_use_id `sql201-prod-d9702f42-f0ab-4e91-8d7e-ca8e30a458c2`): all 11 steps ok;
+contracts claim-ledger (4/4), tenant-isolation (6/6) and financial-write-protections (45/45) ok; receipt `4ca28f9f…` →
+`3cab858b…` (intended), result `applied`; post-apply inspect `already_applied` true, the function `intended` with
+EXECUTE for the owner only, counts `checkalt_error_attempts_in_window` 0 and
+`checkalt_error_reset_attempts_in_window` 1 (the one error attempt put back to `queued`). Its `precondition_failures`
+`["checkalt_error_attempt_in_window"]` is the expected consequence of the reset, not a failure: the precondition
+requires exactly one error attempt before the apply, and after it there is none.
+
+Recorded on 2026-12-30 from the output SSM still held; `execute` is false again. After the apply the API Gateway access
+log showed the next `checkalt-submit-deposit` request at 21:05:44Z, answered 200; the log names no company or check. Not
+verified by this record: whose request that was, the `checkalt_deposits` row after the reset, the provider's answer, and
+that exactly one deposit arrived in the Check Alt portal.
 
 ## Order
 
