@@ -835,9 +835,9 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 199's pin was execute-authorized (owner-approved pin change of 2026-12-18, "Yes, open the SQL 199 pin PR", #2568, after the
 // read-only production inspect SSM dd94f37b recorded as its pre-state (SQL 197's claim, every new object of the file absent), the guarded
 // staging apply run 50149355942 from the same pre-state) until its record-and-retire change after its 2026-12-18 apply ("Yes").
-// SQL 201's pin is execute-authorized (owner-approved pin change of 2026-12-18, "Yes" to opening the SQL 201 production pin PR, after
+// SQL 201's pin was execute-authorized (owner-approved pin change of 2026-12-18, "Yes" to opening the SQL 201 production pin PR, #2588, after
 // the read-only production inspect SSM f509c3d8 recorded as its pre-state (the function absent, checkalt_error_attempts_in_window 1),
-// the guarded staging apply run 50369228292 from the same catalog pre-state) until its record-and-retire change.
+// the guarded staging apply run 50369228292 from the same catalog pre-state) until its record-and-retire change of 2026-12-30 after its 2026-12-18 apply.
 // SQL 203's pin was execute-authorized (owner-approved pin change of 2026-12-19, "Yes" to starting the SQL 203 production steps, #2615,
 // after the read-only production inspect SSM 751552cd recorded as its pre-state (the function absent), the guarded staging apply run
 // 50494297771 from the same pre-state) until its record-and-retire change after its 2026-12-19 apply ("READ_PARTNER_PAYMENT_ACCOUNT").
@@ -860,7 +860,7 @@ test('only the apply child gets the apply variables, and its receipt is the one 
 // SQL 211's pin was execute-authorized (owner-approved pin change of 2026-12-29, after the read-only production inspect SSM b37483b5
 // recorded as its pre-state (the function absent, checkalt_refused_attempts_in_window 1), the guarded staging apply run 52634978920
 // from the same catalog pre-state) until its record-and-retire change after its 2026-12-29 apply.
-const EXECUTE_AUTHORIZED = Object.freeze(['sql201']);
+const EXECUTE_AUTHORIZED = Object.freeze([]);
 // SQL 95's and SQL 99's production applies of 2026-10-21 (main dcd865256) and SQL 106's and SQL 97's
 // (main 7124a160b; both runs passed the SQL 106 workstream id), recorded in applied.
 const APPLIED_2026_10_21 = Object.freeze({
@@ -985,6 +985,8 @@ const APPLIED_2026_10_21 = Object.freeze({
   sql199: Object.freeze({ ssm: '2cc5e984-42d1-4ae0-8a47-0aa19875c9bc', run: 'a405d0ac-8ea2-4cc6-82f2-6f11f7cfff42', one_use_id: 'sql199-prod-244eabc8-2d65-4ae9-80df-335b51b60215', workstream: 'prod-sql199-wallet-topup-20261218', approval: 'Yes' }),
   // SQL 200's production apply of 2026-12-18 (main 977dcc66), on the owner's "Yes" to "Do you approve the SQL 200 change on the production database?".
   sql200: Object.freeze({ ssm: '5ce8bf15-dc38-4506-811e-b9f35b9b5a63', run: '27f7667f-4965-4ca3-bfe0-e17f88eb3879', one_use_id: 'sql200-prod-54a5ecc8-9d54-41f5-bc62-58532a73a76c', workstream: 'prod-sql200-procore-project-links-20261218', approval: 'Yes' }),
+  // SQL 201's production apply of 2026-12-18 (main d039d603), on the owner's "yes, start the runner and run the production apply".
+  sql201: Object.freeze({ ssm: 'cb9bd66f-fb6e-4d98-a5c4-0ca3911c510a', run: '6c9efc95-ca22-4614-ac5a-ee00659d8c2d', one_use_id: 'sql201-prod-d9702f42-f0ab-4e91-8d7e-ca8e30a458c2', workstream: 'prod-sql201-checkalt-reset-error-attempt-20261218', approval: "yes, start the runner and run the production apply" }),
   // SQL 204's production apply of 2026-12-20 (main 1ba534d9), on the owner's "Yes" to "Should I run the SQL 204 production apply: ...?".
   sql204: Object.freeze({ ssm: '844d1678-f54b-43c0-b341-4f1bce15b29d', run: '5c920a30-4ea9-4fef-bfca-4ba3d2af5d56', one_use_id: 'sql204-prod-5b3fb833-5200-41c0-9309-06fcfa5a093b', workstream: 'prod-sql204-claimtitan-note-outbox-20261220', approval: 'Yes' }),
   // SQL 207's production apply of 2026-12-22 (main 2b98d3ef), on the owner's "Apply SQL 207 now".
