@@ -576,7 +576,6 @@ export function EndorsementChecklist({
             <SelectItem value="mortgage_company">Mortgage Company</SelectItem>
             <SelectItem value="contractor">Contractor</SelectItem>
             <SelectItem value="public_adjuster">Public Adjuster</SelectItem>
-            <SelectItem value="other">Other</SelectItem>
           </SelectContent>
         </Select>
         <div className="flex gap-1">
