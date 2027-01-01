@@ -250,7 +250,8 @@ const DEPOSIT_PATHS = [
   { value: "voided", label: "Void", icon: AlertTriangle, color: "text-red-400" },
 ];
 
-const PAYEE_TYPES = ["insured", "mortgage_company", "contractor", "public_adjuster", "other"];
+// The types a reviewer can pick. "other" is not offered, but payees already saved with it still show.
+const PAYEE_TYPES = ["insured", "mortgage_company", "contractor", "public_adjuster"];
 
 const REISSUE_REASON_CATEGORIES = [
   { value: "payee_error", label: "Payee Error" },
@@ -2036,8 +2037,9 @@ function PayeeReconciliation({
                     className="h-7 text-xs"
                     placeholder="Payee email (for the signing request)"
                   />
-                  <Select value={editType} onValueChange={setEditType}>
-                    <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                  {/* A saved type that is no longer offered shows the prompt; saving without a pick keeps it. */}
+                  <Select value={PAYEE_TYPES.includes(editType) ? editType : ""} onValueChange={setEditType}>
+                    <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Choose a payee type" /></SelectTrigger>
                     <SelectContent>
                       {PAYEE_TYPES.map((t) => (
                         <SelectItem key={t} value={t} className="text-xs">{t.replace(/_/g, " ")}</SelectItem>
