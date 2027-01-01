@@ -153,6 +153,32 @@ reports the result as unknown. Two copies sent at the same moment are still stop
 In the Sandbox (run 51486114220) Modern Treasury itself also refused, with a 409, a second payment with the same
 `external_id` under a new key. Seen once, seconds after the first; their rule for it was not found in their pages.
 
+## Name tags
+
+Every saved company account, wallet, bank, payee and payment already has a `provider` column. The code now asks one place
+for that word (`providers/payment-provider.mjs`) instead of typing "moov".
+
+- The answer is "moov" unless Modern Treasury is plugged in, and nothing in the app plugs it in. The tag follows the plug.
+- "Which wallet, bank or payee do I use?" checks the tag. Four lookups did not check it before and now do: a payee's
+  bank, a payee with the same email, the fee bank, and a bank found by its last four digits.
+- "Was this already paid?" never checks the tag, or a company that changes provider could pay twice. A test holds this.
+- A request whose tag and provider do not match is stopped before it leaves (`wrong_payment_provider`).
+
+**Still to do in the database, before Modern Treasury can be used.** These functions have "moov" typed inside them:
+
+- payment updates (SQL 109, replaced by 164) and the catch-up writes (SQL 146): an update for a payment tagged Modern
+  Treasury would not find it;
+- payee setup (SQL 113, 138), and a partner's payment account (SQL 203).
+
+These tables hold a provider's ids and have no tag: sign-up answers, their people and documents, invoices and invoice
+customers, the fee destination, disbursement batches and their parts, funding requests and automatic top-ups.
+
+**Before this code is merged**, it needs a release plan: it changes 20 files the live API runs, and the release records
+list the exact accepted version of each. Once merged, the next full API rebuild would carry it live.
+
+**Before this code is deployed**, check (read only) that every live row in the tables the four lookups read says "moov".
+A row with anything else would no longer be found.
+
 ## Update listener
 
 `webhook-receiver.mjs` takes Modern Treasury's messages and records what changed. It never moves money. **It is off and not
@@ -185,5 +211,5 @@ Treasury, and the switch. Each needs its own approval.
 
 - Connect it to the per-company provider setting (SQL 208, not applied). Moov stays the default.
 - Saved wallets, banks and payees belong to one provider. A company that switches needs its own set-up there, and the
-  saved rows must say which provider they came from: today they all say `moov`.
+  saved rows must say which provider they came from. See "Name tags".
 - A payment always finishes with the provider that started it.

@@ -165,8 +165,8 @@ test('PostgreSQL 16: payment and company updates are recorded once, never backwa
 
       // ---------------------------------------------------------------- a company's review result
       await admin.query(
-        `INSERT INTO public.payment_provider_accounts (tenant_id, environment, provider_account_id, onboarding_status)
-         VALUES ($1, 'sandbox', $2, 'verification_pending')`, [TENANT_A, company.id],
+        `INSERT INTO public.payment_provider_accounts (provider, tenant_id, environment, provider_account_id, onboarding_status)
+         VALUES ('modern_treasury', $1, 'sandbox', $2, 'verification_pending')`, [TENANT_A, company.id],
       );
       const account = async () => (await admin.query(
         'SELECT onboarding_status, verification_status, disabled FROM public.payment_provider_accounts WHERE provider_account_id = $1', [company.id],

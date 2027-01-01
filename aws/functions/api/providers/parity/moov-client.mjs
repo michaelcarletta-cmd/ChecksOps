@@ -5,6 +5,7 @@
  * Pinned API version: v2024.01.00
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { assertRightProvider, paymentProvider, withPaymentProvider } from '../payment-provider.mjs';
 import { createHash } from 'node:crypto';
 
 export const MOOV_HOSTS = {
@@ -47,7 +48,9 @@ export function moovHost() {
 const credStore = new AsyncLocalStorage();
 
 export function withMoovContext(context, fn) {
-  return credStore.run(context, () => withMoovEnvironment(context.environment, fn));
+  // The tag follows the plug: with Modern Treasury's stand-in as fetchImpl, rows are read and saved as Modern Treasury's.
+  const provider = context.fetchImpl?.paymentProvider ?? paymentProvider();
+  return withPaymentProvider(provider, () => credStore.run(context, () => withMoovEnvironment(context.environment, fn)));
 }
 
 export function getMoovContext() {
@@ -106,6 +109,7 @@ const tokenCache = new Map();
 export const resetMoovTokenCache = () => tokenCache.clear();
 
 export async function moovToken(scopes, requestOrigin, fetchImpl = fetch) {
+  assertRightProvider(fetchImpl); // every request starts here
   const scope = scopes.join(' ');
   const origin = requestOrigin ?? moovOrigin();
   const cacheKey = `${moovEnvironment()}|${origin}|${scope}`;

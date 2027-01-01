@@ -1,6 +1,7 @@
 /**
  * Faithful port of supabase/functions/_shared/moovWallet.ts using RDS SQL.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { moovFetch } from './moov-client.mjs';
 
 const walletScopes = {
@@ -91,7 +92,7 @@ export async function walletPaymentMethodId(accountId, walletId, fetchImpl) {
 export async function readWallet(client, tenantId, environment, walletType = 'operating') {
   const row = (await client.query(
     `SELECT * FROM public.payment_wallets
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2 AND wallet_type = $3
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2 AND wallet_type = $3
      LIMIT 1`,
     [tenantId, environment, walletType],
   )).rows[0];
@@ -124,7 +125,7 @@ export async function syncWallet(client, args) {
       (tenant_id, provider, environment, wallet_type, name, provider_wallet_id,
        provider_account_id, provider_payment_method_id, available_cents, pending_cents,
        status, last_synced_at)
-     VALUES ($1::uuid, 'moov', $2, $3, $4, $5, $6, $7, $8, $9, 'active', now())
+     VALUES ($1::uuid, '${paymentProvider()}', $2, $3, $4, $5, $6, $7, $8, $9, 'active', now())
      ON CONFLICT (tenant_id, provider, environment, wallet_type) DO UPDATE SET
        provider_wallet_id = EXCLUDED.provider_wallet_id,
        provider_account_id = EXCLUDED.provider_account_id,
@@ -178,7 +179,7 @@ export async function syncWalletReadOnly(client, args) {
       (tenant_id, provider, environment, wallet_type, name, provider_wallet_id,
        provider_account_id, provider_payment_method_id, available_cents, pending_cents,
        status, last_synced_at)
-     VALUES ($1::uuid, 'moov', $2, $3, $4, $5, $6, $7, $8, $9, 'active', now())
+     VALUES ($1::uuid, '${paymentProvider()}', $2, $3, $4, $5, $6, $7, $8, $9, 'active', now())
      ON CONFLICT (tenant_id, provider, environment, wallet_type) DO UPDATE SET
        provider_wallet_id = EXCLUDED.provider_wallet_id,
        provider_account_id = EXCLUDED.provider_account_id,

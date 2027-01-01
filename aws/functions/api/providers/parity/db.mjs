@@ -1,3 +1,4 @@
+import { paymentProvider } from '../payment-provider.mjs';
 
 const SENSITIVE = /accountnumber|routingnumber|ssn|taxid|governmentid|birthdate|^dob$|^ein$|password|secret|token|accesstoken|cardnumber|cvv/i;
 
@@ -16,7 +17,7 @@ export const sanitize = (value) => {
 export const loadMoovAccount = async (client, tenantId, environment = 'sandbox') => {
   const row = (await client.query(
     `SELECT * FROM public.payment_provider_accounts
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
      ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
     [tenantId, environment],
   )).rows[0] || null;
@@ -36,7 +37,7 @@ export const logPaymentEvent = async (client, row) => {
       `INSERT INTO public.payment_event_log
         (provider, environment, tenant_id, event_type, new_status, previous_status,
          transfer_id, provider_transfer_id, recipient_id, provider_metadata)
-       VALUES ('moov', $1, $2::uuid, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
+       VALUES ('${paymentProvider()}', $1, $2::uuid, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
       [
         row.environment || 'sandbox',
         row.tenant_id,
@@ -77,14 +78,14 @@ export const loadConnectedMethod = async (client, { tenantId, providerAccountId,
   if (externalRecipientId) {
     return (await client.query(
       `SELECT * FROM public.payment_provider_methods
-       WHERE external_recipient_id = $1::uuid AND connection_status = 'connected'
+       WHERE external_recipient_id = $1::uuid AND provider = '${paymentProvider()}' AND connection_status = 'connected'
        LIMIT 1`,
       [externalRecipientId],
     )).rows[0] || null;
   }
   return (await client.query(
     `SELECT * FROM public.payment_provider_methods
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = 'sandbox'
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = 'sandbox'
        AND provider_account_id = $2 AND connection_status = 'connected'
      ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST
      LIMIT 1`,
@@ -100,7 +101,7 @@ export const insertTransferDraft = async (client, row) => {
        rail_downgrade_reason, description, source_tenant_account_id, source_payment_method_id,
        destination_tenant_id, destination_recipient_id, destination_payment_method_id,
        claim_id, check_id, wallet_id, leg_role, created_by)
-     VALUES ($1::uuid, 'moov', 'sandbox', 'ready', $2, $3, $4, $5, $6, $7, $8, $9, $10,
+     VALUES ($1::uuid, '${paymentProvider()}', 'sandbox', 'ready', $2, $3, $4, $5, $6, $7, $8, $9, $10,
              $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid)
      RETURNING *`,
     [

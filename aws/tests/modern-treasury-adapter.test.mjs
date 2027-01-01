@@ -33,7 +33,8 @@ function setup({ cents = 1_000_000, bankPulls = false } = {}) {
     () => moovFetch(path, { scopes: ['/x'], ...opts }));
   return { mt, owner, wallet, ownBank, payee, payeeBank, client, impl, call };
 }
-const idsOf = (s) => ({ 'moov-acct': s.owner.id, 'wallet-1': s.wallet.id, 'bank-1': s.ownBank.id, 'stk-acct': s.payee.id, 'stk-bank': s.payeeBank.id });
+/** The borrowed rows are tagged as Modern Treasury's, as the app would save them. */
+const idsOf = (s) => ({ moov: 'modern_treasury', 'moov-acct': s.owner.id, 'wallet-1': s.wallet.id, 'bank-1': s.ownBank.id, 'stk-acct': s.payee.id, 'stk-bank': s.payeeBank.id });
 const sendSetup = (s) => borrowMoovTestSetup('moov-production-send.test.mjs', idsOf(s), ['run', 'fakeDb', 'withEnv', 'FLAGS', 'stakeholder', 'partner', 'vendor']);
 const statuses = (client) => client.committed.transfers.map((t) => t.status);
 
@@ -214,7 +215,7 @@ test('payees and their banks use the same ChecksOps code; verification takes two
   const s = setup();
   const recipientId = randomUUID();
   const payee = { environment: 'sandbox', recipientId, tenantId: TENANT, displayName: 'Jo Smith', email: 'jo@example.com', recipientType: 'individual' };
-  const inContext = (fn) => withMoovContext({ environment: 'sandbox', sandboxPublicKey: 'a', sandboxSecretKey: 'b' }, fn);
+  const inContext = (fn) => withMoovContext({ environment: 'sandbox', sandboxPublicKey: 'a', sandboxSecretKey: 'b', fetchImpl: s.impl }, fn);
   const { accountId, adopted } = await inContext(() => createPayeeAccount({ ...payee, fetchImpl: s.impl }));
   assert.equal(adopted, false);
   assert.deepEqual(await inContext(() => createPayeeAccount({ ...payee, fetchImpl: s.impl })), { accountId, adopted: true });

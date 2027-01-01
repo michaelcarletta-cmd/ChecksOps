@@ -33,6 +33,7 @@
  *   The 503 withdrawal_not_ready guard stays as a fallback: if the columns were
  *   ever missing, nothing is recorded or sent.
  */
+import { paymentProvider, sameProvider } from '../payment-provider.mjs';
 import { APP_USER_EMAIL_GUC, APP_USER_ID_GUC } from '../../cognito.mjs';
 import { financialPermissionsActivated } from '../../financial-flags.mjs';
 import { isUuid } from '../../financial-ownership.mjs';
@@ -104,7 +105,7 @@ async function logEvent(client, row) {
       `INSERT INTO public.payment_event_log
         (provider, environment, tenant_id, event_type, new_status, previous_status,
          transfer_id, provider_transfer_id, provider_metadata)
-       VALUES ('moov', $1, $2::uuid, $3, $4, $5, $6::uuid, $7, $8::jsonb)`,
+       VALUES ('${paymentProvider()}', $1, $2::uuid, $3, $4, $5, $6::uuid, $7, $8::jsonb)`,
       [
         ENVIRONMENT, row.tenantId, row.eventType, row.newStatus || null, row.previousStatus || null,
         row.transferId, row.providerTransferId || null, JSON.stringify(sanitize(row.metadata || {})),
@@ -134,14 +135,14 @@ const transferByKey = async (client, tenantId, key) => (await client.query(
  * order as the Settlement bank tile (sweep-read.mjs loadLocalMethods), so
  * pickSettlementMethod picks the same row here as there.
  */
-export const TENANT_BANKS_SQL = `SELECT id, provider_account_id, provider_bank_account_id, bank_name, last_four,
+export const tenantBanksSql = () => `SELECT id, provider_account_id, provider_bank_account_id, bank_name, last_four,
             is_default, connection_status, verification_status
      FROM public.payment_provider_methods
-     WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+     WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
        AND external_recipient_id IS NULL
      ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST`;
 
-const tenantBanks = async (client, tenantId) => (await client.query(TENANT_BANKS_SQL, [tenantId, ENVIRONMENT])).rows;
+const tenantBanks = async (client, tenantId) => (await client.query(tenantBanksSql(), [tenantId, ENVIRONMENT])).rows;
 
 /** Refusals of the destination bank, with the words the dialog shows. */
 export const DESTINATION_REFUSALS = Object.freeze({
@@ -154,7 +155,7 @@ export const DESTINATION_REFUSALS = Object.freeze({
 });
 
 /**
- * The bank to credit, from the tenant's own rows (TENANT_BANKS_SQL). Pure.
+ * The bank to credit, from the tenant's own rows (tenantBanksSql). Pure.
  * Without `bankId`: the settlement bank, by pickSettlementMethod (the tile's rule).
  * With `bankId`: that row, only if it is one of `rows`. Either way the row must be
  * linked: connected, for the tenant's provider account, with a Moov bank id.
@@ -440,7 +441,7 @@ async function withdrawProductionWallet({ client, mapping, claims, ctx, body, fe
            platform_fee_cents, net_amount_cents, speed, description,
            source_tenant_account_id, destination_tenant_id, destination_payment_method_id,
            wallet_id, leg_role, provider_metadata, created_by)
-         VALUES ($1::uuid, 'moov', $2, 'ready', $3, $4, 0, $4, 'same_day', $5,
+         VALUES ($1::uuid, '${paymentProvider()}', $2, 'ready', $3, $4, 0, $4, 'same_day', $5,
                  $6, $1::uuid, $7::uuid, $8::uuid, $9, $10::jsonb, $11::uuid)
          RETURNING *`,
         [
@@ -496,7 +497,7 @@ async function withdrawProductionWallet({ client, mapping, claims, ctx, body, fe
       method: 'POST',
       scopes: scopes.transfersWrite(facilitatorId),
       idempotencyKey: draft.id,
-      fetchImpl: (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(MOOV_POST_TIMEOUT_MS) }),
+      fetchImpl: sameProvider(fetchImpl, (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(MOOV_POST_TIMEOUT_MS) })),
       body: {
         source: { paymentMethodID: wallet.provider_payment_method_id },
         destination: { paymentMethodID: destinationMethodId },

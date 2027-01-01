@@ -7,6 +7,7 @@
  * compliance documents, and an outbox whose payload holds ids only.
  * Never stored: the full SSN, the plaintext EIN or date of birth.
  */
+import { paymentProvider } from '../payment-provider.mjs';
 import { OnboardingError, decryptPii, encryptPii } from './crypto.mjs';
 
 export const BUSINESS_TYPES = Object.freeze([
@@ -248,7 +249,7 @@ export const loadAccount = async (client, tenantId, environment) => (await clien
   `SELECT id, tenant_id, environment, provider_account_id, onboarding_status, verification_status,
           capabilities, tos_accepted_at, disabled, restricted, last_synced_at
    FROM public.payment_provider_accounts
-   WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+   WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
    ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
   [tenantId, environment],
 )).rows[0] || null;
@@ -256,7 +257,7 @@ export const loadAccount = async (client, tenantId, environment) => (await clien
 export const loadBanks = async (client, tenantId, environment) => (await client.query(
   `SELECT id, last_four, routing_last_four, connection_status, verification_status, bank_name
    FROM public.payment_provider_methods
-   WHERE tenant_id = $1::uuid AND provider = 'moov' AND environment = $2
+   WHERE tenant_id = $1::uuid AND provider = '${paymentProvider()}' AND environment = $2
      AND external_recipient_id IS NULL AND connection_status <> 'disconnected'
    ORDER BY is_default DESC NULLS LAST, created_at DESC NULLS LAST`,
   [tenantId, environment],
