@@ -43,8 +43,8 @@ test('origin/main-based manifest validates fail-closed with production-spa PRODU
   assert.deepEqual(locked.map((c) => c.id).sort(), ['moov-production-invoice', 'production-spa']);
   const spa = locked.find((c) => c.id === 'production-spa');
   assert.equal(spa.production_active, true);
-  assert.equal(spa.artifact.name, '/assets/index-D74D6Rht.js');
-  assert.equal(spa.rollback.artifact, '/assets/index-CH6k6uXM.js');
+  assert.equal(spa.artifact.name, '/assets/index-C9henET4.js');
+  assert.equal(spa.rollback.artifact, '/assets/index-D74D6Rht.js');
   const invoice = locked.find((c) => c.id === 'moov-production-invoice');
   assert.equal(invoice.production_active, true);
   assert.deepEqual(invoice.missing_evidence, []);
