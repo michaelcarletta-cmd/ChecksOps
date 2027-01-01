@@ -187,3 +187,16 @@ Treasury, and the switch. Each needs its own approval.
 - Saved wallets, banks and payees belong to one provider. A company that switches needs its own set-up there, and the
   saved rows must say which provider they came from: today they all say `moov`.
 - A payment always finishes with the provider that started it.
+
+## Database functions that knew only Moov (SQL 210, not applied)
+
+Nine payment functions had "moov" typed inside. `aws/workflows/sql/210_payment_provider_functions.sql` makes them use the
+request's provider (`request.payment_provider`, Moov when it is not set) or the saved row's own. Nothing sets it today.
+
+- It refuses to run if any of the nine is not exactly the version it was copied from.
+- Nothing has been applied to any database, and the live versions have not been compared yet.
+- Still to do when Modern Treasury is switched on: the API sets `request.payment_provider` in the same transaction as the
+  name tag (#2755). Apply this file before that.
+- Still says "Moov" for a Modern Treasury payment: the follow-up and failure text people read after a failed or returned
+  payment, and `verification_source` on a payee.
+- Tables that hold a provider's ids still have no tag: sign-up answers, invoices, the fee destination and top-ups.

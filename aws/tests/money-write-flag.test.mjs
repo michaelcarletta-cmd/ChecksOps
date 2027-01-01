@@ -158,9 +158,11 @@ test('request.money_write is a new name: no other server GUC or SQL file uses it
   // SQL 146's header comment names SQL 136's gate to explain the incident; its code names neither the gate nor the GUC
   // (its DEFINER functions gate on SQL 91's webhook apply context instead).
   const SQL146 = '146_moov_status_catch_up_writes.sql';
+  // SQL 210 replaces SQL 145's writer with the same function but for the provider word: the same one gate call.
+  const SQL210 = '210_payment_provider_functions.sql';
   for (const dir of ['aws/workflows/sql', 'aws/rls/sql', 'aws/financial/sql']) {
     for (const name of fs.readdirSync(path.join(ROOT, dir))) {
-      if (dir === 'aws/workflows/sql' && (name === SQL136 || name === SQL145 || name === SQL146)) continue;
+      if (dir === 'aws/workflows/sql' && (name === SQL136 || name === SQL145 || name === SQL146 || name === SQL210)) continue;
       assert.equal(fs.readFileSync(path.join(ROOT, dir, name), 'utf8').includes('money_write'), false, `${dir}/${name}`);
     }
   }
@@ -168,6 +170,8 @@ test('request.money_write is a new name: no other server GUC or SQL file uses it
   assert.deepEqual([...sql145.matchAll(/[a-z_.]*money_write[a-z_]*(?:\(\))?/g)].map((m) => m[0]),
     ['public.aws_money_write_allowed()', 'public.aws_money_write_allowed()', 'public.aws_money_write_allowed()']);
   assert.doesNotMatch(sql145, /request\.money_write/);
+  const sql210 = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql', SQL210), 'utf8');
+  assert.deepEqual([...sql210.matchAll(/[a-z_.]*money_write[a-z_]*(?:\(\))?/g)].map((m) => m[0]), ['public.aws_money_write_allowed()']);
   const sql146 = fs.readFileSync(path.join(ROOT, 'aws/workflows/sql', SQL146), 'utf8');
   assert.match(sql146, /^--[^\n]*public\.aws_money_write_allowed\(\)/m);
   assert.doesNotMatch(sql146.replace(/--[^\n]*/g, ''), /money_write/);
